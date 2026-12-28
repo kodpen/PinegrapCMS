@@ -1319,8 +1319,12 @@ const StyleDesigner = (function () {
                                 _sdUndoSteps(function (step) { if (step.shared) delete step.shared[sid]; });
                             }
                             _sharedBase[sid] = item.base_hash || '';
-                            // Its ids count for the nodes added from now on.
-                            if (parsed) _sdRaiseIdCounter(parsed);
+                            // Its ids count for the nodes added from now on, and
+                            // a node without one gets it: a component that came
+                            // with a library item is stored without ids, and an
+                            // edit finds its node by the id - one deleted element
+                            // took all the others with it.
+                            if (parsed) _backfillIds(parsed);
                             _sharedCache[sid] = { name: item.name || '', tree: parsed, system_region_config: item.system_region_config || null,
                                                   // Opened to content editors, and whether this
                                                   // operator is one of them (_sdSharedOpenToContent()).
@@ -105690,7 +105694,7 @@ const StyleDesigner = (function () {
             ai_fields: sp.ai_fields || []
         };
         _pgAiMarksInit(p, p.ai_fields);
-        if (p.tree) { _sdTreeObjects(p.tree); _normalizeToggleableShowState(p.tree); p.nodeIdCounter = reindex(p.tree); }
+        if (p.tree) { _sdTreeObjects(p.tree); _backfillIds(p.tree); _normalizeToggleableShowState(p.tree); p.nodeIdCounter = reindex(p.tree); }
         // Where it still lives. Until this design is saved the page's
         // page_style is unchanged, so on the server it is somebody else's
         // page — and every endpoint that acts on "a page of this design"
@@ -108262,7 +108266,7 @@ const StyleDesigner = (function () {
             ai_fields: sp.ai_fields || []
         };
         _pgAiMarksInit(p, p.ai_fields);
-        if (p.tree) { _sdTreeObjects(p.tree); _normalizeToggleableShowState(p.tree); p.nodeIdCounter = reindex(p.tree); }
+        if (p.tree) { _sdTreeObjects(p.tree); _backfillIds(p.tree); _normalizeToggleableShowState(p.tree); p.nodeIdCounter = reindex(p.tree); }
         else p.tree = createDefaultTree();
         // The address the page is reachable at NOW — a rename in the
         // tab only takes effect on save.
