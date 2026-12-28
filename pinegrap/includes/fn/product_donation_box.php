@@ -130,6 +130,49 @@ function pg_product_donation_box_html($box)
 }
 
 /**
+ * The amount box of a page that offers its products in one pick list, with
+ * what was typed in it before a refusal.
+ *
+ * @param array  $products products rows: id, name, short_description,
+ *                         selection_type, price (minor units), inventory,
+ *                         inventory_quantity, backorder
+ * @param string $form     the liveform the page posts
+ * @param string $id       the box's id
+ * @return array ['ids' => the products it is for, 'for' => named in its
+ *               label, 'html' => '' when none of them can be ordered]
+ */
+function pg_product_donation_list_box($products, $form, $id)
+{
+    $offered = array();
+    $ids = array();
+
+    foreach ($products as $product) {
+        $asked = pg_product_donation_asked($product);
+
+        if ($asked) {
+            $ids[] = (int) $product['id'];
+        }
+
+        if (empty($product['inventory']) || ((int) $product['inventory_quantity'] > 0) || !empty($product['backorder'])) {
+            $offered[(int) $product['id']] = array('name' => pg_product_store_name($product['short_description'], $product['name']), 'asked' => $asked);
+        }
+    }
+
+    $box = array('ids' => $ids, 'for' => pg_product_donation_box_for($offered), 'html' => '');
+
+    if (in_array(true, array_column($offered, 'asked'), true)) {
+        $box['html'] = pg_product_donation_box_html(array(
+            'id' => $id,
+            'for' => $box['for'],
+            'symbol' => defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '',
+            'code' => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
+        ) + pg_product_donation_typed($_SESSION['software']['liveforms'][$form][0] ?? null, array_keys($offered)));
+    }
+
+    return $box;
+}
+
+/**
  * A page's markup with $box above its Add to Cart: before the widest element
  * around the button that holds controls alone, so it stands on a line of its
  * own and not in the button's narrow column. The markup as it is when it has
