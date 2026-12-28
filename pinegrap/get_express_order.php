@@ -4989,6 +4989,7 @@ function get_express_order_content($properties) {
                     }
 
                     if ($pg_form_has_file && !isset($pg_layout_file_boxes)) {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
                         $pg_layout_file_boxes = pg_pfu_layout_draws_boxes($page_id);
                     }
 
