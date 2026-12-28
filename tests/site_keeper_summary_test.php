@@ -45,7 +45,7 @@ define('TIMEZONE', 'Europe/Berlin'); date_default_timezone_set('Europe/Berlin');
 $noon = mktime(12, 0, 0, 3, 11, 2026); $mails = array(); $mail_works = true; $config = array(); $trial = false;
 $pdo = pg_test_sqlite(array('CHAR_LENGTH' => function ($text) { return mb_strlen((string) $text); }, 'GREATEST' => function () { return max(func_get_args()); }));
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, trial INTEGER, applied INTEGER, config TEXT NULL, log TEXT NULL, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
-$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, record_type TEXT, action TEXT, record_id INTEGER, status TEXT, decided_by INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, record_type TEXT, action TEXT, record_id INTEGER, status TEXT, decided_by INTEGER DEFAULT 0, fields TEXT, applied_by_kind TEXT, decided_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_channel_memory (id INTEGER PRIMARY KEY, user_id INTEGER, project TEXT, title TEXT, text TEXT, tags TEXT, created_at INTEGER, expires_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_flows (id INTEGER, name TEXT)");
 $pdo->exec("CREATE TABLE config_text (name TEXT, value TEXT)");
@@ -76,7 +76,8 @@ function ws_keeper_report_send($keeper, $build) { if (!$GLOBALS['mail_works']) {
 function ws_assist_log_lines($text) { return array_values(array_filter(array_map(function ($line) { return json_decode($line, true); }, explode("\n", $text)), 'is_array')); }
 function ws_assist_card_stop_reason($log) { return array('tokens' => 'The assistant\'s tokens ran out.', 'time' => 'The job\'s time ran out.')[$log[0]['values']['why']] ?? 'The job ended before its list did.'; }
 define('WS_KEEPER_REPORT_RETRY', 3600); define('URL_SCHEME', 'https://'); define('HOSTNAME_SETTING', 'shop.example'); define('PATH', '/'); define('SOFTWARE_DIRECTORY', 'pinegrap');
-require $pg_dir . '/includes/workspace/site_keeper_summary.php';
+require_once $pg_dir . '/includes/fn/site_keeper_number.php';
+foreach (array('site_keeper_summary', 'site_keeper_report_made') as $file) { require $pg_dir . '/includes/workspace/' . $file . '.php'; }
 function line($kind, $values = array()) { return json_encode(array('t' => 1, 'kind' => $kind, 'values' => $values, 'tokens' => 0, 'item' => 0), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n"; }
 function job($duty, $at, $set = array()) {
 	$row = $set + array('flow_id' => 1, 'node_id' => 'd_' . $duty, 'actor_id' => 900, 'status' => 'done', 'outcome' => 'changed', 'trial' => 0, 'applied' => 0, 'log' => null, 'tokens_in' => 80, 'tokens_out' => 20, 'started_at' => $at, 'finished_at' => $at);
@@ -266,6 +267,23 @@ function test_site_keeper_summary_goes_once_and_misses_nothing()
 	pg_assert_same(array('', array(array('Did not run'), array('Runs: 1 · Changes: 0 · Tokens: 100', 'Not done: The assistant\'s tokens ran out (1)'))), $out['next']);
 	pg_assert_same(array(true, 'Old duty'), $out['title']);
 	pg_assert_same('', $out['new']);
+}
+
+// What went live in the period and still stands, each record once; one of a
+// run that still waits for a person too, and one of a duty with no ended run.
+function test_site_keeper_summary_knows_what_was_published()
+{
+	$out = site_keeper_summary_test_run('
+		$actor = array("actor_id" => PG_SITE_KEEPER_ID);
+		$run = job("a", $noon - 60, $actor); $late = job("a", $noon - 60, $actor); $open = job("c", 0, $actor + array("status" => "waiting", "flow_id" => 8)); $trial = job("a", $noon - 60, $actor + array("trial" => 1)); $person = job("a", $noon - 60);
+		$add = function ($job, $type, $id, $field, $status = "applied", $at = 0) use ($pdo, $noon) { $pdo->prepare("INSERT INTO ws_ai_changes (assist_job_id, record_type, action, record_id, status, fields, applied_by_kind, decided_at) VALUES (?, ?, \'update\', ?, ?, ?, \'assist\', ?)")->execute(array($job, $type, $id, $status, json_encode(array(array("name" => $field, "to" => true))), $at ?: $noon - 60)); };
+		$add($run, "form", 5, "complete"); $add($run, "form", 5, "complete"); $add($run, "page_publish", 5, "published"); $add($run, "form", 6, "title"); $add($run, "form", 7, "complete", "undone");
+		foreach (array($trial, $person) as $other) { $add($other, "form", 8, "complete"); } $add($late, "form", 9, "complete", "applied", $noon); $add($late, "form", 10, "complete", "applied", $noon - 101); $add($open, "form", 11, "complete");
+		foreach (ws_keeper_made_into(array("a" => array("runs" => 1), "b" => array("runs" => 1)), $noon - 100, $noon) as $key => $did) { $out[$key] = array_map(function ($change) { return $change["record_type"] . $change["record_id"]; }, $did["published"] ?? array()); }');
+
+	if ($out !== null) {
+		pg_assert_same(array('a' => array('form5', 'page_publish5'), 'b' => array(), 'c' => array('form11')), $out);
+	}
 }
 
 // The trial week's one mail: within its last day, once.

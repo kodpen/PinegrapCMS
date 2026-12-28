@@ -52,7 +52,7 @@ function site_keeper_shown_test_on($open, $page = true)
 	if (!class_exists('PgKeeperShownTest\S', false)) {
 		$source = '';
 
-		foreach (array('ws_keeper_shown_fields', 'ws_keeper_form_fields', 'ws_keeper_answer_of', 'ws_keeper_change_not_given', 'ws_keeper_unread_refused') as $name) {
+		foreach (array('ws_keeper_shown_fields', 'ws_keeper_form_fields', 'ws_keeper_answer_of', 'ws_keeper_change_not_given', 'ws_keeper_unread_refused', 'ws_keeper_second_hidden') as $name) {
 			$source .= preg_replace('/^\s*require_once\([^\n]*\n/m', '', pg_test_function_source($name)) . "\n";
 		}
 
@@ -130,6 +130,15 @@ function test_site_keeper_shown_its_own_draft_comes_whole()
 	pg_assert_same(array('complete' => false), \PgKeeperShownTest\ws_keeper_answer_of('read_record', array('type' => 'form', 'id' => 8), $record, 'd_other')['fields']);
 	pg_assert_same(array(), \PgKeeperShownTest\ws_keeper_change_not_given('form', 'update', 8, array('answers' => array('remark' => 'x')), false, 'd_posts'));
 	pg_assert_same(array('remark'), \PgKeeperShownTest\ws_keeper_change_not_given('form', 'update', 8, array('answers' => array('remark' => 'x')), false, 'd_other'));
+
+	// The second check is shown the draft of the job's own duty.
+	$change = array('record_type' => 'form', 'action' => 'update', 'record_id' => 8, 'fields' => json_encode(array(array('name' => 'answers', 'from' => array('remark' => 'Mine'), 'to' => array('remark' => 'Shorter')))));
+	pg_assert_same(array(), \PgKeeperShownTest\ws_keeper_second_hidden($change, 'd_posts'));
+	pg_assert_same(array('answers'), \PgKeeperShownTest\ws_keeper_second_hidden($change, 'd_other'));
+
+	foreach (array('ws_keeper_held_why', 'ws_keeper_second_start') as $function) {
+		pg_assert_contains("(string) (\$job['node_id'] ?? '')", pg_test_function_source($function), $function);
+	}
 
 	// The job says which duty asks.
 	pg_assert_contains("(string) (\$job['node_id'] ?? '')) : \$result", pg_test_function_source('ws_keeper_answer'));
