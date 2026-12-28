@@ -5,7 +5,7 @@ module: ws_task_bin
 ---
 
 ## Why is there a bin?
-- A task made by mistake could not be removed anywhere, only set to "Cancelled". The owner chose a delete that is undone within the bin time and approved one column for it (`workflow/decisions-made-workspace-88.md`). Built in three PRs: #17253 the column, the gate and every reader; #17274 the screens (`task-bin-screens.md`); #17275 the API, webhooks and assistants (`workspace-api-task-bin.md`).
+- A task made by mistake could not be removed anywhere, only set to "Cancelled". The owner chose a delete undone within the bin time and one column for it (`workflow/decisions-made-workspace-88.md`). Built in three PRs: #17253 the column, the gate and every reader; #17274 the screens (`task-bin-screens.md`); #17275 the API, webhooks and assistants (`workspace-api-task-bin.md`).
 
 ## Where does a deleted task go?
 - Its row stays; `ws_tasks.deleted_at` (INT, Unix time, 0 for a live task) is set by `ws_task_delete()` in `includes/fn/ws_task_bin.php`. Step 11.0.338 (`upgrade_2026_11_0_ws_task_deleted_at()`) adds the column; no other column or table (`workflow/decisions-made-workspace-88.md`).
@@ -21,7 +21,7 @@ module: ws_task_bin
 
 ## What does a deleted task stop?
 - Its running timers are stopped and kept before the delete; its reminder's columns stay (the run reads no binned task), so one that went does not go again after a restore, which works the moment out again (`ws_task_reminder_sync()`).
-- A series whose newest copy is binned makes no copy: `ws_recurrence_run()` counts it passed and moves on; after a restore the series goes on.
+- A series whose newest copy is binned makes no copy: `ws_recurrence_run()` counts it passed; after a restore it goes on. The confirm says so (#22788).
 - `ws_task_bin_settle()`, after a delete and a restore: the task's card message is touched, so open channels draw it again ("This task was deleted."); its parent's checklist is counted again; its inbox lines are marked read (`ws_inbox_task_binned()`) and stay read after a restore.
 - Flows, tags, sub-task lists, blockers, the board, counts and searches all read through the gate; a tag of it reads as a record that is gone.
 - A sub-task of a deleted task stays a task; its parent's line comes back with a restore (`workflow/decisions-made-workspace-88.md`).

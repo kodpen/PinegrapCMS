@@ -1417,6 +1417,39 @@ function ws_recurrence_copy_parts($template, $labels, $fields, $description, $ch
 }
 
 /**
+ * The records a copy of a repeating task is tagged with, as tokens: the
+ * newest copy's, less its people, and less the files only a note tags. A
+ * file sent with a note (the photos after the work) belongs to the copy it
+ * was written on; a file of the task's own text goes along. Pure.
+ *
+ * @param array[]  $refs        the newest copy's ws_refs rows: ref_type, ref_id
+ * @param string   $description the copy's description
+ * @param string[] $notes       the texts of the series' notes
+ * @return string[]
+ */
+function ws_recurrence_copy_refs($refs, $description, $notes)
+{
+    $noted = implode("\n", (array) $notes);
+    $kept = array();
+
+    foreach ((array) $refs as $ref) {
+        if (in_array($ref['ref_type'], array('user', 'dept'), true)) {
+            continue;
+        }
+
+        $token = '<#' . $ref['ref_type'] . ':' . (int) $ref['ref_id'] . '>';
+
+        if (($ref['ref_type'] === 'file') && (strpos($noted, $token) !== false) && (strpos((string) $description, $token) === false)) {
+            continue;
+        }
+
+        $kept[] = $token;
+    }
+
+    return $kept;
+}
+
+/**
  * Why a repeat runs in another name than its setter's, as the sentence the
  * first copy's note says: they left the team, they no longer write in the
  * task's channel, or they may no longer give work to anybody on it.
@@ -1468,19 +1501,23 @@ function ws_recurrence_spawn($series, $date)
     $copy = ws_recurrence_copy_dates($date, $lead, (int) $template['department_id']);
     $start = ((string) ($template['start_date'] ?? '') !== '') ? $copy['start'] : null;
 
-    $refs = array();
-
-    foreach ((array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $template['id'] . "'") as $ref) {
-        if (!in_array($ref['ref_type'], array('user', 'dept'), true)) {
-            $refs[] = '<#' . $ref['ref_type'] . ':' . (int) $ref['ref_id'] . '>';
-        }
-    }
-
     // Always the channel of the newest copy, an archived one too
     // (ws_recurrence_actor() may write in it).
     $channel_id = (int) $template['channel_id'];
 
     $description = ws_recurrence_description($template);
+
+    // The notes of every copy, a deleted note's too: its files stand on the
+    // task all the same. The task may be in the bin, its notes still count.
+    $notes = ws_task_work_ready() ? (array) db_values("SELECT n.body FROM ws_task_notes n
+        JOIN ws_tasks nt ON nt.id = n.task_id
+        WHERE nt.recurrence_id = '" . (int) $series['id'] . "' AND n.body LIKE '%<#file:%'") : array();
+
+    $refs = ws_recurrence_copy_refs(
+        (array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $template['id'] . "'"),
+        $description,
+        $notes
+    );
 
     $result = ws_task_create($actor, array(
         'title'            => (string) $template['title'],

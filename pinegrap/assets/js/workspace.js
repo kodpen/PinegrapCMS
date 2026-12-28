@@ -6226,9 +6226,18 @@
     // (ws_task_delete). The drawer open on it shuts and the list behind it
     // is drawn again; the toast's "Undo" brings the task back.
     function deleteTask(task, onChange) {
-        var note = el('p', 'fg-secondary mb-0', t('task_delete_note', CFG.task_bin_days || 30));
+        // What stops with it: asked of the server, as a card in a channel or
+        // a list row does not know its repeat.
+        api('ws_task_delete', { task_id: task.id, ask: 1 }).then(function (data) {
+            var details = el('div', 'fg-secondary');
+            details.appendChild(el('p', data.repeat ? 'mb-2' : 'mb-0', t('task_delete_note', CFG.task_bin_days || 30)));
 
-        ask(t('task_delete_ask'), t('delete'), true, note).then(function (yes) {
+            if (data.repeat) {
+                details.appendChild(el('p', 'mb-0', data.repeat));
+            }
+
+            return ask(t('task_delete_ask'), t('delete'), true, details);
+        }).then(function (yes) {
             if (!yes) {
                 return;
             }
@@ -6258,7 +6267,7 @@
                     }).catch(fail);
                 } });
             }).catch(fail);
-        });
+        }).catch(fail);
     }
 
     // "Deleted tasks": the binned tasks the reader may bring back (all of

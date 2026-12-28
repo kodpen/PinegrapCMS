@@ -14958,6 +14958,7 @@
     "This task is waiting for {var:1}, which is not done yet. Start it anyway?": "Bu görev henüz bitmemiş görevleri bekliyor: {var:1}. Yine de başlatılsın mı?",
     "This task no longer exists.": "Bu görev artık yok.",
     "This task repeats. Move only this copy, or the copies after it as well?": "Bu görev tekrarlıyor. Yalnız bu kopya mı taşınsın, sonraki kopyalar da mı?",
+    "This task repeats: no next copy is made while it is deleted, and the repeat ends when it is deleted for good. To skip only this copy, set it to Cancelled instead.": "Bu görev yinelenir: silinmiş durdukça sonraki kopyası açılmaz, kalıcı silindiğinde yineleme de biter. Yalnızca bu kopyayı atlamak için silmek yerine durumunu İptal edildi yapın.",
     "This task runs {var:1} days, longer than the time between copies. No copy is handed out within the days of the one before, so the dates in between are passed over. To repeat for a period instead, put its last day in Repeat ends.": "Bu görev {var:1} gün sürüyor, kopyalar arasındaki süreden uzun. Bir kopyanın süresi içinde yeni kopya açılmaz, aradaki tarihler atlanır. Belli bir süre boyunca tekrarlamak istiyorsanız o sürenin son gününü Tekrarın sonu'na yazın.",
     "This task was deleted.": "Bu görev silindi.",
     "This task's channel has no board.": "Bu görevin kanalında pano yok.",
