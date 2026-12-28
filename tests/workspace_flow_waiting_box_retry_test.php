@@ -226,6 +226,7 @@ function test_workspace_flow_waiting_box_retry_not_after_a_change()
 
 	pg_assert_same('', ws_flow_again_job_why($job, array($request), 0));
 	pg_assert_same('changed', ws_flow_again_job_why($job, array($request), 1));
+	pg_assert_same('changed', ws_flow_again_job_why(array('config' => '{"token_budget":0,"live_edits":[12]}') + $job, array($request), 0), 'it wrote on a page that is live');
 	pg_assert_same('', ws_flow_again_job_why($job, array(array('agent' => 'model:4') + $request), 0));
 
 	// An outside assistant that took the job up works with a key of its own.
