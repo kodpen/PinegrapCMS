@@ -87,6 +87,7 @@ function pg_test_field_label_exceptions()
 		'product_new.meta_keywords' => $none . 'as product',
 		'product.options' => $box . 'an attribute each',
 		'product_new.options' => $box . 'an attribute each',
+		'product.content' => $box . 'an amount beside its unit',
 		'product.group_ids' => $box . 'the tree of groups',
 		'product.submit_form_create_fields' => $box . 'the rows under Create Submitted Form',
 		'product.submit_form_update_fields' => $box . 'the rows under Update Submitted Form',

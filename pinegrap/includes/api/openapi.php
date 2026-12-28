@@ -378,7 +378,7 @@ function api_openapi_build() {
 				'name'        => 'If-Match',
 				'in'          => 'header',
 				'required'    => false,
-				'description' => 'The ETag of GET ' . $route['path'] . ' (read in full, without fields=). When the record has changed since, the answer is 412 precondition_failed and nothing is written; * matches any record that exists. Without it the later write stands. Checked right before the write, with no lock.',
+				'description' => 'The ETag of GET ' . $route['path'] . ' (read in full, without fields=). When the record has changed since, the answer is 412 precondition_failed and nothing is written; * matches any record that exists. Without it the later write stands. Checked right before the write; other updates of the record through the API wait, a change on a panel screen does not.',
 				'schema'      => array('type' => 'string')
 			);
 

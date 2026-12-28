@@ -163,6 +163,44 @@ function test_order_proofs_buyer_line_given_back()
 	}
 }
 
+function test_order_proofs_buyer_booking_over()
+{
+	$run = _order_proofs_buyer_run();
+	$words = 'The booking of this order was cancelled or has ended, so its proofs are closed.';
+	$ahead = $run['booking']['ahead'];
+
+	pg_assert_same('Waiting for proof approval', $ahead['labels'][0], 'a booking ahead asks as before');
+	pg_assert_same(array(true, 'link'), array($ahead['can answer'], $ahead['link']));
+	pg_assert_contains('Look at the proof and answer', $ahead['classic']);
+	pg_assert_contains('<form', $ahead['pages'][0]);
+	pg_assert_false(strpos(implode($ahead['pages']), $words) !== false);
+
+	foreach (array('cancelled', 'no show', 'done', 'past') as $word) {
+		$over = $run['booking'][$word];
+		pg_assert_same(array('Closed', 'Changes asked for in the proof', 'Proof approved', 'Closed'), $over['labels'], $word);
+		pg_assert_same(array(false, false, false, false), $over['waits'], $word);
+		pg_assert_same(array(false, 'link'), array($over['can answer'], $over['link']), $word . ': no answer over the storefront API; the link still opens the page');
+		pg_assert_false(strpos($over['classic'], 'Look at the proof and answer') !== false, $word);
+		pg_assert_contains('See the proof', $over['classic'], $word);
+		pg_assert_same(array('booking_over', 'booking_over', 'booking_over'), $over['refused'], $word . ': the buyer\'s answer, the shop\'s for them, a new version');
+
+		foreach ($over['pages'] as $html) {
+			pg_assert_same(1, substr_count($html, $words), $word);
+
+			foreach (array('<form', 'Your piece is made', 'The shop sends you a new version', 'You get an e-mail') as $promise) {
+				pg_assert_false(strpos($html, $promise) !== false, $word . ': ' . $promise);
+			}
+		}
+
+		pg_assert_contains('ring%20one.png', $over['pages'][0], $word . ': the file stays to be read');
+		pg_assert_contains('Words', $over['pages'][1], $word . ': and the words');
+	}
+
+	pg_assert_same(array(array(), array(), 'sent'), $run['booking told'], 'nothing is announced, mailed or written');
+	pg_assert_same(1, substr_count($run['booking and refunded'], 'This item was refunded in full'), 'the line\'s own reason first, and once, though an answer was refused with it');
+	pg_assert_false(strpos($run['booking and refunded'], $words) !== false);
+}
+
 function test_order_proofs_buyer_answer_rings_the_bell()
 {
 	pg_assert_same(array('1010 changes'), _order_proofs_buyer_run()['bell'], 'once, though the same answer came twice and another was refused');

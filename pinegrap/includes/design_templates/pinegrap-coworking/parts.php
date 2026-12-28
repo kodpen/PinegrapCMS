@@ -155,7 +155,7 @@ $hub_places = array(
 $opening_hours = array(
     array('days' => lang('Monday to Friday'), 'hours' => '08:00–20:00'),
     array('days' => lang('Saturday'), 'hours' => '10:00–16:00'),
-    array('days' => lang('Residents and offices'), 'hours' => '24/7'),
+    array('days' => lang('Residents and offices'), 'hours' => lang('24/7')),
 );
 
 // The floors of the building, where each space is.
@@ -335,7 +335,7 @@ $figures = array(
     array('value' => '150+', 'label' => lang('Members from twenty trades')),
     array('value' => '3', 'label' => lang('Floors in an old warehouse')),
     array('value' => '8', 'label' => lang('Meeting rooms and offices')),
-    array('value' => '24/7', 'label' => lang('Access for residents')),
+    array('value' => lang('24/7'), 'label' => lang('Access for residents')),
 );
 
 // What members say, each about one kind of space.

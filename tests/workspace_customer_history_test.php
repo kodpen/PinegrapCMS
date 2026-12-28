@@ -102,6 +102,24 @@ function test_ws_customer_history_rights()
 	);
 }
 
+// A return's total has no sign: under the word "Invoice" it read as one more
+// sale to the customer.
+function test_ws_customer_history_return_invoice_said()
+{
+	$row = array('id' => 70, 'direction' => 'sales', 'doc_type' => 'return', 'full_number' => 'PGFI-2027-0009', 'status' => 'issued', 'issue_date' => '2027-01-09',
+		'currency' => 'TRY', 'grand_total' => '2090', 'account_title' => 'Demir Ltd', 'created_at' => 5);
+	$title = function ($row) {
+		return ws_customer_history_build(workspace_customer_history_test_rights(), array('invoices' => array($row)), 'workspace_customer_history_test_money', '/p/', 20)['entries'][0]['title'];
+	};
+
+	pg_assert_same('Return invoice PGFI-2027-0009', $title($row), 'a sales return');
+	pg_assert_same('Return invoice PGFI-2027-0009', $title(array('direction' => 'purchase') + $row), 'a purchase return');
+	pg_assert_same('Invoice PGFI-2027-0009', $title(array('doc_type' => 'invoice') + $row), 'an invoice stays one');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
+	pg_assert_contains('SELECT i.id, i.direction, i.doc_type,', $source, 'the rows bring the type of the document');
+}
+
 // One list, newest first, each entry with its title, what is said about it,
 // its amount and the screen it opens.
 function test_ws_customer_history_build_one_list_newest_first()

@@ -19,6 +19,7 @@ Tried on seven sandbox sites (the classic sample site, Events, News, Clinic, Onl
 
 ## What is left?
 - `wishlist.php` on a product page starts a session on a first visit too and is not waited for: it would have to answer after the page view and the values.
-- Not tried: a real CDN, Safari and Firefox, a card payment, a page edited while a visitor has its form open.
+- Not tried: a real CDN, Safari and Firefox, a card payment.
+- Walked since: A page edited while its form is open: `core/site-walks-left-untried-hunt.md`.
 
 Tests: `comment_form_own_ids_test.php`, `page_cache_forms_script_test.php`, `page_cache_test.php`. Related: docs/memory/platform/page-cache-forms.md, docs/memory/platform/page-cache-hunt.md

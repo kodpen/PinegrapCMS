@@ -2,9 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - a run of the Site keeper that drew a picture for an article
- * which was then refused, or dismissed by a person. Such a run changed
- * nothing, and the picture no record uses is moved to the Recycle Bin. One a
+ * Workspace - a picture a run of the Site keeper made for an article which
+ * was then refused, or dismissed by a person. A run that has nothing else to
+ * show changed nothing, and the picture no record uses is moved to the
+ * Recycle Bin, whatever became of the run's other articles. One a
  * person touched, one anything shows and one a waiting card offers stay. A
  * person's flow box keeps all it made.
  *
@@ -24,6 +25,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 
 /** Seconds between a file's own time and the moment its job noted it. */
 define('WS_KEEPER_PICTURE_NOTED', 30);
+
+/** The outcomes of a run whose dismissed articles lose their pictures. */
+define('WS_KEEPER_PICTURE_OUTCOMES', array('rejected', 'changed', 'question'));
 
 /**
  * Did a run only draw pictures for a new record that was refused? A duty
@@ -64,8 +68,8 @@ function ws_keeper_run_unused($config, $lines, $counts)
 
 /**
  * The pictures of an ended run no record took: all of one that changed
- * nothing, and of one whose proposals were turned down those they offered.
- * Pure.
+ * nothing, else those offered by a dismissed proposal and by no other. A run
+ * cut short or failed keeps its own: its next try takes them along. Pure.
  *
  * @param array   $config  the job's, decoded
  * @param array[] $changes the job's changes: status, fields
@@ -79,7 +83,8 @@ function ws_keeper_pictures_unused($config, $changes, $outcome)
 
     foreach ((array) $changes as $change) {
         foreach ((array) json_decode((string) $change['fields'], true) as $field) {
-            foreach (((string) ($field['name'] ?? '') === 'files') ? (array) ($field['to'] ?? array()) : array() as $one) {
+            // An applied one names the public files; the job's own ids are in put.
+            foreach (((string) ($field['name'] ?? '') === 'files') ? array_merge(array_values((array) ($field['to'] ?? array())), (array) ($field['put'] ?? array())) : array() as $one) {
                 $id = is_array($one) ? (string) ($one['id'] ?? '') : '';
                 $offered[$id] = true;
 
@@ -94,7 +99,7 @@ function ws_keeper_pictures_unused($config, $changes, $outcome)
         $id = (string) $one['id'];
 
         return ((string) ($one['kind'] ?? '') === 'picture') && !isset($taken[$id])
-            && (($outcome === 'nothing') || (($outcome === 'rejected') && isset($offered[$id])));
+            && (($outcome === 'nothing') || (in_array($outcome, WS_KEEPER_PICTURE_OUTCOMES, true) && isset($offered[$id])));
     }));
 }
 
@@ -158,7 +163,7 @@ function ws_keeper_picture_held($file)
  */
 function ws_keeper_pictures_clear($job, $outcome)
 {
-    if (!pg_user_id_is_keeper($job['actor_id'] ?? 0) || !in_array($outcome, array('nothing', 'rejected'), true)) {
+    if (!pg_user_id_is_keeper($job['actor_id'] ?? 0) || (($outcome !== 'nothing') && !in_array($outcome, WS_KEEPER_PICTURE_OUTCOMES, true))) {
         return array();
     }
 

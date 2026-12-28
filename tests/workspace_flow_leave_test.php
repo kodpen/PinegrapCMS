@@ -206,3 +206,43 @@ function test_workspace_flow_leave_before_start_wired()
 	pg_assert_true(strpos($source, 'return false;') < strpos($source, 'db_items('), 'a flow without rules reads nothing');
 	pg_assert_contains('ws_flow_run_leave(', $source);
 }
+
+// A booking keeps no contact id: its person is found by its address, account
+// or phone, one event alone and several at once.
+function test_workspace_flow_leave_booking_person()
+{
+	foreach (array('ws_flow_leave_contact_of', 'ws_flow_leave_contacts_of') as $name) {
+		pg_assert_contains('ws_flow_leave_booking_contacts(', pg_test_function_source($name), $name);
+	}
+
+	pg_assert_contains('pg_contact_bookings_contact_ids(', pg_test_function_source('ws_flow_leave_booking_contacts'));
+}
+
+// A run about a booking still open follows that booking alone when one is
+// confirmed, moved, cancelled or done; a new booking, and any event once the
+// run's own booking is over, counts for the person.
+function test_workspace_flow_leave_other_booking()
+{
+	$context = function ($event, $id) {
+		return array('event' => $event, 'event_payload' => array('id' => $id));
+	};
+
+	pg_assert_same(true, ws_flow_leave_other_booking($context('booking.confirmed', 5), 'booking.cancelled', array('id' => 6)), 'another visit is cancelled');
+	pg_assert_same(false, ws_flow_leave_other_booking($context('booking.confirmed', 5), 'booking.cancelled', array('id' => 5)), 'its own is cancelled');
+	pg_assert_same(true, ws_flow_leave_other_booking($context('booking.created', 5), 'booking.confirmed', array('id' => 6)), 'another request is confirmed');
+	pg_assert_same(false, ws_flow_leave_other_booking($context('booking.confirmed', 5), 'booking.created', array('id' => 6)), 'a new booking');
+	pg_assert_same(false, ws_flow_leave_other_booking($context('booking.completed', 5), 'booking.completed', array('id' => 6)), 'the next visit is done');
+	pg_assert_same(false, ws_flow_leave_other_booking($context('booking.cancelled', 5), 'booking.confirmed', array('id' => 6)), 'booked again after a cancel');
+	pg_assert_same(false, ws_flow_leave_other_booking($context('order.created', 5), 'booking.cancelled', array('id' => 6)), 'a run an order started');
+	pg_assert_same(false, ws_flow_leave_other_booking(array(), 'booking.cancelled', array('id' => 6)), 'a run started by hand');
+
+	pg_assert_contains('ws_flow_leave_other_booking(', pg_test_function_source('ws_flow_leave'));
+
+	$row = array('event' => 'booking.cancelled', 'payload' => json_encode(array('id' => 6)));
+	$contact_of = function () {
+		return 40;
+	};
+
+	pg_assert_same('', ws_flow_leave_missed_event(array(array('event' => 'booking.cancelled')), array('contact', 40), array($row), $contact_of, $context('booking.confirmed', 5)));
+	pg_assert_same('booking.cancelled', ws_flow_leave_missed_event(array(array('event' => 'booking.cancelled')), array('contact', 40), array($row), $contact_of, $context('booking.completed', 5)));
+}

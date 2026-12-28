@@ -23,17 +23,38 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * Whether a member's save of the page leaves the account's address alone. A
  * browser posts the domain of an e-mail box in its xn-- spelling, so another
  * spelling of the stored one is no new address; another letter case is. An
- * account without an address has none to keep. Pure.
+ * account without an address has none to keep. A page drawn before the address
+ * changed (another tab) posts the one it was drawn with: nobody typed it, so
+ * the account's stays. Pure.
  *
  * @param mixed $stored the account's address
  * @param mixed $posted
+ * @param mixed $drawn  the posted pg_email_preferences_drawn_field()
  * @return bool
  */
-function pg_email_preferences_address_kept($stored, $posted)
+function pg_email_preferences_address_kept($stored, $posted, $drawn = null)
 {
     $stored = trim((string) $stored);
+    $posted = trim((string) $posted);
 
-    return ($stored !== '') && (pg_email_one_spelling($stored) === pg_email_one_spelling(trim((string) $posted)));
+    if ($stored === '') {
+        return false;
+    }
+
+    return (pg_email_one_spelling($stored) === pg_email_one_spelling($posted))
+        || (($posted !== '') && is_string($drawn) && in_array(pg_email_preferences_address_mark($posted), explode(',', $drawn), true));
+}
+
+/**
+ * The part of the "drawn" field that says which address the page was drawn
+ * with. Pure.
+ *
+ * @param string $address
+ * @return string
+ */
+function pg_email_preferences_address_mark($address)
+{
+    return 'address:' . substr(hash('sha256', pg_email_one_spelling(trim((string) $address))), 0, 16);
 }
 
 /**
@@ -338,14 +359,19 @@ function pg_email_lists_drawn(array $lists, $opt_in)
  * state the person answered to.
  *
  * @param bool[] $states by control name: opt_in, contact_group_<id>
+ * @param string $address the one the account, or the link, has at the drawing
  * @return string
  */
-function pg_email_preferences_drawn_field(array $states)
+function pg_email_preferences_drawn_field(array $states, $address = '')
 {
     $parts = array();
 
     foreach ($states as $name => $on) {
         $parts[] = $name . ':' . ($on ? '1' : '0');
+    }
+
+    if (trim((string) $address) !== '') {
+        $parts[] = pg_email_preferences_address_mark($address);
     }
 
     return '<input type="hidden" name="preferences_drawn" value="' . h(implode(',', $parts)) . '">';

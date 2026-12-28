@@ -24,7 +24,7 @@ description: The bug hunt of one ERP sales quote from its template to its invoic
 ## What was left?
 - The quote's Audit trail does not show its changes: issue #19004.
 - A purchase order keeps the old day's rate the same way and has no `form_data` to read the source from: issue #19005.
-- A second tax switched off after the quote was written is not on the invoice draft, whose total is then smaller than the quote's; nothing says so (only read).
+- A second tax switched off after the quote was written is not on the invoice draft, whose total is then smaller than the quote's; the draft, the API and the card say so (#22889, `erp-tax-names-zones-and-second-tax.md`).
 - The Invoices list prints both taxes under its "VAT" column; the invoice itself keeps them apart.
 
 Related: docs/memory/erp/erp-quotes.md, docs/memory/erp/erp-quotes-hunt.md, docs/memory/erp/erp-fx-rate-on-a-document.md

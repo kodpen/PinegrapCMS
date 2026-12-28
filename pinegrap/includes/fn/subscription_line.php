@@ -34,6 +34,35 @@ function pg_subscription_line_ready()
 }
 
 /**
+ * The product and quantity a subscription's price is asked for without being
+ * written, id => product_id and quantity, while a change's quote is worked
+ * out (pg_subscription_change_quote()).
+ *
+ * @return array by reference
+ */
+function &pg_subscription_line_tried()
+{
+    static $tried = array();
+
+    return $tried;
+}
+
+/**
+ * The events that say what a subscription is charged from a date on: a price
+ * change told, and a change of its product or quantity, whose amount the
+ * customer agreed to. A change's event settles every notice before it
+ * (pg_subscription_price_open_notices()); one that changed the answers alone
+ * has no amount and is none of them.
+ *
+ * @param string $event the alias of subscription_events with its dot, or ''
+ * @return string
+ */
+function pg_subscription_price_told_sql($event = '')
+{
+    return "((" . $event . "kind = 'price_notice') OR ((" . $event . "kind = 'changed') AND (" . $event . "amount > 0)))";
+}
+
+/**
  * The columns a query beside oi.* figures needs for pg_subscription_line_of(),
  * with a comma at the end; '' before the upgrade.
  *
@@ -97,6 +126,9 @@ function pg_subscription_line_of($line, $quantity, $today = null, $step = 1)
         }
 
         $step = max(1, (int) $step);
+        // Its tax is no share of its order's any more: a price that moves is
+        // taxed anew (pg_subscription_price_amount()).
+        $line['taxed_anew'] = true;
         $line['tax_total'] = (isset($line['tax_rate']) && ($line['tax_rate'] !== ''))
             ? (int) pg_order_line_taxes(array(array('amount' => (int) round((float) $line['price']) * $line['quantity'], 'rate' => (float) $line['tax_rate'])), $step, $line['include_tax'] ?? 0)[0]
             : (int) round((float) ($line['tax_total'] ?? 0) * $line['quantity'] / $first / $step) * $step;
@@ -136,6 +168,17 @@ function pg_subscription_line_of_row($row, $today)
     unset($row['own_quantity']);
 
     return pg_subscription_line_of($row, $quantity, $other ? $today : null, (int) ($today['step'] ?? 1));
+}
+
+/**
+ * How many of its product a subscription renews, for a screen.
+ *
+ * @param int|string $quantity
+ * @return string plain text, '' for a single one
+ */
+function pg_subscription_quantity_text($quantity)
+{
+    return ((int) $quantity > 1) ? lang(array('string' => 'Quantity: {var:1}', 'vars' => array((int) $quantity))) : '';
 }
 
 /**

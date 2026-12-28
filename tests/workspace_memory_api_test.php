@@ -226,6 +226,8 @@ function test_workspace_memory_api_general()
 	$calls['user corrects'] = array('user' => 7, 'scopes' => array('memory:write'), 'do' => 'update', 'id' => 4, 'params' => array('title' => 'x'));
 	$calls['user deletes'] = array('user' => 7, 'scopes' => array('memory:write'), 'do' => 'delete', 'id' => 4);
 	$calls['read alone corrects'] = array('user' => 2, 'scopes' => array('memory:read', 'workspace:write'), 'do' => 'update', 'id' => 4, 'params' => array('title' => 'x'));
+	// A person saved the record on the Memory screen while this came in: only what was sent is changed.
+	$calls['title beside a save'] = array('user' => 7, 'scopes' => array('workspace:read', 'workspace:write'), 'do' => 'update', 'id' => 4, 'params' => array('title' => 'x'), 'keeper' => true, 'saved_by_person' => array('text' => 'Corrected by hand.'));
 	$calls['keeper corrects, old'] = array('user' => 7, 'scopes' => array('workspace:read', 'workspace:write'), 'do' => 'update', 'id' => 4, 'params' => array('title' => 'x'), 'keeper' => true);
 	$calls['claude'] = array('user' => 1, 'scopes' => array('memory:read'), 'do' => 'general_list', 'claude' => true);
 	$calls['claude let in'] = array('user' => 1, 'scopes' => array('workspace:read'), 'do' => 'general_list', 'claude' => true, 'keeper' => true);
@@ -243,6 +245,7 @@ function test_workspace_memory_api_general()
 
 	pg_assert_same(array(403, 403, 403, 200), array($answers['user corrects']['status'], $answers['user deletes']['status'], $answers['read alone corrects']['status'], $answers['keeper corrects, old']['status']));
 	pg_assert_same(array(403, 200), array($answers['claude']['status'], $answers['claude let in']['status']), 'Claude\'s application keeps its narrower rule');
+	pg_assert_same(array(200, 'x', 'Corrected by hand.'), array($answers['title beside a save']['status'], $answers['title beside a save']['data']['title'], $answers['title beside a save']['data']['text']));
 }
 
 function test_workspace_memory_api_paused()

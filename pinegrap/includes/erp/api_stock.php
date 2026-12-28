@@ -247,6 +247,9 @@ function erp_api_waybills_create($params)
             if ($code === 'no_goods') {
                 api_fail(409, 'no_goods', $from['error']);
             }
+            if ($code === 'proof_waits') {
+                api_fail(409, 'proof_not_approved', $from['error']);
+            }
             // The answer names the notes that hold the address's units.
             if ($code === 'nothing_left') {
                 api_fail(409, ($invoice_id > 0) ? 'invoice_already_shipped' : 'order_already_shipped', $from['error']);
@@ -388,6 +391,10 @@ function erp_api_waybills_create($params)
     if ($units !== null) {
         $refusal = erp_waybill_units_refusal($units, $built['lines'], $built['rows']);
 
+        if ($refusal['code'] === 'proof_waits') {
+            api_fail(409, 'proof_not_approved', $refusal['error']);
+        }
+
         if ($refusal['code'] !== '') {
             api_fail_validation($refusal['error'], 'lines');
         }
@@ -412,6 +419,10 @@ function erp_api_waybills_create($params)
     if (!$made['success']) {
         if ($made['code'] === 'nothing_left') {
             api_fail(409, ($invoice_id > 0) ? 'invoice_already_shipped' : 'order_already_shipped', $made['error']);
+        }
+
+        if ($made['code'] === 'proof_waits') {
+            api_fail(409, 'proof_not_approved', $made['error']);
         }
 
         api_fail_validation($made['error'], (strpos((string) $made['field'], 'lines[') === 0) ? 'lines' : erp_api_waybill_field($made['error']));

@@ -281,7 +281,7 @@ function erp_refund_elsewhere_notes($account_id, $invoice_id = 0)
     $tie = "FROM " . pg_erp_settlements_sql(($invoice_id > 0) ? "e.invoice_id = '" . $invoice_id . "'" : "e.account_id = '" . $account_id . "'") . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection'";
     // Another invoice that still has money of the same receipt.
-    $other = "INNER JOIN erp_settlements m ON m.account_txn_id = s.account_txn_id AND m.invoice_id <> s.invoice_id
+    $other = "INNER JOIN erp_settlements m ON m.account_txn_id = s.account_txn_id AND m.invoice_id <> s.invoice_id AND m.invoice_id > 0
                     AND " . pg_erp_settled_sql('e.invoice_id = m.invoice_id AND e.account_txn_id = m.account_txn_id') . " <> 0";
     $waits = "(o.status = 'cancelled' AND o.refund_status = 'manual_required' AND o.cancelled_by IN (0, o.user_id))";
 

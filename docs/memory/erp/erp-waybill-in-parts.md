@@ -5,10 +5,9 @@ module: units_to_send
 ---
 
 ## Which units does the next note of an address list?
-- Architect (2026-12-25, #20475): the units on none of the address's open notes, less those refunded before they were sent. Once some have left and others have not, those that left; where these are all noted, or nothing is recorded as sent, all that are left.
-- A line whose proof the buyer has not approved (`commerce/order-line-proofs-model.md`) stays off the note while other goods can go, and the form and View Order name it (PR #22702; before, the note of the ready goods listed it too). Where only such goods are left they are listed: who writes the note decides.
+- Architect (2026-12-25, #20475): the units on none of the address's open notes, less those refunded before they were sent. Once some have left and others have not, those that left; else all that are left.
+- Goods that wait for their proof are on no note: [[order-line-proofs-delivery-note]].
 - The figures come from `pg_orders_units_to_send()` (`commerce/units-to-send.md`); `erp_waybill_units_state()` (`includes/erp/waybill_units.php`) sets the notes' lines against them. No column ties a note's line to an order line: they are matched by product, or by description where one of the two has no product.
-- Before, a note listed every unit of the address and one open note stood in the way of a second: 8 of 10 boxes sent today were a paper that said 10, and the other 2 had none.
 
 ## What may a note not pass?
 - The open notes of an address never list more than was ordered less what was refunded before it was sent. A quantity above it, or a product the address did not order, is refused with the figures (`erp_waybill_units_refusal()`, asked under the order's lock). More goods than ordered are an order sent again (`commerce/order-follow.md`).

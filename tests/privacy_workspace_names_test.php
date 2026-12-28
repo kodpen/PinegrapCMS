@@ -166,6 +166,28 @@ function test_privacy_workspace_kinds_are_tables_with_a_label()
 	}
 }
 
+// "Call ayla@example.test back, 0532 ..." names nobody: a task, a message or a
+// note of a task that holds the address or the number is listed as well.
+function test_privacy_workspace_texts_are_read_for_the_address_and_the_number()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
+
+	$kinds = pg_privacy_ws_names_left_kinds(array('plain_emails' => array('ayla@example.test'), 'phones' => array('905321112233')));
+
+	foreach (array('ws_channels', 'ws_messages', 'ws_forwards', 'ws_voice', 'ws_ai', 'ws_mcp', 'ws_tasks', 'ws_task_notes', 'ws_channel_memory') as $kind) {
+		$text = $kinds[$kind]['texts'][0];
+		$also = pg_privacy_names_left_also($kinds[$kind]['also'] ?? array('emails' => array(), 'usernames' => array(), 'column' => 'id'), array($text));
+		$row = array('id' => 7, 'title' => '');
+
+		pg_assert_contains($text . " LIKE '%ayla@example.test%'", $also['where'], $kind);
+		pg_assert_true($also['stands'](array($text => 'Call ayla@example.test back') + $row), $kind . ': the address');
+		pg_assert_true($also['stands'](array($text => 'Call back 0532 111 22 33') + $row), $kind . ': the number');
+		pg_assert_true(!$also['stands'](array($text => 'Call kayla@example.test back') + $row), $kind . ': another address');
+	}
+
+	pg_assert_true(!isset($kinds['ws_guests']['also']), 'a guest is listed by the whole name alone');
+}
+
 function test_workspace_guest_sessions_go_thirty_days_after_the_end()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');

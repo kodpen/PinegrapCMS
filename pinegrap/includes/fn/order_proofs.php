@@ -176,11 +176,12 @@ function pg_order_proof_state_label($state)
 
 /**
  * The same as an order's screens and pages write it: a line that would wait
- * reads as closed on a cancelled order, and once it was given back whole, as
- * nobody sends or answers a proof of it any more.
+ * reads as closed on a cancelled order, and once it was given back whole or
+ * its booking is over (pg_order_proof_line_closed()), as nobody sends or
+ * answers a proof of it any more.
  *
  * @param string $state
- * @param bool   $open pg_order_proof_order_open(), and the line not given back
+ * @param bool   $open pg_order_proof_order_open(), and the line not closed
  * @return string '' for a line without a proof
  */
 function pg_order_proof_state_shown($state, $open)
@@ -266,7 +267,7 @@ function pg_order_proof_line_given_back_sql($line)
 /**
  * The condition a line meets while it waits for a proof:
  * pg_order_proof_line_state(), pg_order_proof_order_open(),
- * pg_order_proof_line_done_sql() and pg_order_proof_booking_ahead_sql() in
+ * pg_order_proof_line_done_sql() and pg_order_proof_booking_over_sql() in
  * one. '(1 = 0)' before the upgrade.
  *
  * @param string $line   the alias of the order_items row in the query
@@ -296,29 +297,47 @@ function pg_order_proof_line_waits_sql($line, $orders = 'orders')
                 SELECT 1 FROM order_item_proofs AS proof_open
                 WHERE (proof_open.order_item_id = " . $line . ".id) AND (proof_open.status IN ('sent', 'changes')))
         )
-        AND NOT " . pg_order_proof_line_done_sql($line, $orders) . pg_order_proof_booking_ahead_sql($line) . ")";
+        AND NOT " . pg_order_proof_line_done_sql($line, $orders) . "
+        AND NOT " . pg_order_proof_booking_over_sql($line) . ")";
 }
 
 /**
- * What a booking adds to the condition above. The order of its deposit never
- * leaves the shop, so the work is over with the booking: one that was
- * cancelled, not kept or done, or whose time has passed, waits for no answer.
- * '' where no booking points at an order.
+ * The condition a line meets once the booking its order is the deposit of is
+ * over: cancelled, not kept or done, or its time has passed. Such an order
+ * never leaves the shop, so the work ends with the booking: the line waits for
+ * no answer and its proofs are closed. '(1 = 0)' where no booking points at an
+ * order.
  *
  * @param string $line the alias of the order_items row in the query
  * @return string
  */
-function pg_order_proof_booking_ahead_sql($line)
+function pg_order_proof_booking_over_sql($line)
 {
     if (!function_exists('pg_booking_deposit_ready') || !pg_booking_deposit_ready()) {
-        return '';
+        return '(1 = 0)';
     }
 
-    return "
-        AND NOT EXISTS (
+    return "EXISTS (
             SELECT 1 FROM bookings AS proof_booking
             WHERE (proof_booking.order_id = " . $line . ".order_id)
                 AND ((proof_booking.status IN ('cancelled', 'no_show', 'done')) OR (proof_booking.end_at <= " . time() . ")))";
+}
+
+/**
+ * Why nobody sends or answers a proof of a line any more while its order is
+ * open. Pure.
+ *
+ * @param array $line given_back and booking_over, of pg_order_proof_line() or
+ *                    of a line of pg_order_proofs_of_orders()
+ * @return string a code of pg_order_proof_refusal(), '' for a line that is open
+ */
+function pg_order_proof_line_closed(array $line)
+{
+    if (!empty($line['given_back'])) {
+        return 'given_back';
+    }
+
+    return empty($line['booking_over']) ? '' : 'booking_over';
 }
 
 /**
@@ -358,8 +377,9 @@ function pg_order_proof_address_waits_sql()
  *
  * @param array|int $order_ids
  * @return array order id => waits (bool) and lines: order item id => state,
- *               waits, given_back (whole, so its proofs are closed), marked,
- *               ship_to_id, proofs (order_item_proofs rows, newest first)
+ *               waits, given_back (whole) and booking_over, which close its
+ *               proofs (pg_order_proof_line_closed()), marked, ship_to_id,
+ *               proofs (order_item_proofs rows, newest first)
  */
 function pg_order_proofs_of_orders($order_ids)
 {
@@ -386,7 +406,8 @@ function pg_order_proofs_of_orders($order_ids)
             order_items.ship_to_id,
             order_items.proof_required,
             " . pg_order_proof_line_waits_sql('order_items') . " AS waits,
-            " . pg_order_proof_line_given_back_sql('order_items') . " AS given_back
+            " . pg_order_proof_line_given_back_sql('order_items') . " AS given_back,
+            " . pg_order_proof_booking_over_sql('order_items') . " AS booking_over
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE
@@ -409,7 +430,7 @@ function pg_order_proofs_of_orders($order_ids)
         }
 
         $orders[$order_id]['waits'] = $orders[$order_id]['waits'] || $waits;
-        $orders[$order_id]['lines'][$id] = array('state' => $state, 'waits' => $waits, 'given_back' => ((int) $line['given_back'] === 1), 'marked' => $marked, 'ship_to_id' => (int) $line['ship_to_id'], 'proofs' => $line_proofs);
+        $orders[$order_id]['lines'][$id] = array('state' => $state, 'waits' => $waits, 'given_back' => ((int) $line['given_back'] === 1), 'booking_over' => ((int) $line['booking_over'] === 1), 'marked' => $marked, 'ship_to_id' => (int) $line['ship_to_id'], 'proofs' => $line_proofs);
     }
 
     return $orders;
@@ -433,7 +454,8 @@ function pg_order_proofs_waiting($order_ids)
  *
  * @param int $order_item_id
  * @return array|null id, order_id, order_status, order_number, reference_code,
- *                    given_back (1 when it was given back whole)
+ *                    given_back (1 when it was given back whole),
+ *                    booking_over (1 when the booking it is the deposit of is over)
  */
 function pg_order_proof_line($order_item_id)
 {
@@ -450,7 +472,8 @@ function pg_order_proof_line($order_item_id)
             orders.reference_code,
             orders.billing_email_address,
             orders.billing_first_name,
-            " . pg_order_proof_line_given_back_sql('order_items') . " AS given_back
+            " . pg_order_proof_line_given_back_sql('order_items') . " AS given_back,
+            " . pg_order_proof_booking_over_sql('order_items') . " AS booking_over
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE (order_items.id = '" . (int) $order_item_id . "')" . pg_order_item_active_sql());
@@ -520,6 +543,7 @@ function pg_order_proof_refusal($code)
         'cart' => lang('A proof can be sent once the order is placed.'),
         'cancelled' => lang('The order is cancelled, so its proofs are closed.'),
         'given_back' => lang('This item was refunded in full, so its proofs are closed.'),
+        'booking_over' => lang('The booking of this order was cancelled or has ended, so its proofs are closed.'),
         'file' => lang('Choose the file of the proof.'),
         'long' => lang(array('string' => 'Write at most {var:1} characters.', 'vars' => array(PG_ORDER_PROOF_TEXT_MAX))),
         'name' => lang('Write your name.'),
@@ -570,8 +594,8 @@ function pg_order_proof_send_problem($line, $file_id, $note)
         return 'cancelled';
     }
 
-    if (!empty($line['given_back'])) {
-        return 'given_back';
+    if (pg_order_proof_line_closed($line) !== '') {
+        return pg_order_proof_line_closed($line);
     }
 
     if ((int) $file_id <= 0) {
@@ -605,8 +629,8 @@ function pg_order_proof_answer_problem($line, array $proof, $answer, $user_id, $
         return 'cancelled';
     }
 
-    if (!empty($line['given_back'])) {
-        return 'given_back';
+    if (pg_order_proof_line_closed($line) !== '') {
+        return pg_order_proof_line_closed($line);
     }
 
     if (!in_array($answer, array('approved', 'changes'), true)) {

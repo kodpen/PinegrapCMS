@@ -16,6 +16,7 @@ module: email_preference_lists, form_subscription
 ## What is the hidden field preferences_drawn?
 - `opt_in:0,contact_group_35:1`: the boxes the page really drew and which stood ticked, read from the rendered layout (`pg_email_preferences_drawn_in()`), so a site's own layout without the first box or a list answers nothing for it.
 - The save compares with it, not with the database: a form sent twice, or again after Back, would read its own first save and take the lists still ticked as new, which subscribed a person who had just left.
+- `address:<16 hex>`: a digest of the address the page was drawn with. A member's save that posts that address back leaves the account's as it is. Before (#22890), a page left open in another tab while the address was changed put the old one back with the tick of one list, on the account, its username and the contact, and later mail went there.
 - A page drawn before the field has none: then the stored state and `pg_controls` count.
 
 ## What do rows from before do?

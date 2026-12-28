@@ -121,6 +121,23 @@ function test_job_post_with_cover_said()
 	pg_assert_true(ws_assist_rn_left_key(array('Title' => 'A')) !== ws_assist_rn_left_key(array('Title' => 'B')));
 }
 
+// A run that was to draw on a server that draws nothing.
+function test_job_post_with_cover_the_server_drew_none()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+	$bare = array('fields' => json_encode(array(array('name' => 'form', 'to' => 5), array('name' => 'files', 'to' => array()))));
+	$with = array('fields' => json_encode(array(array('name' => 'files', 'to' => array('Cover' => 12)))));
+	$words = 'Write one blog post and give it a cover image.';
+
+	pg_assert_same(true, ws_assist_making_missed('engine', $words, array($with, $bare)));
+	pg_assert_same(false, ws_assist_making_missed('', $words, array($bare)), 'it draws');
+	pg_assert_same(false, ws_assist_making_missed('engine', $words, array($with)), 'a free photo took its place');
+	pg_assert_same(false, ws_assist_making_missed('engine', $words, array()), 'nothing was written');
+	pg_assert_same(false, ws_assist_making_missed('engine', 'Write one short announcement.', array($bare)), 'none was asked for');
+	pg_assert_contains("empty(\$said['undrawn'])", pg_test_function_source('ws_assist_words_renew'));
+	pg_assert_contains('=== PG_SITE_KEEPER_ID', pg_test_function_source('ws_assist_words_kept'));
+}
+
 // A record that was refused and never proposed again: the job's words may
 // still say that it is ready.
 function test_job_post_with_cover_refused_record_said()

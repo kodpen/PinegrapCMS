@@ -249,6 +249,7 @@ function ws_change_types()
                 'image_alts'              => array('image_alts', array(100, 255), lang('Alt text'), '__image_alts'),
                 'options'                 => array('options', 20, lang('Options'), '__options'),
                 'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
+                'content'                 => array('content', 24, lang('Content'), 'content'),
                 'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
                 'address'                 => array('address', 255, lang('Catalog Name'), 'address_name'),
                 // The zones it ships to, the whole list; a new product that
@@ -1673,6 +1674,7 @@ function ws_change_value($field, $value)
             return ws_pr_value($field, $value);
 
         // Its country of origin, stock, shelves and a bundle's contents.
+        case 'content':
         case 'country':
         case 'stock_places':
         case 'shelves':
@@ -1781,6 +1783,14 @@ function ws_change_value_refusal($field, $value, $label)
         return ($measure === 'weight')
             ? lang(array('string' => '{var:1} is a figure with its unit, such as 300 g, 0.3 kg or 0.5 lb.', 'vars' => (string) $label))
             : lang(array('string' => '{var:1} is a figure with its unit, such as 30 cm or 12 in.', 'vars' => (string) $label));
+    }
+
+    // A list names the entry that is wrong.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_list_refusal.php');
+    $entry = ws_change_list_refusal($field, $value, (string) $label);
+
+    if ($entry !== '') {
+        return $entry;
     }
 
     // One of the few, and none was chosen.
@@ -5317,6 +5327,13 @@ function ws_change_store_row($request, $message_id, $row, $made)
     $row['snapshot'] = ws_content_rules_stamp($request, $row);
     $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
+    // What a task is tagged with, by name, and its labels: they may be deleted
+    // before the press.
+    if ($row['type'] === 'task') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+        $row['fields'] = ws_change_tags_named($row['fields'], 'task', (int) $request['requested_by']);
+    }
+
     if (($job_id > 0) && ($row['action'] === 'create')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
         $row['fields'] = ws_keeper_marked_fields($job_id, $row);
@@ -6431,6 +6448,15 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $can_undo = !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time(), $types)
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
 
+        // The undo of a new page would be refused: the reason stands under
+        // the change in place of the button.
+        $undo_held = $can_undo ? ws_assist_pn_undo_held($row) : '';
+
+        if ($undo_held !== '') {
+            $can_undo = false;
+            $chosen[] = $undo_held;
+        }
+
         if (((int) $row['record_id'] > 0) && !(($action === 'delete') && ($row['status'] === 'applied'))) {
             if ($types[$type]['tag'] !== '') {
                 $record_html = ws_render_inline('<#' . $types[$type]['tag'] . ':' . (int) $row['record_id'] . '>', $refs);
@@ -6578,6 +6604,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+    $out = ws_change_tags_told($viewer, $rows, $out);
 
     $out = ws_change_gone_told(ws_change_gone_ids($rows, $types), $out);
 
@@ -6825,6 +6852,21 @@ function ws_change_apply_record_check($viewer, $change)
     $fields = is_array($fields) ? $fields : array();
     $values = array();
 
+    // A tag, a label or a blocking task of a task that was deleted since costs
+    // that alone, and is no change of the record.
+    $tags = array('gone' => array(), 'words' => '');
+
+    if (($type === 'task') && ($action !== 'delete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+        $tags = ws_change_tags_left($viewer, $change, $record, $fields, array_column($fields, 'to', 'name'));
+
+        if ($tags['error'] !== '') {
+            return $fail($tags['error']);
+        }
+
+        $fields = $tags['fields'];
+    }
+
     // Made against other values than the record holds now: somebody changed it
     // meanwhile, and their change is not written over (nor deleted).
     foreach ($fields as $item) {
@@ -6993,7 +7035,7 @@ function ws_change_apply_record_check($viewer, $change)
         }
     }
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'record' => $record, 'fields' => $fields, 'values' => $values);
+    return array('ok' => true, 'error' => '', 'stale' => false, 'record' => $record, 'fields' => $fields, 'values' => $values, 'tags_gone' => $tags['gone'], 'tags_words' => $tags['words']);
 }
 
 /**
@@ -7355,6 +7397,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $warnings[] = $bookings['text'];
     }
 
+    // What was left out: by name to who applied it, by kind in the decision.
+    // The change keeps what was written.
+    if (!empty($laid['tags_gone'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+        $warnings[] = ws_change_tags_out($laid['tags_words']);
+        $notice = trim($notice . "\n" . ws_change_tags_out(ws_change_tags_words($laid['tags_gone'])));
+        $change['fields'] = (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
+    }
+
     // So are the other ways in of an account given another e-mail address:
     // the card says them too, to whoever may change the account.
     $ways_in = ws_ways_in_after($viewer, $type, $action, $record, $values);
@@ -7434,7 +7486,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // A post the Site keeper put on the site by itself, not a submission's status.
     if (($type === 'form') && $named && pg_user_id_is_keeper($viewer['id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
-        $body = (ws_keeper_change_publishes($change) && (array_keys($values) === array('complete')))
+        $body = (ws_keeper_change_publishes($change) && ws_keeper_publication_alone($fields))
             ? lang(array('string' => '{var:1} was published on the site.', 'vars' => '<#form:' . $record_id . '>')) : $body;
     }
 
@@ -9526,7 +9578,7 @@ function ws_change_write_erp_quote($viewer, $action, $record, $values)
             'vars'   => (string) ($record['full_number'] ?? ''),
         )));
 
-        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id']);
+        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id'], 'notice' => (string) ($made['notice'] ?? ''));
     }
 
     if ($action !== 'create') {
