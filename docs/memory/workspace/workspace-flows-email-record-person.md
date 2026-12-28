@@ -12,6 +12,9 @@ description: Flow e-mail box to the person of the run's record (B8): recipient r
 - A run an event started keeps the event's contact as its subject (`workspace-flows-leave.md`); its address still comes from the event's record.
 - `ws_flow_mail_person()`: the record read with the owner's rights (`ws_step_record_get_read()`; a mail by `ws_can_read_channel()` on its channel), then the address: `orders.billing_email_address`, `get_submitter_email_address()`, `bookings.email`, `contacts.email_address`, `ws_mail_conversations.customer_email`.
 
+## An order with two ticket kinds for one date?
+- Each line starts a run; the first writes, the others say why not (`ws_flow_reservation_told_line()`, #22889). A text with `trigger.quantity` goes for each line.
+
 ## An order a marketplace sold?
 - Nothing is sent to its buyer, whom the marketplace tells (the address is its relay): `orders.type` `marketplace`, read by `ws_flow_marketplace_buyer()`, which the e-mail, SMS and WhatsApp boxes share; the run and Try say `ws_flow_marketplace_buyer_line()` (#17817). A typed address is written to as before.
 
@@ -21,7 +24,7 @@ description: Flow e-mail box to the person of the run's record (B8): recipient r
 
 ## When it cannot write?
 - No record, a record the owner may not read, no valid address, or marketing without consent: the box settles done, outcome done, `sent` 0, the reason as its result; the boxes after it go on (a condition on `sent` can branch). Not failed: a person not to write to is no error.
-- A run a calendar reservation started writes nothing once its date is gone or its place was given back (`ws_flow_reservation_over_line()`, #19092), nor when another line of its order already had this box's words for the date (`ws_flow_reservation_told_line()`, #22889; a text with `trigger.quantity` goes for each line).
+- A run a calendar reservation started writes nothing once its date is gone or its place was given back (`ws_flow_reservation_over_line()`, #19092, `commerce/online-talk-hunt.md`).
 - A marketing e-mail in a run a delivery started: not for an order cancelled, returned whole or no longer delivered, and once an order ([[workspace-flows-quick-setup-review-recipe]]).
 - Try: without a run it says it writes to the record's person; with a run it names the reason or fills the address as the run would.
 
