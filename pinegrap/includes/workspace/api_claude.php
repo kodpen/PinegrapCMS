@@ -3617,6 +3617,11 @@ function ws_api_claude_answer($params)
 
     $text = ws_api_claude_text_with_left_out($text, $drafts);
 
+    if ($summary) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest.php');
+        $text = ws_keeper_digest_missed_said($text, time());
+    }
+
     if ($summary && (!empty($params['tasks']) || !empty($params['changes']) || !empty($params['chain']))) {
         api_fail_validation(lang('The daily summary is answered with text only: no tasks, no changes.'), empty($params['tasks']) ? 'changes' : 'tasks');
     }
