@@ -46,7 +46,29 @@ function qr_read_test_code($version, $level)
 		$text .= chr(33 + ((($i * 37) + ($length * 5)) % 90));
 	}
 
-	return array('text' => $text, 'version' => $version, 'level' => $level, 'rows' => pg_qr_matrix($text, $level));
+	// Longer than what pg_qr_matrix() takes: drawn by its generator directly.
+	$rows = ($length > pg_qr_max_length()) ? qr_read_test_rows($text, $version, $levels[$level], QR_MODE_8BIT_BYTE) : pg_qr_matrix($text, $level);
+
+	return array('text' => $text, 'version' => $version, 'level' => $level, 'rows' => $rows);
+}
+
+// The generator's own code of a version and a mode, whatever the length.
+function qr_read_test_rows($text, $version, $correction, $mode)
+{
+	$qr = new QRCode();
+	$qr->setTypeNumber($version);
+	$qr->setErrorCorrectLevel($correction);
+	$qr->addData($text, $mode);
+	$qr->make();
+	$rows = array();
+
+	for ($y = 0; $y < $qr->getModuleCount(); $y++) {
+		for ($x = 0; $x < $qr->getModuleCount(); $x++) {
+			$rows[$y][$x] = $qr->isDark($y, $x) ? 1 : 0;
+		}
+	}
+
+	return $rows;
 }
 
 function qr_read_test_codes($versions, $levels = array('L', 'M', 'Q', 'H'))
@@ -105,6 +127,43 @@ function test_qr_read_every_version_and_level()
 
 	if ($result !== null) {
 		pg_assert_same(104, $result['read'], 'thirteen versions, four levels, upright and turned');
+	}
+}
+
+// A volunteer poster's address with a long place name in Cyrillic or Arabic
+// letters needs version 14 and up: the page never answered to it.
+function test_qr_read_every_larger_version()
+{
+	foreach (array(range(14, 22), range(23, 31), range(32, 40)) as $versions) {
+		$codes = array();
+
+		foreach ($versions as $version) {
+			$codes[] = qr_read_test_code($version, 'LMQH'[$version % 4]);
+			$codes[] = qr_read_test_code($version, 'LMQH'[($version + 2) % 4]);
+		}
+
+		$result = qr_read_test_run('large', $codes);
+
+		if ($result !== null) {
+			pg_assert_same(18, $result['read'], 'nine versions, two levels, one upright and one turned');
+		}
+	}
+}
+
+// Digits and capitals have a longer count of their own from version 27 up.
+function test_qr_read_digits_and_capitals_in_every_size()
+{
+	$codes = array();
+
+	foreach (array(3, 16, 26, 27, 34) as $version) {
+		$codes[] = array('text' => str_repeat('0123456789', 7), 'version' => $version, 'level' => 'M', 'rows' => qr_read_test_rows(str_repeat('0123456789', 7), $version, QR_ERROR_CORRECT_LEVEL_M, QR_MODE_NUMBER));
+		$codes[] = array('text' => 'AZ09 $%*+-./:B', 'version' => $version, 'level' => 'H', 'rows' => qr_read_test_rows('AZ09 $%*+-./:B', $version, QR_ERROR_CORRECT_LEVEL_H, QR_MODE_ALPHA_NUM));
+	}
+
+	$result = qr_read_test_run('large', $codes);
+
+	if ($result !== null) {
+		pg_assert_same(10, $result['read'], 'five versions, two kinds of text');
 	}
 }
 
@@ -185,20 +244,6 @@ function test_qr_read_our_texts_in_many_scripts()
 	if ($result !== null) {
 		pg_assert_same(28, $result['read'], 'seven texts, four levels');
 	}
-}
-
-function test_qr_read_larger_version_is_not_read()
-{
-	$codes = qr_read_test_codes(array(14, 18));
-
-	foreach ($codes as &$code) {
-		$code['text'] = null;
-	}
-
-	unset($code);
-
-	qr_read_test_run('makers', $codes);
-	pg_assert_same(8, count($codes));
 }
 
 function test_qr_read_camera_frames()

@@ -88,6 +88,21 @@ var parts = {
         });
     },
 
+    // The same in a picture that holds the large ones, every other one upright.
+    large: function () {
+        codes.forEach(function (code, index) {
+            var degrees = (index % 2) ? (11 + (index * 67)) : 0;
+
+            check('at ' + degrees + ' degrees', code, {
+                width: 1050,
+                height: 1050,
+                random: random,
+                blur: 1,
+                quad: picture.turned(525 + (random() * 7), 525 + (random() * 7), code.rows.length * 4, degrees)
+            });
+        });
+    },
+
     // What a hand and a room do to the picture.
     hard: function () {
         codes.forEach(function (code) {
