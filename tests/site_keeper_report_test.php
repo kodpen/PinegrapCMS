@@ -112,14 +112,15 @@ function test_site_keeper_report_goes_to_each_reader()
 	pg_assert_same('Shop: The payment of an order failed: Order 1041', $out['mails'][0]['subject']);
 	pg_assert_same(array('html', 'system', true), array($out['mails'][0]['format'], $out['mails'][0]['type'], $out['mails'][0]['queue']));
 
-	$body = $out['mails'][0]['body'];
+	$body = preg_replace('~(/site_keeper\.php)\?keeper_seen=[0-9a-f]{24}"~', '$1"', $out['mails'][0]['body'], -1, $marks);
+	pg_assert_same(1, $marks, 'the link carries the mark of this mail');
 
 	foreach (array('What it saw', 'Changed nothing', 'What waits for you', 'Somebody has to look at it: Order 1041', 'A reply to this e-mail is not an order') as $words) {
 		pg_assert_contains($words, $body);
 	}
 
 	pg_assert_same(1, substr_count($body, 'href='));
-	pg_assert_true(preg_match('~href="https://shop\.example/pinegrap/site_keeper\.php\?keeper_seen=[0-9a-f]{24}"~', $body) === 1);
+	pg_assert_contains('href="https://shop.example/pinegrap/site_keeper.php"', $body);
 	pg_assert_false(strpos($body, '<form') !== false);
 }
 
