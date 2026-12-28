@@ -13,7 +13,7 @@ module: preorder
 - On the back order path: the product screen (`pg_preorder_from_post()`) and the API turn `backorder` on with it, so every stock gate of cart and checkout lets it through.
 - Turned on it needs a date after today (`pg_preorder_problem()`); the screen and the API refuse otherwise.
 - How many may be sold this way: [[preorder-limit]].
-- The counter refuses it until its day (lasting behaviour open, #23006): [[counter-sale-preorder]].
+- The counter refuses it until its day (2026.11.0 only, #23006): [[counter-sale-preorder]].
 
 ## When does a pre-order run?
 - `pg_preorder_active()`: flag set, date after today, and no stock in hand (tracked with quantity above 0 ships now; untracked: the date alone). Readers decide live.
