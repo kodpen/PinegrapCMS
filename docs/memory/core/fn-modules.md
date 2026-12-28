@@ -919,7 +919,7 @@ description: Generated from the module field of the memory files: each includes/
 - `place_tiles`: [[designer-blocks-map]], [[designer-blocks-map-loading]]
 - `places`: [[place-packs]], [[tr-place-list]]
 - `post_vars`: [[order-hundred-lines-hunt]]
-- `preorder`: [[book-launch-hunt]], [[garden-centre-spring-hunt]], [[late-december-shop-erp-hunt]], [[order-legal-preorder-delivery]], [[preorder-classic-pages]], [[preorder-limit]], [[preorder-out-question-speed]], [[preorder-said-everywhere]], [[preorder-ship-dates]], [[presale-campaign-hunt]], [[product-bundle-parts-told]], [[product-preorder]]
+- `preorder`: [[book-launch-hunt]], [[counter-sale-preorder]], [[garden-centre-spring-hunt]], [[late-december-shop-erp-hunt]], [[order-legal-preorder-delivery]], [[preorder-classic-pages]], [[preorder-limit]], [[preorder-out-question-speed]], [[preorder-said-everywhere]], [[preorder-ship-dates]], [[presale-campaign-hunt]], [[product-bundle-parts-told]], [[product-preorder]]
 - `preorder_access`: [[preorder-file-opens-on-its-day]], [[site-walks-left-untried-hunt]]
 - `price_history`: [[bulk-price-change-points-to-offers]], [[market-price-history]], [[reference-price-before-first-price]], [[struck-price-whole-units]], [[widget-currency-symbol-once]]
 - `prices_with_tax_setting`: [[prices-with-tax-switch]]
