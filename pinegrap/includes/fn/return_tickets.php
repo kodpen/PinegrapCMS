@@ -116,6 +116,48 @@ function pg_return_unpaid_text()
 }
 
 /**
+ * What the ERP's return screen says of an invoice whose order still holds
+ * valid tickets: a return written there corrects the invoice alone. Pure.
+ *
+ * @param int  $tickets the order's valid tickets
+ * @param int  $order_id
+ * @param bool $shop    whether this person may open the shop's orders
+ * @return string HTML, '' without tickets
+ */
+function pg_return_erp_tickets_html($tickets, $order_id, $shop)
+{
+    if ((int) $tickets < 1) {
+        return '';
+    }
+
+    return '<div class="alert theme-warning my-5">'
+        . h(lang(array('string' => 'Valid tickets on this invoice\'s order: {var:1}. A return written here corrects the invoice alone: the tickets stay valid and their places taken. To take tickets back, record the return on the order; its return invoice follows from there.', 'vars' => array((int) $tickets))))
+        . ($shop ? ' <a href="add_return.php?order_id=' . (int) $order_id . '">' . h(lang('Record a Return')) . '</a>' : '') . '</div>';
+}
+
+/**
+ * pg_return_erp_tickets_html() of an invoice.
+ *
+ * @param array $invoice erp_invoices row: direction, order_id
+ * @param array $user    validate_user()
+ * @return string HTML
+ */
+function pg_return_erp_tickets_note(array $invoice, array $user)
+{
+    $order_id = (int) ($invoice['order_id'] ?? 0);
+
+    if (((string) ($invoice['direction'] ?? '') !== 'sales') || ($order_id < 1) || !pg_event_tickets_ready()) {
+        return '';
+    }
+
+    return pg_return_erp_tickets_html(
+        (int) db_value("SELECT COUNT(*) FROM event_tickets WHERE (order_id = '" . $order_id . "') AND (state = 'valid') AND " . pg_event_ticket_unit_stands_sql()),
+        $order_id,
+        ((int) $user['role'] < 3) || !empty($user['manage_ecommerce'])
+    );
+}
+
+/**
  * The lines of an order staff can record a return of, with their tickets:
  * pg_return_order_lines() and the lines without a delivery. Those of an
  * order that waits for its payment are left out.

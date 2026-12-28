@@ -130,7 +130,10 @@ function test_event_ticket_fewer_every_refusal_has_its_words()
 	}
 
 	pg_assert_same(19, count(array_unique($words)));
-	pg_assert_contains('return in the ERP', pg_event_ticket_fewer_refusal_text('document'));
+	$document = pg_event_ticket_fewer_refusal_text('document');
+	pg_assert_contains('cancel it', $document, 'without the invoice the reservation can be made smaller');
+	pg_assert_contains('return recorded on the order', $document, 'the return that voids the tickets and frees the places');
+	pg_assert_contains('alone leaves the tickets valid', $document, 'the ERP\'s return touches neither');
 }
 
 function test_event_ticket_fewer_equals_an_order_placed_small()
