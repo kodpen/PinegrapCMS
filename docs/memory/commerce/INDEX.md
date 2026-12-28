@@ -207,6 +207,7 @@
 - carrier-webhook-hunt.md: Bug hunt of carrier labels and the carrier webhook (2026-12-18, #16182): created over a parcel on its way fixed, what read clean, what was left
 - carrier-webhook-retired-keys.md: Carrier webhook keys dropped at a switch-off or Disconnect, or replaced for newly typed keys, are remembered (last 5), so an old address still posting gets 403 off instead of a firewall offence
 - carrier-webhook.md: carrier_webhook.php (2026.11.0, #3245): a label service's parcel status messages written through the tracking write-back, key in the URL, optional signature check, registration, answers, firewall
+- cart-applied-offers-taken.md: Which offers the designed cart's "Applied Offers" names: those a line, the order or a delivery took, by the reader of the designed checkout; one mark a line, the gift taken from a discounted line
 - cart-bundle-part-forms.md: Both carts ask the product forms of a set's parts, no order is paid without a required answer, a line holds at most 100 pieces of a part, what it costs (#19159)
 - cart-checkout-shipping-closed.md: Checkout in the cart, classic and designed, tells the buyer on the shipping step which arrival day or shipping method closed since it was chosen, by name and per recipient (#20348)
 - cart-checkout-wording.md: The saved-cart sentence above the ?r= link (no cart label in it) and the cart starter's "Order summary" card heading (#17159, PR #17175).
@@ -923,6 +924,7 @@
 - order-withdrawals.md: The online right of withdrawal, its model: which orders and lines can be withdrawn from, until when, the pieces left, the repeat guard, how a statement is written, what an erasure does [decision: decisions-made-product-426.md, decisions-made-schema-108.md]
 - orders-bulk-payment-fee.md: Fee kept from the payment in the Orders list's Payment Received dialog: a carrier or payment service that pays out less than the orders cost, the expense it becomes, tax rate, supplier, refusals [decision: here]
 - orders-bulk-payment-received.md: Payment Received for many selected orders on the Orders list (bulk bar): which orders it takes, the review before it records, the till, date and receipts with the ERP on, what one failure does
+- orders-by-message-hunt.md: Bug hunt of orders by message (2026-12-28): a cart quote opened in two browsers, emptied, cut to stock, its order cancelled, its link copied on a phone; read clean, left
 - orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left [decision: here]
 - orders-export-portions.md: Orders › Export reads and writes the orders in portions of 500, for the single file, the Excel file and the multiple files; time limit, when an order is marked exported, the zip on disk
 - orders-filters-one-module.md: The Orders list's filters as SQL live in one module (includes/fn/order_page_list.php) that the figures, the list and the exports read; what the filter array holds and its traps
@@ -1343,6 +1345,7 @@
 - staff-filled-cart.md: A cart or order staff take in a "Log in as User" session (#20752): the customer gets no abandoned-order e-mail for it, and its ad conversion row goes without the person [decision: decisions-made-product-383.md]
 - staff-store-credit-card.md: Store Credit card on Edit User: the answer on the card, typed values kept, Void asked after the reason check, the Voided state in every language, Source and Last day
 - starter-checkout-payment-methods.md: The starter site's five checkout layouts draw every connected payment method (PayTR, PayPal Checkout, Pay with iyzico): the shared row pg_payment_checkout_row_html() and its test (#21027)
+- stationery-wholesaler-hunt.md: Bug hunt of a stationery wholesaler that sells to offices (2026-12-28): forty lines at once by product code, last month's list again, boxes and single pieces, quantity price steps
 - stock-closed-in-reports.md: Units at a stock location closed to sale in the reports: counted apart in every figure of what the stock is worth, left out and named in what can be sold or ordered; every reader listed [decision: here]
 - stock-holds-hunt.md: The first bug hunt of stock holds (2026-12-17): the completion that counted taken units twice, what read clean, what was left
 - stock-holds-placing.md: Where submit_order.php places the stock hold before the payment (SH3), the way back when units are not free, a payment's return, and the releases on a failed payment and at the cart [decision: decisions-made-product-292.md]
@@ -1490,6 +1493,7 @@
 - to-ship-count-speed.md: How the To ship count and the quick filter counts of All Orders are read over a million orders: which rows, in which order, the figures, why it still takes seconds and why no index helps
 - tool-library-hunt.md: Bug hunt of a tool and toy library that lends to its members (PR #22951): membership, bookings with a deposit, the ERP's held deposit, one member's file and erasure [decision: decisions-made-product-439.md, decisions-made-product-444.md]
 - town-cinema-hunt.md: Bug hunt of a town cinema's week (#22781): a school that came with fewer, two showings of one film, a showing cancelled, after midnight; fixed, clean, left
+- toy-shop-returns-hunt.md: A toy shop's days after the holidays, walked (#22995): stock told when goods are sent again, presents, vouchers, one toy of a set, two years' papers; what read clean, what is left
 - tr-district-carriers.md: What sends and writes ship_tos.district (#3654): the four Turkish carrier drivers (district first, city fallback), the needs-district hook, the n11 and Trendyol imports [decision: decisions-made-product-12.md]
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]
 - tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district [decision: decisions-made-product-17.md]
@@ -1518,6 +1522,7 @@
 - typed-whole-amounts.md: Panel forms refuse a typed fraction in a currency without decimals (JPY, KRW, CLP, VND), naming it; an old stored one still saves; import, bulk price changes and variant rules round
 - tyre-shop-season-hunt.md: Bug hunt of a tyre shop's change of season (2026-12-28): the quantity box and Default Quantity, a busy calendar cut at 500 bookings; what read clean, what was left
 - unit-price-cart-line.md: The price per kilo, litre, metre or piece on a cart and checkout line, and the designer's Unit price and Content bindings beside Price: where, one read, never twice [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
+- unit-price-feeds.md: A product's content in the Google feed, the Merchant Center push, both RSS feeds and the structured data (unit_pricing_measure, UnitPriceSpecification): units, two decimals, when nothing is sent [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
 - unit-price-shop-window.md: The price per kilo, litre, metre or piece beside a shop window price: where it stands, which variant a group card speaks for, the functions and script keys, what it costs [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
 - units-to-send.md: The one reader of what has left the shop and what is still to send, per order line: pg_units_to_send(), pg_orders_units_to_send(); what counts as sent, refunded before sending, not known [decision: decisions-made-product-398.md]
 - untried-money-pairs-hunt.md: Bug hunt of untried money pairs (2026-12-28): refund by lines with a set, a form fee, stock locations; a back-dated till; exchanges with invoices; a shop in yen; what was fixed and left
@@ -1580,6 +1585,7 @@
 - withdrawal-page.md: withdraw.php, the public page to withdraw from an order: its three doors, two steps and receipt, the receipt mail and its retries, the switch in Site Settings, what holds when it is off [decision: decisions-made-product-419.md]
 - withdrawal-panel.md: A buyer's online statement of withdrawal in the panel: the Withdrawals tab of the Returns screen, one statement's screen, its moves, who is told, the reminders, what two people at once leave [decision: decisions-made-product-416.md]
 - withdrawal-return-money-day.md: "A return opened from a statement of withdrawal: in time when the statement was, its money due on the statement's day, which may wait for the goods; readers, bells (#21937, #21939)"
+- yearly-round-hunt.md: The bug hunt of a craftsman's yearly round (2026-12-28, PR #22981): reminding last year's customers, a private customer's home address on the invoice, the invoice and receipt on a phone, 29 February
 - yoga-studio-hunt.md: Bug hunt of a yoga studio's week (2026-12-24): classes of twelve places, a removed date, the waiting list, a monthly membership, a free first class, a French customer; what it fixed, read clean, left
 - zero-rate-zone-pays-no-tax.md: A buyer in a tax zone of 0 % pays the shipping without its tax, as the goods; a product with its own rate is still taxed there; the one function both ask (#20398) [decision: decisions-made-product-350.md]
 - zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535) [decision: decisions-made-product-147.md]

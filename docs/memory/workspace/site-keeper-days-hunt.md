@@ -25,7 +25,7 @@ description: Bug hunt of the Site keeper from its set-up to its removal, without
 
 ## How is a month walked on a sandbox?
 - `faketime` with a file for PHP, and `init_connect` with `SET timestamp` for MariaDB: with PHP's clock alone the alerts and the last runs are wrong.
-- `job.php` alone does not carry a waiting request on: call `workspace_recurring_job.php` after it, else a job looks stuck.
+- `job.php` alone carries a waiting request on, at the end of its tick (`assistant-requests-carried-on.md`).
 - A command-line request needs a `SCRIPT_NAME` below the software's folder, or it stores a wrong path for the site's links.
 
 ## What was not tried?

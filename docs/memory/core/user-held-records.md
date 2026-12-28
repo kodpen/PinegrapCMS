@@ -7,6 +7,7 @@ module: user_held, user_left_behind
 ## Where does each count in the two questions lead?
 - Open tasks: My Tasks, "Everyone", kept to the person (`workspace_tasks.php?person=5&agents=1`; `workspace/workspace-task-filters.md`).
 - Bookings, customer visits, running flows, flows of others, scheduled messages, campaigns, applications: the screen `user_held.php?id=5&kind=visits`, one kind at a time. The Work Calendar and the booking agenda show one month and the other lists have no filter by person, so none of them could show just the records counted.
+- Submitted forms whose Form Editor the person is (`records`): the Submitted Forms list with its Form Editor filter, where the bulk "Form Editor" gives them all to a colleague (`pg_user_edited_records_link()`). The filter finds part of a username, so there is no link when it would show others' records.
 - Notes and tables only the person can open: plain words, as no list can show them to anybody else.
 - The count and the rows read one condition, `pg_user_left_behind_queries()` (`includes/fn/user_left_behind.php`): a changed rule goes there.
 

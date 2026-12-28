@@ -67,6 +67,22 @@ function test_user_left_behind_names_customer_visits_ahead()
 	pg_assert_contains("'visits'  => array('ws_event_people', 'user_id',", $source, 'counted where the plan is there');
 }
 
+// The person may be the only one who edits a listing: with the account gone
+// nobody is left on it, and neither question said so.
+function test_user_left_behind_names_records_of_a_form_editor()
+{
+	pg_assert_same('What is left behind: open tasks given to the account: 1; submitted forms that lose their Form Editor: 14.', pg_user_left_behind_text(array('tasks' => 1, 'records' => 14)));
+	pg_assert_same(
+		'Disable this account? Submitted forms with this person as Form Editor, which stay as they are: 14.',
+		pg_user_disable_question(array('records' => 14), array('subscriptions' => array(), 'credit' => '', 'points' => 0))
+	);
+
+	$query = pg_user_left_behind_queries(7, false)['records'] ?? array('', '', '');
+	pg_assert_same(array('forms', 'form_editor_user_id'), array($query[0], $query[1]));
+	pg_assert_contains("forms.form_editor_user_id = '7'", $query[2]);
+	pg_assert_contains("forms.form_editor_user_id = '-1'", pg_user_left_behind_queries(0, false)['records'][2] ?? '', 'no account: not every record without an editor');
+}
+
 // Deleting ends the credit and the points; a subscription goes on.
 function test_user_still_has_names_what_a_customer_keeps()
 {

@@ -214,6 +214,7 @@
 - file-replaced-same-name-hunt.md: Bug hunt of a file or picture replaced under its name (2026-12-23): documents, CSS backgrounds, posters, panel thumbnails, turned pictures; read clean, left
 - file-write-keeps-old.md: Writing over a stored file goes through pg_file_write_whole(): the screens and passes that do, what a failed write leaves, and the writers not yet moved
 - find-and-replace-architecture.md: find_and_replace.php table definition shape ($all_table_defs fields), url_raw URL rules, ECOMMERCE/ADS gating, and the refusals that keep a replace from writing where it should not.
+- firm-changes-hands-hunt.md: Bug hunt of a small shop sold with its running site (PR 22998): the old company's İşbaşı cards, Stripe refunds, old name in more places, old carrier parcels; clean, left
 - folder-access-readers-hunt.md: Bug hunt of folder access types in the site readers other than get_page.php (2026-12-15): classic gallery albums, search page message, if tag; what read clean
 - folder-private-access-walk.md: Who opens a private folder: a valid aclfolder row on it or on any folder above; an ended row counts as no row; "expired" only when nothing gives access; who asks, and the walks that differ
 - folder-rights-read-once.md: A user's folder rights and the folders' parents are read once, not once a folder and row: which functions ask, the two seconds the reading is used, what drops it, queries before and after a screen

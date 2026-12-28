@@ -16,7 +16,7 @@ module: ecommerce
 ## How is it worked out?
 - `pg_offer_action_target_shippable($offer_action, $ship_tos)` answers 1 for a cheapest target once a line of the cart goes to a recipient; `apply_offers_to_cart()` and `get_best_offer_id()` then ask `validate_offer()` and `pg_offer_cheapest_units($offer_id, $offer_action, $ship_to_id)` for one recipient after another.
 - `pg_offer_action_ship_tos()` leaves group 0 out: `validate_offer()` without a recipient answers for the whole order, and an unshipped item would have been freed on its account.
-- The designed cart's Applied Offers asks `pg_offer_cheapest_applies()`: it listed the offer once the whole cart met the conditions, though no recipient did.
+- The designed cart's Applied Offers names the offer once a line took it, so not when only the whole cart meets the conditions and no recipient does ([[cart-applied-offers-taken]]).
 
 Tests: `tests/offer_cheapest_gift_card_recipient_test.php`.
 

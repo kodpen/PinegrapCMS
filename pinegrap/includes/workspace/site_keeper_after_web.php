@@ -123,7 +123,7 @@ function ws_keeper_after_web_reads($job, $name, $args)
     $duty = ws_keeper_job_duty($job);
 
     // The list names the tools of its MCP servers in their own words.
-    return ws_keeper_after_web_apart($duty) && ((($args['source'] ?? '') !== 'list') || empty($duty['mcp']));
+    return ws_keeper_after_web_apart($duty) && ((($args['source'] ?? '') !== 'list') || empty($duty['services']));
 }
 
 /**

@@ -1157,6 +1157,20 @@ function ws_assist_recheck_verdict($job, $request, $now)
 
     $config = json_decode((string) ($job['config'] ?? ''), true);
     $time = (int) ($config['time'] ?? WS_ASSIST_TIME);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+    // The site makes its calls, some a tick of the general job: the time it
+    // was worked on counts, not the wait between two ticks.
+    if (ws_request_is_carried($request)) {
+        if (ws_request_worked_of($config, (int) ($request['id'] ?? 0)) >= $time) {
+            return 'time';
+        }
+
+        $moved = max((int) ($request['created_at'] ?? 0), (int) ($request['claimed_at'] ?? 0), (int) ($request['sent_at'] ?? 0));
+
+        return ((int) $now - $moved < WS_CARRY_WAIT) ? 'wait' : 'stale';
+    }
+
     // A further request (an answer, a reply on the card) has its own time.
     $from = max((int) $job['started_at'], (int) ($request['created_at'] ?? 0));
 
@@ -2077,6 +2091,13 @@ function ws_assist_kick_later()
     $kept = true;
 
     register_shutdown_function(function () {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+        // The general job goes on with them as its tick ends.
+        if (ws_requests_carry_later(false)) {
+            return;
+        }
+
         if ((PHP_SAPI !== 'cli') && function_exists('fastcgi_finish_request')) {
             @fastcgi_finish_request();
         }
@@ -3420,14 +3441,29 @@ function ws_assist_step_settle($job)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
         $job['error'] = ws_fail_job_said($job);
-
-        return ws_flow_step_fail($step, 'waiting', trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => $job['error']))),
-            ws_assist_result_data($job, $items), function () use ($job) {
-                return ws_flow_again_sentence(ws_flow_again_job($job));
-            });
+        $said = trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => $job['error'])));
+    } else {
+        $said = trim(lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => $label)) . ' ' . ws_assist_stopped_said($job));
     }
 
-    return ws_flow_step_settle($step, 'waiting', 'done', $outcome, trim(lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => $label)) . ' ' . ws_assist_stopped_said($job)), ws_assist_result_data($job, $items));
+    $data = ws_assist_result_data($job, $items);
+
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silent.php');
+
+        if (ws_keeper_silent_again($job, $step, $said, $data, time())) {
+            return true;
+        }
+    }
+
+    if ($outcome === 'failed') {
+        return ws_flow_step_fail($step, 'waiting', $said, $data, function () use ($job) {
+            return ws_flow_again_sentence(ws_flow_again_job($job));
+        });
+    }
+
+    return ws_flow_step_settle($step, 'waiting', 'done', $outcome, $said, $data);
 }
 
 /**
