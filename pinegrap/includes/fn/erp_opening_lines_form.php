@@ -4,9 +4,9 @@
  *
  * The screens of an opening balance in lines (erp_opening_lines.php):
  * Accounts, Opening balances, "In lines" at an account
- * (erp_accounts.php?view=openings&lines=<account>) takes one row for each
+ * (erp_accounts.php?view=openings&lines_of=<account>) takes one row for each
  * document that was open on the day the books start, and shows the lines there
- * already; "Change" at a line (&lines=<account>&line=<line>) corrects it.
+ * already; "Change" at a line (&lines_of=<account>&line=<line>) corrects it.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
