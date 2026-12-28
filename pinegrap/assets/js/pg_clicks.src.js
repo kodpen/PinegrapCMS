@@ -431,6 +431,7 @@
     // moment ends the scroll or leaves the field.
     var moved = 0;
     var forms = [];
+    var names = new WeakMap();
     var formsSent = false;
 
     function note(list, parts) {
@@ -584,6 +585,12 @@
             return entry.form === form;
         })[0];
 
+        // Named at the first thing typed, before the page's own scripts hear
+        // of it: a label can show what was typed or the file picked.
+        if (!names.has(el)) {
+            names.set(el, fieldName(el, host));
+        }
+
         if (filled) {
             forget(form);
             forms.push({ form: form, el: el });
@@ -617,7 +624,7 @@
         if (leaving && !formsSent) {
             formsSent = true;
             forms.slice(0, 5).forEach(function (entry) {
-                note('f', fieldName(entry.el, host));
+                note('f', names.get(entry.el));
             });
         }
 

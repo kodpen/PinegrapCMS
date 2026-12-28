@@ -495,6 +495,19 @@ function test_page_trouble_script_never_names_the_answer_picked()
 	}
 }
 
+// A label can show what was typed or the name of the file picked.
+function test_page_trouble_script_names_a_field_before_its_label_repeats_what_was_typed()
+{
+	$out = page_trouble_test_run(page_trouble_test_form() . ' var label = real("LABEL", {}, form, "Budget"); phone.labels = [label];
+		type(phone, "7"); label.innerText = "Budget 7"; type(phone, "75"); label.innerText = "Budget 75"; away(); out = beacons;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Budget'), array_column(json_decode($out[0]['f']['ct'], true)['f'], 3));
+}
+
 // The script and the server hold the same lines: what one sends the other reads.
 function test_page_trouble_server_reads_what_the_script_sends()
 {
