@@ -6704,9 +6704,10 @@ function ws_ai_start($row)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $rules = ws_content_rules_start($request_text);
     $named = implode("\n", $parts);
+    $parts = array_merge($parts, $rules);
     // Asked for a Site keeper (site_keeper_asked.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asked.php');
-    $parts = array_merge($parts, $rules, ws_keeper_asked_told($request_text, $asker, true));
+    $parts = array_merge($parts, ws_keeper_asked_told($request_text, $asker, true));
     $parts[] = 'Answer in ' . $language . '.';
 
     $state = array(
