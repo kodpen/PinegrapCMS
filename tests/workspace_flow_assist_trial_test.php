@@ -263,6 +263,30 @@ function test_workspace_flow_assist_trial_rows()
 	pg_assert_same(1, ws_assist_trial_refused($lines), 'outside its permission');
 }
 
+// A new record has no record of its own to stand on: it is one change of the
+// record its turn was about, or a row of its own, however many its fields.
+function test_workspace_flow_assist_trial_rows_new_records()
+{
+	$fields = json_encode(array(array('name' => 'form', 'to' => 12), array('name' => 'answers', 'to' => array('Title' => 'Spring fair'))));
+	$new = array('id' => 50, 'request_id' => 31, 'record_type' => 'record_new', 'action' => 'create', 'record_id' => 0, 'fields' => $fields);
+	$items = array(
+		array('id' => 1, 'record_type' => 'page', 'record_id' => 5, 'title' => 'Winter care', 'status' => 'nothing', 'note' => '', 'request_id' => 31),
+		array('id' => 2, 'record_type' => 'page', 'record_id' => 6, 'title' => 'Tomatoes', 'status' => 'nothing', 'note' => '', 'request_id' => 32),
+	);
+	$one = lang(array('string' => 'It would propose {var:1} change{suffix:1}.', 'vars' => 1, 'suffix' => ''));
+
+	$rows = ws_assist_trial_rows($items, array($new), array(), 'strval');
+	pg_assert_same(array('ok', 'skip'), array_column($rows, 'state'), 'the record it was made for is not called up to date');
+	pg_assert_same(array($one, 50), array($rows[0]['text'], $rows[0]['change']));
+
+	// A job of its own reads no record: its two posts are two rows.
+	$rows = ws_assist_trial_rows(array(), array($new, array('id' => 51) + $new), array(), 'strval');
+	pg_assert_same(array(array('ok', $one, 50), array('ok', $one, 51)), array_map(function ($row) {
+		return array($row['state'], $row['text'], $row['change']);
+	}, $rows));
+	pg_assert_same((string) ws_change_types()['record_new']['label'], $rows[0]['title']);
+}
+
 // What a run would make is told: a row for each, the arrow of a change.
 function test_workspace_flow_assist_trial_says_what_it_would_make()
 {

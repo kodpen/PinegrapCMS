@@ -781,6 +781,52 @@ function ws_assist_change_refusal($changes, $key, $max)
 }
 
 /**
+ * The key a proposal of propose_change stands under in the conversation, as
+ * ws_ai_propose_change() gives it: a changed record's is its id. A new record
+ * has none, so the calls that write it one after another share a key: "new",
+ * or for the kinds a job proposes several of, the name of the record the call
+ * goes on. Pure.
+ *
+ * @param array  $changes the conversation's proposed changes, by key
+ * @param array  $args    the call: type, action, id, new, field, value, fields
+ * @param string $last    the new record of the kind the last call went on
+ * @return string type:action:id
+ */
+function ws_assist_change_key($changes, $args, $last = '')
+{
+    $type = strtolower(trim((string) ($args['type'] ?? '')));
+    $action = strtolower(trim((string) ($args['action'] ?? 'update')));
+    $id = (int) ($args['id'] ?? 0);
+    $several = in_array($type, array('task', 'task_note'), true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php');
+    $named = ($several && ($id <= 0)) ? ws_ai_new_asked($args) : '';
+
+    if (($action !== 'create') && (($named === '') || ($action !== 'update'))) {
+        return $type . ':' . $action . ':' . $id;
+    }
+
+    if (!$several) {
+        return $type . ':create:new';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $fields = array();
+
+    foreach ((array) ws_ai_fields_sent($args) as $name => $value) {
+        $fields[ws_change_field_key($type, $name)] = $value;
+    }
+
+    $required = (array) (ws_change_types()[$type]['required'] ?? array());
+    $field = ws_ai_fields_lead($fields, $required);
+    $picked = ws_ai_new_pick(array('changes' => $changes), $type, $field, $fields[$field] ?? '', $named, $required, (string) $last);
+
+    // One that could mean two records is sent back by the proposal's own
+    // check, which says so.
+    return $type . ':create:' . (($picked['error'] === '') ? $picked['name'] : (string) $last);
+}
+
+/**
  * The changes a job may reach in all: the box's "Most changes", held to
  * what it has proposed plus what the site's day still allows across every
  * box (changes_day of the site settings). Pure.
@@ -2578,7 +2624,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return ws_assist_trial_propose($row, $state, $job, $args);
             }
 
-            $over = ws_assist_change_refusal(ws_assist_design_counted($state), $type . ':' . $action . ':' . $id, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
+            $key = ws_assist_change_key((array) ($state['proposals']['changes'] ?? array()), $args, (string) ($state['new_last'][$type] ?? ''));
+            $over = ws_assist_change_refusal(ws_assist_design_counted($state), $key, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
 
             if ($over !== '') {
                 if (empty($state['limit_logged'])) {
