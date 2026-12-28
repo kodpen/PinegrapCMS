@@ -63,14 +63,16 @@ function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, 
         'price'        => $priced['price'],
         'sale_price'   => $priced['sale_price'],
         'sale_window'  => $priced['sale_window'],
+        'unit_pricing' => pg_unit_price_google($product, $priced['sale_price'] ?? $priced['price'], $currency),
         'currency'     => strtoupper(trim((string) $currency)),
         'availability' => $availability,
     );
 }
 
 // The productInputs.insert body with only what the account sends: its
-// push_price switch keeps the price, the sale price and its dates, its push_stock switch the
-// availability. Null when both are off.
+// push_price switch keeps the price, the sale price and its dates and the
+// content a unit price is told for, its push_stock switch the availability.
+// Null when both are off.
 function pg_merchant_push_input($item, $language, $country, $with_price, $with_stock)
 {
     if (!$with_price && !$with_stock) {
@@ -80,7 +82,8 @@ function pg_merchant_push_input($item, $language, $country, $with_price, $with_s
     $input = pg_merchant_product_input($item, $language, $country);
 
     if (!$with_price) {
-        unset($input['productAttributes']['price'], $input['productAttributes']['salePrice'], $input['productAttributes']['salePriceEffectiveDate']);
+        unset($input['productAttributes']['price'], $input['productAttributes']['salePrice'], $input['productAttributes']['salePriceEffectiveDate'],
+            $input['productAttributes']['unitPricingMeasure'], $input['productAttributes']['unitPricingBaseMeasure']);
     }
 
     if (!$with_stock) {

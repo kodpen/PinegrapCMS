@@ -249,8 +249,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_operator.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_address_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_address_shop.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/innodb.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/db_maintenance.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_retention.php');

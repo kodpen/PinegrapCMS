@@ -510,6 +510,8 @@
 .sd-pw-find { display: flex; align-items: center; gap: .5rem; margin: 0 .75rem; height: 34px; padding: 0 .6rem; border: 1px solid var(--sd-input-border); border-radius: 8px; background: var(--sd-input-bg); color: var(--sd-text-muted); }
 .sd-pw-find:focus-within { border-color: var(--sd-accent); box-shadow: var(--sd-focus-ring); }
 .sd-pw-search { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--sd-text); font-size: 12.5px; outline: none; }
+/* The box round it shows the focus (.sd-pw-find:focus-within). */
+.sd-pw-search:focus-visible { outline: none; }
 .sd-pw-filters { display: flex; gap: .35rem; padding: .55rem .75rem; overflow-x: auto; scrollbar-width: none; }
 .sd-pw-filter { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .3rem; height: 26px; padding: 0 .65rem; border: 1px solid var(--sd-panel-border); border-radius: 13px; background: transparent; color: var(--sd-text); font-size: 11.5px; white-space: nowrap; }
 .sd-pw-filter.active { border-color: var(--sd-accent); background: var(--sd-accent); color: var(--sd-on-accent); }
@@ -540,6 +542,11 @@
 .sd-pw-more { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--sd-text-muted); opacity: 0; }
 .sd-pw-row.sd-pw-on .sd-pw-more, .sd-pw-more:focus-visible { opacity: 1; }
 .sd-pw-more:hover { background: var(--sd-raised-bg); color: var(--sd-text); }
+.sd-pw-open { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .45rem; padding: .2rem .4rem .4rem 1.15rem; color: var(--sd-warning); font-size: 11.5px; line-height: 1.45; }
+.sd-pw-open-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.sd-pw-open-btn { flex: 0 0 auto; height: 26px; padding: 0 .6rem; border: 1px solid var(--sd-panel-border); border-radius: 6px; background: var(--sd-raised-bg); color: var(--sd-text); font-size: 11.5px; }
+.sd-pw-open-btn:hover:not(:disabled), .sd-pw-open-btn:focus-visible { background: var(--sd-raised-bg-2); outline: none; }
+.sd-pw-open-btn:focus-visible { box-shadow: var(--sd-focus-ring); }
 .sd-pw-rename { width: 100%; min-width: 120px; height: 24px; padding: 0 .35rem; border: 1px solid var(--sd-accent); border-radius: 5px; background: var(--sd-input-bg); color: var(--sd-text); font: inherit; outline: none; }
 .sd-pw-rest { display: flex; align-items: center; gap: .55rem; width: 100%; height: 30px; padding: 0 .6rem; border: 0; border-radius: 8px; background: transparent; color: var(--sd-text); font-size: 12px; text-align: left; }
 .sd-pw-rest:hover, .sd-pw-rest:focus-visible { background: var(--sd-raised-bg-2); outline: none; }
@@ -653,6 +660,7 @@
 .sd-pw-sheet .sd-pw-rest { height: 44px; }
 .sd-pw-sheet .sd-pw-tab { height: 40px; font-size: 14px; }
 .sd-pw-sheet .sd-pw-row.sd-pw-crow { min-height: 44px; }
+.sd-pw-sheet .sd-pw-open-btn { height: 36px; }
 .sd-pw-sheet .sd-pw-cnew { height: 36px; border-radius: 18px; }
 .sd-pw-sheet .sd-nc-input, .sd-pw-sheet .sd-nc-kind, .sd-pw-sheet .sd-nc-btn { height: 40px; font-size: 16px; }
 /* The kind is a button, not a text box: 14 px keeps "Option set" and its

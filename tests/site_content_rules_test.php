@@ -561,7 +561,7 @@ function test_site_content_rules_the_card_says_why()
 		return \PgTestRulesCard\ws_content_rules_card_says(array('assist_job_id' => $job, 'record_type' => 'product', 'action' => 'update', 'snapshot' => $snapshot));
 	};
 
-	pg_assert_contains('the job read mail, messages, notes or plans', $says('{"rules_wait":1}'));
+	pg_assert_contains('the job read or was handed mail, messages, notes, plans or private tasks', $says('{"rules_wait":1}'));
 	pg_assert_contains('what this assistant read outside the job is not seen here', $says('{"rules_wait":2}'));
 	pg_assert_contains('The switch “May change the site, answer and publish after reading from outside”', $says('{"rules_wait":3}'), 'names the switch');
 	\PgTestRulesCard\S::$assistant = 'claude';

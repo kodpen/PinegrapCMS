@@ -267,7 +267,7 @@ PHP
 	pg_assert_same("Order 100234 waits. Not verified. All else is well.\nNot verified.", preg_replace('/ +/', ' ', $out[0] ?? json_encode($out)));
 	pg_assert_same(array(array('refused', 'unsaid', 'record'), array('refused', 'unsaid', 'amount'), array('refused', 'unsaid', 'link')), $out[1]);
 	pg_assert_same(false, $out[2]);
-	pg_assert_same(array(array('code' => 'order_late', 'type' => 'order', 'id' => 7), array('code' => 'stock_low', 'count' => 12), array('code' => 'stock_low', 'count' => 1)), array_values($out[3]['saw']));
+	pg_assert_same(array(array('code' => 'order_late', 'type' => 'order', 'id' => 7), array('code' => 'stock_low', 'count' => 12)), array_values($out[3]['saw']), 'a number no tool gave stands for no product');
 	pg_assert_same(2, $out[4]);
 	pg_assert_same(false, $out[5], 'what a report or a mail may not say is taken out and makes no run a failed one');
 	pg_assert_same(false, $out[7], 'four refused changes');

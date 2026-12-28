@@ -900,23 +900,84 @@ function _pg_shared_tree_html($sid, $sc_tree, $depth = 0, $ancestors = array())
 function _pg_shared_refs_replace($html, $own, $trees, $render)
 {
     $placed = array();
+    // The ids on the page so far: its own, then each drawn component's.
+    $taken = pg_html_ids($html);
+    $draw  = function ($part) use (&$taken) {
+        $part   = pg_shared_fresh_ids($part, $taken);
+        $taken += pg_html_ids($part);
+        return $part;
+    };
     return preg_replace_callback(
         '/(<!--pg-placement:[A-Za-z0-9_-]*-->)?(?:<!--pg-place:([A-Za-z0-9_-]*)-->)?<!--pg-shared-ref:(\d+)-->/',
-        function ($m) use ($own, $trees, $render, &$placed) {
+        function ($m) use ($own, $trees, $render, $draw, &$placed) {
             $sid = (int)$m[3];
             if (!isset($own[$sid])) return '';
             if ($own[$sid] === '<!--pg-system-widget:' . $sid . '-->') return $m[1] . $own[$sid];
-            if ($m[2] === '' || !isset($trees[$sid])) return $own[$sid];
+            if ($m[2] === '' || !isset($trees[$sid])) return $draw($own[$sid]);
             $key = $sid . ':' . $m[2];
             if (!isset($placed[$key])) {
                 $tree    = $trees[$sid];
                 $applied = pg_co_place_tree($tree, pg_co_place_decode($m[2]));
                 $placed[$key] = ($applied === pg_co_apply_options($tree, array())) ? $own[$sid] : call_user_func($render, $sid, $applied);
             }
-            return $placed[$key];
+            return $draw($placed[$key]);
         },
         $html
     );
+}
+
+// The element ids in $html: { id => true }.
+function pg_html_ids($html)
+{
+    if (!preg_match_all('/<[a-z][^<>]*?\sid="([^"]+)"/i', (string)$html, $m)) return array();
+    return array_fill_keys($m[1], true);
+}
+
+// A drawn component whose ids the page already holds ($taken), as a slider
+// or a tab list placed twice: its buttons name their target by id, and an id
+// found twice opens the first one. An id the component's own markup names (a
+// "#id" value, aria-controls, aria-labelledby, aria-describedby) takes a
+// free one and every such name follows; any other id (a section's anchor)
+// stays, and so does one the component's own style or script names. The
+// editor's twin for a copied element is _sdCopyFreshIds().
+function pg_shared_fresh_ids($html, $taken)
+{
+    $ids = array_intersect_key(pg_html_ids($html), $taken);
+    if (empty($ids)) return $html;
+
+    $own_code = preg_match_all('/<(script|style)\b.*?<\/\1\s*>/is', $html, $m) ? implode("\n", $m[0]) : '';
+    $refs = '/(\s(?:aria-(?:controls|labelledby|describedby)="|(?:href|data-[a-z-]+)="#))([^"]+)"/i';
+    $named = array();
+    if (preg_match_all($refs, $html, $m)) {
+        $named = array_fill_keys(preg_split('/\s+/', implode(' ', $m[2])), true);
+    }
+
+    $map  = array();
+    $held = $taken + pg_html_ids($html);
+    foreach (array_keys($ids) as $id) {
+        $id = (string)$id;
+        if (!isset($named[$id])) continue;
+        if ($own_code !== '' && preg_match('/(?<![\w-])' . preg_quote($id, '/') . '(?![\w-])/', $own_code)) continue;
+        $base = preg_replace('/_\d+$/', '', $id);
+        $k = 2;
+        while (isset($held[$base . '_' . $k])) $k++;
+        $map[$id] = $base . '_' . $k;
+        $held[$map[$id]] = true;
+    }
+    if (empty($map)) return $html;
+
+    // Tags only: a script's and a style's text stay as they are.
+    return preg_replace_callback('/<(script|style)\b.*?<\/\1\s*>|<[a-z][^<>]*>/is', function ($tag) use ($map, $refs) {
+        if (!empty($tag[1])) return $tag[0];
+        $out = preg_replace_callback('/(\sid=")([^"]+)"/i', function ($a) use ($map) {
+            return $a[1] . (isset($map[$a[2]]) ? $map[$a[2]] : $a[2]) . '"';
+        }, $tag[0]);
+        return preg_replace_callback($refs, function ($a) use ($map) {
+            return $a[1] . implode('', array_map(function ($t) use ($map) {
+                return isset($map[$t]) ? $map[$t] : $t;
+            }, preg_split('/(\s+)/', $a[2], -1, PREG_SPLIT_DELIM_CAPTURE))) . '"';
+        }, $out);
+    }, $html);
 }
 
 // ========================= SYSTEM WIDGET MARKER EXPANSION =======================================

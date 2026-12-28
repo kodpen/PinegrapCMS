@@ -1,10 +1,11 @@
 ---
 name: field-form-checks
-description: What the form field screens refuse on save (type, number boxes, blank choices) and which pages the form view and field screens open for
+description: What the form field screens refuse on save (type, a required field without choices, number boxes, blank choices) and which pages the form view and field screens open for
 ---
 
 ## What does a field save refuse?
 - A type the form does not offer: `pg_field_form_validate_type()` checks the post against `pg_field_form_types($form_type, $signature_ready)` (the list of `select_field_type()`: file upload and signature on a custom form only, signature only with its column). The `type` column is an ENUM and the session is not strict, so any other value was stored as an empty type. The type select is `required`, so the browser names it before the Name box hidden in the collapsed settings card ("not focusable" was all it said).
+- A required pick list, radio button or check box with no choice: `pg_field_form_validate_choices()`. It was saved, the site drew nothing to tick and still said "… is required", so a product asking "I am 21 or older" could not be bought. A lone check box's text is its one line in Value Options, not the Label. A field saved so before is refused at its next save, not mended.
 - Size, Maximum Characters, Rows, Columns: a whole number from 0 to `pg_field_form_number_limits()` (1000, 65535, 1000, 1000), empty is 0 (`pg_field_form_number()`). Only a box the type shows (`pg_field_form_number_boxes()`, the same rows as `change_field_type()` in `backend.src.js`) is marked; a hidden one is saved as 0. The unsigned INT columns used to clip -5 to 0 and round 12,50 to 13 without a word. Rows and Columns use the `integer` mask.
 - Tested in `tests/field_form_test.php`.
 

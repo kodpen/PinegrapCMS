@@ -166,6 +166,7 @@ function ws_money_out($amount) { return (string) $amount; }
 pg_test_functions_define(array(
 	'includes/workspace/change_order_documents.php' => array('ws_order_documents_write'),
 	'includes/workspace/change_order_money.php'     => array('ws_order_money_write'),
+	'includes/workspace/change_order_part_paid.php' => array('ws_order_part_paid_asked'),
 	'includes/workspace/change_order_refund.php'    => array('ws_order_refund_write'),
 	'includes/fn/order_refund.php'                  => array('pg_order_refund_send', 'pg_order_refund_plan'),
 	'includes/fn/payments.php'                      => array('pg_order_refund_moved_error'),

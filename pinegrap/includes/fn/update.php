@@ -802,9 +802,10 @@ function pg_ca_bundle_probe_file()
  */
 function pg_ca_bundle_php_store_present($cainfo, $locations)
 {
+    // Silent: open_basedir on shared hosting leaves these paths outside.
     $cainfo = trim((string) $cainfo);
 
-    if (($cainfo !== '') && is_file($cainfo)) {
+    if (($cainfo !== '') && @is_file($cainfo)) {
         return true;
     }
 
@@ -813,13 +814,13 @@ function pg_ca_bundle_php_store_present($cainfo, $locations)
     }
 
     foreach (array('ini_cafile', 'default_cert_file') as $key) {
-        if (!empty($locations[$key]) && is_string($locations[$key]) && is_file($locations[$key])) {
+        if (!empty($locations[$key]) && is_string($locations[$key]) && @is_file($locations[$key])) {
             return true;
         }
     }
 
     foreach (array('ini_capath', 'default_cert_dir') as $key) {
-        if (!empty($locations[$key]) && is_string($locations[$key]) && is_dir($locations[$key])) {
+        if (!empty($locations[$key]) && is_string($locations[$key]) && @is_dir($locations[$key])) {
             return true;
         }
     }
@@ -3380,7 +3381,8 @@ function pg_update_check_error_text($details)
 
             return lang(array(
                 'string' => 'Software update check could not communicate with the software update server, so it is not known if there is a software update available. cURL Error Number: {var:1}. cURL Error Message: {var:2}.',
-                'vars' => array($errno, isset($details['curl_error']) ? (string) $details['curl_error'] : ''))) . pg_curl_tls_hint($errno);
+                'vars' => array($errno, isset($details['curl_error']) ? (string) $details['curl_error'] : ''))) . pg_curl_tls_hint($errno)
+                . pg_update_check_host_hint($errno);
 
         case 'http_error':
             return lang(array(
@@ -3395,6 +3397,23 @@ function pg_update_check_error_text($details)
     }
 
     return '';
+}
+
+/**
+ * What to ask the host for when the update server was not reached at all: its
+ * name was not found (cURL 6), the connection was refused (7) or nothing
+ * answered in time (28), as behind a host's firewall. Pure but for lang().
+ *
+ * @param int $errno
+ * @return string '' or a sentence with a leading space
+ */
+function pg_update_check_host_hint($errno)
+{
+    if (!in_array((int) $errno, array(6, 7, 28), true)) {
+        return '';
+    }
+
+    return ' ' . lang('If this happens again, the server\'s firewall may be blocking it. Ask your host to allow outgoing HTTPS connections to api.kodpen.com.');
 }
 
 /**

@@ -2309,8 +2309,8 @@ function ws_step_run_values($run, $graph, $owner, $context, $step = null)
     $values[WS_STEP_TRIGGER] = ws_step_trigger_values_for($owner, $context);
 
     // The flow's variables as they are now (flow_set_variable.php).
-    if (function_exists('ws_flow_variables_for')) {
-        $values[WS_FLOW_VARIABLES_KEY] = ws_flow_variables_for((int) $run['flow_id'], $graph);
+    if (function_exists('ws_flow_variables_in_run')) {
+        $values = ws_flow_variables_in_run((int) $run['flow_id'], $graph) + $values;
     }
 
     return ws_flow_pure_values($graph, $values) + $values;
@@ -2555,7 +2555,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // An assistant's job is written and handed over, and the box waits for
     // it (assist_jobs.php).
     if ($kind === 'assist') {
-        ws_assist_job_start($run, $step, $node, $owner, ws_step_assist_apart($check['action'], $values, (array) $graph['nodes']));
+        ws_assist_job_start($run, $step, $node, $owner, ws_step_assist_apart($check['action'], $values, (array) $graph['nodes']), $values);
         return;
     }
 

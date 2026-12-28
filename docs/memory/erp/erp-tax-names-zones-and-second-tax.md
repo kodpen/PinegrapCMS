@@ -18,10 +18,11 @@ description: ERP tax captions (erp_tax_label, config.erp_tax_name), the zone rat
 
 ## How does the second tax work (4.75)?
 - For places that charge two taxes on the same net (Canada: GST + PST). The store names it (`config.erp_tax2_name`); `erp_tax2_enabled()` = a name and the columns (`erp_invoice_lines_have_tax2()`). A document that already carries one keeps showing it after the name is cleared.
+- Name cleared while a quote, draft, purchase order or repeat still carries the rate: making or issuing the invoice is refused with the line and the rate (`erp_manual_lines_build()`, PR #22896). A return takes its parent's rate whatever the name. The form draws no such field then: its save writes the lines without it.
+- A quote's total and its draft's differ otherwise: `erp_quote_invoice_differs()` names both on screen, API and card (#22889).
 - Line: `tax2_rate`, `tax2_amount` (the second tax's part) and `tax_total` = both taxes, so the ledger and every total read unchanged. Header: `tax2_total`. Where VAT must stand alone: `tax_total - tax2_total`.
 - A new line or header write appends `erp_tax2_line_sql($line)` / `erp_tax2_total_sql($totals)` (both empty before the upgrade).
 - The column over a line's tax amount is `erp_line_tax_label($which, $has_tax2)` ("VAT + PST"): the amount holds both, so "VAT" alone would be wrong. The rate is printed with `erp_percent_text()` for each ("%5 + %7").
 - Withholding comes from the first tax only. A sale with a second tax is not issued while an e-document provider is active (`erp_invoice_issue()` and the API's issue refuse): a Turkish e-document knows VAT and GİB's own taxes only. A purchase bill never goes to the provider and is issued with it (PR #13671).
-- A quote written with it and invoiced once it is switched off gives a smaller draft: `erp_quote_invoice_differs()` says both totals on the draft screen, in the API's `warnings` and on the card (#22889).
 
 Related: docs/memory/erp/erp-vat-withholding.md, docs/memory/erp/erp-invoice-editor-catalog-offers.md

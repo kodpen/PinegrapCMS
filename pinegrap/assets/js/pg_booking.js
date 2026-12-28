@@ -382,6 +382,12 @@
         }
     };
 
+    // A day and its time's label with the site's zone, which the label is
+    // written in and the visitor's may not be.
+    Widget.prototype.whenText = function (day, label) {
+        return this.dayLabel(day) + ' ' + label + (this.s.zone ? ' (' + this.s.zone + ')' : '');
+    };
+
     Widget.prototype.clearTimes = function () {
         var list = this.part('times');
         if (list) {
@@ -488,7 +494,7 @@
             }
             if (answer && answer.ok && answer.hold) {
                 self.state.held = { service: body.service, start: time.start, staff: time.staff, until: answer.hold.until,
-                    when: self.dayLabel(day) + ' ' + answer.hold.label };
+                    when: self.whenText(day, answer.hold.label) };
                 self.prefill(answer.visitor || {});
                 var text = fill(self.w.held, { time: self.state.held.when, minutes: self.s.hold });
                 var summary = self.part('summary');
@@ -790,7 +796,7 @@
             if (answer.state === 'open') {
                 self.state.path = ['step_service', 'step_details'];
                 self.state.held = answer.hold || null;
-                var when = answer.when ? self.dayLabel(answer.when.day) + ' ' + answer.when.label : '';
+                var when = answer.when ? self.whenText(answer.when.day, answer.when.label) : '';
                 var summary = self.part('summary');
                 if (summary) {
                     summary.textContent = when;
@@ -801,7 +807,7 @@
             } else if (answer.state === 'done') {
                 self.state.path = ['step_done'];
                 self.show('step_done', !plain);
-                self.say((answer.message || '') + (answer.when ? ' ' + self.dayLabel(answer.when.day) + ' ' + answer.when.label : ''));
+                self.say((answer.message || '') + (answer.when ? ' ' + self.whenText(answer.when.day, answer.when.label) : ''));
                 self.close(answer);
             } else if (answer.state === 'expired' || answer.state === 'other_window') {
                 self[plain ? 'say' : 'tell'](answer.message || self.w.taken);

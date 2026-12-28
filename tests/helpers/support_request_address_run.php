@@ -75,7 +75,7 @@ $wanted = array(
 	'includes/fn/auth.php' => array('pg_user_email_verified_stamp'),
 	'includes/fn/support_requests.php' => array('pg_support_request_items_where', 'pg_support_request_item_visible', 'pg_support_request_item_of',
 		'pg_support_request_own_sources', 'pg_support_request_account_addresses', 'pg_support_request_address_proven', 'pg_support_request_sender_unproven',
-		'pg_support_request_account_where', 'pg_support_request_account_rows'),
+		'pg_support_request_account_where', 'pg_support_request_account_rows', 'pg_support_request_told', 'pg_support_request_rows_told'),
 	'includes/fn/record_sender_leave.php' => array('pg_record_sender_effects', 'pg_record_sender_request_goes'),
 	'includes/fn/support_request_address.php' => null,
 );

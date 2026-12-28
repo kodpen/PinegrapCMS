@@ -482,7 +482,12 @@ function ws_approval_guest_add($sender, $approval, $guest, $waits = false)
 
     $sent = ws_approval_guest_mail($approval, array('name' => (string) $guest['name'], 'email' => pg_privacy_shown_address($guest['email'], 'words')), ws_approval_guest_url($token), $expires);
 
-    log_activity(lang(array('string' => 'a workspace approval link was sent to {var:1} ({var:2}): {var:3}', 'vars' => array((string) $guest['name'], pg_privacy_shown_address($guest['email'], 'words'), (string) $approval['title']))));
+    // Not handed over: the card says so, and "Send the link again" tries it.
+    if (!$sent) {
+        ws_approval_guest_mail_failed($guest_id, $token);
+    }
+
+    log_activity(lang(array('string' => $sent ? 'a workspace approval link was sent to {var:1} ({var:2}): {var:3}' : 'a workspace approval link could not be sent to {var:1} ({var:2}): {var:3}', 'vars' => array((string) $guest['name'], pg_privacy_shown_address($guest['email'], 'words'), (string) $approval['title']))));
 
     return array('ok' => true, 'error' => '', 'guest_id' => $guest_id, 'sent' => $sent);
 }

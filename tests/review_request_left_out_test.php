@@ -4,7 +4,8 @@
  *
  * Whom the review request e-mail leaves alone (includes/fn/reviews.php): an
  * item its buyer has reviewed or was refunded for, an order with nothing left
- * to ask about or whose goods went off sale, a date called off, and a renewal of a subscription
+ * to ask about or whose goods went off sale, a date called off or still to come, a
+ * pre-order that is not out yet, and a renewal of a subscription
  * that was asked. Runs on SQLite in a process of its own.
  *
  * @author      Erdal Güral (Kodpen)
@@ -29,7 +30,8 @@ require_once(__DIR__ . '/helpers/php_run.php');
  * ask($order) starts its request and says what the e-mail asks about, null
  * for no e-mail; subscription($id, $first, $renewals) ties orders together,
  * refund($order, $product, $units) gives units of a line back,
- * reserved($order, $product, $event, $number) puts a line on an event's date.
+ * reserved($order, $product, $event, $number) puts a line on an event's date,
+ * preordered($order, $product, $day) sells it ahead of the day it comes out.
  *
  * @param string $script fills $out
  * @return mixed pg_test_php_run(), null without SQLite
@@ -52,7 +54,8 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 foreach (array(
 	'orders (id INTEGER, order_number INTEGER, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, billing_email_address TEXT, order_date INTEGER)',
-	'order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, saved_for_later INTEGER, calendar_event_id INTEGER DEFAULT 0, recurrence_number INTEGER DEFAULT 0)',
+	'order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, saved_for_later INTEGER, calendar_event_id INTEGER DEFAULT 0, recurrence_number INTEGER DEFAULT 0, preorder_date TEXT, shipped_quantity INTEGER DEFAULT 0)',
+	'coming_dates (event_id INTEGER, number INTEGER)',
 	'gone_dates (event_id INTEGER, number INTEGER)',
 	'given_back (order_item_id INTEGER, units INTEGER)',
 	'products (id INTEGER, name TEXT, short_description TEXT, address_name TEXT, enabled TEXT, selection_type TEXT)',
@@ -100,11 +103,17 @@ function pg_tr_data_text($text) { return $text; }
 function pg_order_line_given_back_sql($line = 'l') { return '(SELECT COALESCE(SUM(given_back.units), 0) FROM given_back WHERE given_back.order_item_id = ' . $line . '.id)'; }
 // Whether a date still takes place has its own tests (calendar_event_changed.php).
 function pg_calendar_event_date_gone_now($event_id, $number) { return (bool) db_value("SELECT 1 FROM gone_dates WHERE (event_id = " . (int) $event_id . ") AND (number = " . (int) $number . ")"); }
+// When a date begins has its own tests (customer_order_cancel_event_test.php).
+function pg_customer_order_cancel_event($event_id, $number, $now) { return array('begins' => db_value("SELECT 1 FROM coming_dates WHERE (event_id = " . (int) $event_id . ") AND (number = " . (int) $number . ")") ? $now + 3600 : $now - 3600); }
+// Which pre-orders are not out yet has its own tests (preorder_address_wait_test.php).
+function pg_preorder_address_ready() { return true; }
+function pg_preorder_today() { return '2026-12-25'; }
+function pg_preorder_line_waits_sql($today) { return "(COALESCE(order_items.preorder_date, '') > '" . $today . "')"; }
 // The rule of what is bought has its own tests.
 function pg_test_bought_sql() { return "(orders.status = 'complete')"; }
 
 $source = (string) file_get_contents($pg_dir . '/includes/fn/reviews.php');
-$source = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');", '', $source);
+$source = str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');"), '', $source);
 $source = preg_replace('/(function pg_review_bought_sql\(\)\s*\{)/', '$1 return pg_test_bought_sql();', $source, 1);
 eval('?>' . $source);
 require_once($pg_dir . '/includes/fn/order_completion.php');
@@ -128,6 +137,10 @@ function order($id, $products, $user = 5, $type = 'online', $contact = 50, $unit
 function reserved($order, $product, $event, $number)
 {
 	db("UPDATE order_items SET calendar_event_id = $event, recurrence_number = $number WHERE (order_id = $order) AND (product_id = $product)");
+}
+function preordered($order, $product, $day)
+{
+	db("UPDATE order_items SET preorder_date = '$day' WHERE (order_id = $order) AND (product_id = $product)");
 }
 function refund($order, $product, $units = 1)
 {
@@ -343,6 +356,44 @@ $out[] = status(4);
 $out[] = status(3);
 PHP
 	, 'the trip that never sailed');
+}
+
+// What the customer has not had yet: a visit on a day to come, and goods sold
+// ahead of the day they come out, beside bottles that were sent already.
+function test_review_request_left_out_still_to_come()
+{
+	review_request_left_out_assert(array('Mug', null, 'Mug', "Coffee\nMug", 'Coffee', 'ready', 'cancelled'), <<<'PHP'
+db("INSERT INTO coming_dates VALUES (7, 5)");
+order(1, array(1, 2));
+reserved(1, 1, 7, 5);
+$out[] = ask(1);
+order(2, array(1), 6, 'online', 60);
+reserved(2, 1, 7, 5);
+$out[] = ask(2);
+
+order(3, array(1, 2));
+preordered(3, 1, '2027-04-27');
+$out[] = ask(3);
+order(4, array(1, 2));
+preordered(4, 1, '2026-12-01');
+$out[] = ask(4);
+// Sent ahead of its day all the same.
+order(5, array(1), 6, 'online', 60);
+preordered(5, 1, '2027-04-27');
+db("UPDATE order_items SET shipped_quantity = 1 WHERE order_id = 5");
+$out[] = ask(5);
+
+// The visit was moved to a later day while the e-mail waited.
+order(6, array(1), 6, 'online', 60);
+reserved(6, 1, 7, 4);
+ask(6);
+send_pass();
+$out[] = status(6);
+reserved(6, 1, 7, 5);
+send_pass();
+$out[] = status(6);
+PHP
+	, 'a visit and a pre-order still to come');
 }
 
 // Refunded before the shipment that starts the request.

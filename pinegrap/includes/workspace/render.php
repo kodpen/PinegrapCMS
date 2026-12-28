@@ -1059,7 +1059,7 @@ function ws_render_body($body, $refs, $checks = null, $can_check = false, $calc 
                 $who = (($state !== null) && !$locked && isset($state['name'])) ? '<span class="ws-check-who">' . h($state['name'] . ' · ' . $state['at']) . '</span>' : '';
 
                 $list .= '<li class="ws-check' . ($checked ? ' ws-checked' : '') . ($locked ? ' is-followed' : '') . '"' . ($locked ? ' title="' . h($state['title'] ?? '') . '"' : '') . '><label>'
-                    . '<input type="checkbox" class="check" data-ws-check="' . $item . '"' . ($checked ? ' checked' : '') . (($can_check && !$locked) ? '' : ' disabled') . '>'
+                    . '<input type="checkbox" class="check" data-ws-check="' . $item . '"' . ($checked ? ' checked' : '') . (($can_check && !$locked) ? ' data-ws-item-mark="' . ws_checklist_mark($match[2]) . '"' : ' disabled') . '>'
                     . '<span class="ws-check-text">' . ws_render_inline(trim($match[2]), $refs) . '</span></label>' . $who
                     . ws_check_task_html($item, $refs, $item_tasks) . '</li>';
 

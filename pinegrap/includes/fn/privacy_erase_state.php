@@ -1393,6 +1393,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['wtables'] = $scope['wtable_form_rows'];
     $result['threads'] = $scope['threads'];
     $result['bookings'] = pg_privacy_erase_coming_bookings($scope, time());
+    $result['coming'] = array_merge($result['coming'], pg_privacy_coming_bookings($scope, time()));
     $result['unsure_forms'] = pg_privacy_unsure_forms($scope);
     $result['tables'] = pg_privacy_erase_run($scope, false);
     $result['left'] = pg_privacy_address_left();

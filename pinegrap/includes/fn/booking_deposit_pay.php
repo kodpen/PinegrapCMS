@@ -440,7 +440,7 @@ function pg_booking_pay_line($row, $now)
 
     // Noon of the day in the server's own zone, which the long date reads.
     return lang(array('string' => 'We no longer keep {var:1} for you: the time to pay ran out. When you press Pay, we try to keep it again before anything is charged.',
-        'vars' => array(_pg_sw_long_date(strtotime($start->format('Y-m-d') . ' 12:00:00')) . ' ' . pg_booking_time_label((int) $row['start_at'], $zone))));
+        'vars' => array(_pg_sw_long_date(strtotime($start->format('Y-m-d') . ' 12:00:00')) . ' ' . pg_booking_with_zone(pg_booking_time_label((int) $row['start_at'], $zone), $zone))));
 }
 
 /* ---------------------------------------------------------------------------

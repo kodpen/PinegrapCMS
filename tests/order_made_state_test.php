@@ -242,3 +242,43 @@ function test_order_made_state_classic_list_reads_it_everywhere()
 		pg_assert_same($uses, substr_count((string) file_get_contents($dir . $file), 'pg_form_list_view_attendees_sql($custom_form_page_id)'), $file);
 	}
 }
+
+function test_order_units_back_name_the_pieces_whose_answers_no_longer_count()
+{
+	$run = _order_made_state_run(<<<'PHP'
+$GLOBALS['counts'] = array(3 => array(7 => array('paid' => 1), 8 => array('paid' => 2), 9 => array('paid' => 1)), 4 => array());
+$GLOBALS['reads'] = array(
+	'INNER JOIN orders ON' => array(
+		array('id' => '7', 'order_id' => '3', 'quantity' => '2'), array('id' => '8', 'order_id' => '3', 'quantity' => '2'),
+		array('id' => '9', 'order_id' => '3', 'quantity' => '3'), array('id' => '10', 'order_id' => '3', 'quantity' => '1')),
+	"state = 'void'" => array(array('line' => '7', 'unit' => '2')),
+);
+$out['back'] = pg_orders_units_back(array(3, 4));
+$out['sql'] = implode(' ', $GLOBALS['asked']);
+$line = $out['back'][7];
+$out['pieces'] = array(pg_order_piece_is_back($line, 1, 2), pg_order_piece_is_back($line, 2, 2));
+$out['one form'] = array(pg_order_piece_is_back($line, 2, 1), pg_order_piece_is_back($out['back'][8], 1, 1), pg_order_piece_is_back(null, 1, 1));
+$GLOBALS['counts'] = array();
+$GLOBALS['asked'] = array();
+$out['none'] = pg_orders_units_back(array(3));
+$out['reads'] = count($GLOBALS['asked']);
+PHP
+	);
+
+	pg_assert_same(array('quantity' => 2, 'units' => array(2)), $run['back'][7], 'the void ticket names the guest who does not come');
+	pg_assert_same(array(1, 2), $run['back'][8]['units'], 'a line given back whole');
+	pg_assert_true(!isset($run['back'][9]) && !isset($run['back'][10]), 'which piece came back is not guessed');
+	pg_assert_true(strpos($run['sql'], "status != 'cancelled'") !== false, 'a cancelled order says so itself');
+	pg_assert_same(array(false, true), $run['pieces']);
+	pg_assert_same(array(false, true, false), $run['one form'], 'one form for the line is back with the last unit only');
+	pg_assert_same(array(), $run['none']);
+	pg_assert_same(1, $run['reads'], 'an order without a refund costs one read');
+}
+
+function test_order_screens_tell_the_answers_of_a_piece_given_back()
+{
+	foreach (array('view_order.php', 'print_order.php') as $file) {
+		$source = file_get_contents(__DIR__ . '/../pinegrap/' . $file);
+		pg_assert_same(2, substr_count($source, 'if (pg_order_piece_is_back($order_units_back['), $file . ': a line with an address and one without');
+	}
+}

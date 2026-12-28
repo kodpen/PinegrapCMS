@@ -201,7 +201,7 @@ function _widget_cond_panel_run_js($script)
 	$names = strpos($js, "\n    var SD_COND_NAMES = ");
 	$cut .= substr($js, $names, strpos($js, ";\n", $names) + 2 - $names);
 	foreach (array('_sdT', '_sdCondTokenAllowed', '_sdCondOp', '_sdCondHoldsRequired', '_sdCondTokenOptions', '_sdCondRowsOf', '_sdCondJoin',
-		'_sdCondWriteRows', '_sdCondWrite', '_sdCondSentence', '_sdNodeSetBinding') as $name) {
+		'_sdCondWriteRows', '_sdCondWrite', '_sdCondBlank', '_sdCondRowBlank', '_sdCondSentence', '_sdNodeSetBinding') as $name) {
 		$fn = _widget_cond_panel_js_function($js, $name);
 		pg_assert_true($fn !== '', $name . ' is found');
 		$cut .= $fn;
@@ -246,6 +246,58 @@ function test_widget_condition_panel_token_rule_matches_the_server()
 		$php[] = pg_sw_cond_token_allowed($t);
 	}
 	pg_assert_same($php, $answer);
+}
+
+// An operator that takes a value, with none written: the site cannot read
+// the conditions and leaves the element out for everybody (one of several is
+// enough, "Any is enough" too), so the panel and the chip say it. Not for a
+// zero, an operator without a value, or an element the site shows whatever
+// its conditions say.
+function test_widget_condition_panel_names_an_empty_compared_text()
+{
+	$script = <<<'JS'
+function _sdPartSidAt() { return 0; }
+function _sdPageFactRows(n) { return _sdCondRowsOf(n).every(function (r) { return r.token.indexOf('__visit') === 0; }); }
+function node(rows, join) {
+    var n = { type: 'content', props: {}, children: [] };
+    rows.forEach(function (r, i) { _sdCondWrite(n, r[0], r[1], r[2], i); });
+    if (join) _sdCondWriteRows(n, _sdCondRowsOf(n), join);
+    return n;
+}
+var answer = {};
+answer.blank = _sdCondBlank(node([['__name', 'eq', '']]));
+answer.spaces = _sdCondBlank(node([['__name', 'contains', '  ']]));
+answer.any = _sdCondBlank(node([['__name', 'eq', 'Chair'], ['__name', 'eq', '']], 'any'));
+answer.filled = _sdCondBlank(node([['__name', 'eq', '0']]));
+answer.noValue = _sdCondBlank(node([['__name', 'not_empty', '']]));
+answer.none = _sdCondBlank(node([]));
+var req = node([['__name', 'eq', '']]);
+req.props._attrs = [{ name: 'required', value: '' }];
+answer.required = _sdCondBlank(req);
+answer.sentence = _sdCondSentence(node([['__name', 'eq', '']]));
+answer.zero = _sdCondSentence(node([['__name', 'eq', '0']]));
+INSIDE = 0;
+answer.pageFact = _sdCondBlank(node([['__visit_cart_count', 'gt', '']]));
+answer.pageOther = _sdCondBlank(node([['__name', 'eq', '']]));
+console.log(JSON.stringify(answer));
+JS;
+	$a = _widget_cond_panel_run_js($script);
+	if ($a === null) {
+		return;
+	}
+	pg_assert_same(array(true, true, true), array($a['blank'], $a['spaces'], $a['any']), 'an empty compared text is named');
+	pg_assert_same(array(false, false, false, false), array($a['filled'], $a['noValue'], $a['none'], $a['required']), 'nothing to name');
+	pg_assert_same('Only when: Product name is equal to (no value yet)', $a['sentence']);
+	pg_assert_same('Only when: Product name is equal to 0', $a['zero']);
+	pg_assert_same(array(true, false), array($a['pageFact'], $a['pageOther']), 'outside a widget only where the facts decide');
+
+	foreach (array('eq', 'contains', 'gt') as $op) {
+		pg_assert_same(false, pg_sw_cond_specs(array('_bindings' => array('show_if' => '__name'), '_bindParams' => array('show_if' => array('op' => $op, 'value' => ' ')))), 'the site cannot read it');
+	}
+
+	$js = _widget_cond_panel_js();
+	pg_assert_contains('sd-sw-cond-blank', _widget_cond_panel_js_function($js, '_sdConditionRows'), 'the row carries the line');
+	pg_assert_same(2, substr_count($js, "_sdCondBlankShow();"), 'the operator and the compared text keep it right in place');
 }
 
 // The token choice drops refused tokens; the writer keeps the binding and

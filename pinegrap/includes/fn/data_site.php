@@ -580,7 +580,7 @@ function pg_data_rows_limits()
  */
 function pg_data_rows_kind($do)
 {
-    $kinds = array('start' => 'start', 'list' => 'read', 'mine' => 'read', 'add' => 'write', 'update' => 'write', 'delete' => 'write');
+    $kinds = array('start' => 'start', 'who' => 'start', 'list' => 'read', 'mine' => 'read', 'add' => 'write', 'update' => 'write', 'delete' => 'write');
 
     return (is_string($do) && isset($kinds[$do])) ? $kinds[$do] : '';
 }
@@ -1034,7 +1034,7 @@ function pg_data_rows_people($table_id)
 /**
  * A refusal as data_rows.php sends it.
  *
- * @param string $code   closed, sign_in, token, invalid, not_found,
+ * @param string $code   closed, sign_in, token, person, invalid, not_found,
  *                       changed_meanwhile, limit or captcha
  * @param string $message
  * @param int    $column the column a value or a condition is refused on, 0 for none
@@ -1042,12 +1042,13 @@ function pg_data_rows_people($table_id)
  */
 function pg_data_rows_refused($code, $message = '', $column = 0)
 {
-    $statuses = array('closed' => 403, 'sign_in' => 401, 'token' => 403, 'invalid' => 422,
+    $statuses = array('closed' => 403, 'sign_in' => 401, 'token' => 403, 'person' => 403, 'invalid' => 422,
         'not_found' => 404, 'changed_meanwhile' => 409, 'limit' => 409, 'captcha' => 422);
     $messages = array(
         'closed' => lang('This table is not open to you.'),
         'sign_in' => lang('Sign in to see this table.'),
         'token' => lang('The page has been open too long. Reload it and try again.'),
+        'person' => pg_page_person_message(),
         'invalid' => lang('Invalid request.'),
         'not_found' => lang('This row is not there, or it is not yours to change.'),
         'changed_meanwhile' => lang('This row was changed meanwhile. Load it again and try again.'),
@@ -1098,7 +1099,12 @@ function pg_data_rows_sign_in_message($do)
  * the columns shown are worked out here. The Workspace's functions are
  * loaded (includes/workspace/bootstrap.php).
  *
- * start -> {ok, token, expires_at, may: {view, add, update, delete}, columns: [{id, name, type}]}
+ * who   -> {ok, person}: the name the page is kept under (pg_page_person()),
+ *        for a page that starts no table as it loads; a page that names
+ *        another account is refused with "person", as by start
+ * start -> {ok, token, expires_at, may: {view, add, update, delete}, columns: [{id, name, type}]};
+ *        refused with "person" when it names another account; data_rows.php
+ *        adds the page's name to every other answer of it
  * list  -> {ok, rows: [{column id: value}], next}, for whoever may view
  * mine  -> {ok, rows: [{id, revision, cells}], next}, the signed-in member's own rows
  * add, update, delete -> pg_data_rows_write(); an add that set an elapsed
@@ -1111,6 +1117,16 @@ function pg_data_rows_sign_in_message($do)
  */
 function pg_data_rows_answer($do, $request, $now)
 {
+    $user_id = pg_data_rows_user_id();
+
+    if ((($do === 'start') || ($do === 'who')) && pg_page_person_other(isset($request['person']) ? $request['person'] : '', $user_id)) {
+        return pg_data_rows_refused('person');
+    }
+
+    if ($do === 'who') {
+        return array('status' => 200, 'body' => array('ok' => true, 'person' => pg_page_person($user_id)));
+    }
+
     if (!function_exists('pg_data_enabled') || !pg_data_enabled() || !pg_data_site_ready()) {
         return pg_data_rows_refused('closed');
     }
@@ -1122,7 +1138,6 @@ function pg_data_rows_answer($do, $request, $now)
         return pg_data_rows_refused('closed');
     }
 
-    $user_id = pg_data_rows_user_id();
     $people = pg_data_rows_people($table_id);
     $key = pg_encryption_key_own();
     $rules = pg_data_site_rules_read(isset($table['site_rules']) ? $table['site_rules'] : null);

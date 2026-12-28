@@ -149,7 +149,7 @@ function ws_subscription_warning($row, $values)
             return pg_subscription_skip_question($row, $date) . ' ' . lang('It can be taken back until the day before.') . ' ' . lang('The customer is not e-mailed.');
 
         case 'unskip':
-            return pg_subscription_skip_back_question($row, $date) . ' ' . lang('The customer is not e-mailed.');
+            return pg_subscription_skip_back_shop_question($row, $date);
 
         case 'pause':
             return lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.');

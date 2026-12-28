@@ -187,11 +187,68 @@ function pg_return_exchange_labels(array $rows)
 }
 
 /**
- * What one piece of each product costs today on the order's terms: the
- * market's price and currency, the offers everybody gets. Never a member's
- * own price.
+ * The prices the ERP account of an order's customer has agreed, by the rules
+ * of pg_erp_member_prices(): that one asks who is signed in, while a return
+ * is also read by staff and by the API. The account is the one the order
+ * names, else the contact's of an order placed by a member; a guest bought at
+ * the shop's prices.
  *
- * @param array $rows     product id => price
+ * @param array $rows     product id => price, selection_type, gift_card
+ * @param int   $order_id
+ * @return array product id => price, list, terms; only the products the
+ *               terms make cheaper than the list price
+ */
+function pg_return_exchange_agreed(array $rows, $order_id)
+{
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED || !defined('ERP_STOREFRONT_ACCOUNT_PRICES') || !ERP_STOREFRONT_ACCOUNT_PRICES) {
+        return array();
+    }
+
+    $accounts = (array) db_items("SELECT erp_accounts.id, erp_accounts.kind, erp_accounts.status
+        FROM orders
+        INNER JOIN erp_accounts ON (erp_accounts.id = orders.erp_account_id)
+            OR ((COALESCE(orders.erp_account_id, 0) = 0) AND (orders.user_id > 0) AND (orders.contact_id > 0)
+                AND (erp_accounts.contact_id = orders.contact_id))
+        WHERE orders.id = '" . (int) $order_id . "'
+        ORDER BY erp_accounts.id ASC
+        LIMIT 1");
+    $account = $accounts[0] ?? null;
+
+    if (($account === null) || ((string) $account['status'] !== 'active') || !in_array((string) $account['kind'], array('customer', 'both'), true)) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    if (!erp_price_lists_ready()) {
+        return array();
+    }
+
+    $agreed = array();
+
+    foreach ($rows as $id => $row) {
+        // A gift card is sold at its face value and a donation names its own.
+        if (((int) $row['price'] <= 0) || !empty($row['gift_card']) || ((string) $row['selection_type'] === 'donation')) {
+            continue;
+        }
+
+        $terms = erp_account_price_terms((int) $account['id'], (int) $id);
+        $pick = erp_storefront_price((int) $row['price'], $terms);
+
+        if ($pick['source'] === 'account') {
+            $agreed[$id] = array('price' => (int) $pick['price'], 'list' => (int) $row['price'], 'terms' => $terms);
+        }
+    }
+
+    return $agreed;
+}
+
+/**
+ * What one piece of each product costs today on the order's terms: the
+ * market's price and currency, the offers everybody gets, and the price the
+ * order's customer has agreed (pg_return_exchange_agreed()).
+ *
+ * @param array $rows     product id => price, selection_type, gift_card
  * @param int   $order_id
  * @return array product id => minor units of the order's currency; empty
  *               when the order's currency has no price to work out
@@ -206,10 +263,11 @@ function pg_return_exchange_prices(array $rows, $order_id)
 
     $fixed = ($state !== null) ? pg_market_fixed_prices($state['market_id'], array_keys($rows)) : array();
     $offers = pg_market_visitor_offers(false);
+    $agreed = pg_return_exchange_agreed($rows, $order_id);
     $prices = array();
 
     foreach ($rows as $id => $row) {
-        $prices[$id] = (int) pg_market_product_price_for($state, $row['price'], $fixed[$id] ?? null, $offers[$id] ?? array())['price'];
+        $prices[$id] = (int) pg_market_product_price_for($state, $row['price'], $fixed[$id] ?? null, $offers[$id] ?? array(), $agreed[$id] ?? null)['price'];
     }
 
     return $prices;

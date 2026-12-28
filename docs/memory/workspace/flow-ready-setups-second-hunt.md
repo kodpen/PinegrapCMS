@@ -23,11 +23,11 @@ description: Second bug hunt of the ready setups and flow templates: those with 
 - A form's "Complaint" nobody decides on opens the complaint task: meant so.
 
 ## What was left?
-- `first_week` goes on after the newcomer left: issue #22828. `win_back_steps` asks to call a deleted contact: issue #22829. Both need a decision on when a run ends by itself.
+- `first_week` went on after the newcomer left (#22828), `win_back_steps` asked to call a deleted contact (#22829): such a run now ends by itself, `workspace-flows-run-person-gone.md`.
 - A contact without a name is greeted by the e-mail address (`ws_events_person_name()`): so everywhere in the product.
 - Not run: `form_rows` (needs a data table), `assist_translations`, `assist_translate_announce`, `assist_blog_upkeep` (not offered on the sandbox), `content_calendar`, `post_digest`; a wait over a clock change or the new year; a flow edited or paused with runs waiting; a list or page deleted later.
 
 ## How is it tried again?
 - Tests: `tests/workspace_flow_ready_second_hunt_test.php`. The model's address is set to a small local server that answers what the case needs; time passes by setting `wake_at` and `wait_key` back.
 
-Related: docs/memory/workspace/flow-ready-setups-hunt.md, docs/memory/workspace/workspace-flows-template-two-ways.md, docs/memory/workspace/workspace-flows-quick-setup-review-recipe.md
+Related: docs/memory/workspace/flow-ready-setups-third-hunt.md (walked what was not run here), docs/memory/workspace/flow-ready-setups-hunt.md, docs/memory/workspace/workspace-flows-template-two-ways.md, docs/memory/workspace/workspace-flows-quick-setup-review-recipe.md

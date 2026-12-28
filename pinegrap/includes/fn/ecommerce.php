@@ -7484,28 +7484,6 @@ function pg_offer_cheapest_units($offer_id, $offer_action, $ship_to_id = 0)
     return pg_offer_cheapest_pick($offer_action, ($options['repeat'] || $options['group']) ? pg_offer_rule_counts($offer_id) : array(), $lines);
 }
 
-// Whether a "cheapest item" result takes a piece of the current cart, for an
-// offer whose conditions the whole cart meets: with the scope "Recipient" one
-// of the recipients has to meet them alone.
-function pg_offer_cheapest_applies($offer_id, $scope, $offer_action)
-{
-    $ship_to_ids = array();
-    if ((ECOMMERCE_SHIPPING == true) && (ECOMMERCE_RECIPIENT_MODE != 'single recipient') && ($scope != 'order')) {
-        $ship_to_ids = (array) db_values("SELECT DISTINCT ship_to_id FROM order_items
-
-            WHERE (order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "') AND (ship_to_id > 0)" . pg_order_item_active_sql());
-    }
-    if (!$ship_to_ids) {
-        return (bool) pg_offer_cheapest_units($offer_id, $offer_action);
-    }
-    foreach ($ship_to_ids as $ship_to_id) {
-        if (validate_offer($offer_id, $ship_to_id) && pg_offer_cheapest_units($offer_id, $offer_action, $ship_to_id)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 // Does this product discount apply to this cart line? A cheapest-line target
 // cannot answer from the product alone: $cheapest_units says which lines it
 // takes (pg_offer_cheapest_units()).
@@ -8377,18 +8355,6 @@ function pg_offer_tiers($offer_id)
     }
     // The rungs are compared with the cart's subtotal, in its currency.
     return pg_market_cart_tiers_for(pg_market_cart(), $tiers);
-}
-
-// The percentage the cart has earned, or 0 when the offer has no ladder or the
-// cart has not reached the first rung.
-function pg_offer_tier_percentage($offer_id, $subtotal)
-{
-    foreach (pg_offer_tiers($offer_id) as $tier) {
-        if ($subtotal >= $tier['min']) {
-            return $tier['percent'];
-        }
-    }
-    return 0;
 }
 
 // The percentage an order discount takes off this subtotal. A ladder replaces
@@ -17068,6 +17034,8 @@ function pg_gift_card_expiration_before_cancel($notes, $order_number, $templates
  * row every restore writes), or the next run would cancel it again at once.
  * The deposit of a booking that still stands is paid on arrival, so its
  * order is left out until the booking is cancelled or missed.
+ * An order a ticket of which was used at the door is left out as a shipped
+ * one is: what it sold was given.
  * An order with nothing to pay (total 0) expects no transfer either.
  * An order placed before the store's limit (pg_transfer_cancel_limit()) is
  * left out: its paid_at 0 means not known, not unpaid. Pure.
@@ -17079,6 +17047,9 @@ function pg_gift_card_expiration_before_cancel($notes, $order_number, $templates
  * @param array $facts        'restores' => the audit trail can be read;
  *                            'bookings' => bookings point at their deposit
  *                            order (pg_booking_deposit_ready());
+ *                            'tickets' => event_tickets exists;
+ *                            'checkins' => event_ticket_checkins exists, the
+ *                            entries of a series ticket;
  *                            'order_id' => ask about this order alone;
  *                            'outside' => orders.erp_invoiced_outside
  *                            exists: an order invoiced outside Pinegrap is
@@ -17105,6 +17076,8 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             AND NOT EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.shipped_quantity > 0))
             " . (!empty($facts['restores']) ? "AND NOT EXISTS (SELECT 1 FROM audit_log WHERE (audit_log.entity_type = 'order') AND (audit_log.entity_id = orders.id) AND (audit_log.action = 'restore') AND (audit_log.created_at >= '" . (int) $cancel_before . "'))" : '') . "
             " . (!empty($facts['bookings']) ? "AND NOT EXISTS (SELECT 1 FROM bookings WHERE (bookings.order_id = orders.id) AND (bookings.status NOT IN ('cancelled', 'no_show')))" : '') . "
+            " . (!empty($facts['tickets']) ? "AND NOT EXISTS (SELECT 1 FROM event_tickets WHERE (event_tickets.order_id = orders.id) AND ((event_tickets.state = 'used') OR (event_tickets.used_at > 0)"
+                . (!empty($facts['checkins']) ? ' OR EXISTS (SELECT 1 FROM event_ticket_checkins WHERE event_ticket_checkins.ticket_id = event_tickets.id)' : '') . '))' : '') . "
             " . (!empty($facts['order_id']) ? "AND (orders.id = '" . (int) $facts['order_id'] . "')" : '') . "
             " . (isset($facts['limit']) ? (((int) $facts['limit'] > 0) ? "AND (orders.order_date >= '" . (int) $facts['limit'] . "')" : 'AND (1 = 0)') : '') . "
         ORDER BY orders.order_date ASC, orders.id ASC

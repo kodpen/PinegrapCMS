@@ -73,7 +73,7 @@ function test_workspace_change_order_money_is_a_persons_press()
 
 	pg_assert_same(array('table' => 'orders', 'action' => 'refund'), ws_change_audit_target('order', 'credit', array('ok' => true)));
 	pg_assert_same(array('table' => 'orders', 'action' => 'update'), ws_change_audit_target('order', 'paid', array('ok' => true)), 'as Payment Received');
-	pg_assert_same(array('amount', 'part'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'paid')));
+	pg_assert_same(array('amount', 'part', 'cash_account_id', 'doc_date', 'payment_method', 'currency', 'exchange_rate', 'description'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'paid')), 'a part of it is a receipt');
 	pg_assert_same(array('amount', 'credit'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'credit')));
 	pg_assert_same(array('amount', 'left', 'cancel_booking'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'refund')));
 	pg_assert_same(array(), ws_change_audit_target('order', 'refund', array('ok' => true)), 'pg_order_refund_follow() writes its line');
@@ -117,6 +117,7 @@ function test_workspace_change_order_money_says_why_it_gives_none()
 	pg_assert_same('It is held.', workspace_change_order_money_test_credit(array(), array('held' => 'It is held.'))['why']);
 	pg_assert_contains('no customer account', workspace_change_order_money_test_credit(array(), array('account' => false))['why']);
 	pg_assert_contains('own screen', workspace_change_order_money_test_credit(array(), array('elsewhere' => 'It pays another invoice.'))['why']);
+	pg_assert_contains('paid back already', workspace_change_order_money_test_credit(array(), array('credit' => 0))['why']);
 	pg_assert_contains('exchange rate', workspace_change_order_money_test_credit(array(), array('credit' => null))['why']);
 	pg_assert_contains('not waiting', workspace_change_order_money_test_credit(array(), array('owed' => 0))['why']);
 }
@@ -156,6 +157,7 @@ function pg_refund_elsewhere($id, $amount) { return array("amount" => 0); }
 function pg_refund_elsewhere_asks($found, $confirmed) { return false; }
 function pg_credit_refund_card_base($amount) { return $amount + 500; }
 function pg_credit_refund_bonus() { return 10; }
+function pg_credit_refund_cancel_owed($order, $owed) { return $owed + array("sent" => 0); }
 function pg_order_card_rate_for($id) { return 1.0; }
 function pg_order_money_step($id) { return 1; }
 function pg_credit_refund_possible($user) { return true; }

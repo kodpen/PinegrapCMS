@@ -20,7 +20,7 @@ module: image_editor
 - Some fonts draw a letter by its language: the small i of Bebas Neue is a capital that keeps its dot only in Turkish. A canvas outside the page has no language, so the saved picture lost the dot. Every text canvas is made by `textCanvas()` in `pg_image_editor_text.js`, and a saved SVG's `<text>` carries `lang`.
 
 ## What does not follow it?
-- The server's own drawing leaves combining marks, right-to-left scripts and emoji to a browser (`pg_image_draw_text_plain()`). "Turn into outline" of an unspaced Hebrew text: #22809.
+- The server's own drawing leaves combining marks, right-to-left scripts and emoji to a browser (`pg_image_draw_text_plain()`). "Convert to outlines" turns Hebrew the same way (`image-editor-outline.md`).
 - Tests: `tests/image_editor_text_letters_test.php`.
 
 Related: docs/memory/ui/image-editor-text.md, docs/memory/ui/image-editor-text-curve.md, docs/memory/ui/image-editor-text-units.md

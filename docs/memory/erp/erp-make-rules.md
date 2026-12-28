@@ -7,7 +7,7 @@ description: The rules of a make (goods used, goods made) in includes/erp/makes.
 - `erp_make_check($input)`: `error` (`''` when it can be saved), `field` (`make_date`, `share_by`, `currency`, `out`, `in`, `''`), `product_id`, `make` (`share_by` as it will be, `cost_total`, `uncosted` names, `out` and `in` with `product_name`, `quantity`, `cost_total`, `tracked`). Writes nothing: the preview.
 - `erp_make_save($input, $user_id)`: `success`, `error`, `field`, `product_id`, `id`, `short` (rows of `erp_stock_shortage_rows()`, for `erp_stock_shortage_texts()`).
 - `erp_make_undo($id, $reason, $user_id)`: `success`, `error`. `erp_make_undo_refusal($make)` without a reason says whether to offer it.
-- `erp_make($id)`: the row with `number` ("Make 12"), `currency`, `cost_total`, `out`, `in` (each with `unit_cost`, an exact price); null when there is none. No list function: the list screen reads `erp_makes`.
+- `erp_make($id)`: the row with `number` ("Make 12"), `currency`, `cost_total`, `out`, `in` (each with `unit_cost`, an exact price); null when there is none. `erp_makes_of_items($ids)`: item id to make id, for stock moves.
 - `$input`: `make_date` (Y-m-d, today when empty), `share_by`, `note` (cut at 255), `currency` (only the base one passes), `out` and `in`: lists of `product_id`, `quantity` (typed text or a number). Rows left empty are dropped. The caller checks the ERP right and `erp_make_ready()`.
 
 ## What is refused?
@@ -28,13 +28,12 @@ description: The rules of a make (goods used, goods made) in includes/erp/makes.
 - Neither function is called inside another ERP transaction.
 - A checkout can still take goods between the commit and the count: `short` names them.
 
-## What was tried? (MariaDB 10.11)
+## What was tried? (MariaDB 10.11, not MySQL)
 - Two makes of 7 from 10, both past the first check: one saved, the other refused with 3 left (confirmed 1, 2026-12-28). Two undos at once: one done.
 - An opening cost saved while a make commits overwrote the made average (3.00 became 9.99): `erp_openings_costs_save()` now locks every cost row before its first plain read.
-- MySQL was not tried.
 
 ## What is announced?
-- `erp_event_make($id, $event)` inside the transaction: `erp.make.created`, `erp.make.cancelled`, with `used` and `made`. Both are in the audit log (kind "Make entries", no link: there is no screen). They reach no webhook until `erp_webhook_events()` lists them.
+- `erp_event_make($id, $event)` inside the transaction: `erp.make.created`, `erp.make.cancelled`, with `used` and `made`. Both are in the audit log (kind "Make entries", linked to the make). They reach no webhook until `erp_webhook_events()` lists them.
 - The bare texts "Make" and "Makes" are the vehicle brand in Turkish; a make's screens use "Make entries" and "Make {var:1}".
 
-Tests: `tests/erp_makes_test.php`. Related: docs/memory/erp/erp-make-ledger.md, docs/memory/erp/erp-stock-moves-and-cost.md
+Tests: `tests/erp_makes_test.php`. Related: docs/memory/erp/erp-make-ledger.md, docs/memory/erp/erp-make-screens.md

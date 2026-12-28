@@ -288,6 +288,52 @@ function ws_checklist_items($body)
 }
 
 /**
+ * A checklist item's words as a short mark: the screen's box carries it and
+ * the tick sends it back beside the item's number. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_checklist_mark($text)
+{
+    return substr(md5(trim((string) $text)), 0, 10);
+}
+
+/**
+ * Where the item pressed on a screen stands in the list as it is now: a line
+ * put in, moved or taken out meanwhile moves the numbers, never the words.
+ * The same number while its words are the same, else the one item with those
+ * words, else -1. A press without a mark names the number alone. Pure.
+ *
+ * @param string $body the text the list is written in
+ * @param int    $item the number on the screen
+ * @param string $mark ws_checklist_mark() of the words on the screen
+ * @return int
+ */
+function ws_checklist_item_now($body, $item, $mark)
+{
+    $item = (int) $item;
+
+    if ((string) $mark === '') {
+        return $item;
+    }
+
+    $same = array();
+
+    foreach (ws_checklist_items($body) as $entry) {
+        if (ws_checklist_mark($entry['text']) === (string) $mark) {
+            $same[] = (int) $entry['index'];
+        }
+    }
+
+    if (in_array($item, $same, true)) {
+        return $item;
+    }
+
+    return (count($same) === 1) ? $same[0] : -1;
+}
+
+/**
  * Does a text ask with a checklist: at least one item written unticked? A
  * list written all ticked reports what is done and asks nothing.
  *

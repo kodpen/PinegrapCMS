@@ -116,7 +116,7 @@ eval(substr($file, strlen('<?php')));
 // Of a card of many: its rows' check, by the same reader.
 define('WS_BULK_CREATE_MAX', 200);
 $file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
-eval(substr(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');", '', $file), strlen('<?php')));
+eval(substr(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');"), '', $file), strlen('<?php')));
 
 function db_items($sql)
 {
