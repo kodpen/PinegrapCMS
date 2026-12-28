@@ -328,6 +328,49 @@ function ws_task_reader_today()
 }
 
 /**
+ * The hour of the reader's own clock, 0 to 23, for a greeting: their time
+ * zone when they have one, else the site's.
+ *
+ * @param int|null $now unix time, now when null
+ * @return int
+ */
+function ws_task_reader_hour($now = null)
+{
+    $date = new DateTime('@' . (int) (($now === null) ? time() : $now));
+    $date->setTimezone(pg_timezone_object(pg_time_uses_user_zone(array()) ? (string) USER_TIMEZONE : (string) date_default_timezone_get()));
+
+    return (int) $date->format('G');
+}
+
+/**
+ * Today where a person is, who need not be the one signed in: a line of the
+ * bell or a push is worded for its reader, whoever's request wrote it.
+ *
+ * @param int $user_id
+ * @return string Y-m-d, the site's day for a person with no time zone
+ */
+function ws_task_today_of($user_id)
+{
+    if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID === (int) $user_id)) {
+        return ws_task_reader_today();
+    }
+
+    return ws_task_day_in_zone(time(), (string) db_value("SELECT timezone FROM user WHERE user_id = '" . (int) $user_id . "'"));
+}
+
+/**
+ * A task as a panel answers it to the person who asked: its due text and
+ * "overdue" by their own day, as in the list the answer is drawn into.
+ *
+ * @param array $task ws_tasks row
+ * @return array ws_task_brief()
+ */
+function ws_task_brief_reader($task)
+{
+    return ws_task_brief(array('_ws_today' => ws_task_reader_today()) + $task, ws_task_assignee_ids($task['id']));
+}
+
+/**
  * Task rows with what ws_task_brief() reads beside the row handed in, read
  * for all of them at once: the time spent, the open tasks they wait for,
  * the proposals waiting, labels, files, fields and parents.
@@ -527,6 +570,9 @@ function ws_task_brief($task, $assignees)
  */
 function ws_task_detail($viewer, $task)
 {
+    // The drawer says "Today" and "overdue" by the reader's own day, as the
+    // list it was opened from.
+    $task['_ws_today'] = ws_task_reader_today();
     $assignees = ws_task_assignee_ids($task['id']);
     $before = ws_tasks_ahead($viewer, array($task), array((int) $task['id'] => $assignees));
     $detail = ws_task_brief($task, $assignees);
@@ -2539,7 +2585,7 @@ function ws_task_card_html($viewer, $task, $assignees)
         return '<div class="ws-task-card ws-task-card-hidden">' . h(ws_task_number($task['id'])) . '</div>';
     }
 
-    $brief = ws_task_brief($task, $assignees);
+    $brief = ws_task_brief(array('_ws_today' => ws_task_reader_today()) + $task, $assignees);
     $can_edit = ws_can_edit_task($viewer, $task, $assignees);
 
     $people = '';

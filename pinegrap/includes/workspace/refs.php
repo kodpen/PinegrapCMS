@@ -3544,7 +3544,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
                 continue;
             }
 
-            $brief = ws_task_brief($task, $assignees[$task_id] ?? array());
+            $brief = ws_task_brief(array('_ws_today' => ws_task_reader_today()) + $task, $assignees[$task_id] ?? array());
             $brief['can_edit'] = ws_can_edit_task($viewer, $task, $assignees[$task_id] ?? array());
             $out['tasks'][] = $brief;
             $out['count']++;

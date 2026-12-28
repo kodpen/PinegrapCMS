@@ -193,6 +193,7 @@
     "Calendar subscription": "Takvim aboneliği",
     "Calendar sync": "Takvim eşitleme",
     "Calendar · today": "Takvim · bugün",
+    "Calendar · {var:1}": "Takvim · {var:1}",
     "Calendars": "Takvimler",
     "Calendars and bookings": "Takvimler ve rezervasyonlar",
     "Calendars and notes": "Takvimler ve notlar",

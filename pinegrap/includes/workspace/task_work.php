@@ -503,14 +503,14 @@ function ws_checklist_message_for_task($viewer, $message_id)
  * @param string      $text      the item's words (ws_checklist_items())
  * @param int         $author_id who makes the task
  * @param array[]     $team      ws_team_members()
- * @param string|null $today     Y-m-d, the server's day when not given
+ * @param string|null $today     Y-m-d, the author's own day when not given
  * @return array ws_command_parse_task() fields and description
  */
 function ws_checklist_item_task_fields($text, $author_id, $team, $today = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
-    $parsed = ws_command_typed_assignees(ws_command_parse_task($text, $today), $team);
+    $parsed = ws_command_typed_assignees(ws_command_parse_task($text, ($today === null) ? ws_task_reader_today() : $today), $team);
 
     if (empty($parsed['assignees']) && ((int) $parsed['department_id'] === 0)) {
         $parsed['assignees'] = array((int) $author_id);
