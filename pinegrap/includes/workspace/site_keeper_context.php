@@ -132,6 +132,22 @@ function ws_keeper_news_kinds()
 }
 
 /**
+ * The records a text names by kind and number, as pointers: nothing else of
+ * a text written after a reading from outside goes to a later run. Pure.
+ *
+ * @param string $text
+ * @return string[] kind:id
+ */
+function ws_keeper_pointers($text)
+{
+    preg_match_all('/\b(' . implode('|', array_keys(ws_keeper_news_kinds())) . ')[ :#]{1,2}([1-9]\d{0,9})\b/i', (string) $text, $found, PREG_SET_ORDER);
+
+    return array_slice(array_values(array_unique(array_map(function ($one) {
+        return strtolower($one[1]) . ':' . $one[2];
+    }, $found))), 0, 10);
+}
+
+/**
  * The kinds a duty reads, of those that are counted. Pure.
  *
  * @param array $areas the box's areas => level
@@ -544,6 +560,14 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
     }
 
     $given = is_array($result) && empty($result['error']);
+
+    // A draft of somebody else on the subject stops nothing, and is named.
+    if ($given) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+        $beside = ws_keeper_drafts_beside($name, $args);
+        $result += ($beside !== '') ? array('draft_there' => $beside) : array();
+    }
+
     $types = ws_change_types();
     $rows = !$given ? array() : array_filter(array_diff((array) ($state['seen'] ?? array()), $before), function ($one) use ($types) {
         $type = explode(':', (string) $one)[0];

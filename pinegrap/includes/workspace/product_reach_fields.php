@@ -332,6 +332,11 @@ function ws_pf_record($row)
     }, pg_bundle_items($id));
     $row['default_quantity'] = pg_product_default_quantity($row['default_quantity'] ?? null);
 
+    if (isset($row['withdrawal_exempt'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+        $row['withdrawal_exempt'] = pg_withdrawal_exempt_mark($row['withdrawal_exempt'], $row['selection_type'] ?? '');
+    }
+
     ws_ps_load();
 
     return ws_ps_record($row, api_product_sale_stored_values($id));
@@ -540,7 +545,9 @@ function ws_pf_choices($name)
     if ($name === 'withdrawal_exempt') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 
-        return array('' => lang('The buyer has it')) + pg_withdrawal_exempt_reasons();
+        // A card does not know the kind of the product, which an empty mark
+        // goes by.
+        return array('' => lang('The buyer has it, unless it is a donation or a payment on an account'), 'purchase' => lang('It is a purchase: the buyer has it')) + pg_withdrawal_exempt_reasons();
     }
 
     $choices = array(

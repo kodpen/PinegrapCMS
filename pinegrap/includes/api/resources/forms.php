@@ -2098,6 +2098,9 @@ function api_form_submission_update($params) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
 	pg_form_status_keep($id, (string)$row['reference_code'], $row['complete'], $complete_after);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+	pg_form_app_saved($id, (string)$row['reference_code'], $app['name']);
+
 	log_activity(lang(array(
 		'string' => 'The submitted form ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array((string)$row['reference_code'], $app['name'], $app['api_key'])
@@ -2649,6 +2652,9 @@ function api_form_submission_revision_restore($params) {
 		}
 
 		$revision_no = pg_record_revision_after($id, $revision_before, 'restore', (int)$app['owner']['id']);
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+		pg_form_app_saved($id, (string)$row['reference_code'], $app['name']);
 
 		log_activity(lang(array(
 			'string' => 'Revision {var:1} of the submitted form ({var:2}) was restored through the API by the application {var:3} (key {var:4}).',
@@ -3813,6 +3819,9 @@ function api_form_submission_create($params) {
 		api_fail(500, 'server_error', lang('The submission could not be saved.'));
 
 	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+	pg_form_app_saved((int)$created['id'], (string)$created['reference_code'], $app['name']);
 
 	if ($complete) {
 

@@ -34,7 +34,7 @@ define('WS_KEEPER_ASK_NAMES_MAX', 200);
  * @param array      $viewer
  * @param string     $assistant ai or model:<id>
  * @param array|null $model     the model assistant's row, null for Pinegrap AI
- * @return array areas, tier3, tier3_site, alone, reads, events, forms, folders, languages, channels, mcp, search,
+ * @return array areas, tier3, tier3_site, after_web, alone, reads, events, forms, folders, languages, channels, mcp, search,
  *               counts, run
  */
 function ws_keeper_lists($viewer, $assistant, $model)
@@ -113,6 +113,8 @@ function ws_keeper_lists($viewer, $assistant, $model)
             return isset($areas[$row['area']]);
         }),
         'tier3_site' => !empty($site['tier3']),
+        // Which duty can be given it (site_keeper_after_web.php).
+        'after_web'  => 'ws_keeper_after_web_apart',
         'alone'      => array_filter(ws_keeper_alone_names($types), function ($row) use ($areas) {
             return ($areas[$row['area']] ?? '') === 'apply';
         }),
@@ -212,6 +214,7 @@ function ws_keeper_holder($viewer, $lists)
         })),
         'scope'   => $staff ? array('forms' => null, 'folder' => null, 'languages' => null) : array(),
         'publish' => $staff && ws_change_allowed($viewer, 'page_publish'),
+        'after_web' => !empty($lists['after_web']) && $staff && ws_change_allowed($viewer, 'page_publish'),
         'web'     => ws_assist_site_builder($viewer),
         'search'  => ws_assist_site_builder($viewer),
         'mcp'     => ws_assist_site_builder($viewer) ? array_keys($lists['mcp']) : array(),
@@ -277,6 +280,8 @@ function ws_keeper_plan_cut_new($allowed, $plan, $holder)
             }
 
             $holds['publish'] = !empty($holds['publish']) || $was['publish'];
+            $holds['after_web'] = !empty($holder['after_web']) || $was['after_web'];
+            $holds['at_night'] = !empty($holder['publish']) || $was['at_night'];
             $holds['search'] = !empty($holds['search']) || $was['web_search'];
 
             // Of the addresses and the servers' tools a person may not give,
@@ -418,7 +423,7 @@ function ws_keeper_ask_messages($duties, $lists, $language)
 
     $lines = array(
         'An administrator wants an assistant to do the duties below on their website, on its own and unattended. For each duty say what it needs, from the site\'s lists alone. Answer with one JSON object and nothing else:',
-        '{"duties":[{"duty":1,"name":"...","does":"...","can":true,"cannot":["..."],"wakes":[WAKE],"areas":{"AREA":{"level":"read|propose|apply","words":"..."}},"scope":{"AREA":{"forms":[ID],"folder":ID,"languages":["code"]}},"publish":{"words":"..."},"tier3":[{"name":"NAME","words":"..."}],"alone":[{"name":"FIELD","values":[...],"from":N,"to":N,"words":"..."}],"reads":["KIND"],"web":["https://..."],"web_search":false,"mcp":[{"id":ID,"tools":["name"]}],"wants":["TOPIC"],"report":"at_once|summary","tokens":N,"events_day":N}]}',
+        '{"duties":[{"duty":1,"name":"...","does":"...","can":true,"cannot":["..."],"wakes":[WAKE],"areas":{"AREA":{"level":"read|propose|apply","words":"..."}},"scope":{"AREA":{"forms":[ID],"folder":ID,"languages":["code"]}},"publish":{"words":"..."},"after_web":{"words":"..."},"at_night":{"words":"..."},"tier3":[{"name":"NAME","words":"..."}],"alone":[{"name":"FIELD","values":[...],"from":N,"to":N,"words":"..."}],"reads":["KIND"],"web":["https://..."],"web_search":false,"mcp":[{"id":ID,"tools":["name"]}],"wants":["TOPIC"],"report":"at_once|summary","tokens":N,"events_day":N}]}',
         '',
         'WAKE is one of:',
         '- {"type":"at","repeat":"' . implode('|', ws_keeper_repeats()) . '","every":N,"time":"HH:MM","days":[1-7],"day":1-31}: every is every how many (minutes at least ' . WS_SCHEDULED_MIN_MINUTES . '); days only for weekly, 1 Monday to 7 Sunday; day only for monthly.',
@@ -426,9 +431,11 @@ function ws_keeper_ask_messages($duties, $lists, $language)
         '',
         'Rules:',
         '- Ask for the least that does the duty. Leave out every key the duty does not need. "read" where reading is enough; "propose" leaves each change to a person; "apply" only where the duty\'s own words ask the assistant to act.',
-        '- words: for "apply", for publish and for each tier3 name, copy the words of the duty that ask for it, exactly as they stand there. Without them it is not allowed.',
+        '- words: for "apply", for publish, for after_web, for at_night and for each tier3 name, copy the words of the duty that ask for it, exactly as they stand there. Without them it is not allowed.',
         '- tier3: changes that weigh more, by NAME; no level of an area holds them. They need their area at propose or apply too.',
         '- alone: a run that read what a visitor or customer wrote (an order, a comment, a form, a page elsewhere) asks a person before every change they can see, but for those listed here: a FIELD with the few values it may set, or from and to where the FIELD is a number. Only where the duty\'s words ask for that very change; words as above; a number\'s end must stand in the duty\'s text, money in hundredths (50.00 is 5000). It needs its area at apply, and its NAME under tier3 where it has one.',
+        '- after_web: a run that read the web, or anything a visitor wrote, puts nothing on the site by itself; with after_web it still writes and publishes one new article or page a run, and nothing else. Only where the duty\'s words ask it to research and to publish without asking; it needs records or page_new at apply and that area narrowed under scope.',
+        '- at_night: publishing waits for the end of the site\'s quiet hours; at_night publishes in them too. Only where the duty says at any hour, day and night or the like.',
         '- scope: narrow an area to the forms, the folder or the languages the duty speaks of.',
         '- reads: records outside the areas, by KIND, only those the duty needs.',
         '- web: only an address the duty writes. At most ' . WS_KEEPER_WAKES_MAX . ' wakes a duty.',

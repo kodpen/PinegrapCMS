@@ -27,6 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_alone_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
 
 /** The shape of a plan; one of another version is no plan. */
 define('WS_KEEPER_PLAN_VERSION', 1);
@@ -312,6 +313,10 @@ function ws_keeper_duty($duty)
         'areas'   => array(),
         'scope'   => ws_assist_scope_normalize($duty['scope'] ?? null),
         'publish' => (($duty['publish'] ?? null) === true),
+        // Its own articles and pages, also after the web (site_keeper_after_web.php).
+        'after_web' => (($duty['after_web'] ?? null) === true),
+        // Publishes in the quiet hours too.
+        'at_night' => (($duty['at_night'] ?? null) === true),
         // How many it publishes by itself in a day.
         'publish_day' => max(1, min(WS_KEEPER_PUBLISH_DAY_MAX, ws_scheduled_draft_int($duty['publish_day'] ?? 0) ?: 1)),
         // Turned on by a person alone (ws_keeper_plan_switched()).
@@ -574,7 +579,7 @@ function ws_keeper_duty_box($duty, $types = null)
         'areas'      => $areas,
         'scope'      => $duty['scope'],
         'tier3'      => $duty['can'] && !empty($weighs),
-        'publish'    => $duty['can'] && $duty['publish'],
+        'publish'    => $duty['can'] && ($duty['publish'] || $duty['after_web']),
         'template'   => $duty['can'] ? (int) ($duty['template'] ?? 0) : 0,
         'outside_texts' => $duty['can'] && $duty['outside_texts'],
         'web'        => $duty['can'] ? $duty['web'] : array(),
@@ -638,13 +643,26 @@ function ws_keeper_duty_settle($duty, $names)
         $duty['notes'][] = array('code' => 'idle', 'about' => 'publish');
     }
 
+    // It stands for a named collection or folder alone.
+    if ($duty['after_web'] && !ws_keeper_after_web_areas($duty)) {
+        $duty['after_web'] = false;
+        $duty['notes'][] = array('code' => array_intersect(array('records', 'page_new'), array_keys($duty['areas'], 'apply', true)) ? 'place' : 'idle', 'about' => 'after_web');
+    }
+
+    if ($duty['at_night'] && !$duty['publish'] && !$duty['after_web'] && !in_array('form.update.complete', $duty['tier3'], true)) {
+        $duty['at_night'] = false;
+        $duty['notes'][] = array('code' => 'idle', 'about' => 'at_night');
+    }
+
     if ($duty['outside_texts'] && !in_array('apply', $duty['areas'], true)) {
         $duty['outside_texts'] = false;
         $duty['notes'][] = array('code' => 'idle', 'about' => 'outside_texts');
     }
 
     $duty['scope'] = array_intersect_key($duty['scope'], array_flip($changes));
-    $duty['because'] = array_intersect_key($duty['because'], array_flip(array_merge(array_keys($duty['areas'], 'apply', true), $duty['tier3'], $duty['publish'] ? array('publish') : array())));
+    $duty['because'] = array_intersect_key($duty['because'], array_flip(array_merge(array_keys($duty['areas'], 'apply', true), $duty['tier3'], array_filter(array('publish', 'after_web', 'at_night'), function ($key) use ($duty) {
+        return $duty[$key];
+    }))));
 
     if ($duty['can'] && empty($duty['wakes'])) {
         $duty['can'] = false;
@@ -833,16 +851,28 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         $scope += array($area => $kept);
     }
 
-    $publish = false;
+    $puts = array('publish' => false, 'after_web' => false, 'at_night' => false);
 
-    if (!empty($entry['publish'])) {
-        $publish = ws_keeper_words_stand(is_array($entry['publish']) ? ($entry['publish']['words'] ?? '') : '', $text);
+    foreach (array_keys($puts) as $key) {
+        if (!empty($entry[$key])) {
+            $puts[$key] = ws_keeper_words_stand(is_array($entry[$key]) ? ($entry[$key]['words'] ?? '') : '', $text);
 
-        if ($publish) {
-            $because['publish'] = $entry['publish']['words'];
-        } else {
-            $note('words', 'publish');
+            if ($puts[$key]) {
+                $because[$key] = $entry[$key]['words'];
+            } else {
+                $note('words', $key);
+            }
         }
+    }
+
+    // It weighs as much as what cannot be undone, so the site's own switch
+    // for that holds it too.
+    $apart = !empty($lists['after_web']) && call_user_func($lists['after_web'], array('ready' => (string) $ready));
+
+    if ($puts['after_web'] && (empty($lists['tier3_site']) || !$apart)) {
+        $puts['after_web'] = false;
+        unset($because['after_web']);
+        $note($apart ? 'site' : 'later', 'after_web');
     }
 
     if (!empty($entry['outside_texts'])) {
@@ -984,10 +1014,10 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
 
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
-        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
+        'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
         'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads, 'alone' => $alone,
         'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
-    ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
+    ) + $puts + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
 }
 
 /**
@@ -1052,7 +1082,7 @@ function ws_keeper_plan_cut($plan, $holder)
 
         $duty['wakes'] = array_values($duty['wakes']);
 
-        foreach (array('publish' => array('publish', false), 'web' => array('web', array()), 'web_search' => array('search', false)) as $key => $right) {
+        foreach (array('publish' => array('publish', false), 'after_web' => array('after_web', false), 'at_night' => array(isset($holder['at_night']) ? 'at_night' : 'publish', false), 'web' => array('web', array()), 'web_search' => array('search', false)) as $key => $right) {
             if (!empty($duty[$key]) && empty($holder[$right[0]])) {
                 $duty[$key] = $right[1];
                 $note($key);

@@ -272,12 +272,19 @@ function ws_site_keeper_wake_note($run_id)
 {
     $woke = ws_site_keeper_wake_of($run_id);
 
-    return $woke ? $woke['note'] : '';
+    if (!$woke || !$woke['outside'] || ($woke['note'] === '')) {
+        return $woke ? $woke['note'] : '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+
+    return trim(implode(', ', ws_keeper_pointers($woke['note'])) . ' (written after a reading from outside, so its words are left out)');
 }
 
 /**
- * Whether the run of a single wake begins with words from outside: its note
- * was written after some. A row that cannot be read counts as one.
+ * Whether the run of a single wake counts as one that knows words from
+ * outside from its start: only where its row cannot be read. A note written
+ * after such words comes without them (ws_site_keeper_wake_note()).
  *
  * @param int $run_id
  * @return bool false for a run no single wake made
@@ -286,7 +293,7 @@ function ws_site_keeper_wake_marks($run_id)
 {
     $woke = ws_site_keeper_wake_of($run_id);
 
-    return $woke ? $woke['outside'] : (strpos((string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'"), 'wake:') === 0);
+    return !$woke && (strpos((string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'"), 'wake:') === 0);
 }
 
 /**
