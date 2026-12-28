@@ -137,7 +137,7 @@ function ws_bulk_orders_find($bulk, $limit)
 /**
  * The fields of each row a step of one order takes: one row, or one for each
  * of its shipping addresses where the step goes to an address and none is
- * named.
+ * named; a tracking number is never spread over several.
  *
  * @param string $action
  * @param int    $order_id
@@ -162,7 +162,10 @@ function ws_bulk_orders_fields($action, $order_id, $given)
         $addresses = $read['several'] ? (array) $read['missing'] : array();
     }
 
-    if (count($addresses) < 2) {
+    // A tracking number belongs to one address's parcel, and its customer is
+    // mailed it: given without an address, the step names none either and is
+    // refused with the addresses to choose from (ws_order_ship_refusal()).
+    if ((count($addresses) < 2) || !empty($fields['parcels'])) {
         return array($fields);
     }
 
@@ -221,7 +224,7 @@ function ws_bulk_orders_does($action, $order, $fields)
             $parts[] = !empty($values[$name]) ? ws_change_show('order', $name, $values[$name], 80) : '';
         }
 
-        $parts[] = ws_order_ship_mail_warning($order['id']);
+        $parts[] = ws_order_ship_mail_warning($order['id'], (int) ($values['address_id'] ?? 0));
     }
 
     return implode(' · ', array_filter(array_map('strval', $parts), 'strlen'));

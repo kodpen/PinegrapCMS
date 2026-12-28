@@ -185,6 +185,7 @@
 - site-keeper-page-mending.md: Site keeper, the duty that mends pages: rage clicks, dead clicks and abandoned forms read from the site's own counts, the fix made in the Studio, measured the week after; what must be counted first
 - site-keeper-permission.md: Site keeper, the one permission: the keeper reads its duties, lists the rights each needs, a person allows once; what is outside is not done and never asked at a run
 - site-keeper-plan-shape.md: Steps SK3 and SK3b of plans/site-keeper.md: the shape of the keeper's plan, which is the permission's shape; reads and tier 3 kinds by name; a deletion; the read-only parts the keeper watches
+- site-keeper-publishes-alone.md: Plan (owner 2026-12-28): the Site keeper publishes what it wrote by itself in 2026.11.0, after reading the web too, with pictures, sources and its own check; the rules and steps KP1-KP6
 - site-keeper-ready-duties.md: Site keeper, the ready duties a person picks at set-up: what each does at a wake, its default rhythm and level, and what it never does; every figure a default the person changes
 - site-keeper-record.md: Steps SK1 and SK1b of plans/site-keeper.md: the table ws_site_keepers, the keeper's own actor as a number no user can have, who reads and changes it, when its row is shown, the channel it reports in
 - site-keeper-research.md: Site keeper, what other products give such an agent (web research, 2026-12-27): what was taken into the plan and in which step, what was left out and why, the sources

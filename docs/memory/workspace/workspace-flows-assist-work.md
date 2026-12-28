@@ -17,7 +17,7 @@ description: Tasks with their parts, task notes, scheduled actions and drafted p
 - `config.posts` holds the drafted posts with their key: a step repeated or "Try again" writes none twice. The part "Made" shows them, to who may change the record with its name and "Open it", to others "A post".
 
 ## How do several new tasks of one job keep apart?
-- A job proposes one new record of a kind in one answer; tasks and their notes may be several, each by its name (`new`), as in a window.
+- A job proposes one new thing of a kind in one answer; tasks and their notes may be several, each by its name (`new`), as in a window, and records of a collection with `another` (`job-post-with-cover.md`).
 - They have no record id yet, so a reply that corrects one replaces only the one of the same title, a note only the one on the same task (`ws_assist_work_name()`); a trial tells them apart the same way.
 - Once made, a new record has an id while its item keeps 0: `ws_assist_change_item()` keeps the change under its item, so its row stays with its title, "Applied" and "Undo". It holds for every new record of a job (a product, a calendar event).
 

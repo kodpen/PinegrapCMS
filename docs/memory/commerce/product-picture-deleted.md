@@ -12,7 +12,7 @@ module: product_own_picture, product_pictures
 - No `files` row has the name, or its row is in the Recycle Bin, by itself or inside a binned folder.
 - Names are compared as the database does, without case or accents: that is how a visitor's address finds the file.
 - A cover that is gone with a real picture in the gallery is a picture. Each variant has its own names, so each is judged on its own.
-- A file in a private folder is not gone: a members' shop shows it to its buyers. The feeds and the marketplaces leave it out all the same (`pg_product_pictures_open()`), as they need an address everyone can open. Edit Product says so on its Pictures card, as a plain line and a "Not public" mark (`pg_product_pictures_closed()`): no warning and no count on the list, since such a shop keeps them so on purpose.
+- A file in a private folder is not gone: a members' shop shows it to its buyers. The feeds and the marketplaces leave it out all the same (`pg_product_pictures_given()`, which leaves a placeholder tile out too), as they need an address everyone can open. Edit Product says so on its Pictures card, as a plain line and a "Not public" mark (`pg_product_pictures_closed()`): no warning and no count on the list, since such a shop keeps them so on purpose.
 - A `files` row whose bytes are missing on the disk still counts: a list query never touches the disk.
 
 ## What does Edit Product draw for a deleted picture?

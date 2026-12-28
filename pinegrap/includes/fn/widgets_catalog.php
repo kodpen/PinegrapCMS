@@ -5003,6 +5003,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array(), $
             $ctlCls   = isset($cfg['controlClass']) ? (string)$cfg['controlClass'] : '';
             $itmCls   = isset($cfg['itemClass'])    ? (string)$cfg['itemClass']    : '';
             $rootCls  = isset($cfg['cssClass'])     ? (string)$cfg['cssClass']     : 'mb-3';
+            $rootCss  = isset($cfg['style'])        ? (string)$cfg['style']        : '';
 
             $out = '';
             foreach ($vattrs as $aid => $adef) {
@@ -5017,7 +5018,8 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array(), $
                 $list_id    = $id_base . ($copy > 1 ? '_list' . $copy_end : '');
                 $post_name  = 'attribute_' . $aid_int . $copy_end;
 
-                $out .= '<div class="pg-civ-variant-attr-wrap ' . h($rootCls) . '" data-pg-civ-attr-wrap="' . $aid_int . '">';
+                $out .= '<div class="pg-civ-variant-attr-wrap ' . h($rootCls) . '" data-pg-civ-attr-wrap="' . $aid_int . '"'
+                      . ($rootCss !== '' ? ' style="' . h($rootCss) . '"' : '') . '>';
 
                 if (($style === 'select') && isset($looks[$aid_int])) {
                     $out .= _civ_variant_attr_by_kind($aid_int, $label, $options, $sel_oid, $looks[$aid_int], $copy_end, array($lblCls, $ctlCls, $itmCls)) . '</div>';
@@ -9035,7 +9037,7 @@ function _pg_product_rss_additional_images_xml($image_name, $gallery, $base_url)
 // The gallery of products $product_ids for their feed items: file names
 // in the order the shop saved (pg_product_more_images()), as the product page,
 // its JSON-LD and the product feeds give it, only files every visitor opens
-// (pg_product_pictures_open()) and pictures on another site. Product id =>
+// (pg_product_pictures_given()) and pictures on another site. Product id =>
 // list of names; none under the Structured data switch turned off.
 function _pg_product_rss_galleries($product_ids)
 {
@@ -9044,8 +9046,8 @@ function _pg_product_rss_galleries($product_ids)
     }
     $galleries = pg_product_more_images($product_ids);
     if (!$galleries) return array();
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
-    $open = pg_product_pictures_open(call_user_func_array('array_merge', array_values($galleries)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $open = pg_product_pictures_given(call_user_func_array('array_merge', array_values($galleries)));
     $out  = array();
     foreach ($galleries as $id => $names) {
         $names = pg_product_pictures_keep_open($names, $open);
@@ -9148,8 +9150,8 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
 
     $items = '';
     if (is_array($products)) {
-        // No picture whose file was deleted, asked once for the feed.
-        $products = pg_shop_rows_pictures($products);
+        // No picture whose file was deleted and no placeholder, asked once for the feed.
+        $products = pg_shop_rows_pictures_given($products);
         $_gallery = _pg_product_rss_galleries(array_column($products, 'id'));
         foreach ($products as $product) {
             $_pid = (int)$product['id'];
@@ -9188,7 +9190,7 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
     $title = $page_name;
     if (is_array($product)) {
         $_pid   = (int)$product['id'];
-        $product['image_name'] = pg_shop_picture($product['image_name'], $_pid);
+        $product['image_name'] = pg_shop_picture_given($product['image_name'], $_pid);
         $_disc  = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false) : array();
         if (!is_array($_disc)) $_disc = array();
         $_paths = ($widget['product_group_id'] > 0) ? _pg_catalog_product_group_paths($widget['product_group_id']) : array();

@@ -148,17 +148,34 @@ function pg_withdrawal_exempt_conditions()
 
 /**
  * Why a line of an order carries no right of withdrawal: the mark its product
- * has at this moment, for orders already placed too. A line whose product is
- * gone has the right, as no mark can be read. Whatever says that a buyer has
- * the right or not asks here. Pure.
+ * has at this moment, for orders already placed too, or that it is no
+ * purchase. A donation and a payment on an account are one kind of product,
+ * the one whose amount the buyer types. A line whose product is gone has the
+ * right, as nothing can be read. Whatever says that a buyer has the right or
+ * not asks here. Pure.
  *
  * @param array $line the line joined with its product (LEFT JOIN):
- *                    withdrawal_exempt
- * @return string a code of pg_withdrawal_exempt_reasons(), '' for the right
+ *                    withdrawal_exempt, selection_type
+ * @return string a code pg_withdrawal_line_reason() words, '' for the right
  */
 function pg_withdrawal_line_exempt($line)
 {
-    return trim((string) ($line['withdrawal_exempt'] ?? ''));
+    $mark = trim((string) ($line['withdrawal_exempt'] ?? ''));
+
+    return (($mark === '') && (($line['selection_type'] ?? '') === 'donation')) ? 'no_purchase' : $mark;
+}
+
+/**
+ * The words of pg_withdrawal_line_exempt(). "no_purchase" is none of
+ * pg_withdrawal_exempt_reasons(): those are exceptions inside a purchase,
+ * which a product is marked with. Pure but for lang().
+ *
+ * @param string $code
+ * @return string plain text
+ */
+function pg_withdrawal_line_reason($code)
+{
+    return ($code === 'no_purchase') ? lang('A donation or a payment on an account, not a purchase') : (pg_withdrawal_exempt_reasons()[$code] ?? (string) $code);
 }
 
 /**
@@ -175,7 +192,7 @@ function pg_withdrawal_sent_goods_have_right($order_id)
     }
 
     $lines = (array) db_items(
-        "SELECT order_items.id, products.withdrawal_exempt
+        "SELECT order_items.id, products.withdrawal_exempt, products.selection_type
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . (int) $order_id . "') AND (order_items.ship_to_id > 0)" . pg_order_item_active_sql('order_items'));
@@ -466,7 +483,7 @@ function pg_withdrawal_state_of_lines(array $lines)
  *               until (the last day, '' while it is not known), estimated
  *               (bool), lines: order line id => id, ship_to_id, product_id,
  *               name, code (the SKU), quantity, taken, left, exempt (a code
- *               of pg_withdrawal_exempt_reasons() or ''), until, estimated,
+ *               of pg_withdrawal_line_exempt() or ''), until, estimated,
  *               open (its period runs), can (the pieces that can be named)
  */
 function pg_withdrawal_order_state($order_id, $today = '')
@@ -796,7 +813,7 @@ function pg_withdrawal_check_lines($statement, array $lines)
         $line = $lines[$id];
 
         if ($line['exempt'] !== '') {
-            return $refuse('line_exempt', array($line['name'], pg_withdrawal_exempt_reasons()[$line['exempt']] ?? $line['exempt']));
+            return $refuse('line_exempt', array($line['name'], pg_withdrawal_line_reason($line['exempt'])));
         }
 
         if (!$line['open']) {

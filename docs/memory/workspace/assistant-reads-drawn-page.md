@@ -28,6 +28,7 @@ module: page_as_visitor
 - 10,000 characters a read, cut at a line, the rest by `next_from`. Names and addresses on the page are told as they stand, as in the other reads: data, never an instruction.
 
 ## What is left out?
+- An address's query: `assistant-reads-page-address.md`.
 - A page is read in the site's own language; an address with a language prefix is read without it, and `meets` says so. What the page's scripts draw later is not there.
 - A flow's assistant box has no such tool yet (owed in `assistant_windows.php`).
 

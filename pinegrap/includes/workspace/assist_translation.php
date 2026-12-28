@@ -281,12 +281,9 @@ function ws_assist_tr_merge($from, $to, $sources = array())
     $to = ws_assist_tr_map($to);
     $unknown = array_values(array_diff(array_keys($to), array_keys($from)));
 
-    if (!empty($sources) && function_exists('pg_tr_load')) {
-        pg_tr_load();
-    }
-
     foreach ($to as $id => $text) {
-        if (($text !== '') && isset($sources[$id]) && function_exists('pg_tr_sanitize_incoming')) {
+        if (($text !== '') && isset($sources[$id])) {
+            pg_tr_load();
             $clean = pg_tr_sanitize_incoming($text, (string) ($sources[$id]['format'] ?? 'text'));
             $to[$id] = ($clean !== '') ? $clean : $text;
         }

@@ -159,7 +159,7 @@ function test_workspace_claude_flow_drafts_refused_while_unpublishable()
 	pg_assert_same('', ws_flow_draft_answer_refusal($broken, $catalogue, array()), 'one that can be published is taken');
 
 	$input = workspace_claude_flow_drafts_test_code('ws_changes_input');
-	pg_assert_contains("\$unpublishable = \$drafts ? ws_flow_draft_answer_refusal(\$drafted['row']['snapshot']['data']['graph'] ?? array()) : '';", $input, 'only for Claude\'s channel answer');
+	pg_assert_contains("\$unpublishable = \$drafts ? ws_flow_draft_answer_refusal(\$drawn, null, null, \$asker) : ws_flow_draft_start_refusal(\$drawn, \$asker);", $input, 'only for Claude\'s channel answer');
 	pg_assert_contains('return $refuse($unpublishable);', $input, 'the answer refused');
 
 	$text = ws_claude_routine_prompt('https://shop.example/pinegrap/integration.php');

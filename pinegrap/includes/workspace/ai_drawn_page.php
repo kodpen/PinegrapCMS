@@ -88,7 +88,7 @@ function ws_ai_drawn_page_claude_told($request_id)
 
 /**
  * An address as it was written, taken apart: the path below the site without
- * a language's prefix, and the query the page's widgets read. Pure but for
+ * a language's prefix, and its query's texts. Pure but for
  * the languages when $prefixes is null.
  *
  * @param string     $address
@@ -131,7 +131,7 @@ function ws_ai_drawn_page_address($address, $host, $base, $prefixes = null)
 
     return array(
         'path'     => $plain,
-        'get'      => array_map('strval', array_filter(array_intersect_key($query, array('r' => 1, 'id' => 1)), 'is_scalar')),
+        'get'      => array_map('strval', array_filter($query, 'is_scalar')),
         'language' => ($plain !== $path),
     );
 }
@@ -581,7 +581,8 @@ function ws_ai_drawn_page_read($row, $asker, $args)
     $id = (int) $page['page_id'];
     $folder = (int) $page['page_folder'];
     $visual = pg_sw_page_is_visual($id);
-    $record = ($found['sub'] !== '') || $found['get'];
+    $query = pg_visitor_page_query($found['get'], $visual ? pg_visitor_page_list_names(pg_sw_page_widgets($id)) : array());
+    $record = ($found['sub'] !== '') || isset($query['get']['r']) || isset($query['get']['id']);
     $state = ws_ai_drawn_page_meets(array(
         'binned'      => pg_folder_binned($folder),
         'archived'    => ((string) $page['folder_archived'] === '1'),
@@ -593,13 +594,13 @@ function ws_ai_drawn_page_read($row, $asker, $args)
         'record'      => (bool) $record,
         'maintenance' => pg_maintenance_active(),
     ));
-    $head = array('page_id' => $id, 'page' => pg_row_own_name($page['page_name'], $id), 'meets' => trim($state['meets'] . ' ' . $found['note']));
+    $head = array('page_id' => $id, 'page' => pg_row_own_name($page['page_name'], $id), 'meets' => trim(implode(' ', array_filter(array($state['meets'], $found['note'], ws_ai_drawn_page_left_told($query['left']))))));
 
     if (!$state['draw']) {
         return $head;
     }
 
-    $drawn = pg_visitor_page_ask(array('page_id' => $id, 'sub' => $found['sub'], 'get' => $found['get']));
+    $drawn = pg_visitor_page_ask(array('page_id' => $id, 'sub' => $found['sub'], 'get' => $query['get']));
 
     if ($drawn['state'] === 'moved') {
         return array('meets' => $head['meets'] . ' The page sends the visitor on to ' . $drawn['to'] . '. Read that address.') + $head;
@@ -614,6 +615,22 @@ function ws_ai_drawn_page_read($row, $asker, $args)
     }
 
     return ws_ai_drawn_page_part($head, $drawn, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0);
+}
+
+/**
+ * What a read says of the parts of an address that did not go with it: their
+ * names, never their values. Pure.
+ *
+ * @param string[] $left pg_visitor_page_query()
+ * @return string '' for none
+ */
+function ws_ai_drawn_page_left_told($left)
+{
+    $names = array_map(function ($name) {
+        return ($name === '') ? 'another' : $name;
+    }, array_slice($left, 0, 10));
+
+    return $names ? 'Read without this part of the address: ' . implode(', ', $names) . '.' : '';
 }
 
 /**

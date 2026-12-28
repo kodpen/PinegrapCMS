@@ -294,7 +294,7 @@ function test_bell_row_script_draws_the_row()
 	pg_assert_contains('pg_bell_tile(row, module)', $row, 'the tile');
 	pg_assert_contains('pg-list-row-title pg-bell-title', $row, 'the title');
 	pg_assert_contains('pg-list-row-time pg-bell-time', $row, 'the time at its right');
-	pg_assert_contains("((text !== '') ? '<p class=\"pg-list-row-text pg-bell-excerpt\">'", $row, 'an empty text leaves no gap under the row');
+	pg_assert_contains("((text !== '') ? '<p class=\"pg-list-row-text pg-bell-excerpt\"'", $row, 'an empty text leaves no gap under the row');
 	pg_assert_contains('pg-unread-dot pg-bell-dot', $row, 'the unread dot at the right');
 	pg_assert_contains('pg_bell_quick(id, unread, title_id)', $row, 'the quick actions');
 

@@ -296,8 +296,8 @@ function ws_assist_outside_charset($name)
 /**
  * A page's text: scripts, styles and the like left out, a line for each
  * block, entities read, runs of white space made one. A body that is not
- * UTF-8 is read in the charset its type names, else its <meta> names, else
- * Windows-1252 (ws_assist_outside_charset()). Pure.
+ * UTF-8 is read in the charset its type names, else its <meta> or the first
+ * line of an XML names, else Windows-1252 (ws_assist_outside_charset()). Pure.
  *
  * @param string $body
  * @param string $type the answer's Content-Type
@@ -324,12 +324,14 @@ function ws_assist_outside_page_text($body, $type)
 
     if (!mb_check_encoding($body, 'UTF-8')) {
         // The answer's type names the charset, else the page's <meta>, else
-        // Windows-1252. A name of UTF-8 (or UTF-16/32, which a page read
-        // byte by byte cannot be) is wrong for a body that is not UTF-8,
-        // and is passed over.
+        // an XML's first line, else Windows-1252. A name of UTF-8 (or
+        // UTF-16/32, which a page read byte by byte cannot be) is wrong for
+        // a body that is not UTF-8, and is passed over.
         $named = array();
         $named[] = preg_match('/charset=["\']?([a-z0-9_.:-]+)/i', (string) $type, $match) ? $match[1] : '';
         $named[] = preg_match('/<meta\b[^>]*\bcharset\s*=\s*["\']?([a-z0-9_.:-]+)/i', substr($body, 0, 4096), $match) ? $match[1] : '';
+        // A feed names it in its first line.
+        $named[] = preg_match('/^\s*<\?xml\b[^>]*\bencoding\s*=\s*["\']([a-z0-9_.:-]+)/i', substr($body, 0, 200), $match) ? $match[1] : '';
         $charset = 'Windows-1252';
 
         foreach ($named as $name) {

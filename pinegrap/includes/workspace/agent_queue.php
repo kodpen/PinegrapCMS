@@ -1744,6 +1744,7 @@ function ws_agent_brief($agent, $row, $scopes, $rules = false)
     if (!empty($file_lines)) {
         $lines[] = '';
         $lines = array_merge($lines, $file_lines);
+        $lines[] = 'Your answer, and your messages and questions in this channel, are refused with 409 files_unread until you fetch one; when none can be read, send files_unread with the reason in the answer.';
     }
 
     $lines[] = '';

@@ -22,7 +22,7 @@ description: Bug hunt over the online withdrawal (2026-12-28, PR #22442), from t
 - The shop switched off; 390 px in German, French and Turkish without scripts, light and dark; the list and the statement's screen at 1440 and 390.
 
 ## What was left?
-- A donation and an account payment can be named as goods can: no rule in memory says whether they should, a question for the architect.
+- A donation and a payment on an account could be named as goods can; since then they cannot ([[product-withdrawal-mark]]).
 - Not tried: bundles and tickets on a sandbox, a refund with real money, the API over HTTP, a screen reader.
 
 Related: docs/memory/commerce/withdrawal-online.md, docs/memory/commerce/withdrawal-page.md, docs/memory/commerce/withdrawal-panel.md

@@ -3211,6 +3211,10 @@ function pg_timezone_legacy_names()
         'Asia/Chongqing'      => 'Asia/Shanghai',
         'Australia/Canberra'  => 'Australia/Sydney',
         'Europe/Kiev'         => 'Europe/Kyiv',
+        // Chrome still reports these by the old name.
+        'Asia/Calcutta'        => 'Asia/Kolkata',
+        'America/Buenos_Aires' => 'America/Argentina/Buenos_Aires',
+        'America/Indianapolis' => 'America/Indiana/Indianapolis',
     );
 }
 

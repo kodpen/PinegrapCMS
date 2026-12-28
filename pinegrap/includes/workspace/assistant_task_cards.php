@@ -165,7 +165,8 @@ function ws_ai_task_file_add($asker, $row, $file, $words = '')
  * @param array|null $asker
  * @param array      $row
  * @param array      $picture name, doc (object), png, width, height, texts
- * @return array error ('' when kept), file_id, name, layers
+ * @return array error ('' when kept), file_id, name, layers, left (names of
+ *               the pictures the answer no longer shows)
  */
 function ws_ai_task_picture_add($asker, $row, $picture)
 {
@@ -183,13 +184,17 @@ function ws_ai_task_picture_add($asker, $row, $picture)
     $layers = pg_image_editor_canvas_keep($file_id, json_decode((string) json_encode($picture['doc'])), (int) $asker['id'], 'agent', false);
     $kept = array('file_id' => $file_id, 'name' => $name, 'width' => (int) $picture['width'], 'height' => (int) $picture['height'], 'texts' => (int) $picture['texts'], 'pending' => false);
 
-    ws_talk_work_file_change((int) $row['id'], function ($data) use ($kept) {
-        $data['pictures'] = ws_talk_picture_append((array) ($data['pictures'] ?? array()), $kept);
+    $left = array();
+
+    ws_talk_work_file_change((int) $row['id'], function ($data) use ($kept, &$left) {
+        $had = (array) ($data['pictures'] ?? array());
+        $data['pictures'] = ws_talk_picture_append($had, $kept);
+        $left = ws_talk_pictures_left($had);
 
         return $data;
     });
 
-    return array('error' => '', 'file_id' => $file_id, 'name' => $name, 'layers' => (bool) $layers);
+    return array('error' => '', 'file_id' => $file_id, 'name' => $name, 'layers' => (bool) $layers, 'left' => $left);
 }
 
 /**
@@ -229,7 +234,7 @@ function ws_ai_task_picture_keep($asker, $row, $picture)
     }
 
     return array('ok' => true, 'file_id' => $kept['file_id'], 'name' => $kept['name'], 'url' => PATH . encode_url_path($kept['name'])) + $size + array('pending' => false,
-        'note' => 'Attached to this task and shown under your answer: say so.' . ($kept['layers'] ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'));
+        'note' => 'Attached to this task and shown under your answer: say so.' . ws_talk_pictures_left_told($kept['left']) . ($kept['layers'] ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'));
 }
 
 /**
@@ -553,6 +558,47 @@ function ws_ai_task_files_told($asker, $task)
     return array_map(function ($file) use ($messages) {
         return array('name' => (string) $file['name'], 'file' => (int) $file['id'], 'message_id' => $messages[(int) $file['id']] ?? null);
     }, $files);
+}
+
+/**
+ * The documents earlier requests wrote on the same task, or from the same
+ * note for the same person with the same assistant, for the brief of the
+ * next one: they stand on their cards alone.
+ *
+ * @param array $row ws_ai_requests, of a task or a note
+ * @return array[] title, text, cut
+ */
+function ws_ai_earlier_documents($row)
+{
+    $place = ((int) ($row['task_id'] ?? 0) > 0) ? "task_id = '" . (int) $row['task_id'] . "'"
+        : "note_id = '" . (int) $row['note_id'] . "' AND requested_by = '" . (int) $row['requested_by'] . "' AND agent = '" . e((string) ($row['agent'] ?? 'claude')) . "'";
+    $documents = array();
+
+    foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE " . $place . " AND id < '" . (int) $row['id'] . "' ORDER BY id DESC LIMIT 20") as $id) {
+        $documents = array_merge($documents, array_reverse((array) (ws_talk_work_file((int) $id)['documents'] ?? array())));
+    }
+
+    return ws_ai_documents_told($documents, ((int) ($row['ai_attempts'] ?? 0) > 0) ? 1000 : 4000);
+}
+
+/**
+ * The newest two of these documents, the older one by its start. Pure.
+ *
+ * @param array[] $documents title, text; the newest first
+ * @param int     $most      the most characters of the newest
+ * @return array[] title, text, cut
+ */
+function ws_ai_documents_told($documents, $most)
+{
+    $out = array();
+
+    foreach (array_slice(array_values((array) $documents), 0, 2) as $i => $document) {
+        $room = ($i === 0) ? (int) $most : min(400, (int) $most);
+        $text = (string) ($document['text'] ?? '');
+        $out[] = array('title' => (string) ($document['title'] ?? ''), 'text' => mb_substr($text, 0, $room), 'cut' => mb_strlen($text) > $room);
+    }
+
+    return $out;
 }
 
 /**

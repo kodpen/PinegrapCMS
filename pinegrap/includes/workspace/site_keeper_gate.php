@@ -67,7 +67,9 @@ function ws_keeper_duty_of($keeper, $job)
 
     foreach ($plan ? $plan['duties'] : array() as $duty) {
         if (ws_site_keeper_duty_node($duty['key']) === $box) {
-            return ws_keeper_plan_duty($plan, $duty['key']);
+            $duty = ws_keeper_plan_duty($plan, $duty['key']);
+
+            return $duty ? $duty + array('about' => ws_keeper_alone_about(json_decode((string) ($job['config'] ?? ''), true))) : null;
         }
     }
 
@@ -306,6 +308,13 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
 
     if (ws_keeper_reading_not($name)) {
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
+    $twin = ws_keeper_twin_refused($job, $name, $args);
+
+    if ($twin !== '') {
+        return $twin;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');

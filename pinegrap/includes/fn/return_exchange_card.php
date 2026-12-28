@@ -289,6 +289,7 @@ function pg_return_exchange_tax_moved(array $read, array $choice)
 function pg_return_exchange_made_html(array $return, array $made, $user)
 {
     $paid = pg_order_return_paid_row(array('id' => $made['id'], 'follows_kind' => 'exchange'));
+    $asked = pg_order_short_asked($made);
     $money = function ($cents) use ($made) {
         return pg_return_money_text((int) $cents, $made);
     };
@@ -296,8 +297,8 @@ function pg_return_exchange_made_html(array $return, array $made, $user)
                     <p class="mb-3">' . lang(array('string' => 'Order {var:1} was made in exchange for this return.', 'vars' => array(pg_return_exchange_order_link($made)))) . '</p>
                     <div class="row g-3 small">
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Order total')) . ':</span> ' . h($money($made['total'])) . '</div>
-                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Paid by this return')) . ':</span> ' . h($money($paid['return_paid'])) . '</div>' . (((int) $made['gift_card_short'] > 0) ? '
-                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The customer still pays')) . ':</span> <strong>' . h($money($made['gift_card_short'])) . '</strong></div>' : '') . '
+                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Paid by this return')) . ':</span> ' . h($money($paid['return_paid'])) . '</div>' . (($asked > 0) ? '
+                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The customer still pays')) . ':</span> <strong>' . h($money($asked)) . '</strong></div>' : '') . '
                     </div>';
     $plan = pg_return_refund_plan($return);
 

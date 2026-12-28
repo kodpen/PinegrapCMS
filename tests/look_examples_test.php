@@ -634,5 +634,5 @@ function test_look_examples_assistant_talk_sender()
 	pg_assert_contains('var send = opts.send || apiSend;', $mount, 'the sender, api.php by default');
 	pg_assert_contains(': apiSendFile;', $mount, 'a file by default as before');
 	pg_assert_same(0, preg_match_all('/(?<![.\w])apiSend(File)?\(/', $mount), 'no request past the sender');
-	pg_assert_contains('window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows, escapeOpen: escapeOpen};', $js, 'the other screens keep api.php\'s');
+	pg_assert_contains('window.pgAssistantTalk = {mount: mount, send: apiSend, lineKeys: lineKeys, rows: rows, escapeOpen: escapeOpen};', $js, 'the other screens keep api.php\'s');
 }

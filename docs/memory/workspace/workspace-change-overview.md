@@ -18,6 +18,7 @@ description: The workspace-change-* files as a whole: which file answers which q
 - A field with no stored value, a late approval: `workspace-change-moves.md`.
 - An amount with a decimal point: `workspace-change-money-decimal.md`. Weights and sizes: `workspace-change-measures.md`. Text limits against the columns: `workspace-change-text-limits.md`.
 - A repeating calendar event moved to another day: `workspace-change-event-moved.md`.
+- What a card warns of, and how the assistant is told it: `workspace-change-card-warning-told.md`.
 - A submitted form marked complete: `workspace-change-form-complete.md`.
 
 ## Where is the code?

@@ -351,13 +351,11 @@ function ws_flow_draft_outline($viewer, $graph, $patch = null)
         $lines[] = array('name' => 'more', 'label' => '', 'text' => (($more === 1) ? lang('and 1 more box') : lang(array('string' => 'and {var:1} more boxes', 'vars' => $more))));
     }
 
-    $problems = array();
+    // A flow that is changed is published by its owner, who may be somebody
+    // else: its starts are asked without rights.
+    $problems = ws_flow_draft_problem_texts($graph, ($patch === null) ? $viewer : null, ($patch !== null) ? array_column((array) $patch, 'id') : null);
 
-    foreach (array_slice(ws_flow_problems($graph), 0, WS_FLOW_DRAFT_CARD_PROBLEMS) as $problem) {
-        $problems[] = (string) $problem['text'];
-    }
-
-    return array('lines' => $lines, 'problems' => $problems);
+    return array('lines' => $lines, 'problems' => array_slice($problems, 0, WS_FLOW_DRAFT_CARD_PROBLEMS));
 }
 
 /**
@@ -1495,7 +1493,7 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'set_variable' => 'changes a variable the flow declares (name): op set writes value, op add or subtract adds or takes value from a number variable in one step, so two runs at once both count; value may read the run\'s values and {{var.NAME}}; it gives value, the variable\'s value after it',
         'split'    => 'sends each run down one of its arms, taken at random by the arms\' shares (an A/B test, a share of runs held back); the arm taken is kept for the run and given as arm, its name',
         'agent'    => 'asks an agent of the registry (agent_id) in the channel channel_id where it is allowed, writing @handle and the prompt there, and waits for its answer (answer, message_id); the agent acts within its own tier there; closes_in is the hours it waits before leaving on failed',
-        'assist'   => 'hands an assistant a job over the site\'s records: it reads them and proposes changes that a person decides on a work card in the channel channel_id; instruction (values allowed) says what to do; it leaves on changed, nothing, question, partial, rejected or failed and gives summary, report, items (a list a For each box goes through), titles and counts',
+        'assist'   => 'hands an assistant a job over the site\'s records: it reads them and proposes changes that a person decides on a work card in the channel channel_id; instruction (values allowed) says what to do; by its areas it can also find a free photo or draw a picture or a design and put it on a post, a product or a page, write a document, propose a page\'s design, a live page, a task, a scheduled action or one change for many records; it makes no video; it leaves on changed, nothing, question, partial, rejected or failed and gives summary, report, items (a list a For each box goes through), titles and counts',
         'web'      => 'starts the flow when another system (a form service, a shop, an automation tool) posts to the flow\'s own web address; fields lists the body fields it reads, each {"key":"order_no","type":"text"} or type number, then read as {{trigger.KEY}}',
         'record_get' => 'reads one record (record: order, product, contact, booking, task, form, a submitted form, cart_quote or erp_invoice) named by its id or one value such as {{trigger.record_id}}, with the owner\'s rights; it gives found (1, or 0 when the record is not there or out of reach) and the record\'s fields, such as email, status or total; with record form, page_id is the page of the form and each answer is then a value form_answer_FIELD_ID (for one that points at a record, a product or a page its code or id, with the title in form_answer_FIELD_ID_title), which a row_add writes into a column of its type; that row keeps the link to the submission, so its table needs a record link column',
         'records_find' => 'finds the records of one kind (record, as record_get\'s) that meet its conditions, of those the owner may read, for a daily or weekly round over the site: where is a JSON list of up to 10 conditions, each {"column":"FIELD","op":"eq","value":"1"} with the ops of rows_get, joined by match all or any, none for every record; its fields are those record_get gives (money in units such as 12.5), each date field also as FIELD_age, whole days since it in the site\'s time zone (0 today, below 0 ahead; more than two days old is gt 2), low_stock (1 running low) on a product and overdue (1) on an erp_invoice; page_id, with record form, is the page of the one form; dir desc puts the newest first, asc the oldest; limit (1-50) is how many the list holds; sum is a money field to sum; it gives count (every record that met them), more (1 when there are more than count says), list, which a For each box goes through (list {{node.ID.list}}, fields such as record_id, email or total), sum, a text with one sum per currency, and sums, a list of currency and amount',
@@ -2481,17 +2479,43 @@ function ws_flow_patch_lines($ops, $graph)
 }
 
 /**
- * What stops a drafted flow from being published, as the model is told it
- * (the problems of ws_flow_problems(), warnings left out).
+ * What stops a drafted flow from being published: its starts as Publish
+ * checks them (flow_draft_start.php), then the problems of ws_flow_problems(),
+ * warnings left out. A box is told of once.
  *
- * @param array $graph
+ * @param array         $graph
+ * @param array|null    $viewer  who publishes it, null to ask nobody's rights
+ * @param string[]|null $touched the boxes a change adds or sets, null for all
  * @return string[]
  */
-function ws_flow_ai_problem_texts($graph)
+function ws_flow_draft_problem_texts($graph, $viewer = null, $touched = null)
 {
-    return array_map(function ($problem) {
-        return (string) $problem['text'];
-    }, array_slice(ws_flow_problems($graph), 0, 8));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_start.php');
+    $problems = ws_flow_problems($graph);
+
+    return array_merge(
+        ws_flow_draft_start_problems($viewer, $graph, $touched, array_filter(array_map('strval', array_column($problems, 'node')), 'strlen')),
+        array_map('strval', array_column($problems, 'text'))
+    );
+}
+
+/**
+ * What stops a drafted flow from being published, as the model is told it.
+ * The rights asked are those of who drafts it, where they publish it too.
+ *
+ * @param array         $graph
+ * @param array|null    $viewer  who asked for it, null to ask nobody's rights
+ * @param array|null    $flow    the flow it changes, null for a new one
+ * @param string[]|null $touched the boxes the change adds or sets, null for all
+ * @return string[]
+ */
+function ws_flow_ai_problem_texts($graph, $viewer = null, $flow = null, $touched = null)
+{
+    if (($viewer !== null) && ($flow !== null) && !ws_flow_share_manager($viewer, $flow)) {
+        $viewer = null;
+    }
+
+    return array_slice(ws_flow_draft_problem_texts($graph, $viewer, $touched), 0, 8);
 }
 
 /**
@@ -2505,9 +2529,10 @@ function ws_flow_ai_problem_texts($graph)
  * @param array         $graph     the draft, as ws_flow_draft_proposal_row() keeps it
  * @param array[]|null  $catalogue ws_flow_ai_catalogue_hints(); null reads the site's
  * @param string[]|null $problems  ws_flow_ai_problem_texts(); null checks the graph
+ * @param array|null    $viewer    who it is drafted for, with whose rights its start is checked
  * @return string
  */
-function ws_flow_draft_answer_refusal($graph, $catalogue = null, $problems = null)
+function ws_flow_draft_answer_refusal($graph, $catalogue = null, $problems = null, $viewer = null)
 {
     $graph = ws_flow_graph_normalize($graph);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php');
@@ -2520,13 +2545,14 @@ function ws_flow_draft_answer_refusal($graph, $catalogue = null, $problems = nul
         return $stop;
     }
 
-    $problems = ($problems !== null) ? array_values((array) $problems) : ws_flow_ai_problem_texts($graph);
+    $problems = ($problems !== null) ? array_values((array) $problems) : ws_flow_ai_problem_texts($graph, $viewer);
 
     if (empty($problems)) {
         return '';
     }
 
-    $hints = ws_flow_ai_problem_hints($graph, ($catalogue !== null) ? $catalogue : ws_flow_ai_catalogue());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_start.php');
+    $hints = array_filter(array_merge(array(ws_flow_draft_event_hint($graph, $viewer)), ws_flow_ai_problem_hints($graph, ($catalogue !== null) ? $catalogue : ws_flow_ai_catalogue())), 'strlen');
 
     return lang(array('string' => 'This flow could not be published like this: {var:1} Fix it and send the answer again with all of it, or leave the flow out and say why.', 'vars' => implode(' ', array_merge($problems, $hints))));
 }
@@ -2553,8 +2579,11 @@ function ws_flow_ai_propose($row, &$state, $args)
         return array('error' => 'A flow cannot be drafted for this request.');
     }
 
-    if (count((array) ($state['proposals']['flows'] ?? array())) >= WS_FLOW_AI_PER_ANSWER) {
-        return array('error' => 'At most ' . WS_FLOW_AI_PER_ANSWER . ' flows are drafted for one request. Answer with those.');
+    $drafts = array_values((array) ($state['proposals']['flows'] ?? array()));
+    $most = 'At most ' . WS_FLOW_AI_PER_ANSWER . ' flows are drafted for one request. Answer with those.';
+
+    if ((count($drafts) >= WS_FLOW_AI_PER_ANSWER) && (ws_flow_draft_again($drafts, $args['name'] ?? '', (int) ($args['flow_id'] ?? 0)) === null)) {
+        return array('error' => $most);
     }
 
     // An amount against the currency the person named it in.
@@ -2568,6 +2597,16 @@ function ws_flow_ai_propose($row, &$state, $args)
     }
 
     $args = $sums['args'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');
+    // Asked once: a model that then says what it leaves out is heard.
+    $unchecked = (((int) ($args['flow_id'] ?? 0) === 0) && empty($state['flow_start_asked'])) ? ws_draft_start_unchecked((string) ($state['request'] ?? ''), $args['boxes'] ?? null) : '';
+
+    if ($unchecked !== '') {
+        $state['flow_start_asked'] = 1;
+
+        return array('error' => $unchecked);
+    }
+
     // Where a new flow lives: the request's channel, or its task's.
     $here = ws_ai_request_channel_id($row, $asker);
     $catalogue = ws_flow_ai_catalogue();
@@ -2624,13 +2663,15 @@ function ws_flow_ai_propose($row, &$state, $args)
         $graph = $made['graph'];
     }
 
-    $problems = ws_flow_ai_problem_texts($graph);
+    $problems = ws_flow_ai_problem_texts($graph, $asker, $flow, ($patch !== null) ? $patch['touched'] : null);
 
     // What a template leaves to choose is the person's to fill in, no fault.
     if (!empty($problems) && ($ready === null) && ((int) ($state['flow_tries'] ?? 0) < 1)) {
         $state['flow_tries'] = (int) ($state['flow_tries'] ?? 0) + 1;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_start.php');
+        $near = array_filter(array(ws_flow_draft_event_hint($graph, $asker, ($patch !== null) ? $patch['touched'] : null)), 'strlen');
 
-        return array('error' => 'Not drafted yet; it could not be published like this: ' . implode(' ', array_merge($problems, ws_flow_ai_problem_hints($graph, $catalogue))) . ' Fix that and call propose_flow again with all of it.');
+        return array('error' => 'Not drafted yet; it could not be published like this: ' . implode(' ', array_merge($problems, $near, ws_flow_ai_problem_hints($graph, $catalogue))) . ' Fix that and call propose_flow again with all of it.');
     }
 
     if ($ready !== null) {
@@ -2669,7 +2710,15 @@ function ws_flow_ai_propose($row, &$state, $args)
         $kept['snapshot']['converted'] = $converted;
     }
 
-    $state['proposals']['flows'][] = $kept;
+    // A flow drafted again in the same answer takes the earlier one's place.
+    $again = ws_flow_draft_again($drafts, $kept['snapshot']['data']['name'] ?? '', ($flow !== null) ? (int) $flow['id'] : 0, ($patch !== null) ? (array) $patch['touched'] : null);
+
+    if (($again === null) && (count($drafts) >= WS_FLOW_AI_PER_ANSWER)) {
+        return array('error' => $most);
+    }
+
+    $drafts[($again === null) ? count($drafts) : $again] = $kept;
+    $state['proposals']['flows'] = $drafts;
     $outline = ws_flow_draft_outline($asker, ws_flow_graph_normalize($kept['snapshot']['data']['graph']), ($patch !== null) ? $patch['ops'] : null);
     $drawn = ws_flow_graph_normalize($kept['snapshot']['data']['graph']);
     $posts = array_merge(ws_flow_empty_notes($asker, $drawn), ws_step_post_box_draft_notes($drawn, ($patch !== null) ? $patch['touched'] : null));
@@ -2683,10 +2732,51 @@ function ws_flow_ai_propose($row, &$state, $args)
         'ok'       => true,
         'drafted'  => $said,
         'problems' => $problems,
-        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.' . $sums['told']
+        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses the button on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.' . ws_draft_button_told() . $sums['told']
+            . (($again === null) ? '' : ' It takes the place of the one you drafted before in this answer: that one is gone, the person never sees it, and your answer does not speak of it. Another flow beside this one needs a name of its own.')
             // Whether a post goes live unread is not the model's to decide.
             . (empty($posts) ? '' : ' Say this too, in your own words: ' . implode(' ', $posts)),
     );
+}
+
+/**
+ * The draft of the same answer a flow is drafted again for: a new flow of the
+ * same name, or changes to the same flow that touch every box the earlier
+ * ones did, so that no part of an earlier draft is lost. Pure.
+ *
+ * @param array[]       $drafts  the flow drafts of the answer
+ * @param mixed         $name    of a new flow
+ * @param int           $flow_id the flow that is changed, 0 for a new one
+ * @param string[]|null $touched the boxes the changes touch, null when not
+ *                               known yet: any draft for that flow is meant
+ * @return int|null its place in the list
+ */
+function ws_flow_draft_again($drafts, $name, $flow_id, $touched = null)
+{
+    $named = function ($text) {
+        return is_scalar($text) ? mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $text))) : '';
+    };
+
+    foreach ($drafts as $at => $draft) {
+        $snapshot = (array) ($draft['snapshot'] ?? array());
+        $of = (int) ($snapshot['base']['flow_id'] ?? 0);
+
+        if ($of !== (int) $flow_id) {
+            continue;
+        }
+
+        if ($of > 0) {
+            $before = (array) ($snapshot['touched'] ?? array());
+
+            if (($touched === null) || ($before && !array_diff($before, $touched))) {
+                return $at;
+            }
+        } elseif (($named($name) !== '') && ($named($name) === $named($snapshot['data']['name'] ?? ''))) {
+            return $at;
+        }
+    }
+
+    return null;
 }
 
 /**
