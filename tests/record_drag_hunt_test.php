@@ -136,3 +136,69 @@ function test_record_drag_hunt_lands_at_the_caret_left()
 	pg_assert_same('Look at this <#task:12> please', $answer['selected'] ?? null, 'after the selected words, which stay');
 	pg_assert_same('<#task:12> ', $answer['empty'] ?? null, 'an empty field');
 }
+
+// The tag is typed in, not written over the field's value, which would
+// clear the browser's undo steps; where the browser cannot type it, it is
+// written and the field told.
+function test_record_drag_hunt_can_be_undone()
+{
+	$answer = record_drag_hunt_run("
+		var field = newField('Look at this', 7, 7);
+		window.PGWsRefDrag.intoTalk(field, ref);
+		out.typed = document.typed;
+		out.written = field.written;
+		out.heard = field.heard;
+		out.value = field.value;
+		document.execCommand = function () { return false; };
+		field = newField('Look at this', 7, 7);
+		window.PGWsRefDrag.intoTalk(field, ref);
+		out.fallback = [field.value, field.selectionStart, field.heard];
+	");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(' <#task:12>'), $answer['typed'] ?? null, 'typed at the caret');
+	pg_assert_same(0, $answer['written'] ?? null, 'the value is not written over');
+	pg_assert_same(array('input'), $answer['heard'] ?? null, 'the field hears it once');
+	pg_assert_same('Look at <#task:12> this', $answer['value'] ?? null, 'the same words');
+	pg_assert_same(array('Look at <#task:12> this', 18, array('input')), $answer['fallback'] ?? null, 'written where it cannot be typed');
+}
+
+// In a channel's box the words typed just before the drop are a step of
+// their own: an undo takes back the chip alone.
+function test_record_drag_hunt_channel_box_keeps_typed_words()
+{
+	$answer = record_drag_hunt_run("
+		window.getSelection = function () { return {}; };
+		var steps = [];
+		var rich = node(['.ws-rich'], null, { contenteditable: 'true' });
+		rich.focus = function () {};
+		rich.wsEditor = {
+			node: rich, history: { pending: true },
+			restore: function () {},
+			record: function () { steps.push('record'); this.history.pending = false; },
+			replaceTyped: function () { steps.push('chip'); }
+		};
+		var box = node(['.ws-composer']);
+		box.opens = rich;
+		box.getClientRects = function () { return [1]; };
+		document.querySelectorAll = function (selector) { return (selector === '.ws-composer') ? [box] : []; };
+		function drop() {
+			fire('drop', {
+				target: node([], box), clientX: 1, clientY: 1, preventDefault: function () {}, stopPropagation: function () {},
+				dataTransfer: { types: ['application/x-pg-ref'], getData: function () { return JSON.stringify(ref); } }
+			});
+		}
+		drop();
+		drop();
+		out.steps = steps;
+	");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('record', 'chip', 'chip'), $answer['steps'] ?? null, 'the typed words first, once');
+}

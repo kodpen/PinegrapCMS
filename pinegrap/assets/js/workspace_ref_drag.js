@@ -432,11 +432,26 @@
             editor.restore();
         }
 
+        // What was typed just before is a step of its own: an undo takes
+        // back the chip alone.
+        if (editor.history && editor.history.pending) {
+            editor.record();
+        }
+
         // The # list's words: "#" before a record's label; a message's chip
         // says "Message #12" itself.
         var plain = (ref.label.charAt(0) === '#') || (ref.token.indexOf('<#message:') === 0);
 
         editor.replaceTyped(0, { token: ref.token, shown: plain ? ref.label : '#' + ref.label, icon: ref.icon });
+    }
+
+    // Types text at the caret of the field with the focus.
+    function typed(text) {
+        try {
+            return document.execCommand('insertText', false, text);
+        } catch (error) {
+            return false;
+        }
     }
 
     function intoTalk(field, ref) {
@@ -454,10 +469,17 @@
             return;
         }
 
-        field.value = got.value;
         field.focus();
+        field.setSelectionRange(at, at);
+
+        // Typed in, so that the browser's undo takes it back; a value
+        // written over clears the field's undo steps.
+        if (!typed(got.value.slice(at, got.caret))) {
+            field.value = got.value;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
         field.setSelectionRange(got.caret, got.caret);
-        field.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     document.addEventListener('drop', function (event) {
