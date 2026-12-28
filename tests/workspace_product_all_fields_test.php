@@ -139,6 +139,7 @@ function test_workspace_product_all_fields_show()
 	pg_assert_same('The sum of the products in it', ws_pf_show('product', 'bundle_pricing', 'sum'), 'as the screen\'s list says it');
 	pg_assert_same('Auto-Select', ws_pf_show('product', 'selection_type', 'autoselect'));
 	pg_assert_same('A-03-2', ws_pf_show('product', 'shelf', array(0 => 'A-03-2')), 'no location to name');
+	pg_assert_same('(empty)', ws_pf_show('product', 'bundle_items', ''), 'the empty side of a deletion');
 	pg_assert_same(null, ws_pf_show('product', 'name', 'x'), 'another field is not its own');
 	pg_assert_same(null, ws_pf_show('contact', 'bundle', true), 'nor another kind');
 }

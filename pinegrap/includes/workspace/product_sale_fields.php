@@ -294,10 +294,12 @@ function ws_ps_show($name, $value, $limit = 300)
 
         case 'submit_form_create_fields':
         case 'submit_form_update_fields':
-            $labels = ws_ps_form_field_labels(array_column((array) $value, 'form_field_id'));
+            // The empty side of a deletion comes as ''.
+            $value = is_array($value) ? $value : array();
+            $labels = ws_ps_form_field_labels(array_column($value, 'form_field_id'));
             $text = implode(' · ', array_map(function ($item) use ($labels) {
                 return ($labels[(int) $item['form_field_id']] ?? '#' . (int) $item['form_field_id']) . ': ' . (((string) $item['value'] === '') ? lang('(empty)') : $item['value']);
-            }, (array) $value));
+            }, $value));
             break;
 
         default:
