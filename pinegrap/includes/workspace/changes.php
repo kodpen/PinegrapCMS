@@ -5507,7 +5507,7 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
         case 'datetime':
             // The marks a column holds for no time at all.
-            if (in_array(substr((string) $value, 0, 10), array('', '0000-00-00', '1000-01-01'), true)) {
+            if (in_array(substr((string) $value, 0, 10), array('0000-00-00', '1000-01-01'), true)) {
                 return lang('(empty)');
             }
 
