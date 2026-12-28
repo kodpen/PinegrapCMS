@@ -1922,7 +1922,27 @@ function ws_model_watchdog()
         });
     }
 
-    ws_model_requests_cancel(ws_model_queue_expired_where($now), lang('The assistant did not take it within a day.'), false);
+    // One reason for each assistant: what it lacks, such as a key that this
+    // server cannot open, is what the reader can put right.
+    $expired = ws_model_queue_expired_where($now);
+
+    foreach ((array) db_values("SELECT DISTINCT agent FROM ws_ai_requests WHERE " . $expired . " LIMIT 50") as $value) {
+        ws_model_requests_cancel($expired . " AND agent = '" . e($value) . "'", ws_model_expired_text(ws_model_agent_row(ws_model_agent_id_of($value))), false);
+    }
+}
+
+/**
+ * Why a request that waited a day was closed: what its assistant lacks, when
+ * it lacks something.
+ *
+ * @param array|null $agent the raw row, null for one that was removed
+ * @return string
+ */
+function ws_model_expired_text($agent)
+{
+    $lacks = $agent ? ws_model_agent_missing($agent) : '';
+
+    return lang('The assistant did not take it within a day.') . (($lacks !== '') ? ' ' . $lacks : '');
 }
 
 /**

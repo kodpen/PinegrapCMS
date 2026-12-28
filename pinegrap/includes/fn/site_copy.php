@@ -50,6 +50,7 @@ function pg_site_copy_list(array $facts)
         'indexnow'      => array('lightning', lang('IndexNow'), lang('Changed pages are reported to search engines.'), '', 'connections.php?service=indexnow'),
         'backup_copies' => array('hdd-stack', lang('Remote backup copies'), lang('Both write to the same place, and each deletes the other\'s older ones.'), 'maintenance', 'pgset-backup'),
         'file_store'    => array('cloud', lang('File storage'), lang('Files are stored and deleted in the same place.'), 'maintenance', 'pgset-storage'),
+        'assistants'    => array('cpu', lang('AI assistants'), lang('Both servers give them the scheduled work, and it is paid twice.'), '', 'workspace_flows.php'),
         'calendars'     => array('calendar3', lang('Calendars'), lang('Tasks are written into people\'s own calendars.'), '', 'workspace_my_calendar.php'),
     );
 
@@ -168,8 +169,42 @@ function pg_site_copy_shared_facts()
     return array(
         'backup_copies' => $remote,
         'file_store'    => pg_file_storage_running('to'),
+        'assistants'    => pg_site_copy_assistants(),
         'calendars'     => pg_site_copy_opens('connect_accounts', 'secret', "provider = 'service' AND external_id LIKE 'ws\\_calsync:%'"),
     );
+}
+
+/**
+ * Whether a flow that starts at a time gives work to an assistant that can
+ * answer here: Pinegrap AI, or one whose key opens. A flow an event starts
+ * runs on the server the event came to.
+ *
+ * @return bool
+ */
+function pg_site_copy_assistants()
+{
+    if (!pg_schema_has('ws_flows') || !pg_schema_has('ws_scheduled_actions', 'flow_id') || !pg_schema_has('ws_agents', 'key_sealed') || !pg_schema_has('config', 'ws_ai_enabled')
+        || !db_value("SELECT s.id FROM ws_scheduled_actions s INNER JOIN ws_flows f ON f.id = s.flow_id AND f.status = 'live'
+            INNER JOIN ws_flow_versions v ON v.id = f.version_id
+            WHERE s.status = 'active' AND s.next_run_at > 0 AND v.graph LIKE '%\"kind\":\"assist\"%' LIMIT 1")) {
+        return false;
+    }
+
+    if (db_value("SELECT ws_ai_enabled FROM config")) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_connections.php');
+
+    foreach ((array) db_items("SELECT provider, key_sealed FROM ws_agents WHERE kind = 'model' AND status = 'active'") as $agent) {
+        $sealed = explode(':', (string) $agent['key_sealed'], 2);
+
+        if (((count($sealed) === 2) && ((string) decode_ssl_keys($sealed[0], $sealed[1]) !== '')) || (pg_ai_connection_key($agent['provider']) !== '')) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**

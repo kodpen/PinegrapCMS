@@ -101,11 +101,11 @@ function test_site_copy_installer_notes_the_old_address()
 // list too, and what charges a card is read first.
 function test_site_copy_same_address_on_another_server()
 {
-	$shared = array('backup_copies' => true, 'file_store' => true, 'calendars' => true);
+	$shared = array('backup_copies' => true, 'file_store' => true, 'assistants' => true, 'calendars' => true);
 	$list = pg_site_copy_list(site_copy_test_all() + $shared);
 
 	pg_assert_same('subscriptions', $list[0]['key'], 'charges first');
-	pg_assert_same(array_keys($shared), array_slice(array_column($list, 'key'), -3));
+	pg_assert_same(array_keys($shared), array_slice(array_column($list, 'key'), -4));
 	pg_assert_same(array(), pg_site_copy_list(array_fill_keys(array_keys($shared), false)), 'only what is on');
 
 	$bell = pg_site_copy_same_bell(array_column($list, 'name'));
