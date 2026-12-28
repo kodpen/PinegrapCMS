@@ -372,8 +372,9 @@ function ws_assist_job_tools($row, $types)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
     $wake = ws_site_keeper_wakes_ready() ? array(ws_site_keeper_wake_tool(ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW)))) : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
 
-    return array_merge(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job)), ws_keeper_tools_given($more), array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake);
+    return array_merge(ws_keeper_found_tools(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job))), ws_keeper_tools_given($more), array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake);
 }
 
 /**
@@ -1270,6 +1271,11 @@ function ws_assist_job_end_with_run($job, $why = 'run', $by = 0)
     db("UPDATE ws_assist_items SET status = 'left' WHERE job_id = '" . (int) $job['id'] . "' AND status = 'queued'");
     ws_assist_log((int) $job['id'], 'stopped', array('why' => ($why === 'run') ? 'run' : 'person') + (((int) $by > 0) ? array('by' => (int) $by) : array()));
 
+    if ((string) $job['status'] !== 'queued') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+        ws_keeper_card_post((int) $job['id']);
+    }
+
     return true;
 }
 
@@ -1663,9 +1669,12 @@ function ws_assist_job_begin($job, $actor, $channel, $config)
 {
     $job_id = (int) $job['id'];
     $list = ((string) $config['mode'] === 'list');
-    $quiet = $list && !empty($config['quiet_nothing']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+    $late = ws_keeper_card_late($job);
+    $quiet = $late || ($list && !empty($config['quiet_nothing']));
     $failed = function ($error) use ($job_id) {
         db("UPDATE ws_assist_jobs SET status = 'failed', outcome = 'failed', error = '" . e($error) . "', finished_at = '" . time() . "' WHERE id = '" . $job_id . "'");
+        ws_keeper_card_post($job_id);
 
         return array('state' => 'failed', 'error' => $error);
     };
@@ -1682,7 +1691,7 @@ function ws_assist_job_begin($job, $actor, $channel, $config)
         return array('state' => 'empty', 'error' => '');
     }
 
-    if (!$quiet && !$card()) {
+    if ($late ? !ws_assist_card_writer($job, $channel, (string) $config['assistant']) : (!$quiet && !$card())) {
         return $failed(lang('The assistant cannot write in the report channel.'));
     }
 
@@ -2915,6 +2924,11 @@ function ws_assist_deliver($row, $text, $rows, $channel, $pages = array())
     if ($job && pg_user_id_is_keeper($job['actor_id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
         $rows = ws_keeper_rows_kept($job, $rows);
+
+        // Its changes name the card they stand on.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+        $card = ($rows || $pages) ? ws_keeper_card_post((int) $job['id']) : $card;
+        $job['message_id'] = $card;
     }
 
     ws_changes_store($row, $card, $rows);
@@ -3110,6 +3124,8 @@ function ws_assist_job_settle($job_id)
             ws_assist_log((int) $job['id'], 'waiting', array('pending' => $counts['pending'], 'questions' => $counts['questions'], 'until' => $until));
             db("UPDATE ws_flow_run_steps SET wake_at = '" . min($now + WS_FLOW_RECHECK, $until) . "'
                 WHERE id = '" . (int) $job['step_id'] . "' AND status = 'waiting'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+            ws_keeper_card_post((int) $job['id']);
         }
 
         return false;
@@ -3164,6 +3180,13 @@ function ws_assist_job_settle($job_id)
     if (($outcome === 'nothing') && !empty(ws_assist_job_settings($job)['quiet_nothing'])
         && (ws_assist_card_unsaved(ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"))) === '')) {
         ws_assist_card_remove($job);
+    }
+
+    // A run of the Site keeper posts its card now, if it has one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+
+    if (!ws_keeper_card_none($job, $outcome)) {
+        ws_keeper_card_post((int) $job['id']);
     }
 
     // A dismissal may teach a rule for the working notes (assist_notes.php).

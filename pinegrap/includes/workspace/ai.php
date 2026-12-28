@@ -3105,6 +3105,13 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // that is known (ws_assist_answer_words()).
         $words = ((int) ($row['assist_job_id'] ?? 0) > 0) ? $text : ws_ai_proposed_words($text, array_merge((array) $state, array('proposals' => $settled['proposals'])));
         $agreed = ws_ai_new_agreed($row, $state, $words, $said, $settled);
+
+        // Whether a run of the Site keeper found anything: its job ends in there.
+        if (((int) ($row['assist_job_id'] ?? 0) > 0) && pg_user_id_is_keeper($row['requested_by'] ?? 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+            ws_keeper_found_keep($row, (array) ($state['answer_args'] ?? array()));
+        }
+
         $result = ws_ai_deliver($row, $agreed['text'], $agreed['proposals']);
     }
 
