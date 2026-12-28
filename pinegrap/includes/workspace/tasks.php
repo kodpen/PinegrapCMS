@@ -527,6 +527,9 @@ function ws_task_brief($task, $assignees)
  */
 function ws_task_detail($viewer, $task)
 {
+    // The drawer says "Today" and "overdue" by the reader's own day, as the
+    // list it was opened from.
+    $task['_ws_today'] = ws_task_reader_today();
     $assignees = ws_task_assignee_ids($task['id']);
     $before = ws_tasks_ahead($viewer, array($task), array((int) $task['id'] => $assignees));
     $detail = ws_task_brief($task, $assignees);

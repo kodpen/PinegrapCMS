@@ -132,3 +132,31 @@ function test_workspace_reader_time_zone_every_typed_task_day()
 	pg_assert_contains('ws_command_parse_task($text, ws_task_reader_today())', pg_test_function_source('ws_meeting_action_task'), 'a meeting\'s action item');
 	pg_assert_contains("(argument.entry.key === 'task') || (argument.entry.key === 'postpone')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the days offered');
 }
+
+// The list said "Today" and the drawer the same task opened in "Tomorrow" (or
+// "overdue"), its sub-tasks' tags too.
+function test_workspace_reader_time_zone_drawer_says_the_lists_day()
+{
+	$detail = pg_test_function_source('ws_task_detail');
+	$set = strpos($detail, "\$task['_ws_today'] = ws_task_reader_today();");
+	pg_assert_true(($set !== false) && ($set < strpos($detail, 'ws_task_brief($task')), 'the day is set before the task is worded');
+
+	$list = pg_test_function_source('ws_subtask_list_parts');
+	pg_assert_contains('$today = ws_task_reader_today();', $list);
+	pg_assert_contains('$seen[$id], $today);', $list, 'each tag is given it');
+
+	foreach (workspace_reader_time_zone_pairs() as $pair) {
+		$answer = workspace_reader_time_zone_run($pair[0], $pair[1], <<<'PHP'
+require_once($pg_dir . '/includes/workspace/subtasks.php');
+$row = array('id' => 5, 'title' => 'Proof', 'status' => 'todo', 'due_date' => ws_task_reader_today(), 'due_time' => null);
+$answer = array('tag' => ws_subtask_tag_html($row, null, true, ws_task_reader_today()));
+PHP
+		);
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_contains('<span class="ws-subtask-due">Today</span>', (string) ($answer['tag'] ?? json_encode($answer)), $pair[1]);
+	}
+}
