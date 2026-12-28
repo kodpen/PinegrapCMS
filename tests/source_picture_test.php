@@ -187,6 +187,28 @@ function test_source_picture_local_server_is_not_asked()
 	fclose($server);
 }
 
+function test_source_picture_redirect_leaves_https_as_an_article_does()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
+
+	foreach (array('https' => 'redirect_out', 'http' => '') as $scheme => $refused) {
+		$ticked = array($scheme . '://news.example.org/');
+		$request = source_picture_test_request(array(
+			'https://news.example.org/a' => array('status' => 302, 'headers' => array('location' => 'http://news.example.org/b')),
+			'http://news.example.org/b'  => array('status' => 200, 'body' => 'x'),
+		), $asked);
+		$article = function ($url) use ($ticked) {
+			return ws_assist_outside_address_match($url, $ticked) !== '';
+		};
+		$picture = function ($url) use ($ticked) {
+			return ws_keeper_news_pictures_may(array('pictures' => $ticked), $url);
+		};
+
+		pg_assert_same($refused, ws_assist_outside_walk('https://news.example.org/a', $article, $request)['refused'], $scheme);
+		pg_assert_same($refused, ws_assist_outside_walk('https://news.example.org/a', $picture, $request)['refused'], $scheme);
+	}
+}
+
 function test_source_picture_clean()
 {
 	$jpeg = source_picture_test_bytes('jpeg', 400, 300);
