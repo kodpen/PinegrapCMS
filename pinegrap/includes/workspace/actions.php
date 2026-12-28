@@ -6172,7 +6172,19 @@ function ws_handle_action($action, $request)
         // the toast's "Undo" and "Restore" in "Deleted tasks" bring it back;
         // "Delete for good" in that view's row menu ends it at once.
         case 'ws_task_delete':
-            $result = ws_task_delete($viewer, ws_task((int) ($request['task_id'] ?? 0)));
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            // "ask": what the question before it says of the repeat; nothing
+            // is deleted.
+            if (!empty($request['ask'])) {
+                $check = ws_task_delete_check($viewer, $task);
+
+                return $check['ok']
+                    ? ws_action_ok(array('repeat' => ws_task_bin_repeat_line($task['id'], ((int) ($task['recurrence_id'] ?? 0) > 0) ? ws_recurrence($task['recurrence_id']) : null)))
+                    : ws_action_error($check['error']);
+            }
+
+            $result = ws_task_delete($viewer, $task);
 
             return $result['ok'] ? ws_action_ok(array('task_id' => (int) $request['task_id'], 'days' => ws_task_bin_days())) : ws_action_error($result['error']);
 
