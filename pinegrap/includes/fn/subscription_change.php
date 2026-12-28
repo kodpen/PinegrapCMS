@@ -667,7 +667,7 @@ function pg_subscription_change_mail_fields($row)
     if ($told) {
         $fields[2]['data'] = trim(lang(array(
             'string' => 'New amount from {var:1}: {var:2}',
-            'vars'   => array(_pg_sw_short_date((int) strtotime($told['date']), pg_sw_default_date_format('date')), $fields[0]['data']),
+            'vars'   => array(prepare_form_data_for_output($told['date'], 'date'), $fields[0]['data']),
         )) . '. ' . pg_subscription_notice_reason_text($told['reason'] ?? '', $row['vat_id'] ?? ''));
     }
 

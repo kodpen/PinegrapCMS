@@ -56,6 +56,8 @@ function pg_subscription_change_shop_words($row, array $effect, $goods)
     } elseif ($effect['from'] > $next) {
         $words[] = lang(array('string' => 'The amount goes up, so the customer is told two weeks ahead: {var:1} is charged until then, and {var:2} from {var:3} on.',
             'vars' => array($money($effect['charged']), $money($effect['amount']), $day($effect['from']))));
+    } elseif ((int) $effect['amount'] === (int) $row['amount']) {
+        $words[] = lang(array('string' => 'The amount stays {var:1}.', 'vars' => array($money($row['amount']))));
     } else {
         $words[] = lang(array('string' => 'New amount: {var:1} (now {var:2}).', 'vars' => array($money($effect['amount']), $money($row['amount']))));
     }
