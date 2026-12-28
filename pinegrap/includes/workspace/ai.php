@@ -3946,6 +3946,8 @@ function ws_ai_deliver($row, $text, $proposals)
     // A link to a screen the asker may not open, or a made-up panel
     // address, stays text (assistant_talk_screens.php).
     $text = ws_talk_screen_links_keep((int) $row['requested_by'], $text);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asked.php');
+    $text = ws_keeper_asked_answer($row, $text);
     $tasks = (isset($proposals['tasks']) && is_array($proposals['tasks'])) ? array_values($proposals['tasks']) : array();
     $changes = array();
 
@@ -6550,7 +6552,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
     // Pinegrap AI's are put in by ws_ai_start().
     if ($claude) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-        $parts = array_merge($parts, array(''), ws_content_rules_brief($request_text, $rules));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asked.php');
+        $parts = array_merge($parts, array(''), ws_content_rules_brief($request_text, $rules), ws_keeper_asked_told($request_text, $asker, false));
     }
 
     $text = array_merge(ws_ai_briefing_head($asker, $agent, '', !$moment_told), array(''), $parts);
@@ -6701,7 +6704,9 @@ function ws_ai_start($row)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $rules = ws_content_rules_start($request_text);
     $named = implode("\n", $parts);
-    $parts = array_merge($parts, $rules);
+    // Asked for a Site keeper (site_keeper_asked.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asked.php');
+    $parts = array_merge($parts, $rules, ws_keeper_asked_told($request_text, $asker, true));
     $parts[] = 'Answer in ' . $language . '.';
 
     $state = array(
