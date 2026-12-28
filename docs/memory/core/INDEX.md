@@ -108,6 +108,7 @@
 - checkout-consent-always-kept.md: A signed-in buyer's marketing answers at a checkout that does not update the contact ("Update my contact info" off or missing): when a yes and a no are written, for whose address and number [decision: here]
 - checkout-marketing-boxes.md: What the e-mail and SMS boxes of a checkout start with, what an answer writes for a proven, an unproven and a guest buyer [decision: here]
 - choir-orchestra-hunt.md: Bug hunt of a choir and orchestra's season (2026-12-25, #20571): scores by voice, a concert moved after the sale, passport data deleted; one fault fixed, what read clean, what was left
+- classic-record-shown.md: Whom a classic form item view page without submitter security shows a record that is not Complete, what follows the record (uploads, comments, watching, calls by id), and the one rule all of them ask
 - code-comment-rules.md: Mandatory prohibitions for in-code comments: English only, no AI/session/process traces, classic what-and-why style, retroactive conversion.
 - code-editor-completion.md: Code editor completion (pg_code_editor.js): css/js sources inside an HTML editor, addCompletionRanker, colour swatches, the slot sources and the lezer lookup-cache reset
 - code-editor-emmet.md: The code editor's Emmet: the MIT emmet core in the lazy bundle, ed.expandAbbreviation() on Mod+E (why not Tab), the context from the syntax tree, tab-stops, locks, the `emmet` option (PR #2909)
@@ -432,6 +433,7 @@
 - permission-columns.md: Adding a user right: column type and naming, the role-3 ladder files that must learn it, column probes, drawing it on the user screens, exact stored values, separate gates for a card and its links. [decision: decisions-made-product-211.md, decisions-made-product-74.md, decisions-made-schema-41.md]
 - person-assistant-memory-privacy.md: A person's own assistant memory (ws_channel_memory.user_id) in the data export, at an account's deletion and at an erasure; how an erasure searches every memory; the retention line
 - person-marks-outlive-key-reset.md: A person's marketing answer and erasure outlive a reset of the encryption key: the kept keys (config_text person_mark_keys), the one reader pg_person_marks(), who must use it [decision: here]
+- person-records-hunt.md: Bug hunt of one person kept as contact, user and ERP account (2026-12-28): the Connected records card, the one name, the contact of an address; what was fixed, what read clean, what was left
 - person-records-merge-census-links.md: MC5 census (2026-12-22), part 2: which fields repeat across contact, user, ERP account and guest, how one finds the others (id, e-mail, phone, tax number, not at all), which copy wins
 - person-records-merge-census.md: MC5 census (2026-12-22), part 1: one person as contact, user, ERP account and Workspace guest: each side's screens, cards and drawers, what each shows of the others, who may see it [decision: decisions-made-product-280.md]
 - person-records-merge-proposal.md: MC5 proposal (2026-12-22): what contact, user, ERP account and guest screens build twice, one Connected records card, sizes, whose right each row asks, what the owner decides

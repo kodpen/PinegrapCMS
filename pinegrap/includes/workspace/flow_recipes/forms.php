@@ -38,13 +38,13 @@ function ws_flow_recipes_forms($make)
         // The sender's copy and the order's receipt go out at the payment by
         // themselves (pg_cf_form_mails_send_for_record()).
         $make->recipe('form_paid', lang('A form is paid: open a task, let me know'), 'bi-credit-card', array('event:form.paid'), array(
-            $make->task(lang('Handle the paid form {{record_title}}'), 1),
+            $make->task(lang('The fee is paid, handle it: {{record_title}}'), 1),
             $make->tell(lang('Paid: {{record}}')),
         )),
         // The applicant reads the decision in the programme's own decision
         // e-mail, sent from its Decisions tab.
         $make->recipe('application', lang('An application is accepted: open a task'), 'bi-award', array('event:application.decided'), array(
-            $make->task(lang('Next step for the accepted application {{record_title}} ({{trigger.program_name}})'), 2),
+            $make->task(lang('Next step for the accepted application: {{record_title}} ({{trigger.program_name}})'), 2),
         ), lang('The decision e-mail goes out from the Decisions tab of the programme.'),
             array('only_when' => array(array('field' => 'trigger.decision', 'op' => 'eq', 'value' => 'accepted')))),
         // The dialog gives a recipe's steps step1, step2 … in order, so the

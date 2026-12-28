@@ -182,6 +182,18 @@ function test_workspace_ai_mail_tools_present()
 	pg_assert_false(array_key_exists('html', $mail), 'no HTML');
 }
 
+// Answered as the card says it: the team's newest mail is later than the
+// customer's. One answered once and written to again still waits, so "close
+// what is answered" leaves it open.
+function test_workspace_ai_mail_tools_answered_is_the_last_word()
+{
+	$row = array('id' => 5, 'message_id' => 5863, 'box_id' => 2, 'channel_id' => 9, 'subject' => 'Order', 'status' => 'open', 'first_reply_at' => 150);
+
+	pg_assert_true(ws_mail_ai_conversation_present($row + array('last_in_at' => 100, 'last_out_at' => 150), 'Support')['answered'], 'the answer is the last word');
+	pg_assert_false(ws_mail_ai_conversation_present($row + array('last_in_at' => 200, 'last_out_at' => 150), 'Support')['answered'], 'the customer wrote again');
+	pg_assert_true(ws_mail_ai_conversation_present(array('first_reply_at' => 0) + $row + array('last_in_at' => 0, 'last_out_at' => 150), 'Support')['answered'], 'one the team began');
+}
+
 // The newest mails fill the answer; older ones past it are counted.
 function test_workspace_ai_mail_tools_fit()
 {
