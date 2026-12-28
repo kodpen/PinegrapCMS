@@ -16,14 +16,14 @@ module: tax_exemption_order
 - `pg_order_no_certificate_column()` gives 1, 0, or NULL where the question does not arise; before the upgrade there is no column, no mark and `(1 = 0)`.
 
 ## Where is it shown?
-- View Orders: an amber pill beside the status and the quick filter `?quick=no_certificate` with its count, drawn only while an order is on it or it is on. It narrows the exports too.
+- View Orders: an amber pill beside the status and the quick filter `?quick=no_certificate` with its count, drawn only while an order is on it or it is on. It narrows the exports too. The strip's count and the list's figures come from the cells of `pg_order_list_figures_sql()` (column `no_certificate`), not from `pg_order_list_quick_counts_sql()`: a new quick filter needs both. In the strip whose counts come late it is hidden until one is counted.
 - View Order: the pill in the head; under "Tax-Exempt" either "No certificate on file" or "Certificate on file with the contact" with number, place and last day, worded as the contact's and not as the order's.
 - Export: `certificate_on_file` (yes, no, empty) as the last column, only when the file holds an order sold exempt by the box.
 - API: `certificate_on_file` true, false or null on every order of the staff API; the storefront's order does not carry it.
 - Not on a contact's own order list (`view_orders_for_contact.php`).
 
 ## What does it cost?
-- No query a row and none more on the list: 88 before and after, with 1 and with 160 orders. View Order 1 to 3 more, one of them the certificates, the others the names of their places.
+- No query a row and none more on the list: the same count before and after, with 2 and with 160 orders. View Order 1 to 3 more, one of them the certificates, the others the names of their places.
 
 Tests: `tests/tax_exemption_order_test.php`.
 

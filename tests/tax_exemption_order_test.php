@@ -94,6 +94,25 @@ function test_tax_exemption_order_quick_filter()
 	pg_assert_false(strpos(pg_order_list_quick_html('', array('n_no_certificate' => 0)), 'no_certificate') !== false, 'not offered where no order needs it');
 }
 
+function test_tax_exemption_order_figures_of_the_list()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_figures.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
+
+	$cell = function ($bare, $n) {
+		return array('bucket' => 'a', 'in_status' => '1', 'in_type' => '1', 'awaiting' => '0', 'proof' => '0', 'no_certificate' => $bare, 'stage' => '0', 'n' => $n, 'total' => $n * 100, 'refunded' => 0, 'other_currency' => 0);
+	};
+	$cells = array($cell('1', '2'), $cell('0', '5'));
+
+	pg_assert_same(2, pg_order_list_figures($cells, '')['quick']['n_no_certificate'], 'the count of the filter');
+	$on = pg_order_list_figures($cells, 'no_certificate');
+	pg_assert_same(array(2, 200, 7), array($on['n'], $on['total'], $on['quick']['n_all']), 'the list while the filter is on');
+
+	$late = 'hidden href="view_orders.php?quick=no_certificate';
+	pg_assert_contains($late, pg_order_list_quick_late_html('', array('n_all' => 9), 'abc', true), 'hidden until one is counted');
+	pg_assert_false(strpos(pg_order_list_quick_late_html('no_certificate', array('n_all' => 9), 'abc', true), $late) !== false, 'shown while it is on');
+}
+
 function test_tax_exemption_order_mark_on_the_list()
 {
 	$pill = pg_pill(lang('No certificate on file'), 'amber');
