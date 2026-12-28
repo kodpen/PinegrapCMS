@@ -208,6 +208,10 @@ function test_workspace_change_order_part_paid_has_its_own_words()
 	pg_assert_true(ws_change_no_way_back(array('fields' => '[]') + $row, pg_test_ws_change_types()), 'the whole tells the buyer');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_part_paid.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
+	$read = array('run' => '', 'key' => 'no_invoice', 'state' => array('order' => array()), 'facts' => array('receipt' => array('why' => 'x')));
+	pg_assert_contains('goes on waiting for the rest', ws_order_money_warning('paid', $read), 'said in a chain too, before its invoice is issued');
+	pg_assert_same('', ws_order_money_warning('paid', array('key' => '') + $read), 'a part that is refused warns of nothing');
 	pg_assert_true(ws_order_part_paid_hidden(array('ecommerce' => true), $row), 'its figures are the books\'');
 	pg_assert_false(ws_order_part_paid_hidden(array('ecommerce' => true, 'erp' => true, 'erp_cash' => true), $row));
 	pg_assert_false(ws_order_part_paid_hidden(array('ecommerce' => true), array('fields' => json_encode(array(array('name' => 'part', 'to' => 'payment')))) + $row));
