@@ -8,10 +8,10 @@
  * A request of Pinegrap AI or a model assistant is a conversation of many
  * calls. A screen that waits for the answer makes them; a job of a flow or
  * of the Site keeper has no screen. The general job goes on with what is
- * open at the end of every tick, after everything else it does, for a part
- * of the time the server gives it. What is left waits for the next tick: it
- * is no failure, and what ends a job stays its own budget of calls, tokens
- * and time at work.
+ * open in every tick, before the scheduled job it hands out, for a part of
+ * the time the server gives it (ws_requests_carry_first()). What is left waits
+ * for the next tick: it is no failure, and what ends a job stays its own
+ * budget of calls, tokens and time at work.
  *
  * One carrier works on an assistant's requests at a time: ws_ai_kick() and
  * ws_model_agent_run() take the assistant's lock (run_lock.php), whoever
@@ -33,6 +33,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /** Seconds after which a tick begins no further call: from the command line, and in a web request. */
 define('WS_CARRY_SECONDS', 240);
 define('WS_CARRY_SECONDS_WEB', 20);
+
+/** The scheduled job has its turn after the calls where this part of the tick's time is left, as a divisor. */
+define('WS_CARRY_ROOM', 3);
 
 /** With less than this left of the server's time a tick begins no call, as it would be cut off. */
 define('WS_CARRY_SECONDS_MIN', 5);
@@ -133,6 +136,23 @@ function ws_request_worked_of($config, $id)
 }
 
 /**
+ * The seconds a job has used of its "Longest time": its time at work where
+ * the site makes the calls, the clock for an assistant that works elsewhere.
+ * Pure.
+ *
+ * @param array $job    ws_assist_jobs: assistant, started_at
+ * @param array $config the job's
+ * @param int   $now
+ * @return int
+ */
+function ws_assist_time_used($job, $config, $now)
+{
+    return ws_request_is_carried(array('agent' => (string) ($job['assistant'] ?? '')))
+        ? (int) ($config['worked'] ?? 0)
+        : (int) $now - (int) ($job['started_at'] ?? 0);
+}
+
+/**
  * Whether the requests may be carried on now: not while the site is in
  * maintenance mode, is a demonstration or is being updated.
  *
@@ -175,10 +195,76 @@ function ws_requests_stand()
 }
 
 /**
+ * The boxes of the Site keeper's runs that are ready: a wake taken earlier in
+ * this tick wrote its run only, and its request would wait for the next tick.
+ *
+ * @param int $now
+ */
+function ws_requests_keeper_boxes($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    if (!pg_schema_has('ws_flow_run_steps') || !pg_site_keeper_works()) {
+        return;
+    }
+
+    $runs = (array) db_values("SELECT DISTINCT r.id FROM ws_flow_run_steps s
+        INNER JOIN ws_flow_runs r ON r.id = s.run_id INNER JOIN ws_flows f ON f.id = r.flow_id
+        WHERE s.status = 'ready' AND s.ready_at <= '" . (int) $now . "' AND f.owner_id = '" . PG_SITE_KEEPER_ID . "' ORDER BY r.id LIMIT 5");
+
+    if ($runs) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+        foreach ($runs as $run_id) {
+            ws_flow_advance(WS_FLOW_BUDGET_TICK, (int) $run_id);
+        }
+    }
+}
+
+/**
+ * The general job's turn for the assistants, before the scheduled job it
+ * hands out. No call is saved for that job: it is left out of a tick whose
+ * time the calls used up, three ticks in a row at most: in the next one it goes first, and the requests
+ * after it (ws_requests_carry_later()). The count is written before the first
+ * call, so a tick the server cuts off in it counts too.
+ *
+ * @return array waits (work of an assistant waited), dispatch (the scheduled job has its turn now)
+ */
+function ws_requests_carry_first()
+{
+    $now = time();
+
+    if (!ws_requests_carry_may($now)) {
+        return array('waits' => false, 'dispatch' => true);
+    }
+
+    ws_requests_keeper_boxes($now);
+
+    if (!ws_requests_open()) {
+        return array('waits' => false, 'dispatch' => true);
+    }
+
+    $left_out = pg_cron_order_now()['left_out'];
+
+    if ($left_out < PG_CRON_ORDER_MOST) {
+        $left = pg_cron_time_left(2 * WS_CARRY_SECONDS);
+        pg_cron_order_count('left_out', $left_out + 1);
+
+        if (ws_requests_carry() && (pg_cron_time_left(2 * WS_CARRY_SECONDS) < (int) floor($left / WS_CARRY_ROOM))) {
+            return array('waits' => true, 'dispatch' => false);
+        }
+    }
+
+    pg_cron_order_count('left_out', 0);
+
+    return array('waits' => true, 'dispatch' => true);
+}
+
+/**
  * Has the general job carry the open requests on once it has done everything
- * else, the job it hands out included: a handler that is added while the
- * others run comes after all of them, so the lock of that job is let go
- * before a call that may take minutes.
+ * else, the job it hands out included, where it did not before that job. A
+ * handler that is added while the others run comes after all of them, so the
+ * lock of that job is let go before a call that may take minutes.
  *
  * @param bool $asked false only asks whether it will
  * @return bool
@@ -207,17 +293,21 @@ function ws_requests_carry_later($asked = true)
 
 /**
  * Carries the open requests on, the oldest first, while the tick's time
- * lasts. A job that is not through is told so in its record.
+ * lasts, once a tick. A job that is not through is told so in its record.
  *
- * @return bool whether it called an assistant
+ * @return bool whether it asked the assistants
  */
 function ws_requests_carry()
 {
+    static $carried = false;
+
     $budget = ws_requests_carry_budget(pg_cron_time_left(2 * WS_CARRY_SECONDS), PHP_SAPI === 'cli');
 
-    if (($budget < 1) || !ws_requests_open() || !ws_requests_carry_may(time())) {
+    if ($carried || ($budget < 1) || !ws_requests_open() || !ws_requests_carry_may(time())) {
         return false;
     }
+
+    $carried = true;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $until = time() + $budget;

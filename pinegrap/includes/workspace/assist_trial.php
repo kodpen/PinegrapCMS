@@ -959,8 +959,11 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
     }
 
     // No hourly look waits on a trial: one still open past the box's
-    // longest time stops here as that look would stop a run's.
-    if (in_array((string) $job['status'], array('queued', 'running'), true) && (time() - (int) $job['started_at'] > (int) ($config['time'] ?? WS_ASSIST_TIME))) {
+    // longest time stops here as that look would stop a run's. The wait for
+    // the next tick, its screen closed, is none of that time.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+    if (in_array((string) $job['status'], array('queued', 'running'), true) && (ws_assist_time_used($job, $config, time()) > (int) ($config['time'] ?? WS_ASSIST_TIME))) {
         ws_assist_job_stop($job, 'time');
         ws_assist_job_settle((int) $job['id']);
         $job = ws_assist_job((int) $job['id']);

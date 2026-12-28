@@ -812,7 +812,7 @@ function ws_assist_job_advance($job_id)
     // Of an assistant whose calls the site makes the time at work counts, not
     // the wait between two ticks of the general job.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
-    $elapsed = ws_request_is_carried(array('agent' => (string) $job['assistant'])) ? (int) ($config['worked'] ?? 0) : time() - (int) $job['started_at'];
+    $elapsed = ws_assist_time_used($job, $config, time());
     $verdict = ws_assist_advance_verdict($queued, $stopped, $elapsed, (int) ($config['time'] ?? WS_ASSIST_TIME),
         $proposed, ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed),
         (int) $job['tokens_in'] + (int) $job['tokens_out'], (int) ($config['token_budget'] ?? 0));

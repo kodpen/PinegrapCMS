@@ -2304,10 +2304,11 @@ pg_job_part('assistant_requests');
 try {
 // The requests of the site's own assistants nobody's screen carries on, a job
 // of a flow or of the Site keeper above all (includes/workspace/assist_carry.php):
-// at the very end of this tick, after the job it hands out. Left to the
-// Workspace's own scheduled job they stood until its turn came, and on a site
-// whose list does not name that job for good. Then what else only that job
-// did and a job cut off half-way waits for.
+// before the job this tick hands out, below, and here only asked for the end
+// of the tick where that did not come to it. Left to the Workspace's own
+// scheduled job they stood until its turn came, and on a site whose list does
+// not name that job for good. Then what else only that job did and a job cut
+// off half-way waits for.
 if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && pg_schema_has('ws_ai_requests')) {
     require_once(dirname(__FILE__) . '/includes/workspace/assist_carry.php');
     ws_requests_carry_later();
@@ -2509,7 +2510,23 @@ pg_job_parts_done();
 // The include is at global scope on purpose. Done from inside a function, the
 // job's top-level code would run in that function's local scope, and every
 // variable it set would be invisible to the functions it calls.
-$dispatch_script = pg_cron_dispatch_next();
+//
+// Work of the site's own assistants that waits goes first
+// (ws_requests_carry_first()), and may leave no time for a job in this tick.
+$dispatch_order = array('waits' => false, 'dispatch' => true);
+
+if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && pg_schema_has('ws_ai_requests')) {
+    try {
+        require_once(dirname(__FILE__) . '/includes/workspace/assist_carry.php');
+        $dispatch_order = ws_requests_carry_first();
+    } catch (Throwable $pg_job_thrown) {
+        // No part of the general job: a tick the server cuts off in a call
+        // would stand on System Status as a stopped general job.
+        log_activity(get_class($pg_job_thrown) . ': ' . $pg_job_thrown->getMessage() . ' (' . basename($pg_job_thrown->getFile()) . ':' . $pg_job_thrown->getLine() . ')', 'UNKNOWN');
+    }
+}
+
+$dispatch_script = $dispatch_order['dispatch'] ? pg_cron_dispatch_next($dispatch_order['waits']) : '';
 
 if ($dispatch_script !== '') {
 

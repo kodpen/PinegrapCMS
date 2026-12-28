@@ -90,7 +90,7 @@ function test_cron_maintenance_dispatchers_ask()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
 
 	foreach (array('pg_cron_dispatch_next', 'pg_cron_dispatch_next_legacy') as $function) {
-		$start = strpos($source, 'function ' . $function . '()');
+		$start = strpos($source, 'function ' . $function . '(');
 		$end = strpos($source, "\n}\n", $start);
 		$body = substr($source, $start, $end - $start);
 

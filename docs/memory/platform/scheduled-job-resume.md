@@ -12,7 +12,7 @@ module: cron
 
 ## What does an unfinished pass do at the end of its tick?
 - `pg_cron_due_again($name, 60)`: `last_run_at` moved back to `now - interval + 60` (`pg_cron_due_again_stamp()`, never later than now), so the job is due in a minute instead of after its interval. `pg_cron_dispatch_finished()` keeps that time instead of stamping the tick.
-- The job due longer (last run plus interval) goes first, in its lane (`pg_cron_pick()`, catalogue order on a tie; the legacy dispatcher too) and between lanes (`pg_cron_lane_choice()`, light on a tie). Compared on last run, a pass asking to come back every minute carried a day-old stamp and won every tick, over the light jobs and over the hourly search index in the heavy lane.
+- The job due longer (last run plus interval) goes first, in its lane (`pg_cron_pick()`, catalogue order on a tie; the legacy dispatcher too) and between lanes (`pg_cron_lane_choice()`, light on a tie); while an assistant's work waits a job that sends goes before both (`scheduled-job-order-assistant-first.md`). Compared on last run, a pass asking to come back every minute carried a day-old stamp and won every tick, over the light jobs and over the hourly search index in the heavy lane.
 - `seo_a11y_job` and `seo_analyze_job` lock for 600 s, not the default hour: a tick works one budget.
 
 ## Whose lock does `pg_cron_release()` clear?
