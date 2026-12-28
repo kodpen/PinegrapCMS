@@ -271,7 +271,8 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
     $outside = $duty['web_search'] ? array(lang('Web search')) : array();
 
     foreach ($duty['mcp'] as $server) {
-        $outside[] = $server['name'] . ' (' . implode(', ', array_keys($server['tools'])) . ')';
+        $outside[] = $server['name'] . ' (' . implode(', ', array_keys($server['tools'])) . ')'
+            . (($acts === null) ? '' : ' · ' . (in_array($server['id'], $duty['services'], true) ? lang('receives what the run knows') : lang('not used: it waits for your tick')));
     }
 
     $proposes = array_keys($duty['areas'], 'propose', true);
@@ -334,6 +335,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . '<div data-ws-keeper-may-body>'
         . ws_keeper_allow_facts_html($viewer, $duty, ($changes === '') ? array() : null)
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
+        . ws_keeper_services_html($duty)
         . ws_keeper_allow_alone_html($duty)
         . ws_keeper_allow_touch_html($duty)
         . ws_keeper_allow_publishing_html($duty)

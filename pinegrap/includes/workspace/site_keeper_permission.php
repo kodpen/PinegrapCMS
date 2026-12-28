@@ -139,6 +139,10 @@ function ws_keeper_plan_over($allowed, $plan)
         // Nor are the "Do not touch" lines a person took off.
         $duty['touch'] = ($was && ($was['text'] === $duty['text'])) ? $was['touch'] : array();
 
+        // Nor is the tick of a connected service.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+        $duty['services'] = ws_keeper_services_stay($was, $duty);
+
         // A key of digits alone is a number here and stays one key.
         $duties['k' . $duty['key']] = $duty;
     }
@@ -186,7 +190,7 @@ function ws_keeper_plan_narrow($plan, $off)
             }
         }
 
-        foreach (array('tier3', 'reads', 'web', 'touch') as $key) {
+        foreach (array('tier3', 'reads', 'web', 'touch', 'services') as $key) {
             $duty[$key] = array_values(array_diff($duty[$key], ws_keeper_texts($less[$key] ?? null)));
         }
 
@@ -238,6 +242,7 @@ function ws_keeper_plan_narrow($plan, $off)
 function ws_keeper_plan_switched($plan, $on)
 {
     $touch = (is_array($on) && is_array($on['touch'] ?? null)) ? $on['touch'] : array();
+    $services = (is_array($on) && is_array($on['services'] ?? null)) ? $on['services'] : array();
     $on = ws_keeper_texts($on);
 
     foreach ($plan['duties'] as $at => $duty) {
@@ -246,6 +251,11 @@ function ws_keeper_plan_switched($plan, $on)
             $plan['duties'][$at]['notes'] = array_values(array_filter($duty['notes'], function ($note) {
                 return ($note['code'] !== 'person') || ($note['about'] !== 'outside_texts');
             }));
+        }
+
+        if ($duty['can'] && isset($services[$duty['key']])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+            $plan['duties'][$at]['services'] = ws_keeper_services(array_merge($duty['services'], ws_keeper_texts($services[$duty['key']])), $duty['mcp']);
         }
 
         if ($duty['can'] && isset($touch[$duty['key']])) {

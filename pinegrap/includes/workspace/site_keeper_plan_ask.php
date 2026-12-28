@@ -316,6 +316,12 @@ function ws_keeper_plan_cut_new($allowed, $plan, $holder)
             }
         }
 
+        // Who may not connect a service ticks none; a tick that stood stays.
+        foreach (array_diff($duty['services'], (array) ($holder['mcp'] ?? array()), $was ? $was['services'] : array()) as $id) {
+            $duty['services'] = array_values(array_diff($duty['services'], array($id)));
+            $duty['notes'][] = array('code' => 'right', 'about' => array_column($duty['mcp'], 'name', 'id')[$id]);
+        }
+
         // What this person turned on reaches no further than their own rights.
         if ($duty['outside_texts'] && (!$was || !$was['outside_texts'])) {
             $own = ws_keeper_plan_cut(ws_keeper_plan(array('duties' => array($duty)) + $plan), $holder)['duties'][0];

@@ -414,6 +414,10 @@ function ws_keeper_duty($duty)
         }
     }
 
+    // The services a person ticked (site_keeper_services.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+    $out['services'] = ws_keeper_services($duty['services'] ?? null, $out['mcp']);
+
     return $out;
 }
 
@@ -539,7 +543,7 @@ function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = nul
 function ws_keeper_allows_tool($duty, $server_id, $tool)
 {
     foreach ((array) ($duty['mcp'] ?? array()) as $server) {
-        if ($server['id'] === (int) $server_id) {
+        if (($server['id'] === (int) $server_id) && in_array($server['id'], (array) ($duty['services'] ?? array()), true)) {
             return hash_equals((string) ($server['tools'][(string) ($tool['name'] ?? '')] ?? ''), ws_keeper_tool_hash($tool));
         }
     }
@@ -603,7 +607,7 @@ function ws_keeper_duty_box($duty, $types = null)
         'outside_texts' => $duty['can'] && $duty['outside_texts'],
         'web'        => $duty['can'] ? $duty['web'] : array(),
         'web_search' => $duty['can'] && $duty['web_search'],
-        'mcp'        => $duty['can'] ? array_column($duty['mcp'], 'id') : array(),
+        'mcp'        => $duty['can'] ? $duty['services'] : array(),
         // Of the kinds in no area the site's watchers are read by a key of
         // the box (watch_reads.php), which drops any other name.
         'reads'      => $duty['can'] ? $duty['reads'] : array(),

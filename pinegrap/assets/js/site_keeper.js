@@ -441,7 +441,11 @@
                     return;
                 }
 
-                off[key] = { areas: {}, tier3: [], alone: [], touch: [] };
+                off[key] = { areas: {}, tier3: [], alone: [], touch: [], services: [] };
+
+                card.querySelectorAll('[data-service]:not(:checked)').forEach(function (box) {
+                    off[key].services.push(box.getAttribute('data-service'));
+                });
 
                 // One a person had taken off and turns on again.
                 card.querySelectorAll('[data-touch]:checked').forEach(function (box) {
@@ -489,9 +493,9 @@
         }
 
         // What only a person gives: a duty's own switch, and the lines of "Do
-        // not touch" they turned off, by its key.
+        // not touch" they turned off, and the connected services they ticked, by its key.
         function given(cards) {
-            var on = { touch: {} };
+            var on = { touch: {}, services: {} };
 
             cards.forEach(function (card, at) {
                 var key = card.getAttribute('data-ws-keeper-may');
@@ -499,6 +503,10 @@
                 if (card.querySelector('[data-on]:checked')) {
                     on[at] = key;
                 }
+
+                on.services[key] = Array.prototype.map.call(card.querySelectorAll('[data-service]:checked'), function (box) {
+                    return box.getAttribute('data-service');
+                });
 
                 on.touch[key] = Array.prototype.map.call(card.querySelectorAll('[data-touch]:not(:checked)'), function (box) {
                     return box.getAttribute('data-touch');

@@ -117,6 +117,10 @@ function ws_keeper_plan_difference($old, $new)
                 $say('alone', $duty, $entry);
             }
 
+            foreach (ws_keeper_services_new(null, $duty) as $name) {
+                $say('service', $duty, $name);
+            }
+
             continue;
         }
 
@@ -171,6 +175,10 @@ function ws_keeper_plan_difference($old, $new)
                     $say('mcp', $duty, $server['name'] . ': ' . $name);
                 }
             }
+        }
+
+        foreach (ws_keeper_services_new($was, $duty) as $name) {
+            $say('service', $duty, $name);
         }
 
         foreach (array_diff($duty['pictures'], $was['pictures']) as $about) {
@@ -374,7 +382,7 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
         return lang(array('string' => 'By itself also after reading from outside: {var:1}', 'vars' => ws_keeper_alone_text($item['about'])));
     }
 
-    $about = is_array($item['about']) ? ws_keeper_wake_text($viewer, $item['about']) : (in_array($item['code'], array('address', 'web', 'mcp', 'assistant'), true) ? $item['about'] : ws_keeper_named($item['about']));
+    $about = is_array($item['about']) ? ws_keeper_wake_text($viewer, $item['about']) : (in_array($item['code'], array('address', 'web', 'mcp', 'service', 'assistant'), true) ? $item['about'] : ws_keeper_named($item['about']));
 
     switch ($item['code']) {
         case 'assistant':
@@ -432,6 +440,9 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
         case 'web':
         case 'mcp':
             return lang(array('string' => 'A new source: {var:1}', 'vars' => $about));
+
+        case 'service':
+            return lang(array('string' => 'It may send what it knows to: {var:1}', 'vars' => $about));
 
         case 'pictures':
             return lang(array('string' => 'It may use the pictures of: {var:1}', 'vars' => ws_assist_outside_address_label($about)));

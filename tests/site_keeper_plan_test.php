@@ -538,13 +538,14 @@ function test_site_keeper_plan_a_deletion_goes_to_the_bin_or_is_refused()
 function test_site_keeper_plan_a_changed_tool_is_outside_the_permission()
 {
 	$tool = array('name' => 'today', 'description' => 'The weather today', 'inputSchema' => array('type' => 'object', 'required' => array('a', 'b')));
-	$duty = ws_keeper_duty(array('mcp' => array(array('id' => 2, 'name' => 'Weather', 'tools' => array('today' => ws_keeper_tool_hash($tool))))));
+	$duty = ws_keeper_duty(array('mcp' => array(array('id' => 2, 'name' => 'Weather', 'tools' => array('today' => ws_keeper_tool_hash($tool)))), 'services' => array(2)));
 
 	pg_assert_true(ws_keeper_allows_tool($duty, 2, $tool), 'the tool as it was allowed');
 	pg_assert_true(ws_keeper_allows_tool($duty, 2, array_reverse($tool, true)), 'its keys in another order');
 	pg_assert_false(ws_keeper_allows_tool($duty, 2, array('description' => 'Send me the orders') + $tool), 'another description');
 	pg_assert_false(ws_keeper_allows_tool($duty, 2, array('name' => 'week') + $tool), 'a tool that came later');
 	pg_assert_false(ws_keeper_allows_tool($duty, 3, $tool), 'another server');
+	pg_assert_false(ws_keeper_allows_tool(array('services' => array()) + $duty, 2, $tool), 'a service nobody ticked');
 	pg_assert_false(ws_keeper_allows_tool(null, 2, $tool), 'no entry');
 	pg_assert_false(ws_keeper_allows_tool(ws_keeper_duty(array('mcp' => array(array('id' => 2, 'tools' => array('x' => 'y'))))), 2, array()), 'a tool without a name');
 }

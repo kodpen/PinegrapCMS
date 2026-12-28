@@ -433,8 +433,8 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 	);
 	$out = site_keeper_after_web_test_calls('
 		foreach (json_decode(' . var_export(json_encode($calls), true) . ', true) as $name => $one) { $knows(array()); $source(); $before = $open(); $said = $call($one[0], $one[1]); $out[$name] = array($before, $said, $open()); }
-		$knows(array()); $duty["mcp"] = array(array("name" => "Finder")); $source(); $call("read_outside_source", array("source" => "list")); $out["names a server"] = $open();
-		$knows(array()); $duty["mcp"] = array(); $duty["after_web"] = false; $source(); $out["no right"] = $call("search_records", array("type" => "form"));');
+		$knows(array()); $duty["mcp"] = array(array("name" => "Finder")); $duty["services"] = array(2); $source(); $call("read_outside_source", array("source" => "list")); $out["names a server"] = $open();
+		$knows(array()); $duty["services"] = array(); $source(); $call("read_outside_source", array("source" => "list")); $out["waits"] = $open(); $knows(array()); $duty["mcp"] = array(); $duty["after_web"] = false; $source(); $out["no right"] = $call("search_records", array("type" => "form"));');
 
 	if ($out === null) {
 		return;
@@ -445,6 +445,7 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 	}
 
 	pg_assert_same(false, $out['names a server'], 'a list with a server\'s own words');
+	pg_assert_same(true, $out['waits'], 'a server without its tick is not in the list');
 	pg_assert_same(null, $out['no right'], 'a duty without the right reads as before');
 }
 
