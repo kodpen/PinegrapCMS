@@ -87,10 +87,6 @@ foreach ((array) ($ask['reasons'] ?? array()) as $pair) {
 	$out['converted'][] = ws_flow_draft_converted($pair[0], $pair[1]);
 }
 
-foreach ((array) ($ask['boxes'] ?? array()) as $box) {
-	$out['boxes'][] = ws_flow_change_box_currency($box[0], array($box[1], 0, 'x', ''));
-}
-
 if (isset($ask['draft'])) {
 	$out['entry'] = ws_flow_draft_change_entry(array('id' => 1, 'role' => 1), array('id' => 9, 'requested_by' => 1, 'decided_by' => 0, 'decided_at' => 0, 'status' => 'pending', 'error' => '', 'snapshot' => json_encode($ask['draft'])), array(), true);
 }

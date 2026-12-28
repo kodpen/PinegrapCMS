@@ -259,17 +259,3 @@ function ws_flow_draft_amount_rows($graph, $touched = null, $converted = '')
 
     return $rows;
 }
-
-/**
- * The currency a money field's box takes on the flow canvas, for its label:
- * the shop's, '' for a field kept in the currency of its own document. Pure
- * but for the shop's currency.
- *
- * @param string $type  a kind of ws_change_types()
- * @param array  $field ws_change_field()
- * @return string a code
- */
-function ws_flow_change_box_currency($type, $field)
-{
-    return (((string) ($field[0] ?? '') === 'money') && !in_array((string) $type, array('order', 'return', 'erp_quote', 'erp_invoice'), true)) ? pg_shop_currency_code() : '';
-}

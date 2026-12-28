@@ -136,13 +136,9 @@ function test_flow_draft_amounts_card_folds()
 
 function test_flow_draft_amounts_on_the_canvas()
 {
-	$run = flow_draft_amounts_run(array('boxes' => array(array('product', 'money'), array('product', 'text'), array('erp_invoice', 'money'))));
-	pg_assert_same(array('USD', '', ''), $run['boxes'], 'only money, and not a document\'s, which has its own');
-
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
 	$canvas = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	pg_assert_contains('setItem("pg_flow_drafted"', $cards, 'the notes go along to the Flows screen');
 	pg_assert_contains("getItem('pg_flow_drafted')", $canvas);
 	pg_assert_contains("removeItem('pg_flow_drafted')", $canvas, 'taken once');
-	pg_assert_contains("meta.label + ' (' + meta.currency + ')'", $canvas, 'the box names the currency');
 }

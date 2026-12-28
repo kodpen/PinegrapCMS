@@ -16364,8 +16364,7 @@
                     drawSettings();
                 }
             });
-            // An amount's box names the currency it is in.
-            var row = field(meta.currency ? meta.label + ' (' + meta.currency + ')' : meta.label, input);
+            var row = field(meta.label, input);
 
             if (state.edit) {
                 var remove = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_change_remove'), 'bi-x');
