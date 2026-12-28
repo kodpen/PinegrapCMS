@@ -2957,6 +2957,7 @@
     "{var:1} records had an amount saved after the change; that amount is in {var:2} and stayed.": "{var:1} kayıtta değişiklikten sonra kaydedilmiş bir tutar vardı; bu tutar {var:2} olarak kaldı.",
     "{var:1} records in 1 section": "1 bölümde {var:1} kayıt",
     "{var:1} records in {var:2} sections": "{var:2} bölümde {var:1} kayıt",
+    "{var:1} records match now; the card said {var:2}. Nothing was deleted. Ask for it again to see them all.": "Şimdi {var:1} kayıt eşleşiyor; kart {var:2} diyordu. Hiçbir şey silinmedi. Hepsini görmek için yeniden isteyin.",
     "{var:1} records match the filters.": "Süzgeçlere {var:1} kayıt uyuyor.",
     "{var:1} records match the filters; none was tried.": "Süzgeçlere {var:1} kayıt uyuyor; hiçbiri denenmedi.",
     "{var:1} records match the filters; records {var:2}–{var:3} were tried.": "Süzgeçlere {var:1} kayıt uyuyor; {var:2}–{var:3}. kayıtlar denendi.",

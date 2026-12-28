@@ -50,6 +50,8 @@ function pg_contact_identity_message() { return 'A contact needs a name, a compa
 function pg_email_address_pasted($text) { return $text; }
 function pg_shop_money_step() { return 1; }
 function log_activity() {}
+function ws_change_delete_blocked() { return ''; }
+function ws_bulk_delete_allowed() { return true; }
 function ws_person_name() { return 'Ada'; }
 function ws_changes_ready() { return true; }
 function ws_message_touch() {}
@@ -271,5 +273,26 @@ $listed = array('type' => 'contact', 'scope' => 'ids', 'ids' => $ten, 'of' => 30
 $out['card'] = ws_bulk_summary(ws_bulk_input($asker, $listed)['spec'], 10, true);
 $out['app'] = ws_bulk_summary(ws_bulk_input($asker, $listed, true)['spec'], 10, true);
 $out['looks in'] = ws_bulk_search_told(array('contact', 'product', 'offer', 'task'));
+
+// Records that came to match between the proposal and Apply.
+$late = function ($bulk, $between) use ($asker) {
+	db('DELETE FROM contacts WHERE id > 10000');
+	$checked = ws_bulk_input($asker, $bulk + array('operation' => 'set'));
+	db("INSERT INTO ws_ai_changes (fields, snapshot, status, decided_at) VALUES ('" . e(json_encode($checked['spec'])) . "', '" . e(json_encode(array('matched' => $checked['matched'], 'sample' => $checked['sample']))) . "', 'applying', 1)");
+	$id = (int) db_value('SELECT MAX(id) FROM ws_ai_changes');
+
+	for ($i = 1; $i <= abs($between); $i++) {
+		db(($between < 0) ? 'DELETE FROM contacts WHERE id = (SELECT MAX(id) FROM contacts)' : "INSERT INTO contacts (id, first_name, email_address) VALUES (" . (10000 + $i) . ", 'Late', 'late" . $i . "@example.com')");
+	}
+
+	return array('matched' => $checked['matched']) + ws_bulk_start($asker, db_item('SELECT * FROM ws_ai_changes WHERE id = ' . $id));
+};
+$all = array('type' => 'contact', 'action' => 'update', 'scope' => 'all', 'field' => 'office_location', 'value' => 'East');
+$out['late'] = array(
+	'update'      => $late($all, 5),
+	'update over' => $late($all, 1000),
+	'delete'      => $late(array('type' => 'contact', 'action' => 'delete', 'scope' => 'all'), 2),
+	'delete less' => $late(array('type' => 'contact', 'action' => 'delete', 'scope' => 'all'), -1),
+);
 
 print json_encode($out);

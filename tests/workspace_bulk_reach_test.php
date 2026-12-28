@@ -132,3 +132,16 @@ function test_bulk_reach_filter_by_department()
 	pg_assert_same('No record matches. Say so in the answer instead of proposing it.', $ran['no department']['error']);
 	pg_assert_true($ran['whole department'] > 200, 'more than one card takes is still seen as more');
 }
+
+// What came to match after the card was made.
+function test_bulk_reach_more_match_at_apply()
+{
+	$late = pg_test_bulk_reach_ran()['late'];
+
+	pg_assert_same(array('matched' => 30, 'ok' => true, 'error' => ''), $late['update'], 'an update takes what it reaches now');
+	pg_assert_false($late['update over']['ok'], 'over the limit is refused, not cut to the first thousand');
+	pg_assert_contains('This reaches 1030 records', $late['update over']['error']);
+	pg_assert_false($late['delete']['ok'], 'nobody agreed to delete the new ones');
+	pg_assert_contains('32 records match now; the card said ' . $late['delete']['matched'], $late['delete']['error']);
+	pg_assert_true($late['delete less']['ok'], 'fewer than were agreed to');
+}
