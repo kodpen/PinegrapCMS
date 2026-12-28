@@ -142,6 +142,34 @@ function test_address_left_alone_is_kept()
 	pg_assert_false(pg_email_preferences_address_kept(null, null));
 }
 
+// A page left open in another tab posts the address it was drawn with: only a
+// box that was typed in changes the account.
+function test_address_changed_since_the_page_was_drawn_is_kept()
+{
+	$drawn = function ($address) {
+		return pg_email_preferences_drawn_field(array('opt_in' => true), $address);
+	};
+	$old = $drawn('ada.old@example.com');
+
+	pg_assert_same(1, preg_match('/value="(opt_in:1,address:[0-9a-f]{16})"/', $old, $match), $old);
+	pg_assert_same(array('opt_in' => true), pg_email_preferences_drawn_read($match[1]), 'no box of its own');
+	pg_assert_true(pg_email_preferences_address_kept('ada.new@example.com', 'ada.old@example.com', $match[1]), 'nobody typed the old address');
+	pg_assert_false(pg_email_preferences_address_kept('ada.new@example.com', 'ada.third@example.com', $match[1]), 'typed');
+	pg_assert_false(pg_email_preferences_address_kept('ada.new@example.com', 'ada.old@example.com', 'opt_in:1'), 'a page drawn before the field');
+	pg_assert_false(pg_email_preferences_address_kept('ada.new@example.com', 'ada.old@example.com', array($match[1])));
+	pg_assert_false(pg_email_preferences_address_kept('ada.new@example.com', '', $match[1]), 'emptied');
+	pg_assert_false(pg_email_preferences_address_kept('', 'ada.old@example.com', $match[1]), 'no address to keep');
+
+	preg_match('/value="([^"]*)"/', $drawn("ada@m\u{fc}nchen.de"), $match);
+	pg_assert_true(pg_email_preferences_address_kept('ada.new@example.com', 'ada@xn--mnchen-3ya.de', $match[1]), 'as the browser spells it');
+	pg_assert_false(strpos($drawn(''), 'address:'), 'an account without one');
+
+	foreach (array('email_preferences.php' => "\$liveform->get_field_value('email_address'), \$_POST['preferences_drawn'] ?? null)",
+		'get_email_preferences.php' => '$boxes), $email_address)', 'includes/fn/widgets_account.php' => 'pg_email_preferences_drawn_field($drawn, $email)') as $file => $call) {
+		pg_assert_contains($call, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
+
 function test_address_box_lets_a_stored_value_that_is_no_address_pass()
 {
 	pg_assert_same('text', pg_email_preferences_box_type('ada at example'));
