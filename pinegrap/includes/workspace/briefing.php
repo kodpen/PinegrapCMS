@@ -109,7 +109,8 @@ function ws_channel_briefing($viewer, $channel, $membership)
     $channel_id = (int) $channel['id'];
     $me = (int) $viewer['id'];
     $now = time();
-    $today = date('Y-m-d');
+    // The reader's own day, by which My Tasks says what is late.
+    $today = ws_task_reader_today();
     $name = '#' . $channel['name'];
 
     // ── the part of the day ──
@@ -493,6 +494,9 @@ function ws_dashboard_signals($viewer)
     $me = (int) $viewer['id'];
     $now = time();
     $today = date('Y-m-d');
+    // The tasks read the person's own day, as My Tasks does; the calendar
+    // keeps the site's.
+    $tasks_day = ws_task_reader_today();
     $week_ago = $now - 7 * 86400;
 
     $out = array(
@@ -519,8 +523,8 @@ function ws_dashboard_signals($viewer)
     // The open list in one pass, the same shape ws_home() reads. A due date of
     // NULL or 0000-00-00 is no due date and is neither late nor due today.
     $counts = db_item("SELECT COUNT(*) AS open_count,
-            SUM(CASE WHEN t.due_date > '0000-00-00' AND t.due_date < '" . e($today) . "' THEN 1 ELSE 0 END) AS overdue_count,
-            SUM(CASE WHEN t.due_date = '" . e($today) . "' THEN 1 ELSE 0 END) AS today_count,
+            SUM(CASE WHEN t.due_date > '0000-00-00' AND t.due_date < '" . e($tasks_day) . "' THEN 1 ELSE 0 END) AS overdue_count,
+            SUM(CASE WHEN t.due_date = '" . e($tasks_day) . "' THEN 1 ELSE 0 END) AS today_count,
             SUM(CASE WHEN t.status = 'waiting' THEN 1 ELSE 0 END) AS waiting_count
         FROM ws_tasks t
         INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
@@ -599,7 +603,7 @@ function ws_dashboard_signals($viewer)
                 'by'        => ws_person_name((int) $assigned['actor_id']),
                 // Null rather than "No due date", so a sentence can leave the
                 // date out instead of saying "due no due date".
-                'due_label' => (($due !== '') && ($due !== '0000-00-00')) ? ws_task_due_label($task) : null,
+                'due_label' => (($due !== '') && ($due !== '0000-00-00')) ? ws_task_due_label($task, $tasks_day) : null,
             );
         }
     }
