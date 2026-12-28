@@ -4692,6 +4692,7 @@
     "workspace flow ({var:1}): its conditions and values on the column {var:2} of the table {var:3} were converted to the column's new type": "Ablauf im Arbeitsbereich ({var:1}): Seine Bedingungen und Werte zur Spalte {var:2} der Tabelle {var:3} wurden in den neuen Typ der Spalte umgewandelt",
     "workspace flow ({var:1}): the box {var:2} is tried again in {var:3} failed run{suffix:3}": "Ablauf im Arbeitsbereich ({var:1}): Der Baustein {var:2} wird in {var:3} fehlgeschlagenen Läufen erneut versucht",
     "workspace flow ({var:1}): the share with {var:2} was changed to {var:3}": "Arbeitsbereich-Ablauf ({var:1}): Die Freigabe für {var:2} wurde auf {var:3} geändert",
+    "workspace flow ({var:1}): the variable {var:2} was changed": "Arbeitsbereich-Ablauf ({var:1}): Die Variable {var:2} wurde geändert",
     "workspace flow ({var:1}): the variable {var:2} was changed from \"{var:3}\" to \"{var:4}\"": "Arbeitsbereich-Ablauf ({var:1}): Die Variable {var:2} wurde von „{var:3}“ auf „{var:4}“ geändert",
     "workspace flow ({var:1}): the web address its owner before knew was kept": "Ablauf im Arbeitsbereich ({var:1}): Die Webadresse, die der vorige Inhaber kannte, wurde behalten",
     "workspace flow ({var:1}): the web address its owner before knew was renewed": "Ablauf im Arbeitsbereich ({var:1}): Die Webadresse, die der vorige Inhaber kannte, wurde erneuert",

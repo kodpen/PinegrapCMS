@@ -1609,7 +1609,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('Only the owner of a flow can change it.'));
             }
 
-            $result = ws_flow_variable_correct($viewer, $flow, (string) ($request['name'] ?? ''), (string) ($request['value'] ?? ''));
+            $result = ws_flow_variable_correct($viewer, $flow, (string) ($request['name'] ?? ''), (string) ($request['value'] ?? ''), true);
 
             if (!$result['ok']) {
                 return ws_action_error($result['error'], (string) $result['field']);

@@ -1170,7 +1170,7 @@ function ws_api_flow_variables_update($params)
     api_dry_run_stop('changed', 'workspace_flow_variable', array('id' => (int) $flow['id'], 'name' => (string) $params['name'], 'value' => $checked['value']));
 
     $result = ws_api_as_owner(function () use ($viewer, $flow, $params) {
-        return ws_flow_variable_correct($viewer, $flow, (string) $params['name'], $params['value'] ?? null);
+        return ws_flow_variable_correct($viewer, $flow, (string) $params['name'], $params['value'] ?? null, ws_api_flow_by_person());
     });
 
     if (!$result['ok']) {

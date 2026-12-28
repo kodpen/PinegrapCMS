@@ -4736,6 +4736,7 @@
     "workspace flow ({var:1}): its conditions and values on the column {var:2} of the table {var:3} were converted to the column's new type": "çalışma alanı akışı ({var:1}): {var:3} tablosunun {var:2} sütunundaki koşulları ve değerleri sütunun yeni türüne dönüştürüldü",
     "workspace flow ({var:1}): the box {var:2} is tried again in {var:3} failed run{suffix:3}": "çalışma alanı akışı ({var:1}): {var:2} kutusu {var:3} başarısız çalıştırmada tekrar deneniyor",
     "workspace flow ({var:1}): the share with {var:2} was changed to {var:3}": "çalışma alanı akışı ({var:1}): {var:2} ile paylaşımı {var:3} olarak değiştirildi",
+    "workspace flow ({var:1}): the variable {var:2} was changed": "çalışma alanı akışı ({var:1}): {var:2} değişkeni değiştirildi",
     "workspace flow ({var:1}): the variable {var:2} was changed from \"{var:3}\" to \"{var:4}\"": "çalışma alanı akışı ({var:1}): {var:2} değişkeni \"{var:3}\" değerinden \"{var:4}\" değerine değiştirildi",
     "workspace flow ({var:1}): the web address its owner before knew was kept": "çalışma alanı akışı ({var:1}): önceki sahibinin bildiği web adresi korundu",
     "workspace flow ({var:1}): the web address its owner before knew was renewed": "çalışma alanı akışı ({var:1}): önceki sahibinin bildiği web adresi yenilendi",
