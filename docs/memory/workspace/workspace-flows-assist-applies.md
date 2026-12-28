@@ -9,6 +9,7 @@ description: Level "Applies" of the assistant box: a job's change written at onc
 - The journal is the `ws_ai_changes` row: `applied_by_kind = 'assist'` (step 11.0.315), the decision posted under the work card says it was applied at once and may be undone on the card for 7 days.
 - A refusal of `ws_change_apply_check()` or a failed write logs `not_applied` with the reason ("Not applied at once, left as a proposal"); a refused change stays pending on the card.
 - `ws_assist_applying()` is on while the job applies: `ws_assist_job_changed()` then logs `decided` but does not settle; the answer settles the job once.
+- A Site keeper's change passes a guard of its own: `site-keeper-alone.md`.
 
 ## What does tier 3 do?
 - Gate line six (`ws_assist_gate_answer()`, facts `tier`, `tier3_box`, `tier3_site`): a tier 3 change is `read` unless the box's `tier3` is on, `propose` unless the site's `tier3` is on too, else what the lines before gave.

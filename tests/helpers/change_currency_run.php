@@ -99,7 +99,7 @@ function change_currency_run_drafts()
 	eval(substr(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php')), 5));
 	define('WS_SCHEDULED_DRAFT_MAX', 500);
 	change_currency_run_load('flow_draft.php', array('ws_flow_ai_propose', 'ws_flow_draft_proposal_row'));
-	change_currency_run_load('scheduled_draft.php', array('ws_scheduled_draft_ai_step', 'ws_scheduled_draft', 'ws_scheduled_draft_change', 'ws_scheduled_draft_tidy', 'ws_scheduled_draft_condition', 'ws_scheduled_draft_messages', 'ws_scheduled_draft_line'));
+	change_currency_run_load('scheduled_draft.php', array('ws_scheduled_draft_ai_step', 'ws_scheduled_draft_ai_drafted', 'ws_scheduled_draft', 'ws_scheduled_draft_change', 'ws_scheduled_draft_tidy', 'ws_scheduled_draft_condition', 'ws_scheduled_draft_messages', 'ws_scheduled_draft_line'));
 
 	function ws_calc_decimal_comma() { return false; }
 	function ws_calc_number($text) { return is_numeric($text) ? (float) $text : null; }

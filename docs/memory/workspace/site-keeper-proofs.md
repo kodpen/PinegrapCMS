@@ -22,7 +22,7 @@ description: Tried on a sandbox: what the box "Complete with an assistant" does 
 - Over a list: cut by "Most changes" and by the token budget, the next run went on after the last record reached, none written twice (`ws_assist_list_cursor_end()`).
 - One job without a list: its token budget is never compared (only `ws_assist_job_advance()` does, between records). Cut by its steps it leaves no `stopped` line, ends as "Made changes", and the next run begins again: an update already there is refused as no change, a new record is made a second time.
 - A budget given as a number holds model assistants only, a share only Pinegrap AI (`ws_step_assist_tokens_budget()`).
-- A process killed inside a write: nothing was written twice. The write that had finished stayed `applying`, then `ws_change_sweep_stuck()` (the Workspace's hourly job, not `job.php`) marked it failed, without Undo. The changes after it waited for a person until the decision time ended, and new starts of the box were skipped meanwhile.
+- A process killed inside a write: nothing was written twice. The write that had finished stayed `applying`, then `ws_change_sweep_stuck()` (the Workspace's hourly job, not `job.php`) marked it failed, without Undo. The changes after it waited for a person until the decision time ended, and new starts of the box were skipped meanwhile; not the keeper's now.
 
 ## What does the click script count?
 - Links and buttons, each once a page view, and the depth (`pg_clicks.src.js`). No rage click (a second click on the same element is not counted), no dead click (`targetOf()` gives null), nothing of a form left half filled. `page_click_daily.kind` is an enum, so a new count is a schema step.

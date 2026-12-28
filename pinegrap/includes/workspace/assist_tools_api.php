@@ -424,8 +424,9 @@ function ws_assist_tools_api_run($params)
             $state['read_private'] = 1;
         }
 
-        // Drafted here: no step of the site's own assistant follows.
-        return !empty($state['scheduled_todo']) ? array('ok' => true, 'note' => ws_scheduled_draft_ai_drafted($row, $state)) : $told;
+        // Drafted here: no step of the site's own assistant follows, so none
+        // is left for a tool a job does not have.
+        return !empty($state['scheduled_todo']) ? array('ok' => true, 'note' => ws_scheduled_draft_ai_drafted($row, $state, PHP_INT_MAX - 1)) : $told;
     }, $open['apart']);
 
     // Kept though the tool refused: a limit it met is logged once.

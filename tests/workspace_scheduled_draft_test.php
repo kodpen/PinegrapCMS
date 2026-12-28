@@ -384,7 +384,7 @@ function test_workspace_scheduled_draft_ai_keeps_flow_cards()
 {
 	$step = workspace_scheduled_draft_test_code('ws_scheduled_draft_ai_drafted');
 
-	pg_assert_contains('ws_scheduled_draft_ai_drafted($row, $state)', workspace_scheduled_draft_test_code('ws_scheduled_draft_ai_step'));
+	pg_assert_contains('ws_scheduled_draft_ai_drafted($row, $state, $steps)', workspace_scheduled_draft_test_code('ws_scheduled_draft_ai_step'));
 	pg_assert_contains("ws_scheduled_draft_flow_row(\$asker, \$result['data']", $step, 'the draft made a flow card');
 	pg_assert_contains("\$state['proposals']['scheduled'][] = \$made['row']", $step, 'the card kept for the answer');
 	pg_assert_false(strpos($step, 'form') !== false, 'the model is not sent to the retired form');
