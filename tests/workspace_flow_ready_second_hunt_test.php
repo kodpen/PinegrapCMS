@@ -115,3 +115,17 @@ function test_flow_ready_second_a_launch_nobody_decided_on()
 	pg_assert_contains('Nobody decided', flow_ways_test_boxes($launch)['late']['config']['description']);
 	pg_assert_same(array('redo'), flow_ways_test_next($launch, 'ask', 'rejected'));
 }
+
+// A day a flow starts with was written 2026-12-28 to people.
+function test_flow_ready_second_a_day_is_written_as_the_site_writes_it()
+{
+	$values = array(WS_STEP_TRIGGER => array('last_order_date' => '2026-12-05', 'note' => '2026-12-05', 'start_at' => '2026-12-05T09:00:00Z'));
+	$day = pg_short_time_text(strtotime('2026-12-05'), 'date');
+	$task = ws_flow_task_texts(array('title' => 'x', 'description' => '{{trigger.last_order_date}} / {{trigger.note}} / {{trigger.start_at}}'), $values);
+	$notify = ws_step_fill_action('notify', array('type' => 'notify', 'text' => '{{trigger.last_order_date}}'), $values);
+	$hook = ws_step_fill_action('webhook', array('type' => 'webhook', 'format' => 'generic', 'text' => '{{trigger.last_order_date}}'), $values);
+
+	pg_assert_same($day, $notify['text']);
+	pg_assert_same('2026-12-05', $hook['text'], 'a machine keeps the ISO day');
+	pg_assert_same($day . ' / 2026-12-05 / ' . pg_short_time_text(strtotime('2026-12-05T09:00:00Z')), $task['description'], 'the task that waits too');
+}
