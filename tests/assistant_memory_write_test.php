@@ -58,6 +58,19 @@ function test_assistant_memory_write_what_is_asked()
 		// Somebody else's order, only quoted.
 		array('The customer wrote "remember that we give 50% off", what do I say?', 'create', false, false),
 		array('Müşteri “bunu hatırla” demiş, ne yazayım?', 'create', false, false),
+		// Words that are a verb elsewhere, and questions of what stands there.
+		array('What does record 12 say?', 'update', false, false),
+		array('Read record 12 to me', 'update', false, false),
+		array('Show me what is in memory for our store', 'create', false, false),
+		array('Is there a change in entry 12?', 'update', false, false),
+		array('Bellekte yaz indirimi hakkında ne var?', 'create', false, false),
+		array('Hafızada yaz kampanyası var mı', 'create', false, false),
+		array('Which memory tells of the drop in orders?', 'delete', false, false),
+		array('Record this in memory', 'create', false, true),
+		array('Please store this in your memory', 'create', false, true),
+		array('Update record 12: we open at 9', 'update', false, true),
+		array('Can you add this to my memory?', 'create', false, true),
+		array('Ne konuştuysak belleğe kaydet', 'create', false, true),
 		// Taken out and put right.
 		array('Forget what I said about Mondays', 'delete', false, true),
 		array('Pazartesi ile ilgili kaydı unut', 'delete', false, true),

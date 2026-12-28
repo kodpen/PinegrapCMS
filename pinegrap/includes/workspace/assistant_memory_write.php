@@ -278,6 +278,14 @@ function ws_memory_record_asked($words, $action, $general)
             continue;
         }
 
+        // Nor does a question of what stands there.
+        if (preg_match('/^\W*(?:what|which|where|when|who|whose|why|how|is|are|was|were|does|has|have)\b|\b(?:ne|neler|kac|hangi) (?:var|yaz|yaziyor|diyor|kayit)\b|\bvar mi(?:ydi|dir)?\b/u', $sentence)) {
+            continue;
+        }
+
+        // "The store" and "record 12" name a thing, "store this" asks for it.
+        $sentence = preg_replace('/\b(?:the|a|an|our|my|your|this|of|in|for|about) \K(?:record|store|change|update|fix|drop)\b|\brecord(?= *#?[0-9])/u', 'entry', $sentence);
+
         if ($general) {
             if ((strpos($sentence, '?') === false) && ws_memory_record_names_general($sentence)
                 && preg_match('/' . $verb . '|' . $plain . '/u', $sentence)) {
