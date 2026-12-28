@@ -141,3 +141,20 @@ JS
 	pg_assert_same(array('idle' => false, 'words' => true, 'closed' => false, 'withdrawn' => false, 'deleted' => false, 'readOnly' => false,
 		'picker' => true, 'otherPicker' => false, 'playing' => true, 'stopped' => false), $answer);
 }
+
+function test_words_written_while_a_message_is_on_its_way_stay()
+{
+	$answer = workspace_guest_project_hunt_test_run(array('wordsLeft'), '', <<<'JS'
+console.log(JSON.stringify([
+    wordsLeft('Hello', 'Hello'), wordsLeft('Hello \n', 'Hello'), wordsLeft('Hello and one more thing', 'Hello'),
+    wordsLeft('Something else', 'Hello'), wordsLeft('', 'Hello'), wordsLeft('  Hello\nnext', '  Hello')
+]));
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('', '', 'and one more thing', 'Something else', '', 'next'), $answer);
+}

@@ -1514,8 +1514,15 @@
 
     var sendKeys = window.PGWsSendKey.keeper();
 
+    // What stays in the box once a message is sent: what was written after
+    // it while it was on its way. Pure.
+    function wordsLeft(now, sent) {
+        return (now.indexOf(sent) === 0) ? now.slice(sent.length).trim() : now;
+    }
+
     function send() {
-        var words = text.value.trim();
+        var written = text.value;
+        var words = written.trim();
 
         if (!words || state.sending) {
             return;
@@ -1534,9 +1541,14 @@
             sendButton.disabled = false;
 
             if (data && data.status === 'ok') {
-                text.value = '';
+                text.value = wordsLeft(text.value, written);
                 grow();
-                endReply();
+
+                // An answer to another line, begun meanwhile, goes on.
+                if ((state.replyTo ? state.replyTo.id : 0) === parent) {
+                    endReply();
+                }
+
                 state.signature = '';
                 apply(data);
                 log.scrollTop = log.scrollHeight;
