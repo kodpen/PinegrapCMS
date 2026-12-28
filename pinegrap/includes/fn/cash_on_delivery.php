@@ -320,6 +320,66 @@ function pg_order_cod_remainder($order)
 }
 
 /**
+ * What the buyer of an order still has to pay, in minor units of the order's
+ * currency: what is left of it (pg_order_cod_remainder()) while it waits for
+ * its payment (pg_order_awaiting_payment()), the difference alone for an
+ * exchange order; 0 once paid, cancelled or not placed. A transfer that came
+ * in part and of which a refund gave back leaves nothing to pay, as on View
+ * Order (pg_order_part_payment()).
+ *
+ * @param array $order the orders row with its id; received and returned are
+ *                     read when absent
+ * @return int
+ */
+function pg_order_amount_due(array $order)
+{
+    if (!pg_order_awaiting_payment($order)) {
+        return 0;
+    }
+
+    if ((int) ($order['paid_at'] ?? 0) <= 0) {
+        $id = (int) ($order['id'] ?? 0);
+        $order += array('received' => null, 'returned' => null);
+        $order['received'] = $order['received'] ?? pg_order_erp_received($id);
+        $order['returned'] = $order['returned'] ?? pg_order_erp_returned($id);
+        $refunded = (int) ($order['refunded_amount'] ?? 0);
+
+        if (($refunded > 0) && ($refunded <= (int) $order['received'])) {
+            return 0;
+        }
+    }
+
+    return pg_order_cod_remainder($order);
+}
+
+/**
+ * pg_order_amount_due() as SQL over the query's orders row. The invoice and
+ * the lines are read for an order that waits for money alone.
+ *
+ * @return string SQL, '0' where the site does not record payments
+ */
+function pg_order_amount_due_sql()
+{
+    if (!pg_schema_has('orders', 'paid_at')) {
+        return '0';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    $short = pg_order_gift_card_short_ready() ? 'CAST(' . pg_order_short_asked_sql('orders') . ' AS SIGNED)' : '0';
+    $received = pg_order_erp_received_ready() ? pg_order_erp_received_amount_sql() : '0';
+    $returned = (pg_schema_has('orders', 'erp_invoice_id') && pg_schema_has('erp_invoices', 'parent_invoice_id')) ? pg_order_erp_returned_amount_sql() : '0';
+    $left = 'CAST(orders.total AS SIGNED) + ' . $short . ' - ' . $received . ' - ' . $returned;
+
+    return "(CASE WHEN NOT COALESCE(" . pg_order_list_quick_sql('awaiting_payment', '', true, false) . ", 0) THEN 0
+        WHEN orders.paid_at > 0 THEN " . $short
+        . ((($received !== '0') && pg_schema_has('orders', 'refunded_amount')) ? "
+        WHEN orders.refunded_amount > 0 AND orders.refunded_amount <= " . $received . " THEN 0" : '') . "
+        WHEN " . $left . " > 0 THEN " . $left . " ELSE 0 END)";
+}
+
+/**
  * The money received on the ERP invoice of the query's orders row, in minor
  * units of the order's currency (the invoice is in it): its settlements
  * except the gift card's own, which orders.total has off already. Pure.
