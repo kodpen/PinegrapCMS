@@ -294,3 +294,20 @@ function test_workspace_flows_upkeep_erased_run_is_emptied()
 	$erase = workspace_flows_upkeep_test_source('pg_privacy_erase');
 	pg_assert_true(strpos($erase, 'pg_privacy_flow_scope(') < strpos($erase, 'pg_privacy_erase_run('));
 }
+
+// A run the erased account started, about nobody or about somebody else,
+// keeps "Started by ..." in its start box: its texts are read again.
+function test_workspace_flows_upkeep_erasure_reads_the_runs_they_started()
+{
+	pg_assert_true(pg_privacy_flow_run_started_by(array('started_by' => '76'), array('user_ids' => array(76))));
+	pg_assert_same(false, pg_privacy_flow_run_started_by(array('started_by' => '75'), array('user_ids' => array(76))));
+	pg_assert_same(false, pg_privacy_flow_run_started_by(array('started_by' => '0'), array('user_ids' => array(0))), 'a run nobody started');
+
+	$name = pg_privacy_names_pattern(array('Ali Veli'));
+	$said = pg_privacy_flow_text_without('{"text":"Started by Ali Veli."}', array($name), 'Deleted customer');
+	pg_assert_same('{"text":"Started by Deleted customer."}', $said);
+
+	$scope = workspace_flows_upkeep_test_source('pg_privacy_flow_scope');
+	pg_assert_contains('start_key, started_by FROM ws_flow_runs', $scope);
+	pg_assert_contains('pg_privacy_flow_run_started_by($row, $scope)', $scope);
+}
