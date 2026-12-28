@@ -6300,6 +6300,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $choices_html = '';
         $chosen = array();
 
+        // A repeating event is deleted with every date it has.
+        if ($sees && $pending && ($type === 'calendar_event') && ($action === 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
+            $warning = trim(ws_event_repeats_delete_warning((int) $row['record_id']) . ' ' . $warning);
+        }
+
         if ($choices) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_choices.php');
         }
