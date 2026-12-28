@@ -6,7 +6,6 @@ module: designer_messages
 
 ## What can a user change on a Messages node?
 - Since #9723 (plan step CB5): Alert look (Standard, Line on the left, Filled, Compact) and Dismiss button, in the node's settings panel, beside its CSS class.
-- In a widget the node's own style (colour, spacing, font) goes on every box after the look's own, through `$settings['style']` from `_compose_inline_css()` (#22480). The page-level placeholder carries neither the class nor the style: an open `bug` issue.
 - Line on the left adds `border-0 border-start border-4 border-<colour>`; Filled `text-bg-<colour>` (and `btn-close-white` on red and green, and links in the box's text colour through `--bs-link-color-rgb`, #14624); Compact `py-2 small`. The colour follows the kind: error danger, notice success, warning warning.
 - Dismiss button shows the close button every box always carried hidden (`style="display:none;"`).
 
@@ -16,7 +15,7 @@ module: designer_messages
 ## Where is the markup written?
 - `pg_messages_form_alerts($lf_data, $settings, $extra_class)` builds one liveform index's boxes: errors, notices, warnings; a field marked without a sentence still shows the error heading; one sentence is read once (#14624).
 - Each box is `pg_messages_alert_html($kind, $lines_html, $settings, $extra_class)` in `includes/fn/designer_messages.php`, for both paths: a widget's node (`_render_tree_node()`, case `messages`, settings from `pg_messages_settings($props)`) and the page-level placeholder (`get_page_content.php`).
-- The node's style (Style tab, sizing, font: `_compose_inline_css()`) rides in the settings as `style` and is escaped in `pg_messages_alert_html()`, for both paths.
+- The node's style (Style tab, sizing, font: `_compose_inline_css()`) goes after the look's own, rides in the settings as `style` (#22480) and is escaped in `pg_messages_alert_html()`, for both paths.
 
 ## What does a saved page body keep?
 - The messages depend on the request, so the body keeps a placeholder, written by `pg_messages_marker()` while `generate_style_code_from_tree()` writes the page (JS twin: `toHTML()` of the `messages` entry, for the HTML view).
