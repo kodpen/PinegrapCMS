@@ -267,7 +267,7 @@ function pg_withdrawal_line_html(array $line, $name, $typed, $until)
     }
 
     if ($line['exempt'] !== '') {
-        $facts[] = lang(array('string' => 'No right of withdrawal: {var:1}', 'vars' => array(pg_withdrawal_exempt_reasons()[$line['exempt']] ?? $line['exempt'])));
+        $facts[] = lang(array('string' => 'No right of withdrawal: {var:1}', 'vars' => array(pg_withdrawal_line_reason($line['exempt']))));
     } elseif (!$line['open']) {
         $facts[] = lang(array('string' => 'The right of withdrawal ended on {var:1}.', 'vars' => array(pg_withdrawal_day_text($line['until']))));
     } elseif (($line['can'] > 0) && ($line['until'] !== $until)) {

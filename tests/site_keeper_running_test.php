@@ -121,6 +121,11 @@ function test_site_keeper_running_row_says_what_paused_a_duty()
 		pg_assert_same(array(0, 1), array(substr_count($html, 'ws_site_keeper_duty_pause'), substr_count($html, 'ws_site_keeper_duty_resume')));
 	}
 
+	// The worth of the week stands with it, only where the duty made records.
+	$read = h(lang('Readings of the records it made') . ': ' . pg_format_number(12, 0));
+	pg_assert_contains($read, $row('', null, array('runs' => 1, 'changes' => 1, 'waits' => 0, 'readings' => 12)));
+	pg_assert_same(false, strpos($row('', null, array('runs' => 1, 'changes' => 1, 'waits' => 0)), h(lang('Readings of the records it made'))));
+
 	$ran = $row('', array('status' => 'done', 'outcome' => 'changed', 'applied' => 2, 'at' => 9400), array('runs' => 5, 'changes' => 2, 'waits' => 1));
 	pg_assert_contains('pg-tone-teal', $ran);
 	pg_assert_contains(h(lang(array('string' => 'Last run: {var:1}', 'vars' => ws_seen_ago_words(9400, 10000)))), $ran);
