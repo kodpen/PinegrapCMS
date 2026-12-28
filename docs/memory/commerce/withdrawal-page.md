@@ -10,6 +10,7 @@ module: withdrawal_page, withdrawal_online, withdrawal_receipt, guest_order_look
 ## How are the two steps kept to one statement?
 - Step one is `pg_withdrawal_check()`, step two `pg_withdrawal_create()`. Step two's form carries a mark (`once`); the session keeps which statement it made, so a second press answers with the first receipt long after the model's 60 seconds, also when pieces are left.
 - Then a redirect to `receipt=<id>`: a reload sends nothing. "The whole order" hides the boxes by CSS alone; what is typed in them then counts for nothing.
+- The last day over the list is the latest of the lines'. A line that ends on another day says its own under its name (a download beside goods on their way); until #22442 only the latest was shown.
 
 ## Which words do the link and the button have?
 - "Withdraw from contract here" (`pg_withdrawal_online_label()`) and "Confirm withdrawal": the words of Directive (EU) 2023/2673, art. 11a(1) and (3), in English, German, French and Spanish, read 2026-12-26 at the Publications Office (`publications.europa.eu/resource/celex/32023L2673`). Turkish is a translation. Never reword them; no setting changes them.

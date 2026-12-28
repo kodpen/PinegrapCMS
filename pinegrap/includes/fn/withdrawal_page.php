@@ -242,9 +242,11 @@ function pg_withdrawal_door_html($number, $email, $error)
  * @param array  $line  a line of pg_withdrawal_order_state()
  * @param string $name  as the buyer knows it
  * @param mixed  $typed the box as it was sent
+ * @param string $until the last day shown over the list, YYYY-MM-DD: a line
+ *                      that ends on another day says its own
  * @return string HTML
  */
-function pg_withdrawal_line_html(array $line, $name, $typed)
+function pg_withdrawal_line_html(array $line, $name, $typed, $until)
 {
     $id = 'pieces_' . (int) $line['id'];
     $facts = array(lang('Quantity') . ': ' . (int) $line['quantity']);
@@ -257,9 +259,11 @@ function pg_withdrawal_line_html(array $line, $name, $typed)
         $facts[] = lang(array('string' => 'No right of withdrawal: {var:1}', 'vars' => array(pg_withdrawal_exempt_reasons()[$line['exempt']] ?? $line['exempt'])));
     } elseif (!$line['open']) {
         $facts[] = lang(array('string' => 'The right of withdrawal ended on {var:1}.', 'vars' => array(pg_withdrawal_day_text($line['until']))));
+    } elseif (($line['can'] > 0) && ($line['until'] !== $until)) {
+        $facts[] = pg_legal_withdrawal_text($line, pg_withdrawal_day_text($line['until']));
     }
 
-    return '<li><div><strong>' . h($name) . '</strong><br><small id="' . $id . '_help">' . implode('<br>', array_map('h', $facts)) . '</small></div>'
+    return '<li><div><strong>' . h($name) . '</strong><br><small id="' . $id . '_help">' . implode('<br>', array_map('h', array_filter($facts))) . '</small></div>'
         . (($line['can'] > 0) ? '<div class="pg-withdraw-pieces"><label for="' . $id . '">' . h(lang('How many pieces?')) . '<span class="pg-withdraw-hidden">: ' . h($name) . '</span></label>'
             . '<input type="number" id="' . $id . '" name="pieces[' . (int) $line['id'] . ']" value="' . h(is_string($typed) ? $typed : '') . '" min="0" max="' . (int) $line['can'] . '" step="1" inputmode="numeric" placeholder="0" aria-describedby="' . $id . '_help"></div>' : '')
         . '</li>';
@@ -299,7 +303,7 @@ function pg_withdrawal_form_html(array $order, array $state, array $names, array
     $lines = '';
 
     foreach ($state['lines'] as $id => $line) {
-        $lines .= pg_withdrawal_line_html($line, $names[$id] ?? $line['name'], $typed['lines'][$id] ?? '');
+        $lines .= pg_withdrawal_line_html($line, $names[$id] ?? $line['name'], $typed['lines'][$id] ?? '', $state['until']);
     }
 
     $until = pg_legal_withdrawal_text(array('open' => true, 'estimated' => $state['estimated']), pg_withdrawal_day_text($state['until']));

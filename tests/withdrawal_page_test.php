@@ -115,6 +115,17 @@ function test_withdrawal_page_html()
 	pg_assert_same(0, preg_match('/<(input|textarea)(?![^>]*type="hidden")/', $run['confirm']), 'step two is read-only');
 }
 
+function test_withdrawal_page_says_when_one_line_ends_sooner()
+{
+	$day = function ($text) { return 'Last day of the right of withdrawal: ' . $text; };
+
+	pg_assert_same(array(
+		array($day('Thursday, 24 December 2026'), '', $day('Tuesday, 15 December 2026')),
+		array($day('Thursday, 24 December 2026'), '', ''),
+		array('', '', $day('Tuesday, 15 December 2026')),
+	), _withdrawal_page_run()['line days'], 'a line that ends before the date over the list, or where that has none, says its own');
+}
+
 function test_withdrawal_receipt_mail()
 {
 	$run = _withdrawal_page_run();

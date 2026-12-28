@@ -278,6 +278,17 @@ db::$ready = true;
 $state = pg_withdrawal_order_state(10, '2026-12-10');
 $names = pg_withdrawal_line_names(array_keys($state['lines']));
 $result['form'] = pg_withdrawal_form_html($order, $state, $names, $form(array('name' => '"><script>', 'pieces' => array(101 => '"x'))), 'No <b>', '/pinegrap/withdraw.php?order=10&token=t');
+
+// One line's period ends before the others': the date over the list is the latest.
+$lines_of = function ($until, $sooner, $estimated = false) use ($order, $state, $names, $form) {
+	$line = array('taken' => 0, 'exempt' => '', 'can' => 3, 'open' => true, 'estimated' => $estimated, 'until' => $until) + $state['lines'][101];
+	$lines = array(101 => $line, 102 => array('id' => 102, 'until' => $sooner, 'estimated' => false) + $line);
+	$html = pg_withdrawal_form_html($order, array('lines' => $lines) + pg_withdrawal_state_of_lines($lines), $names, $form(array()), '', '/x');
+
+	return array_map(function ($part) { return preg_match('/Last day of the right of withdrawal: [^<]+/', $part, $found) ? $found[0] : ''; },
+		array(strstr($html, '<fieldset>', true), strstr(strstr($html, 'id="pieces_101_help"'), 'id="pieces_102_help"', true), strstr($html, 'id="pieces_102_help"')));
+};
+$result['line days'] = array($lines_of('2026-12-24', '2026-12-15'), $lines_of('2026-12-24', '2026-12-24'), $lines_of('', '2026-12-15'));
 $typed = $form(array('pieces' => array(101 => '2', 102 => array('x'))));
 $result['confirm'] = pg_withdrawal_confirm_html(pg_withdrawal_receipt_rows($typed, '1010', pg_withdrawal_lines_text(array(101 => 2), $names), ''), $typed, str_repeat('e', 32), '/x');
 $result['time'] = array(pg_withdrawal_time_text($at('09:01:00')));
