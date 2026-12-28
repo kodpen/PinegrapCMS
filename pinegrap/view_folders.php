@@ -18998,7 +18998,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     window.addEventListener('keydown', function (event) {
         // A presentation shown full screen from the preview takes its own Escape.
         // The head's open menu closes first, by its own Escape.
-        if ((event.key !== 'Escape') || !quickLookIsOpen() || document.querySelector('.dialog[open], .drawer[open], .office-slides-present, #explorer_quicklook .pg-doc-head-menu:not([hidden])')) { return; }
+        if ((event.key !== 'Escape') || !quickLookIsOpen() || document.querySelector('dialog[open], .drawer[open], .office-slides-present, #explorer_quicklook .pg-doc-head-menu:not([hidden])')) { return; }
 
         event.preventDefault();
         event.stopPropagation();
@@ -19096,10 +19096,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // to ask, and reading it would end the handler before any shortcut ran.
         if (event.target && event.target.closest && event.target.closest('input, textarea, select, [contenteditable]')) { return; }
 
-        // Any window that is open owns the keyboard. Naming the two that
-        // existed meant every window added afterwards quietly let Delete and
-        // the arrow keys through to the grid behind it.
-        if (document.querySelector('.dialog[open], .drawer[open]')) { return; }
+        // Any window that is open owns the keyboard, whatever its class: the
+        // Artifact Canvas is a <dialog> without Bootstrap's, and a rule that
+        // named the classes let Delete through to the file behind it.
+        if (document.querySelector('dialog[open], .drawer[open]')) { return; }
 
         var key = event.key;
         var selected = selectedItems();
