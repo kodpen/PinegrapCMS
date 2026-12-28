@@ -289,14 +289,14 @@ function pg_order_cod_owed_day($order_date, $sent_at, $delivered, $delivered_at)
 }
 
 /**
- * What is left to collect of an order, in minor units (pure): its total
+ * What is left to collect of an order, in minor units: its total
  * until its payment is marked (paid_at), plus the part its gift cards left
- * unpaid (gift_card_short), less what was received on its ERP invoice while
+ * unpaid, while it is asked for (pg_order_short_asked()), less what was received on its ERP invoice while
  * the payment is not marked (pg_order_erp_received()) and less what went back
  * on its return invoices (pg_order_erp_returned()); never below 0.
  * orders.total is already net of gift cards and store credit.
  *
- * @param array $order total, paid_at, gift_card_short, received, returned
+ * @param array $order id, total, paid_at, gift_card_short, received, returned
  *                     (the last two absent: 0)
  * @return int
  */
@@ -307,6 +307,11 @@ function pg_order_cod_remainder($order)
     };
 
     $short = max(0, $read('gift_card_short'));
+
+    if ($short > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+        $short = pg_order_short_asked(array('id' => $read('id'), 'gift_card_short' => $short));
+    }
 
     // Marked paid: the receipts are that payment, not the gift cards' part.
     $owed = ($read('paid_at') > 0) ? $short : ($read('total') + $short - max(0, $read('received')) - max(0, $read('returned')));

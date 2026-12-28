@@ -39,7 +39,7 @@ $card = ((string) $statement['till_kind'] === 'credit_card');
 $preview_html = function ($mapping, $rows, $ask_sign = false) use ($statement, $card) {
     // The currency stands once, in the title: four columns fit a phone then.
     $html = '<div data-erp-bank-preview' . ($ask_sign ? ' data-erp-bank-ask-sign' : '') . '><h3 class="pg-title-section mb-3">' . lang('How the first lines will be read') . ' · ' . h((string) $statement['till_currency']) . '</h3>';
-    $check = erp_bank_mapping_check($mapping, $rows, $card);
+    $check = erp_bank_mapping_check($mapping, $rows, $card, (string) $statement['till_currency']);
 
     if (($mapping['date'] < 0) || (($mapping['amount'] < 0) && ($mapping['debit'] < 0) && ($mapping['credit'] < 0))) {
         return $html . '<p class="pg-text-2 mb-0">' . h(lang('Choose the date column and the amount column (or the debit and credit columns).')) . '</p></div>';
@@ -305,7 +305,7 @@ if ($_POST) {
 
         // What the file leaves open is asked, not assumed.
         $rows = erp_bank_statement_rows($statement['raw_rows'], erp_bank_statement_mapping($statement)['separator'] ?? 'auto');
-        $check = erp_bank_mapping_check($posted_mapping($rows), $rows, $card);
+        $check = erp_bank_mapping_check($posted_mapping($rows), $rows, $card, (string) $statement['till_currency']);
         // The file's own balance is asked before anything is stored.
         $refusal = erp_bank_balance_refusal($check['balance'], (string) $statement['till_currency']);
 

@@ -30,6 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
 require_once(dirname(__FILE__) . '/order_answers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_order.php');
 
 // The store's own vocabulary, spelled the way the column spells it.
 //
@@ -219,6 +220,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// Sold without tax: the checkout's tax-exempt box, or with vat_id set
 		// the reverse charge, which is decided line by line.
 		'tax_exempt'     => array_key_exists('tax_exempt', $row) ? !empty($row['tax_exempt']) : null,
+		// Whether the contact has a certificate for that sale; null for an
+		// order not sold exempt by the box.
+		'certificate_on_file' => pg_order_certificate_on_file($row),
 		// Without tax by the reverse charge of a VAT id, also once an erasure
 		// took its number.
 		'reverse_charge' => (array_key_exists('tax_exempt', $row) && array_key_exists('vat_id', $row)) ? (pg_vat_order_tax_mode($row['tax_exempt'], $row['vat_id']) === 'reverse_charge') : null,
@@ -618,7 +622,7 @@ function api_order_select($present = null, $more = '') {
 			orders.subtotal, orders.discount, orders.tax, orders.tax_exempt, orders.shipping,
 			orders.surcharge, orders.gift_card_discount, orders.installment_charges, orders.total,
 			orders.payment_method, orders.card_type, orders.payment_installment, orders.transaction_id, orders.special_offer_code,
-			contacts.member_id" . (($more !== '') ? ', ' . $more : '') . "
+			contacts.member_id" . (($present === null) ? pg_order_no_certificate_column() : '') . (($more !== '') ? ', ' . $more : '') . "
 		FROM orders
 		LEFT JOIN contacts ON orders.contact_id = contacts.id";
 
@@ -3247,6 +3251,7 @@ function api_order_schema() {
 			'status'       => 'string'
 		)),
 		'tax_exempt'          => 'boolean?',
+		'certificate_on_file' => 'boolean?',
 		'reverse_charge'      => 'boolean?',
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',

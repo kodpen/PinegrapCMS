@@ -885,7 +885,8 @@ function ws_search_ai_dated_sql($type, $query, $filter, $limit, $offset = 0)
     $times = ws_search_ai_range_times((string) ($filter['from'] ?? ''), (string) ($filter['to'] ?? ''));
 
     if ($type === 'calendar_event') {
-        $where = array('NOT ' . ws_search_ai_repeats_sql());
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_days.php');
+        $where = array('NOT ' . pg_calendar_event_repeats_sql());
 
         if ($query !== '') {
             $where[] = "(name LIKE '%" . $like . "%' OR location LIKE '%" . $like . "%')";
@@ -938,24 +939,11 @@ function ws_search_ai_dated_sql($type, $query, $filter, $limit, $offset = 0)
 }
 
 /**
- * The SQL condition of a calendar event that has more than one date. Pure.
- *
- * @return string
- */
-function ws_search_ai_repeats_sql()
-{
-    return "(recurrence = 1 AND recurrence_number > 0 AND recurrence_type <> '')";
-}
-
-/**
  * The SQL that finds the repeating calendar events that can reach a range of
  * days, by a word of their name or place: begun before it ends, and with
- * their latest possible end on or after its start. That end is never too
- * early (a daily repeat on some days of the week takes a week for that many
- * repeats, a monthly one may fall later in its month), so which dates there
- * are is left to the calendar's own walk (ws_search_ai_events_placed()). A
- * count that is not walked reaches no further than the first date. Pure but
- * for escaping.
+ * their latest possible end on or after its start
+ * (pg_calendar_event_reaches_sql()). Which dates there are is left to the
+ * calendar's own walk (ws_search_ai_events_placed()). Pure but for escaping.
  *
  * @param string $query
  * @param array  $filter from, to (days)
@@ -964,7 +952,8 @@ function ws_search_ai_repeats_sql()
  */
 function ws_search_ai_repeating_sql($query, $filter, $limit)
 {
-    $where = array('1 = 1', ws_search_ai_repeats_sql());
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_days.php');
+    $where = array('1 = 1', pg_calendar_event_repeats_sql());
     $query = trim((string) $query);
     $times = ws_search_ai_range_times((string) ($filter['from'] ?? ''), (string) ($filter['to'] ?? ''));
     $weekdays = array('recurrence_day_sun', 'recurrence_day_mon', 'recurrence_day_tue', 'recurrence_day_wed', 'recurrence_day_thu', 'recurrence_day_fri', 'recurrence_day_sat');
@@ -979,13 +968,7 @@ function ws_search_ai_repeating_sql($query, $filter, $limit)
     }
 
     if ($times['start'] > 0) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_days.php');
-        $ends = 'GREATEST(start_time, end_time)';
-        $where[] = "CASE WHEN recurrence_number > " . PG_CALENDAR_EVENT_DAYS_WALKED . " THEN " . $ends . "
-            WHEN recurrence_type = 'day' THEN DATE_ADD(" . $ends . ", INTERVAL CEIL(recurrence_number / GREATEST(1, " . implode(' + ', $weekdays) . ")) * 7 DAY)
-            WHEN recurrence_type = 'week' THEN DATE_ADD(" . $ends . ", INTERVAL recurrence_number * 7 DAY)
-            WHEN recurrence_type = 'month' THEN DATE_ADD(" . $ends . ", INTERVAL recurrence_number + 1 MONTH)
-            ELSE DATE_ADD(" . $ends . ", INTERVAL recurrence_number * 12 + 1 MONTH) END >= '" . date('Y-m-d H:i:s', $times['start']) . "'";
+        $where[] = pg_calendar_event_reaches_sql($times['start']);
     }
 
     return "SELECT id, start_time, end_time, all_day, recurrence, recurrence_number, recurrence_type, recurrence_month_type, " . implode(', ', $weekdays) . "
