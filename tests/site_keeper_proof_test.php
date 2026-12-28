@@ -381,6 +381,9 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 
 	pg_assert_same(array(), array_values($unjudged), 'a tool that writes words is judged by ws_keeper_unread_refused(), or stands here with the reason');
 
+	// A key written twice is one key to PHP: the second reason would hide the first.
+	pg_assert_same(count(ws_keeper_tools_not()), preg_match_all("/^\\s+'[a-z_]+'\\s*=>/m", pg_test_function_source('ws_keeper_tools_not')), 'no tool stands there twice');
+
 	$sent = pg_test_function_source('ws_keeper_call_refused');
 	pg_assert_true(strpos($sent, 'ws_keeper_unread_refused($job, $state, $name, $args)') !== false, 'every call comes to the judge');
 }
