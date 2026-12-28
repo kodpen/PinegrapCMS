@@ -65,6 +65,10 @@ if (!$_POST) {
         }
     }
 
+    // The days on screen, from the address (includes/fn/site_log_list.php).
+    $period = pg_site_log_list_period($_GET, $oldest_timestamp, time());
+    $form_action = h(pg_site_log_list_address($_GET, $period));
+
     $output_control_buttons = '';
     if ((MASS_DELETION == true) || (defined('USER_ROLE') && (USER_ROLE < 1))) {
         $checked = (!empty($_SESSION['software']['settings']['view_log']['error_log'])) ? 'checked' : '';
@@ -127,16 +131,13 @@ if (!$_POST) {
         }
     
         $output_control_buttons = '
-            <form action="view_log.php" method="post" name="view_log_controls" id="view_log_controls" class="d-inline-block disable_shortcut">
+            <form action="' . $form_action . '" method="post" name="view_log_controls" id="view_log_controls" class="d-inline-block disable_shortcut">
                 ' . get_token_field() . '
                 ' . $delete_logs_button . '
                 ' . $delete_error_logs_button . '
                 ' . $error_log_controls . '
             </form>';
     }
-
-    // The days on screen, from the address (includes/fn/site_log_list.php).
-    $period = pg_site_log_list_period($_GET, $oldest_timestamp, time());
 
     // The sort kept in the session, and what each column orders by
     // (includes/fn/site_log_list.php).
@@ -287,7 +288,7 @@ if (!$_POST) {
                 <div class="card mt-7 mb-7" id="js_errors">
                     <div class="card-header bg-reset border-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <h2 class="pg-title-section">' . lang('Panel JavaScript Errors') . '</h2>
-                        <form method="post" action="view_log.php" class="disable_shortcut">
+                        <form method="post" action="' . $form_action . '" class="disable_shortcut">
                             ' . get_token_field() . '
                             <button type="submit" name="delete_js_errors" value="1" class="pg-button pg-button-ghost pg-button-sm" data-confirm-content="' . h(lang(array('string' => 'Delete all {var:1} counted panel JavaScript errors? This cannot be undone.', 'vars' => pg_format_number(count($js_error_entries), 0)))) . '"><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Clear') . '</button>
                         </form>
@@ -540,11 +541,14 @@ if (!$_POST) {
     
     // A post without a Delete button came from the Show Error Logs switch:
     // focus goes back to it after the redirect.
-    $redirect_query = '';
+    $redirect_focus = '';
     if (!isset($_POST['delete_all_site_logs']) && !isset($_POST['delete_all_error_logs']) && !isset($_POST['delete_js_errors'])) {
-        $redirect_query = '?focus=error_log_toggle';
+        $redirect_focus = 'error_log_toggle';
     }
 
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_log.php' . $redirect_query);
+    // The forms post to the address of the period on screen.
+    $redirect_address = pg_site_log_list_address($_GET, pg_site_log_list_period($_GET, null, time()), $redirect_focus);
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/' . $redirect_address);
     exit;
 }
