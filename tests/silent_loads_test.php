@@ -40,3 +40,32 @@ function test_silent_loads_flow_check_knows_the_ready_texts()
 	pg_assert_same(array('instruction'), silent_loads_test_run('flow', $config($post)), 'a ready text of a list on one job');
 	pg_assert_same(array(), silent_loads_test_run('flow', $config('Bring the front page up to date.')), 'a text of its own');
 }
+
+// A job whose last step was a person's decision asked no model in that
+// request: the rule of what was dismissed was never asked for. The model is
+// a stand-in file.
+function test_silent_loads_dismissed_changes_offer_a_rule()
+{
+	$folder = sys_get_temp_dir() . '/pg-silent-loads-' . getmypid() . '-' . mt_rand();
+	$files = array(
+		'/includes/workspace/contact_values_card.php' => 'function ws_contact_values_masked($text) { return $text; } function ws_contact_values_change_fields($change) { return array(); }',
+		'/includes/translate/engine_ai.php' => 'function pg_ai_chat($messages) { return array("ok" => true, "text" => "Leave the prices alone."); }',
+	);
+
+	foreach ($files as $file => $code) {
+		mkdir(dirname($folder . $file), 0700, true);
+		file_put_contents($folder . $file, '<?php ' . $code);
+	}
+
+	$written = silent_loads_test_run('notes', $folder);
+
+	foreach (array_keys($files) as $file) {
+		unlink($folder . $file);
+		rmdir(dirname($folder . $file));
+	}
+
+	rmdir($folder . '/includes');
+	rmdir($folder);
+
+	pg_assert_same(array(array('rule_offered', array('rule' => 'Leave the prices alone.'))), $written);
+}
