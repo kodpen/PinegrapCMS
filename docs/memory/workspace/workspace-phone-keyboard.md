@@ -1,10 +1,11 @@
 ---
 name: workspace-phone-keyboard
-description: What stands above a phone's keyboard in the panel and the Workspace and by which value (--ws-kb, --ws-kb-top, .ws-kb-up, .ws-kb-low): drawers, dialogs, sheets, the board's column menu, the call card, the emoji list
+description: What stands above a phone's keyboard in the panel and the Workspace and by which value (--ws-kb, .ws-kb-up): drawers, dialogs, sheets, the call card, the emoji list
 ---
 
 ## Which value tells of the keyboard?
-- `keyboardRoom()` (pure), over `toastHidden()`, is the one measure. `assets/js/workspace.js` tells it on the Workspace's pages and `tellKeyboard()` in `assets/js/pg_ui.js` on every panel screen; the two functions are kept word for word the same (pinned), so on a Workspace page both write the same values. It sets on `<html>`: `--ws-kb` (px the keyboard hides at the foot), `--ws-kb-top` (px the browser moved the head out of sight), `.ws-kb-up` while it hides something, `.ws-kb-low` while under 240 px are left on a touch screen.
+- `keyboardRoom()` (pure), over `toastHidden()`, is the one measure. `assets/js/workspace.js` tells it on the Workspace's pages and `tellKeyboard()` in `assets/js/pg_ui.js` on every panel screen; the two functions are kept word for word the same (pinned), so on a Workspace page both write the same values.
+- It sets on `<html>`: `--ws-kb` (px the keyboard hides at the foot), `--ws-kb-top` (px the browser moved the head out of sight), `.ws-kb-up` while it hides something, `.ws-kb-low` while under 240 px are left on a touch screen.
 - A new sheet or card at the window's foot reads `var(--ws-kb, 0px)` in `backend.src.css`; it gets no script and no second variable. A box a script places asks `seenWindow()`.
 - Where the browser shortens the window itself (Firefox, some Android views) `--ws-kb` is 0 and what stands at the foot moves by itself.
 - Pinch-zoomed in: as without a keyboard. On a tablet a strip under 120 px is a plugged-in keyboard's shortcut bar and counts as nothing.
