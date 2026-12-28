@@ -1491,6 +1491,8 @@ function pg_panel_designer($request, $action)
             // still answers with after the design came off.
             if ($dp['home'] > 0) $dp_message .= ' ' . pg_designer_home_stays_note($dp['home_names']);
             if ($dp_held !== '') $dp_message = trim($dp_message . ' ' . $dp_held);
+            // The pages whose own folder is in the Recycle Bin.
+            if (!empty($dp['notes'])) $dp_message = trim($dp_message . ' ' . implode(' ', $dp['notes']));
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
             $dp_counts = pg_designer_design_draft_counts(array($dp_style_id));
             $dp_row = array(
