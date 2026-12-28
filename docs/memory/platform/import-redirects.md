@@ -24,6 +24,6 @@ module: importers
 
 ## Where are they listed and how do they go?
 - The report card Redirects names the count and downloads them as `import.php?id=<n>&export=redirects` (`pg_short_link_csv()`, the short links screen's from,to,code format). They are ordinary short links on that screen too.
-- Each is an `import_items` row kind `redirect` written right after its item, so undo (newest first) deletes the link before its item; a page or product delete removes its links itself as well. `pg_import_write_redirect()` takes a reader's own redirect items (`from`, `to`; Webflow's redirects file); one with `data.error` is skipped with that reason, which `pg_import_precheck_redirect()` gives the dry run.
+- Each is an `import_items` row kind `redirect` written right after its item, so undo (newest first) deletes the link before its item; a page or product delete removes its links itself as well. `pg_import_write_redirect()` takes a reader's own redirect items (`from`, `to`; Webflow's redirects file); one with `data.error` is skipped with that reason, which `pg_import_precheck_redirect()` gives the dry run, as it does a taken or looping name (`pg_import_redirect_problem()`, asked by the run too).
 
 Tests: `tests/import_redirect_test.php`.

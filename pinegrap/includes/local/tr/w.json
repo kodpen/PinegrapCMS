@@ -3288,7 +3288,6 @@
     "Will be created": "Oluşturulacak",
     "Will be deleted": "Silinecek",
     "Will be kept with personal fields replaced": "Kişisel alanları değiştirilerek saklanacak",
-    "Will be skipped": "Atlanacak",
     "Will clear your status": "Durumunuzu kaldıracak",
     "Will create: {var:1}": "Oluşturulacak: {var:1}",
     "Will move: {var:1}": "Taşınacak: {var:1}",
