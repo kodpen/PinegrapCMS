@@ -20,6 +20,6 @@ module: erp_openings
 - Sales already invoiced need nothing more: the profit report costs a line without a cost at today's average (`erp-profit-report-rows.md`).
 
 ## What does the aging report say on the first day?
-- It ages invoices, and an opening balance is no invoice. A note under the report names how many accounts still owe some of their opening balance and how much (`erp_openings_left()`): the part of the account's position no open document explains, never more than it brought in, at the opening's rate.
+- It ages invoices and the lines of an opening balance (`erp-opening-balance-lines.md`); one in one amount has no due date. A note under the report names how many accounts still owe some of their opening balance and how much (`erp_openings_left()`): the part of the account's position no open document explains, never more than it brought in, at the opening's rate.
 - The Receivables and Payables cards of the ERP Dashboard say the same amount under the figure, and the API's dashboard and aging report give it as `openings`, `openings_count` and `openings_by_account`; it is in none of their other figures.
 - Until PR #22797 the note named what was brought in, also after it was paid, and the other places nothing.

@@ -735,7 +735,7 @@ function erp_api_account_opening_new($account_id, $params)
     $entry = erp_opening_entry($account_id);
 
     if (!$entry) {
-        api_fail_validation(lang('This account has no opening balance yet.'), 'opening_balance');
+        api_fail_validation(erp_opening_none_text($account_id), 'opening_balance');
     }
 
     $amount = isset($params['opening_balance'])
@@ -1629,7 +1629,8 @@ function erp_api_receipt_select()
  * The invoices a page of receipts was allocated to, keyed by ledger row.
  *
  * @param array $ledger_ids
- * @return array  account_txn_id => [{invoice_id, invoice_number, amount, over_allocated}]
+ * @return array  account_txn_id => [{invoice_id, invoice_number, opening_line_id, amount, over_allocated}],
+ *                invoice_id 0 for one on a line of the account's opening balance
  */
 function erp_api_receipt_settlements($ledger_ids)
 {
@@ -1639,10 +1640,15 @@ function erp_api_receipt_settlements($ledger_ids)
         return array();
     }
 
-    $rows = (array) db_items("SELECT s.account_txn_id, s.invoice_id, s.amount, i.full_number
+    $rows = (array) db_items("SELECT s.account_txn_id, s.invoice_id, s.opening_txn_id, s.amount, i.full_number
         FROM " . pg_erp_settlements_sql('e.account_txn_id IN (' . implode(',', $ledger_ids) . ')') . " s
         LEFT JOIN erp_invoices i ON i.id = s.invoice_id
         ORDER BY s.id ASC");
+
+    if (array_filter(array_column($rows, 'opening_txn_id'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+        $rows = erp_opening_lines_named($rows);
+    }
 
     $out = array();
     $over = erp_over_allocated_receipts($ledger_ids);
@@ -1651,6 +1657,7 @@ function erp_api_receipt_settlements($ledger_ids)
         $out[(int) $row['account_txn_id']][] = array(
             'invoice_id' => (int) $row['invoice_id'],
             'invoice_number' => (string) $row['full_number'],
+            'opening_line_id' => (int) $row['opening_txn_id'],
             'amount' => api_money($row['amount']),
             // What a return left on the invoice from this receipt, more than it asks for.
             'over_allocated' => api_money($over[(int) $row['account_txn_id']][(int) $row['invoice_id']]['own']['over'] ?? 0),
@@ -1747,6 +1754,7 @@ function erp_api_receipt_schema()
         'settlements' => array(array(
             'invoice_id' => 'integer',
             'invoice_number' => 'string',
+            'opening_line_id' => 'integer',
             'amount' => 'integer',
             'over_allocated' => 'integer',
         )),
