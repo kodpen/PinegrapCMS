@@ -1,11 +1,11 @@
 ---
 name: workspace-flows-assist-page-design
-description: The area "Page design" of a flow's assistant job: which page tools it has, the proposal under its work card, who presses it, what "Applies" does and how the job waits for it and closes it
+description: The area "Page design" of a flow's assistant job: its page tools, the proposal under its work card, who presses it, what "Applies" does and how the job waits for it and closes it
 ---
 
 ## What does the area "Page design" do?
-- On the box's Permissions tab: Off, Reads, Proposes, Applies (`page_design`), narrowed to a folder as the other page areas. Code: `includes/workspace/assist_design.php`, tests `tests/workspace_assist_design_test.php`.
-- The job gets the windows' own page tools (`pg_design_ai_tool_run()`), each behind `ws_assist_gate(…, 'page', 'design', …, 'page_design')`, by the instruction's words or `load_tools` (group `design`). Only when the person the flow runs for has the Designer role.
+- On the box's Permissions tab: Off, Reads, Proposes, Applies (`page_design`), narrowed to a folder. Code: `includes/workspace/assist_design.php`, tests `tests/workspace_assist_design_test.php`.
+- The job gets the windows' own page tools (`pg_design_ai_tool_run()`), each behind `ws_assist_gate(…, 'page_design')`, by the instruction's words or `load_tools` (group `design`). Only when the person the flow runs for has the Designer role.
 - What they change is one page proposal (`design_proposals`) a page, under the work card.
 
 ## What has a job no tool for?
@@ -29,7 +29,7 @@ description: The area "Page design" of a flow's assistant job: which page tools 
 ## How are several approvals counted?
 - "Everyone approves" and "Apply none" count a press with the job's other changes (`ws_assist_decide_count()`), the design under its negative number. The last yes writes it in that person's name; under "Apply none" one refusal closes everything. The editor applies none of these.
 
-## How does the job count and close it?
+## How is it counted and closed?
 - `ws_assist_design_rows()` gives the proposals as rows of the job's changes, with a negative id: they count wherever a change does, one a page.
 - The card's row has no button and is left out of "Approve all"; it says "decided under this card".
 - Applied, dismissed, applied in the editor or no longer fitting: the job goes on (`ws_assist_design_decided()`). When the decision time ends they are closed, or written where the box applies then and the area is at "Applies".
@@ -38,4 +38,4 @@ description: The area "Page design" of a flow's assistant job: which page tools 
 ## What has a box saved before the area?
 - What its preset means now: "Content editor" proposes, "Full access" applies, "Reads only" and a box of its own levels are off. `ws_assist_areas_late()` lists such areas; `ws_assist_area_maps()` tells the tab.
 
-Related: docs/memory/workspace/workspace-flows-assist-areas.md, docs/memory/designer/assistant-talk-page-design.md, docs/memory/workspace/workspace-flows-assist-deciders.md, docs/memory/workspace/workspace-flows-assist-made.md
+Related: docs/memory/workspace/workspace-flows-assist-page-refusal.md, docs/memory/workspace/workspace-flows-assist-areas.md, docs/memory/designer/assistant-talk-page-design.md, docs/memory/workspace/workspace-flows-assist-deciders.md, docs/memory/workspace/workspace-flows-assist-made.md

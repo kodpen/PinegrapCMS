@@ -2063,6 +2063,37 @@ function ws_assist_start($row, $asker)
 }
 
 /**
+ * What a job is told of a call its gate refused (from ws_assist_tool_run()).
+ * read_record of a page asks the areas of a page's details and texts; where
+ * the page's design is open to the job, read_page reads that same page, so
+ * the job is led there. The job's rules say to leave what is outside its
+ * permission: this sentence does not say so.
+ *
+ * @param array  $job
+ * @param string $name   the tool that was refused
+ * @param string $action read, or the change's
+ * @param string $type
+ * @param int    $id
+ * @return string
+ */
+function ws_assist_refused_told($job, $name, $action, $type, $id)
+{
+    if (($name === 'read_record') && ($type === 'page') && ($id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+        if (ws_assist_design_reads($job, $id)) {
+            // The page tools come by the instruction's words or load_tools,
+            // which the Site keeper's job is not given.
+            return 'read_record does not read a page in this job, read_page does: call read_page with page_id ' . $id . ' and go on with the job.'
+                . (ws_keeper_job_is($job) ? '' : ' If you were not given read_page, load it with load_tools first.');
+        }
+    }
+
+    return 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.';
+}
+
+/**
  * Runs a tool of a job (from ws_ai_tool_run()) behind the gate. A refusal
  * answers the model with the reason and keeps a refused line; the job goes
  * on. null hands search_records back to the shared tool, whose search runs
@@ -2118,7 +2149,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));
         }
 
-        return array('error' => 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.');
+        return array('error' => ws_assist_refused_told($job, $name, $action, $type, $id));
     };
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
