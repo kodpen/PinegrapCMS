@@ -544,6 +544,22 @@ function test_page_trouble_script_takes_no_wrapper_s_handler_for_the_element_s()
 	pg_assert_same('nothing', page_trouble_test_run(str_replace('HEIGHT', '600', $handler)), 'a handler on the card it stands in');
 }
 
+// A form whose own script refuses it was not sent, whatever its submit event.
+function test_page_trouble_script_counts_a_form_its_script_refused()
+{
+	$send = ' type(phone, "x"); form.querySelector = function (s) { return (WRONG && s.indexOf("input:invalid") >= 0) ? phone : null; };
+		var sending = { target: form }; listeners.dsubmit[0](sending); sending.defaultPrevented = HELD; pass(1); away(); out = [beacons[0].f.ct || null];';
+	$out = page_trouble_test_run(page_trouble_test_form() . str_replace(array('WRONG', 'HELD'), 'true', $send));
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Phone'), array_column(json_decode((string) $out[0], true)['f'] ?? array(), 3), 'held back over a wrong field');
+	pg_assert_same(array(null), page_trouble_test_run(page_trouble_test_form() . str_replace(array('WRONG', 'HELD'), array('false', 'true'), $send)), 'a script sends it itself');
+	pg_assert_same(array(null), page_trouble_test_run(page_trouble_test_form() . str_replace(array('WRONG', 'HELD'), array('true', 'false'), $send)), 'the browser sends it');
+}
+
 // The script and the server hold the same lines: what one sends the other reads.
 function test_page_trouble_server_reads_what_the_script_sends()
 {

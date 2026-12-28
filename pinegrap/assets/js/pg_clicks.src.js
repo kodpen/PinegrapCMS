@@ -632,7 +632,23 @@
 
     ['submit', 'reset'].forEach(function (type) {
         doc.addEventListener(type, function (event) {
-            forget(event.target);
+            var form = event.target;
+            var last = forms.filter(function (entry) {
+                return entry.form === form;
+            })[0];
+
+            forget(form);
+
+            // A form whose script checks it was not sent when that script held
+            // it back over a field that is still wrong.
+            if (last && (type === 'submit')) {
+                root.setTimeout(function () {
+                    if (event.defaultPrevented && form.querySelector('input:invalid,select:invalid,textarea:invalid')) {
+                        forget(form);
+                        forms.push(last);
+                    }
+                }, 0);
+            }
         }, true);
     });
 
