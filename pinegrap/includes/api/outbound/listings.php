@@ -635,10 +635,11 @@ function mp_listing_images($product_id, $image_name) {
 
 	// A picture deleted from Files, or in a folder visitors cannot open, leaves
 	// its name on the product. The marketplace fetches the address, finds
-	// nothing there and rejects the listing.
-	require_once(dirname(__FILE__) . '/../../fn/product_pictures.php');
+	// nothing there and rejects the listing. A placeholder is no photo of the
+	// product, which marketplaces ask for.
+	require_once(dirname(__FILE__) . '/../../fn/product_own_picture.php');
 
-	$names = pg_product_pictures_keep_open($names, pg_product_pictures_open($names));
+	$names = pg_product_pictures_keep_open($names, pg_product_pictures_given($names));
 
 	return mp_listing_image_urls($names, (defined('URL_SCHEME') ? URL_SCHEME : 'https://')
 		. (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')
