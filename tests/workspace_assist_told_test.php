@@ -157,7 +157,7 @@ function test_workspace_assist_told_by_run_and_channel()
 // the messages asks who reads the channel alone, so it reads no job.
 function test_workspace_assist_told_search_reads_no_job()
 {
-	pg_assert_same(false, strpos(pg_test_function_text(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php', 'ws_message_search'), 'ws_assist_jobs'));
+	pg_assert_same(false, strpos(pg_test_function_text('includes/workspace/messages.php', 'ws_message_search'), 'ws_assist_jobs'));
 }
 
 function test_workspace_assist_told_card_and_reason()

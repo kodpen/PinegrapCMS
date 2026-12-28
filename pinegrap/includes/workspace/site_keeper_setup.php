@@ -300,11 +300,8 @@ function ws_keeper_setup_lacking()
         return '';
     }
 
-    if (!defined('PG_API_ENTRY')) {
-        define('PG_API_ENTRY', true);
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('scopes');
 
     return ws_keeper_setup_lacking_html(ws_keeper_ready_lacking($app['scopes'], api_scope_groups()), (string) $app['name']);
 }
