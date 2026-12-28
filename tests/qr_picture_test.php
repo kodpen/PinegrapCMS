@@ -127,6 +127,32 @@ JS
 	}
 }
 
+// Cut out along the edge of the code: a picture of a code often is, and one
+// without any margin was never read.
+function test_qr_picture_cropped_to_the_code()
+{
+	$run = qr_picture_test_run(<<<'JS'
+const url = 'https://shop.example.ca/p/42?ref=qr';
+const answers = [];
+for (const side of [87, 116, 300, 1000, 1390, 1800]) {
+    answers.push(await scan.ask(scan.image(scan.draw(url, side, side, [[0, 0], [side, 0], [side, side], [0, side]], { fine: 1 }))));
+}
+return { answers: answers, largest: scan.log.largest };
+JS
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array(87, 116, 300, 1000, 1390, 1800) as $i => $side) {
+		pg_assert_same('https://shop.example.ca/p/42?ref=qr', $run['answers'][$i][0], $side . ' pixels');
+		qr_picture_test_corners(array(array(0, 0), array($side, 0), array($side, $side), array(0, $side)), (array) $run['answers'][$i][2], 3, $side . ' pixels');
+	}
+
+	pg_assert_same(1400, $run['largest'], 'no larger canvas for it');
+}
+
 // A picture made for a fine screen (srcset "2x") says half its size: a cut
 // of that size held only a quarter of it, and nothing was read.
 function test_qr_picture_made_for_a_fine_screen()
@@ -161,10 +187,10 @@ JS
 	}
 
 	$url = 'https://shop.example.ca/p/42?ref=qr';
-	pg_assert_same(array($url, array('1400x933')), array($run['large'][0], $run['reduced']), 'a large code: the reduced picture is enough');
+	pg_assert_same(array($url, array('1400x939')), array($run['large'][0], $run['reduced']), 'a large code: the reduced picture is enough');
 	qr_picture_test_corners(array(array(750, 550), array(1150, 550), array(1150, 950), array(750, 950)), $run['large'][2], 4, 'the photo\'s own pixels');
 	pg_assert_same($url, $run['small'][0], 'a small code in a corner of the photo');
-	pg_assert_same('1400x933', $run['after'][0], 'reduced first');
+	pg_assert_same('1400x939', $run['after'][0], 'reduced first');
 	pg_assert_true(count($run['after']) > 1, 'then at full size');
 	qr_picture_test_corners(array(array(2700, 1800), array(2790, 1800), array(2790, 1890), array(2700, 1890)), $run['small'][2], 2, 'the photo\'s own pixels, from a cut');
 	pg_assert_same(1400, $run['largest'], 'no canvas larger than that');
