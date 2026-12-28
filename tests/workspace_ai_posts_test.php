@@ -105,6 +105,35 @@ function test_ws_ai_posts_home_present()
 	pg_assert_false(isset($classic['fields'][0]['role']), 'no role is left out');
 }
 
+// A field left out starts as "New post" starts it, with its default value or
+// its marked options; one sent empty stays empty.
+function test_ws_ai_posts_draft_starts_as_new_post()
+{
+	$fields = array(
+		array('name' => 'title', 'type' => 'text box', 'role' => 'title', 'default_value' => '', 'options' => array()),
+		array('name' => 'status', 'type' => 'pick list', 'role' => 'status', 'default_value' => 'Live', 'options' => array(
+			array('value' => 'Live', 'selected' => true, 'publishes' => true), array('value' => 'Draft', 'selected' => false, 'publishes' => false))),
+		array('name' => 'arrival', 'type' => 'pick list', 'default_value' => 'Yes', 'options' => array(array('value' => 'Yes', 'selected' => false), array('value' => 'No', 'selected' => false))),
+		array('name' => 'tags', 'type' => 'check box', 'default_value' => '', 'options' => array(array('value' => 'a', 'selected' => true), array('value' => 'b', 'selected' => false), array('value' => 'c', 'selected' => true))),
+		array('name' => 'day', 'type' => 'date', 'format' => 'YYYY-MM-DD', 'default_value' => '05.06.2026', 'options' => array()),
+		array('name' => 'info', 'type' => 'information', 'default_value' => 'x', 'options' => array()),
+	);
+	$sent = function ($values) use ($fields) {
+		$out = array();
+
+		foreach (ws_ai_posts_draft_input(9, $values, $fields)['values'] as $item) {
+			$out[] = $item['name'] . '=' . $item['value'];
+		}
+
+		sort($out);
+
+		return $out;
+	};
+
+	pg_assert_same(array('arrival=Yes', 'status=Draft', 'tags=a', 'tags=c', 'title=T'), $sent(array('title' => 'T')));
+	pg_assert_same(array('arrival=No', 'status=Draft', 'tags=', 'title=T'), $sent(array('title' => 'T', 'arrival' => 'No', 'tags' => '')));
+}
+
 // Two homes or more: the assistant asks which; none: it says where a blog is
 // made and makes none.
 function test_ws_ai_posts_homes_note()

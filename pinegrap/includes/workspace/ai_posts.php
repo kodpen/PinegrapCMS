@@ -292,7 +292,8 @@ function ws_ai_posts_draft_status($fields, $live = false)
  * publish whatever was sent, and complete false, so the record is saved
  * for later and never live. With $live, which only a flow box's own switch
  * passes (flow_post_box.php), the record is complete and the Status field
- * holds the option that publishes, again whatever was sent. A sentence for
+ * holds the option that publishes, again whatever was sent. A field left
+ * out holds its starting value, as "New post" gives it. A sentence for
  * the model when the values are not a set of field names. Pure.
  *
  * @param int     $home
@@ -350,6 +351,24 @@ function ws_ai_posts_draft_input($home, $values, $fields, $live = false)
             if (is_scalar($one)) {
                 $items[] = array('name' => $name, 'value' => (string) $one);
             }
+        }
+    }
+
+    // A field nothing was sent for starts as "New post" starts it. One held to
+    // a format (a date, a number) does not: its start is written the way the
+    // site writes it, which the API refuses with the whole draft.
+    foreach ($by_name as $name => $field) {
+        if (array_key_exists($name, $values) || ($name === $status['name']) || !empty($field['format']) || in_array((string) $field['type'], array('information', 'file upload', 'signature'), true)) {
+            continue;
+        }
+
+        $starts = ((string) ($field['default_value'] ?? '') !== '') ? array((string) $field['default_value'])
+            : array_column(array_filter((array) ($field['options'] ?? array()), function ($option) {
+                return !empty($option['selected']);
+            }), 'value');
+
+        foreach ($starts as $start) {
+            $items[] = array('name' => $name, 'value' => (string) $start);
         }
     }
 
