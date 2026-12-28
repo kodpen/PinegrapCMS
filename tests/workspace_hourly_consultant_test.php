@@ -249,3 +249,13 @@ function test_hourly_consultant_what_an_invoice_does_with_its_time()
 	pg_assert_same('issued', ws_task_time_hold($row, array('status' => 'issued'), array(3 => array('people' => array(8)))), 'another person\'s line was taken off');
 	pg_assert_same('unbilled', ws_task_time_hold($row, array('status' => 'issued'), array(3 => array('people' => array(7)))));
 }
+
+// The card linked an invoice only while it was a draft: once issued, the
+// project's invoices were names nobody could open from there.
+function test_hourly_consultant_card_links_an_issued_invoice()
+{
+	pg_assert_same('edit_erp_invoice_draft.php?id=4', ws_task_time_invoice_page(4, array('status' => 'draft')));
+	pg_assert_same('edit_erp_invoice.php?id=4', ws_task_time_invoice_page(4, array('status' => 'issued')));
+	pg_assert_same('edit_erp_invoice.php?id=4', ws_task_time_invoice_page(4, array('status' => 'cancelled')), 'the cancelled document is kept');
+	pg_assert_same('', ws_task_time_invoice_page(4, null), 'a deleted draft');
+}

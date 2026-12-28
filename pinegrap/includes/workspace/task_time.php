@@ -1526,6 +1526,7 @@ function ws_task_time_channel($viewer, $user, $channel)
         }
 
         $can_unlink = ws_task_time_unlinkable($invoice);
+        $page = ws_task_time_invoice_page($invoice_id, $invoice);
         $maker_id = is_array($invoice) ? (int) $invoice['created_by'] : ($deleted_makers[$invoice_id] ?? 0);
         $state = ws_task_time_invoice_state($invoice, array_map(function ($task) {
             return $task['minutes'];
@@ -1541,8 +1542,7 @@ function ws_task_time_channel($viewer, $user, $channel)
             'entries'    => (int) $row['entries'],
             'minutes'    => (int) $row['minutes'],
             'time_label' => ws_task_time_label($row['minutes']),
-            'url'        => (is_array($invoice) && ((string) $invoice['status'] === 'draft') && !empty($viewer['erp']))
-                ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $row['invoice_id'] : '',
+            'url'        => (($page !== '') && !empty($viewer['erp'])) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $page : '',
             'can_unlink' => ws_task_time_may_unlink($viewer, $can_invoice, $maker_id) && ($can_unlink || !empty($lineless)),
         );
     }
@@ -1882,6 +1882,22 @@ function ws_task_time_invoice_state($invoice, $lineless = array(), $returned = a
 function ws_task_time_unlinkable($invoice)
 {
     return !is_array($invoice) || in_array((string) $invoice['status'], array('draft', 'cancelled'), true);
+}
+
+/**
+ * The panel page an invoice opens on. Pure.
+ *
+ * @param int        $invoice_id
+ * @param array|null $invoice erp_invoices row
+ * @return string '' for a deleted draft
+ */
+function ws_task_time_invoice_page($invoice_id, $invoice)
+{
+    if (!is_array($invoice)) {
+        return '';
+    }
+
+    return (((string) $invoice['status'] === 'draft') ? 'edit_erp_invoice_draft.php' : 'edit_erp_invoice.php') . '?id=' . (int) $invoice_id;
 }
 
 /**

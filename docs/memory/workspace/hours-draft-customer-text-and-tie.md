@@ -25,3 +25,6 @@ description: "Undo the tie" on a channel's "Time spent" card for the person who 
 ## Why has a time entry on a task no pencil?
 - It is on an invoice. The task's time list says "On an invoice draft" or "On an invoice" on the row, and under the list, to whoever could change it otherwise, what can be done: undo the draft's tie, or write extra time as a new entry and take time off with a return invoice (`ws_task_time_hold_note()`, #23087).
 - Symptom it fixed: the pencil was gone without a word, and the API and the assistant said "Undo the tie first" of an issued invoice, where the tie cannot be undone.
+
+## Where does an invoice's name on the "Time spent" card lead?
+- For who holds the ERP right: a draft to its editor, an issued or cancelled one to its page (`ws_task_time_invoice_page()`, #23087); a deleted draft is a plain text. Before, only a draft was a link, so a project's issued invoices could not be opened from the card.
