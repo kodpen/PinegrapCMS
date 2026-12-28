@@ -8856,6 +8856,27 @@ CREATE TABLE `ws_share_links` (
   KEY `idx_channel` (`channel_id`),
   KEY `idx_item` (`kind`,`item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `ws_site_keeper_wakes` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `keeper_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `duty` varchar(30) NOT NULL DEFAULT '',
+  `matter` char(32) NOT NULL DEFAULT '',
+  `living` tinyint(3) unsigned DEFAULT 1,
+  `chain` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `note` varchar(500) NOT NULL DEFAULT '',
+  `outside` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `due_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `status` varchar(12) NOT NULL DEFAULT 'waiting',
+  `job_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `run_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `taken_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `ended_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `ended_by` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_matter` (`keeper_id`,`matter`,`living`),
+  KEY `idx_due` (`status`,`due_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_site_keepers` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `living` tinyint(3) unsigned DEFAULT 1,

@@ -9871,6 +9871,7 @@ function get_tables() {
 		'ws_time_rates',
 		'ws_standing_leaves',
 		'ws_site_keepers',
+		'ws_site_keeper_wakes',
 		'ws_task_links',
 		'ws_labels',
 		'ws_task_labels',

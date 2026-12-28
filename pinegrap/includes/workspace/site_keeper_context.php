@@ -97,9 +97,9 @@ function ws_keeper_context_save($viewer, $fields)
 // ----------------------------------------------------------------------------
 
 /**
- * What a wake brings beside its duty's text: the note of a single wake, empty
- * as there are none yet, the duty's page of the notebook and the common page,
- * and how full the duty's page is (site_keeper_notebook.php).
+ * What a wake brings beside its duty's text: the note of a single wake
+ * (site_keeper_single_wakes.php), the duty's page of the notebook and the
+ * common page, and how full the duty's page is (site_keeper_notebook.php).
  *
  * @param array $job ws_assist_jobs row
  * @return array note, page, common, size
@@ -108,7 +108,9 @@ function ws_keeper_wake_given($job)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
-    return array('note' => '') + ws_keeper_notebook_given($job);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+
+    return array('note' => ws_site_keeper_wake_note((int) ($job['run_id'] ?? 0))) + ws_keeper_notebook_given($job);
 }
 
 /**
@@ -200,9 +202,10 @@ function ws_keeper_news($kinds, $since)
  * @param string $since    the last look in words, '' for the first run
  * @param array  $news     ws_keeper_news()
  * @param array  $settings ws_keeper_context_settings()
+ * @param string $began    when the run began, for the time of a wake it sets
  * @return string
  */
-function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings)
+function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings, $began = '')
 {
     $most = (int) $settings['page_kb'] * 1024;
     $parts = ($woke !== '') ? array('What woke this run: the record <#' . $woke . '>. It is not opened yet, and it may stand for others that came while no run could start: look at what changed too.') : array();
@@ -226,6 +229,10 @@ function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings)
     // The site's own sentence, so no data.
     if ((string) ($given['size'] ?? '') !== '') {
         $parts[] = $given['size'];
+    }
+
+    if ($began !== '') {
+        $parts[] = 'This run began at ' . $began . ' by the site\'s clock.';
     }
 
     $lines = array();
@@ -271,7 +278,7 @@ function ws_keeper_wake_brief($job, &$told)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
     $told = ws_keeper_told_add($told, ws_keeper_wake_said(array('note' => '', 'page' => '', 'common' => ''), $woke, $stood, $day, $news, $settings) . "\n" . ($config['instruction'] ?? '') . "\n" . date('Y-m-d'), true);
 
-    return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings);
+    return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings, date('Y-m-d H:i', (int) $job['created_at']));
 }
 
 // ----------------------------------------------------------------------------
