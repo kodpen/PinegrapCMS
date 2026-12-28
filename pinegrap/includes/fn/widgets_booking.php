@@ -1191,8 +1191,10 @@ function pg_booking_time_labels($starts, $zone)
  *
  * @param array $request decoded body
  * @param int   $now
- * @return array|null null for a request that names no bookable service,
- *                    staff member, month or day
+ * @return array|null null for a request that names no staff member, month
+ *                    or day; error "service" for a service that is not
+ *                    offered to this visitor (pg_booking_offered()), the same
+ *                    as for one that does not exist
  */
 function pg_booking_slots_request($request, $now)
 {
@@ -1206,8 +1208,10 @@ function pg_booking_slots_request($request, $now)
         }
     }
 
-    if ($service === null) {
-        return null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_offered.php');
+
+    if (($service === null) || !pg_booking_offered($service_id)) {
+        return pg_booking_not_offered();
     }
 
     $staff = pg_booking_service_staff($service, $staff);
@@ -1445,11 +1449,23 @@ function pg_booking_cookies_refusal($action, $request, $cookies)
 }
 
 /**
+ * What the widget's doors say of a service this visitor is not offered; the
+ * script writes the message into the status line.
+ *
+ * @return array
+ */
+function pg_booking_not_offered()
+{
+    return array('ok' => false, 'error' => 'service', 'message' => lang('This service cannot be booked from this page now. If you were signed in, please sign in again; otherwise reload the page and pick a service.'));
+}
+
+/**
  * Books the slot this session holds with the visitor's details, when it is
  * the time their form shows; a time held in another tab since is left alone
  * ("other_window"). A hold that ran out is booked anyway while its time is
  * still free; otherwise the answer sends the visitor back to the times
- * ("expired" or "taken").
+ * ("expired" or "taken"). A service no longer offered to the visitor is
+ * "service".
  *
  * @param array $request decoded body: name, email, phone, notes, consent,
  *                       and service, staff, start of the form's time
@@ -1503,6 +1519,13 @@ function pg_booking_confirm_request($request, $now)
     $staff = array_values(array_filter(($service !== null) ? pg_booking_service_staff($service, $staff) : array(), function ($row) use ($staff_id) {
         return (int) $row['id'] === $staff_id;
     }));
+
+    // A page may close, a sign-in end, or a service go, while its time is held.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_offered.php');
+
+    if (($service === null) || !pg_booking_offered($service_id)) {
+        return pg_booking_not_offered();
+    }
 
     if (!$staff) {
         return $expired;

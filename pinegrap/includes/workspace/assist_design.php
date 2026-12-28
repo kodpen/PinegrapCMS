@@ -71,7 +71,9 @@ function ws_assist_design_level_told($level)
  */
 function ws_assist_design_tools($row, $job, $actor)
 {
-    if ((ws_assist_gate($job, 'page', 'read', 0, array(), 'page_design') === 'off') || !ws_design_ai() || !pg_design_ai_tools_allowed($row, $actor)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+
+    if ((ws_assist_gate($job, 'page', 'read', 0, array(), 'page_design') === 'off') || !ws_design_ai() || !pg_design_ai_tools_allowed($row, ws_keeper_designer($job, $actor))) {
         return array();
     }
 
@@ -207,6 +209,13 @@ function ws_assist_design_run($row, &$state, $job, $name, $args)
     }
 
     if ($kind === 'change') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+        $held = ws_keeper_mend_refused($job, $page_id);
+
+        if ($held !== '') {
+            return array('error' => $held);
+        }
+
         // What it sets is asked by name: a page's address is harder to take back.
         $fields = array_values(array_diff(array_map('strval', array_keys($args)), array('page_id')));
 
@@ -243,7 +252,8 @@ function ws_assist_design_run($row, &$state, $job, $name, $args)
         return array('error' => 'The person the flow runs for is no longer a member of the workspace.');
     }
 
-    $told = pg_design_ai_tool_run($row, $state, $name, $args, $actor);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    $told = pg_design_ai_tool_run($row, $state, $name, $args, ws_keeper_designer($job, $actor));
 
     if (isset($told['how_to_change'])) {
         $told['how_to_change'] = ws_assist_design_guide($told['how_to_change']);
@@ -279,6 +289,7 @@ function ws_assist_design_keep($row, $job, $pages, $text, $channel)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
     $actor = ws_ai_viewer((int) $job['actor_id']);
     $app = ws_ai_app();
 
@@ -305,7 +316,14 @@ function ws_assist_design_keep($row, $job, $pages, $text, $channel)
             $values['design'] = (int) db_value("SELECT MAX(id) FROM design_proposals WHERE request_id = '" . (int) $row['id'] . "' AND id > '" . $last . "'");
 
             if (!$kept['ok'] || ($values['design'] <= 0)) {
-                ws_assist_log((int) $job['id'], 'not_applied', array('error' => mb_substr((string) $kept['error'], 0, 200)) + $values);
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+
+                if (ws_keeper_job_is($job)) {
+                    ws_keeper_mend_not($job, 0, $page_id, 'failed', (string) $kept['error']);
+                } else {
+                    ws_assist_log((int) $job['id'], 'not_applied', array('error' => mb_substr((string) $kept['error'], 0, 200)) + $values);
+                }
+
                 continue;
             }
 
@@ -317,6 +335,13 @@ function ws_assist_design_keep($row, $job, $pages, $text, $channel)
 
         // With a second pair of eyes nothing is applied by the job.
         $wait = (($level === 'apply') && ($values['design'] > 0)) ? ws_assist_design_rules_wait($row) : 0;
+
+        // The Site keeper asks nobody: it goes on by its own checks.
+        if (($level === 'apply') && ($values['design'] > 0) && ws_keeper_job_is($job)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+            ws_keeper_mend_kept($job, $values['design'], $page_id, $wait > 0, time());
+            continue;
+        }
 
         if ($wait > 0) {
             ws_assist_design_noted($values['design'], array('rules_wait' => $wait));
@@ -349,6 +374,7 @@ function ws_assist_design_rules_wait($row)
  */
 function ws_assist_design_noted($id, $note)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
     $steps = (array) json_decode((string) (pg_design_ai_proposal((int) $id)['steps'] ?? ''), true);
     db_q("UPDATE design_proposals SET steps = ? WHERE id = ?", array((string) json_encode($note + $steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $id));
 }
@@ -371,6 +397,40 @@ function ws_assist_design_fields($ops)
 }
 
 /**
+ * Runs a write of a page for a job: the page's save names the signed-in
+ * person in the Site Log, and a job has none. The Site keeper's is named by
+ * its run and designs by its permission (site_keeper_mend.php).
+ *
+ * @param array    $job
+ * @param array    $user in whose name
+ * @param callable $do   function ($user)
+ * @return mixed what it answers
+ */
+function ws_assist_design_lent($job, $user, $do)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    $was = ws_assist_applying();
+    $lent = !isset($_SESSION['sessionusername']);
+
+    if ($lent) {
+        $_SESSION['sessionusername'] = ws_keeper_job_is($job) ? ws_keeper_run_name(ws_keeper_mark_of($job, ws_site_keeper()))
+            : (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user['id'] . "'");
+    }
+
+    ws_assist_applying(true);
+
+    try {
+        return $do(ws_keeper_designer($job, $user));
+    } finally {
+        ws_assist_applying($was);
+
+        if ($lent) {
+            unset($_SESSION['sessionusername']);
+        }
+    }
+}
+
+/**
  * Writes a page design of a job: at once in the name of the person it runs
  * for, or once its approvals are there. What cannot be written now (the page
  * is open in the Studio) stays a proposal, with the reason in the job record;
@@ -384,23 +444,17 @@ function ws_assist_design_fields($ops)
  */
 function ws_assist_design_write($job, $id, $user, $by_job)
 {
-    $was = ws_assist_applying();
-    // The page's save names the signed-in person in the Site Log; a job has none.
-    $lent = !isset($_SESSION['sessionusername']);
-
-    if ($lent) {
-        $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user['id'] . "'");
-    }
-
-    ws_assist_applying(true);
-    $done = pg_design_ai_apply_to_page($user, (int) $id);
-    ws_assist_applying($was);
-
-    if ($lent) {
-        unset($_SESSION['sessionusername']);
-    }
-
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $done = ws_assist_design_lent($job, $user, function ($user) use ($id) {
+        return pg_design_ai_apply_to_page($user, (int) $id);
+    });
     $row = pg_design_ai_proposal((int) $id);
+
+    if (!$done['ok'] && ws_keeper_job_is($job)) {
+        // Its own line says it is not done (ws_keeper_design_checked()).
+        return array('ok' => false, 'error' => (string) $done['error'], 'stale' => ((string) ($row['status'] ?? '') === 'stale'), 'decision_id' => 0);
+    }
 
     if (!$done['ok']) {
         ws_assist_log((int) $job['id'], 'not_applied', array('change' => -(int) $id, 'design' => (int) $id, 'waits' => 1, 'record_type' => 'page', 'record_id' => (int) ($row['page_id'] ?? 0), 'error' => mb_substr((string) $done['error'], 0, 255)));
@@ -607,7 +661,9 @@ function ws_assist_design_may($user, $row, $job_id, $undo = false)
 
     // The job writes what was decided, or what its box lets it apply.
     if (ws_assist_applying()) {
-        return $viewer && pg_design_ai_user_may($viewer) && ws_change_allowed($viewer, 'page', (int) $row['page_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+
+        return $viewer && pg_design_ai_user_may(ws_keeper_designer($job, $viewer)) && ws_change_allowed($viewer, 'page', (int) $row['page_id']);
     }
 
     $channel = $viewer ? ws_channel((int) $row['channel_id']) : null;

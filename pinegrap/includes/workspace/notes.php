@@ -929,6 +929,7 @@ function ws_notes_present($viewer, $rows, $full = false)
             'unread'     => !empty($news[$id]['unread']),
             'claude_state' => (string) ($news[$id]['claude'] ?? ''),
             'claude_waits' => (string) ($news[$id]['waits'] ?? ''),
+            'claude_says' => (string) ($news[$id]['says'] ?? ''),
             'channel'    => $made ? array('id' => (int) $made['id'], 'name' => (string) $made['name'], 'url' => $base . 'workspace.php?channel=' . (int) $made['id']) : null,
             // The channel it belongs to (a note written there); 0 for a
             // person's own note.
@@ -4075,7 +4076,9 @@ function ws_note_mark_seen($viewer, $note_id)
  * @param array $viewer
  * @param int[] $note_ids
  * @return array note id => [unread => bool, claude => waiting|answered|'',
- *               waits => why it is not worked on yet, '' for nothing]
+ *               waits => why it is not worked on yet, '' for nothing,
+ *               says => the same in words with the assistant's name, '' for
+ *               one that is gone]
  */
 function ws_note_news_map($viewer, $note_ids)
 {
@@ -4103,6 +4106,9 @@ function ws_note_news_map($viewer, $note_ids)
             if (($out[(int) $row['note_id']]['claude'] ?? '') !== 'answered') {
                 $out[(int) $row['note_id']]['claude'] = $state;
                 $out[(int) $row['note_id']]['waits'] = ($state === 'waiting') ? ws_request_waits_line($viewer, $row) : '';
+                $name = ws_talk_assistant_name((string) ($row['agent'] ?? 'claude'));
+                $out[(int) $row['note_id']]['says'] = ($name === '') ? ''
+                    : (($state === 'answered') ? lang(array('string' => '{var:1} answered', 'vars' => $name)) : lang(array('string' => '{var:1} is on it', 'vars' => $name)));
             }
         }
     }

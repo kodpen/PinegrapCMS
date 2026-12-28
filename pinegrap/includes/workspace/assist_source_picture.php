@@ -50,9 +50,10 @@ define('WS_SOURCE_PICTURES_CLASS', 'pg-picture-source');
  * @param array  $job
  * @param string $url  the picture's address
  * @param string $page the page it was read on
+ * @param string $feed ws_source_picture_feed() as the page was read
  * @return bool
  */
-function ws_source_picture_may($job, $url, $page)
+function ws_source_picture_may($job, $url, $page, $feed = '')
 {
     $list = PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php';
 
@@ -69,20 +70,44 @@ function ws_source_picture_may($job, $url, $page)
 
     $duty = ws_keeper_job_duty($job);
 
-    return ws_source_picture_page_may($duty, $page) && ws_keeper_news_pictures_may($duty, (string) $url);
+    return ws_source_picture_page_may($duty, $page, $feed) && ws_keeper_news_pictures_may($duty, (string) $url);
 }
 
 /**
- * Whether a page stands under a ticked address: on a platform many write on,
- * the tick of one author is not the others'. Pure.
+ * Whether a page was read from a ticked source: it stands under a ticked
+ * address, or a ticked feed names it. On a platform many write on, the tick
+ * of one author is not the others'. Pure.
  *
  * @param array|null $duty ws_keeper_job_duty()
  * @param string     $page
+ * @param string     $feed ws_source_picture_feed() as the page was read
  * @return bool
  */
-function ws_source_picture_page_may($duty, $page)
+function ws_source_picture_page_may($duty, $page, $feed = '')
 {
-    return ws_assist_outside_address_match((string) $page, (array) ($duty['pictures'] ?? array())) !== '';
+    $ticked = (array) ($duty['pictures'] ?? array());
+
+    return (ws_assist_outside_address_match((string) $page, $ticked) !== '') || (($feed !== '') && in_array($feed, $ticked, true));
+}
+
+/**
+ * The listed feed that names an article, '' for none. Asked once, as the
+ * page is read: a feed soon drops an article, and a change may wait days for
+ * a person.
+ *
+ * @param array|null $duty  ws_keeper_job_duty()
+ * @param string     $asked the article's address before a redirect
+ * @return string as the duty lists it
+ */
+function ws_source_picture_feed($duty, $asked)
+{
+    if (!$duty) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
+
+    return ws_keeper_news_named_by($duty, (string) $asked);
 }
 
 /* ---------------------------------------------------------------------------
@@ -168,9 +193,10 @@ function ws_source_pictures_of_page($html, $page)
  * @param array   $list id => url, page
  * @param array[] $new  ws_source_pictures_of_page()
  * @param string  $page
+ * @param string  $feed ws_source_picture_feed()
  * @return array list, ids (of $new, in its order; '' for one with no room)
  */
-function ws_source_pictures_add($list, $new, $page)
+function ws_source_pictures_add($list, $new, $page, $feed = '')
 {
     $ids = array();
 
@@ -183,7 +209,7 @@ function ws_source_pictures_add($list, $new, $page)
 
         if (($at === '') && (count($list) < WS_SOURCE_PICTURES_JOB)) {
             $at = 's' . (count($list) + 1);
-            $list[$at] = array('url' => $one['url'], 'page' => (string) $page);
+            $list[$at] = array('url' => $one['url'], 'page' => (string) $page) + (($feed !== '') ? array('feed' => (string) $feed) : array());
         }
 
         $ids[] = $at;
@@ -219,13 +245,16 @@ function ws_source_pictures_job($job)
  */
 function ws_source_pictures_told($job, $read)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
     $shown = !empty($read['pictures']);
-    $read['pictures'] = array_values(array_filter($read['pictures'] ?? array(), function ($one) use ($job, $read) {
-        return ws_source_picture_may($job, $one['url'], $read['url']);
+    $duty = ($shown && ws_keeper_job_is($job)) ? ws_keeper_job_duty($job) : null;
+    $feed = ws_source_picture_feed($duty, $read['asked'] ?? '');
+    $read['pictures'] = array_values(array_filter($read['pictures'] ?? array(), function ($one) use ($job, $read, $feed) {
+        return ws_source_picture_may($job, $one['url'], $read['url'], $feed);
     }));
 
     // A ticked page whose pictures all lie elsewhere, for the job's report.
-    if ($shown && !$read['pictures'] && ws_keeper_job_is($job) && ws_source_picture_page_may(ws_keeper_job_duty($job), $read['url'])) {
+    if ($shown && !$read['pictures'] && ws_source_picture_page_may($duty, $read['url'], $feed)) {
         ws_assist_config_change((int) $job['id'], function ($config) {
             $config['source_pictures_elsewhere'] = true;
 
@@ -238,8 +267,8 @@ function ws_source_pictures_told($job, $read)
     }
 
     $ids = array();
-    $kept = ws_assist_config_change((int) $job['id'], function ($config) use ($read, &$ids) {
-        $added = ws_source_pictures_add((array) ($config['source_pictures'] ?? array()), $read['pictures'], $read['url']);
+    $kept = ws_assist_config_change((int) $job['id'], function ($config) use ($read, $feed, &$ids) {
+        $added = ws_source_pictures_add((array) ($config['source_pictures'] ?? array()), $read['pictures'], $read['url'], $feed);
         $config['source_pictures'] = $added['list'];
         $ids = $added['ids'];
 
@@ -409,7 +438,7 @@ function ws_source_picture_take($row, &$state, $job, $picture, $request = null)
         return array('error' => 'There is no such picture on a page this job read; read_outside_source gives their ids (s1).' . $end);
     }
 
-    if (!ws_source_pictures_job($job) || !ws_source_picture_may($job, $one['url'], $one['page'])) {
+    if (!ws_source_pictures_job($job) || !ws_source_picture_may($job, $one['url'], $one['page'], $one['feed'] ?? '')) {
         return array('error' => 'The pictures of this source may not be used. Draw one, use a free photo or go without.' . $end);
     }
 
@@ -442,7 +471,7 @@ function ws_source_picture_take($row, &$state, $job, $picture, $request = null)
     }
 
     $got = ws_source_picture_fetch($one['url'], $request, function ($address) use ($job, $one) {
-        return ws_source_picture_may($job, $address, $one['page']);
+        return ws_source_picture_may($job, $address, $one['page'], $one['feed'] ?? '');
     });
     $clean = isset($got['bytes']) ? ws_source_picture_clean($got['bytes']) : null;
     $alt = is_string($picture['alt'] ?? null) ? mb_substr(trim($picture['alt']), 0, 250) : '';
@@ -452,7 +481,7 @@ function ws_source_picture_take($row, &$state, $job, $picture, $request = null)
         'width'  => $clean['width'],
         'height' => $clean['height'],
         'alt'    => $alt,
-        'more'   => array('from' => $one['page'], 'source_url' => $one['url']),
+        'more'   => array('from' => $one['page'], 'source_url' => $one['url'], 'feed' => $one['feed'] ?? ''),
     ));
 
     if (isset($kept['error'])) {

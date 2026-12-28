@@ -85,6 +85,9 @@ function erp_order_refund_lines($order_id)
     $built = erp_order_lines($order, $charged);
     $order_lines = erp_order_refund_order_lines($built['lines'], $charged);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    $events = array_column(pg_return_event_lines(array_map(function ($item) { return array('id' => (int) $item['id']); }, $charged)), 'event', 'id');
+
     // The lines of every invoice of this order that a note names, so what was
     // refunded on an invoice since cancelled still counts on the order's line.
     $noted_invoices = array();
@@ -103,8 +106,9 @@ function erp_order_refund_lines($order_id)
             'source' => 'invoice',
             'invoice_id' => (int) $invoice['id'],
             'invoice_number' => (string) $invoice['full_number'],
-            'lines' => erp_order_refund_invoice_lines($invoice_lines,
+            'lines' => erp_order_refund_lines_events(erp_order_refund_invoice_lines($invoice_lines,
                 erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices, (int) $invoice['id'], $invoice_lines), $step),
+                $events, (array) erp_order_refund_align($invoice_lines, $order_lines)),
             'left_out' => $left_out,
             'step' => $step,
         );
@@ -118,7 +122,7 @@ function erp_order_refund_lines($order_id)
         pg_return_refunded_quantities($order_id, 0, true));
 
     return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
-        'lines' => erp_order_refund_order_lines($built['lines'], $charged, $given, $step),
+        'lines' => erp_order_refund_lines_events(erp_order_refund_order_lines($built['lines'], $charged, $given, $step), $events),
         'left_out' => $left_out, 'step' => $step);
 }
 
@@ -141,6 +145,27 @@ function erp_order_refund_noted_invoices(array $notes)
     }
 
     return array_values($ids);
+}
+
+/**
+ * Refund lines with the event date the order line reserved, so that several
+ * dates of one product can be told apart. Pure.
+ *
+ * @param array      $lines  refund lines with id
+ * @param array      $events order item id => the date in words
+ * @param array|null $map    invoice line id => order line id
+ *                           (erp_order_refund_align()); null when the lines
+ *                           are the order's own
+ * @return array the same lines, event ('' for none) added
+ */
+function erp_order_refund_lines_events(array $lines, array $events, $map = null)
+{
+    foreach ($lines as $key => $line) {
+        $id = ($map === null) ? (int) $line['id'] : (int) ($map[(int) $line['id']] ?? 0);
+        $lines[$key]['event'] = (string) ($events[$id] ?? '');
+    }
+
+    return $lines;
 }
 
 /**
@@ -705,13 +730,13 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
         $refund_prices[$line_id] = erp_order_refund_line_prices($refund_line, 200, (int) ($source['step'] ?? 1));
         $refund_rows .= '
                                     <tr>
-                                        <td class="text-break">' . h((string) $refund_line['description']) . '
+                                        <td class="text-break">' . h((string) $refund_line['description']) . (((string) ($refund_line['event'] ?? '') !== '') ? '<div class="small fg-secondary">' . h((string) $refund_line['event']) . '</div>' : '') . '
                                             <div class="small fg-secondary sm:d-none">' . lang('Refundable') . ': ' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</div>
                                             ' . (((float) $refund_line['returned_qty'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => '{var:1} of {var:2} already returned', 'vars' => array(h(erp_quantity_text($refund_line['returned_qty'])), h(erp_quantity_text($refund_line['quantity']))))) . '</div>' : '') . '
                                             ' . (((int) $refund_line['line_total'] < 0) ? '<div class="small fg-secondary">' . lang('Left empty or at 0, it comes back with the goods in proportion.') . '</div>' : '') . '
                                         </td>
                                         <td class="text-end text-nowrap d-none sm:d-table-cell">' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</td>
-                                        <td style="width:6.5rem"><input type="' . ($fraction ? 'text' : 'number') . '" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="' . ($fraction ? 'any' : '1') . '" value="0" inputmode="' . ($fraction ? 'decimal' : 'numeric') . '" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description']))) . '"></td>
+                                        <td style="width:6.5rem"><input type="' . ($fraction ? 'text' : 'number') . '" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="' . ($fraction ? 'any' : '1') . '" value="0" inputmode="' . ($fraction ? 'decimal' : 'numeric') . '" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description'] . (((string) ($refund_line['event'] ?? '') !== '') ? ' – ' . $refund_line['event'] : '')))) . '"></td>
                                         <td class="text-end text-nowrap" data-refund-line-total="' . $line_id . '">-</td>
                                     </tr>';
     }

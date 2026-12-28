@@ -277,7 +277,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Construction Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the construction firm.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

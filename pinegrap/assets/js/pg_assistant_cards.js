@@ -557,7 +557,18 @@
                     one.setAttribute("aria-label", one.title);
                     one.appendChild(icon(what === "take_out" ? "bi-x-lg" : "bi-check2"));
                     one.addEventListener("click", function () {
-                        act(what + ":" + row.row, takes, takes.indexOf(one));
+                        // A step that is not undone asks with its own sentence.
+                        var go = (what === "apply_row" && row.asks) ? askQuestion(row.asks, words, "", true) : null;
+
+                        if (!go) {
+                            act(what + ":" + row.row, takes, takes.indexOf(one));
+                            return;
+                        }
+                        go.then(function (yes) {
+                            if (yes) {
+                                act(what + ":" + row.row, takes, takes.indexOf(one));
+                            }
+                        });
                     });
                     takes.push(one);
                     held.appendChild(one);

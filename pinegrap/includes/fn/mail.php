@@ -459,7 +459,8 @@ function pg_email_preferences_default_form(array $args)
 
         foreach ($args['contact_groups'] as $contact_group) {
             $id = 'contact_group_' . (int) $contact_group['id'];
-            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', h($contact_group['name']));
+            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', h($contact_group['name'])
+                . (($contact_group['description'] != '') ? '<span class="d-block pg-text-meta">' . h($contact_group['description']) . '</span>' : ''));
         }
 
         $html .= '</fieldset>';
@@ -1424,6 +1425,46 @@ function pg_mail_query_has_tracking_code($query)
 }
 
 /**
+ * The page of an e-mail drawn, or why it cannot be. A page that needs a record
+ * or a right it was not given ends in output_error(), which prints a screen
+ * and exits: in a visitor's request that is their answer to a form that was
+ * saved, in a job every mail and run still waiting. Here it is the reason of
+ * this mail alone.
+ *
+ * @param callable $draw returns the page's HTML
+ * @return array html, error ('' when it was drawn)
+ */
+function pg_mail_page_drawn($draw)
+{
+    $throws = pg_error_throws();
+    $level = ob_get_level();
+    $context = function_exists('pg_sw_render_context') ? pg_sw_render_context() : null;
+    $drawn = array('html' => '', 'error' => '');
+
+    pg_error_throws(true);
+
+    try {
+        $drawn['html'] = (string) call_user_func($draw);
+    } catch (RuntimeException $e) {
+        // The screen's "Go back" link says nothing in a log or a run's result.
+        $message = trim(preg_replace('/\s*' . preg_quote(lang('Go back'), '/') . '\s*\.?$/u', '', $e->getMessage()));
+        $drawn['error'] = ($message !== '') ? $message : get_class($e);
+
+        while (ob_get_level() > $level) {
+            ob_end_clean();
+        }
+
+        if ($context !== null) {
+            pg_sw_render_context($context);
+        }
+    } finally {
+        pg_error_throws($throws);
+    }
+
+    return $drawn;
+}
+
+/**
  * An HTML mail with ?t=<code> on every link to this site that has none yet,
  * so a visit from the mail is counted as the campaign's. A link to another
  * site, a mailto: link, the mail's own #anchor and one whose address is a
@@ -1887,7 +1928,16 @@ function pg_auto_campaigns_write($properties)
         } else {
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
             // Get html for page.
-            $body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true) + (array) $data));
+            $drawn = pg_mail_page_drawn(function () use ($email_campaign_profile, $data) {
+                return get_page_content($email_campaign_profile['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
+            });
+
+            if ($drawn['error'] !== '') {
+                log_activity(pg_log_lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends could not be drawn: {var:2}', 'vars' => array($email_campaign_profile['name'], $drawn['error']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+                continue;
+            }
+
+            $body = pg_mail_decode_merge_fields($drawn['html']);
             // A link made with the editor's Link button to a field holding a whole address (^^review_url^^, ^^tracking_url^^, ...) was stored with http:// in front of it.
             $body = pg_mail_merge_address_hrefs($body);
             $body = pg_auto_campaign_page_translated($body);

@@ -97,7 +97,17 @@ function pg_password_reset_request($email, $send_to, $set_password_url, $reset_e
     ) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
 
-        list($subject, $body) = pg_outside_mail_account_lang($kept_to_panel ? 0 : $user['role'], function () use ($reset_link) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+
+        list($subject, $body) = pg_outside_mail_account_lang($kept_to_panel ? 0 : $user['role'], function () use ($reset_link, $kept_to_panel, $set_password_url, $token, $send_to) {
+            // The page the link opens speaks the language of the e-mail: the
+            // page's directory, or pg_lang for the built-in screen. A designed
+            // e-mail gets it from pg_tr_email().
+            if (!$kept_to_panel) {
+                $reset_link = pg_password_reset_link(URL_SCHEME . HOSTNAME_SETTING . pg_confirm_address_path($set_password_url), $token['token'], $send_to);
+                $reset_link = pg_tr_redirect_script_url($reset_link, pg_tr_active() ? pg_tr_language() : '');
+            }
+
             return array(
                 lang('Reset Password'),
                 lang('We received a request to reset your password. You can reset your password by clicking the link below.') . "\n" .

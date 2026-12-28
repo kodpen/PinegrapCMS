@@ -2022,7 +2022,8 @@ function erp_stock_sale_short_rows(array $moves, array $changed)
 /**
  * The same of a draft's lines against the stock now, the lines of one product
  * added up. Only what issuing it would count: tracked products in whole
- * units; a bundle's parts are known once it is issued. Pure.
+ * units; a bundle by its parts, which erp_stock_draft_part_lines() puts in its
+ * place. Pure.
  *
  * @param array $lines  product_id, product_name, product_sku, quantity,
  *                      inventory, inventory_quantity, backorder, bundle
@@ -2051,6 +2052,41 @@ function erp_stock_draft_short_rows(array $lines)
     return array_filter($rows, function ($row) {
         return $row['taken'] < $row['asked'];
     });
+}
+
+/**
+ * A draft's lines with each bundle line replaced by its parts, as issuing the
+ * draft would move them. A bundle with no contents moves nothing. Pure.
+ *
+ * @param array $lines     see erp_stock_draft_short_rows()
+ * @param array $contents  pg_bundle_items_of() of the bundles on the lines
+ * @return array
+ */
+function erp_stock_draft_part_lines(array $lines, array $contents)
+{
+    $out = array();
+
+    foreach ($lines as $line) {
+        if ((int) ($line['bundle'] ?? 0) !== 1) {
+            $out[] = $line;
+            continue;
+        }
+
+        foreach ($contents[(int) $line['product_id']] ?? array() as $part) {
+            $out[] = array(
+                'product_id' => $part['product_id'],
+                'product_name' => $part['short_description'],
+                'product_sku' => $part['name'],
+                'quantity' => (float) $line['quantity'] * max(1, (int) $part['quantity']),
+                'inventory' => $part['inventory'],
+                'inventory_quantity' => $part['inventory_quantity'],
+                'backorder' => $part['backorder'],
+                'bundle' => 0,
+            );
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -2131,6 +2167,10 @@ function erp_stock_draft_short_warnings($invoice)
         INNER JOIN products p ON p.id = l.product_id
         WHERE l.invoice_id = '" . (int) $invoice['id'] . "'
         ORDER BY l.line_no ASC, l.id ASC");
+    $bundle_ids = array_column(array_filter($lines, function ($line) {
+        return (int) ($line['bundle'] ?? 0) === 1;
+    }), 'product_id');
+    $lines = $bundle_ids ? erp_stock_draft_part_lines($lines, pg_bundle_items_of($bundle_ids)) : $lines;
     $place = '';
 
     // The invoice takes its goods from the default location.

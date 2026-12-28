@@ -189,7 +189,7 @@ function ws_ai_day_of($value)
 function ws_ai_days_beside($node, $deep = true)
 {
     $ends = array('end' => 'start', 'end_at' => 'start_at', 'end_date' => 'start_date', 'last_day' => 'day');
-    $names = array_flip(array('start', 'start_at', 'start_date', 'day', 'date', 'due_date')) + $ends;
+    $names = array_flip(array('start', 'start_at', 'start_date', 'day', 'date', 'due_date', 'worked_on')) + $ends;
     $out = array();
 
     foreach ((array) $node as $name => $value) {

@@ -16,6 +16,7 @@ description: How little of a customer reaches the Site keeper (site_keeper_custo
 - Every note is the team's own and left out, unless `ws_keeper_notes_told()` names it as one a visitor wrote or was told (the buyer's note of an order, a return's or a withdrawal's words). So a note that is new in the API stays out by itself.
 - A name that is a person's or a company's goes by kind (`ws_keeper_names_of_people()`): a commenter's, a booking's, an account's title.
 - Of a form record no answer of a field for office use only, none of a field that fills a contact, none of a field that is gone (`ws_keeper_form_values()`).
+- A form record visitors read on the site is given whole, by either tool: `site-keeper-shown.md`.
 - The record in hand of a list stands in the first message, not in a tool's answer: `ws_assist_start()` and an agent's hand-over cut it the same way.
 
 ## What of a text a visitor wrote?

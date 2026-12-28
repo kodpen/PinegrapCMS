@@ -257,6 +257,27 @@ function ws_keeper_plan_switched($plan, $on)
 }
 
 /**
+ * A plan with the figures the person wrote beside its switches: how many a
+ * duty publishes by itself in a day. One left out stays as it was. Pure.
+ *
+ * @param array $plan ws_keeper_plan()
+ * @param mixed $off  as for ws_keeper_plan_narrow(); a duty's publish_day
+ * @return array ws_keeper_plan()
+ */
+function ws_keeper_plan_figures($plan, $off)
+{
+    foreach ($plan['duties'] as $at => $duty) {
+        $given = is_array($off['duties'][$duty['key']] ?? null) ? ws_scheduled_draft_int($off['duties'][$duty['key']]['publish_day'] ?? 0) : 0;
+
+        if ($given > 0) {
+            $plan['duties'][$at]['publish_day'] = min(WS_KEEPER_PUBLISH_DAY_MAX, $given);
+        }
+    }
+
+    return $plan;
+}
+
+/**
  * The texts and numbers of a list as texts, nothing else. Pure.
  *
  * @param mixed $list
@@ -336,7 +357,7 @@ function ws_keeper_permission_allow($keeper, $mark, $off, $holder, $by, $now, $o
 
     $permission = ws_keeper_permission($keeper);
     $before = $permission['allowed'];
-    $permission['allowed'] = ws_keeper_plan_cut_new($before, ws_keeper_plan_switched(ws_keeper_plan_narrow($proposed['plan'], $off), $on), $holder);
+    $permission['allowed'] = ws_keeper_plan_cut_new($before, ws_keeper_plan_figures(ws_keeper_plan_switched(ws_keeper_plan_narrow($proposed['plan'], $off), $on), $off), $holder);
 
     // What is put back is narrowed again to what the person may allow. A wake
     // is named by its place in the plan shown and says nothing about another.

@@ -1073,7 +1073,7 @@ function mp_pricing_tax_notes()
                 ))
                 : lang(array(
                     'string' => 'On {var:1} prices were sent again, now with the tax rate of the shop\'s own state ({var:2}%). Listings changed: {var:3}.',
-                    'vars'   => array(pg_date_day_month((int) $was['at']), $rate, $changed),
+                    'vars'   => array(pg_date_day_month((int) $was['at'], date('Y', (int) $was['at']) !== date('Y')), $rate, $changed),
                 )));
         } else {
             $text = array(($state === 'waits')
@@ -1083,7 +1083,7 @@ function mp_pricing_tax_notes()
                 ))
                 : lang(array(
                     'string' => 'On {var:1} prices were sent again, now with the VAT the checkout adds ({var:2}% for a standard product). Listings changed: {var:3}.',
-                    'vars'   => array(pg_date_day_month((int) $was['at']), $rate, $changed),
+                    'vars'   => array(pg_date_day_month((int) $was['at'], date('Y', (int) $was['at']) !== date('Y')), $rate, $changed),
                 )));
 
             $text[] = ($marked > 0)

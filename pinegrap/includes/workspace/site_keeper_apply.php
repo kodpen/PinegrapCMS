@@ -371,6 +371,34 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
 }
 
 /**
+ * Is a change the publication of a page that the same job made? It knows what
+ * it wrote there and opens it no second time.
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_publishes_page($job, $change)
+{
+    return ((string) $change['record_type'] === 'page_publish') && ws_assist_pn_own_draft($job, (int) $change['record_id']);
+}
+
+/**
+ * Is a page's publication refused for the words from outside its run read,
+ * and not for the permission, which holds it?
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_publish_after_words($job, $change)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    return ws_keeper_publishes_page($job, $change) && !empty(ws_assist_job_settings($job)['publish']) && ws_outside_words_read($job);
+}
+
+/**
  * Why a change of a keeper's job is not written now, by a code; '' where it
  * may be. Everything is read anew.
  *
@@ -395,6 +423,10 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     }
 
     $level = ws_assist_gate($kept, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change));
+
+    if (($level === 'read') && ws_keeper_publish_after_words($kept, $change)) {
+        return 'words';
+    }
 
     if ($level !== 'apply') {
         return ($level === 'propose') ? 'proposes' : 'permission';
@@ -443,7 +475,9 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     $type = (string) $change['record_type'];
     $id = (int) $change['record_id'];
     $marks = ws_keeper_record_marks($type, $id, $types);
-    $moved = ws_keeper_record_moved($change, $read[$type . ':' . $id] ?? null, $marks);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+    $moved = ws_keeper_publishes_page($kept, $change) ? (ws_keeper_page_touched($id) ? 'changed' : '')
+        : ws_keeper_record_moved($change, $read[$type . ':' . $id] ?? null, $marks);
 
     if ($moved !== '') {
         return $moved;
@@ -487,6 +521,7 @@ function ws_keeper_why_said($why)
         'large'      => lang('This run has changed many records already, and this change could not be taken back with them, so a person applies it.'),
         'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),
         'second'     => lang('Held by the second check.'),
+        'unseen'     => lang('The second check is not shown a customer\'s data, so it waits for a person.'),
         'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
         'quiet'      => lang('The quiet hours hold it; it is written when they end.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
@@ -563,7 +598,9 @@ function ws_keeper_apply($job, $actor, $change, $item)
         }
 
         if ($done['ok']) {
-            ws_keeper_written($job, $change);
+            // With the fields as they were written: a publication may have
+            // got its Status and its date (ws_publish_change()).
+            ws_keeper_written($job, array('fields' => (string) db_value("SELECT fields FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'")) + $change);
             ws_keeper_after_web_follow($job, $actor, $change, $item);
 
             return true;

@@ -1084,6 +1084,42 @@ function pg_user_form_written_folders($folder_ids, $bin_folder_ids)
 }
 
 /**
+ * The hidden field that tells the save which folders the open form could show.
+ * A folder restored from the Recycle Bin after the form was opened, or made
+ * since, is in none of its trees, so the form says nothing about it.
+ *
+ * @param array|null $person  Who opens the form, as pg_file_open() takes one
+ * @return string
+ */
+function pg_user_form_folders_shown_field($person = null)
+{
+    if (!function_exists('pg_folder_hidden')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    }
+
+    $shown = pg_user_form_written_folders(db_values("SELECT folder_id FROM folder"), array_merge(pg_recycle_bin_folder_ids(), pg_folders_hidden_ids($person)));
+
+    return '<input type="hidden" name="folders_shown" value="' . implode(',', $shown) . '" />';
+}
+
+/**
+ * The folders a posted form did not show, whose stored rights the save keeps:
+ * none when the form does not tell which it showed. Pure.
+ *
+ * @param array $post  The posted form
+ * @param array $folder_ids  every folder
+ * @return int[]
+ */
+function pg_user_form_unshown_folders($post, $folder_ids)
+{
+    if (!isset($post['folders_shown']) || !is_string($post['folders_shown'])) {
+        return array();
+    }
+
+    return pg_user_form_written_folders($folder_ids, explode(',', $post['folders_shown']));
+}
+
+/**
  * Whether a posted user form asked for other rights than the stored ones on a
  * folder that keeps its own because the person saving may not open its files
  * (pg_folders_right_refused_ids()). Asked before the save. A staff account's
@@ -1103,8 +1139,12 @@ function pg_user_form_rights_left_out($user_id, $role, $post, $person = null)
 
     // The folder trees leave the Recycle Bin and the folders hidden from the
     // person out, so nothing was asked there.
-    $refused = ($role == 3)
-        ? pg_folders_right_refused_ids(pg_user_form_written_folders(db_values("SELECT folder_id FROM folder"), array_merge(pg_recycle_bin_folder_ids(), pg_folders_hidden_ids($person))), $person) : array();
+    $refused = array();
+
+    if ($role == 3) {
+        $folder_ids = db_values("SELECT folder_id FROM folder");
+        $refused = pg_folders_right_refused_ids(pg_user_form_written_folders($folder_ids, array_merge(pg_recycle_bin_folder_ids(), pg_folders_hidden_ids($person), pg_user_form_unshown_folders($post, $folder_ids))), $person);
+    }
 
     if (!$refused) {
         return false;
@@ -1155,7 +1195,8 @@ function pg_user_form_rights_left_out_warning()
  * (PG_FILE_AUTHOR_KEPT): its screen shows no folder rights. A folder a deleted
  * note or conversation left behind is passed over unless the person saving may
  * open its files (pg_folders_right_refused_ids()), and so is one the File
- * Manager keeps from them (pg_folders_hidden_ids()).
+ * Manager keeps from them (pg_folders_hidden_ids()), and a folder the open
+ * form did not show (pg_user_form_unshown_folders()).
  *
  * @param int|string $user_id
  * @param int $role  The role the user is saved with
@@ -1176,7 +1217,8 @@ function pg_user_form_save_access($user_id, $role, $post, $replace, $person = nu
     if (!function_exists('pg_folder_hidden')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
     }
-    $kept_folder_ids = array_merge(array_map('intval', pg_recycle_bin_folder_ids()), pg_folders_right_refused_ids($folder_ids, $person), pg_folders_hidden_ids($person));
+    $kept_folder_ids = array_merge(array_map('intval', pg_recycle_bin_folder_ids()), pg_folders_right_refused_ids($folder_ids, $person), pg_folders_hidden_ids($person),
+        $replace ? pg_user_form_unshown_folders($post, $folder_ids) : array());
 
     $ends = $replace ? pg_user_form_marked_ends($user_id) : array();
 

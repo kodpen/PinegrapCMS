@@ -82,6 +82,9 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 		pg_assert_same(1, preg_match('/^(Every|When|Once a) /', $one['text']), $key . ' says first when it wakes');
 	}
 
+	// No event tells of a new comment, so a duty that waits for one never wakes.
+	pg_assert_same(array('orders'), array_keys(array_filter($ready, function ($one) { return stripos($one['text'], 'when a new ') !== false; })), 'only a new order is an event of the site');
+
 	foreach (array('watch_site', 'watch_security', 'forms') as $key) {
 		pg_assert_contains('Change nothing.', $ready[$key]['text'], $key . ' only looks');
 	}
@@ -280,4 +283,18 @@ PHP
 	pg_assert_same(array('ask me@example.test 0 300', 'create ai', 'propose'), $ran['unsent'][1], 'quiet hours that are not sent stay as they are');
 	pg_assert_same(array(array('ok' => array('url' => 'site_keeper.php?step=3')), array('quiet 22:00-08:00', 'ask me@example.test 0 300', 'create ai', 'propose')), $ran['first']);
 	pg_assert_same(array('quiet 22:00-08:00', 'ask a@example.test 7 500', 'propose'), $ran['again'][1], 'the addresses and the channel it had stay');
+}
+
+// "Follow the news" ends as the person picks: proposed, or published by it.
+function test_site_keeper_screen_the_news_ends_as_the_person_picks()
+{
+	$ends = ws_keeper_ready_endings();
+	$text = ws_keeper_ready_duties()['news']['text'];
+
+	pg_assert_same('ask', ws_keeper_ready_ending($text), 'a person publishes unless they pick otherwise');
+	pg_assert_same('alone', ws_keeper_ready_ending(str_replace($ends['ask']['text'], $ends['alone']['text'], $text)));
+	pg_assert_same(array('', ''), array(ws_keeper_ready_ending('Mine.'), ws_keeper_ready_ending($ends['ask']['text'] . ' ' . $ends['alone']['text'])));
+	pg_assert_same(ws_keeper_after_web_apart(array('ready' => 'news')), ws_keeper_setup_ending_html($text, 'x') !== '', 'no choice where the right cannot be given');
+	pg_assert_contains('data-ws-keeper-ending', pg_test_function_source('ws_keeper_setup_ending_html'));
+	pg_assert_contains('[data-ws-keeper-ending] input', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js'));
 }

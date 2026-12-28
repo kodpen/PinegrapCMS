@@ -1702,8 +1702,9 @@ function ws_step_fill_value($value, $target)
  * The values of a run with each moment given as UTC ISO text (the delay
  * box's waited_until, the moments of what started the run, such as an
  * event's start_at) written in the site's date and time format and
- * time zone, for a text people read. Conditions and machine readers keep the
- * ISO value. Pure but for the site's settings.
+ * time zone, and each day of what started it (last_order_date, due_date) in
+ * its date format, for a text people read. Conditions and machine readers
+ * keep the ISO value. Pure but for the site's settings.
  *
  * @param array $values ws_step_node_values()
  * @return array
@@ -1718,11 +1719,14 @@ function ws_step_values_local_times($values)
             $values[$box]['waited_until'] = ws_step_local_time($fields['waited_until'], $date, $time);
         }
 
-        // A field named for a moment (…_at) alone: a visitor's own words are
-        // never rewritten.
+        // A field named for a moment (…_at) or a day (…_date) alone: a
+        // visitor's own words are never rewritten.
         foreach ((($box === WS_STEP_TRIGGER) && is_array($fields)) ? $fields : array() as $key => $value) {
             if (is_string($value) && (substr((string) $key, -3) === '_at')) {
                 $values[$box][$key] = ws_step_local_time($value, $date, $time);
+            } elseif (is_string($value) && (substr((string) $key, -5) === '_date') && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $day)
+                && checkdate((int) $day[2], (int) $day[3], (int) $day[1])) {
+                $values[$box][$key] = date(pg_short_time_pattern('date'), mktime(12, 0, 0, (int) $day[2], (int) $day[3], (int) $day[1]));
             }
         }
     }

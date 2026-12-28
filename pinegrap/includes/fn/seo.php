@@ -4722,15 +4722,54 @@ function pg_sfv_backfill_step($budget_seconds = 3, $recheck = false)
             break;
         }
 
+        if (!pg_sfv_backfill_chunk($cursor, $upper)) {
+            // Another request counted this day, or the database refused it:
+            // the next call reads the cursor again.
+            $state = pg_sfv_backfill_state();
+
+            return ($state === false) ? false : $state;
+        }
+
+        $cursor = $upper;
+    }
+
+    if ($cursor >= $cutover) {
+        db("UPDATE config SET sfv_rollup_done = 1");
+    }
+
+    return array(
+        'cutover' => $cutover,
+        'cursor'  => $cursor,
+        'done'    => ($cursor >= $cutover),
+    );
+}
+
+/**
+ * Count one day of the legacy views and move the cursor past it, both or
+ * neither: a request killed between the two would count the day again, and so
+ * would a second request that read the same cursor.
+ *
+ * The counts go first. config is MyISAM on a site older than 2026.4.8 and
+ * takes no part in the transaction, so its cursor must not move before they
+ * are written.
+ *
+ * @param  int  $cursor where the day begins, as config holds it
+ * @param  int  $upper  where it ends
+ * @return bool false when nothing was counted
+ */
+function pg_sfv_backfill_chunk($cursor, $upper)
+{
+    db("START TRANSACTION");
+
+    try {
         // Grouped in a derived table, then inserted. Computing DATE() in a
         // GROUP BY SELECT asks MySQL to prove the expression is functionally
         // dependent on its own inputs, which it does inconsistently across
         // versions under ONLY_FULL_GROUP_BY.
         //
         // += rather than = because the final chunk is a partial day that the
-        // live writer has already written rows for. Adding is correct there and
-        // harmless everywhere else: the cursor guarantees no chunk runs twice.
-        db_q(
+        // live writer has already written rows for.
+        $counted = db_q(
             "INSERT INTO submitted_form_view_stats (submitted_form_id, page_id, view_date, views)
              SELECT sid, pid, d, c FROM (
                  SELECT
@@ -4746,22 +4785,26 @@ function pg_sfv_backfill_step($budget_seconds = 3, $recheck = false)
             array((int) $cursor, (int) $upper)
         );
 
-        $cursor = $upper;
-
         // Recorded after every chunk, not at the end. A request killed by a
         // server timeout costs one day of work, not the whole run.
-        db("UPDATE config SET sfv_rollup_cursor = '" . (int) $cursor . "'");
+        $moved = $counted
+            && db_q("UPDATE config SET sfv_rollup_cursor = ? WHERE sfv_rollup_cursor = ?", array((int) $upper, (int) $cursor))
+            && ((int) db_value("SELECT ROW_COUNT()") > 0);
+    } catch (Throwable $e) {
+        // The upgrade runner throws on a failed statement. A lost connection
+        // refuses the rollback too, and has done it by itself.
+        try {
+            db("ROLLBACK");
+        } catch (Throwable $lost) {
+            unset($lost);
+        }
+
+        throw $e;
     }
 
-    if ($cursor >= $cutover) {
-        db("UPDATE config SET sfv_rollup_done = 1");
-    }
+    db($moved ? "COMMIT" : "ROLLBACK");
 
-    return array(
-        'cutover' => $cutover,
-        'cursor'  => $cursor,
-        'done'    => ($cursor >= $cutover),
-    );
+    return $moved;
 }
 
 /**

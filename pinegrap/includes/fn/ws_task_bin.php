@@ -454,6 +454,23 @@ function ws_task_delete_check($viewer, $task)
 }
 
 /**
+ * What deleting the newest copy of a running repeat does to the copies after
+ * it, for the question before the delete; '' for any other task. Pure.
+ *
+ * @param int        $task_id
+ * @param array|null $series ws_task_recurrences row of the task
+ * @return string
+ */
+function ws_task_bin_repeat_line($task_id, $series)
+{
+    if (!$series || ((string) $series['status'] !== 'active') || ((int) $series['last_task_id'] !== (int) $task_id)) {
+        return '';
+    }
+
+    return lang('This task repeats: no next copy is made while it is deleted, and the repeat ends when it is deleted for good. To skip only this copy, set it to Cancelled instead.');
+}
+
+/**
  * Put a task in the bin. Its running timers stop and keep what they counted;
  * a line in its channel and on the Site Log says who deleted it.
  *
