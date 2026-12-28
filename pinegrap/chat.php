@@ -2113,6 +2113,8 @@ function pg_chat_panel_strings()
         'delete' => lang('Delete'),
         'cancel' => lang('Cancel'),
         'request_failed' => lang('An error occurred.'),
+        'no_answer' => lang('The site did not answer. Check the connection and try again.'),
+        'file_no_answer' => lang('The site did not answer, so the file may not have been sent. Try again?'),
         'loading' => lang('Loading'),
         'online' => lang('Online'),
         'away' => lang('Away'),
@@ -2360,6 +2362,7 @@ function pg_chat_render_page()
         . pg_chat_page_styles() . '
         <script type="application/json" id="pg-chat-config">' . encode_json(pg_chat_page_config()) . '</script>'
         . pg_js_bundle_tags('assets/js/pg_voice_text.min.js') . '
+        <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/workspace_send_key.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js') . '" defer></script>
         <script src="' . h(pg_chat_script_url()) . '" defer></script>';
 }
 

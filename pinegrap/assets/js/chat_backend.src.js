@@ -167,6 +167,31 @@ function pgChatMount(options) {
         });
     }
 
+    // A reply or a file under one key (workspace_send_key.js, loaded before
+    // this script): when its answer is lost it is asked for once more, and
+    // the same thing sent again is the same message, not a second one.
+    // sign: what makes it the same.
+    var sentKeys = null;
+
+    function sentOnce(action, data, sign, done, fail) {
+        if (!window.PGWsSendKey) {
+            api(action, data, done, fail);
+            return;
+        }
+
+        sentKeys = sentKeys || window.PGWsSendKey.keeper();
+        sentKeys.send(sign, function (key) {
+            return new Promise(function (resolve, reject) {
+                api(action, Object.assign({ send_key: key }, data), resolve, function () {
+                    var error = new Error('');
+
+                    error.lost = true;
+                    reject(error);
+                });
+            });
+        }).then(done, fail);
+    }
+
     // ── Emoji palette ───────────────────────────────────────────────────
     // Plain characters the browser already draws: no font, no sprite sheet,
     // no external library. Each category is a space separated string so a
@@ -2043,17 +2068,18 @@ function pgChatMount(options) {
             }
 
             var reader = new FileReader();
+            var conversation = state.conversation;
 
-            reader.onload = function () {
+            function upload() {
                 if (attachButton) {
                     attachButton.disabled = true;
                 }
 
-                api('chat_attach', {
-                    conversation_id: state.conversation.id,
+                sentOnce('chat_attach', {
+                    conversation_id: conversation.id,
                     name: name,
                     data: reader.result
-                }, function (response) {
+                }, ['file', conversation.id, name, blob.size, blob.lastModified || 0].join('|'), function (response) {
                     if (attachButton) {
                         attachButton.disabled = false;
                     }
@@ -2063,14 +2089,22 @@ function pgChatMount(options) {
                         return;
                     }
 
-                    appendMessages(body, [response.data], true);
+                    if (state.conversation === conversation) {
+                        appendMessages(body, [response.data], true);
+                    }
                 }, function () {
                     if (attachButton) {
                         attachButton.disabled = false;
                     }
-                });
-            };
 
+                    // A recording cannot be picked again: it waits here.
+                    if (window.confirm(STR.file_no_answer)) {
+                        upload();
+                    }
+                });
+            }
+
+            reader.onload = upload;
             reader.readAsDataURL(blob);
         }
 
@@ -2253,6 +2287,7 @@ function pgChatMount(options) {
             sending = true;
             sendButton.disabled = true;
 
+            var talk = state.conversation;
             var payload = { conversation_id: state.conversation.id, body: body_text };
 
             // First message from a draft: the server creates the
@@ -2261,12 +2296,18 @@ function pgChatMount(options) {
                 payload.target_user_id = state.conversation.peer.id;
             }
 
-            api('chat_send', payload, function (response) {
+            sentOnce('chat_send', payload, ['text', payload.conversation_id, payload.target_user_id || 0, body_text].join('|'), function (response) {
                 sending = false;
                 sendButton.disabled = false;
 
                 if (response.status !== 'success') {
                     window.alert(response.message || '');
+                    return;
+                }
+
+                // Left while the answer was on its way: that talk's screen
+                // is gone, and this answer is not another one's.
+                if (state.conversation !== talk) {
                     return;
                 }
 
@@ -2287,6 +2328,7 @@ function pgChatMount(options) {
             }, function () {
                 sending = false;
                 sendButton.disabled = false;
+                window.alert(STR.no_answer);
             });
         }
 
