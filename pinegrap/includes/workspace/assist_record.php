@@ -426,7 +426,7 @@ function ws_assist_record_sentence($line, $context)
         case 'source_read': return ws_assist_record_source_read($values);
 
         case 'wake_set':
-            return array('text' => lang('Set a single wake'), 'detail' => array_values(array_filter(array(date('Y-m-d H:i', (int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
+            return array('text' => lang('Set a single wake'), 'detail' => array_values(array_filter(array(pg_short_time_text((int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
 
         case 'note':
         case 'rule_offered':
