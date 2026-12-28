@@ -42,7 +42,7 @@ function site_keeper_look_after_change($type, $to, $id = 5, $action = 'update')
 function site_keeper_look_after_run($world = array(), $mend = true, $again = false)
 {
 	if (!function_exists('PgKeeperLookTest\ws_keeper_look_after')) {
-		eval('namespace PgKeeperLookTest; class S { public static $w; public static $config; public static $did; } '
+		eval('namespace PgKeeperLookTest; class S { public static $w; public static $config; public static $did; public static $states; } '
 			. pg_test_function_source('ws_keeper_look_after') . pg_test_function_source('ws_keeper_look_close') . pg_test_function_source('ws_keeper_look_take') . pg_test_function_source('ws_keeper_look_keep') . '
 			function ws_keeper_job_is($job) { return $job["actor_id"] === PG_SITE_KEEPER_ID; }
 			function ws_keeper_look_kind($change) { return \ws_keeper_look_kind($change); }
@@ -59,7 +59,7 @@ function site_keeper_look_after_run($world = array(), $mend = true, $again = fal
 			function ws_keeper_look_told_today($id, $why) { return !empty(S::$w["told"]); }
 			function ws_keeper_look_mends($job) { return S::$w["mends"]; }
 			function ws_keeper_look_back($job, $change, $kind) { S::$did[] = "undo"; return S::$w["back"]; }
-			function ws_keeper_look_tell($job, $change, $state, $faults) { S::$did[] = "tell"; }
+			function ws_keeper_look_tell($job, $change, $state, $faults) { S::$did[] = "tell"; S::$states[] = $state . ((($state === "unseen") && isset(S::$config["keeper_looks"][$change["id"]])) ? " " . S::$config["keeper_looks"][$change["id"]]["why"] : ""); }
 			function ws_assist_request_add($job, $config) { S::$did[] = "ask"; S::$w["asked"] = $config["instruction"]; return 1; }
 			function ws_assist_kick_later() {}
 			function ws_assist_words_renew($id) {}
@@ -74,10 +74,10 @@ function site_keeper_look_after_run($world = array(), $mend = true, $again = fal
 		\PgKeeperLookTest\S::$w = $world + \PgKeeperLookTest\S::$w;
 	}
 
-	\PgKeeperLookTest\S::$did = array();
+	\PgKeeperLookTest\S::$did = \PgKeeperLookTest\S::$states = array();
 	$goes_on = \PgKeeperLookTest\ws_keeper_look_after(array('id' => 7, 'actor_id' => $world['actor'] ?? PG_SITE_KEEPER_ID, 'trial' => 0), $mend);
 
-	return array('goes_on' => $goes_on, 'did' => implode(' ', \PgKeeperLookTest\S::$did), 'looks' => \PgKeeperLookTest\S::$config['keeper_looks'] ?? array(), 'asked' => \PgKeeperLookTest\S::$w['asked'] ?? '');
+	return array('goes_on' => $goes_on, 'did' => implode(' ', \PgKeeperLookTest\S::$did), 'looks' => \PgKeeperLookTest\S::$config['keeper_looks'] ?? array(), 'asked' => \PgKeeperLookTest\S::$w['asked'] ?? '', 'states' => \PgKeeperLookTest\S::$states);
 }
 
 function site_keeper_look_after_found($state, $faults = array(), $why = '')
@@ -177,6 +177,9 @@ function test_site_keeper_look_after_what_cannot_be_seen_is_left()
 	$run = site_keeper_look_after_run(array('looks' => array('throws')));
 	pg_assert_same('open unseen tell', $run['did'], 'a look that failed ends nothing');
 	pg_assert_same('unreachable', $run['looks'][95]['why']);
+	pg_assert_same(array('unseen unreachable'), $run['states'], 'an article nobody could check is told as that, its reason kept before');
+	pg_assert_same(array('live'), site_keeper_look_after_run(array('looks' => array(site_keeper_look_after_found('fine'))))['states']);
+	pg_assert_same(array('left'), site_keeper_look_after_run(array('hand' => 'person', 'looks' => array(site_keeper_look_after_found('broken'))))['states']);
 }
 
 function test_site_keeper_look_after_two_never_look_at_once()
