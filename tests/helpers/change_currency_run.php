@@ -88,7 +88,7 @@ function change_currency_run_load($file, $names)
 
 	foreach ($names as $name) {
 		preg_match('/^function ' . $name . '\(.*?^}$/ms', $code, $match);
-		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
+		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
 	}
 }
 
@@ -97,6 +97,7 @@ function change_currency_run_drafts()
 	define('WS_FLOW_AI_PER_ANSWER', 2);
 	// The module it asks for is evaluated above already.
 	eval(substr(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php')), 5));
+	eval(substr(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');"), '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php')), 5));
 	define('WS_SCHEDULED_DRAFT_MAX', 500);
 	change_currency_run_load('flow_draft.php', array('ws_flow_ai_propose', 'ws_flow_draft_proposal_row'));
 	change_currency_run_load('scheduled_draft.php', array('ws_scheduled_draft_ai_step', 'ws_scheduled_draft', 'ws_scheduled_draft_change', 'ws_scheduled_draft_tidy', 'ws_scheduled_draft_condition', 'ws_scheduled_draft_messages', 'ws_scheduled_draft_line'));
@@ -226,7 +227,7 @@ switch ($ask['do'] ?? '') {
 
 	case 'flow':
 		change_currency_run_drafts();
-		$state = array('request' => $ask['request']);
+		$state = array('request' => $ask['request']) + (array) ($ask['state'] ?? array());
 		$out['answer'] = ws_flow_ai_propose(array('requested_by' => 1), $state, $ask['args']);
 		$out['draft'] = $state['proposals']['flows'][0]['snapshot'] ?? null;
 		break;

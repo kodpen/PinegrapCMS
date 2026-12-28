@@ -2609,6 +2609,16 @@ function ws_flow_ai_propose($row, &$state, $args)
         $graph = $made['graph'];
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');
+    // Asked once: a model that then says what it leaves out is heard.
+    $unchecked = (($flow === null) && ($ready === null) && empty($state['flow_start_asked'])) ? ws_draft_start_unchecked((string) ($state['request'] ?? ''), $graph) : '';
+
+    if ($unchecked !== '') {
+        $state['flow_start_asked'] = 1;
+
+        return array('error' => $unchecked);
+    }
+
     $problems = ws_flow_ai_problem_texts($graph);
 
     // What a template leaves to choose is the person's to fill in, no fault.
@@ -2662,7 +2672,7 @@ function ws_flow_ai_propose($row, &$state, $args)
         'ok'       => true,
         'drafted'  => $said,
         'problems' => $problems,
-        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.' . $sums['told']
+        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses the button on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.' . ws_draft_button_told() . $sums['told']
             // Whether a post goes live unread is not the model's to decide.
             . (empty($posts) ? '' : ' Say this too, in your own words: ' . implode(' ', $posts)),
     );
