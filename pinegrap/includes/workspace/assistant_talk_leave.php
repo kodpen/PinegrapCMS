@@ -151,6 +151,9 @@ function ws_talk_leave_kinds()
         // an undo (ai_store_kinds.php).
         'commission'     => 'asks',
         'cart_quote'     => 'asks',
+        // A subscription's move is about the customer's money; a cancel has
+        // no way back (change_subscription.php).
+        'subscription'   => 'asks',
         // An attribute's name and label go back as they came; its options
         // reach every product in them, so they and a delete are tier 3.
         'product_attribute' => 'may',

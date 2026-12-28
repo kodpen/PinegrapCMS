@@ -2581,6 +2581,12 @@ function pg_subscription_webhook_event($event, $status_before, $status_after)
 
         case 'status_cancelled':
             return 'subscription.cancelled';
+
+        case 'skipped':
+            return 'subscription.skipped';
+
+        case 'skip_taken_back':
+            return 'subscription.skip_taken_back';
     }
 
     return '';
@@ -2660,9 +2666,10 @@ function pg_subscription_price_pending_fields($row)
  * @param string $status_before
  * @param string $status_after
  * @param int    $order_id
+ * @param array  $beside       fields of this event alone (a skip's skipped_date)
  * @return bool true when an event was handed over
  */
-function pg_subscription_announce($id, $event, $status_before, $status_after, $order_id = 0)
+function pg_subscription_announce($id, $event, $status_before, $status_after, $order_id = 0, $beside = array())
 {
     $name = pg_subscription_webhook_event($event, $status_before, $status_after);
 
@@ -2685,7 +2692,7 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
         $row['order_number'] = ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '';
         $row['price_pending'] = pg_subscription_price_pending($row);
 
-        pg_announce($name, pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id));
+        pg_announce($name, pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id) + (array) $beside);
     } catch (\Throwable $exception) {
         log_activity(pg_log_lang(array(
             'string' => 'The webhook of subscription {var:1} could not be prepared: {var:2}',

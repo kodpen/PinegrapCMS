@@ -3903,13 +3903,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'page_publish':
             return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
         // A return request moved, a gift card issued or deleted, a
-        // commission's status, a cart quote made or cancelled, a product
-        // attribute (ai_store_kinds.php), the store's settings
+        // commission's status, a cart quote made or cancelled, a subscription
+        // moved, a product attribute (ai_store_kinds.php), the store's settings
         // (ai_store_setting_kinds.php).
         case 'return':
         case 'gift_card':
         case 'commission':
         case 'cart_quote':
+        case 'subscription':
         case 'product_attribute':
         case 'shipping_method':
         case 'shipping_zone':
@@ -6218,6 +6219,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
         } elseif ($sees && $pending && ws_order_document_is($type, $action)) {
             $warning = ws_order_documents_warning($viewer, $action, (int) $row['record_id'], $values);
+        } elseif ($sees && $pending && ($type === 'subscription')) {
+            $warning = ws_subscription_warning(ws_subscription_row((int) $row['record_id']), $values);
         } elseif ($sees && $pending && ($type === 'erp_invoice')) {
             $warning = ws_erp_invoice_warning($row);
         } elseif ($sees && $pending && in_array($type . ':' . $action, array('return:create', 'return:label'), true)) {

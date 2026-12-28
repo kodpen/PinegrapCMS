@@ -4722,7 +4722,7 @@ function api_schema() {
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'A customer\'s subscriptions',
 			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. order_number, card_last4, customer_name, customer_email and delivery_address are null without orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
-			'details' => 'order_id is the order that started it, order_number the number people see. For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, tax_exemption_ended when the customer has no tax exemption certificate that is valid on that day, so tax is charged, tax_exemption_valid when there is one again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name, customer_email and delivery_address are payment and order data; customer_email is the account\'s current address, where the receipts go. delivery_address is where the next renewal goes: source chosen (an entry of the customer\'s address book, its address_book_id) or first_order, fell_back when the entry chosen before is gone; null when nothing is sent. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
+			'details' => 'order_id is the order that started it, order_number the number people see. For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, tax_exemption_ended when the customer has no tax exemption certificate that is valid on that day, so tax is charged, tax_exemption_valid when there is one again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name, customer_email and delivery_address are payment and order data; customer_email is the account\'s current address, where the receipts go. delivery_address is where the next renewal goes: source chosen (an entry of the customer\'s address book, its address_book_id) or first_order, fell_back when the entry chosen before is gone; null when nothing is sent. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. skipped_date is the day of a delivery left out, until the next charge. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused, subscription.resumed, subscription.skipped and subscription.skip_taken_back.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -4831,6 +4831,43 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.skip',
+			'method'  => 'POST',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/skip',
+			'scope'   => 'customers:write',
+			'handler' => 'api_customers_subscriptions_skip',
+			'dry_run' => true,
+			'returns' => 'Subscription',
+			'summary' => 'Skip a subscription\'s next delivery',
+			'description' => 'The next charge moves to the next date of its series; nothing is charged and no order is made for the period left out. Only for an active subscription something is delivered for, before the day of the charge, and one delivery at a time: again after the next charge. actions holds skip while it is possible. dry_run answers the new next_charge_at. 409 subscription_move_refused with the reason; 404 for a subscription that is not this customer\'s. Announced as subscription.skipped.',
+			'details' => 'The move is the one the customer makes in My Account, written to the subscription\'s history under this application\'s name. A set number of payments stays, so the end moves by one period; a price change already told for the date left out is charged at the next charge. No e-mail is sent. POST …/unskip takes it back.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'date',            'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD: the day of next_charge_at as you read it, in the site\'s time zone. With another day than the subscription has now nothing is skipped: 409. Left out, the next delivery is skipped whichever it is.')
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.unskip',
+			'method'  => 'POST',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/unskip',
+			'scope'   => 'customers:write',
+			'moves_money' => true,
+			'handler' => 'api_customers_subscriptions_unskip',
+			'dry_run' => true,
+			'returns' => 'Subscription',
+			'summary' => 'Take back a skipped delivery',
+			'description' => 'The delivery of skipped_date is made after all and charged on that day again. Only while that day is still ahead and nothing was charged since. actions holds unskip while it is possible. dry_run answers the new next_charge_at. 409 subscription_move_refused with the reason; 404 for a subscription that is not this customer\'s. Announced as subscription.skip_taken_back.',
+			'details' => 'The move is the one the customer makes in My Account, written to the subscription\'s history under this application\'s name. No e-mail is sent. The delivery may then be skipped again.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'date',            'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD: skipped_date as you read it. With another day than the subscription has now nothing is taken back: 409.')
 			)
 		),
 

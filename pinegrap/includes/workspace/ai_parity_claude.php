@@ -195,6 +195,7 @@ function ws_ai_parity_kinds()
         'cart_quote'           => 'cart_quotes.create',
         'contact'              => 'customers.update',
         'commission'           => 'commissions.update',
+        'subscription'         => 'customers.subscriptions.skip',
         'gift_card'            => 'gift_cards.create',
         'offer'                => 'offers.create',
         'shipping_method'      => 'store.shipping_methods.create',

@@ -198,7 +198,7 @@ function test_workspace_flow_trigger_every_code_has_its_list()
 		// Words, addresses and links.
 		'comment', 'note', 'text', 'body', 'subject', 'description', 'sentence', 'products_text', 'tracking_numbers_text', 'email', 'address', 'customer_email', 'phone', 'customer_phone', 'from', 'tracking_url', 'reorder_url',
 		// Days, moments, figures and a currency's own code.
-		'delivery_date', 'refund_due_by', 'usual_days', 'next_charge_at', 'review_on', 'start_at', 'end_at', 'checked_in_at', 'issue_date', 'due_date', 'valid_until', 'date', 'completed_at', 'day', 'expires_at', 'currency',
+		'delivery_date', 'skipped_date', 'refund_due_by', 'usual_days', 'next_charge_at', 'review_on', 'start_at', 'end_at', 'checked_in_at', 'issue_date', 'due_date', 'valid_until', 'date', 'completed_at', 'day', 'expires_at', 'currency',
 	);
 	// Free in one event, a code in another: the note given with a credit and
 	// the name of its kind.

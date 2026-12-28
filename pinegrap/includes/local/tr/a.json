@@ -979,6 +979,7 @@
     "A delivery note is written for a sale; a purchase bill has none.": "İrsaliye satış için kesilir; alış faturasının irsaliyesi olmaz.",
     "A delivery note is written only for a sales invoice; {var:1} is not one.": "İrsaliye yalnız satış faturası için yazılır; {var:1} satış faturası değil.",
     "A delivery note was issued for {var:1} on Claude's proposal: {var:2}": "{var:1} için Claude'un önerisiyle irsaliye kesildi: {var:2}",
+    "A delivery of a subscription is skipped": "Bir aboneliğin teslimatı atlanır",
     "A delivery robot on its first test run in the new lab.": "Yeni laboratuvarda ilk deneme sürüşündeki bir teslimat robotu.",
     "A delivery van with flowers in buckets": "Kovalarda çiçeklerle bir teslimat aracı",
     "A demonstration site does not read WhatsApp templates.": "Tanıtım sitesi WhatsApp şablonlarını okumaz.",
