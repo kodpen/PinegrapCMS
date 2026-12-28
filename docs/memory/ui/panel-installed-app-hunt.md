@@ -15,13 +15,13 @@ description: Bug hunt of the panel installed as an app on a phone, and on a bad 
 - The panel's chat said nothing of a reply or a file without an answer, and the reply sent again reached the customer twice: `chat-window-send-and-unread.md`.
 - A button of a form nobody typed in (Save, Mark as shipped) opened the browser's error page without a connection. The form keeper asks first then, as for typed work: `asksFirst()` in `pg_form_keeper.js`.
 - Signing out left the panel's notifications on the device: `device-notifications.md`.
+- The manifest held an installed panel upright, also on a tablet: `panel-offline-and-install.md`.
 
 ## What read clean?
 - Install, start while signed out (the sign-in screen, then the dashboard), the notice in the panel's language, no panel page in a cache.
 - A Workspace message with two files: refused without a line, words and files stay, sent once when the line is back.
 
 ## What is left?
-- The manifest asks for `portrait-primary`: an installed panel does not turn on an Android tablet.
 - Not walked again, as earlier hunts did: tasks and notes on a slow line (`panel-slow-connection-hunt.md`), a page left open overnight (`panel-open-overnight-hunt.md`), an update while the panel is open (`platform/updated-while-open-hunt.md`).
 - Not tried: two sites on one phone, a real phone, Safari, a push on a real device, a call over a weak line.
 
