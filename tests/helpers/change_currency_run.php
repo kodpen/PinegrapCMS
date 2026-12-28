@@ -36,6 +36,8 @@ function ws_change_currencies()
 		'EUR' => array('name' => 'Euro', 'symbol' => '€', 'rate' => '0.9'),
 	);
 
+	$shop += (array) ($ask['more_currencies'] ?? array());
+
 	return empty($ask['one']) ? $shop : array_slice($shop, 0, 1, true);
 }
 
@@ -79,6 +81,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
 $source = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');", '', $source);
 $source = str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');"), '', $source);
 eval(substr($source, 5));
+// The line of a card where the check gives up, over the functions above.
+eval(substr(preg_replace('/^\s*require_once\(.*$/m', '', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php'))), 5));
 
 // The two doors a draft comes through, the drafting itself aside: the graph
 // a flow is drafted with, the condition a scheduled action is.
@@ -88,7 +92,7 @@ function change_currency_run_load($file, $names)
 
 	foreach ($names as $name) {
 		preg_match('/^function ' . $name . '\(.*?^}$/ms', $code, $match);
-		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
+		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
 	}
 }
 
@@ -96,7 +100,7 @@ function change_currency_run_drafts()
 {
 	define('WS_FLOW_AI_PER_ANSWER', 2);
 	// The module it asks for is evaluated above already.
-	eval(substr(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php')), 5));
+	eval(substr(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php')), 5));
 	eval(substr(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');"), '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php')), 5));
 	change_currency_run_load('flow_draft.php', array('ws_flow_draft_again'));
 	define('WS_SCHEDULED_DRAFT_MAX', 500);
@@ -213,6 +217,24 @@ switch ($ask['do'] ?? '') {
 					$out[$door][] = $stop->getMessage();
 				}
 			}
+		}
+		break;
+
+	// The sentences of a hundredths amount in a currency beside a line.
+	case 'doubts':
+		foreach ($ask['cases'] as $case) {
+			$out['doubts'][] = implode(' ', ws_change_currency_doubts(array(array('minor' => $case[1], 'own' => 'USD', 'said' => $case[2], 'converts' => true, 'field' => 'price')), $case[0], ws_change_currencies()));
+		}
+		break;
+
+	// The line of kept rows: each a ws_ai_changes row with its fields.
+	case 'kept':
+		function db_item($sql) { global $ask; return $ask['kept_request']; }
+		function db_value($sql) { global $ask; return json_encode($ask['config'] ?? array()); }
+		function ws_message($id) { global $ask; return array('body' => $ask['message']); }
+
+		foreach ($ask['rows'] as $name => $row) {
+			$out['lines'][$name] = ws_change_currency_doubt_line($row['row'] + array('request_id' => 4, 'record_id' => 3), $row['fields']);
 		}
 		break;
 

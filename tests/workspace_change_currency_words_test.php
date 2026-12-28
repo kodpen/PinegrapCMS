@@ -334,7 +334,57 @@ function test_change_currency_words_doors()
 function test_change_currency_words_number()
 {
 	foreach (array('yüz elli' => 150, 'on bin' => 10000, 'onbeş' => 15, 'iki yüz elli bin' => 250000, 'dört buçuk' => 4.5, 'bin beş yüz' => 1500, 'iki buçuk milyon' => 2500000,
-		'twenty-five' => 25, 'one hundred and fifty' => 150, 'four and a half' => 4.5, 'four ninety-nine' => null, 'ten five' => null, 'half' => null) as $words => $number) {
+		'twenty-five' => 25, 'one hundred and fifty' => 150, 'four and a half' => 4.5, 'four ninety-nine' => null, 'ten five' => null, 'half' => null, 'fünfundzwanzig' => 25, 'quatre-vingts' => 80, 'quatre-vingt-dix' => 90, 'soixante-quinze' => 75, 'treinta y cinco' => 35) as $words => $number) {
 		pg_assert_same(($number === null) ? null : (float) $number, ws_change_currency_word_number($words), $words);
+	}
+}
+
+/** Currency words, number words and counts in German, French and Spanish. */
+function test_change_currency_words_five_languages()
+{
+	change_currency_words_caught(array(
+		array('Pon el precio a 400 dólares el lunes', 400, 'USD'),
+		array('Pon el precio a 400 dolares', 400, 'USD'),
+		array('Pon el precio a 400 liras turcas', 400, 'TRY'),
+		array('Mets le prix à 400 dollars lundi', 400, 'USD'),
+		array('Mets le prix à 400 livres turques', 400, 'TRY'),
+		array('Setze den Preis auf 400 türkische Lira', 400, 'TRY'),
+		array('4 Stück für 400 €', 400, 'EUR'),
+		array('4 pièces pour 400 €', 400, 'EUR'),
+		array('4 piezas por 400 €', 400, 'EUR'),
+		array('In 4 Tagen auf 400 Euro', 400, 'EUR'),
+		array('Dans 4 jours à 400 euros', 400, 'EUR'),
+		array('En 4 días a 400 euros', 400, 'EUR'),
+		array('PG-7 auf 400 Dollar, PG-8 auf zehn Dollar', 400, 'USD'),
+		array('Mets un des produits à 100 €', 100, 'EUR'),
+		array('Setze eine Tasse auf 100 €', 100, 'EUR'),
+		array('Pon una taza a 100 euros', 100, 'EUR'),
+	));
+
+	foreach (array(
+		array('Nicht $400, sondern vier Dollar', 400, 'USD'),
+		array('Nicht 1.500 €, sondern fünfzehn Euro', 1500, 'EUR'),
+		array('Nicht 2.500 €, sondern fünfundzwanzig Euro', 2500, 'EUR'),
+		array('Nicht 40.000 €, sondern vierhundert Euro', 40000, 'EUR'),
+		array('Pas 400 €, quatre euros', 400, 'EUR'),
+		array('Pas 2.100 €, vingt et un euros', 2100, 'EUR'),
+		array('Pas 1.700 €, dix-sept euros', 1700, 'EUR'),
+		array('Pas 40.000 €, quatre cents euros', 40000, 'EUR'),
+		array('Pas 8.000 €, quatre-vingts euros', 8000, 'EUR'),
+		array('No 400 dólares, sino cuatro dólares', 400, 'USD'),
+		array('No 1.100 €, once euros', 1100, 'EUR'),
+		array('No 3.500 €, treinta y cinco euros', 3500, 'EUR'),
+		array('No 50.000 €, quinientos euros', 50000, 'EUR'),
+		array('99 Prozent Rabatt auf 400 €', 400, 'EUR'),
+		array('99 pour cent de remise sur 400 €', 400, 'EUR'),
+		array('99 por ciento de descuento sobre 400 €', 400, 'EUR'),
+		array('100 Stück für 400 € insgesamt, Preis pro Stück?', 400, 'EUR'),
+		array('Not $50, fifty cents', 50, 'USD'),
+	) as $case) {
+		pg_assert_same('', change_currency_words_ask($case[0], $case[1], $case[2]), $case[1] . ' beside: ' . $case[0]);
+	}
+
+	foreach (array('four ninety-nine' => 499, 'dört elli' => 450, 'twelve fifty' => 1250, 'ten five' => null, 'four' => null) as $words => $price) {
+		pg_assert_same($price, ws_change_currency_word_price($words), $words);
 	}
 }

@@ -5909,6 +5909,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $may = $asker && $sees && ws_change_allowed($viewer, $type, 0);
             $asks = $pending && ws_change_row_asks_always($row, $types);
             $items = array();
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');
+            $doubt = ($sees && $pending && !$work && is_array($spec)) ? ws_change_currency_doubt_line($row, $spec) : '';
 
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
                 $items[] = array('label' => (string) $sample['label'], 'from' => (string) $sample['from'], 'to' => (string) $sample['to'], 'html' => '')
@@ -5928,7 +5930,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 'count'        => $bulk['total'],
                 'hidden'       => !$sees,
                 'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
-                'warning'      => ($work && $sees && $pending) ? ws_bulk_work_warning($spec, $held) : '',
+                'warning'      => ($work && $sees && $pending) ? ws_bulk_work_warning($spec, $held) : $doubt,
                 // Asked every time: the card's two answers.
                 'words'        => $asks ? ws_change_asks_words() : null,
                 'note'         => ($pending && ws_change_no_way_back($row, $types)) ? lang('This cannot be undone.') : '',
