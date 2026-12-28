@@ -414,6 +414,9 @@ function test_workspace_model_anthropic_answer()
 
 	// An error body stays where ws_model_http_error() reads it.
 	$error = array('type' => 'error', 'error' => array('type' => 'authentication_error', 'message' => 'invalid x-api-key'));
+	$full = ws_model_anthropic_answer(array('content' => array(array('type' => 'text', 'text' => 'The first')), 'stop_reason' => 'model_context_window_exceeded'));
+	pg_assert_same('length', $full['choices'][0]['finish_reason'], 'a full window cuts the answer off too');
+
 	pg_assert_same($error, ws_model_anthropic_answer($error));
 	pg_assert_same(null, ws_model_anthropic_answer(null));
 	pg_assert_contains('invalid x-api-key', ws_model_http_error(array('name' => 'Claude'), array('http' => 401, 'json' => $error, 'errno' => 0, 'error' => '')));
