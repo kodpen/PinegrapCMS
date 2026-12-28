@@ -29,10 +29,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * How many tied users and current accounts are read. One of each is the rule
- * of the forms; older data may hold more.
+ * of the forms; older data may hold more. Past these the card says that some
+ * are left out.
  */
-define('PG_PERSON_USERS_MAX', 3);
-define('PG_PERSON_ACCOUNTS_MAX', 5);
+define('PG_PERSON_USERS_MAX', 20);
+define('PG_PERSON_ACCOUNTS_MAX', 20);
 
 /**
  * The words for the kinds of record a person has.
@@ -111,8 +112,9 @@ function pg_person_contact_id($type, $id)
  * @param string $type contact, user_account or erp_account
  * @param int    $id
  * @return array|null contact_id (0 for none; kept when the contact is gone),
- *                    contact (row or null), users (rows), accounts (rows);
- *                    null when there is no such record
+ *                    contact (row or null), users (rows), accounts (rows),
+ *                    more_users and more_accounts (true when some were left
+ *                    out); null when there is no such record
  */
 function pg_person_rows($type, $id)
 {
@@ -155,20 +157,41 @@ function pg_person_rows($type, $id)
             $contact = null;
         }
 
-        $users = (array) db_items($user_sql . " WHERE user_contact = '" . $contact_id . "' ORDER BY user_id LIMIT " . PG_PERSON_USERS_MAX);
+        $users = (array) db_items($user_sql . " WHERE user_contact = '" . $contact_id . "' ORDER BY user_id LIMIT " . (PG_PERSON_USERS_MAX + 2));
 
         if ($erp) {
-            $accounts = (array) db_items($account_sql . " WHERE contact_id = '" . $contact_id . "' ORDER BY status = 'active' DESC, id LIMIT " . PG_PERSON_ACCOUNTS_MAX);
+            $accounts = (array) db_items($account_sql . " WHERE contact_id = '" . $contact_id . "' ORDER BY status = 'active' DESC, id LIMIT " . (PG_PERSON_ACCOUNTS_MAX + 2));
         }
     }
 
-    if (($type === 'user_account') && !in_array($id, array_map('intval', array_column($users, 'user_id')), true)) {
-        array_unshift($users, $own);
-    } elseif (($type === 'erp_account') && !in_array($id, array_map('intval', array_column($accounts, 'id')), true)) {
-        array_unshift($accounts, $own);
+    list($users, $more_users) = pg_person_rows_kept($users, 'user_id', PG_PERSON_USERS_MAX, ($type === 'user_account') ? $own : null);
+    list($accounts, $more_accounts) = pg_person_rows_kept($accounts, 'id', PG_PERSON_ACCOUNTS_MAX, ($type === 'erp_account') ? $own : null);
+
+    return array('contact_id' => max(0, $contact_id), 'contact' => $contact, 'users' => $users, 'accounts' => $accounts,
+        'more_users' => $more_users, 'more_accounts' => $more_accounts);
+}
+
+/**
+ * The first rows of those read, with the record the read was started from
+ * among them wherever it stands. Pure.
+ *
+ * @param array      $read up to two rows more than $max: one tells that some
+ *                         are left out, the other is there in case that one
+ *                         is $own
+ * @param string     $key  the id column
+ * @param int        $max
+ * @param array|null $own  the row the read was started from
+ * @return array array(rows, whether some were left out)
+ */
+function pg_person_rows_kept($read, $key, $max, $own)
+{
+    $kept = array_slice($read, 0, $max);
+
+    if (is_array($own) && !in_array((int) $own[$key], array_map('intval', array_column($kept, $key)), true)) {
+        array_unshift($kept, $own);
     }
 
-    return array('contact_id' => max(0, $contact_id), 'contact' => $contact, 'users' => $users, 'accounts' => $accounts);
+    return array($kept, count($read) > count($kept));
 }
 
 /**
@@ -251,7 +274,8 @@ function pg_person_contact_open($viewer, $contact_id)
  *               screen would refuse), and for a contact company, email,
  *               member_id, file_id, image (pg_person_contact_photo()); for
  *               a user email, role; for an account account_kind, status,
- *               balance (minor units, positive when the account owes)
+ *               balance (minor units, positive when the account owes).
+ *               more_users and more_accounts: some were left out
  */
 function pg_person_records_build($type, $id, $rows, $viewer, $contact_open)
 {
@@ -278,7 +302,8 @@ function pg_person_records_build($type, $id, $rows, $viewer, $contact_open)
         return $out + $seen;
     };
 
-    $out = array('contact' => null, 'users' => array(), 'accounts' => array());
+    $out = array('contact' => null, 'users' => array(), 'accounts' => array(),
+        'more_users' => !empty($rows['more_users']), 'more_accounts' => !empty($rows['more_accounts']) && !empty($viewer['erp']));
     $linked = (($type === 'erp_account') && !empty($viewer['erp'])) ? (string) ($viewer['linked_contact'] ?? '') : '';
 
     if (is_array($rows['contact'])) {
@@ -418,7 +443,17 @@ function pg_person_ledger_html($records, $may_open)
             . (($account['status'] === 'passive') ? ' <span class="badge theme-secondary">' . h(lang('Passive')) . '</span>' : '') . '</span></a>';
     }
 
-    return $html;
+    return $html . (!empty($records['more_accounts']) ? pg_person_more_html() : '');
+}
+
+/**
+ * The line under a list of users or accounts that does not hold them all.
+ *
+ * @return string
+ */
+function pg_person_more_html()
+{
+    return '<div class="small fg-secondary">' . h(lang('Only the first of them are listed.')) . '</div>';
 }
 
 /**
@@ -521,7 +556,7 @@ function pg_person_records_card_html($records, $options = array())
 {
     $contact = $records['contact'];
     $people = !empty($contact['own']) ? $records['users'] : array_filter(array($contact));
-    $body = pg_person_rows_html($people, $options);
+    $body = pg_person_rows_html($people, $options) . ((!empty($contact['own']) && !empty($records['more_users'])) ? pg_person_more_html() : '');
     $contact_url = (empty($contact['own']) && $contact) ? pg_person_row_url($contact, $options) : '';
     $ledger = pg_person_ledger_html($records, !empty($options['open_account']));
 

@@ -207,6 +207,23 @@ function test_erp_connected_records_other_accounts_of_the_contact_only()
 	pg_assert_same('', $run[1], 'nor is another one offered to be opened');
 }
 
+// The open account may stand after the last one that is read (a passive one of
+// many): it is still the open one, and the others are listed.
+function test_erp_connected_records_open_account_is_its_own_wherever_it_stands()
+{
+	$run = erp_connected_records_run('for ($i = 1; $i <= PG_PERSON_ACCOUNTS_MAX; $i++) { $GLOBALS["rows"]["erp_accounts"][] = array("id" => (string) (200 + $i), "contact_id" => "5", "kind" => "customer", "title" => "Shop " . $i, "balance" => "0", "status" => "active"); }'
+		. ' $last = 200 + PG_PERSON_ACCOUNTS_MAX; $say = function ($account_id, $user) { $records = erp_connected_records($account_id, 5, $user)["records"]; $own = array(); foreach ($records["accounts"] as $account) { if ($account["own"]) { $own[] = $account["id"]; } } return array($own, count($records["accounts"]), $records["more_accounts"] ?? null); };'
+		. ' $out = array($last, PG_PERSON_ACCOUNTS_MAX, $say($last, $clerk), $say($last, $admin), $say(70, $clerk));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array($run[0]), $run[1] + 1, false), $run[2], 'a clerk: the open account stands with the others, and none is left out');
+	pg_assert_same($run[2], $run[3], 'an administrator reads the same');
+	pg_assert_same(array(array(70), $run[1], true), $run[4], 'from the first of them the last is left out, which is known');
+}
+
 function test_erp_connected_records_new_account_takes_what_was_left_empty()
 {
 	$run = erp_connected_records_run('$empty = array("title" => "T", "email" => "", "phone" => " ", "address" => "", "district" => "", "city" => "", "state" => "", "postcode" => "", "country_code" => "TR", "tax_number" => "", "tax_office" => "");'
