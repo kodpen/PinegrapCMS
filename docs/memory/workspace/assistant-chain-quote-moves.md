@@ -11,7 +11,7 @@ description: A sales quote accepted, rejected, opened again and e-mailed by an a
 ## Whom does the mail go to?
 - The person who presses sees the address in a box, filled in as the quote's screen fills its own (`erp_mail_paper_recipient()`), and can change it. Empty or wrong: refused with the reason, nothing sent. The question before the press names what stands in the box.
 - The address is part of the press alone: in no field, snapshot, decision, message or tool answer. Another member of the channel reads "The person who applies it sees the address it goes to." An SMTP error is kept with "…" in the address's place.
-- A switch beside it, off at first, adds a new guest link; it shows only on an open quote nobody signed.
+- A switch beside it, off at first, adds a new guest link; it shows only on an open quote nobody signed, as the waiting steps before it leave the quote (#22547): elsewhere the press would be refused.
 - No "Approve all", tier, leave, job or application can send it, since none of them can give an address.
 
 ## Why does it go once?

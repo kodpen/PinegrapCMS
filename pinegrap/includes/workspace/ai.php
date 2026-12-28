@@ -5268,7 +5268,15 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         $tokens = array_merge($tokens, ws_tokens($row['body']));
     }
 
-    $refs = ws_refs_resolve($viewer, $tokens);
+    // What an assistant's answer among them made stands on its cards alone.
+    $made = array();
+
+    if (in_array('app', array_column($rows, 'sender_kind'), true)) {
+        ws_ai_cards_load();
+        $made = ws_ai_answers_made_told($viewer, $rows, $per, $rest !== null);
+    }
+
+    $refs = ws_refs_resolve($viewer, array_merge($tokens, ws_tokens(implode("\n", $made))));
 
     // A voice message is read with its transcript once written out.
     $heard = function_exists('ws_voice_transcripts') ? ws_voice_transcripts($rows) : array();
@@ -5327,7 +5335,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
 
         $text = ws_ai_text($viewer, (string) $row['body'], $refs, $per);
         $text = isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text;
-        $lines[(int) $row['id']] = $line . ' ' . ws_forward_told_beside($text, $forwarded[(int) $row['id']] ?? array(), $per);
+        $lines[(int) $row['id']] = $line . ' ' . ws_forward_told_beside($text, $forwarded[(int) $row['id']] ?? array(), $per)
+            . (isset($made[(int) $row['id']]) ? "\n" . ws_ai_text($viewer, $made[(int) $row['id']], $refs) : '');
     }
 
     // Within the budget: the newest messages that fit, the rest left to
@@ -6182,7 +6191,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
 
         $tries = (int) ($row['ai_attempts'] ?? 0);
         ws_ai_cards_load();
-        $present = ws_ai_task_present($asker, $task) + array_filter(array('files' => ws_ai_task_files_told($asker, $task)));
+        $present = ws_ai_task_present($asker, $task) + array_filter(array('files' => ws_ai_task_files_told($asker, $task), 'documents' => ws_ai_earlier_documents($row)));
 
         $parts[] = $context['delegated']
             ? 'The task, handed to you. The people on it stay responsible for it:'

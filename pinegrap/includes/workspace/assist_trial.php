@@ -100,6 +100,7 @@ function ws_assist_trial_tool_kinds()
         'keeper_note'         => 'send',
         'hand_over'           => 'send',
         'name_stuck_cause'    => 'send',
+        'set_wake'            => 'send',
         'write_document'      => 'send',
         'draft_post'          => 'send',
         'propose_scheduled_action' => 'send',

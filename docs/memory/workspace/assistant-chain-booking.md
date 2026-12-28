@@ -8,6 +8,9 @@ description: A booking cancelled with its deposit given back in one chain card, 
 - Each step asks its own right: the booking's scope and the shop's. Both are tier 3: only a person's own press applies them, in a scheduled job and a flow too.
 - The card says how the customer hears of the cancellation (`pg_booking_message_ahead_text()`), the amount and through which service it goes back. The step carries the mark "E-mails the customer" only where a mail goes.
 
+## Does the card of a booking made or confirmed say it?
+- Yes, with the same sentence and mark (`ws_booking_told_ways()`, #22547): a booking made as confirmed, and a request or a hold confirmed. Before, the card was silent and the confirmation went out at the press. A request, "done", "no show" and a booking confirmed already say nothing.
+
 ## When is the refund refused?
 - The booking has no order, nothing was paid through it, or the money was given back already: a sentence says which and that the cancellation is proposed on its own (`ws_booking_chain_refusal()`). The state is `pg_booking_deposit_view()`'s, as on the booking's screen.
 - Without the shop's right the answer is that right's refusal, never what became of the order's money.

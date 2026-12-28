@@ -212,3 +212,60 @@ function test_assistant_channel_cards_script_for_every_reader()
 	pg_assert_same(2, substr_count($screen, 'ws_ai_made_script()'));
 	pg_assert_contains("pg_js_bundle_tags_once('assets/js/pg_assistant.min.js')", pg_test_function_source('ws_ai_made_script'));
 }
+
+// A picture nobody drew leaves a blank file: a guest reads that it was not
+// drawn and is sent no file, and the API marks it.
+function test_assistant_channel_cards_never_drawn()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
+	if (!function_exists('Pgacn\\ws_ai_made_guest_map')) {
+		eval('namespace Pgacn; const URL_SCHEME = "https://"; const HOSTNAME_SETTING = "example.com";
+			function ws_ai_cards_load() {}
+			function ws_file_kind($name) { return "image"; }
+			function ws_ai_made_map($viewer, $ids) { return array(20 => $GLOBALS["acn"]); } '
+			. pg_test_function_source('ws_ai_made_guest_map') . "\n" . pg_test_function_source('ws_ai_made_guest_file') . "\n" . pg_test_function_source('ws_api_message_made'));
+	}
+
+	$card = array('file_id' => 4, 'name' => 'sun.png', 'url' => '/sun.png', 'pending' => false, 'failed' => false, 'size' => '200 × 200');
+	$blank = array('file_id' => 5, 'name' => 'moon.png', 'url' => '/moon.png', 'failed' => true, 'size' => 'Not drawn: no panel tab was open.') + $card;
+	$GLOBALS['acn'] = array('pictures' => array($card, $blank), 'videos' => array(), 'documents' => array(), 'lines' => array('A line.'));
+
+	$guest = \Pgacn\ws_ai_made_guest_map(array(20), '/guest')[20];
+	pg_assert_same(array('sun.png'), array_column($guest['files'], 'name'));
+	pg_assert_same(array('A line.', 'moon.png · Not drawn: no panel tab was open.'), $guest['lines']);
+	pg_assert_same('sun.png', \Pgacn\ws_ai_made_guest_file(20, 4));
+	pg_assert_same('', \Pgacn\ws_ai_made_guest_file(20, 5), 'no blank is sent');
+
+	$told = \Pgacn\ws_api_message_made(array('id' => 3), array('id' => 20, 'sender_kind' => 'app', 'deleted_at' => 0));
+	pg_assert_same(array(false, true), array_column($told, 'failed'));
+	pg_assert_same(array_keys(ws_api_message_made_schema()), array_keys($told[0]), 'as the description says');
+}
+
+// The channel an assistant reads tells what its earlier answers made: a
+// document stands on the card alone, and "make it shorter" needs its words.
+function test_assistant_channel_cards_told_to_the_next_request()
+{
+	$long = str_repeat('a', WS_AI_MADE_TOLD_MAX + 50);
+	$map = array(
+		20 => array('pictures' => array(array('name' => 'sun.png', 'file_id' => 4), array('name' => 'moon.png', 'file_id' => 5, 'failed' => true)), 'videos' => array(array('name' => 'clip.mp4', 'file_id' => 6)),
+			'documents' => array(array('title' => 'Old', 'text' => $long))),
+		21 => array('pictures' => array(), 'videos' => array(), 'documents' => array(array('title' => 'Plan', 'text' => $long))),
+		22 => array('pictures' => array(), 'videos' => array(), 'documents' => array(), 'lines' => array('It is being drawn.')),
+	);
+
+	$told = ws_ai_answers_made_lines($map, 400, false);
+	pg_assert_same(array(21, 20), array_keys($told));
+	pg_assert_contains('(it made the picture sun.png, file 4)', $told[20]);
+	pg_assert_contains('(it made the picture moon.png, file 5, never drawn)', $told[20]);
+	pg_assert_contains('(it made the video clip.mp4, file 6)', $told[20]);
+	pg_assert_contains("(it wrote the document \"Plan\":\n" . str_repeat('a', 400) . "…\n", $told[21]);
+	pg_assert_contains('read_channel reads more', $told[21]);
+
+	$told = ws_ai_answers_made_lines($map, 800, true);
+	pg_assert_same(WS_AI_MADE_TOLD_MAX, substr_count(explode('":', $told[21])[1], "a") - substr_count("\n(end of the document, cut here))", 'a'), 'the newest one whole but for its limit');
+	pg_assert_true(mb_strlen($told[20]) < 1200, 'an older one by its start');
+
+	pg_assert_same(array(), ws_ai_answers_made_told(array('id' => 3), array(array('id' => 1, 'sender_kind' => 'user', 'deleted_at' => 0), array('id' => 2, 'sender_kind' => 'app', 'deleted_at' => 5)), 400, false), 'nothing is read for people\'s words');
+	pg_assert_contains('ws_ai_answers_made_told($viewer, $rows, $per, $rest !== null)', pg_test_function_source('ws_ai_channel_context'));
+}

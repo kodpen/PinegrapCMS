@@ -296,6 +296,9 @@ function test_site_keeper_gate_says_why_by_name()
 	$line = ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'outside', 'names' => array('products'))), $context);
 	pg_assert_same(array(lang('Not done: outside the permission'), array(ws_assist_areas()['products']['label'])), array($line['text'], $line['detail']), 'the job\'s record says it in words');
 	pg_assert_same(lang('Not done: words from outside were read'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'words', 'names' => array())), $context)['text']);
+	$at = mktime(8, 30, 0, 3, 11, 2026);
+	$line = ws_assist_record_sentence(array('kind' => 'wake_set', 'values' => array('at' => $at, 'note' => 'Has order 7 shipped?')), $context);
+	pg_assert_same(array(lang('Set a single wake'), array(pg_short_time_text($at), '"Has order 7 shipped?"')), array($line['text'], $line['detail']), 'in the site\'s date and clock');
 	pg_assert_same(lang('Not done: people undid this kind of change twice'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'undone', 'names' => array())), $context)['text']);
 	pg_assert_same(lang('Not done: the site\'s settings'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'site', 'names' => array())), $context)['text']);
 }
@@ -322,7 +325,7 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	$held[] = 'load_tools';
 	// Of the keeper alone: each changes no record of the site and refuses by
 	// its own checks.
-	$own = array('keeper_note', 'hand_over', 'name_stuck_cause');
+	$own = array('keeper_note', 'hand_over', 'name_stuck_cause', 'set_wake');
 	$held = array_merge($held, $own);
 	$not = array_keys(ws_keeper_tools_not());
 
