@@ -1029,6 +1029,18 @@ function ws_talk_piece_open($user_id, $id)
 }
 
 /**
+ * Whether a piece is the picture of a canvas that is kept already, blank
+ * until it is drawn. Pure.
+ *
+ * @param array $piece
+ * @return bool
+ */
+function ws_talk_piece_of_canvas($piece)
+{
+    return ((string) ($piece['kind'] ?? '') === 'picture') && ((int) ($piece['file_id'] ?? 0) > 0);
+}
+
+/**
  * A picture a tab drew, taken as the Studio takes one
  * (pg_design_ai_picture_take()): the file's newest version still the one
  * asked for, still pending.

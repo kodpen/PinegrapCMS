@@ -119,7 +119,7 @@ function ws_ai_note_piece_refusal($user_id, $piece)
         return '';
     }
 
-    if ((string) $row['status'] === 'cancelled') {
+    if (((string) $row['status'] === 'cancelled') && !ws_talk_piece_of_canvas($piece)) {
         return lang('This request is already closed.');
     }
 

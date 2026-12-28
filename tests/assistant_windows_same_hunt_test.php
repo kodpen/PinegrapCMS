@@ -118,3 +118,32 @@ function test_assistant_windows_same_channel_closed_meanwhile()
 		pg_assert_false(strpos($source, "'piece_ended'"), $name);
 	}
 }
+
+// A canvas a stopped run left attached to the task, or in the talk of a note,
+// still gets its picture: only what has no file yet ends with the run.
+function test_assistant_windows_same_stopped_canvas_gets_its_picture()
+{
+	assistant_windows_same_copy('awsd_', array('ws_ai_task_piece_refusal', 'ws_ai_note_piece_refusal', 'ws_talk_piece_of_canvas'), array(
+		'db_item'                  => 'return $GLOBALS["awsd"];',
+		'ws_ai_viewer'             => 'return array("id" => 3, "role" => 1);',
+		'ws_ai_task_add_refusal'   => 'return $GLOBALS["awsd_right"];',
+		'ws_ai_note_talk_refusal'  => 'return $GLOBALS["awsd_right"];',
+		'ws_talk_picture_refusal'  => 'return "";',
+		'lang'                     => 'return func_get_arg(0);',
+	));
+
+	$places = array('awsd_ws_ai_task_piece_refusal' => array('task_id' => 6, 'note_id' => 0), 'awsd_ws_ai_note_piece_refusal' => array('task_id' => 0, 'note_id' => 7));
+
+	foreach ($places as $refusal => $place) {
+		$GLOBALS['awsd'] = $place + array('id' => 9, 'status' => 'cancelled');
+		$GLOBALS['awsd_right'] = '';
+		$piece = array('request' => 9, 'task' => $place['task_id'], 'kind' => 'picture');
+
+		pg_assert_same('', $refusal(3, $piece + array('file_id' => 12)), $refusal . ': the canvas stands there');
+		pg_assert_true($refusal(3, $piece + array('file_id' => 0)) !== '', $refusal . ': a picture without a file ends');
+		pg_assert_true($refusal(3, array('kind' => 'video', 'file_id' => 12) + $piece) !== '', $refusal . ': a video of a canvas ends');
+
+		$GLOBALS['awsd_right'] = 'You cannot post in that channel.';
+		pg_assert_true($refusal(3, $piece + array('file_id' => 12)) !== '', $refusal . ': the right is still asked');
+	}
+}
