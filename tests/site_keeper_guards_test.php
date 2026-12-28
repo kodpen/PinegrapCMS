@@ -214,6 +214,9 @@ function test_site_keeper_guards_do_an_act_once()
 	pg_assert_same(array('', ''), array($key('product', 'update', 4, array('title' => 'A')), $key('page', 'delete', 4, array())));
 	pg_assert_same(array('', '', ''), array($key('task', 'create', 0, array('title' => 'Check the stock')), $key('note', 'create', 0, array('title' => 'A')), $key('calendar_event', 'create', 0, array('title' => 'A'))), 'a daily duty makes the same task every morning');
 
+	pg_assert_same('', $key('channel_message', 'create', 0, array('text' => 'Good morning')), 'nor a message to the team');
+	pg_assert_true($key('contact', 'create', 0, array('title' => 'Mr', 'last_name' => 'A')) !== $key('contact', 'create', 0, array('title' => 'Mr', 'last_name' => 'B')), 'a salutation is no name');
+
 	if (!extension_loaded('pdo_sqlite')) {
 		return;
 	}
@@ -227,11 +230,11 @@ function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FET
 require $pg_dir . '/includes/workspace/site_keeper_guards.php';
 $ask = function ($rows, $change = array()) use ($pdo, $now) {
 	$pdo->exec("DELETE FROM ws_ai_changes");
-	foreach ($rows as $row) { $pdo->prepare("INSERT INTO ws_ai_changes (assist_job_id, record_type, action, record_id, fields, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")->execute(array_values($row + array(1, 'record_new', 'create', 0, '{"title":"Spring"}', 'applied', $now - 60))); }
-	return ws_keeper_did_before(array('id' => 2, 'flow_id' => 8, 'node_id' => 'd_a'), $change + array('id' => 99, 'record_type' => 'record_new', 'action' => 'create', 'record_id' => 0, 'fields' => '{"title":"spring","text":"b"}'), $now);
+	foreach ($rows as $row) { $pdo->prepare("INSERT INTO ws_ai_changes (assist_job_id, record_type, action, record_id, fields, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")->execute(array_values($row + array(1, 'record_new', 'create', 0, '[{"name":"title","from":"","to":"Spring"}]', 'applied', $now - 60))); }
+	return ws_keeper_did_before(array('id' => 2, 'flow_id' => 8, 'node_id' => 'd_a'), $change + array('id' => 99, 'record_type' => 'record_new', 'action' => 'create', 'record_id' => 0, 'fields' => '[{"name":"title","from":"","to":"spring"},{"name":"text","from":"","to":"b"}]'), $now);
 };
-$row = function ($set) { $all = $set + array(1, 'record_new', 'create', 0, '{"title":"Spring"}', 'applied', $GLOBALS['now'] - 60); ksort($all); return $all; };
-foreach (array('the run before' => array(), 'its number was written since' => array(3 => 71), 'being written' => array(5 => 'applying'), 'only proposed' => array(5 => 'pending'), 'undone' => array(5 => 'undone'), 'another duty' => array(0 => 3), 'another name' => array(4 => '{"title":"Summer"}'), 'long ago' => array(6 => 999)) as $why => $set) { $out[$why] = $ask(array($row($set))); }
+$row = function ($set) { $all = $set + array(1, 'record_new', 'create', 0, '[{"name":"title","from":"","to":"Spring"}]', 'applied', $GLOBALS['now'] - 60); ksort($all); return $all; };
+foreach (array('the run before' => array(), 'its number was written since' => array(3 => 71), 'being written' => array(5 => 'applying'), 'only proposed' => array(5 => 'pending'), 'undone' => array(5 => 'undone'), 'another duty' => array(0 => 3), 'another name' => array(4 => '[{"name":"title","from":"","to":"Summer"}]'), 'long ago' => array(6 => 999)) as $why => $set) { $out[$why] = $ask(array($row($set))); }
 $out['nothing before'] = $ask(array());
 echo json_encode($out);
 PHP

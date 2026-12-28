@@ -230,8 +230,9 @@ function ws_keeper_unlocks($operations)
  * by its kind and its name with the spaces folded, in lower case; a message,
  * a parcel or money by its record and all it says. '' for a change of a
  * record's values, which refuses itself when the value is there already, and
- * for a task, a note or an appointment: a daily duty makes "Check the stock"
- * every morning. Pure.
+ * for a task, a note, an appointment or a message in a channel: a daily duty
+ * makes "Check the stock" every morning. A contact's title is a
+ * salutation, so it is known by all it says. Pure.
  *
  * @param string $type
  * @param string $action
@@ -241,13 +242,16 @@ function ws_keeper_unlocks($operations)
  */
 function ws_keeper_act_key($type, $action, $record_id, $fields)
 {
-    if (in_array((string) $action, array('update', 'delete', 'add', 'remove'), true) || in_array((string) $type, array('task', 'task_note', 'task_file', 'note', 'calendar_event'), true)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_texts.php');
+    $kinds = ws_outside_texts_kinds();
+
+    if (in_array((string) $action, array('update', 'delete', 'add', 'remove'), true) || in_array((string) $type, array_merge($kinds['team'], $kinds['room'], array('calendar_event', 'channel_message')), true)) {
         return '';
     }
 
     $says = null;
 
-    foreach (($action === 'create') ? array('title', 'name', 'heading', 'subject') : array() as $field) {
+    foreach ((((string) $action === 'create') && ((string) $type !== 'contact')) ? array('title', 'name', 'heading', 'subject') : array() as $field) {
         if (is_string($fields[$field] ?? null) && (trim($fields[$field]) !== '')) {
             $says = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $fields[$field])));
             break;
@@ -263,6 +267,17 @@ function ws_keeper_act_key($type, $action, $record_id, $fields)
 }
 
 /**
+ * The values a stored change writes, by their names. Pure.
+ *
+ * @param string $fields ws_ai_changes.fields: a list of name, from, to
+ * @return array name => value
+ */
+function ws_keeper_act_says($fields)
+{
+    return array_column((array) json_decode((string) $fields, true), 'to', 'name');
+}
+
+/**
  * Did this duty do the same act already? The journal's own rows are asked,
  * where each act stands before the run's next step, so a run that was cut and
  * goes on repeats nothing. One that was undone may be done again.
@@ -274,7 +289,7 @@ function ws_keeper_act_key($type, $action, $record_id, $fields)
  */
 function ws_keeper_did_before($job, $change, $now)
 {
-    $key = ws_keeper_act_key($change['record_type'], $change['action'], $change['record_id'], (array) json_decode((string) $change['fields'], true));
+    $key = ws_keeper_act_key($change['record_type'], $change['action'], $change['record_id'], ws_keeper_act_says($change['fields']));
 
     if ($key === '') {
         return false;
@@ -287,7 +302,7 @@ function ws_keeper_did_before($job, $change, $now)
         // A new record's row may hold the number it was given since.
         $id = ((string) $change['action'] === 'create') ? $change['record_id'] : $row['record_id'];
 
-        if (ws_keeper_act_key($change['record_type'], $change['action'], $id, (array) json_decode((string) $row['fields'], true)) === $key) {
+        if (ws_keeper_act_key($change['record_type'], $change['action'], $id, ws_keeper_act_says($row['fields'])) === $key) {
             return true;
         }
     }

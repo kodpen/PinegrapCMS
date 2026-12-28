@@ -18,7 +18,7 @@ description: What the Site keeper leaves alone whatever its permission says (sit
 - A site record has no lock of its own in the software (looked for 2026-12-27); notes have one, and the keeper reads none.
 
 ## Is an act done once?
-- `ws_keeper_did_before()` asks the journal (`ws_ai_changes`) of the same duty before a change is applied: a new record by its kind and name, a message, parcel or money by its record and all it says. A task, a note and an appointment are left out: a daily duty makes "Check the stock" every morning. The second one stays a proposal with the reason on its card (`repeated` of `ws_keeper_held_more()`). An undone one may be done again; known for 90 days.
+- `ws_keeper_did_before()` asks the journal (`ws_ai_changes`) of the same duty before a change is applied: a new record by its kind and name, a message, parcel or money by its record and all it says. A task, a note, an appointment and a channel's message are left out: a daily duty makes "Check the stock" every morning. The second one stays a proposal with the reason on its card (`repeated` of `ws_keeper_held_more()`). An undone one may be done again; known for 90 days.
 - A change of a value needs none: it is refused as no change.
 
 ## What about an update?
