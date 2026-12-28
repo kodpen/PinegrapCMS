@@ -748,9 +748,13 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         output_error(lang('Query failed.'));
     }
 
+    $output_duplicates_pager = '';
+
     // The count beside the title is the whole view's, not the page's.
     if ($list_source['duplicates_page']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
         $list_page['total'] = $list_source['duplicates_page']['total'];
+        $output_duplicates_pager = pg_contact_duplicates_pager_html($list_source['duplicates_page'], $list_tab);
     }
 
     // "Export this view to Excel" of rows printed at once: this second GET
@@ -1230,7 +1234,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                     <input type="hidden" name="selection" />
                     <input type="hidden" name="list_params" value="' . h(encode_json(array('filter' => $filter, 'list_tab' => $list_tab))) . '" />
                     <input type="hidden" name="send_to" value="' . h(REQUEST_URL) . '" />
-                    ' . ($list_source['duplicates_page'] ? pg_contact_duplicates_pager_html($list_source['duplicates_page'], $list_tab) : '') . '
+                    ' . $output_duplicates_pager . '
                     ' . pg_list_table_html($list_source, $list_page, lang($heading), $output_bulk_buttons) . '
                 </form>
             </div>

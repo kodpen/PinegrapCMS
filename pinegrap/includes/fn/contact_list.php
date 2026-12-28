@@ -1740,8 +1740,13 @@ function pg_contact_list_kept_source($user, $filter, $page = 0)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_score.php');
     }
 
+    $shown = null;
+
     // Thousands of rows printed at once take more memory than the page has.
-    $shown = ($duplicates && ($page > 0)) ? pg_contact_duplicates_page($list['duplicates'], $page) : null;
+    if ($duplicates && ($page > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
+        $shown = pg_contact_duplicates_page($list['duplicates'], $page);
+    }
 
     if ($shown && $shown['ids']) {
         $list['condition'] .= ' AND (contacts.id IN (' . implode(',', $shown['ids']) . '))';
