@@ -158,3 +158,16 @@ function test_scheduled_draft_change_money_of_the_flow()
 	$run = scheduled_draft_change_test_run(array('do' => 'flow', 'request' => 'fiyatını 400 TL yap', 'args' => array('name' => 'x', 'boxes' => $box(40000))), 'change_currency_run');
 	pg_assert_same(null, $run['draft'], 'never 400 dollars for 400 lira');
 }
+
+// The tool itself sends such a request to propose_flow, so that most never
+// come here.
+function test_scheduled_draft_change_is_told_in_the_tool()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_draft.php');
+
+	$told = ws_scheduled_draft_ai_tool(function ($name, $description) {
+		return $description;
+	});
+	pg_assert_contains('A record changed at a set time', $told, 'what is no scheduled action');
+	pg_assert_contains('draft it with propose_flow', $told, 'and which tool drafts it');
+}

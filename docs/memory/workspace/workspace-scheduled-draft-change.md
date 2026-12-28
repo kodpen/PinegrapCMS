@@ -4,12 +4,12 @@ description: "Make the price 14 dollars on 5 January at 9" asked of Pinegrap AI:
 ---
 
 ## What happens when a person asks for a record changed at a set time without the word "flow"?
-- The model still picks `propose_scheduled_action`. Its drafting call answers `{"type":"change","record":KIND,"action":"update|delete"}`, no scheduled draft is made, and the conversation is told to call `propose_flow` with the same request (#22324). The person gets one draft: the start "At a time" and the box "Change a record".
+- The tool's own description (`ws_scheduled_draft_ai_tool()`) sends it to `propose_flow`. Where the model picks `propose_scheduled_action` all the same, its drafting call answers `{"type":"change","record":KIND,"action":"update|delete"}`, no scheduled draft is made, and the conversation is told to call `propose_flow` with the same request (#22324). The person gets one draft: the start "At a time" and the box "Change a record".
 - Before, the drafting call knew no action that changes a record: it drafted a task or a notification and wrote in `missing` that a product cannot be changed by a scheduled action, which the answer repeated as a fact (5 of 5 sentences).
 - A change that follows another action, or that an event starts, goes the same way.
 
 ## How does propose_flow reach the next step?
-- "fiyat", "Ocak" or "satıştan" call for no `flow` tool group, so telling the model to call it was not enough: `ws_scheduled_draft_ai_step()` runs `ws_ai_load_tools_run()` for it, which asks every gate again. Where the request may not have the tool, the model is told that a flow does it and is built by hand.
+- "fiyat", "Ocak" or "satıştan" call for no `flow` tool group, so telling the model to call it was not enough: `ws_scheduled_draft_ai_step()` runs `ws_ai_load_tools_run()` for it, which asks every gate again. Where the request may not have the tool, the model is told that a flow does it and is built by hand: so in a flow's assistant job, which has `propose_scheduled_action` but no `propose_flow` ([[workspace-flows-assist-work]]).
 
 ## Which kinds, and whose right?
 - `ws_scheduled_draft_change_kinds()` takes them from what the box takes: `ws_change_types()` without `ws_scheduled_change_skipped()`, through `ws_change_flow_kinds()` and `ws_flow_change_offers()`. No list of its own.
