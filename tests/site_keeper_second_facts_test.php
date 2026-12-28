@@ -289,13 +289,33 @@ function test_site_keeper_second_facts_what_an_answer_showed()
 	pg_assert_same(array(array(), array()), $shown('read_page_as_visitor', array('page_id' => 5), array('page_id' => 5, 'meets' => 'A sign-in')), 'no text was shown');
 	pg_assert_same(array(array('form:7', 'form:8'), array()), $shown('read_module', array('kind' => 'form_submissions'), $rows));
 	pg_assert_same(array(array('form:9'), array()), $shown('read_module', array('kind' => 'submission_revisions', 'id' => 9), array('read' => array('data' => array()))));
-	pg_assert_same(array(array('page:12'), array()), $shown('read_module', array('kind' => 'translation_strings', 'of_id' => 12), array('read' => array('data' => array()))));
+
+	foreach (array(array(), array('of_id' => 12), array('search' => 'x')) as $of) {
+		pg_assert_same($unknown, $shown('read_module', array('kind' => 'translation_strings', 'status' => 'all') + $of, array('read' => array('data' => array(array('source' => 'Words'))))), 'texts of the whole site, or of the records a page shows');
+	}
+
 	pg_assert_same(array(array(), array('form:7', 'form:8')), $shown('search_records', array('type' => 'form'), $rows));
 	pg_assert_same(array(array(), array('unknown:1')), $shown('search_records', array(), array('articles' => 'A title', 'others' => array(3))), 'titles without their records');
 	pg_assert_same(array(array(), array()), $shown('search_records', array(), array('articles' => '', 'others' => array(3), 'note' => 'None.')));
 	pg_assert_same(array(array(), array()), $shown('find_post_homes', array('about' => 'x'), array('homes' => array(array('name' => 'News')))), 'the homes are the site\'s');
 	pg_assert_same(array(array(), array()), $shown('read_module', array('kind' => 'languages'), $rows));
 	pg_assert_same(array(array(), array()), $shown('read_report', array('report' => 'traffic'), $rows));
+}
+
+function test_site_keeper_second_facts_a_record_without_a_number_is_no_clean_one()
+{
+	foreach (array('page:0', 'form:', 'form:-3', 'Page:4', '', 'unknown:1') as $record) {
+		pg_assert_same(array(0 => array('assistant' => null, 'config' => null)), ws_keeper_facts_writers(array($record)), $record);
+	}
+
+	pg_assert_same(array(), ws_keeper_facts_writers(array()));
+}
+
+function test_site_keeper_second_facts_titles_told_at_the_start_count()
+{
+	pg_assert_same(array('form:7', 'form:9'), ws_keeper_facts_in_text("Drafts:\n<#form:7> A title\n<#form:9> Another\n<#form:7> again"));
+	pg_assert_same(array(), ws_keeper_facts_in_text(''));
+	pg_assert_contains("ws_keeper_facts_shown_keep((int) \$job['id'], array('shown' => array(), 'named' => ws_keeper_facts_in_text(\$posts)))", pg_test_function_source('ws_keeper_wake_brief'));
 }
 
 // The site's own answer for a run that read the web, not one made for the test.

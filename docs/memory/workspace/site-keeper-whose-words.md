@@ -1,7 +1,6 @@
 ---
 name: site-keeper-whose-words
 description: Which titles, names and descriptions of reports and lists a Site keeper's run is given (site_keeper_whose_words.php): only what staff wrote; else figures and the record's number
-module: workspace/site_keeper_whose_words
 ---
 
 ## What is the rule?

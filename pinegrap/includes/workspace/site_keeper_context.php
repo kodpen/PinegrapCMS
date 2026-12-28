@@ -295,6 +295,9 @@ function ws_keeper_wake_brief($job, &$told)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
     $posts = ws_keeper_posts_brief($job, $duty, time()) . ws_keeper_after_web_said($duty);
+    // The titles of its earlier articles, given before any tool is called.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
+    ws_keeper_facts_shown_keep((int) $job['id'], array('shown' => array(), 'named' => ws_keeper_facts_in_text($posts)));
     $told = ws_keeper_told_add($told, ws_keeper_wake_said(array('note' => '', 'page' => '', 'common' => ''), $woke, $stood, $day, $news, $settings) . $posts . "\n" . ($config['instruction'] ?? '') . "\n" . date('Y-m-d'), true);
 
     return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings, date('Y-m-d H:i', (int) $job['created_at'])) . $posts;

@@ -136,9 +136,9 @@ function ws_keeper_facts_writers($records)
             return in_array($kind, $family, true);
         }))[0] ?? array($kind);
 
-        if (((int) $id > 0) && preg_match('/\A[a-z_]+\z/', $kind)) {
-            $ids[implode("','", $of)][(int) $id] = (int) $id;
-        }
+        // A record without a kind or a number has a writer nobody can name.
+        $named = ((int) $id > 0) && preg_match('/\A[a-z_]+\z/', $kind);
+        $ids[$named ? implode("','", $of) : 'unknown'][(int) $id] = (int) $id;
     }
 
     // A text nobody can name the writer of has no quotes to hand over.
@@ -199,8 +199,9 @@ function ws_keeper_facts_ways()
         ),
     )) + array(
         'read_module' => $of(array(
-            'rows'   => array('form_submissions', 'submission_replies', 'submission_revisions', 'translation_strings', 'calendar_events'),
-            'closed' => array('application_entries', 'plan_items', 'task_parts', 'task_bin', 'board_parts', 'board_file', 'memory', 'my_day', 'decisions', 'plan_board', 'campaigns', 'sms_campaigns', 'translation_updates'),
+            'rows'   => array('form_submissions', 'submission_replies', 'submission_revisions', 'calendar_events'),
+            // The texts of the whole site, or of the records a page shows.
+            'closed' => array('translation_strings', 'application_entries', 'plan_items', 'task_parts', 'task_bin', 'board_parts', 'board_file', 'memory', 'my_day', 'decisions', 'plan_board', 'campaigns', 'sms_campaigns', 'translation_updates'),
             'none'   => array('languages', 'translation_progress', 'glossary', 'forms', 'form_fields', 'form_record_view', 'application_programmes', 'calendars', 'calendar_locations', 'time_entries', 'departments',
                 'commands', 'meeting_link', 'accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'expense_categories', 'stock_levels',
                 'stock_moves', 'stock_plan', 'stock_counts', 'order_profit', 'quote_templates', 'profitability', 'receipts', 'cash_accounts', 'cheques', 'event_reservations', 'bookings', 'booking_times',
@@ -260,12 +261,9 @@ function ws_keeper_facts_shown($name, $args, $result)
         return array('shown' => array('unknown:1')) + $none;
     }
 
-    preg_match_all('/<#([a-z_]+:\d+)>/', (string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), $found);
-    $records = $found[1];
+    $records = ws_keeper_facts_in_text((string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR));
 
-    if (($way === 'rows') && ($word('kind') === 'translation_strings')) {
-        $records[] = 'page:' . (int) $word('of_id');
-    } elseif (($way === 'rows') && ((int) $word('id') > 0)) {
+    if (($way === 'rows') && ((int) $word('id') > 0)) {
         $records[] = 'form:' . (int) $word('id');
     }
 
@@ -275,6 +273,19 @@ function ws_keeper_facts_shown($name, $args, $result)
     }
 
     return array((($way === 'rows') ? 'shown' : 'named') => array_values(array_unique($records))) + $none;
+}
+
+/**
+ * The records a text names by their tags. Pure.
+ *
+ * @param string $text
+ * @return string[] kind:id
+ */
+function ws_keeper_facts_in_text($text)
+{
+    preg_match_all('/<#([a-z_]+:\d+)>/', (string) $text, $found);
+
+    return array_values(array_unique($found[1]));
 }
 
 /**
