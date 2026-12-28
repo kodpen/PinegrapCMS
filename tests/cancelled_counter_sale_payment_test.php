@@ -77,10 +77,10 @@ function _cancelled_counter_sale_order($id, array $case)
 }
 
 /** The word of the list's search for each order, id => word. */
-function _cancelled_counter_sale_words($db, $cancelled_received)
+function _cancelled_counter_sale_words($db, $cancelled_received, $returned = '')
 {
 	$sql = pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', pg_order_refund_state_sql(array('refunded_amount' => true, 'paid_at' => true)), '(1 = 0)', '(1 = 0)', '', '',
-		($cancelled_received !== '') ? pg_counter_sale_received_sql(true) : '', '0', $cancelled_received);
+		($cancelled_received !== '') ? pg_counter_sale_received_sql(true) : '', '0', $cancelled_received, '', $returned);
 
 	return $db->query('SELECT id, ' . $sql . ' AS word FROM orders ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
 }
@@ -173,6 +173,45 @@ function test_a_counter_sale_that_stands_keeps_its_words()
 
 	if ($db !== null) {
 		pg_assert_same(array(1 => 'unpaid', 2 => 'part', 3 => 'paid', 4 => 'unpaid', 5 => 'part', 6 => 'paid'), _cancelled_counter_sale_words($db, pg_counter_sale_cancel_received_sql(true)));
+	}
+}
+
+// Goods on a return invoice are not owed: the receipts that cover the rest
+// close the sale. One that took nothing is not called paid by it.
+function test_a_counter_sale_owes_nothing_for_goods_credited()
+{
+	$cases = array(
+		1 => array('came' => 800, 'returned' => 200, 'word' => 'paid', 'pill' => ''),
+		2 => array('came' => 700, 'returned' => 200, 'word' => 'part', 'pill' => 'Partially paid'),
+		3 => array('returned' => 200, 'word' => 'unpaid', 'pill' => 'Unpaid'),
+		4 => array('returned' => 1000, 'word' => 'unpaid', 'pill' => 'Unpaid'),
+		5 => array('came' => 800, 'returned' => 200, 'undone' => true, 'word' => 'part', 'pill' => 'Partially paid'),
+		6 => array('came' => 800, 'returned' => 200, 'paid_at' => 1798000000, 'word' => 'paid', 'pill' => ''),
+		7 => array('came' => 700, 'returned' => 200, 'paid_at' => 1798000000, 'word' => 'to_record', 'pill' => 'Payment to record'),
+		8 => array('returned' => 1000, 'paid_at' => 1798000000, 'word' => 'paid', 'pill' => ''),
+	);
+
+	foreach ($cases as $id => $case) {
+		$cases[$id]['status'] = 'complete';
+		$pill = pg_counter_sale_payment_pill($case['came'] ?? 0, 1000, 'complete', !empty($case['paid_at']), empty($case['undone']) ? $case['returned'] : 0);
+		pg_assert_same($case['pill'] === '' ? null : lang($case['pill']), is_array($pill) ? $pill[0] : null, 'the pill of case ' . $id);
+	}
+
+	$db = _cancelled_counter_sale_db($cases);
+
+	if ($db !== null) {
+		foreach ($cases as $id => $case) {
+			$db->prepare("INSERT INTO erp_invoices VALUES (?, 0, 'sales', 'return', 'USD', 1, ?, ?, ?, 1)")->execute(array(200 + $id, 100 + $id, empty($case['undone']) ? 'issued' : 'cancelled', $case['returned']));
+		}
+
+		pg_assert_same(array_combine(array_keys($cases), array_column($cases, 'word')), _cancelled_counter_sale_words($db, pg_counter_sale_cancel_received_sql(true), pg_order_erp_returned_amount_sql()));
+	}
+
+	pg_assert_contains('pg_counter_sale_returned(', pg_test_function_source('pg_order_list_row_states'), 'the list reads what was credited');
+	pg_assert_contains('pg_order_erp_returned_amount_sql()', pg_test_function_source('pg_order_page_list_pill_search'), 'and so does its search');
+
+	foreach (array('view_order.php', 'print_order.php') as $file) {
+		pg_assert_contains("'returned' => ", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }
 

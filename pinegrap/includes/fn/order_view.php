@@ -2260,6 +2260,8 @@ function pg_order_print_counter_payment(array $payment, array $receipts, $left, 
  *               'amount' => minor units]
  *   'rounding'  what the receipts stand for less the cash they took
  *   'total'     the order's total, minor units
+ *   'returned'  what went back on return invoices, minor units
+ *               (pg_order_erp_returned()): the sale asks for that much less
  *   'cancelled' the order is cancelled
  *   'paid_now'  the buyer paid in full at the till (orders.paid_at), whether
  *               its receipt was written or not
@@ -2294,8 +2296,11 @@ function pg_order_view_counter_payment(array $sale)
         $numbers[] = '#' . (int) ($receipt['id'] ?? 0);
     }
 
+    // A sale that took nothing keeps the word of its whole total: goods that
+    // went back do not make it a paid one.
+    $asked = $total - max(0, (int) ($sale['returned'] ?? 0));
     // The buyer owes nothing: the pill asks the store to record the money.
-    $to_record = !empty($sale['paid_now']) && !$cancelled && ($paid < $total);
+    $to_record = !empty($sale['paid_now']) && !$cancelled && ($paid < $asked);
     $record_pill = array(array('string' => 'Payment to record'), 'amber');
 
     if (($numbers === array()) && !empty($sale['paid_now'])) {
@@ -2321,7 +2326,7 @@ function pg_order_view_counter_payment(array $sale)
     return array(
         'title' => array('string' => 'Paid at the counter'),
         'paid' => $paid,
-        'pill' => $to_record ? $record_pill : pg_order_view_part_paid_pill($paid, $total, $cancelled),
+        'pill' => $to_record ? $record_pill : pg_order_view_part_paid_pill($paid, $asked, $cancelled),
         'to_record' => $to_record,
         'note' => $cancelled
             ? array(

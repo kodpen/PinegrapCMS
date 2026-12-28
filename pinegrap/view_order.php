@@ -696,6 +696,7 @@ if (!$_POST) {
             'rounding' => $counter_rounding,
             'receipts' => $counter_receipts,
             'total' => $total_cents,
+            'returned' => pg_order_erp_returned($id),
             'cancelled' => ($status == 'cancelled'),
             'paid_now' => ((int) $order_paid_at > 0),
         ));
