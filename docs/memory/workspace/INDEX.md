@@ -301,6 +301,7 @@
 - assistant-reach-page.md: A page's address, folder, nofollow, canonical address, noarchive, snippet length and styles as fields of the page proposal kind (change_page.php): checks, tiers, the redirect, the access rule
 - assistant-reads-drafts.md: Which drafts, scheduled and waiting records an assistant reads (#21421): the word "drafts", a waiting content change, a Studio proposal by its handle; the asker's right at each read
 - assistant-reads-drawn-page.md: How an assistant reads a page as a signed-out visitor meets it (ALB8, #21598): whose right opens it, the signed second request that draws it, what the text holds, what the drawing leaves untouched
+- assistant-reads-page-address.md: Which part of an address's query goes with an assistant's read of a page as a visitor (search, filter, page), what never does, and how the answer names it (#22541)
 - assistant-record-figures-not-read.md: read_record names an order's subtotal, discount, shipping, tax and fees beside its total, and every record's answer says that it is not all the record keeps and which tool reads the rest
 - assistant-record-last-changed.md: read_record tells Pinegrap AI and the model assistants when a record was last changed and by whom (last_changed): where the time comes from, who is told the person, what a kind without a time says
 - assistant-record-numbers.md: Every reading of an assistant that names an order, invoice, quote, purchase order or receipt by its id gives the number beside it, where the asker may see that record
@@ -324,11 +325,12 @@
 - assistant-screen-named.md: A screen an assistant's answer names in bold or quotes without a link is linked, so its button stands under the answer; which names count
 - assistant-screen-overview.md: Start file of the assistant-screen files: what an assistant knows of the panel screen, sees with "Watch my screen", links to and fills, and which file holds which part
 - assistant-screen-picture.md: "Also as a picture" beside "Watch my screen": the browser's own sharing of this tab, one frame a line and a look, secrets covered, kept as a file, shown to Pinegrap AI as an image part [decision: decisions-made-product-389.md]
+- assistant-screen-plain-text.md: "Watch my screen" tells plain texts as "Text:" (totals, empty states, field errors, a dialog's question) and a chart as "Picture:"; what is not said twice and what goes first on a long screen
 - assistant-screen-question.md: An assistant asks in the talk whether it may watch the screen, once in a conversation: when it is offered, who turns the switch on, what the answer brings, how it stands beside a job's own questions
 - assistant-screen-rights.md: Whose rights decide the panel screens an assistant's talk links and find_screen offer, and the shape the user row must come in; everybody was offered an administrator's (#17616)
 - assistant-screen-studio.md: "Watch my screen" in the Page Design Studio's Assistant tab: the canvas's outline as text, which elements are not read, the look, what differs from the panel
 - assistant-screen-view-switch.md: "Watch my screen" kept from screen to screen: the session key, the assistant_panel_state action, the eye taking the action's answer, #17285 not reproduced
-- assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block [decision: decisions-made-product-271.md]
+- assistant-screen-view.md: "Watch my screen" as text: the eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block [decision: decisions-made-product-271.md]
 - assistant-screen-watch-hunt.md: Bug hunt of "Watch my screen" (#17399): secrets inside cells and notices, shut drawers, covers that missed after a scroll or zoom, another tab shared, Stop in one tab, the screens marked secret
 - assistant-screen-workspace.md: "Watch my screen" on the Workspace: the shared switch file, what of a channel is told, what direct messages, inspected channels and locked notes keep back, an assistant that is shown no pictures
 - assistant-search-counts.md: What search_records says of how many records there are: count is the whole number, shown the page's size, and when the number is not known (#21869)
@@ -388,6 +390,7 @@
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
 - assistant-use-what-counts.md: What "Use by person" counts as a person's request and what it leaves out: proposals, wakes no person caused, an agent woken by the answer to its question (#21041)
 - assistant-walk-2026-12-26.md: A walk of ten turns with Pinegrap AI in the panel's Ask the assistant on the trial site (2026-12-26): what it did right, the faults seen, and which plan holds each
+- assistant-watch-looks-back-hunt.md: Bug hunt (2026-12-28, #22541) of "Watch my screen", a page read as a visitor and an assistant's look at what it made: mended, read clean, left
 - assistant-whole-task.md: A task whole in one proposal (AA4): checklist, labels, column, due time, estimate, fields, refs, blocked_by of a new task; several items added or ticked in one change; which item a text names; Undo
 - assistant-windows-list.md: The one list of the windows a person asks an assistant in and the tool groups each offers, for Pinegrap AI and for Claude; a missing group is a row with its reason; what the test finds [decision: here]
 - assistant-writes-at-once.md: Once a person's own plans or memory were opened in a conversation, no assistant writes with no card where others read: which tools ask, which do not and why, the leave of a job, the card's sentence [decision: here]
@@ -1221,6 +1224,7 @@
 - workspace-channel-board-timeline-moving.md: Moving a task on the Board tab's "Timeline" (BD14), #13884: a bar, an end or a diamond by pointer and keys, who may, through ws_task_move and ws_task_save [decision: decisions-made-workspace-95.md]
 - workspace-channel-board-timeline-rows.md: A row of the Board tab's "Timeline" moved up or down changes the Board's order: which direction decides, where it lands, what a drop saves, the keys, who may; dates move sideways only
 - workspace-channel-board-timeline.md: The Board tab's "Timeline" view (BD11): rows by column, bars, diamonds, ws_task_links arrows, "starts too early", the scales, "No date", the phone list by week; moving a bar is in -moving [decision: decisions-made-workspace-61.md, decisions-made-workspace-95.md]
+- workspace-channel-board-today.md: Whose day is "today" on a channel's Board tab (Board, List, Timeline): the reader's, as on My Tasks (ws_channel_board()'s today option); what keeps the site's day; when a Timeline date says its year
 - workspace-channel-cards-drawing.md: Drawing of a channel's message cards on the real screen (2026-12-08, phone 360 px): one shell, a tinted round tile, the warning inside the e-mail card, the status pill, soft poll options [decision: decisions-made-workspace-65.md]
 - workspace-channel-cards.md: A channel's e-mail, poll, approval and task cards since WC1: the shared .ws-card shell, head and foot, the e-mail status pill, each card's foot buttons, the checklist line [decision: decisions-made-workspace-65.md]
 - workspace-channel-catchup-dismiss.md: The channel's catch-up line goes once Go was used, steps through several mentions and comes back with a newer message (#14196); shown as the channel bar's catch-up chip [decision: here]
