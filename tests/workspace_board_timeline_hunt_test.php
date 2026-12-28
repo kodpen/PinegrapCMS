@@ -129,3 +129,22 @@ ctx.state.said = [marked, atUp, node.hasAttribute('data-moved')].join();";
 		pg_assert_same(array(array(), array()), array($out['sent'], $out['dates']), $name . ': nothing is saved');
 	}
 }
+
+function test_workspace_board_timeline_focus_stays_where_the_reader_is()
+{
+	// Who holds the focus as the board is drawn: [the bar the keys moved,
+	// a bar, somewhere else on the page], and which bar has it after.
+	$out = workspace_board_timeline_node("out = [T.focusAfter(5, 0, false), T.focusAfter(5, 7, false), T.focusAfter(5, 0, true), T.focusAfter(0, 7, false), T.focusAfter(0, 0, false)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(5, $out[0], 'the bar the keys moved keeps the focus');
+	pg_assert_same(7, $out[1], 'the reader went on to another bar');
+	pg_assert_same(0, $out[2], 'or to the search, a field, the task drawer');
+	pg_assert_same(array(7, 0), array_slice($out, 3));
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	pg_assert_contains('window.PGWsTimeline.focusAfter(self.timeline.focusId, hadBar, elsewhere)', $js, 'asked before each drawing');
+}

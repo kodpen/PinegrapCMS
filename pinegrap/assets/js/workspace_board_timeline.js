@@ -400,6 +400,13 @@
         return { action: 'ws_task_save', series: false, data: { task_id: item.id, due_date: dayDate(next.end) } };
     }
 
+    // The bar that has the focus after a drawing (0: none): the one it is on
+    // now (had), else the one the keys moved, unless the reader went on
+    // elsewhere on the page meanwhile.
+    function focusAfter(movedId, had, elsewhere) {
+        return elsewhere ? 0 : (had || movedId);
+    }
+
     // ── Drawing ──
 
     // What stays across redraws of one board: folded groups, "No date"
@@ -1650,6 +1657,7 @@
         dropBetween: dropBetween,
         dayDate: dayDate,
         moveRequest: moveRequest,
+        focusAfter: focusAfter,
         steer: steer,
         carryByTitle: carryByTitle,
         barNode: barNode,

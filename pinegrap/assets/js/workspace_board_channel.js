@@ -939,7 +939,9 @@
         var k = kit();
         var pane = self.body;
         var hadFocus = focusedCard(pane);
-        var hadBar = (document.activeElement && pane.contains(document.activeElement)) ? parseInt(document.activeElement.getAttribute('data-ws-btl-bar'), 10) || 0 : 0;
+        var active = document.activeElement;
+        var hadBar = (active && pane.contains(active)) ? parseInt(active.getAttribute('data-ws-btl-bar'), 10) || 0 : 0;
+        var elsewhere = !!active && (active !== document.body) && !hadBar;
         // The columns stay scrolled sideways as they were.
         var scrolled = (self.colsNode && pane.contains(self.colsNode)) ? self.colsNode.scrollLeft : 0;
 
@@ -979,7 +981,7 @@
 
             self.timeline = self.timeline || window.PGWsTimeline.freshState();
             // The bar that had the keyboard keeps it, as a card does.
-            self.timeline.focusId = self.timeline.focusId || hadBar;
+            self.timeline.focusId = window.PGWsTimeline.focusAfter(self.timeline.focusId, hadBar, elsewhere);
 
             // The Timeline empties its own place when it draws itself again;
             // what it does not show yet is said under it.
