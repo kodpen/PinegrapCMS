@@ -212,8 +212,7 @@ function ws_keeper_second_change($change, $types)
  * The article a change puts on the site, as it is stored, for the check to
  * read: "complete: true" alone says nothing of it. Only a record that still
  * holds what the keeper wrote is handed over, as any other may hold a
- * visitor's words. One that is longer than the check may read is cut, and
- * says so; it was read whole as it was written.
+ * visitor's words. One too long to be read whole is held, as any change is.
  *
  * @param array $change ws_ai_changes row
  * @return array|null field => what it holds; null for any other change
@@ -229,48 +228,23 @@ function ws_keeper_second_article($change)
         return null;
     }
 
-    return ws_keeper_second_cut((array) db_items("SELECT name, data FROM form_data WHERE form_id = '" . $id . "' ORDER BY id"), WS_KEEPER_SECOND_CHARS - 4000);
+    return ws_keeper_second_answers(db_items("SELECT name, data FROM form_data WHERE form_id = '" . $id . "' ORDER BY id"));
 }
 
 /**
- * The answers of a record within a number of characters as they are handed
- * over, the shortest first in the count, so that a long body is cut and not
- * its title. Pure.
+ * The answers of a record as the check reads them, empty ones left out. Pure.
  *
  * @param array[] $rows name, data
- * @param int     $most
  * @return array name => text
  */
-function ws_keeper_second_cut($rows, $most)
+function ws_keeper_second_answers($rows)
 {
-    $size = function ($text) {
-        return mb_strlen((string) json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-    };
     $out = array();
 
     foreach ((array) $rows as $row) {
         if (trim((string) $row['data']) !== '') {
             $out[(string) $row['name']] = isset($out[(string) $row['name']]) ? $out[(string) $row['name']] . "\n" . $row['data'] : (string) $row['data'];
         }
-    }
-
-    $lengths = array_map($size, $out);
-    asort($lengths);
-    $left = (int) $most;
-
-    foreach ($lengths as $name => $length) {
-        if ($length > $left) {
-            $text = mb_substr($out[$name], 0, max(0, $left));
-
-            while (($text !== '') && ($size($text) > $left)) {
-                $text = mb_substr($text, 0, (int) (mb_strlen($text) * 0.9));
-            }
-
-            $out[$name] = $text . ' (cut here: the article goes on)';
-            $length = $left;
-        }
-
-        $left -= $length;
     }
 
     return $out;

@@ -177,19 +177,15 @@ function test_site_keeper_publish_a_new_record_is_a_draft()
 // The second check reads the article, not that it is complete.
 function test_site_keeper_publish_the_second_check_reads_the_article()
 {
-	$rows = array(array('name' => 'title', 'data' => 'Paper'), array('name' => 'details', 'data' => str_repeat('Words "here". ', 400)), array('name' => 'summary', 'data' => ' '), array('name' => 'tags', 'data' => 'a'), array('name' => 'tags', 'data' => 'b'));
-	pg_assert_same(array('title', 'details', 'tags'), array_keys(ws_keeper_second_cut($rows, 40000)));
-	pg_assert_same("a\nb", ws_keeper_second_cut($rows, 40000)['tags']);
+	$rows = array(array('name' => 'title', 'data' => 'Paper'), array('name' => 'details', 'data' => '<p>Words</p>'), array('name' => 'summary', 'data' => ' '), array('name' => 'tags', 'data' => 'a'), array('name' => 'tags', 'data' => 'b'));
+	$article = ws_keeper_second_answers($rows);
+	pg_assert_same(array('title' => 'Paper', 'details' => '<p>Words</p>', 'tags' => "a\nb"), $article);
 
-	$cut = ws_keeper_second_cut($rows, 1000);
-	pg_assert_same(array('Paper', "a\nb"), array($cut['title'], $cut['tags']), 'the long body gives way');
-	pg_assert_contains('(cut here: the article goes on)', $cut['details']);
-	pg_assert_true(mb_strlen(json_encode($cut, JSON_UNESCAPED_UNICODE)) < 1200);
-
-	$text = ws_keeper_second_text(array('text' => 'Write.'), '', array(), array(5 => array('type' => 'form', 'article' => ws_keeper_second_cut($rows, WS_KEEPER_SECOND_CHARS - 4000))));
+	$text = ws_keeper_second_text(array('text' => 'Write.'), '', array(), array(5 => array('type' => 'form', 'article' => $article)));
 	pg_assert_contains('"title": "Paper"', $text);
 	pg_assert_contains('judge the article', $text);
-	pg_assert_true(ws_keeper_second_text(array('text' => 'Write.'), '', array(), array(5 => array('type' => 'form', 'article' => ws_keeper_second_cut(array(array('name' => 'b', 'data' => str_repeat("<p>\"é\"</p>\n", 9000))), WS_KEEPER_SECOND_CHARS - 4000)))) !== '', 'a long one is still handed over');
+	pg_assert_same('', ws_keeper_second_text(array('text' => 'Write.'), '', array(), array(5 => array('type' => 'form', 'article' => array('details' => str_repeat('a', WS_KEEPER_SECOND_CHARS))))), 'one too long is held, never read in part');
+	pg_assert_contains('ws_keeper_second_article($change)', pg_test_function_source('ws_keeper_second_start'));
 }
 
 function test_site_keeper_publish_the_figure_a_person_writes()

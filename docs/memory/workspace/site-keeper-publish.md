@@ -17,7 +17,17 @@ description: What a duty of the Site keeper puts on the site by itself (site_kee
 - After words from outside the proposal stays on its card, as a later run cannot take that draft for its own. In the trial week nothing is held here: a person decides anyway.
 - Right before the write the figure is asked once more (`ws_keeper_held_more()`, code `day`); one over it then stays on its card for a person.
 
+## Who changes the figure?
+- The person who gives the permission, under the duty's switches ("How many I publish by myself in a day"), shown for a duty that may publish by itself (`ws_keeper_duty_publishes()`). It is sent beside what is taken (`off.duties[key].publish_day`) and set by `ws_keeper_plan_figures()`.
+- Below it, on a site with an application, a writing duty says that a post one of them may have written makes what it publishes wait (`site-keeper-site-text.md`).
+
+## When is a publication told?
+- After it was looked at as a visitor (`ws_keeper_look_tell()`): `ws_keeper_publication_told()` mails that it stands, was taken back or is broken and stays. After words from outside always, whatever the duty's report says; else where the duty tells at once.
+- Architect (2026-12-28): the mail for an article written from the web goes out at once, whatever the person chose for the summary, and the one press that takes it back also pauses the duty.
+- A mail the server refuses is kept on Communication > Sends: nobody tells of a publication twice.
+
 ## What does taking one back do?
+- A person's press is the Undo on the change's card. Completing a record has none otherwise, as it writes to people; `ws_agent_undo_reverse()` gives one for a post the keeper published by itself (`ws_keeper_publication_own()`).
 - `ws_keeper_publication_undone($change, $now)` pauses the duty until a person presses "Go on"; the other duties go on. `ws_agent_undo_said()` calls it after a person's Undo, beside the lesson. Whoever takes one back another way calls it too.
 - The mark is `undone` in the duties' marks (`ws_keeper_stops()`); `ws_keeper_paused_by()` tells person, undone and failed apart, `ws_keeper_paused_said()` in words.
 
