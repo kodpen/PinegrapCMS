@@ -920,6 +920,43 @@ function pg_order_proof_files_delete($where)
 }
 
 /**
+ * The title of an order's bell rows: its number, else its id.
+ *
+ * @param int $order_id
+ * @return string
+ */
+function pg_order_proof_bell_title($order_id)
+{
+    $number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    return (($number !== '') && ($number !== '0')) ? $number : (string) (int) $order_id;
+}
+
+/**
+ * The bell row of a buyer's answer, for those the row of a placed order rings
+ * for (below). order_total holds which answer it was, as for a return. Whoever
+ * takes the buyer's answer calls it, once an answer.
+ *
+ * @param array $proof order_item_proofs row after the answer
+ * @return int|false the notification id, false for none
+ */
+function pg_order_proof_notify_answer(array $proof)
+{
+    if (!in_array((string) $proof['status'], array('approved', 'changes'), true)) {
+        return false;
+    }
+
+    return create_notification(array(
+        'action' => 'order_proof',
+        'type' => 'info',
+        'title' => pg_order_proof_bell_title($proof['order_id']),
+        'order_id' => (int) $proof['order_id'],
+        'order_total' => (string) $proof['status'],
+        'user' => 'system',
+    ));
+}
+
+/**
  * The bell row of an order that was placed with a marked line: a proof is to
  * be sent. One an order, whatever the number of its lines; none for an order
  * nothing of which waits.
@@ -933,12 +970,10 @@ function pg_order_proof_notify_staff($order_id)
         return false;
     }
 
-    $number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
-
     return create_notification(array(
         'action' => 'order_proof',
         'type' => 'info',
-        'title' => (($number !== '') && ($number !== '0')) ? $number : (string) (int) $order_id,
+        'title' => pg_order_proof_bell_title($order_id),
         'order_id' => (int) $order_id,
         'user' => 'system',
     ));

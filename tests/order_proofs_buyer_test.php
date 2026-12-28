@@ -163,6 +163,16 @@ function test_order_proofs_buyer_line_given_back()
 	}
 }
 
+function test_order_proofs_buyer_answer_rings_the_bell()
+{
+	pg_assert_same(array('1010 changes'), _order_proofs_buyer_run()['bell'], 'once, though the same answer came twice and another was refused');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+	$short = function ($answer) { return pg_notification_display(array('action' => 'order_proof', 'title' => '1010', 'order_id' => '10', 'order_total' => $answer))['short']; };
+	$said = function ($string) { return lang(array('string' => $string, 'vars' => array('1010'))); };
+	pg_assert_same(array($said('Proof to send #{var:1}'), $said('Proof approved #{var:1}'), $said('Proof to change #{var:1}')), array_map($short, array('', 'approved', 'changes')));
+}
+
 function test_order_proofs_buyer_reminder()
 {
 	$run = _order_proofs_buyer_run();

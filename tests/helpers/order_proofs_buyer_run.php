@@ -39,6 +39,7 @@ define('ENCRYPTION_KEY', 'a key of the test');
 class db
 {
 	public static $told = array();
+	public static $bell = array();
 	public static $back = '0';
 	public static $con = null;
 	public static $changed = 0;
@@ -90,6 +91,7 @@ function pg_order_mail_lang(array $order, callable $build) { return in_language(
 function pg_shipment_rows_ready() { return false; }
 function pg_shipment_left_shop_sql($alias, $ready = null) { return "(TRIM(" . $alias . ".number) <> '')"; }
 function pg_order_line_refunded_sql($line) { return '(CASE WHEN ' . $line . '.id IN (' . db::$back . ') THEN ' . $line . '.quantity ELSE 0 END)'; }
+function create_notification($row) { db::$bell[] = $row['title'] . ' ' . $row['order_total']; return count(db::$bell); }
 function pg_returns_ready() { return false; }
 function pg_announce($event, $data) { db::$told[] = array($event, $data); }
 function pg_order_touch_sql() { return 'last_modified_timestamp = 1'; }
@@ -236,6 +238,7 @@ $result['file gone'] = array($page(101), $answer(101, $first, 'approved', 'Ada')
 db::$gone = array();
 
 $result['changes'] = array($answer(101, $first, 'changes', 'Ada', 'Another typeface'), $mails(), $answer(101, $first, 'changes', 'Ada', 'Another typeface'), $answer(101, $first, 'approved', 'Eve'), count(db::$mails));
+$result['bell'] = db::$bell;
 $result['page changes'] = $page(101);
 
 $second = pg_order_proof_send(101, 2, '', 7, $now)['proof']['id'];

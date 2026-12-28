@@ -437,6 +437,7 @@ function pg_order_proof_buyer_answer(array $rows, $proof_id, $answer, $name, $no
     $result = pg_order_proof_answer($proof_id, $answer, $name, $note);
 
     if ($result['ok']) {
+        pg_order_proof_notify_answer($result['proof']);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_mail.php');
         pg_order_proof_mail_answer($proof_id);
 
