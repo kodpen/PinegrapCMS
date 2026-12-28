@@ -347,16 +347,18 @@ function erp_openings_box_error($id, $error)
  * @param array  $error    erp_openings_read()'s error of the row, or empty
  * @param string $base
  * @param string $hint     The recorded rate, for the empty rate box
+ * @param string $label    The name with what tells it from another account of
+ *                         the same name (erp_account_labels()), '' for the name
  * @return string  HTML
  */
-function erp_openings_row($account, $typed, $error, $base, $hint)
+function erp_openings_row($account, $typed, $error, $base, $hint, $label = '')
 {
     $id = (int) $account['id'];
     $typed = is_array($typed) ? array_filter($typed, 'is_scalar') : array();
     $side = (string) ($typed['side'] ?? (((string) $account['kind'] === 'supplier') ? 'credit' : 'debit'));
     $currency = (string) $account['currency'];
     $foreign = ($currency !== '') && ($currency !== $base);
-    $title = (string) $account['title'];
+    $title = ((string) $label !== '') ? (string) $label : (string) $account['title'];
     $box = 'opening_' . $id;
     $field = (string) ($error['field'] ?? '');
     $wrong = erp_openings_box_error($box, (string) ($error['message'] ?? ''));
@@ -508,6 +510,7 @@ function erp_openings_screen($user)
     $accounts = (array) db_items("SELECT a.id, a.title, a.kind, a.tax_number, a.currency " . erp_openings_accounts_sql($search, $account_id) . "
         ORDER BY a.title ASC, a.id ASC LIMIT " . erp_openings_limit());
     $rows = '';
+    $labels = erp_account_labels(array_column($accounts, 'id'));
 
     foreach ($accounts as $account) {
         $id = (int) $account['id'];
@@ -518,7 +521,7 @@ function erp_openings_screen($user)
             $hint = is_array($known) ? erp_fx_rate_text($known['rate']) : lang('no rate recorded');
         }
 
-        $rows .= erp_openings_row($account, $posted[$id] ?? array(), $errors[$id] ?? array(), $base, $hint);
+        $rows .= erp_openings_row($account, $posted[$id] ?? array(), $errors[$id] ?? array(), $base, $hint, (string) ($labels[$id] ?? ''));
     }
 
     $date_wrong = $liveform->check_field_error('opening_date');
@@ -878,32 +881,160 @@ function erp_opening_covers_order($order, array $openings)
 }
 
 /**
- * How many accounts brought in an opening balance of one side by a day, and
- * how much in the home currency.
+ * The day of an account's opening balance when a document of the account is
+ * dated on or before it, so the balance may already hold it.
  *
- * @param string $direction  'sales' (they owe you) or 'purchase'
- * @param string $as_of      Y-m-d
- * @return array ['accounts' => int, 'amount' => int]
+ * @param int        $account_id
+ * @param string     $doc_date  Y-m-d
+ * @param array|null $openings  erp_openings_dates(), null to read them
+ * @return string  Y-m-d, or '' when the document came after it or there is none
  */
-function erp_openings_side_total($direction, $as_of)
+function erp_opening_covers_day($account_id, $doc_date, $openings = null)
 {
-    $row = db_item("SELECT COUNT(DISTINCT account_id) AS accounts, COALESCE(SUM(amount_base), 0) AS amount
-        FROM erp_account_transactions
-        WHERE kind = 'opening' AND amount <> 0
-          AND direction = '" . (($direction === 'purchase') ? 'credit' : 'debit') . "'
-          AND doc_date <= '" . escape($as_of) . "'");
+    if (((int) $account_id <= 0) || ((string) $doc_date === '')) {
+        return '';
+    }
 
-    return array('accounts' => (int) ($row['accounts'] ?? 0), 'amount' => (int) ($row['amount'] ?? 0));
+    $openings = is_array($openings) ? $openings : erp_openings_dates($account_id);
+    $opened = (string) ($openings['account'][(int) $account_id] ?? '');
+
+    return (($opened !== '') && ((string) $doc_date <= $opened)) ? $opened : '';
 }
 
 /**
- * The note under the aging report: it ages invoices, so what an account
- * brought in as its opening balance is not in it.
+ * What the screen says after a document dated on or before the opening
+ * balance was written. Pure.
  *
- * @param int    $accounts   erp_openings_side_total()
+ * @param string $opened  erp_opening_covers_day()
+ * @param string $what    'invoice', or 'money' for a receipt or a payment
+ * @return string  Plain text, '' when there is nothing to say
+ */
+function erp_opening_twice_text($opened, $what)
+{
+    if ((string) $opened === '') {
+        return '';
+    }
+
+    return lang(array(
+        'string' => ($what === 'invoice')
+            ? 'This invoice is not dated after the account\'s opening balance of {var:1}. If that balance already holds what was owed for it, it is now counted twice: cancel this invoice.'
+            : 'This movement is not dated after the account\'s opening balance of {var:1}. If that balance was already without this money, it is now counted twice: cancel the movement.',
+        'vars' => prepare_form_data_for_output($opened, 'date', false),
+    ));
+}
+
+/**
+ * erp_opening_twice_text() of one document.
+ *
+ * @param int    $account_id
+ * @param string $doc_date  Y-m-d
+ * @param string $what      'invoice' or 'money'
+ * @return string  Plain text, '' when there is nothing to say
+ */
+function erp_opening_twice_warning($account_id, $doc_date, $what)
+{
+    return erp_opening_twice_text(erp_opening_covers_day($account_id, $doc_date), $what);
+}
+
+/**
+ * What is still open of the opening balances of one side on a day: the part
+ * of an account's position no open document explains, never more than it
+ * brought in. A payment covers the opening before it counts as money on the
+ * account (erp_aging_unallocated()), so the two never name the same money.
+ *
+ * @param string     $direction   'sales' (they owe you) or 'purchase'
+ * @param string     $as_of       Y-m-d
+ * @param int        $account_id  One account only, 0 for all
+ * @param array|null $open_rows   erp_aging_invoices('', $as_of), null to read them
+ * @return array  erp_openings_left_fold()
+ */
+function erp_openings_left($direction, $as_of, $account_id = 0, $open_rows = null)
+{
+    $as_of = erp_aging_as_of($as_of);
+    $openings = (array) db_items("SELECT t.account_id, a.title, t.currency, (t.exchange_rate = 1) AS at_par, t.amount, t.amount_base
+        FROM erp_account_transactions t
+        INNER JOIN erp_accounts a ON a.id = t.account_id
+        WHERE t.doc_type = '' AND t.kind = 'opening' AND t.amount <> 0
+          AND t.direction = '" . (($direction === 'purchase') ? 'credit' : 'debit') . "'
+          AND t.doc_date <= '" . escape($as_of) . "'" . (((int) $account_id > 0) ? " AND t.account_id = '" . (int) $account_id . "'" : '') . "
+        ORDER BY t.amount_base DESC, t.account_id ASC");
+
+    if (!$openings) {
+        return array('accounts' => array(), 'amount' => 0);
+    }
+
+    return erp_openings_left_fold(
+        $openings,
+        (array) db_items(erp_aging_unallocated_sql(array_unique(array_column($openings, 'account_id')), $direction, $as_of)),
+        ($open_rows === null) ? erp_aging_invoices('', $as_of, array('account_id' => (int) $account_id)) : $open_rows,
+        $direction,
+        erp_base_currency(),
+        erp_fx_enabled()
+    );
+}
+
+/**
+ * erp_openings_left() without the database. Pure.
+ *
+ * @param array  $openings   Opening entries: account_id, title, currency, at_par, amount, amount_base
+ * @param array  $moves      rows of erp_aging_unallocated_sql()
+ * @param array  $open_rows  erp_aging_invoices(), both directions
+ * @param string $direction
+ * @param string $base       erp_base_currency()
+ * @param bool   $fx_on      erp_fx_enabled()
+ * @return array ['accounts' => id => ['id', 'title', 'amount' => kurus in the
+ *               home currency at the opening's rate], 'amount' => their sum]
+ */
+function erp_openings_left_fold($openings, $moves, $open_rows, $direction, $base, $fx_on)
+{
+    $currency_of = function ($currency, $rate) use ($base, $fx_on) {
+        $code = erp_fx_money_currency(array('currency' => $currency, 'exchange_rate' => $rate), $fx_on);
+
+        return ($code === '') ? $base : $code;
+    };
+    $sums = array();
+
+    foreach ($moves as $move) {
+        $key = (int) $move['account_id'] . ' ' . $currency_of($move['currency'], ((int) $move['at_par'] === 1) ? 1 : 0);
+        $sums[$key]['position'] = ($sums[$key]['position'] ?? 0) + (int) $move['position'];
+    }
+
+    foreach ($open_rows as $row) {
+        $key = (int) $row['account_id'] . ' ' . $currency_of($row['currency'], $row['exchange_rate']);
+        $side = ((string) $row['direction'] === 'purchase') ? 'purchase' : 'sales';
+        $sums[$key][$side] = ($sums[$key][$side] ?? 0) + (int) $row['open'];
+    }
+
+    $result = array('accounts' => array(), 'amount' => 0);
+    $step = pg_currency_minor_step($base);
+
+    foreach ($openings as $opening) {
+        $id = (int) $opening['account_id'];
+        $sum = $sums[$id . ' ' . $currency_of($opening['currency'], ((int) $opening['at_par'] === 1) ? 1 : 0)] ?? array();
+        // What the other side would call its money: more owed than the open
+        // documents say.
+        $left = min((int) $opening['amount'], erp_open_deposit_credit($sum['position'] ?? 0, $sum['sales'] ?? 0, $sum['purchase'] ?? 0, (string) $direction === 'purchase'));
+
+        if ($left <= 0) {
+            continue;
+        }
+
+        $amount = erp_aging_open_base($left, (int) $opening['amount'], (int) $opening['amount_base'], $step);
+        $result['accounts'][$id] = array('id' => $id, 'title' => (string) $opening['title'], 'amount' => $amount);
+        $result['amount'] += $amount;
+    }
+
+    return $result;
+}
+
+/**
+ * The note under the aging report: it ages invoices, so what is left of the
+ * opening balances is not in it.
+ *
+ * @param int    $accounts   How many accounts have some left (erp_openings_left())
  * @param int    $amount     Kurus in the home currency
  * @param string $direction
- * @return string  HTML, '' when no account brought anything in
+ * @return string  HTML, '' when nothing is left of them
  */
 function erp_openings_aging_note($accounts, $amount, $direction)
 {
@@ -913,8 +1044,24 @@ function erp_openings_aging_note($accounts, $amount, $direction)
 
     $vars = array((int) $accounts, erp_money_out((int) $amount));
     $text = ($direction === 'purchase')
-        ? lang(array('string' => 'Only invoices are aged. What you owed {var:1} account(s) when they were opened, {var:2} in all, is not in this report but in their balance:', 'vars' => $vars))
-        : lang(array('string' => 'Only invoices are aged. What {var:1} account(s) owed you when they were opened, {var:2} in all, is not in this report but in their balance:', 'vars' => $vars));
+        ? lang(array('string' => 'Only invoices are aged. You still owe {var:1} account(s) {var:2} of their opening balances; that is not in this report but in their balance:', 'vars' => $vars))
+        : lang(array('string' => 'Only invoices are aged. {var:1} account(s) still owe you {var:2} of their opening balances; that is not in this report but in their balance:', 'vars' => $vars));
 
     return '<p class="pg-report-frame-note px-7 py-5 mb-0">' . h($text) . ' <a href="erp_accounts.php">' . lang('Accounts') . '</a></p>';
+}
+
+/**
+ * The line under a Receivables or Payables figure, which counts invoices
+ * alone, with what is left of the opening balances. Plain text.
+ *
+ * @param string $note  The line as it is without them
+ * @param array  $left  erp_openings_left()
+ * @return string
+ */
+function erp_openings_card_note($note, array $left)
+{
+    return empty($left['accounts']) ? (string) $note : lang(array(
+        'string' => '{var:1}; {var:2} of opening balances not counted',
+        'vars' => array($note, erp_money_out((int) $left['amount'])),
+    ));
 }

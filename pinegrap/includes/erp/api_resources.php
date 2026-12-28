@@ -4115,9 +4115,10 @@ function erp_api_aging_account_present($account)
  * @param string $direction  sales | purchase
  * @param string $as_of      Y-m-d
  * @param array  $folded     erp_aging_by_account()
+ * @param array  $openings   erp_openings_left() of the same side and day
  * @return array
  */
-function erp_api_aging_report_present($direction, $as_of, $folded)
+function erp_api_aging_report_present($direction, $as_of, $folded, $openings)
 {
     return array(
         'direction' => (string) $direction,
@@ -4128,6 +4129,11 @@ function erp_api_aging_report_present($direction, $as_of, $folded)
         'unallocated' => api_money($folded['totals']['unallocated']),
         'held_deposit' => api_money($folded['totals']['held_deposit']),
         'own_debt' => api_money($folded['totals']['own_debt']),
+        'openings' => api_money($openings['amount']),
+        'openings_count' => count($openings['accounts']),
+        'openings_by_account' => array_map(function ($account) {
+            return array('account_id' => (int) $account['id'], 'title' => (string) $account['title'], 'amount' => api_money($account['amount']));
+        }, array_values($openings['accounts'])),
         'buckets' => erp_api_aging_buckets_present($folded['totals']['buckets']),
         'accounts' => array_values(array_map('erp_api_aging_account_present', $folded['accounts'])),
     );
@@ -4145,6 +4151,9 @@ function erp_api_aging_report_schema()
         'unallocated' => 'integer',
         'held_deposit' => 'integer',
         'own_debt' => 'integer',
+        'openings' => 'integer',
+        'openings_count' => 'integer',
+        'openings_by_account' => array(array('account_id' => 'integer', 'title' => 'string', 'amount' => 'integer')),
         'buckets' => erp_api_aging_buckets_schema(),
         'accounts' => array(array(
             'account_id' => 'integer',
@@ -4169,7 +4178,9 @@ function erp_api_reports_aging($params)
     // into one line per account.
     $folded = erp_aging_report($direction, $as_of, (int) ($params['account_id'] ?? 0));
 
-    api_ok(erp_api_aging_report_present($direction, $as_of, $folded));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+
+    api_ok(erp_api_aging_report_present($direction, $as_of, $folded, erp_openings_left($direction, $as_of, (int) ($params['account_id'] ?? 0))));
 }
 
 // The figures of one kind of document in the VAT report, one field each.

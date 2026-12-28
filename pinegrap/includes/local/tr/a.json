@@ -7804,6 +7804,7 @@
     "An account can keep at most 20 passkeys. Remove one first.": "Bir hesapta en fazla 20 geçiş anahtarı olabilir. Önce birini kaldırın.",
     "An account can keep at most {var:1} passkeys. Remove one first.": "Bir hesap en fazla {var:1} geçiş anahtarı tutabilir. Önce birini kaldırın.",
     "An account cannot use its own prices.": "Bir cari kendi fiyatlarını kullanamaz.",
+    "An account named “{var:1}” is here with another phone number. Put the tax number, the e-mail address or the Account ID on the row if it is the same one; if it is another person, add the account by hand.": "“{var:1}” adlı bir cari hesap burada başka bir telefon numarasıyla var. Aynı kişiyse satıra vergi numarasını, e-posta adresini ya da Cari Kayıt No yazın; başka biriyse cari hesabı elle ekleyin.",
     "An account no longer connected": "Artık bağlı olmayan bir hesap",
     "An account of this site has the number the Site keeper works under, so it cannot be set up. System Status names it.": "Bu sitedeki bir hesap, Site bekçisinin çalıştığı numarayı taşıyor; bu yüzden kurulamaz. Sistem Durumu hangisi olduğunu gösterir.",
     "An account of this site has the number the Site keeper works under, so the Site keeper cannot be set up. Make a new account for that person and delete this one.": "Bu sitedeki bir hesap, Site bekçisinin çalıştığı numarayı taşıyor; bu yüzden Site bekçisi kurulamaz. O kişiye yeni bir hesap açıp bunu silin.",
