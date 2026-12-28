@@ -539,3 +539,13 @@ function test_cart_quote_visit_settles_an_order_a_payment_message_completed()
 	pg_assert_true($leaves !== false, 'init.php takes an ordered cart out of the visit');
 	pg_assert_true(strpos(substr($init, $leaves, 200), 'pg_cart_quote_visit_ordered(') !== false, 'after the visit\'s quotes are marked');
 }
+
+function test_cart_quote_is_ordered_only_with_one_of_its_products()
+{
+	$lines = array(array('product_id' => '43', 'quantity' => '1'), array('product_id' => '45', 'quantity' => '2'));
+
+	pg_assert_true(pg_cart_quote_bought($lines, array('45', '70')), 'one of them among others');
+	pg_assert_true(!pg_cart_quote_bought($lines, array('70')), 'only something else');
+	pg_assert_true(!pg_cart_quote_bought($lines, array()), 'an order with no line');
+	pg_assert_contains('pg_cart_quote_bought(', pg_test_function_source('pg_cart_quote_order_completed'), 'the completion asks');
+}

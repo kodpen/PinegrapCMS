@@ -974,8 +974,22 @@ function pg_cart_quote_apply($token)
 }
 
 /**
+ * Whether an order holds a product of a quote. Pure.
+ *
+ * @param array $lines  pg_cart_quote_lines()
+ * @param array $bought ids of the products the order holds
+ * @return bool
+ */
+function pg_cart_quote_bought(array $lines, array $bought)
+{
+    return (bool) array_intersect(array_map('intval', array_column($lines, 'product_id')), array_map('intval', $bought));
+}
+
+/**
  * Marks the open quote that filled this order's cart as ordered, and
- * announces cart_quote.ordered with the order's number. Called by
+ * announces cart_quote.ordered with the order's number. An order that holds
+ * none of the quote's products (the customer took them out and bought
+ * something else) leaves the quote open, tied to no cart. Called by
  * pg_order_complete() once the order is complete and numbered, from the
  * visitor's checkout and from a payment service's message alike.
  *
@@ -995,7 +1009,16 @@ function pg_cart_quote_order_completed($order_id)
     // cart; the visit still knows which quotes it put into this one.
     $recorded = array_map('intval', (array) db_values("SELECT id FROM cart_quotes WHERE order_id = '" . (int) $order_id . "' AND status = 'open'"));
 
-    foreach (array_unique(array_merge($recorded, pg_cart_quote_visit_ids($order_id))) as $quote_id) {
+    $quote_ids = array_unique(array_merge($recorded, pg_cart_quote_visit_ids($order_id)));
+    $bought = $quote_ids ? (array) db_values("SELECT DISTINCT product_id FROM order_items WHERE order_id = '" . (int) $order_id . "' AND added_by_offer = '0'") : array();
+
+    foreach ($quote_ids as $quote_id) {
+        if (!pg_cart_quote_bought(pg_cart_quote_lines($quote_id), $bought)) {
+            db_q("UPDATE cart_quotes SET order_id = 0, updated_at = ? WHERE id = ? AND order_id = ? AND status = 'open'",
+                array((string) time(), (string) (int) $quote_id, (string) (int) $order_id));
+            continue;
+        }
+
         $moved = db_q("UPDATE cart_quotes SET status = 'ordered', order_id = ?, updated_at = ? WHERE id = ? AND status = 'open'",
             array((string) (int) $order_id, (string) time(), (string) (int) $quote_id));
 
