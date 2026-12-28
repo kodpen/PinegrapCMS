@@ -4,6 +4,7 @@
 
 - account-form-hunt.md: Bug hunt of the Create Account and Edit Account screens (2026-12-18, PR #16175): the five faults fixed, what read clean, what was left
 - accounting-settings-rows-hunt.md: Bug hunt of Site Settings › Accounting folded rows (2026-12-06, #13898): the four faults fixed and what read clean
+- allotment-society-hunt.md: Bug hunt of an allotment society's year: 120 plots in a data table, their yearly invoices, the bank statement, late fee, key deposit, a holder who leaves and is erased
 - bank-account-without-iban.md: A bank account without an IBAN on Open a Till and Edit Till: account number, bank code by country, SWIFT code; what is refused and who reads them [decision: here]
 - bank-currency-month-hunt.md: Bug hunt of one month of a lira firm with a euro and a dollar bank account (2026-12-28, #22990): statement to ledger, rate differences, locked month; what was fixed, read clean, left
 - building-firm-progress-hunt.md: Bug hunt (2026-12-25, #20678) of a building firm that renovates a school kitchen and invoices by progress, with withholding, a held-back part and a late payer: fixed, clean, left [decision: decisions-made-product-373.md]

@@ -424,6 +424,7 @@
 - assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: decisions-made-schema-73.md]
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
 - assistant-use-what-counts.md: What "Use by person" counts as a person's request and what it leaves out: proposals, wakes no person caused, an agent woken by the answer to its question (#21041)
+- assistant-video-of-canvas.md: make_video, the assistant's tool that turns a canvas into a video - its arguments, whose rights it asks, how the model learns the canvas's file id in a later request
 - assistant-video-still-canvas.md: make_video refuses a canvas that does not move: what counts as moving, and why the length of the scenes does not say it
 - assistant-walk-2026-12-26.md: A walk of ten turns with Pinegrap AI in the panel's Ask the assistant on the trial site (2026-12-26): what it did right, the faults seen, and which plan holds each
 - assistant-watch-looks-back-hunt.md: Bug hunt (2026-12-28, #22541) of "Watch my screen", a page read as a visitor and an assistant's look at what it made: mended, read clean, left
