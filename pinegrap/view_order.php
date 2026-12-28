@@ -988,6 +988,7 @@ if (!$_POST) {
                 ship_to_id,
                 data,
                 name,
+                " . pg_form_data_label_sql() . " AS label,
                 type
             FROM form_data
             WHERE
@@ -1014,6 +1015,7 @@ if (!$_POST) {
             if ((isset($ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]) == FALSE) || ($ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['data'] == '')) {
                 $ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['data'] = $field['data'];
                 $ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['type'] = $field['type'];
+                $ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['label'] = $field['label'];
                 
             // else there is already form data for this field, so this is probably a field that supports multiple values,
             // so just append this additional value
@@ -1435,11 +1437,11 @@ if (!$_POST) {
                         $prepare_for_html = FALSE;
                     }
                     
-                    // A row of the card's list, labelled by the field's name
-                    // in words ("delivery_note" reads "Delivery note"), and
-                    // left out when the address has no answer for it.
+                    // A row of the card's list, headed with the question as the
+                    // customer read it, like the printed order and the packing
+                    // slip, and left out when the address has no answer for it.
                     $output_custom_field_cells .= pg_order_view_kv(
-                        lang(ucfirst(str_replace('_', ' ', (string) $custom_field_name))),
+                        pg_form_answer_question($custom_field_value['label'] ?? '', $custom_field_name),
                         prepare_form_data_for_output($data, $type, $prepare_for_html)
                     );
                 }

@@ -12416,6 +12416,7 @@ button.no-popover:focus-visible {
   .pg-pick-label { flex-wrap: wrap; gap: 6px 12px; }
   .pg-pick-bin { min-width: 0; }
   .pg-pick-row .pg-list-row-main { flex-basis: 100%; order: 3; }
+  .pg-pick-units { margin-inline-start: auto; }
 }
 
 /* The Pack screen (pack.php): the scan field's row turns red for a refused
