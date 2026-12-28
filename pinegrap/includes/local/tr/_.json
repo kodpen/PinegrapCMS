@@ -3825,6 +3825,7 @@
     "{var:1}: fit for sale, of {var:2}": "{var:1}: satılabilir ({var:2} adetten)",
     "{var:1}: from {var:2} to {var:3}": "{var:1}: {var:2} ile {var:3} arası",
     "{var:1}: held to what Site Settings let an assistant do.": "{var:1}: Site Ayarları'nın asistanlara tanıdığı sınırda tutuldu.",
+    "{var:1}: in fewer places than before": "{var:1}: öncekinden daha az yerde",
     "{var:1}: in more places than before": "{var:1}: öncekinden daha çok yerde",
     "{var:1}: invoice {var:2} did not reach the customer.": "{var:1}: {var:2} numaralı fatura müşteriye ulaşmadı.",
     "{var:1}: it asks a person after reading from outside, as the duty does not make this change by itself.": "{var:1}: dışarıdan okuduktan sonra bir kişiye sorar, çünkü görev bu değişikliği kendiliğinden yapmıyor.",

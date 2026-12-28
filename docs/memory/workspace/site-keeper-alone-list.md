@@ -22,7 +22,7 @@ description: The single changes a Site keeper's duty makes by itself after words
 - No area changes an order; whether one ever does is the owner's to decide.
 
 ## How is it shown?
-- `ws_keeper_alone_head($duty)` over the lines, one `ws_keeper_alone_text($entry)` each; "Turn off" goes through `ws_keeper_plan_narrow()` with `alone` => names.
+- `ws_keeper_alone_head($duty)` over the lines, one `ws_keeper_alone_text($entry)` each; on the step "Permission" with a switch each (`ws_keeper_allow_alone_html()`), on the keeper's page as a fact, and in the history (`ws_keeper_history_text()`: its `about` is an entry, no name). "Turn off" goes through `ws_keeper_plan_narrow()` with `alone` => names.
 
 Tests: `tests/site_keeper_alone_list_test.php`; on a sandbox with a planted order inside, outside and beside the list, and one that names another product than the order's, woken by the order and by the clock (confirmed 1, 2026-12-27).
 

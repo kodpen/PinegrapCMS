@@ -1,0 +1,199 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the Site keeper's screen, what a person has settled about it:
+ * "Permission" (what is allowed, by whom, every change of it, the keeper's
+ * end) and "Report" (who gets it, when the summary goes). It draws what
+ * site_keeper_permission.php and site_keeper_report.php keep.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+
+/** Changes of the permission the screen shows, the newest first. */
+define('WS_KEEPER_HISTORY_SHOWN', 20);
+
+/**
+ * What a duty does by itself, by the plan's names. Pure.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string[]
+ */
+function ws_keeper_kept_acts($duty)
+{
+    return array_merge(array_keys($duty['areas'], 'apply', true), $duty['publish'] ? array('publish') : array(), $duty['tier3'], $duty['outside_texts'] ? array('outside_texts') : array());
+}
+
+/**
+ * "Permission".
+ *
+ * @param array $viewer
+ * @param array $keeper     ws_site_keeper()
+ * @param array $permission ws_keeper_permission(), one that allows something
+ * @param bool  $offered    whether it can be changed here
+ * @return string HTML
+ */
+function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
+{
+    $history = array_slice(array_reverse($permission['history']), 0, WS_KEEPER_HISTORY_SHOWN);
+    $people = ws_people(array_values(array_unique(array_filter(array_merge(array($keeper['allowed_by']), array_column($history, 'by'))))));
+    $names = array_column($people, 'name', 'id');
+    $duties = '';
+
+    foreach ($permission['allowed']['duties'] as $duty) {
+        if ($duty['can']) {
+            $acts = ws_keeper_kept_acts($duty);
+            $state = $acts ? lang('Applies') : (in_array('propose', $duty['areas'], true) ? lang('Proposes') : lang('Reads'));
+            $duties .= pg_sub_fold(ws_keeper_duty_called($duty), $state, ws_keeper_allow_facts_html($viewer, $duty, $acts));
+        }
+    }
+
+    return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-kept"><div class="ws-keeper-may-head"><h2 class="pg-title-section mb-0" id="ws-keeper-kept">' . h(lang('Permission')) . '</h2>'
+        . ($offered ? '<a class="pg-button pg-button-quiet pg-button-sm" href="site_keeper.php?step=2"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Change')) . '</a>' : '') . '</div>'
+        . '<p class="pg-text-2 mb-0">' . h(lang(array('string' => 'Allowed by {var:1}, {var:2}.', 'vars' => array($names[$keeper['allowed_by']] ?? lang('Former member'), pg_short_time_text($keeper['allowed_at']))))) . '</p>'
+        . (($duties !== '') ? '<div class="ws-keeper-allow ws-keeper-kept">' . $duties . '</div>' : '')
+        . ($history ? pg_sub_fold(lang('History'), (string) count($permission['history']), ws_keeper_history_html($viewer, $history, $names, count($permission['history']))) : '')
+        . '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_remove" data-title="' . h(lang('Remove the keeper?')) . '" data-message="'
+        . h(lang('Every run stops at once and its permission ends. What it changed stays. To have a keeper again you set up a new one.')) . '" data-confirm="' . h(lang('Remove the keeper')) . '" data-variant="danger"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Remove the keeper')) . '</button></div></section>';
+}
+
+/**
+ * The permission's changes: who, when, what came and what went.
+ *
+ * @param array   $viewer
+ * @param array[] $history of ws_keeper_permission(), the newest first
+ * @param array   $names   user id => name
+ * @param int     $all     how many are kept
+ * @return string HTML
+ */
+function ws_keeper_history_html($viewer, $history, $names, $all)
+{
+    $html = '';
+
+    foreach ($history as $entry) {
+        $lines = '';
+
+        foreach ($entry['lines'] as $item) {
+            $went = ($item['side'] ?? '') === 'went';
+            $text = ws_keeper_history_text($viewer, $item, $went);
+            $lines .= ($text !== '') ? '<li class="pg-effect ' . ($went ? 'pg-effect-go' : 'pg-effect-info') . '"><i class="bi ' . ($went ? 'bi-dash-circle-fill' : 'bi-plus-circle-fill') . '" aria-hidden="true"></i><div>' . h($text)
+                . (((string) ($item['duty'] ?? '') !== '') ? '<span class="pg-effect-line">' . h($item['duty']) . '</span>' : '') . '</div></li>' : '';
+        }
+
+        $html .= '<li><div class="pg-text-meta">' . h(pg_short_time_text($entry['at']) . ' · ' . ($names[$entry['by']] ?? lang('Former member'))) . '</div>'
+            . (($lines !== '') ? '<ul class="pg-card-inner pg-effects">' . $lines . '</ul>' : '<div class="pg-text-2">' . h(lang('Allowed again as it stood.')) . '</div>') . '</li>';
+    }
+
+    return '<ol class="ws-keeper-history">' . $html . '</ol>'
+        . (($all > count($history)) ? '<p class="pg-text-meta mb-0">' . h(lang(array('string' => 'The newest {var:1} of {var:2} changes.', 'vars' => array(count($history), $all)))) . '</p>' : '');
+}
+
+/**
+ * One line of the history in words; '' for one that says nothing. What went
+ * is told by its name, as it stood.
+ *
+ * @param array $viewer
+ * @param array $item   ws_keeper_plan_difference() as kept
+ * @param bool  $went
+ * @return string
+ */
+function ws_keeper_history_text($viewer, $item, $went)
+{
+    $item = array('code' => (string) ($item['code'] ?? ''), 'about' => $item['about'] ?? '', 'to' => (string) ($item['to'] ?? ''));
+
+    // The other one that came in its place says it.
+    if ($item['code'] === 'assistant') {
+        return $went ? '' : ws_keeper_difference_text($viewer, $item, ws_assistant_name((string) $item['about']));
+    }
+
+    if (!$went) {
+        return ws_keeper_difference_text($viewer, $item);
+    }
+
+    switch ($item['code']) {
+        case 'duty':
+            return lang('A duty was taken away');
+
+        case 'level':
+        case 'wake':
+            $text = ($item['code'] === 'level') ? ws_keeper_difference_text($viewer, $item) : ws_keeper_wake_text($viewer, $item['about']);
+            break;
+
+        case 'scope':
+            return lang(array('string' => '{var:1}: in fewer places than before', 'vars' => ws_keeper_named($item['about'])));
+
+        case 'channel':
+            $text = ws_scheduled_channel_said($viewer, ws_channel((int) $item['about']));
+            break;
+
+        case 'alone':
+            $text = ws_keeper_difference_text($viewer, $item);
+            break;
+
+        case 'publish':
+        case 'outside_texts':
+        case 'web_search':
+            $text = ws_keeper_named($item['code']);
+            break;
+
+        default:
+            $text = in_array($item['code'], array('address', 'web', 'mcp'), true) ? (string) $item['about'] : ws_keeper_named($item['about']);
+    }
+
+    return ($text !== '') ? lang(array('string' => 'Taken away: {var:1}', 'vars' => $text)) : '';
+}
+
+/**
+ * "Report".
+ *
+ * @param array $viewer
+ * @param array $keeper  ws_site_keeper()
+ * @param array $plan    what is allowed
+ * @param bool  $offered whether the addresses can be changed here
+ * @return string HTML
+ */
+function ws_keeper_report_card_html($viewer, $keeper, $plan, $offered)
+{
+    $report = ws_keeper_report($keeper['report']);
+    $to = ws_keeper_report_to($keeper);
+    $channel = ($plan['report_channel'] > 0) ? ws_scheduled_channel_said($viewer, ws_channel($plan['report_channel'])) : '';
+    $hours = array();
+
+    foreach (range(0, 23) as $hour) {
+        $hours[$hour] = date(pg_time_format_code(), mktime($hour, 0, 0, 1, 1, 2026));
+    }
+
+    $select = function ($name, $label, $options, $chosen, $hidden = false) {
+        $html = '';
+
+        foreach ($options as $value => $text) {
+            $html .= '<option value="' . h($value) . '"' . (((string) $value === (string) $chosen) ? ' selected' : '') . '>' . h($text) . '</option>';
+        }
+
+        return '<div data-ws-keeper-of="' . $name . '"' . ($hidden ? ' hidden' : '') . '><label class="pg-field-label" for="ws-keeper-summary-' . $name . '">' . h($label) . '</label><select class="pg-input" id="ws-keeper-summary-' . $name . '" name="' . $name . '">' . $html . '</select></div>';
+    };
+
+    return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-report"><h2 class="pg-title-section mb-0" id="ws-keeper-report">' . h(lang('Report')) . '</h2>'
+        . '<dl class="ws-keeper-facts"><div class="ws-keeper-fact"><dt>' . h(lang('E-mail addresses')) . '</dt><dd>' . h($to ? implode(', ', $to) : lang('None')) . '</dd></div>'
+        . (($channel !== '') ? '<div class="ws-keeper-fact"><dt>' . h(lang('Workspace channel')) . '</dt><dd>' . h($channel) . '</dd></div>' : '') . '</dl>'
+        . ($to ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h(lang('The Site keeper has no report address, so nobody gets its mails.')) . '</div>')
+        . ($offered ? '<p class="pg-field-help mb-0">' . h(lang('Where it reports is part of the permission. To change it, press “Change” and go on to the last step.')) . '</p>' : '')
+        . '<div class="ws-keeper-summary" data-ws-keeper-form>'
+        . $select('every', lang('Summary by e-mail'), array('daily' => lang('Every day'), 'weekly' => lang('Every week')), $report['every'])
+        . $select('day', lang('Weekday'), ws_recurrence_weekday_names(), $report['day'], $report['every'] === 'daily')
+        . $select('hour', lang('Hour'), $hours, $report['hour'])
+        . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_report">' . h(lang('Save')) . '</button></div>'
+        . ($to ? '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_test_mail"><i class="bi bi-envelope" aria-hidden="true"></i>' . h(lang('Send a test mail')) . '</button></div>' : '') . '</section>';
+}
