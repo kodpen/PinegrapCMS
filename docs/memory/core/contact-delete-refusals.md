@@ -1,11 +1,13 @@
 ---
 name: contact-delete-refusals
-description: A contact a user account holds (user.user_contact) or an ERP account is linked to is not deleted, on the contact screens, by a Workspace change or the API (#5267)
+description: A contact a user account or an ERP account holds, or whose finished order has no invoice yet, is not deleted: contact screens, Workspace, API, erasure, retention rule (#5267, #22804)
 module: contacts
 ---
 
 ## Which contacts are not deleted?
 - One a `user` row holds (`user.user_contact`: the account's own contact) and one an `erp_accounts` row is linked to (`contact_id`, behind `pg_schema_has('erp_accounts')`). Deleting either leaves the holder pointing at nothing: the sign-in SMS code, the membership views and the ERP chain (`user_contact → contacts.id → erp_accounts.contact_id`) break. Same rule as the merge, which always keeps a contact a user holds (`contact-holders.md`, `survivor`).
+- One with a finished order that waits for its invoice, while accounting is on (#22804). Without the contact nobody can invoice the order (`erp_order_has_buyer_sql()`), and it left "Orders without an Invoice" without a word.
+- Architect (2026-12-28): the deletion is refused while a finished order of the contact has no invoice; the sentence names the order and says what frees it. Every door that deletes or erases a contact asks.
 - Architect decision (#5267, option A): refuse, never delete with a warning; the account is deleted (or the contact merged into another) first.
 
 ## Where is the rule?
