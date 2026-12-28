@@ -6154,7 +6154,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
 
         $tries = (int) ($row['ai_attempts'] ?? 0);
         ws_ai_cards_load();
-        $present = ws_ai_task_present($asker, $task) + array_filter(array('files' => ws_ai_task_files_told($asker, $task)));
+        $present = ws_ai_task_present($asker, $task) + array_filter(array('files' => ws_ai_task_files_told($asker, $task), 'documents' => ws_ai_earlier_documents($row)));
 
         $parts[] = $context['delegated']
             ? 'The task, handed to you. The people on it stay responsible for it:'

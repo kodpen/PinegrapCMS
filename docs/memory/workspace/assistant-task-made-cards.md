@@ -34,4 +34,7 @@ description: What an assistant draws on a task (picture, canvas, free photos, vi
 
 Code: `includes/workspace/assistant_task_cards.php`; it and `assistant_channel_cards.php` do not come with `bootstrap.php`: a caller runs `ws_ai_cards_load()` first (`tests/assistant_cards_load_test.php` finds one that does not). Tests: `tests/assistant_task_cards_test.php`.
 
+## Does the next request hear of a document written before?
+- Yes: the brief gives the newest two written on the task (`ws_ai_earlier_documents()`), the newest up to 4,000 characters, the older by its start. A document stands on its card alone, so "make it shorter" had no text to work from.
+
 Related: assistant-channel-made-cards.md, assistant-task-note-proposals.md, agent-tasks.md, ../plans/assistant-windows-same-tools.md

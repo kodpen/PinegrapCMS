@@ -33,4 +33,7 @@ description: What an assistant draws when asked in a note (picture, canvas, vide
 
 Code: `includes/workspace/assistant_note_cards.php`, loaded by `ws_ai_cards_load()`. Tests: `tests/assistant_note_cards_test.php`.
 
+## Does the next request hear of a document written before?
+- Yes: the brief gives the newest two written from this note for the same person, with the same assistant (`ws_ai_earlier_documents()`), the newest up to 4,000 characters, the older by its start. A document stands on its card alone, so "make it shorter" had no text to work from.
+
 Related: assistant-task-note-proposals.md, assistant-task-made-cards.md, assistant-background-pieces.md, ../plans/assistant-windows-same-tools.md

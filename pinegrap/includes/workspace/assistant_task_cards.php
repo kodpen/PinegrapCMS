@@ -561,6 +561,47 @@ function ws_ai_task_files_told($asker, $task)
 }
 
 /**
+ * The documents earlier requests wrote on the same task, or from the same
+ * note for the same person with the same assistant, for the brief of the
+ * next one: they stand on their cards alone.
+ *
+ * @param array $row ws_ai_requests, of a task or a note
+ * @return array[] title, text, cut
+ */
+function ws_ai_earlier_documents($row)
+{
+    $place = ((int) ($row['task_id'] ?? 0) > 0) ? "task_id = '" . (int) $row['task_id'] . "'"
+        : "note_id = '" . (int) $row['note_id'] . "' AND requested_by = '" . (int) $row['requested_by'] . "' AND agent = '" . e((string) ($row['agent'] ?? 'claude')) . "'";
+    $documents = array();
+
+    foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE " . $place . " AND id < '" . (int) $row['id'] . "' ORDER BY id DESC LIMIT 20") as $id) {
+        $documents = array_merge($documents, array_reverse((array) (ws_talk_work_file((int) $id)['documents'] ?? array())));
+    }
+
+    return ws_ai_documents_told($documents, ((int) ($row['ai_attempts'] ?? 0) > 0) ? 1000 : 4000);
+}
+
+/**
+ * The newest two of these documents, the older one by its start. Pure.
+ *
+ * @param array[] $documents title, text; the newest first
+ * @param int     $most      the most characters of the newest
+ * @return array[] title, text, cut
+ */
+function ws_ai_documents_told($documents, $most)
+{
+    $out = array();
+
+    foreach (array_slice(array_values((array) $documents), 0, 2) as $i => $document) {
+        $room = ($i === 0) ? (int) $most : min(400, (int) $most);
+        $text = (string) ($document['text'] ?? '');
+        $out[] = array('title' => (string) ($document['title'] ?? ''), 'text' => mb_substr($text, 0, $room), 'cut' => mb_strlen($text) > $room);
+    }
+
+    return $out;
+}
+
+/**
  * What Pinegrap AI is told of drawing on a task. Pure.
  *
  * @param string $name the person who asked
