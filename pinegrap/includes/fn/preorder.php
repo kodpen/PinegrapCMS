@@ -819,7 +819,7 @@ function pg_preorder_address_waits_sql($today, $active, $address = 'ship_tos.id'
 
 /**
  * What an address still waits for: goods sold on pre-order whose product is
- * not out yet, by the day the product has now. The dates kept at the sale do
+ * not out yet and which were not all sent, by the day the product has now. The dates kept at the sale do
  * not follow a day that was moved.
  *
  * @param int    $ship_to_id
@@ -839,7 +839,8 @@ function pg_preorder_address_wait($ship_to_id, $today)
         "SELECT " . pg_preorder_line_waits_sql($today) . " AS waits, " . pg_preorder_line_day_sql() . " AS day
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
-        WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "'" . $active));
+        WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "'
+            AND order_items.shipped_quantity < order_items.quantity" . $active));
 }
 
 /**

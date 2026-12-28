@@ -923,9 +923,9 @@ function pg_return_dates_part_sent($dates, $today)
 }
 
 /**
- * The dates pg_return_window() reads for an address nothing was sent on yet
- * and whose advance goods are not out: they leave on the day the product has
- * now, whatever day the sale planned. Pure.
+ * The dates pg_return_window() reads for an address whose advance goods are
+ * not out yet, whether or not other goods were sent on it: they leave on the
+ * day the product has now, whatever day the sale planned. Pure.
  *
  * @param array  $dates pg_return_window()'s
  * @param string $day   Y-m-d the last of the goods can be sent from, or ''
@@ -1760,17 +1760,19 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $told = pg_delivery_told($ship_to);
     $dates = ($told > 0) ? array('delivered' => date('Y-m-d', $told)) : $dates;
 
-    // Nothing was sent and the goods are not out yet: the sale's own dates are
-    // a plan the product's day has moved away from.
+    // Nothing was sent, or a part was, and the goods still to come are not out
+    // yet: the sale's own dates are a plan the product's day has moved away
+    // from.
     $not_out = array('day' => '', 'all' => false);
+    $part_sent = ($told === 0) && pg_ship_to_part_sent($order_id, $ship_to_id);
 
-    if (($told === 0) && !$has_left && ($shipped_quantity <= 0)) {
+    if (($told === 0) && ($part_sent || (!$has_left && ($shipped_quantity <= 0)))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
         $not_out = pg_preorder_address_wait($ship_to_id, $today);
         $dates = pg_return_dates_not_out($dates, $not_out['day']);
     }
 
-    $waits = ($told === 0) && (($rich && pg_delivery_told_on_road($rows, $today)) || pg_ship_to_part_sent($order_id, $ship_to_id));
+    $waits = ($told === 0) && (($rich && pg_delivery_told_on_road($rows, $today)) || $part_sent);
     $window = pg_return_window($waits ? pg_return_dates_part_sent($dates, $today) : $dates, $today);
 
     return array(
