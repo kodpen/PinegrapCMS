@@ -5655,7 +5655,7 @@ function ws_handle_action($action, $request)
             $result = ws_assist_decide_all($viewer, (int) ($request['job_id'] ?? 0), ((string) ($request['decision'] ?? '') === 'apply') ? 'apply' : 'dismiss',
                 isset($request['listed']) ? (string) $request['listed'] : null);
 
-            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'waiting' => $result['waiting'], 'left' => $result['left'], 'failed' => $result['failed'], 'text' => $result['text'],
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'waiting' => $result['waiting'], 'left' => $result['left'], 'failed' => $result['failed'], 'nothing' => $result['nothing'], 'writing' => $result['writing'], 'refused' => $result['refused'], 'text' => $result['text'],
                 'changed' => ws_action_changed(null, (int) ($request['job_id'] ?? 0)))) : ws_action_error($result['error']);
 
         case 'ws_assist_stop':

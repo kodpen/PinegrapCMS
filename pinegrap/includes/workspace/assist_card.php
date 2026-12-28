@@ -1273,6 +1273,15 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $designed[$change['assist_job_id']][] = $change;
     }
 
+    // A bulk change that wrote nothing is not counted as applied; those of
+    // every card are read together.
+    $weighed = $proposed ? ws_assist_changes_weighed(array_merge(...array_values($proposed))) : array();
+    $proposed = array();
+
+    foreach ($weighed as $change) {
+        $proposed[(int) $change['assist_job_id']][] = $change;
+    }
+
     $sees = ws_assist_record_kinds($viewer);
 
     $now = time();
@@ -1636,13 +1645,15 @@ function ws_assist_card_touch($job_id, $progress = false)
  * may decide is decided. What the check refuses is left for others; what
  * passes it but cannot be written (the record changed meanwhile) is
  * counted apart, and so is an approval that only waits for the other
- * deciders (assist_deciders.php).
+ * deciders (assist_deciders.php). An approval is counted by what its change
+ * holds after the last press (ws_assist_decided_as()).
  *
  * @param array  $viewer
  * @param int    $job_id
  * @param string $decision apply | dismiss
  * @param string|null $listed the changes the card offered to approve, by id
- * @return array ok, error, done, waiting, left, failed, text
+ * @return array ok, error, done, waiting, left, failed, nothing, writing,
+ *               refused, text
  */
 function ws_assist_decide_all($viewer, $job_id, $decision, $listed = null)
 {
@@ -1650,7 +1661,7 @@ function ws_assist_decide_all($viewer, $job_id, $decision, $listed = null)
     $channel = $job ? ws_channel((int) $job['channel_id']) : null;
 
     if (!$job || !$channel || !ws_can_read_channel($viewer, $channel)) {
-        return array('ok' => false, 'error' => lang('That job could not be found.'), 'done' => 0, 'waiting' => 0, 'left' => 0, 'failed' => 0, 'text' => '');
+        return array('ok' => false, 'error' => lang('That job could not be found.'), 'done' => 0, 'waiting' => 0, 'left' => 0, 'failed' => 0, 'nothing' => 0, 'writing' => 0, 'refused' => 0, 'text' => '');
     }
 
     $apply = ($decision === 'apply');
@@ -1674,9 +1685,11 @@ function ws_assist_decide_all($viewer, $job_id, $decision, $listed = null)
         $result = ws_change_apply($viewer, $id);
 
         return ($result['ok'] && !empty($result['waiting'])) ? 'waiting' : $result['ok'];
-    });
+    }, $apply ? function ($ids) {
+        return array_map('ws_assist_decided_as', array_column((array) db_items("SELECT id, status, action, IF(action = 'bulk', snapshot, '') AS snapshot FROM ws_ai_changes WHERE id IN (" . implode(',', $ids) . ')'), null, 'id'));
+    } : null);
 
-    return array('ok' => true, 'error' => '') + $counts + array('text' => ws_assist_decide_all_text($apply, $counts['done'], $counts['left'], $counts['failed'], $counts['waiting'], $asked));
+    return array('ok' => true, 'error' => '') + $counts + array('text' => ws_assist_decide_all_text($apply, $counts['done'], $counts['left'], $counts['failed'], $counts['waiting'], $asked, $counts));
 }
 
 /**
@@ -1719,11 +1732,16 @@ function ws_assist_decide_all_listed($ids, $listed)
  * @param callable $may    id => bool, the route's own check
  * @param callable $decide id => bool|'waiting', the route; 'waiting' for an
  *                         approval counted but not written yet
- * @return array done, waiting, left, failed
+ * @param callable|null $became the ids accepted => id => what each came to
+ *                         (ws_assist_decided_as()), read after the last
+ *                         press; null counts the answers
+ * @return array done, waiting, left, failed, nothing (written, but no record
+ *               changed), writing, refused (none of its records could be)
  */
-function ws_assist_decide_each($ids, $may, $decide)
+function ws_assist_decide_each($ids, $may, $decide, $became = null)
 {
-    $out = array('done' => 0, 'waiting' => 0, 'left' => 0, 'failed' => 0);
+    $out = array('done' => 0, 'waiting' => 0, 'left' => 0, 'failed' => 0, 'nothing' => 0, 'writing' => 0, 'refused' => 0);
+    $accepted = array();
 
     foreach ((array) $ids as $id) {
         if (!$may((int) $id)) {
@@ -1733,16 +1751,51 @@ function ws_assist_decide_each($ids, $may, $decide)
 
         $decided = $decide((int) $id);
 
-        if ($decided === 'waiting') {
-            $out['waiting']++;
-        } elseif ($decided) {
-            $out['done']++;
+        if ($decided) {
+            $accepted[(int) $id] = ($decided === 'waiting') ? 'waiting' : 'done';
         } else {
             $out['failed']++;
         }
     }
 
+    // One yes can write the changes whose own yes only waited.
+    if ($accepted && $became) {
+        $accepted = array_intersect_key($became(array_keys($accepted)), $accepted) + $accepted;
+    }
+
+    foreach ($accepted as $as) {
+        $out[$as]++;
+    }
+
     return $out;
+}
+
+/**
+ * What a change whose approval was accepted came to. A bulk change is
+ * accepted as it starts: only its row knows what it wrote. Pure.
+ *
+ * @param array $row ws_ai_changes (status, action, snapshot)
+ * @return string done | nothing | writing | refused | waiting | failed
+ */
+function ws_assist_decided_as($row)
+{
+    $bulk = ((string) ($row['action'] ?? '') === 'bulk');
+
+    switch ((string) $row['status']) {
+        case 'applied':
+            return ws_assist_bulk_wrote_nothing($row) ? 'nothing' : 'done';
+
+        case 'undone':
+            return 'done';
+
+        case 'applying':
+            return 'writing';
+
+        case 'pending':
+            return 'waiting';
+    }
+
+    return ($bulk && ((string) $row['status'] === 'failed')) ? 'refused' : 'failed';
 }
 
 /**
@@ -1754,17 +1807,34 @@ function ws_assist_decide_each($ids, $may, $decide)
  * @param int  $failed  could not be applied
  * @param int  $waiting approved, waiting for the other deciders
  * @param int  $asked   answered on their own rows
+ * @param array $bulk   nothing, writing, refused: bulk changes that changed
+ *                      no record, are still written, could change none
  * @return string
  */
-function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, $asked = 0)
+function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, $asked = 0, $bulk = array())
 {
     $parts = array();
+    $nothing = (int) ($bulk['nothing'] ?? 0);
+    $writing = (int) ($bulk['writing'] ?? 0);
+    $refused = (int) ($bulk['refused'] ?? 0);
 
-    // "0 changes applied." is left out when the approvals only wait.
-    if (($done > 0) || ($waiting <= 0)) {
+    // "0 changes applied." is left out when the approvals only wait, when
+    // their records are still written, and when they changed nothing.
+    if (($done <= 0) && ($waiting <= 0) && ($writing <= 0) && ($nothing > 0)) {
+        $parts[] = lang('Nothing was changed.');
+        $nothing = 0;
+    } elseif (($done > 0) || (($waiting <= 0) && ($writing <= 0))) {
         $parts[] = $apply
             ? lang(array('string' => '{var:1} change{suffix:1} applied.', 'vars' => (int) $done, 'suffix' => ws_assist_card_plural((int) $done)))
             : lang(array('string' => '{var:1} change{suffix:1} dismissed.', 'vars' => (int) $done, 'suffix' => ws_assist_card_plural((int) $done)));
+    }
+
+    if ($writing > 0) {
+        $parts[] = lang(array('string' => '{var:1} still being applied.', 'vars' => $writing));
+    }
+
+    if ($nothing > 0) {
+        $parts[] = lang(array('string' => '{var:1} changed nothing.', 'vars' => $nothing));
     }
 
     if ($waiting > 0) {
@@ -1773,6 +1843,10 @@ function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, 
 
     if ($failed > 0) {
         $parts[] = lang(array('string' => '{var:1} could not be applied: the record changed meanwhile.', 'vars' => (int) $failed));
+    }
+
+    if ($refused > 0) {
+        $parts[] = lang(array('string' => '{var:1} could not be applied.', 'vars' => $refused));
     }
 
     if ($left > 0) {

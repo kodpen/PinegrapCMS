@@ -279,8 +279,8 @@ function ws_assist_bulk_more($where)
 
 /**
  * What a bulk change's row on the work card says beside its kind: how many
- * records it reaches, and while it is written how far it is. Pure but for
- * lang().
+ * records it reaches, while it is written how far it is, and once it is that
+ * nothing was changed or how many could not be. Pure but for lang().
  *
  * @param array $entry its ws_changes_map() entry
  * @return string
@@ -295,7 +295,9 @@ function ws_assist_bulk_line($entry)
         return lang(array('string' => '{var:1} record{suffix:1}', 'vars' => $total, 'suffix' => $suffix));
     }
 
-    return lang(array('string' => '{var:1} / {var:2} record{suffix:2}', 'vars' => array((int) ($progress['done'] ?? 0), $total), 'suffix' => array('', $suffix)));
+    $outcome = in_array((string) ($entry['status'] ?? ''), array('applied', 'failed'), true) ? (string) ($progress['outcome'] ?? '') : '';
+
+    return lang(array('string' => '{var:1} / {var:2} record{suffix:2}', 'vars' => array((int) ($progress['done'] ?? 0), $total), 'suffix' => array('', $suffix))) . (($outcome !== '') ? ' · ' . $outcome : '');
 }
 
 /**

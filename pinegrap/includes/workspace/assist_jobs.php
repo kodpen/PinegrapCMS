@@ -977,10 +977,69 @@ function ws_assist_tokens_spent($agent_refusal, $quota)
 }
 
 /**
- * The counts of a job from its items and the changes it proposed. Pure.
+ * Whether a bulk change was carried out and no record of it changed: they
+ * were gone, or held the value already. Pure.
+ *
+ * @param array $row ws_ai_changes (status, action, snapshot)
+ * @return bool
+ */
+function ws_assist_bulk_wrote_nothing($row)
+{
+    if (((string) ($row['action'] ?? '') !== 'bulk') || ((string) $row['status'] !== 'applied')) {
+        return false;
+    }
+
+    $state = json_decode((string) ($row['snapshot'] ?? ''), true);
+
+    return is_array($state) && isset($state['done']) && ((int) $state['done'] === 0);
+}
+
+/**
+ * The changes of jobs with the bulk ones that wrote nothing marked
+ * (nothing), for ws_assist_counts(): their state alone says applied.
+ *
+ * @param array[]       $changes ws_ai_changes (id, status); a page design's id is negative
+ * @param callable|null $read    ids => their rows (id, status, action, snapshot); null reads the table
+ * @return array[] in the same order
+ */
+function ws_assist_changes_weighed($changes, $read = null)
+{
+    $ids = array();
+
+    foreach ((array) $changes as $change) {
+        if (((string) $change['status'] === 'applied') && ((int) ($change['id'] ?? 0) > 0)) {
+            $ids[] = (int) $change['id'];
+        }
+    }
+
+    if (empty($ids)) {
+        return (array) $changes;
+    }
+
+    $nothing = array();
+    $rows = $read ? $read($ids) : (array) db_items("SELECT id, status, action, snapshot FROM ws_ai_changes WHERE action = 'bulk' AND id IN (" . implode(',', $ids) . ")");
+
+    foreach ($read ? $rows : array_column($rows, null, 'id') as $id => $row) {
+        if (ws_assist_bulk_wrote_nothing($row)) {
+            $nothing[(int) $id] = true;
+        }
+    }
+
+    foreach ($nothing ? $changes : array() as $at => $change) {
+        if (isset($nothing[(int) ($change['id'] ?? 0)])) {
+            $changes[$at]['nothing'] = true;
+        }
+    }
+
+    return $changes;
+}
+
+/**
+ * The counts of a job from its items and the changes it proposed. An applied
+ * bulk change that wrote nothing counts with those not applied. Pure.
  *
  * @param array[] $items   ws_assist_items (status)
- * @param array[] $changes ws_ai_changes (status)
+ * @param array[] $changes ws_ai_changes (status, nothing), ws_assist_changes_weighed()
  * @return array looked (skipped and left out), proposed, applied, rejected,
  *               pending, questions, skipped, left, undone
  */
@@ -989,7 +1048,7 @@ function ws_assist_counts($items, $changes)
     $out = array('looked' => 0, 'proposed' => count((array) $changes), 'applied' => 0, 'rejected' => 0, 'pending' => 0, 'questions' => 0, 'skipped' => 0, 'left' => 0, 'undone' => 0);
 
     foreach ((array) $changes as $change) {
-        $status = (string) $change['status'];
+        $status = empty($change['nothing']) ? (string) $change['status'] : 'nothing';
         // An applied change put back later is neither applied nor rejected.
         $key = ($status === 'applied') ? 'applied' : (in_array($status, array('pending', 'applying'), true) ? 'pending' : (($status === 'undone') ? 'undone' : 'rejected'));
         $out[$key]++;
@@ -3077,8 +3136,9 @@ function ws_assist_job_changed($change)
         return;
     }
 
-    $status = (string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
-    ws_assist_log($job_id, 'decided', array('change' => (int) $change['id'], 'status' => $status));
+    $row = db_item("SELECT status, action, IF(action = 'bulk', snapshot, '') AS snapshot FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
+    $status = (string) ($row['status'] ?? '');
+    ws_assist_log($job_id, 'decided', array('change' => (int) $change['id'], 'status' => $status) + ((is_array($row) && ws_assist_bulk_wrote_nothing($row)) ? array('nothing' => 1) : array()));
 
     // A change the job applied itself: the answer moves the job on.
     if (!ws_assist_applying()) {
@@ -3143,9 +3203,13 @@ function ws_assist_job_settle($job_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-    $changes = array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"),
-        ws_assist_design_rows(array((int) $job['id'])));
+    $changes = ws_assist_changes_weighed(array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"),
+        ws_assist_design_rows(array((int) $job['id']))));
     $counts = ws_assist_counts($items, $changes);
+    // The item of a bulk change that wrote nothing is not an applied one.
+    $changes = array_map(function ($change) {
+        return empty($change['nothing']) ? $change : array('status' => 'nothing') + $change;
+    }, $changes);
     $now = time();
 
     // Proposals pending, or questions open while the decision time runs
