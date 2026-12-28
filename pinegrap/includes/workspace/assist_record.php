@@ -61,6 +61,7 @@ function ws_assist_record_tile($kind, $values)
         'ended'       => array('bi-flag', ''),
         'source_read' => array('bi-link-45deg', ''),
         'note'        => array('bi-journal-bookmark', ''),
+        'wake_set'    => array('bi-alarm', ''),
         'rule_offered' => array('bi-lightbulb', 'amber'),
         'rule_added'  => array('bi-bookmark-plus', 'teal'),
         'passed'      => array('bi-arrow-left-right', 'amber'),
@@ -424,6 +425,9 @@ function ws_assist_record_sentence($line, $context)
 
         case 'source_read': return ws_assist_record_source_read($values);
 
+        case 'wake_set':
+            return array('text' => lang('Set a single wake'), 'detail' => array_values(array_filter(array(date('Y-m-d H:i', (int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
+
         case 'note':
         case 'rule_offered':
         case 'rule_added': return ws_assist_notes_record_sentence((string) $line['kind'], $values, $context);
@@ -544,7 +548,7 @@ function ws_assist_record_item_tokens($lines, $tokens)
  */
 function ws_assist_record_line_told($line, $items, $context, $reader)
 {
-    $words = array('rule' => 'rule', 'not_applied' => 'error', 'failed' => 'error', 'checks' => 'missed', 'second' => 'reason', 'note' => 'note', 'rule_offered' => 'rule');
+    $words = array('rule' => 'rule', 'not_applied' => 'error', 'failed' => 'error', 'checks' => 'missed', 'second' => 'reason', 'note' => 'note', 'wake_set' => 'note', 'rule_offered' => 'rule');
     $kind = (string) ($line['kind'] ?? '');
 
     if (!isset($words[$kind], $line['values'][$words[$kind]])) {
@@ -553,7 +557,7 @@ function ws_assist_record_line_told($line, $items, $context, $reader)
 
     $values = (array) $line['values'];
 
-    if (in_array($kind, array('note', 'rule_offered'), true)) {
+    if (in_array($kind, array('note', 'wake_set', 'rule_offered'), true)) {
         $open = !empty($context['told']);
     } else {
         $item = $items[(int) ($line['item'] ?? 0)] ?? null;

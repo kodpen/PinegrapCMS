@@ -161,9 +161,10 @@ function ws_keeper_reason($code)
  * @param array $guesses duty key => the tokens a run the person was shown
  * @param array $cuts    ws_keeper_cut_often()
  * @param array $book    ws_keeper_notebook_figures(), none for no notebook
+ * @param int   $dropped ws_site_keeper_wakes_dropped()
  * @return array[] ws_keeper_report_html()'s parts
  */
-function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $cuts = array(), $book = array())
+function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $cuts = array(), $book = array(), $dropped = 0)
 {
     $parts = array();
     $figure = function ($label, $number) {
@@ -226,6 +227,10 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
 
     if (!empty($book['full'][''])) {
         $notebook[] = lang('The common page of the notebook is full: nothing new is kept there until lines are taken out');
+    }
+
+    if ((int) $dropped > 0) {
+        $notebook[] = $figure(lang('Single wakes that were overdue and dropped'), $dropped);
     }
 
     $parts[] = array('title' => lang('In all'), 'lines' => array_merge(array($figure(lang('Refused by the site'), $refused), $cost), $notebook));
@@ -315,12 +320,14 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $guesses = ws_keeper_report_guesses($keeper);
     $cuts = ws_keeper_cut_often($actor, $now);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_upkeep.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
     $book = ws_keeper_notebook_figures($keeper, $from, $now);
+    $dropped = ws_site_keeper_wakes_dropped($keeper['id'], $from, $now);
     $trial = ((int) $trial_until > (int) $now);
 
-    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $trial, $report, $from, $now) {
+    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $dropped, $trial, $report, $from, $now) {
         $title = ($report['every'] === 'daily') ? lang('The Site keeper\'s day') : lang('The Site keeper\'s week');
-        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts, $book);
+        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts, $book, $dropped);
         array_unshift($parts, array('title' => '', 'lines' => array(pg_ops_alert_moment($from) . ' – ' . pg_ops_alert_moment($now))));
 
         return array(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $title))), ws_keeper_report_html($title, $parts, $trial));

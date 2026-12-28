@@ -2323,6 +2323,7 @@
     "The Sign up button of an event fills this in.": "Bir etkinliğin Kayıt ol düğmesi bunu sizin için doldurur.",
     "The Site": "Arsa",
     "The Site Settings have been saved.": "Site Ayarları kaydedildi.",
+    "The Site keeper can keep the times it asks to be woken at once more.": "Site bekçisi, bir kez daha uyandırılmak istediği zamanları saklayabilir.",
     "The Site keeper could not be saved. Try again.": "Site bekçisi kaydedilemedi. Yeniden deneyin.",
     "The Site keeper could not finish: {var:1}.": "Site bekçisinin bitiremedikleri: {var:1}.",
     "The Site keeper did not write today's digest.": "Bugünün özetini Site bekçisi yazmadı.",

@@ -246,6 +246,7 @@ function site_keeper_actor_test_outside_gate()
 		'note_for_next_time'  => 'writes the box\'s own notes, no record of the site',
 		'read_memory'         => 'reads the memory its actor may read; the keeper has none of its own',
 		'read_outside_source' => 'reads the addresses and servers the box names, held to that list',
+		'set_wake'            => 'wakes the keeper\'s own duty once more, changes no record of the site, and refuses by its own checks',
 	);
 }
 

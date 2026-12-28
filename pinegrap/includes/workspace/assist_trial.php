@@ -96,6 +96,7 @@ function ws_assist_trial_tool_kinds()
         'edit_live_page'      => 'send',
         'note_for_next_time'  => 'send',
         'keeper_note'         => 'send',
+        'set_wake'            => 'send',
         'write_document'      => 'send',
         'draft_post'          => 'send',
         'propose_scheduled_action' => 'send',
@@ -511,7 +512,8 @@ function ws_assist_trial_keep($row, $job, $change)
  * note is not kept.
  *
  * @param array  $job
- * @param string $name ask_question | note_for_next_time | keeper_note
+ * @param string $name ask_question | note_for_next_time | keeper_note |
+ *                     set_wake
  * @param array  $args
  * @return array what the model is told
  */

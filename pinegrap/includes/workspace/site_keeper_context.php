@@ -97,9 +97,9 @@ function ws_keeper_context_save($viewer, $fields)
 // ----------------------------------------------------------------------------
 
 /**
- * What a wake brings beside its duty's text: the note of a single wake, empty
- * as there are none yet, the duty's page of the notebook and the common page,
- * and how full the duty's page is (site_keeper_notebook.php).
+ * What a wake brings beside its duty's text: the note of a single wake
+ * (site_keeper_single_wakes.php), the duty's page of the notebook and the
+ * common page, and how full the duty's page is (site_keeper_notebook.php).
  *
  * @param array $job ws_assist_jobs row
  * @return array note, page, common, size
@@ -108,7 +108,9 @@ function ws_keeper_wake_given($job)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
-    return array('note' => '') + ws_keeper_notebook_given($job);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+
+    return array('note' => ws_site_keeper_wake_note((int) ($job['run_id'] ?? 0))) + ws_keeper_notebook_given($job);
 }
 
 /**

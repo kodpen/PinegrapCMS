@@ -28,7 +28,7 @@ define('WS_SITE_KEEPER_WAKES_ROW', 'ws_site_keeper_wakes');
 define('WS_SITE_KEEPER_WAKE_NOTE', 500);
 define('WS_SITE_KEEPER_WAKE_MATTER', 80);
 
-/** How long after a pause a wake is still run, how long a run may take to end, and how long an ended wake is kept, in seconds. */
+/** How long overdue a wake may be after a pause, which is also how long its run may take to end; and how long an ended wake is kept, in seconds. */
 define('WS_SITE_KEEPER_WAKE_LATE', 86400);
 define('WS_SITE_KEEPER_WAKE_KEEP', 90 * 86400);
 
@@ -218,6 +218,90 @@ function ws_site_keeper_wake_set($keeper, $duty, $job, $args, $outside, $now, $k
     }
 
     return array('ok' => true, 'note' => 'This duty wakes on ' . date('Y-m-d H:i', $at) . ' for it.');
+}
+
+/**
+ * The tool set_wake of a run (from ws_assist_tool_run()). The note keeps the
+ * rule of a notebook's line: no secret, no person, nothing of the duty's own
+ * text.
+ *
+ * @param array $job  ws_assist_jobs
+ * @param array $args at, matter, note
+ * @param int   $now
+ * @param bool  $keep false judges it all, answers the same and writes nothing
+ * @return array ok, note; or error
+ */
+function ws_site_keeper_wake_run($job, $args, $now, $keep = true)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_written.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : null;
+
+    if (!$duty) {
+        return array('error' => 'This job sets no wake. Go on without one.');
+    }
+
+    // One character over its most is left on, for the refusal by length.
+    $args['matter'] = ws_keeper_one_line($args['matter'] ?? '', WS_SITE_KEEPER_WAKE_MATTER + 1);
+    $args['note'] = ws_keeper_one_line($args['note'] ?? '', WS_SITE_KEEPER_WAKE_NOTE + 1);
+    $refused = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => $args['note']), (string) $duty['text'],
+        ws_keeper_opened_names(ws_keeper_run_kept((int) $job['id'])['opened']));
+
+    if ($refused !== '') {
+        return array('error' => 'Refused: ' . $refused);
+    }
+
+    $said = ws_site_keeper_wake_set(ws_site_keeper(), $duty['key'], $job, $args, ws_outside_words_read($job), $now, $keep);
+
+    if ($keep && isset($said['ok'])) {
+        ws_assist_log((int) $job['id'], 'wake_set', array('at' => ws_site_keeper_wake_time($args['at']), 'note' => mb_substr($args['note'], 0, 160)));
+    }
+
+    return $said;
+}
+
+/**
+ * The note a run was woken with, '' for any other start.
+ *
+ * @param int $run_id
+ * @return string
+ */
+function ws_site_keeper_wake_note($run_id)
+{
+    $woke = ws_site_keeper_wake_of($run_id);
+
+    return $woke ? $woke['note'] : '';
+}
+
+/**
+ * Whether the run of a single wake begins with words from outside: its note
+ * was written after some. A row that cannot be read counts as one.
+ *
+ * @param int $run_id
+ * @return bool false for a run no single wake made
+ */
+function ws_site_keeper_wake_marks($run_id)
+{
+    $woke = ws_site_keeper_wake_of($run_id);
+
+    return $woke ? $woke['outside'] : (strpos((string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'"), 'wake:') === 0);
+}
+
+/**
+ * How many wakes the site dropped, as they were overdue after a pause or
+ * their run did not end; not those a person took away with a duty.
+ *
+ * @param int $keeper_id
+ * @param int $from after this moment
+ * @param int $to
+ * @return int
+ */
+function ws_site_keeper_wakes_dropped($keeper_id, $from, $to)
+{
+    return ws_site_keeper_wakes_ready() ? (int) db_value("SELECT COUNT(*) FROM ws_site_keeper_wakes WHERE keeper_id = '" . (int) $keeper_id . "' AND status = 'dropped' AND ended_by = 0
+        AND ended_at > '" . (int) $from . "' AND ended_at <= '" . (int) $to . "'") : 0;
 }
 
 /**
