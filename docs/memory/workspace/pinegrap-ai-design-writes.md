@@ -4,7 +4,7 @@ description: PP4f design writes: change kinds page_restore, bundle_publish and p
 ---
 
 ## What do they add?
-- Kinds of `ws_change_types()` from `ws_ai_dk_kinds()` (`includes/workspace/ai_design_kinds.php`) and `ws_ai_dp_kinds()` (`ai_design_part_kinds.php`), joined through `ws_ai_content_kinds()` (PR #18044). Claude and an application propose the same kinds.
+- Kinds of `ws_change_types()` from `ws_ai_dk_kinds()` (`includes/workspace/ai_design_kinds.php`) and `ws_ai_dp_kinds()` (`ai_design_part_kinds.php`), joined through `ws_ai_content_kinds()` (PR #18044).
 - `page_restore` (update, the id is the page's; `revision`), `bundle_publish` (update; `published` true), `page_times` (update, the page's id; `publish_at`, `unpublish_at` as YYYY-MM-DD HH:MM in the site's time zone, "" for none).
 - `ad`, `ad_region`, `auto_dialog`, `common_region` (create, update, delete), checked by the prepare step of their Site API route (`ws_ai_dp_prepare()`) and saved by the function route and screen share.
 
@@ -20,7 +20,7 @@ description: PP4f design writes: change kinds page_restore, bundle_publish and p
 - Stale: a publish since the proposal (the newest revision moved), another set of pages in the bundle (`from_pages`, change_moves.php).
 
 ## Which writer?
-- `pg_page_rewrite()` and `pg_page_revision_restore()` (includes/fn/page_revisions.php), shared with `POST /design/pages/{id}` and its restore route; `pg_page_bundle_publish()`.
+- `pg_page_rewrite()` and `pg_page_revision_restore()` (includes/fn/page_revisions.php), shared with the Site API; `pg_page_bundle_publish()`.
 - A restore first records the stored layout when no revision holds it (`pg_page_revision_keep_stored()`: a designer's note is saved without one), so History can put it back.
 
 ## What does the card show?
