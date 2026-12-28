@@ -6166,6 +6166,7 @@
     "The form has been saved and marked as incomplete.": "Form kaydedildi ve tamamlanmamış olarak işaretlendi.",
     "The form has been saved for later.": "Form daha sonra kullanılmak üzere saklandı.",
     "The form has been saved.": "Form kaydedildi.",
+    "The form has no field named {var:1} that is filled here. The fields are: {var:2}.": "Formda burada doldurulan {var:1} adında bir alan yok. Alanlar: {var:2}.",
     "The form has no page that shows its records, so its comments have nowhere to go.": "Formun kayıtlarını gösteren bir sayfası yok, bu yüzden yorumları yazılacak bir yer bulamadı.",
     "The form has no page that shows its records.": "Formun kayıtlarını gösteren bir sayfası yok.",
     "The form has no submit button": "Formda gönder düğmesi yok",

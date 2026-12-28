@@ -323,7 +323,8 @@ function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events
 
 /**
  * Whether a new submission may be made from these answers: each named field
- * is a text field of the form (text box, text area, e-mail address) with a
+ * is a text, date or time field of the form (text box, text area, e-mail address,
+ * date, time, date and time) with a
  * valid address where it takes one, and a completed record leaves no
  * required field empty. Fields of other kinds (choices, dates) are
  * filled on the submitted form's screen. Pure but for lang().
@@ -339,14 +340,14 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files 
     $text = array();
 
     foreach ((array) $fields as $field) {
-        if (in_array((string) $field['type'], array('text box', 'text area', 'email address'), true) && ((string) $field['name'] !== '') && !isset($text[(string) $field['name']])) {
+        if (in_array((string) $field['type'], array('text box', 'text area', 'email address', 'date', 'time', 'date and time'), true) && ((string) $field['name'] !== '') && !isset($text[(string) $field['name']])) {
             $text[(string) $field['name']] = $field;
         }
     }
 
     foreach ((array) $answers as $name => $answer) {
         if (!isset($text[(string) $name])) {
-            return lang(array('string' => '{var:1} is no text field of this form. Fill it on the submitted form\'s screen.', 'vars' => array((string) $name)));
+            return lang(array('string' => '{var:1} is no field of this form that is filled here. Fill it on the submitted form\'s screen.', 'vars' => array((string) $name)));
         }
 
         if (((string) $text[(string) $name]['type'] === 'email address') && ((string) $answer !== '') && !filter_var((string) $answer, FILTER_VALIDATE_EMAIL)) {

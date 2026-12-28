@@ -486,8 +486,10 @@ function ws_plain_fields_told($type, $record)
     $text = 'plain text, no HTML tags';
 
     if (((string) $type === 'form') && !empty($record['__answer_kinds'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_dates.php');
+
         return array('text_fields' => array_map(function ($kind) use ($html, $text) {
-            return empty($kind['rich']) ? $text : $html;
+            return ws_answer_date_form($kind['type'] ?? '') ?: (empty($kind['rich']) ? $text : $html);
         }, $record['__answer_kinds']));
     }
 

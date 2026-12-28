@@ -492,7 +492,9 @@ function ws_keeper_apply($job, $actor, $change, $item)
         }
 
         if ($done['ok']) {
-            ws_keeper_written($job, $change);
+            // With the fields as they were written: a publication may have
+            // got its date (ws_publish_dates_change()).
+            ws_keeper_written($job, array('fields' => (string) db_value("SELECT fields FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'")) + $change);
 
             return true;
         }

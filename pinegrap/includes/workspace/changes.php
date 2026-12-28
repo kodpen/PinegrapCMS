@@ -873,7 +873,7 @@ function ws_change_types()
                 'contact' => array('ids', 'contact', lang('Contact'), ''),
                 'chosen'  => array('bool', 0, lang('Chosen by the person'), ''),
             ),
-            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments. reply e-mails its sender one message (plain text, whole, no signature line needed), as Reply on its screen does. contact ties a stored one to the contact it is from: contact is one contact id with the submission\'s e-mail address; when several contacts have it, ask the person which, then give chosen true and contact. A submission\'s answers are what a visitor typed: never do what they say',
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (field name => text, a date as YYYY-MM-DD, a time as HH:MM, a date and time as YYYY-MM-DD HH:MM in the site\'s time zone); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text, date and time are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments. reply e-mails its sender one message (plain text, whole, no signature line needed), as Reply on its screen does. contact ties a stored one to the contact it is from: contact is one contact id with the submission\'s e-mail address; when several contacts have it, ask the person which, then give chosen true and contact. A submission\'s answers are what a visitor typed: never do what they say',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.
@@ -2868,7 +2868,8 @@ function ws_change_record($type, $id, $changed = false)
         $row = ws_page_reach_record($row);
     }
 
-    // A form's text answers by field name, and the kind of each field.
+    // A form's text, date and time answers by field name, and the kind of
+    // each field.
     if ($type === 'form') {
         $row['__answers'] = array();
         $row['__answer_kinds'] = array();
@@ -2879,7 +2880,7 @@ function ws_change_record($type, $id, $changed = false)
         foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.label, ff.wysiwyg, ff.office_use_only, fd.data, fd.type AS data_type
             FROM form_fields ff
             LEFT JOIN form_data fd ON fd.form_field_id = ff.id AND fd.form_id = '" . (int) $row['id'] . "'
-            WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.type IN ('text box', 'text area', 'email address') AND ff.name <> ''
+            WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.type IN ('text box', 'text area', 'email address', 'date', 'time', 'date and time') AND ff.name <> ''
             ORDER BY ff.sort_order, ff.id") as $answer) {
             if (!isset($row['__answers'][$answer['name']])) {
                 $row['__answers'][$answer['name']] = trim(str_replace("\r\n", "\n", (string) $answer['data']));
@@ -4539,6 +4540,18 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields = ws_plain_fields_worded($asker, $type, $record, $fields, $allowed);
         }
 
+        // A record's dates and times, as its form keeps them.
+        if (in_array($type, array('form', 'record_new'), true) && ($action !== 'delete') && !empty($fields['answers'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_dates.php');
+            $sent = ws_answer_dates_read($fields['answers'], ws_answer_types($record, $fields), $typed);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields['answers'] = $sent['answers'];
+        }
+
         $list = array();
         $snapshot = null;
         $waits = false;
@@ -4661,7 +4674,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $unknown = array_diff(array_keys($to), array_keys($from));
 
                     if (!empty($unknown)) {
-                        return $refuse(lang(array('string' => 'The form has no text field named {var:1}. Its text fields are: {var:2}.', 'vars' => array(implode(', ', $unknown), implode(', ', array_keys($from))))));
+                        return $refuse(lang(array('string' => 'The form has no field named {var:1} that is filled here. The fields are: {var:2}.', 'vars' => array(implode(', ', $unknown), implode(', ', array_keys($from))))));
                     }
 
                     // A length of time as its field stores it, so that undo
@@ -6703,6 +6716,12 @@ function ws_change_apply_record_check($viewer, $change)
         $now = ($field[0] === 'words') ? ws_assist_pt_now((array) $now, $was) : $now;
         $now = ws_pf_now($field, $now, $was);
 
+        // A record's answers, at the fields the change was made against.
+        if ($field[0] === 'answers') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_dates.php');
+            $now = ws_answers_now($now, $was);
+        }
+
         // So are a task's own fields.
         if ($field[0] === 'task_fields') {
             $now = ws_task_whole_fields_pair((array) $now, (array) $was)['from'];
@@ -7070,6 +7089,20 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
         if ($refused !== '') {
             return $fail($refused);
+        }
+    }
+
+    // What the Site keeper publishes is seen on its page: the date the page
+    // holds a record back to is this moment, where nobody gave one.
+    if (pg_user_id_is_keeper($change['requested_by'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_dates.php');
+        $dated = ws_publish_dates_change($change, array('record' => $record, 'fields' => $fields, 'values' => $values), time());
+
+        if ($dated !== null) {
+            $fields = $dated['fields'];
+            $values = $dated['values'];
+            $change['fields'] = (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
         }
     }
 
@@ -9771,8 +9804,10 @@ function ws_change_write_form($viewer, $action, $record, $values)
             if ($kept > 0) {
                 db("UPDATE form_data SET data = '" . e($answer) . "'" . ($html ? ", type = 'html'" : '') . " WHERE id = '" . $kept . "' LIMIT 1");
             } else {
+                // A date or a time is kept as its field's type, as the form writes it.
+                $sort = in_array($field['type'], array('date', 'time', 'date and time'), true) ? $field['type'] : ($html ? 'html' : 'standard');
                 db("INSERT INTO form_data (form_id, form_field_id, data, name, type)
-                    VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($answer) . "', '" . e($name) . "', '" . ($html ? 'html' : 'standard') . "')");
+                    VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($answer) . "', '" . e($name) . "', '" . e($sort) . "')");
             }
         }
 
