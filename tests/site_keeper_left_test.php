@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_left.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_setup.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
 function site_keeper_left_test_left($more = array())
@@ -62,6 +64,29 @@ function test_site_keeper_left_is_drawn_as_text()
 	$taken = ws_keeper_left_one_html(site_keeper_left_test_left(array('notebook_taken' => true)), array(), false);
 	pg_assert_same(false, strpos($taken, 'Shelf'));
 	pg_assert_contains('data-ws-keeper-left-runs="' . (31 - WS_KEEPER_LEFT_RUNS) . '"', ws_keeper_left_runs_html(array_map('site_keeper_left_test_run', range(30, 31 - WS_KEEPER_LEFT_RUNS))));
+}
+
+// A page of a kept notebook is matched by its duty's key, so the duties of
+// the keeper before are offered with theirs.
+function test_site_keeper_left_duties_are_offered_with_their_keys()
+{
+	$old = array('id' => 2, 'living' => false, 'permission' => array('v' => WS_KEEPER_PERMISSION_VERSION, 'rev' => 1, 'allowed' => array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'duties' => array(
+		array('key' => 'kold1', 'ready' => 'orders', 'name' => '<b>Orders</b>', 'text' => 'Look "daily"', 'can' => true), array('key' => 'kold2', 'ready' => 'of_another_version', 'text' => 'Own words', 'can' => true), array('key' => 'kold3', 'text' => 'Never could', 'can' => false)))));
+
+	$again = ws_keeper_setup_again($old, array(array('key' => 'kold2')));
+	pg_assert_same(array('kold1' => 'orders', 'kold2' => ''), array_column($again, 'ready', 'key'), 'one it could not do is not offered, a ready duty that is no more is a person\'s own');
+	pg_assert_same(array('<b>Orders</b>', 'Own words'), array_column($again, 'name'));
+	pg_assert_same(array(false, true), array_column($again, 'taken'));
+	pg_assert_same(array(), ws_keeper_setup_again(null, array()));
+	pg_assert_same(array(), ws_keeper_setup_again(array('permission' => array()) + $old, array()));
+
+	$html = ws_keeper_setup_again_html($again);
+	pg_assert_contains('data-ws-keeper-again="kold1" data-ready="orders" aria-pressed="false"', $html);
+	pg_assert_contains('<template id="ws-keeper-again-kold1"><div class="ws-keeper-duty" data-ws-keeper-duty data-key="kold1" data-ready="orders">', $html, 'its box comes whole');
+	pg_assert_contains('>Look &quot;daily&quot;</textarea>', $html);
+	pg_assert_same(false, strpos($html, '<b>Orders'));
+	pg_assert_contains('data-ws-keeper-again="kold2" data-ready="" aria-pressed="true"', $html);
+	pg_assert_same('', ws_keeper_setup_again_html(array()));
 }
 
 function test_site_keeper_left_acts_reach_the_one_that_was_removed()

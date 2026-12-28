@@ -302,7 +302,7 @@ function ws_keeper_setup_duties_html($ready, $duties, $quiet, $said = '', $lacks
  *
  * @param array|null $old    a row of ws_keeper_removed_rows(), null for none
  * @param array[]    $duties the boxes drawn already: key
- * @return array[] key, ready, name, text, taken
+ * @return array[] key, ready, name, text, taken, sources and pictures (its addresses)
  */
 function ws_keeper_setup_again($old, $duties)
 {
@@ -313,7 +313,8 @@ function ws_keeper_setup_again($old, $duties)
     foreach ($allowed ? $allowed['duties'] : array() as $duty) {
         if ($duty['can']) {
             $out[] = array('key' => $duty['key'], 'ready' => isset($ready[$duty['ready']]) ? $duty['ready'] : '', 'name' => ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80),
-                'text' => $duty['text'], 'taken' => in_array($duty['key'], array_column($duties, 'key'), true));
+                'text' => $duty['text'], 'taken' => in_array($duty['key'], array_column($duties, 'key'), true),
+                'sources' => $duty['web'], 'pictures' => $duty['pictures'] ?? array());
         }
     }
 
@@ -321,7 +322,8 @@ function ws_keeper_setup_again($old, $duties)
 }
 
 /**
- * The chips of ws_keeper_setup_again(). Pure but for lang().
+ * The chips of ws_keeper_setup_again(), each with the box it brings, drawn
+ * as the boxes of the step are. Pure but for lang().
  *
  * @param array[] $again
  * @return string HTML, '' for none
@@ -329,13 +331,15 @@ function ws_keeper_setup_again($old, $duties)
 function ws_keeper_setup_again_html($again)
 {
     $chips = '';
+    $boxes = '';
 
     foreach ($again as $duty) {
-        $chips .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-again="' . h($duty['key']) . '" data-ready="' . h($duty['ready']) . '" data-text="' . h($duty['text']) . '" aria-pressed="' . ($duty['taken'] ? 'true' : 'false') . '"><i class="bi bi-clock-history" aria-hidden="true"></i><span>' . h($duty['name']) . '</span></button>';
+        $boxes .= '<template id="ws-keeper-again-' . h($duty['key']) . '">' . ws_keeper_setup_duty_html($duty, $duty['name'], 'again-' . $duty['key']) . '</template>';
+        $chips .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-again="' . h($duty['key']) . '" data-ready="' . h($duty['ready']) . '" aria-pressed="' . ($duty['taken'] ? 'true' : 'false') . '"><i class="bi bi-clock-history" aria-hidden="true"></i><span>' . h($duty['name']) . '</span></button>';
     }
 
     return ($chips === '') ? '' : '<div><div class="pg-group-label mb-3" id="ws-keeper-again">' . h(lang('Duties of the keeper you removed')) . '</div><div class="ws-keeper-chips" role="group" aria-labelledby="ws-keeper-again">' . $chips . '</div>'
-        . '<p class="pg-field-help mb-0 mt-1">' . h(lang('Take one from here to go on with its page of the notebook.')) . '</p></div>';
+        . '<p class="pg-field-help mb-0 mt-1">' . h(lang('Take one from here to go on with its page of the notebook.')) . '</p>' . $boxes . '</div>';
 }
 
 /**

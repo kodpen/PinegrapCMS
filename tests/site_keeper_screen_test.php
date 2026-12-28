@@ -166,25 +166,6 @@ function test_site_keeper_screen_fills_the_duties_from_the_plan()
 	}
 }
 
-// A page of a kept notebook is matched by its duty's key, so the duties of
-// the keeper before are offered with theirs.
-function test_site_keeper_screen_offers_the_removed_keepers_duties()
-{
-	$old = array('id' => 2, 'living' => false, 'permission' => array('v' => WS_KEEPER_PERMISSION_VERSION, 'rev' => 1, 'allowed' => array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'duties' => array(
-		array('key' => 'kold1', 'ready' => 'orders', 'name' => '<b>Orders</b>', 'text' => 'Look "daily"', 'can' => true), array('key' => 'kold2', 'ready' => 'of_another_version', 'text' => 'Own words', 'can' => true), array('key' => 'kold3', 'text' => 'Never could', 'can' => false)))));
-
-	$again = ws_keeper_setup_again($old, array(array('key' => 'kold2')));
-	pg_assert_same(array(array('key' => 'kold1', 'ready' => 'orders', 'name' => '<b>Orders</b>', 'text' => 'Look "daily"', 'taken' => false), array('key' => 'kold2', 'ready' => '', 'name' => 'Own words', 'text' => 'Own words', 'taken' => true)), $again, 'one it could not do is not offered');
-	pg_assert_same(array(), ws_keeper_setup_again(null, array()));
-	pg_assert_same(array(), ws_keeper_setup_again(array('permission' => array()) + $old, array()));
-
-	$html = ws_keeper_setup_again_html($again);
-	pg_assert_contains('data-ws-keeper-again="kold1" data-ready="orders" data-text="Look &quot;daily&quot;" aria-pressed="false"', $html);
-	pg_assert_contains('&lt;b&gt;Orders&lt;/b&gt;', $html);
-	pg_assert_contains('data-ws-keeper-again="kold2" data-ready="" data-text="Own words" aria-pressed="true"', $html);
-	pg_assert_same('', ws_keeper_setup_again_html(array()));
-}
-
 // The watch duties read with one application, which is made without the
 // permissions some of their kinds ask.
 function test_site_keeper_screen_names_what_a_watch_duty_may_not_read()

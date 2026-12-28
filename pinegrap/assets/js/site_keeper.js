@@ -544,28 +544,7 @@
         });
     }
 
-    function pressed(chip, on) {
-        chip.setAttribute('aria-pressed', String(on));
-    }
-
-    // The chips say which boxes are there, by the ready duty and, for one of
-    // the removed keeper, by its key.
-    function marked() {
-        var there = boxes();
-
-        root.querySelectorAll('[data-ws-keeper-ready]').forEach(function (chip) {
-            pressed(chip, there.some(function (one) {
-                return one.getAttribute('data-ready') === chip.getAttribute('data-ws-keeper-ready');
-            }));
-        });
-        root.querySelectorAll('[data-ws-keeper-again]').forEach(function (chip) {
-            pressed(chip, there.some(function (one) {
-                return one.getAttribute('data-key') === chip.getAttribute('data-ws-keeper-again');
-            }));
-        });
-    }
-
-    function add(ready, label, text, key) {
+    function add(ready, label, text) {
         if (boxes().length >= Number(list.getAttribute('data-max'))) {
             return;
         }
@@ -575,39 +554,40 @@
         var id = 'ws-keeper-duty-new-' + (++made);
 
         box.setAttribute('data-ready', ready);
-        box.setAttribute('data-key', key || '');
         name.htmlFor = id;
         name.textContent = label || name.textContent;
         textOf(box).id = id;
         textOf(box).value = text;
         list.appendChild(box);
         full();
-        marked();
         textOf(box).focus();
     }
 
     function remove(box, focus) {
-        var chip = root.querySelector('[data-ws-keeper-again="' + (box.getAttribute('data-key') || '-') + '"]')
-            || root.querySelector('[data-ws-keeper-ready="' + box.getAttribute('data-ready') + '"]');
+        var chip = root.querySelector('[data-ws-keeper-ready="' + box.getAttribute('data-ready') + '"]');
 
         box.remove();
         full();
-        marked();
 
+        if (chip) {
+            chip.setAttribute('aria-pressed', 'false');
+        }
         if (focus) {
             (chip || root.querySelector('[data-ws-keeper-own]')).focus();
         }
     }
 
     function pick(chip) {
-        var again = chip.getAttribute('data-ws-keeper-again');
-        var ready = again ? chip.getAttribute('data-ready') : chip.getAttribute('data-ws-keeper-ready');
+        var key = chip.getAttribute('data-ws-keeper-ready');
         var box = boxes().find(function (one) {
-            return again ? (one.getAttribute('data-key') === again) : (one.getAttribute('data-ready') === ready);
+            return one.getAttribute('data-ready') === key;
         });
 
         if (!box) {
-            add(ready, chip.textContent, chip.getAttribute('data-text'), again);
+            add(key, chip.textContent, chip.getAttribute('data-text'));
+            chip.setAttribute('aria-pressed', String(boxes().some(function (one) {
+                return one.getAttribute('data-ready') === key;
+            })));
         } else if (!box.hasAttribute('data-kept') && (textOf(box).value === chip.getAttribute('data-text'))) {
             remove(box, false);
         } else {
@@ -615,6 +595,42 @@
             // own button removes it.
             textOf(box).focus();
         }
+    }
+
+    // A duty of the removed keeper comes with its box as it stood, its old key
+    // in it.
+    function again(chip) {
+        var key = chip.getAttribute('data-ws-keeper-again');
+        var box = boxes().find(function (one) {
+            return one.getAttribute('data-key') === key;
+        });
+        var made = document.getElementById('ws-keeper-again-' + key).content.firstElementChild;
+
+        if (box && !box.hasAttribute('data-kept') && (textOf(box).value === textOf(made).defaultValue)) {
+            box.remove();
+            full();
+        } else if (box) {
+            textOf(box).focus();
+        } else if (boxes().length < Number(list.getAttribute('data-max'))) {
+            box = made.cloneNode(true);
+            list.appendChild(box);
+            full();
+            textOf(box).focus();
+        }
+    }
+
+    // The chips say which boxes are there: by the ready duty, and one of the
+    // removed keeper by its key.
+    function marked() {
+        [['data-ws-keeper-ready', 'data-ready'], ['data-ws-keeper-again', 'data-key']].forEach(function (of) {
+            var there = boxes().map(function (box) {
+                return box.getAttribute(of[1]);
+            });
+
+            root.querySelectorAll('[' + of[0] + ']').forEach(function (chip) {
+                chip.setAttribute('aria-pressed', String(there.indexOf(chip.getAttribute(of[0])) !== -1));
+            });
+        });
     }
 
     function chosen() {
@@ -693,12 +709,17 @@
             } else {
                 say('1', button.getAttribute('data-none'), 'theme-danger');
             }
-        } else if (button.hasAttribute('data-ws-keeper-ready') || button.hasAttribute('data-ws-keeper-again')) {
+        } else if (button.hasAttribute('data-ws-keeper-ready')) {
             pick(button);
+            marked();
+        } else if (button.hasAttribute('data-ws-keeper-again')) {
+            again(button);
+            marked();
         } else if (button.hasAttribute('data-ws-keeper-own')) {
             add('', '', '');
         } else if (button.hasAttribute('data-ws-keeper-remove')) {
             remove(button.closest('[data-ws-keeper-duty]'), true);
+            marked();
         } else if (button.hasAttribute('data-ws-keeper-ask')) {
             ask(button);
         } else if (button.hasAttribute('data-ws-keeper-test')) {
