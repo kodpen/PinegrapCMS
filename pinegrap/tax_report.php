@@ -68,7 +68,7 @@ if (($_GET['export'] ?? '') === 'csv') {
 
 // ------------------------------------------------------------------ display
 $money = function ($cents) use ($currency) {
-    return pg_oss_money_text((int) $cents, pg_number_separators()) . ' ' . $currency;
+    return pg_oss_money_text((int) $cents, pg_number_separators(), $currency) . ' ' . $currency;
 };
 
 // The figure cells of a row; what is left is the one to file.

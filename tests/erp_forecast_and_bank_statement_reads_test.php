@@ -155,7 +155,7 @@ foreach ($alone as $id => $pick) {
 }
 $asked = array();
 $together = array();
-foreach (erp_bank_statement_suggestions($lines, 'erp_bank_line_suggestion', $open, $none) as $id => $row) { $together[$id] = $row['account_id'] . '/' . $row['invoice_id']; }
+foreach (erp_bank_statement_suggestions($lines, 'erp_bank_line_suggestion', $open, $none, $none) as $id => $row) { $together[$id] = $row['account_id'] . '/' . $row['invoice_id']; }
 echo json_encode(array('alone' => $alone, 'together' => $together, 'queries' => count($asked)));
 PHP
 		, $case[0]);
@@ -177,9 +177,9 @@ function test_erp_bank_statement_open_invoices_are_read_again_next_time()
 {
 	$run = erp_reads_test_run("\$till = 1;\n" . erp_reads_test_lines() . <<<'PHP'
 $line = array($lines[0]);
-$before = erp_bank_statement_suggestions($line, 'erp_bank_line_suggestion', $open, $none);
+$before = erp_bank_statement_suggestions($line, 'erp_bank_line_suggestion', $open, $none, $none);
 $db->exec("UPDATE erp_invoices SET status = 'paid', paid_total = grand_total WHERE id = 1");
-echo json_encode(array($before[1]['invoice_id'], count(erp_bank_statement_suggestions($line, 'erp_bank_line_suggestion', $open, $none))));
+echo json_encode(array($before[1]['invoice_id'], count(erp_bank_statement_suggestions($line, 'erp_bank_line_suggestion', $open, $none, $none))));
 PHP
 	);
 

@@ -16122,10 +16122,13 @@ var pgSettingsModal = (function () {
      * A shut TEXTAREA is still left alone: nothing fills one, and the code
      * fields are written into by the editor this software puts over them --
      * watching those would be fighting ourselves.
+     *
+     * An <output> (a slider's bubble) is in form.elements too. Only a script
+     * writes one, and putting it back replaces the elements inside it.
      */
     function keep(control) {
 
-        if (!held || (control.type === 'hidden') || heldSet.has(control)) {
+        if (!held || (control.type === 'hidden') || (control.type === 'output') || heldSet.has(control)) {
             return;
         }
 
@@ -18768,11 +18771,12 @@ window.pgSettingsRestore = function (form, data) {
         }
     }
 
-    // As the dialog's keep(): a hidden control and a shut textarea are
-    // written by this software (tokens, tag fields, code editors).
+    // As the dialog's keep(): a hidden control, an <output> and a shut
+    // textarea are written by this software (tokens, tag fields, a slider's
+    // bubble, code editors).
     function keep(control) {
 
-        if (!held || (control.type === 'hidden') || heldSet.has(control)) {
+        if (!held || (control.type === 'hidden') || (control.type === 'output') || heldSet.has(control)) {
             return;
         }
 

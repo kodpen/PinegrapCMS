@@ -951,7 +951,8 @@ function pg_review_request_targets_from_rows($rows)
 /**
  * What to ask a review of for an order: the items of its bought lines (a
  * line saved for later was not bought, one whose every unit was refunded is
- * no purchase any more), in the order they were added. A product sold in more
+ * no purchase any more, a place on a date that was called off was never taken),
+ * in the order they were added. A product sold in more
  * than one group of options is reviewed on the oldest of them (the lowest
  * id).
  *
@@ -973,6 +974,8 @@ function pg_review_request_targets($order_id)
     $rows = db_items(
         "SELECT
             order_items.product_id,
+            order_items.calendar_event_id,
+            order_items.recurrence_number,
             products.name AS product_name,
             " . pg_order_line_title_sql() . " AS product_short_description,
             products.address_name AS product_address_name,
@@ -1001,7 +1004,27 @@ function pg_review_request_targets($order_id)
             AND (order_items.quantity > " . $refunded . ")" : '') . "
         ORDER BY order_items.id ASC");
 
-    return pg_review_request_targets_from_rows($rows);
+    return pg_review_request_targets_from_rows(array_filter((array) $rows, function ($row) {
+        return !pg_review_line_date_gone($row);
+    }));
+}
+
+/**
+ * Whether an order line is a place on an event's date that no longer takes
+ * place: the trip never sailed, so there is nothing to review.
+ *
+ * @param array $line calendar_event_id and recurrence_number of order_items
+ * @return bool
+ */
+function pg_review_line_date_gone(array $line)
+{
+    if ((int) ($line['calendar_event_id'] ?? 0) <= 0) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
+    return pg_calendar_event_date_gone_now((int) $line['calendar_event_id'], (int) $line['recurrence_number']);
 }
 
 /**
@@ -1068,8 +1091,8 @@ function pg_review_request_subscription_asked($order_id)
 
 /**
  * Cancels a review request about to be sent when its customer has reviewed
- * everything it asks about since it was made, or when all of it was refunded
- * or is off sale by now: its links would open a page that takes no review.
+ * everything it asks about since it was made, or when all of it was refunded,
+ * is off sale by now or was for a date that was called off.
  * One whose products were deleted is not decided here.
  *
  * @param int $campaign_id
@@ -1087,8 +1110,13 @@ function pg_review_request_close_reviewed($campaign_id, $order_id)
         }
 
     // No item is also what a failed read looks like, so the product off sale
-    // or refunded is asked for by name.
-    } elseif (!db_value(
+    // or refunded, or the date called off, is asked for by name.
+    } elseif (!array_filter((array) db_items(
+        "SELECT order_items.calendar_event_id, order_items.recurrence_number
+        FROM order_items
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND (order_items.calendar_event_id > 0)" . pg_order_item_active_sql()), 'pg_review_line_date_gone') && !db_value(
         "SELECT 1
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id

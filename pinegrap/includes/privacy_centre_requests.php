@@ -92,6 +92,7 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
                 'refused'    => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
                 'request'    => lang('This person has another open privacy request. Answer or refuse it first, then erase.'),
                 'link'       => lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'),
+                'invoice'    => lang('An order of this person has no invoice yet, so nothing was erased. The Answer tab names the order and what to do first.'),
                 'file'       => lang('The export file could not be written. Nothing was sent; try again.'),
                 'busy'       => lang('Another erasure is running now. Try again in a minute.'),
                 'unfinished' => lang('The erasure is not finished: the Answer tab says what is left.'),

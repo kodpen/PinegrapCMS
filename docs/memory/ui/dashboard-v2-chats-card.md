@@ -14,7 +14,7 @@ description: New dashboard Site chat card (DG9): offered while site chat is on, 
 
 ## Which chat waits?
 - Open site chats only (`channel = 'site'`, `status = 'open'`); a member's own chat started from the site, seen from their side, is left out.
-- Waiting: the last line is the visitor's, `sender_kind = 'visitor'` or `'user'` by the member who started the chat (`initiator_user_id`). A staff answer or a system line is answered. One read joins each listed chat to its last message (`pg_dashboard_v2_chat_lasts()`, at most the list's 500 ids).
+- Waiting: the last line is the visitor's, `sender_kind = 'visitor'` or `'user'` by the member who started the chat (`initiator_user_id`). A staff answer is answered; the chat's own lines (the offline sentence) are passed over. One read joins each listed chat to the last message a person wrote (`pg_dashboard_v2_chat_lasts()`, at most the list's 500 ids).
 - The wait counts from that last line: "Just now", "4 min", "2 h", "3 d"; warn tone from two minutes (`PG_DASHBOARD_V2_CHATS_WARN`).
 
 ## What does it show?

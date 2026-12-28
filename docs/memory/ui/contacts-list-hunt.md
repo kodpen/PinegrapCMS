@@ -14,7 +14,7 @@ module: contact_list
 - Selected-row actions (Organize, Opt-In/Out, Delete, Merge Selected): ids resolved by `pg_contact_list_selected_ids()` with the list's own query, view and rights, so ids posted by hand outside the view are dropped; each action also asks `validate_contact_access()`. CSRF token on the list form and on the GET export/delete/merge form.
 - A User (role 3): list, group picker, advanced filters, export, Delete All and the selection all limited to their groups (`pg_contact_list_clean_groups()`, the `[All]` condition); the duplicates view and merge refused.
 - Search (`pg_list_search_where()`: LIKE escaped, Turkish I/ı folding), sort (codes mapped by `pg_contact_list_sort()`), paging (list table driver, id as the last order key).
-- Rule-filled groups not offered nor changed by Organize; delete refusals for user/ERP holders (`core/contact-delete-refusals.md`).
+- Rule-filled groups not offered nor changed by Organize; delete refusals for user/ERP holders and orders without an invoice (`core/contact-delete-refusals.md`).
 
 ## What was left?
 - Delete (selected or all) by a User removes a contact that is also in another user's groups; orders keep the deleted contact's id. Both are behaviour, not changed by a hunt.

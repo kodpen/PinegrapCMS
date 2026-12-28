@@ -1132,5 +1132,7 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
     }
 
     return array('ok' => true, 'error' => '', 'id' => $id, 'name' => $name, 'tag' => $tag, 'lines' => $lines, 'decision_id' => $decision_id,
-        'picture' => ($type === 'product') ? ws_picture_line_product(ws_change_record('product', $id)) : null);
+        'picture' => ($type === 'product')
+            ? ws_picture_line_and(ws_picture_line_product(ws_change_record('product', $id)), pg_new_item_text($id))
+            : null);
 }

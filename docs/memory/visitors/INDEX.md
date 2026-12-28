@@ -7,6 +7,7 @@
 - ai-fetch-counter.md: AI fetch counter: ai_fetch_daily (day|bot|page_id), written at request end by waf.php for AI user fetchers and search indexers the firewall let through; unverified claims as a count only.
 - ai-visibility-crawlers-hunt.md: Bug hunt of AI visibility and AI crawlers (2026-12-05): AI fetch figures, unfetched pages, the AI section of robots.txt, llms.txt; what was fixed and what read clean
 - ai-visibility-figures.md: AI visibility figures and GET /reports/ai-visibility: fetches per bot, top pages per bot, unfetched sitemap pages, robots/llms state, AI assistant referrals, 400-day sweep.
+- article-view-backfill-once.md: The old per-view rows of articles are counted into submitted_form_view_stats once: the start set once, a day's counts and the cursor in one transaction, what doubled them before
 - article-view-daily-bucket.md: Why per-view submitted_form_views INSERTs became a daily bucket table: schema, backfill cursor, cutover, retention, old table rename (2026.4.1).
 - auto-dialog-counts.md: Pop-up counts (auto_dialog_daily, 11.0.223, #9877): shown, closed, taken per pop-up and day; the day-signed beacon, who is not counted, the sweep, the 30-day figures [decision: decisions-made-product-60.md, decisions-made-schema-22.md, decisions-made-schema-28.md]
 - campaign-channels-hunt.md: Bug hunt of one campaign on several channels (2026-12-23, #19052): visits of two campaigns merged, link checkers counted, short links losing the e-mail's code; why two figures differ, what was left

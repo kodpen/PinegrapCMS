@@ -187,6 +187,10 @@ if (ws_enabled() && function_exists('ws_memory_sweep')) {
 if (ws_enabled()) {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_upkeep.php');
     ws_keeper_upkeep(time());
+
+    // Its mends of pages, looked back at after five days (site_keeper_mend.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    ws_keeper_mends_look(time());
 }
 
 // Anonymous polls that take no more votes: who voted is no longer kept

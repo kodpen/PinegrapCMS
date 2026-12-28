@@ -539,8 +539,8 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
 
     // Delete in chunks of 200: each chunk's rows are read before its deletes and
     // written to the Audit Trail after them, a delete line per contact.
-    // A contact a user account or an ERP account holds stays and is named in
-    // the notice; the rest are deleted.
+    // A contact a user account or an ERP account holds, or whose order waits
+    // for its invoice, stays and is told in the notice; the rest are deleted.
     $delete_refusals = array();
     pg_contact_left_behind_batch(true);
 
@@ -588,7 +588,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     $number_of_contacts -= count($delete_refusals);
 
     if ($delete_refusals) {
-        $liveform->add_warning(h(pg_contact_delete_refused_notice($delete_refusals)));
+        $liveform->add_warning(h(pg_contact_delete_refused_notice($delete_refusals, pg_contact_orders_may_name($user))));
     }
 
     // if at least one contact was deleted

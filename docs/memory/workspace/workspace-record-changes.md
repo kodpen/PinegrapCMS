@@ -9,7 +9,7 @@ description: How the Workspace writes site records: changes.php pipeline and cal
 - Invoices, waybills, receipts, e-documents: tag-only; product images, barcode, attributes, zones: unreachable.
 
 ## What does ws_change_check() refuse for the catalogue?
-- A product, its stock or a group in the Recycle Bin (`recycled = 1`) for update, add and remove — at proposal, apply and bulk time — with the product screens' sentence. Before #516 a proposal or scheduled change could switch a binned product back on (`ws_change_record()` ignores the bin state). Delete stays with `ws_change_delete_blocked()`. Test: `catalog_bin_test.php`.
+- A product, its stock or a group in the Recycle Bin (`recycled = 1`) for update, add and remove — at proposal, apply and bulk time — in the product screens' words; on Apply `assistant-card-record-binned.md`. Before #516 a change could switch a binned product back on. Delete stays with `ws_change_delete_blocked()`. Test: `catalog_bin_test.php`.
 
 ## How do the writers keep the out-of-stock flag?
 - `ws_change_write_stock()` stamps `out_of_stock_timestamp` ("out of stock since") only when the product goes out of stock, as `pg_pb_apply_stock_flag()` does; `ws_change_write_product()` recomputes `out_of_stock` when `track_stock` (column `inventory`) is switched. Before #516 the date was never stamped and switching tracking left a stale flag. Test: `tests/workspace_changes_test.php`.

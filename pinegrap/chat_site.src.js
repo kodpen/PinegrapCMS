@@ -1915,12 +1915,19 @@
                 return;
             }
 
-            if (response.data.status === 'closed') {
-                markConversationClosed();
-                return;
-            }
-
             var unread = parseInt(response.data.unread, 10) || 0;
+
+            if (response.data.status === 'closed') {
+                // Answered and closed before the visitor looked: the badge
+                // says so, and opening the window brings the answer with
+                // the closing line. Nothing more can arrive.
+                if (!unread) {
+                    markConversationClosed();
+                    return;
+                }
+
+                stopBgPoll();
+            }
 
             // One beep on increase; the count never drops while closed (the
             // cursor does not advance, so it cannot beep repeatedly).
@@ -2054,6 +2061,14 @@
                 state.conversationId = response.data.conversation.id;
                 state.peerReadId = parseInt(response.data.conversation.peer_read_id, 10) || 0;
                 appendMessages(response.data.conversation.messages || []);
+
+                // Closed before its answer was seen: read here, with the
+                // closing line as its last one.
+                if (response.data.conversation.status === 'closed') {
+                    markConversationClosed(true);
+                    return;
+                }
+
                 showIdentityRow();
                 showAttach();
 
@@ -2303,10 +2318,6 @@
         setView('conversation');
         updateConversationHeader();
 
-        if (state.closed) {
-            addSystemNote(STR.conversation_closed);
-        }
-
         // chat_open hands the messages over with the conversation; a row
         // picked from the list carries only its summary, so that one polls.
         if (conversation.messages) {
@@ -2430,12 +2441,20 @@
             return;
         }
 
+        var asked = state.conversationId;
+
         api('chat_poll', {
-            conversation_id: state.conversationId,
+            conversation_id: asked,
             since_id: state.sinceId,
             mark_read: 1,
             typing: isTypingActive()
         }, function (response) {
+            // Another conversation was opened while this answer was on its
+            // way: its lines do not belong to the one on screen.
+            if (state.conversationId !== asked) {
+                return;
+            }
+
             if (response.status !== 'success') {
                 if (response.code === 'gone') {
                     // Deleted by the other side, or no longer ours: back to
@@ -2473,9 +2492,9 @@
             setStyle(typingLine, 'display', state.peerTyping ? 'block' : 'none');
 
             if (response.data.status === 'closed' && !state.closed) {
+                // The closing line came with the messages.
                 state.closed = true;
                 setStyle(compose, 'display', 'none');
-                addSystemNote(STR.conversation_closed);
                 updateConversationHeader();
             }
         });
