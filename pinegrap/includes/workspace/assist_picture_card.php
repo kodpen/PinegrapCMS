@@ -273,7 +273,25 @@ function ws_assist_picture_plan_own($id, $list, $none)
     $one = $list[$id] ?? array();
 
     return array('id' => $id, 'file_id' => (int) ($one['file_id'] ?? 0), 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one),
-        'thumb' => (string) ($one['thumb'] ?? ''), 'title' => (($id[0] === 'p') && $one) ? ws_assist_picture_photo_title($one) : '', 'new' => true) + $none;
+        'thumb' => (string) ($one['thumb'] ?? ''), 'title' => (($id[0] === 'p') && $one) ? ws_assist_picture_photo_title($one) : '', 'new' => true)
+        + (empty($one['words_in']) ? array() : array('languages' => ws_assist_picture_languages_line($one['words_in']))) + $none;
+}
+
+/**
+ * A picture's words in the other languages as one line of its card. Pure.
+ *
+ * @param array $words the made thing's words_in
+ * @return string '' for none
+ */
+function ws_assist_picture_languages_line($words)
+{
+    $out = array();
+
+    foreach ((array) $words as $code => $texts) {
+        $out[] = strtoupper((string) $code) . ': ' . implode(' / ', array_map('strval', (array) $texts));
+    }
+
+    return implode(' · ', $out);
 }
 
 /**
@@ -352,6 +370,7 @@ function ws_assist_picture_shown($one, $file, $reason)
     return array(
         'title' => function_exists('pg_row_own_name') ? pg_row_own_name($name, (int) $file['id']) : $name,
         'alt'   => (string) $one['alt'],
+        'languages' => (string) ($one['languages'] ?? ''),
         // Stamped: another picture may stand under the same address.
         'thumb' => (empty($one['blank']) && preg_match('/\.(jpe?g|jpe|png|gif|webp|avif|svg)$/i', $name)) ? ws_file_thumb_url(PATH . encode_url_path($name) . '?v=' . (int) $file['timestamp']) : '',
     ) + $out;
@@ -413,7 +432,7 @@ function ws_assist_picture_row_html($fields)
 
         foreach ($first($come) as $one) {
             $name = (($one['note'] === '') && ($one['alt'] !== '')) ? $one['alt'] : $one['title'];
-            $html .= '<span class="pg-text-meta ws-assist-row-line">' . h(implode(' · ', array_filter(array(mb_strimwidth($name, 0, 80, '…', 'UTF-8'), $one['note'], $one['credit']), 'strlen'))) . '</span>';
+            $html .= '<span class="pg-text-meta ws-assist-row-line">' . h(implode(' · ', array_filter(array(mb_strimwidth($name, 0, 80, '…', 'UTF-8'), $one['note'], $one['credit'], mb_strimwidth((string) ($one['languages'] ?? ''), 0, 160, '…', 'UTF-8')), 'strlen'))) . '</span>';
         }
     }
 
@@ -432,7 +451,7 @@ function ws_assist_picture_list_html($list)
     $html = '';
 
     foreach ((array) $list as $one) {
-        $line = implode(' · ', array_filter(array((string) ($one['label'] ?? ''), (($one['alt'] !== '') && (strpos($one['title'], $one['alt']) === false)) ? $one['alt'] : '', $one['note'], $one['credit'], (string) ($one['said'] ?? '')), 'strlen'));
+        $line = implode(' · ', array_filter(array((string) ($one['label'] ?? ''), (($one['alt'] !== '') && (strpos($one['title'], $one['alt']) === false)) ? $one['alt'] : '', $one['note'], $one['credit'], (string) ($one['said'] ?? ''), (string) ($one['languages'] ?? '')), 'strlen'));
         $html .= '<li class="ws-diff-pic">' . ws_assist_picture_img($one) . '<span class="ws-diff-pic-text"><span>' . h($one['title']) . '</span>'
             . (($line !== '') ? '<span class="pg-text-meta">' . h($line) . '</span>' : '') . '</span></li>';
     }

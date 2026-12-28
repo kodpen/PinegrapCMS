@@ -721,14 +721,15 @@ function ws_change_write_record_new($viewer, $action, $record, $values)
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
-        $pictures = ws_assist_pictures_of_record((int) $record['id']);
+        $beside = array();
+        $pictures = ws_assist_pictures_of_record((int) $record['id'], $beside);
 
         // The names of the files deleted with it: an empty list is no failure.
         if (pg_submitted_form_delete((int) $record['id']) === false) {
             return $fail(lang('The operation failed.'));
         }
 
-        ws_assist_pictures_take_back($viewer, $pictures);
+        ws_assist_pictures_take_back($viewer, $pictures, $beside);
 
         return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
     }

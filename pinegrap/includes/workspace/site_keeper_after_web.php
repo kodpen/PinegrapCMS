@@ -555,6 +555,12 @@ function ws_keeper_after_web_lists($duty, $job, $change)
     array_walk_recursive($to, function ($value) use (&$text) {
         $text .= is_string($value) ? $value . "\n" : '';
     });
+    // The words in a picture are the article's, in every language.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    $pictures = ws_assist_pl_shown((int) $job['id'], $fields);
+    array_walk_recursive($pictures, function ($value) use (&$text) {
+        $text .= $value . "\n";
+    });
 
     if ((count($to) !== count($fields)) || !ws_keeper_after_web_links($text, $config['read_addresses'] ?? array()) || !ws_keeper_after_web_files(array_merge((array) ($to['files'] ?? array()), (array) ($to['share_image'] ?? array()), (array) ($to['pictures'] ?? array())))) {
         return false;
