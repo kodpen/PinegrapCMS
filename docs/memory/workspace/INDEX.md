@@ -1027,6 +1027,7 @@
 - site-keeper-proofs.md: Tried on a sandbox: what the box "Complete with an assistant" does with nobody signed in - starts, Applies, Undo, the allowance, a job cut by its ceiling, what the gate refuses
 - site-keeper-publish-told.md: A publication of the Site keeper's once it stands: who is told of it and when, and what taking it back does (the post goes off the site, the duty pauses until "Go on") [decision: here]
 - site-keeper-publish.md: What a duty of the Site keeper puts on the site by itself (site_keeper_publish.php): how many a day, the site's switch, mail, a new page, the quiet hours [decision: here]
+- site-keeper-readers.md: Which report addresses get the Site keeper's mails (site_keeper_readers.php): an open account's that may see its screen, an outsider's, a gone account's after a yes [decision: here]
 - site-keeper-reads.md: What a run of the Site keeper is given and may read (site_keeper_context.php): its first message, what changed as counts, short lists, who reads for it (ws_ai_asker_owner())
 - site-keeper-removed.md: What a removed Site keeper leaves (site_keeper_removed.php): duties, permission history, notebook and run log read for 30 days, Download, "Keep the notebook" for a new keeper, what the sweep deletes
 - site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check [decision: here]
