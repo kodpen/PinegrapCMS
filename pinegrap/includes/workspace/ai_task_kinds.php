@@ -753,8 +753,14 @@ function ws_ai_tk_read($asker, $key, $args)
 
     $notes = array();
     $time = array();
+    $more = array();
 
-    foreach (ws_task_work_ready() ? (array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . $id . "' AND deleted_at = 0 ORDER BY id DESC LIMIT 20") : array() as $note) {
+    foreach (ws_task_work_ready() ? (array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . $id . "' AND deleted_at = 0 ORDER BY id DESC LIMIT 21") : array() as $note) {
+        if (count($notes) >= 20) {
+            $more['notes_left_out'] = 'Only the latest 20 notes are here; there are earlier ones.';
+            break;
+        }
+
         $notes[] = array(
             'id'     => (int) $note['id'],
             'author' => ws_ai_author($note),
@@ -763,7 +769,13 @@ function ws_ai_tk_read($asker, $key, $args)
         );
     }
 
-    foreach (ws_task_time_ready() ? (array) db_items("SELECT * FROM ws_task_time WHERE task_id = '" . $id . "' ORDER BY worked_on DESC, id DESC LIMIT 20") : array() as $entry) {
+    foreach (ws_task_time_ready() ? (array) db_items("SELECT * FROM ws_task_time WHERE task_id = '" . $id . "' ORDER BY worked_on DESC, id DESC LIMIT 21") : array() as $entry) {
+        if (count($time) >= 20) {
+            $more['time_left_out'] = 'Only the latest 20 time entries are here; time_minutes is the total of all of them.';
+            $more['time_minutes'] = (int) db_value("SELECT SUM(minutes) FROM ws_task_time WHERE task_id = '" . $id . "'");
+            break;
+        }
+
         $time[] = array(
             'id'        => (int) $entry['id'],
             'person'    => ws_person_name($entry['user_id']),
@@ -783,6 +795,7 @@ function ws_ai_tk_read($asker, $key, $args)
         'repeat'    => ($repeat && $repeat['active']) ? array_intersect_key($repeat, array_flip(array('frequency', 'interval', 'weekdays', 'end_date', 'next_date', 'label'))) : null,
         'with'      => ((string) ($task['delegate'] ?? '') !== '') ? ws_assistant_name($task['delegate']) : null,
         'time'      => $time,
+    ) + $more + array(
         'data'      => $notes,
     ));
 }
