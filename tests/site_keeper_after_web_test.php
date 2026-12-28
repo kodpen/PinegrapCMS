@@ -232,11 +232,12 @@ function test_site_keeper_after_web_knows_the_draft_of_an_earlier_run()
 		$try("another duty", 80, array("snapshot" => json_encode(array("keeper" => array("duty" => "d_b", "wrote" => array("rows" => ws_keeper_page_rows(80)))))));
 		$try("this run made one already", 80, array(), function () use ($did) { $did("record_new", "create", 50); });
 		$try("changed since", 80, array(), function () use ($pdo) { $pdo->exec("UPDATE page SET page_title = \'x\' WHERE page_id = 80"); });
+		$try("untouched again", 80); $out["its words"] = $holds("page_text", "update", 80, array("words" => array())); $out["its title"] = $holds("page", "update", 80, array("title" => "x")); $out["its languages"] = $holds("translation", "update", 80, array("de" => "x"));
 		$live = true; $try("live already", 80);');
 
 	if ($out !== null) {
-		pg_assert_same(array('untouched'), array_keys(array_filter($out)));
-		pg_assert_same(9, count($out));
+		pg_assert_same(array('untouched', 'untouched again'), array_keys(array_filter($out)), 'published as it is, never changed');
+		pg_assert_same(13, count($out));
 	}
 }
 

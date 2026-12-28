@@ -258,17 +258,18 @@ function ws_keeper_after_web_draft($job, $id)
  * @param array  $job
  * @param string $tag form | page
  * @param int    $id
- * @param int    $but  a change that does not count
+ * @param bool   $earlier an earlier run's draft counts too: for its
+ *                        publication alone, never for a change of it
  * @return bool
  */
-function ws_keeper_after_web_own($duty, $job, $tag, $id, $but = 0)
+function ws_keeper_after_web_own($duty, $job, $tag, $id, $earlier = false)
 {
-    $done = ws_keeper_after_web_done((int) ($job['id'] ?? 0), $but);
+    $done = ws_keeper_after_web_done((int) ($job['id'] ?? 0));
     $key = $tag . ':' . (int) $id;
     $kind = array_column(ws_keeper_after_web_kinds(), null, 'tag')[(string) $tag] ?? null;
 
     if (!$kind || ((int) $id <= 0) || array_diff_key($done, array($key => 1)) || !in_array($kind['area'], ws_keeper_after_web_areas($duty), true)
-        || (empty($done[$key]) && (($tag !== 'page') || !ws_keeper_after_web_draft($job, $id)))) {
+        || (empty($done[$key]) && (!$earlier || ($tag !== 'page') || !ws_keeper_after_web_draft($job, $id)))) {
         return false;
     }
 
@@ -316,7 +317,7 @@ function ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, $fields
     foreach (ws_keeper_after_web_kinds() as $kind) {
         if (($kind['type'] === (string) $type) && (array_values((array) $fields) === array($kind['field']))) {
             return ws_keeper_after_web_listed(json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) ($job['id'] ?? 0) . "'"), true) ?: array('web_search' => 1))
-                && ws_keeper_after_web_own($duty, $job, $kind['tag'], $id);
+                && ws_keeper_after_web_own($duty, $job, $kind['tag'], $id, true);
         }
     }
 
