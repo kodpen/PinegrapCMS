@@ -33,7 +33,7 @@ description: An assistant's reply to a form submission and a contact tied to a s
 
 ## A task asked for, and proposed inside a chain?
 - `ws_ai_changes_have()` (`ai_new_records.php`) looks into a chain's steps too, so the model is not told to propose the task a second time.
-- A task step names the submission as a tag in its description: every step of a chain names the same record.
+- A task step names the submission in its `refs`: every step of a chain names the same record.
 
 ## What does it cost to draw?
 - A waiting reply about 2 reads, a waiting contact about 6 (measured 2026-12-26, 20 cards); a decided card none.
