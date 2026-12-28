@@ -66,9 +66,9 @@ function ws_ai_content_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'       => array('text', 100, lang('Menu Item Name'), 'name'),
+                'name'       => array('text', 100, lang('Menu Item Name'), 'name', 'whole'),
                 'page_id'    => array('int', array(0, 2147483647), lang('Page'), 'link_page_id'),
-                'url'        => array('text', 255, lang('URL'), 'link_url'),
+                'url'        => array('text', 255, lang('URL'), 'link_url', 'whole'),
                 'new_window' => array('bool', 0, lang('Open in a new window'), '__new_window'),
                 'parent_id'  => array('int', array(0, 2147483647), lang('Parent Menu Item'), 'parent_id'),
             ),
@@ -89,14 +89,14 @@ function ws_ai_content_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'             => array('text', 100, lang('Name'), 'name'),
+                'name'             => array('text', 100, lang('Name'), 'name', 'whole'),
                 'destination_type' => array('enum', $destinations, lang('Destination Type'), 'destination_type'),
                 'page_id'          => array('int', array(0, 2147483647), lang('Page'), 'page_id'),
                 'product_group_id' => array('int', array(0, 2147483647), lang('Product Group'), 'product_group_id'),
                 'product_id'       => array('int', array(0, 2147483647), lang('Product'), 'product_id'),
-                'url'              => array('text', 255, lang('Destination URL'), 'url'),
+                'url'              => array('text', 255, lang('Destination URL'), 'url', 'whole'),
                 'file_id'          => array('int', array(0, 2147483647), lang('File'), 'file_id'),
-                'tracking_code'    => array('text', 100, lang('Tracking Code'), 'tracking_code'),
+                'tracking_code'    => array('text', 100, lang('Tracking Code'), 'tracking_code', 'whole'),
             ),
             'tier3'    => array('name', 'destination_type', 'page_id', 'product_group_id', 'product_id', 'url', 'file_id'),
             'guide'    => 'A link that opens for good under its name (an address at the root of the site, shared with pages and files). destination_type page (page_id), product_group (product_group_id and page_id: its catalog or catalog detail page), product (product_id and page_id: its catalog detail page), url (an address) or file (file_id). tracking_code is read by a page only. delete sends it to the Recycle Bin where the site has one. One-time and timed links are made on the short links screen',
@@ -113,7 +113,7 @@ function ws_ai_content_kinds()
             'required' => array('name'),
             'names'    => array('folder_name'),
             'fields'   => array(
-                'name' => array('text', 100, lang('Name'), 'folder_name'),
+                'name' => array('text', 100, lang('Name'), 'folder_name', 'whole'),
             ),
             'create'   => array(
                 'parent_id' => array('int', array(1, 2147483647), lang('Parent Folder'), ''),

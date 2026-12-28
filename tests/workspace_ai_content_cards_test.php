@@ -131,3 +131,36 @@ function test_workspace_ai_content_cards_the_link_a_menu_item_loses_is_shown_and
 	pg_assert_same(array($none, 'https://www.example.com'), $out['short'][0]['url'], 'an address is shown as it is stored');
 	pg_assert_same(array(8, ''), $out['short'][3]);
 }
+
+function test_workspace_ai_content_cards_an_address_too_long_is_refused_not_cut()
+{
+	$out = _workspace_ai_content_cards_run('
+		$long = "https://shop.example.com/" . str_repeat("kampanya-", 30);
+		return array(
+			$propose("menu_item", "update", 23, array("url" => $long)),
+			$propose("short_link", "create", 0, array("name" => "sale", "destination_type" => "url", "url" => $long)),
+			$propose("folder", "create", 0, array("name" => str_repeat("ğ", 101), "parent_id" => 1)),
+			is_int($propose("folder", "create", 0, array("name" => str_repeat("ğ", 100), "parent_id" => 1))),
+		);');
+
+	if ($out !== null) {
+		foreach (array(array('url', 255), array('url', 255), array('name', 100)) as $index => $case) {
+			pg_assert_contains((string) $case[1], (string) $out[$index], 'refused with the limit');
+			pg_assert_contains($case[0], (string) $out[$index]);
+		}
+
+		pg_assert_same(true, $out[3], 'as long as the column is taken');
+	}
+
+	$types = ws_change_types();
+
+	foreach (array('campaign' => array('subject', 'from_name', 'from_email', 'reply_to'), 'contact_group' => array('name'), 'glossary_term' => array('term', 'translation'), 'page' => array('canonical_url')) as $type => $names) {
+		foreach ($names as $name) {
+			$field = $types[$type]['fields'][$name] ?? ($types[$type]['create'][$name] ?? null);
+
+			if ($field !== null) {
+				pg_assert_same(null, ws_change_value($field, str_repeat('a', (int) $field[1] + 1)), $type . '.' . $name);
+			}
+		}
+	}
+}
