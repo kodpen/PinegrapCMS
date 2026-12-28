@@ -45,3 +45,18 @@ function test_home_care_erasure_stops_the_repeating_invoice()
 	pg_assert_contains("status = 'active'", pg_test_function_source('_pg_privacy_erase_apply_erp_invoice_recurrences'), 'one stopped before keeps its day');
 	pg_assert_true(in_array('erp_invoice_recurrences', pg_privacy_rules_never_entries(), true), 'no nightly rule stops a repeat');
 }
+
+// The copy a person asks for lists the visits paid them: the erasure counts
+// the same rows as "Customer visits".
+function test_home_care_export_lists_the_visits()
+{
+	pg_assert_true(function_exists('pg_privacy_export_visits_sql'), 'the visits have their own statement');
+
+	$sql = pg_privacy_export_visits_sql(array(7, 9));
+
+	pg_assert_contains("'customer_visit' AS record", $sql);
+	pg_assert_contains('`contact_id` IN (7, 9)', $sql, 'by the person\'s contacts');
+	pg_assert_false(strpos($sql, 'note') !== false, 'the team\'s own note is not read');
+	pg_assert_same('', pg_privacy_export_visits_sql(array()), 'nobody, nothing');
+	pg_assert_contains('pg_privacy_export_visits_sql($contact_ids)', pg_test_function_source('pg_privacy_export_collect'));
+}

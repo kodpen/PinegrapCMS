@@ -1752,7 +1752,8 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
 
     // Workspace: the channels kept about the person (by reference), the
     // approvals they were asked for by e-mail, the workflow table cells
-    // naming them and the whole-team plans made for them.
+    // naming them, the visits paid them and the whole-team plans made for
+    // them.
     $workspace = array();
 
     if (pg_schema_has('ws_channels', 'contact_id')) {
@@ -1762,6 +1763,10 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     if (pg_schema_has('ws_approval_guests', 'email')) {
         $guest_where = pg_privacy_address_where('ws_approval_guests', 'email', $emails, $meant);
         $workspace[] = _pg_privacy_export_select("SELECT 'approval' AS record, id, approval_id, name, email, sent_at, expires_at, decision, note, decided_at, decided_ip, decided_agent FROM ws_approval_guests WHERE " . $guest_where . " ORDER BY id", ($guest_where !== '') ? array(1) : array());
+    }
+
+    if (pg_schema_has('ws_events', 'contact_id')) {
+        $workspace[] = _pg_privacy_export_select(pg_privacy_export_visits_sql($contact_ids), $contact_ids);
     }
 
     // Workflow table rows with a cell naming the person or their records,
@@ -2409,6 +2414,21 @@ function _pg_privacy_export_users($where)
     }
 
     return $users;
+}
+
+/**
+ * The statement reading the visits of the Work Calendar paid to a person,
+ * the rows an erasure counts. The note is the team's own and is not read.
+ * Pure.
+ *
+ * @param int[] $contact_ids
+ * @return string  '' when there is nothing to look for
+ */
+function pg_privacy_export_visits_sql(array $contact_ids)
+{
+    $where = _pg_privacy_export_in('contact_id', array_map('intval', $contact_ids));
+
+    return ($where === '') ? '' : "SELECT 'customer_visit' AS record, id, title, starts_at, ends_at, all_day, created_at FROM ws_events WHERE " . $where . " ORDER BY starts_at, id";
 }
 
 /**
