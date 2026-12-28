@@ -31,7 +31,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The mail at once: `site-keeper-report.md`; the summary by mail: `site-keeper-summary.md`.
 - The ready duty "Daily digest" and whose the day's digest is: `keeper-digest-duty.md`; the ready duty "Watch security": `keeper-security-duty.md`.
 - What a run is given and reads: `site-keeper-reads.md`; its ceilings: `site-keeper-ceilings.md`.
-- What a run may claim: `site-keeper-checks.md`; how it writes articles: `site-keeper-articles.md`.
+- What a run may claim: `site-keeper-checks.md`; how it writes: `site-keeper-articles.md`, `site-keeper-posts.md`.
 - What was tried of the box "Complete with an assistant" with nobody signed in: `site-keeper-proofs.md`.
 
 ## How is a new part added?

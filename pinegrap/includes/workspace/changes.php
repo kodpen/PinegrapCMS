@@ -5189,6 +5189,11 @@ function ws_change_store_row($request, $message_id, $row, $made)
     $row['snapshot'] = ws_content_rules_stamp($request, $row);
     $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
+    if (($job_id > 0) && ($row['action'] === 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
+        $row['fields'] = ws_keeper_marked_fields($job_id, $row);
+    }
+
     $written = db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
         VALUES (
             '" . (int) $request['id'] . "',
