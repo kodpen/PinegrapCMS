@@ -1412,7 +1412,7 @@ function erp_bank_mapping_check($mapping, $rows, $card = false, $currency = '')
         )));
     }
 
-    $mapping['back'] = $errors ? array() : erp_bank_pair_back($body, $mapping, $card);
+    $mapping['back'] = erp_bank_pair_back($body, $mapping, $card);
 
     return array('mapping' => $mapping, 'errors' => $errors, 'balance' => $errors ? null : erp_bank_balance_check($body, $mapping, $card));
 }
