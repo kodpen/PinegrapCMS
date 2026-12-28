@@ -952,6 +952,8 @@ function ws_assist_card_answer_html($question)
  */
 function ws_assist_card_row_html($row, $pill)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+
     $side = $pill($row['pill']);
     $asks = isset($row['asks']) ? ws_change_asks_attribute($row['asks']) : '';
 
