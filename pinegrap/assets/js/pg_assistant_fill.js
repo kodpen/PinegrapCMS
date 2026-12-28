@@ -1121,6 +1121,21 @@
             return Promise.resolve(((text === "") || (moneyNumber(el.value, radixOf(el)) === moneyNumber(text, radixOf(el)))) ? "" : "value");
         }
 
+        // A mask of numbers makes another number of what it does not take
+        // (12,5 becomes 125, one over the most becomes the most).
+        var digits = el.inputmask ? {integer: 0, decimal: 20, numeric: 20}[el.getAttribute("data-inputmask-alias")] : undefined;
+
+        if (digits !== undefined) {
+            var number = moneyText(value, radixOf(el), digits && parseInt(el.getAttribute("data-inputmask-digits") || digits, 10));
+
+            if (number === null) {
+                return Promise.resolve("value");
+            }
+            putText(el, number);
+
+            return Promise.resolve(((number === "") || (moneyNumber(el.value, radixOf(el)) === moneyNumber(number, radixOf(el)))) ? "" : "value");
+        }
+
         why = el.inputmask ? "" : takes(el, String(value));
         if (!why) {
             putText(el, String(value));

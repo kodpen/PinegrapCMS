@@ -257,3 +257,40 @@ function test_assistant_screen_fill_hand_two_answers()
 	pg_assert_same(array('1', 'c0'), $got['back']);
 	pg_assert_same('FILLED 1c: c0 → CCUNSAVED · Undo', $got['third']);
 }
+
+// A box with a number mask makes another number of what it does not take
+// (12,5 becomes 125, 150 the most of 100): such a value is not filled.
+function test_assistant_screen_fill_hand_number_masks()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const boxes = {};
+		// As the mask library does: only what the box takes stays.
+		const box = (name, alias, most) => {
+			const node = boxes[name] = P.field(name, "7", {"data-inputmask-alias": alias});
+			node.inputmask = {};
+			node.mask = (text) => {
+				let said = text.replace(/[^\d.\-]/g, "");
+				if (said === "") { return ""; }
+				if (alias === "integer") { said = String(Math.round(parseFloat(said))); }
+				return String(Math.min(parseFloat(said), most || 1e9));
+			};
+			return node;
+		};
+		const given = {comma: "12,5", dot: "12.5", part: "12.5", most: "150", group: "1,250", words: "many", empty: ""};
+		["comma", "dot"].forEach((name) => box(name, "decimal"));
+		["part", "group", "words", "empty"].forEach((name) => box(name, "integer"));
+		box("most", "decimal", 100);
+		const mail = P.field("mail", "", {"data-inputmask-alias": "email"});
+		mail.inputmask = {};
+		given.mail = "a@example.com";
+		const card = await P.done(P.fill(P.look(), Object.keys(given).map((key) => [key, given[key]])));
+		return {card: card, now: Object.keys(boxes).map((name) => name + "=" + boxes[name].value).join(" "), mail: mail.value};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('comma=7 dot=12.5 part=7 group=1250 words=7 empty= most=7', $got['now']);
+	pg_assert_same('a@example.com', $got['mail']);
+	pg_assert_true(strpos($got['card'], 'LEFT 4comma: valuepart: valuemost: valuewords: value') !== false, $got['card']);
+}
