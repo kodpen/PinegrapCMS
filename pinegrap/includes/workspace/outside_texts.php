@@ -28,7 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *               opens (kind of those => switches that, turned on, put on the
  *               site what a visitor wrote), room (kind of those: only while
  *               somebody outside reads the task, ws_outside_texts_task_read()),
- *               goes (kind => why it does not wait)
+ *               goes (kind => why it does not wait), team (kinds of goes
+ *               that only the team meets, beside those of room: what the Site
+ *               keeper goes on writing by itself, ws_keeper_outside_waits())
  */
 function ws_outside_texts_kinds()
 {
@@ -67,6 +69,9 @@ function ws_outside_texts_kinds()
             'page'    => array('comments', 'comments_publish'),
         ),
         'room' => array('task', 'task_file'),
+        // Not every kind that goes is one: a redirect writes no text, but it
+        // moves a visitor.
+        'team' => array('note', 'task_note', 'review_date', 'record_review_date'),
         'goes' => array(
             'page_publish' => 'its own rule holds it: a job that knows words from outside publishes no page (ws_assist_gate())',
             'form_new'     => 'made as a draft page, which nobody outside opens until a person publishes it',

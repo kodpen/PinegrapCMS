@@ -31,6 +31,7 @@ define('DB_DATABASE', 'test');
 define('DB_HOST', 'here');
 require_once(__DIR__ . '/sqlite.php');
 require_once(__DIR__ . '/function_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
 class db { public static $con = null; }
 

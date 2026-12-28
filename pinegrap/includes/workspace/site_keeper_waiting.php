@@ -1,0 +1,194 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the Site keeper's proposals that wait for a person. They hold
+ * no run up, so the next run may find the same matter again: it adds no
+ * second proposal of the same, its changed value takes the older one's
+ * place, and it is told what waits. A duty with too many of them open only
+ * reports until a person decided on some.
+ *
+ * A caller loads this file itself, after bootstrap.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
+
+// The row of the settings' texts that holds how many proposals of one duty
+// may wait, and the number without one.
+const WS_KEEPER_WAITING_ROW = 'ws_site_keeper_waiting_max';
+const WS_KEEPER_WAITING_MAX = 20;
+
+/**
+ * How many proposals of one duty may wait. Pure.
+ *
+ * @param string $kept the row
+ * @return int
+ */
+function ws_keeper_waiting_max($kept)
+{
+    return ctype_digit((string) $kept) ? max(1, min(200, (int) $kept)) : WS_KEEPER_WAITING_MAX;
+}
+
+/**
+ * The keeper's proposals that wait, of every run, oldest first.
+ *
+ * @return array[] id, record_type, action, record_id, fields, assist_job_id, node_id
+ */
+function ws_keeper_waiting()
+{
+    return (array) db_items("SELECT c.id, c.message_id, c.record_type, c.action, c.record_id, c.fields, c.assist_job_id, j.node_id FROM ws_ai_changes c
+        INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id
+        WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.trial = 0 AND c.status = 'pending' AND c.chain_id = 0 ORDER BY c.id");
+}
+
+/**
+ * The fields of a change that another one changes on the same record too;
+ * for a new record or a deletion all of them where both are the same. Pure.
+ *
+ * @param array $change
+ * @param array $other
+ * @return array same (both ask for the very same), names (string[])
+ */
+function ws_keeper_overlap($change, $other)
+{
+    $none = array('same' => false, 'names' => array());
+
+    if (((string) $change['record_type'] !== (string) $other['record_type']) || ((string) $change['action'] !== (string) $other['action'])
+        || ((int) $change['record_id'] !== (int) $other['record_id'])) {
+        return $none;
+    }
+
+    $ours = array_column((array) json_decode((string) $change['fields'], true), 'to', 'name');
+    $theirs = array_column((array) json_decode((string) $other['fields'], true), 'to', 'name');
+
+    if ((string) $change['action'] === 'create') {
+        return ws_keeper_same_new($change['fields'], $other['fields']) ? array('same' => true, 'names' => array_keys($ours)) : $none;
+    }
+
+    if ((string) $change['action'] === 'delete') {
+        return array('same' => true, 'names' => array_keys($ours));
+    }
+
+    $both = array_keys(array_intersect_key($ours, $theirs));
+    $same = (count($both) === count($ours)) && $both;
+
+    foreach ($both as $name) {
+        $same = $same && (json_encode($ours[$name]) === json_encode($theirs[$name]));
+    }
+
+    return array('same' => (bool) $same, 'names' => $both);
+}
+
+/**
+ * The changes of an answer of a keeper's job that are kept: one that would
+ * only wait is left out where the same one waits already, or where its duty
+ * has as many waiting as it may. What may be written at once always stays.
+ *
+ * @param array   $job
+ * @param array[] $rows ws_changes_input()'s
+ * @return array[]
+ */
+function ws_keeper_rows_kept($job, $rows)
+{
+    $waiting = $rows ? ws_keeper_waiting() : array();
+    $open = count(array_keys(array_column($waiting, 'node_id'), (string) $job['node_id'], true));
+    $most = ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW));
+    $kept = array();
+
+    foreach ($rows as $row) {
+        $change = array('id' => 0, 'record_type' => (string) $row['type'], 'action' => (string) $row['action'], 'record_id' => (int) $row['record_id'], 'fields' => (string) json_encode($row['fields'], JSON_PARTIAL_OUTPUT_ON_ERROR));
+
+        if (ws_keeper_apply_why($job, $change, time()) !== '') {
+            $same = false;
+
+            foreach ($waiting as $other) {
+                $same = $same || ws_keeper_overlap($change, $other)['same'];
+            }
+
+            if ($same || ($open >= $most)) {
+                ws_assist_log((int) $job['id'], 'not_done', array('why' => $same ? 'waits' : 'full', 'names' => array()));
+                continue;
+            }
+
+            $open++;
+        }
+
+        $kept[] = $row;
+    }
+
+    return $kept;
+}
+
+/**
+ * After a change of the keeper was written or left to wait: its older
+ * proposals of the same fields give way, so a person sees one card. One that
+ * holds other fields too keeps those.
+ *
+ * @param array $change ws_ai_changes row
+ */
+function ws_keeper_older_aside($change)
+{
+    if (!in_array((string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'"), array('pending', 'applied'), true)) {
+        return;
+    }
+
+    foreach (ws_keeper_waiting() as $other) {
+        $names = ((int) $other['id'] < (int) $change['id']) ? ws_keeper_overlap($change, $other)['names'] : array();
+
+        if (!$names) {
+            continue;
+        }
+
+        $left = array_values(array_filter((array) json_decode((string) $other['fields'], true), function ($field) use ($names) {
+            return !in_array((string) ($field['name'] ?? ''), $names, true);
+        }));
+
+        if ($left) {
+            db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ? AND status = 'pending'", array(json_encode($left, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $other['id']));
+            ws_message_touch((int) $other['message_id']);
+        } else {
+            $job = ws_assist_job((int) $other['assist_job_id']);
+            ws_assist_decide_set_aside($job, array((int) $other['id']), 0, lang('Set aside: a newer proposal of the Site keeper took its place.'));
+
+            if ((int) $other['assist_job_id'] !== (int) $change['assist_job_id']) {
+                ws_assist_job_settle((int) $other['assist_job_id']);
+            }
+        }
+    }
+}
+
+/**
+ * What a run is told of the proposals that wait: kinds, numbers and the names
+ * of fields, never a value, as a value may hold words from outside. Pure.
+ *
+ * @param array[] $waiting ws_keeper_waiting()
+ * @param string  $node_id the run's duty
+ * @param int     $most    ws_keeper_waiting_max()
+ * @return string '' when none waits
+ */
+function ws_keeper_waiting_brief($waiting, $node_id, $most)
+{
+    $lines = array();
+
+    foreach ((array) $waiting as $row) {
+        $lines[] = '- ' . (((int) $row['record_id'] > 0) ? '<#' . $row['record_type'] . ':' . (int) $row['record_id'] . '>' : 'a new ' . $row['record_type']) . ': ' . implode(', ', ws_assist_change_fields($row));
+    }
+
+    if (!$lines) {
+        return '';
+    }
+
+    $full = count(array_keys(array_column((array) $waiting, 'node_id'), (string) $node_id, true)) >= (int) $most;
+
+    return "\n\nThese proposals of earlier runs still wait for a person. Do not propose the same again and do not look into them again:\n" . implode("\n", array_slice($lines, 0, 40))
+        . ($full ? "\nToo many of this duty wait: propose nothing more in this run; say in the answer what you found." : '');
+}
