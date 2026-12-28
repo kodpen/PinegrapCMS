@@ -230,9 +230,13 @@ function ws_ai_change_kinds_named($words, $types)
         $score['erp_account'] = PHP_INT_MAX;
     }
 
-    arsort($score);
+    // Kinds of one score stay in the order of the list; PHP 7 would shuffle them.
+    $kinds = array_keys($score);
+    $points = array_values($score);
+    $places = array_keys($kinds);
+    array_multisort($points, SORT_DESC, SORT_NUMERIC, $places, SORT_ASC, SORT_NUMERIC, $kinds);
 
-    return array_keys($score);
+    return $kinds;
 }
 
 /**
