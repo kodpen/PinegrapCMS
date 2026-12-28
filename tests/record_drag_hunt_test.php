@@ -302,6 +302,15 @@ function test_record_drag_hunt_a_full_field_says_so()
 	pg_assert_true(strpos($panel, "'as_full' => lang('The record does not fit") !== false, 'the column brings the sentence');
 }
 
+// On a phone the open column covers the screen: a notice lies over it.
+function test_record_drag_hunt_a_notice_shows_over_the_column_on_a_phone()
+{
+	$css = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_same(1, preg_match('/@media \(max-width: 767\.98px\) \{\s*\.pg-assistant \{[^}]*z-index: (\d+);[^}]*\}[^{}]*\{\s*z-index: (\d+) !important;/', $css, $found), 'both are placed there');
+	pg_assert_true((int) ($found[2] ?? 0) > (int) ($found[1] ?? 0), 'the notice lies over the column');
+}
+
 // A file from the computer let go over the assistant's writing box waits
 // there for Send, as one chosen with "+"; the browser does not open it. A
 // drag of anything else, and one beside the box, is left alone.
