@@ -2372,7 +2372,8 @@ echo pg_page_shell(array(
 body.api-window-open .pg-chat-launcher { display: none !important; }
 /* A refused copy says so on a line of its own under the value it left
    selected. */
-.pg-start-copy:has(> .api-copy-refused) { flex-wrap: wrap; }
+.pg-start-copy:has(> .api-copy-refused),
+.pg-card-inner-row:has(> .api-copy-refused) { flex-wrap: wrap; }
 .api-copy-refused { flex: 1 0 100%; font-size: var(--pg-text-meta); color: var(--pg-danger-fg-emphasis); }
 /* The key and the secret of step 3: the name column of each row. On a phone
    the name sits above its value, which then takes the full width of the row. */

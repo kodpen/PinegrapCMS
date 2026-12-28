@@ -164,3 +164,10 @@ function test_api_settings_the_rows_never_open_a_script_state()
 {
 	pg_assert_contains("var APPS = ' . json_encode(\$app_data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';", api_settings_layout_source(), 'the angle brackets go out as escapes');
 }
+
+// A refused copy writes its sentence on a line of its own. The General tab's
+// Key row did not wrap, so the sentence pushed the key out of the window.
+function test_api_settings_a_refused_copy_wraps_the_key_row()
+{
+	pg_assert_contains('.pg-card-inner-row:has(> .api-copy-refused) { flex-wrap: wrap; }', api_settings_layout_source(), 'the row wraps');
+}
