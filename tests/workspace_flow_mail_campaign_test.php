@@ -164,7 +164,7 @@ function test_workspace_flow_mail_campaign_footer_kept_as_written()
 function test_workspace_flow_mail_page_that_cannot_be_drawn()
 {
 	$level = ob_get_level();
-	$drawn = ws_flow_mail_page_drawn(function () {
+	$drawn = pg_mail_page_drawn(function () {
 		ob_start();
 		echo 'half a page';
 		output_error('There was no reference code. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
@@ -173,12 +173,17 @@ function test_workspace_flow_mail_page_that_cannot_be_drawn()
 	pg_assert_same(array('html' => '', 'error' => 'There was no reference code.'), $drawn);
 	pg_assert_same($level, ob_get_level(), 'the buffers it opened are closed');
 	pg_assert_false(pg_error_throws(), 'the next error is a screen again');
-	pg_assert_same(array('html' => '<p>x</p>', 'error' => ''), ws_flow_mail_page_drawn(function () {
+	pg_assert_same(array('html' => '<p>x</p>', 'error' => ''), pg_mail_page_drawn(function () {
 		return '<p>x</p>';
 	}));
 
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
-	pg_assert_true(strpos($source, 'ws_flow_mail_page_drawn(') < strpos($source, '(string) get_page_content('), 'the mail draws its page this way');
+	pg_assert_true(strpos($source, 'pg_mail_page_drawn(') < strpos($source, '(string) get_page_content('), 'the mail draws its page this way');
+
+	// The profiles run inside the visitor's own submission of a form.
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$write = substr($source, strpos($source, 'function pg_auto_campaigns_write('));
+	pg_assert_true(strpos($write, 'pg_mail_page_drawn(') < strpos($write, 'get_page_content($email_campaign_profile'), 'so does an automatic campaign');
 }
 
 function test_workspace_flow_mail_page_gets_the_submitted_form()

@@ -326,45 +326,6 @@ function ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $
 }
 
 /**
- * The page of an e-mail drawn, or why it cannot be. A page that needs a record
- * or a right it was not given ends in output_error(), which prints a screen
- * and exits: in the job that ends every run still waiting in this part, and
- * leaves this one running. Here it is the reason of this mail alone.
- *
- * @param callable $draw returns the page's HTML
- * @return array html, error ('' when it was drawn)
- */
-function ws_flow_mail_page_drawn($draw)
-{
-    $throws = pg_error_throws();
-    $level = ob_get_level();
-    $context = function_exists('pg_sw_render_context') ? pg_sw_render_context() : null;
-    $drawn = array('html' => '', 'error' => '');
-
-    pg_error_throws(true);
-
-    try {
-        $drawn['html'] = (string) call_user_func($draw);
-    } catch (Exception $e) {
-        // The screen's "Go back" link says nothing in a run's result.
-        $message = trim(preg_replace('/\s*' . preg_quote(lang('Go back'), '/') . '\s*\.?$/u', '', $e->getMessage()));
-        $drawn['error'] = ($message !== '') ? $message : get_class($e);
-
-        while (ob_get_level() > $level) {
-            ob_end_clean();
-        }
-
-        if ($context !== null) {
-            pg_sw_render_context($context);
-        }
-    } finally {
-        pg_error_throws($throws);
-    }
-
-    return $drawn;
-}
-
-/**
  * A page body made ready to send as a campaign's: a base tag and absolute
  * addresses and, for marketing, ?t= codes on links to the site and the
  * commercial footer before </body> with the preferences link whose
