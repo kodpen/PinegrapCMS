@@ -4021,7 +4021,7 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
         ws_keeper_held_apply(time());
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rights_look.php');
-        ws_keeper_look_tell(time());
+        ws_keeper_rights_look_tell(time());
     }
 
     // The boxes of the flows' runs that are due, the ones the events above

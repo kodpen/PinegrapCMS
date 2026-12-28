@@ -33,7 +33,7 @@ define('WS_KEEPER_RIGHTS_LOOK_DAYS_MAX', 365);
  * @param int    $keeper_id another keeper's look counts as none
  * @return array at, days
  */
-function ws_keeper_look_kept($kept, $keeper_id)
+function ws_keeper_rights_look_kept($kept, $keeper_id)
 {
     $kept = json_decode((string) $kept, true);
     $kept = is_array($kept) ? $kept : array();
@@ -130,12 +130,12 @@ function ws_keeper_rights_unused($plan, $used, $paused = array())
  * @param int   $now
  * @return array days, last (0 for never), since, due (bool), unused (ws_keeper_rights_unused())
  */
-function ws_keeper_look($keeper, $now)
+function ws_keeper_rights_look($keeper, $now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
-    $kept = ws_keeper_look_kept(ws_keeper_text_now(WS_KEEPER_RIGHTS_LOOK_ROW), $keeper['id']);
+    $kept = ws_keeper_rights_look_kept(ws_keeper_text_now(WS_KEEPER_RIGHTS_LOOK_ROW), $keeper['id']);
     $since = (int) $now - $kept['days'] * 86400;
     $plan = ws_keeper_permission($keeper)['allowed'];
     // A permission younger than the look is not old yet: nothing of it is
@@ -157,7 +157,7 @@ function ws_keeper_look($keeper, $now)
  * @param int $now
  * @return bool whether it was told now
  */
-function ws_keeper_look_tell($now)
+function ws_keeper_rights_look_tell($now)
 {
     $keeper = ws_site_keeper();
 
@@ -166,7 +166,7 @@ function ws_keeper_look_tell($now)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
-    $kept = ws_keeper_look_kept(ws_keeper_text_now(WS_KEEPER_RIGHTS_LOOK_ROW), $keeper['id']);
+    $kept = ws_keeper_rights_look_kept(ws_keeper_text_now(WS_KEEPER_RIGHTS_LOOK_ROW), $keeper['id']);
 
     // Asked at every tick: nothing is counted before it is due.
     if (max($keeper['allowed_at'], $kept['at']) > (int) $now - $kept['days'] * 86400) {
@@ -179,7 +179,7 @@ function ws_keeper_look_tell($now)
         $told += (ws_flow_start_missed(array('owner_id' => $user_id), null, lang('It is time to look at the Site keeper\'s permission: what it may do and what it never used.')) > 0) ? 1 : 0;
     }
 
-    return ($told > 0) && ws_keeper_looked($keeper, $now);
+    return ($told > 0) && ws_keeper_rights_looked($keeper, $now);
 }
 
 /**
@@ -190,9 +190,9 @@ function ws_keeper_look_tell($now)
  * @param int|null $days another number of days, null to keep it
  * @return bool
  */
-function ws_keeper_looked($keeper, $now, $days = null)
+function ws_keeper_rights_looked($keeper, $now, $days = null)
 {
-    $kept = ws_keeper_look_kept(ws_keeper_text_now(WS_KEEPER_RIGHTS_LOOK_ROW), $keeper['id']);
+    $kept = ws_keeper_rights_look_kept(ws_keeper_text_now(WS_KEEPER_RIGHTS_LOOK_ROW), $keeper['id']);
 
     return pg_config_text_save(WS_KEEPER_RIGHTS_LOOK_ROW, (string) json_encode(array('keeper' => (int) $keeper['id'], 'at' => (int) $now, 'days' => ($days === null) ? $kept['days'] : (int) $days)));
 }

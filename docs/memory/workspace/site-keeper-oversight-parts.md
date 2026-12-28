@@ -21,9 +21,9 @@ description: How people stay over the Site keeper: "Rehearse", "This week" and "
 - Architect (2026-12-27): the pasted Content rules are offered as a proposal for that site's own and never written over what stands there; whoever may not change that setting sees them as text.
 
 ## When does the permission grow old?
-- Every 90 days (7 to 365, row `ws_site_keeper_rights_look`; `site_keeper_rights_look.php`) a line in the inbox of every administrator asks for a look (`ws_keeper_look_tell()` in `ws_scheduled_run()`); the report addresses do not get it, as one may belong to somebody who cannot change the permission. `ws_keeper_look()` gives what no run used in these days, in the shape `ws_keeper_narrow()` takes, so "Remove" hands it over. A duty paused all that time goes whole.
+- Every 90 days (7 to 365, row `ws_site_keeper_rights_look`; `site_keeper_rights_look.php`) a line in the inbox of every administrator asks for a look (`ws_keeper_rights_look_tell()` in `ws_scheduled_run()`); the report addresses do not get it, as one may belong to somebody who cannot change the permission. `ws_keeper_rights_look()` gives what no run used in these days, in the shape `ws_keeper_narrow()` takes, so "Remove" hands it over. A duty paused all that time goes whole.
 - Nothing is taken by itself, and a permission younger than that is not called unused. Outside addresses, servers and wakes are not judged: their use is not counted by duty.
-- `ws_keeper_looked()` keeps that somebody looked.
+- `ws_keeper_rights_looked()` keeps that somebody looked.
 
 ## What was tried?
 - Sandbox, stand-in provider (confirmed 1, 2026-12-27): a rehearsal that left the page as it was and counted on the person alone; the week's first time equal to the scheduler's; a skipped wake that wrote no run while the next one did.

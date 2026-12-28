@@ -96,8 +96,8 @@ function test_site_keeper_week_offers_what_was_never_used()
 	pg_assert_same(array('page_info'), array_keys($after['duties'][0]['areas']));
 	pg_assert_same(array('order'), $after['duties'][0]['reads']);
 	pg_assert_same(array(), ws_keeper_rights_unused($after, $used), 'then nothing is left to offer');
-	pg_assert_same(array('at' => 0, 'days' => 90), ws_keeper_look_kept('', 3));
-	pg_assert_same(array('at' => 0, 'days' => 7), ws_keeper_look_kept('{"keeper":2,"at":50,"days":1}', 3), 'another keeper\'s look');
+	pg_assert_same(array('at' => 0, 'days' => 90), ws_keeper_rights_look_kept('', 3));
+	pg_assert_same(array('at' => 0, 'days' => 7), ws_keeper_rights_look_kept('{"keeper":2,"at":50,"days":1}', 3), 'another keeper\'s look');
 }
 
 // A rehearsal holds the duty's plan and nothing beside it; one whose duty
@@ -254,13 +254,13 @@ function test_site_keeper_week_the_permission_grows_old()
 {
 	$out = site_keeper_week_test_run('
 		job(1, 100, "comment"); job(2, 5, "page", "title");
-		$look = ws_keeper_look($keeper, $now); $out["look"] = array($look["due"], $look["unused"]);
-		$paused = array("a" => $now - 91 * $day); $out["paused"] = ws_keeper_look($keeper, $now)["unused"]; $paused = array("a" => $now - 5); $out["fresh"] = ws_keeper_look($keeper, $now)["unused"] === $look["unused"];
-		$mail_works = false; $out["tell"][] = ws_keeper_look_tell($now); $mail_works = true;
-		$keeper["paused"] = 1; $out["tell"][] = ws_keeper_look_tell($now); unset($keeper["paused"]);
-		$out["tell"][] = ws_keeper_look_tell($now); $out["tell"][] = ws_keeper_look_tell($now + 89 * $day); $out["tell"][] = ws_keeper_look_tell($now + 90 * $day);
-		ws_keeper_looked($keeper, $now + 90 * $day, 30); $out["tell"][] = ws_keeper_look_tell($now + 119 * $day); $out["tell"][] = ws_keeper_look_tell($now + 120 * $day);
-		$keeper["allowed_at"] = $now + 119 * $day; $young = ws_keeper_look($keeper, $now + 160 * $day - 20 * $day); $out["young"] = array($young["due"], $young["unused"]); $out["mails"] = $mails;');
+		$look = ws_keeper_rights_look($keeper, $now); $out["look"] = array($look["due"], $look["unused"]);
+		$paused = array("a" => $now - 91 * $day); $out["paused"] = ws_keeper_rights_look($keeper, $now)["unused"]; $paused = array("a" => $now - 5); $out["fresh"] = ws_keeper_rights_look($keeper, $now)["unused"] === $look["unused"];
+		$mail_works = false; $out["tell"][] = ws_keeper_rights_look_tell($now); $mail_works = true;
+		$keeper["paused"] = 1; $out["tell"][] = ws_keeper_rights_look_tell($now); unset($keeper["paused"]);
+		$out["tell"][] = ws_keeper_rights_look_tell($now); $out["tell"][] = ws_keeper_rights_look_tell($now + 89 * $day); $out["tell"][] = ws_keeper_rights_look_tell($now + 90 * $day);
+		ws_keeper_rights_looked($keeper, $now + 90 * $day, 30); $out["tell"][] = ws_keeper_rights_look_tell($now + 119 * $day); $out["tell"][] = ws_keeper_rights_look_tell($now + 120 * $day);
+		$keeper["allowed_at"] = $now + 119 * $day; $young = ws_keeper_rights_look($keeper, $now + 160 * $day - 20 * $day); $out["young"] = array($young["due"], $young["unused"]); $out["mails"] = $mails;');
 
 	if ($out === null) {
 		return;
