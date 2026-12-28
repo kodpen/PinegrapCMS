@@ -33,5 +33,3 @@ description: The German word for each of the panel's 150 most used terms, so eve
 
 ## Which words for states?
 - Active=Aktiv; Draft=Entwurf; Published=Veröffentlicht; Waiting=Ausstehend; Cancelled=Storniert (an event: Abgesagt); Saved=Gespeichert; Deleted=Gelöscht; Required=Erforderlich; Yes=Ja; No=Nein; All=Alle; None=Keine; Error=Fehler; Warning=Warnung
-
-More words: [[lang-pack-german-terms-more]]

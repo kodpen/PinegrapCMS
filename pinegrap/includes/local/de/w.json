@@ -274,7 +274,7 @@
     "Warp": "Verzerren",
     "Warp styles": "Verzerrungsstile",
     "Warranty": "Garantie",
-    "Was no money taken at the counter for invoice {var:1}? The amount is owed again, and overdue reminders can go out for it. Access the sale opened stays open.": "Wurde für Rechnung {var:1} kein Geld an der Kasse angenommen? Der Betrag ist wieder offen, und es können Mahnungen dafür hinausgehen. Der durch den Verkauf geöffnete Zugriff bleibt offen.",
+    "Was no money taken at the counter for invoice {var:1}? The amount is owed again, and overdue reminders can go out for it. Access the sale opened stays open.": "Wurde für Rechnung {var:1} kein Geld an der Kasse angenommen? Der Betrag ist wieder offen, und es können Erinnerungen dafür hinausgehen. Der durch den Verkauf geöffnete Zugriff bleibt offen.",
     "Was receipt #{var:1} of {var:2}, dated {var:3}, this order's payment? It is tied to the order, and the store credit is taken off the customer's account.": "War der Zahlungseingang #{var:1} über {var:2} vom {var:3} die Zahlung dieser Bestellung? Er wird mit der Bestellung verknüpft, und das Shop-Guthaben wird vom Kundenkonto abgezogen.",
     "Was this answer right?": "War diese Antwort richtig?",
     "Was this guide helpful? Rate it and say what could be clearer. A moderator reads all feedback before it appears.": "War diese Anleitung hilfreich? Bewerten Sie sie und sagen Sie, was klarer sein könnte. Ein Moderator liest jedes Feedback, bevor es erscheint.",

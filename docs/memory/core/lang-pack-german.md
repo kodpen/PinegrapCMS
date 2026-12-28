@@ -6,7 +6,7 @@ module: software_languages
 
 ## Since when is German offered?
 - 2026.11.0 (#12200): `de` is a line of `pg_software_language_catalog()` with its own name "Deutsch", left to right, week from Monday ([[software-languages]]). Site Settings > General > Software Language, the installer and the browser language (`de-DE`) offer it.
-- Its wording is `includes/local/de/<shard>.json`, one file per shard as for Turkish; written by sessions in eight steps (DE1 to DE8, #12149 to #12179), terms from [[lang-pack-german-terms]].
+- Its wording is `includes/local/de/<shard>.json`, one file per shard as for Turkish; written by sessions in eight steps (DE1 to DE8, #12149 to #12179), terms from [[lang-pack-german-terms]] and [[lang-pack-german-terms-more]].
 
 ## How complete is it?
 - 2026-12-21 (DE10, #17468): 88,135 of 88,135 Turkish keys. 2026-12-22: 88,294 of 89,064, `lang_pack.php de --check` 0 problems.
