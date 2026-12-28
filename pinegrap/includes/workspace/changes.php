@@ -4749,6 +4749,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     : array('name' => $name, 'from' => $from, 'to' => $to, 'from_engines' => $engines);
             }
 
+            // An all-day event holds the whole of its days.
+            if ($type === 'calendar_event') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_event_times.php');
+                $list = ws_change_event_times_fill($action, $record, $list);
+            }
+
             if ($action === 'update') {
                 // A reason on its own changes nothing; a move does.
                 $sets = $types[$type]['fields'] + ($types[$type]['job'] ?? array());
