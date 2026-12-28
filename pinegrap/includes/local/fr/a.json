@@ -3183,7 +3183,7 @@
     "A product group with the name {var:1} already exists (id {var:2}).": "Un groupe de produits nommé {var:1} existe déjà (id {var:2}).",
     "A product in a chosen group, or in a group under it, is in no feed. Hold Ctrl (or ⌘) to choose several.": "Un produit d’un groupe choisi, ou d’un groupe en dessous, n’est dans aucun flux. Maintenez Ctrl (ou ⌘) pour en choisir plusieurs.",
     "A product in a ticked group, or in a group under it, is in no feed.": "Un produit d’un groupe coché, ou d’un groupe en dessous, n’est dans aucun flux.",
-    "A product in stock with no sale for this long is dead stock, valued at its average cost.": "Un produit en stock sans vente depuis cette durée est du stock dormant, évalué à son coût moyen.",
+    "A product in stock that was neither sold nor used in a make for this long is dead stock, valued at its average cost.": "Un produit en stock ni vendu ni utilisé dans une fabrication depuis cette durée est du stock dormant, évalué à son coût moyen.",
     "A product in the Recycle Bin cannot be part of a bundle.": "Un produit de la corbeille ne peut pas faire partie d’un lot.",
     "A product in the bundle could not be found.": "Un produit du lot est introuvable.",
     "A product in this bundle has a fixed price in these markets and the bundle has none: {var:1}. There the bundle costs the sum of the products' unit prices less the discount, converted. Type a price for the bundle if it should cost something else.": "Un produit de ce lot a un prix fixe sur ces marchés et le lot n’en a pas : {var:1}. Là, le lot coûte la somme des prix unitaires des produits moins la remise, convertie. Saisissez un prix pour le lot s’il doit coûter autre chose.",

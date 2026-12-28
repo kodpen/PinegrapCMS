@@ -141,7 +141,7 @@
     "Safety questions": "Sicherheitsfragen",
     "Safety training and protective equipment from the first day": "Sicherheitsschulung und Schutzausrüstung ab dem ersten Tag",
     "Safety {var:1} days · cover {var:2} days · dead stock after {var:3} days": "Sicherheit {var:1} Tage · Reichweite {var:2} Tage · Ladenhüter nach {var:3} Tagen",
-    "Safety {var:1} days, cover {var:2} days; dead stock after {var:3} days without a sale.": "Sicherheit {var:1} Tage, Reichweite {var:2} Tage; Ladenhüter nach {var:3} Tagen ohne Verkauf.",
+    "Safety {var:1} days, cover {var:2} days; dead stock after {var:3} days without a sale or a use in a make.": "Sicherheit {var:1} Tage, Reichweite {var:2} Tage; Ladenhüter nach {var:3} Tagen ohne Verkauf und ohne Verbrauch in einer Herstellung.",
     "Sag and rebound set with you": "Sag und Rebound mit Ihnen eingestellt",
     "Sage": "Salbei",
     "Sage Group ID": "Sage-Gruppen-ID",
