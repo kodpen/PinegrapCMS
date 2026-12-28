@@ -219,7 +219,19 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
             $lines[] = lang('It changed its way of working');
         }
 
-        $parts[] = array('title' => ($name !== '') ? $name : lang('A duty that is no longer there'), 'lines' => $lines);
+        $close = array();
+
+        if (isset($did['readings'])) {
+            $lines[] = $figure(lang('Readings of the records it made'), $did['readings']);
+        }
+
+        if (isset($did['nothing'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
+            $lines[] = ws_keeper_worth_said($did['nothing']);
+            $close = array('link' => array('url' => $did['close_url'], 'text' => lang('Close this duty?')));
+        }
+
+        $parts[] = array('title' => ($name !== '') ? $name : lang('A duty that is no longer there'), 'lines' => $lines) + $close;
     }
 
     $refused = array_sum(array_column($figures, 'refused'));
@@ -319,6 +331,8 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
 
     $figures = ws_keeper_figures($actor, $from, $now);
     $names = ws_keeper_report_names($keeper, $figures);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
+    $figures = ws_keeper_worth_into($figures, ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now));
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);
     $guesses = ws_keeper_report_guesses($keeper);
     $cuts = ws_keeper_cut_often($actor, $now);

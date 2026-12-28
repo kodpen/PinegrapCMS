@@ -9,8 +9,8 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 
 ## Which acts have a switch?
 - Everything it does by itself, on, with the person's own words that asked for it: an area it changes at once (off: it proposes), publishing (off: a draft), each change that stands by its name. A switch only takes.
-- "May change the site, answer and publish after reading from outside" is last and off: only a person turns it on (`ws_keeper_person_switch()`), and its line says that such words can lead to a change, an answer or a published comment nobody has read; a new page waits for a person either way. The list of single changes allowed after such words goes under it.
-- Publishing, what weighs more and that switch stand on the warning tint.
+- "May change the site, answer and publish after reading from outside" is last and off: only a person turns it on (`ws_keeper_person_switch()`), and its line says that such words can lead to a change, an answer or a published comment nobody has read; a new page waits for a person either way. Under it stands the list of single changes made after such words all the same, a switch each, on (`ws_keeper_allow_alone_html()`, `site-keeper-alone-list.md`).
+- Publishing, what weighs more, that switch and the list stand on the warning tint.
 
 ## What is always in the open?
 - "It never touches these, whatever is allowed" (`ws_keeper_never_topics()`), and, while `WS_SITE_KEEPER_ALONE` is false, that for now every change waits on a card.

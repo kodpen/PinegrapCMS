@@ -695,7 +695,13 @@ function ws_content_rules_stamp($request, $row)
 
     $agent = (string) ($request['agent'] ?? ($job['assistant'] ?? ''));
     // Words from outside hold it on every site, rules or not.
-    $from_outside = ($job && ws_outside_texts_waits($row) && ws_content_rules_job_outside($job, $agent)) ? array('rules_wait' => 3) + (array) $snapshot : $snapshot;
+    if ($job && pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+        // The list of single changes its duty makes after them too.
+        $listed = ws_keeper_alone_holds(ws_keeper_job_duty($job), array('record_type' => $row['type'], 'action' => $row['action'], 'record_id' => (int) ($row['record_id'] ?? 0), 'fields' => json_encode($row['fields'])));
+    }
+
+    $from_outside = (empty($listed) && $job && ws_outside_texts_waits($row) && ws_content_rules_job_outside($job, $agent)) ? array('rules_wait' => 3) + (array) $snapshot : $snapshot;
 
     // The other marks are about what the content rules are.
     if (!array_key_exists((string) ($row['type'] ?? ''), ws_content_rules_kinds()) || (ws_content_rules() === '')) {

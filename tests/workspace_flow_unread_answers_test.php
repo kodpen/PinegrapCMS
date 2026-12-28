@@ -224,7 +224,8 @@ function test_workspace_flow_unread_a_proposal_to_turn_on()
 	pg_assert_false(\PgTestUnread\ws_change_row_asks_always($row(1, 'live', '0'), $types));
 	pg_assert_false(\PgTestUnread\ws_change_row_asks_always($row(2, 'live', '1'), $types));
 
-	pg_assert_contains('ws_flow_unread_turned_on($row)', pg_test_function_source('ws_changes_map'), 'the card says it');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+	pg_assert_contains('ws_flow_unread_turned_on($row)', pg_test_function_source('ws_change_card_warning'), 'the card says it');
 }
 
 // A key and a connection meet the code of its own before the general refusal.

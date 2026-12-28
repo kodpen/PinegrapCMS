@@ -672,6 +672,8 @@ function ws_ai_propose_chain($row, &$state, $args)
     $cards = ws_change_cards_fields_told($checked['rows'], true, ws_change_told_to_others($row));
     // It holds the answer of the same turn back (ws_ai_holds_answer()).
     $apart = ws_ai_apart_told($row, $state);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+    $asker = ws_ai_viewer((int) $row['requested_by']);
 
     return array(
         'ok' => true,
@@ -679,7 +681,7 @@ function ws_ai_propose_chain($row, &$state, $args)
         'card' => $cards,
         'words' => ws_change_card_told_note($cards),
         'note' => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another.' . $went . $named['told'] . (($apart !== '') ? '' : ws_ai_chain_beside_told($alone) . ' Then call answer, saying that you propose them.'),
-    ) + (($apart !== '') ? array('mend' => $apart) : array()) + ws_off_sale_told($checked['rows'], ws_ai_viewer((int) $row['requested_by']));
+    ) + (($apart !== '') ? array('mend' => $apart) : array()) + ws_off_sale_told($checked['rows'], $asker) + ws_change_card_warns_answer($row, $checked['rows'], $asker);
 }
 
 /**
