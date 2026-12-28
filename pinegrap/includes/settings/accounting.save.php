@@ -411,9 +411,11 @@ if ($liveform->check_form_errors()) {
         }
     }
 
-    // The daily stock record starts the night the module is on: its job joins
-    // the general job's list when the general job runs the jobs.
-    if ((post_value('erp_enabled') == 1) && defined('PG_ERP_ENTRY')) {
+    // The daily stock record starts the night the module is switched on: its
+    // job joins the general job's list when the general job runs the jobs. A
+    // save with the module on already leaves the list alone, so the job stays
+    // off where its own switch turned it off.
+    if ((post_value('erp_enabled') == 1) && !ERP_ENABLED && defined('PG_ERP_ENTRY')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php');
         erp_stock_plan_job_switch_on();
     }

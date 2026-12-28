@@ -2611,7 +2611,9 @@ function pg_product_feed_save_from_screen($input)
         $any_on = $any_on || $entry['enabled'];
     }
 
-    if ($any_on) {
+    // Only for a feed switched on by this save: a job its own switch turned
+    // off stays off.
+    if ($switched_on) {
         pg_product_feed_job_switch_on();
     }
 

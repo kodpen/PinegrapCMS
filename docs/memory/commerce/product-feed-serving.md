@@ -16,7 +16,7 @@ description: How product feeds are kept, built, served and watched (PR #571): co
 - Offer prices that changed make the job due before its day is over, at most every 10 minutes (`offer-prices-look.md`).
 - Files are named by format, not token, so the token is never on disk in clear; `data/` is closed to HTTP by the server rules (the sandbox's built-in server ignores them).
 - Status per format: a good build sets `built_at/count/bytes`; a failed one (`no_seller_name`, `no_catalog`, `write_failed`, …) keeps them, sets `error` and keeps serving the old file. Statuses are merged into a fresh read of the setup, so a save made during the build is kept.
-- `pg_product_feed_job_switch_on()` adds the job to the dispatch list when the general job dispatches.
+- `pg_product_feed_job_switch_on()` adds the job to the dispatch list when a save switches a feed on and the general job dispatches; a later save leaves the job as its own switch has it.
 
 ## How does feed.php answer?
 - No session (`PG_NO_SESSION`), output buffered and discarded. GET/HEAD only (405 with `Allow`). One 404 for every address that opens nothing: unknown/renewed token, format off, no file yet, e-commerce off, schema missing.

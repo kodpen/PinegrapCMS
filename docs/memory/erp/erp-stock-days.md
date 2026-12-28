@@ -23,7 +23,7 @@ description: Daily stock record behind Stock Planning (erp_stock_days, 11.0.249)
 - Marks in `cron_runs` (no config column), a day as YYYYMMDD in `last_run_at`: `erp_stock_plan_began` (the day the record began: the first night recorded, read by `erp_stock_plan_began()`), `erp_stock_plan_fill` (the earliest day filled), `erp_stock_plan_filled` (1 when the fill is done), `erp_stock_plan_day` (the last night recorded).
 
 ## How does the job get scheduled?
-- The step adds `erp_stock_plan_job` to `config.job_dispatch` when the general job dispatches, so the history starts the night after the upgrade; saving Accounting with the module on does the same (`erp_stock_plan_job_switch_on()`).
+- The step adds `erp_stock_plan_job` to `config.job_dispatch` when the general job dispatches, so the history starts the night after the upgrade; switching the module on under Accounting does the same (`erp_stock_plan_job_switch_on()`); a save with it on already leaves the list alone.
 
 ## What is not verified?
 - No database in the session that wrote it: the step's double run and the job against real orders were not run there.
