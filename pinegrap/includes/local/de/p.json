@@ -658,6 +658,7 @@
     "Part of the money pays another invoice, so it is given on the order's own screen.": "Ein Teil des Geldes bezahlt eine andere Rechnung, daher wird es in der eigenen Ansicht der Bestellung gegeben.",
     "Part of the translation reads as an HTML tag, from a “<” sign on, and this text cannot hold tags. Write it without that sign.": "Ein Teil der Übersetzung liest sich ab einem „<“-Zeichen als HTML-Tag, und dieser Text darf keine Tags enthalten. Schreiben Sie ihn ohne dieses Zeichen.",
     "Part of this invoice has been returned, so it cannot be cancelled; a return invoice takes back what is left.": "Ein Teil dieser Rechnung wurde zurückgegeben, daher kann sie nicht storniert werden; eine Retourenrechnung nimmt den Rest zurück.",
+    "Part of this order has been shipped without a tracking number.": "Ein Teil dieser Bestellung wurde ohne Sendungsnummer versandt.",
     "Part of what you sent looked like an attack to the site firewall, so it was not accepted. Please reword it and try again, or contact the site owner and quote the reference below.": "Ein Teil Ihrer Eingabe sah für die Firewall der Website wie ein Angriff aus und wurde daher nicht angenommen. Bitte formulieren Sie es um und versuchen Sie es erneut, oder wenden Sie sich an den Websitebetreiber und nennen Sie die Referenz unten.",
     "Part of {var:1}": "Teil von {var:1}",
     "Part of {var}": "Teil von {var}",

@@ -660,6 +660,7 @@
     "Part of the money pays another invoice, so it is given on the order's own screen.": "Paranın bir kısmı başka bir faturayı ödüyor; bu yüzden siparişin kendi ekranından verilir.",
     "Part of the translation reads as an HTML tag, from a “<” sign on, and this text cannot hold tags. Write it without that sign.": "Çevirinin bir bölümü, “<” işaretinden başlayarak HTML etiketi gibi okunuyor ve bu metin etiket taşıyamaz. O işaret olmadan yazın.",
     "Part of this invoice has been returned, so it cannot be cancelled; a return invoice takes back what is left.": "Bu faturanın bir kısmı iade edildi, bu yüzden iptal edilemez; kalanı bir iade faturası geri alır.",
+    "Part of this order has been shipped without a tracking number.": "Bu siparişin bir kısmı takip numarası olmadan gönderildi.",
     "Part of what you sent looked like an attack to the site firewall, so it was not accepted. Please reword it and try again, or contact the site owner and quote the reference below.": "Gönderdiğiniz içeriğin bir kısmı sitenin güvenlik duvarına saldırı gibi göründüğü için kabul edilmedi. Lütfen farklı bir ifadeyle yeniden deneyin ya da site sahibiyle iletişime geçip aşağıdaki referansı belirtin.",
     "Part of {var:1}": "{var:1} görevinin parçası",
     "Part of {var}": "{var} parçası",
