@@ -649,7 +649,7 @@ if (!$_POST) {
     // Selection markup for the permission panels, built with this user's current
     // selections so the panels open on what they already have.
     $permission_panels = array(
-        'edit_tree'      => get_acl_folder_tree('edit', 0, 0, array(), $folders_that_user_has_edit_access_to),
+        'edit_tree'      => pg_user_form_folders_shown_field($user) . get_acl_folder_tree('edit', 0, 0, array(), $folders_that_user_has_edit_access_to),
         'page_types'     => get_page_type_checkboxes_and_labels($set_page_type_values),
         'common_regions' => get_checkboxes_for_items_user_can_edit('common_regions', $common_regions_user_can_edit),
         'shared_components' => get_checkboxes_for_items_user_can_edit('shared_components', $shared_components_user_can_edit),
