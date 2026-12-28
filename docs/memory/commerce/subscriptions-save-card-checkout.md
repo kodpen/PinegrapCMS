@@ -12,7 +12,7 @@ module: subscription_card_saved, order_receipt_notes
 ## How does the way back know that it finishes a saved card?
 - The session's `payment_state.<driver>` carries `save_card`. A return without it, on an order that fell to 0 meanwhile, belongs to a payment: that is settled by `pg_payment_earlier()` and the customer enters the card once more.
 - The same is asked when the form posted a total above 0 and the card was typed into the service's own fields: such a token cannot save a card.
-- A total that rose above 0 while the visitor was at the bank: "only your card was saved", and the page asks for a payment.
+- A total that rose above 0 while the visitor was at the bank: "only your card was saved", and the page asks for a payment. A line whose start day began meanwhile does not raise it (`subscriptions-start-day-midnight.md`).
 
 ## Which amount and date does the sentence promise?
 - What the first renewal will charge (`pg_subscription_first_renewal()`, `includes/fn/subscription_card_saved.php`): the row's own amount and date (`pg_subscription_first_charge()`), or the product's price when the daily run's price notice reaches that date (a line an offer lowered). In the order's currency.
