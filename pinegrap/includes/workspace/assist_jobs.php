@@ -3132,6 +3132,10 @@ function ws_assist_job_settle($job_id)
     $changes = ws_assist_changes_weighed(array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"),
         ws_assist_design_rows(array((int) $job['id']))));
     $counts = ws_assist_counts($items, $changes);
+    // The item of a bulk change that wrote nothing is not an applied one.
+    $changes = array_map(function ($change) {
+        return empty($change['nothing']) ? $change : array('status' => 'nothing') + $change;
+    }, $changes);
     $now = time();
 
     // Proposals pending, or questions open while the decision time runs
@@ -3163,7 +3167,7 @@ function ws_assist_job_settle($job_id)
     $by_record = array();
 
     foreach ($changes as $change) {
-        $by_record[ws_assist_change_item($change, $items)][] = empty($change['nothing']) ? (string) $change['status'] : 'nothing';
+        $by_record[ws_assist_change_item($change, $items)][] = (string) $change['status'];
     }
 
     foreach ($items as $index => $item) {

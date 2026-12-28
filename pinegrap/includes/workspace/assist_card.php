@@ -1168,9 +1168,9 @@ function ws_assist_cards_map($viewer, $ids, $changes)
 
     // A translation's row names its languages and a page's says whether it
     // goes on the site, so only their fields are read.
-    foreach (ws_assist_changes_weighed((array) db_items("SELECT id, assist_job_id, record_type, record_id, status, error,
+    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status, error,
         IF(record_type IN ('translation', 'record_translation', 'page_publish') OR (record_type = 'page_new' AND status = 'pending'), fields, '') AS fields
-        FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $job_ids) . ") ORDER BY id")) as $change) {
+        FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $job_ids) . ") ORDER BY id") as $change) {
         $proposed[(int) $change['assist_job_id']][] = $change;
     }
 
@@ -1182,6 +1182,15 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $change['approvals'] = ($change['status'] === 'pending') ? ws_assist_design_approvals($by_id[$change['assist_job_id']], -$change['id'])['label'] : '';
         $proposed[$change['assist_job_id']][] = $change;
         $designed[$change['assist_job_id']][] = $change;
+    }
+
+    // A bulk change that wrote nothing is not counted as applied; those of
+    // every card are read together.
+    $weighed = $proposed ? ws_assist_changes_weighed(array_merge(...array_values($proposed))) : array();
+    $proposed = array();
+
+    foreach ($weighed as $change) {
+        $proposed[(int) $change['assist_job_id']][] = $change;
     }
 
     $sees = ws_assist_record_kinds($viewer);
