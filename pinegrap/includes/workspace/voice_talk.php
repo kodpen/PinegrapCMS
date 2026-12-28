@@ -56,13 +56,14 @@ function ws_voice_asked_words()
     return array(
         'en' => array(
             'thing' => '(?:voice|audio|spoken|sound)[\s-]*(?:message|note|memo|reply|answer|recording|clip)s?|voice[\s-]?mails?',
-            'ask'   => '\b(?:send|make|record|leave|give|create|prepare|post|drop|shoot|do|want|need|would\s+like|\'d\s+like|please)\b',
+            'ask'   => '\b(?:send|make|record|leave|give|create|prepare|post|drop|shoot|do|want|need|would\s+like|\'d\s+like|please)\b'
+                . '|\b(?:can|could|may)\s+(?:i|we)\s+(?:get|have|hear)\s+(?:an?|one|it|this|that|the|your)\b',
             'as'    => '\b(?:as|in|by|via|with|into)\s+(?:an?\s+|one\s+|your\s+)?(?:\p{L}+\s+)?§',
             'not'   => '\b(?:don\'?t|do\s+not|never|not|no|without|stop|instead\s+of|rather\s+than)\s+' . $few . '§'
                 . '|§\s+(?:is|are|was)\s*(?:not|n\'t|unnecessary)|§\s+isn\'t'
                 . '|\bhow\s+(?:to|do|does|can|could|should|would)\b[^§,]*§|\bwhat\s+(?:is|are|does)\s+(?:an?\s+|the\s+)?§'
                 . '|^\W*(?:why|where|who|did|does|is|are|was|were|has|have|had|when\s+(?:did|do|does|is|was))\b[^§,]*§'
-                . '|\b(?:can|may|could|should)\s+(?:i|we|people|customers|they|he|she)\b[^§,]*§'
+                . '|\b(?:can|may|could|should)\s+(?:i|we|people|customers|they|he|she)\b(?!\s+(?:get|have|hear)\s+(?:an?|one|it|this|that|the|your)\b)[^§,]*§'
                 . '|\b(?:i|we)\s+(?:(?:can|could|may|should|must|will)\s+|(?:want|need|would\s+like|\'d\s+like)\s+to\s+)(?:send|record|make|leave|post|give|create)\b[^§,]*§',
         ),
         'tr' => array(
