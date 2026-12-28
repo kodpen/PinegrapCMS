@@ -79,6 +79,27 @@ function test_site_keeper_after_web_is_given_shown_and_taken_like_any_right()
 	pg_assert_contains('after_web', ws_keeper_ask_messages(array(array('key' => 'a1', 'text' => 'x')), array('areas' => array(), 'tier3' => array(), 'reads' => array(), 'events' => array(), 'forms' => array(), 'folders' => array(), 'languages' => array(), 'channels' => array(), 'mcp' => array(), 'search' => false, 'counts' => array()), 'en')[1]['content']);
 }
 
+// Who gives the right to publish hears of each publication at once, and may
+// choose the summary afterwards.
+function test_site_keeper_after_web_tells_at_once_when_publishing_is_given()
+{
+	$plan = function ($more) {
+		return ws_keeper_plan(array('v' => 1, 'assistant' => 'ai', 'duties' => array($more + array('report' => 'summary') + site_keeper_after_web_test_checked(array()))));
+	};
+	$report = function ($allowed, $asked) {
+		$keeper = array('id' => 1, 'living' => true, 'state' => 'set_up', 'assistant' => 'ai', 'share' => 30, 'report' => array(), 'permission' => $allowed ? array('v' => 1, 'rev' => 1, 'allowed' => $allowed) : array());
+
+		return ws_keeper_permission_propose($keeper, $asked, 1, 1000)['proposed']['plan']['duties'][0]['report'];
+	};
+	$none = array('after_web' => false, 'publish' => false);
+
+	pg_assert_same('at_once', $report(null, $plan(array())), 'the right after the web');
+	pg_assert_same('at_once', $report(null, $plan(array('publish' => true, 'areas' => array('page_new' => 'apply')) + $none)), 'the plain one');
+	pg_assert_same('at_once', $report($plan($none), $plan(array())), 'given to a duty that stood');
+	pg_assert_same('summary', $report($plan(array()), $plan(array())), 'chosen afterwards');
+	pg_assert_same('summary', $report(null, $plan($none)), 'no right to publish');
+}
+
 // What the right reaches, asked of a run with its own rows: $holds() takes a
 // kind, an action, an id and the values.
 function site_keeper_after_web_test_run($script)

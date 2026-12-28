@@ -6,6 +6,7 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 ## What does the right let a run do?
 - Architect (2026-12-28): a run that read the web may do one thing by itself: publish one new article or page in the collection or folder the permission names, with its pictures and languages. No other record, no mail, no change of an older text; links only to its sources and the site.
 - `after_web` of a duty: quoted from its words, of the weight of tier 3 (the site's own switch for that holds it), dropped where the area is not narrowed (`place`). It is not `outside_texts`, which stays a person's.
+- Architect (2026-12-28): giving it, or the plain right to publish, sets the duty's report to `at_once` (`ws_keeper_plan_over()`); a person may choose the summary afterwards.
 
 ## What does the guard ask?
 - `ws_keeper_after_web_holds()`, a closed list, asked before "words" is answered: in `ws_keeper_apply_why()`, `ws_content_rules_stamp()` and `ws_assist_pn_held_why()`; `ws_keeper_after_web_publishes()` in `ws_assist_gate()`.
@@ -20,7 +21,7 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 - A page's draft of an earlier run counts as the run's one thing when the journal says that this duty made it and the page is as the keeper left it (`wrote.rows`, `ws_keeper_page_rows()`).
 
 ## And in the quiet hours?
-- A publication waits as a proposal (`quiet` in `ws_keeper_held_more()`), whatever right it goes by, unless the duty has `at_night`. Nothing applies it when the hours end.
+- A publication waits as a proposal (`quiet` in `ws_keeper_held_more()`), whatever right it goes by, unless the duty has `at_night`. Nothing applies it when the hours end, and a later run cannot take an article of a run that read the web for its own: it stays on its card for a person.
 
 ## What is left?
 - Known: words planted in a listed source can colour the one article itself.

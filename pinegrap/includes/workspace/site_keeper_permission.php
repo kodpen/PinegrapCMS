@@ -127,6 +127,12 @@ function ws_keeper_plan_over($allowed, $plan)
             $duty['notes'][] = array('code' => 'person', 'about' => 'outside_texts');
         }
 
+        // Who gives the right to publish hears of it at once; the summary is
+        // theirs to choose afterwards.
+        foreach (array('publish', 'after_web') as $key) {
+            $duty['report'] = ($duty[$key] && (!$was || !$was[$key])) ? 'at_once' : $duty['report'];
+        }
+
         // A key of digits alone is a number here and stays one key.
         $duties['k' . $duty['key']] = $duty;
     }
