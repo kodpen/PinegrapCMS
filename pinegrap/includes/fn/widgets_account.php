@@ -920,7 +920,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
     $lf->remove();
     $rendered = pg_email_boxes_lock($rendered, $locked);
-    $rendered .= pg_email_preferences_drawn_field($drawn) . pg_email_preferences_script();
+    $rendered .= pg_email_preferences_drawn_field($drawn, $email) . pg_email_preferences_script();
     $rendered = _pg_member_form_wrap($rendered, _pg_acct_software_path() . '/email_preferences.php', array(
         'id'          => $signed_in ? '' : $link_id,
         'sig'         => $signed_in ? '' : $link_sig,
