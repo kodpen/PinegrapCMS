@@ -1456,9 +1456,16 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
 
     // Appointment bookings, by the account or the address given when
     // booking, with the service's name. The manage link's hash is left out.
+    // One the account made for somebody else is that one's.
     if (pg_booking_ready()) {
+        $by_account = _pg_privacy_export_in('bookings.user_id', $user_ids);
+
+        if (($by_account !== '') && $erase_scope['other_booking_ids']) {
+            $by_account = '(' . $by_account . ' AND NOT (' . _pg_privacy_export_in('bookings.id', $erase_scope['other_booking_ids']) . '))';
+        }
+
         $booking_where = _pg_privacy_export_any(array(
-            _pg_privacy_export_in('bookings.user_id', $user_ids),
+            $by_account,
             pg_privacy_address_where('bookings', 'email', $emails, $meant, 'bookings.'),
             _pg_privacy_export_in('bookings.id', $erase_scope['booking_ids']),
         ));

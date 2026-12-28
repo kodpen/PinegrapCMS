@@ -196,6 +196,12 @@ function pg_products_export_columns()
         $columns[] = array('heading' => 'withdrawal_exempt', 'column' => 'withdrawal_exempt', 'kind' => 'raw');
     }
 
+    // What one of it contains, which its price per kilo or litre is told by.
+    if (pg_product_content_ready()) {
+        $columns[] = array('heading' => 'content_amount', 'column' => 'content_amount', 'kind' => 'raw');
+        $columns[] = array('heading' => 'content_unit', 'column' => 'content_unit', 'kind' => 'raw');
+    }
+
     $labels = array(
         1 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL,
         2 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL,
@@ -302,6 +308,11 @@ function pg_products_export_value($product, $column)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 
         return pg_withdrawal_exempt_mark($value, $product['selection_type'] ?? '');
+    }
+
+    // Without the zeros that fill the column's four places.
+    if ($column['column'] == 'content_amount') {
+        return (string) pg_product_content_columns(pg_product_content_parse($value, $product['content_unit'] ?? ''))['content_amount'];
     }
 
     return (string) $value;

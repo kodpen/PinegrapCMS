@@ -1958,6 +1958,8 @@
     "It is not known whether the refund of this return went through. Look at it on the return's own screen first.": "No se sabe si se completó el reembolso de esta devolución. Mírelo primero en la propia pantalla de la devolución.",
     "It is not known whether {var:3} made the recurring profile for {var:2} in order number {var:1}: no answer came, or one that cannot be read. Please look in the control panel of {var:3} first; if the profile is not there, it will need to be set up by hand. The order was still accepted.": "No se sabe si {var:3} creó el perfil recurrente de {var:2} en el pedido número {var:1}: no llegó respuesta, o llegó una que no se puede leer. Mire primero en el panel de control de {var:3}; si el perfil no está allí, habrá que crearlo a mano. El pedido se aceptó igualmente.",
     "It is not on the site yet: someone who may publish calendar events has to publish it.": "Aún no está en el sitio: tiene que publicarlo alguien que pueda publicar eventos del calendario.",
+    "It is not open in this version yet. To hear more about it, write to us at {var:1}.": "Todavía no está disponible en esta versión. Para saber más, escríbanos en {var:1}.",
+    "It is not open on this site yet, as it comes with Pinegrap Premium. To have it, write to us at {var:1}.": "Todavía no está disponible en este sitio, porque viene con Pinegrap Premium. Para tenerlo, escríbanos en {var:1}.",
     "It is not the provider picked on the card.": "No es el proveedor elegido en la tarjeta.",
     "It is not the provider switched on on the card.": "No es el proveedor activado en la tarjeta.",
     "It is not undone from here: {var:1} takes a cancellation only in its own panel.": "No se deshace desde aquí: {var:1} solo acepta una cancelación en su propio panel.",

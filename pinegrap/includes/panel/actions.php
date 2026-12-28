@@ -236,6 +236,7 @@ function pg_panel_actions()
         // drawn with the last one; the handler checks the shop right.
         'menu_to_ship_count' => array('file' => 'commerce.php', 'handler' => 'pg_panel_menu_to_ship_count', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'product_name_check' => array('file' => 'commerce.php', 'handler' => 'pg_panel_product_name_check', 'exempt' => true, 'token' => true, 'write' => false),
+        'product_unit_price' => array('file' => 'commerce.php', 'handler' => 'pg_panel_product_unit_price', 'exempt' => true, 'token' => true, 'write' => false),
         // The order screen's Create Label chooser: whoever may open the order
         // screen (roles 0-2, or a basic user with manage_ecommerce); the
         // handler checks that rule, the session and the token itself.

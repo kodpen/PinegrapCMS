@@ -33,7 +33,7 @@ $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $address = 'ship_to_name TEXT, salutation TEXT, first_name TEXT, last_name TEXT, company TEXT, address_1 TEXT, address_2 TEXT, city TEXT, state TEXT, zip_code TEXT, country TEXT, phone_number TEXT';
 $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, selection_type TEXT)");
-$pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, product_name TEXT, recurring_start_date TEXT, recurring_number_of_payments INTEGER, product_title TEXT NOT NULL DEFAULT '', product_id INTEGER)");
+$pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, product_name TEXT, recurring_start_date TEXT, recurring_number_of_payments INTEGER, product_title TEXT NOT NULL DEFAULT '', product_id INTEGER, quantity INTEGER)");
 $pdo->exec("CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, shipping_method_id INTEGER, district TEXT, " . $address . ")");
 $pdo->exec("CREATE TABLE address_book (id INTEGER PRIMARY KEY, user INTEGER, " . $address . ")");
 $pdo->exec("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER, product_id INTEGER, order_id INTEGER, order_item_id INTEGER, driver TEXT, status TEXT, period TEXT,
@@ -57,7 +57,7 @@ function pg_stock_pickup_method_locations(array $ids) { return in_array(9, array
 function pg_order_view_address_lines(array $address) { return array_filter(array($address['address_1'], $address['district'] ?? '')); }
 
 foreach (array('order_currency', 'subscriptions', 'subscription_renewal', 'subscription_vat', 'subscription_own_currency', 'subscription_line', 'subscription_skip', 'subscriptions_account', 'subscriptions_operator',
-	'subscription_address', 'subscription_address_account', 'subscription_address_shop') as $module) {
+	'subscription_address', 'subscription_address_account', 'subscription_address_shop', 'subscription_change', 'subscription_change_account') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }
 
@@ -97,7 +97,7 @@ $queries = 0;
 $rows = pg_subscription_customer_rows(3);
 $asked = array('rows' => $queries);
 $queries = 0;
-$rows = pg_subscription_address_account_rows($rows, '/account', '/book', 0);
+$rows = pg_subscription_change_account_rows(pg_subscription_address_account_rows($rows, '/account', '/book', 0), array());
 $asked['addresses'] = $queries;
 $queries = 0;
 list($listed, $total) = pg_subscription_customer_over_count(3, $rows);
