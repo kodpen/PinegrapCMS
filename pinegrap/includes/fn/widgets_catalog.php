@@ -3012,7 +3012,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $price_cents          = $shown['price'];
         $price_decimal        = $price_cents / 100;
         $original_price_dec   = $original_price_cents / 100;
-        $tax_note             = pg_tax_note_html($pid);
+        // The price per kilo, litre, metre or piece, and "Tax included".
+        $tax_note             = pg_unit_price_html($pid, $price_cents) . pg_tax_note_html($pid);
         $price_formatted      = pg_shown_money($price_cents, $currency_symbol) . $tax_note;
         $has_discount         = ($price_cents < $original_price_cents) ? 1 : 0;
         $disc_save_cents      = $original_price_cents - $price_cents;
@@ -3644,6 +3645,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             $_pg_grp_price = array();   // gid => [min, max, count, discounted, original]
             if ($_pg_subtree) {
                 pg_tax_note_read(array_column($_pg_pp_rows, 'pid'));
+                pg_unit_price_products(array_column($_pg_pp_rows, 'pid'));
+                $_pg_sets = array_column($children, 'display_type', 'id');
                 $_pg_prod_by_group = array();   // gid => [pid => original price cents]
                 foreach ($_pg_pp_rows as $_pg_pp) {
                     if (isset($_pg_pp['selection_type']) && $_pg_pp['selection_type'] === 'donation') continue;
@@ -3675,7 +3678,15 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     // The member with the color chosen in the filter, at its own price.
                     if (isset($_pg_choice['picks'][$_root])) $_seen = array_intersect_key($_seen, array($_pg_choice['picks'][$_root]['id'] => 1));
                     $_pg_folded = pg_catalog_group_card_price($_seen, $_pg_grp_now);
-                    if ($_pg_folded !== null) $_pg_grp_price[(int)$_root] = $_pg_folded + array('tax_note' => pg_tax_note_html(array_keys($_seen)));
+                    if ($_pg_folded === null) continue;
+                    $_pg_lowest = null;
+                    if (($_pg_sets[$_root] ?? '') === 'select') {
+                        foreach ($_seen as $_pid => $_price) {
+                            $_price = isset($_pg_grp_now[$_pid]) ? (int)round($_pg_grp_now[$_pid]) : $_price;
+                            if ($_price === $_pg_folded['min']) $_pg_lowest = pg_unit_price_lowest($_pg_lowest, $_price, pg_unit_price_of($_pid, $_price));
+                        }
+                    }
+                    $_pg_grp_price[(int)$_root] = $_pg_folded + array('tax_note' => pg_unit_price_markup($_pg_lowest['text'] ?? '') . pg_tax_note_html(array_keys($_seen)));
                 }
             }
             $g_rows = '';
@@ -5535,6 +5546,7 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     }
     $has_d     = ($eff_cents < $orig_cents) ? 1 : 0;
     $tax_note  = $is_group ? (pg_tax_note_range_html($range) !== '') : pg_tax_note_due($pid);
+    $unit_price = $is_group ? ($range['unit_price']['text'] ?? '') : pg_unit_price_of($pid, $eff_cents);
 
     $image_name = isset($it['image_name']) ? (string)$it['image_name'] : '';
     $image_url  = pg_file_page_address($image_name, $base_path);
@@ -5561,7 +5573,9 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
         'discount_amount_formatted'=> $has_d ? pg_shown_money($orig_cents - $eff_cents, $currency) : '',
         'discount_percent'         => ($has_d && $orig_cents > 0) ? (string)((int)round((($orig_cents - $eff_cents) / $orig_cents) * 100)) : '',
         'price_block_html'         => pg_shown_price_block($orig_cents, $eff_cents, $currency)
-            . pg_tax_note_markup($tax_note),
+            . pg_unit_price_markup($unit_price) . pg_tax_note_markup($tax_note),
+        // The price per kilo, litre, metre or piece, '' for none.
+        'unit_price'               => $unit_price,
         // Whether "Tax included" goes beside the price.
         'tax_note'                 => $tax_note,
         // Set by _civ_xsell_with_references(): the price before the
@@ -5716,7 +5730,7 @@ function _civ_product_line_rows($p, array $products, $currency_symbol)
     $shown = pg_product_price_shown((int)$p['id'], $p['price'], $disc[(int)$p['id']] ?? null);
     $out = (!empty($p['inventory']) && (int)$p['inventory_quantity'] <= 0 && empty($p['backorder'])) ? (string)$p['out_of_stock_message'] : '';
     return array(pg_civ_product_line_row(pg_product_store_name($p['short_description'], $p['name'] ?? ''),
-        _civ_price_shown($shown['list'], $shown['price'], $currency_symbol) . pg_tax_note_html((int)$p['id']) . pg_withdrawal_exempt_note_html((int)$p['id']), $out, pg_preorder_label($p, pg_preorder_today())));
+        _civ_price_shown($shown['list'], $shown['price'], $currency_symbol) . pg_unit_price_html((int)$p['id'], $shown['price']) . pg_tax_note_html((int)$p['id']) . pg_withdrawal_exempt_note_html((int)$p['id']), $out, pg_preorder_label($p, pg_preorder_today())));
 }
 
 // The products of a group shown without a choice (none can be ordered),
@@ -7301,7 +7315,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     // Drawn by a script when the variant is picked, so with its
                     // version here: the page's output does not reach it.
                     $_p_image_url   = pg_file_page_address((string)$_vr['product_image'], $base_path);
-                    $_p_tax_note    = pg_tax_note_html($_pid) . pg_withdrawal_exempt_note_html($_pid);
+                    $_p_tax_note    = pg_unit_price_html($_pid, $_p_disc_cents) . pg_tax_note_html($_pid) . pg_withdrawal_exempt_note_html($_pid);
                     $_p_rating      = _pg_catalog_rating_values($_vr['product_rating_avg'], $_vr['product_rating_count']);
                     // Plain text stays raw: pg_civ_variants.js writes a value
                     // as text unless its key holds markup (HTML_FIELDS there:
@@ -7898,8 +7912,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_shown               = pg_product_price_shown($p_id, $p['price'], $_civ_disc_prices[$p_id] ?? null);
         $original_price_cents     = $_civ_shown['list'];
         $price_cents              = $_civ_shown['price'];
-        // "Tax included", and "No right of withdrawal" on a line under it.
-        $_civ_tax_note            = pg_tax_note_html($p_id) . pg_withdrawal_exempt_note_html($p_id);
+        // The price per kilo, litre, metre or piece, "Tax included", and "No
+        // right of withdrawal", each on a line under the price.
+        $_civ_tax_note            = pg_unit_price_html($p_id, $price_cents) . pg_tax_note_html($p_id) . pg_withdrawal_exempt_note_html($p_id);
         $price_decimal            = $price_cents / 100;
         $original_price_decimal   = $original_price_cents / 100;
         $has_discount             = ($price_cents < $original_price_cents) ? 1 : 0;

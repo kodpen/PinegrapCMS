@@ -11235,6 +11235,9 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
     $market_range = null;
     // Whether one of the prices holds a tax the page says (pg_tax_note_range_html()).
     $holds_tax = false;
+    // The lowest price as it is shown, with its price per kilo, litre, metre
+    // or piece (pg_unit_price_lowest()).
+    $unit_price = null;
     $product_groups = array();
     if ($read !== null) {
         $product_groups = $read['groups'][$product_group_id] ?? array();
@@ -11277,6 +11280,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
         }
         $number_of_products = $number_of_products + $price_range['number_of_products'];
         $holds_tax = $holds_tax || $price_range['holds_tax'];
+        $unit_price = pg_unit_price_lowest($unit_price, $price_range['unit_price']['price'] ?? null, $price_range['unit_price']['text'] ?? '');
         // if a discounted product exists in this product group, then remember that and store original price
         if ($price_range['discounted_products_exist'] == true) {
             $discounted_products_exist = true;
@@ -11317,8 +11321,10 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
     $holds_tax = $holds_tax || pg_tax_note_due(array_column($products, 'id'));
     // loop through all products in order to get price range
     foreach ($products as $product) {
-        if (pg_market_pricing()) {
-            $market_range = pg_market_range_with($market_range, pg_product_price_shown($product['id'], $product['price']));
+        $shown = pg_product_price_shown($product['id'], $product['price'], $discounted_product_prices[$product['id']] ?? null);
+        $unit_price = pg_unit_price_lowest($unit_price, $shown['price'], pg_unit_price_of($product['id'], $shown['price']));
+        if ($shown['market']) {
+            $market_range = pg_market_range_with($market_range, $shown);
         }
         // remember that non-donation products exist
         $non_donation_products_exist = true;
@@ -11353,6 +11359,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
         'discounted_products_exist' => $discounted_products_exist,
         'original_price' => $original_price,
         'holds_tax' => $holds_tax,
+        'unit_price' => $unit_price,
         'market' => $market_range
     );
     return $price_range;
@@ -11367,7 +11374,7 @@ function get_price_info($properties)
     if ($item['type'] == 'product group') {
         // in a market, the range of its prices there
         $item['price_range'] = pg_price_range_shown($item['price_range']);
-        $tax_note = pg_tax_note_range_html($item['price_range']);
+        $tax_note = pg_unit_price_range_html($item['price_range'], $item['display_type']) . pg_tax_note_range_html($item['price_range']);
         // if there are non-donation products in product group, then output price range
         if ($item['price_range']['non_donation_products_exist'] == true) {
             // if the smallest price and largest price are the same, then just output a price without a range

@@ -40,7 +40,8 @@ function ws_home($viewer, $table_ids = array())
     $person = ws_people(array($me));
     $today = date('Y-m-d');
 
-    // The tasks read the person's own day, as My Tasks does.
+    // The tasks read the person's own day, as My Tasks does, and so do the
+    // greeting and the date beside it; the calendar keeps the site's.
     $tasks_day = ws_task_reader_today();
     $counts = ws_tasks_due_counts($me, $tasks_day);
 
@@ -100,8 +101,8 @@ function ws_home($viewer, $table_ids = array())
 
     return array(
         'name'          => (string) ($person[$me]['name'] ?? ''),
-        'date'          => ws_home_date_label($today),
-        'greeting'      => ws_home_greeting((int) date('G')),
+        'date'          => ws_home_date_label($tasks_day),
+        'greeting'      => ws_home_greeting(ws_task_reader_hour()),
         'lead'          => ws_home_lead(array(
             'messages'  => $unread,
             'mentions'  => $mentions,
@@ -113,6 +114,8 @@ function ws_home($viewer, $table_ids = array())
         'due'           => $due,
         'tasks_due'     => $counts['due'],
         'calendar'      => ws_home_calendar($viewer, $today),
+        // The calendar's day when it is not the reader's, for the card to name.
+        'calendar_date' => ($today !== $tasks_day) ? ws_home_date_label($today) : '',
         'digest'        => ws_home_digest($viewer, $channels, 5),
         'tasks'         => $tasks,
         'tasks_hot'     => max($hot_count, count($hot)),
@@ -850,6 +853,8 @@ function ws_home_js_strings()
         'home_calendar'       => lang('Calendar · today'),
         'home_calendar_more'  => lang('Work Calendar'),
         'home_calendar_empty' => lang('Nothing is planned for you today.'),
+        'home_calendar_day'   => lang(array('string' => 'Calendar · {var:1}', 'vars' => '{date}')),
+        'home_calendar_day_empty' => lang('Nothing is planned for you on this day.'),
         'home_all_day'        => lang('All day'),
         'home_now'            => lang('Now'),
         'home_digest'         => lang('What happened in the channels'),

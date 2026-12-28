@@ -6687,6 +6687,7 @@
     "Step {var:1} already issues the return invoice of this return.": "Bu iadenin iade faturasını {var:1}. adım zaten kesiyor.",
     "Step {var:1} already makes the label of this return.": "Bu iadenin etiketini zaten {var:1}. adım oluşturuyor.",
     "Step {var:1} already refunds a return of this order. Propose the second refund on its own, once the first one was made.": "{var:1}. adım bu siparişin bir iadesini zaten geri ödüyor. İkinci geri ödemeyi, ilki yapıldıktan sonra ayrıca önerin.",
+    "Step {var:1} deletes this record, so no later step can work on it.": "{var:1}. adım bu kaydı siliyor; sonraki hiçbir adım onun üzerinde çalışamaz.",
     "Step {var:1} has no known kind: read, search, report or proposal.": "{var:1}. adımın bilinen bir türü yok: read, search, report ya da proposal.",
     "Step {var:1} needs this one, so it cannot be left out alone.": "{var:1}. adımın buna ihtiyacı var, bu yüzden tek başına çıkarılamaz.",
     "Step {var:1} of {var:2}": "Adım {var:1} / {var:2}",

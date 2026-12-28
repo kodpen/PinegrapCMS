@@ -231,6 +231,51 @@
         return Promise.all(waits).then(function () { return cuts; });
     };
 
+    // The longest a drawing waits for the layers' pictures and fonts.
+    var LAYERS_MOST = 3000;
+
+    // Before renderFrame() of a canvas that may only have been opened: the
+    // stage shows a picture layer by its address, while a frame is painted
+    // from the pictures loaded here. What the layers of doc (of every scene,
+    // when it holds several) need, each on its own, so one that does not
+    // load leaves the others in. Never fails, and waits LAYERS_MOST at the
+    // most; late, when given, is called once if the rest comes after that.
+    Editor.prototype.layersLoaded = function (doc, late) {
+        var self = this, live = this.doc, layers = [], all, passed = false;
+
+        (M.sceneCount(doc) > 1 ? M.sceneList(doc) : [doc]).forEach(function (s) {
+            layers = layers.concat(s.layers || []);
+        });
+
+        all = Promise.all(layers.map(function (l) {
+            self.doc = Object.assign({}, doc, { layers: [l], scenes: [] });
+
+            try {
+                return Promise.resolve(self.layersReady()).catch(function () { return null; });
+            } catch (e) {
+                return null;
+            } finally {
+                self.doc = live;
+            }
+        }));
+
+        return new Promise(function (resolve) {
+            var timer = setTimeout(function () {
+                passed = true;
+                resolve();
+            }, LAYERS_MOST);
+
+            all.then(function () {
+                clearTimeout(timer);
+                resolve();
+
+                if (passed && late) {
+                    late();
+                }
+            });
+        });
+    };
+
     // One moment of the animation drawn at w x h on canvas (a new one when
     // none is given); answers the canvas. doc, when given, is drawn in place
     // of the editor's (a scene, M.sceneView()). It waits for the strokes
@@ -1094,7 +1139,7 @@
     Editor.prototype.animPreviewAt = function (size) {
         var self = this, k = Math.min(1, 240 / Math.max(size.w, size.h));
 
-        Promise.resolve(this.animBase || this.doc.artboard ? null : this.loadBase()).then(function () {
+        Promise.all([this.animBase || this.doc.artboard ? null : this.loadBase(), this.layersLoaded(this.doc)]).then(function () {
             return self.renderFrame(M.sceneTotal(self.doc) / 2, Math.max(1, Math.round(size.w * k)), Math.max(1, Math.round(size.h * k)));
         }).then(function (c) {
             self.animPreview(c);
