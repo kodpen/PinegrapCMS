@@ -82,10 +82,11 @@ function ws_assist_outside_address($text)
     // A host in letters of its own language (türkçe.com) is kept as the
     // DNS knows it (xn--trke-...): the Job tab writes it so too.
     if (preg_match('/[\x80-\xFF]/', $host)) {
-        $ascii = (function_exists('idn_to_ascii') && mb_check_encoding($host, 'UTF-8'))
-            ? @idn_to_ascii(mb_strtolower($host, 'UTF-8'), IDNA_DEFAULT, defined('INTL_IDNA_VARIANT_UTS46') ? INTL_IDNA_VARIANT_UTS46 : 0) // phpcs:ignore PHPCompatibility.Constants.NewConstants -- guarded by defined()
-            : false;
-        $host = is_string($ascii) ? $ascii : '';
+        if (!function_exists('api_http_ascii_host')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+        }
+
+        $host = api_http_ascii_host($host);
     }
 
     $host = strtolower($host);
@@ -550,6 +551,8 @@ function ws_assist_outside_fetch($url, $list, $request = null, $may = null)
     return array_merge($out, array(
         'ok'    => true,
         'url'   => $walked['url'],
+        // As it was before a redirect: the one a feed names.
+        'asked' => ws_assist_outside_address($url),
         'text'  => ws_assist_outside_page_text($body, $type),
         'bytes' => strlen($body),
         'cut'   => (strlen($body) >= WS_ASSIST_OUTSIDE_READ_MAX),

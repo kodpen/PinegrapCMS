@@ -4945,7 +4945,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('The Weekend Read'),
-            'description'  => lang('The addresses left on the newsletter form of the magazine.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

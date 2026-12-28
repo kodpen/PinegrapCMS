@@ -124,6 +124,7 @@ function form_app_saves_test_writers()
 		'includes/fn/ecommerce.php pg_ship_to_after_line_left'                     => 'order',
 		'includes/fn/ecommerce.php remove_order_item'                              => 'order',
 		'includes/fn/form_answers.php pg_form_answers_delete_field'                => 'empties',
+		'includes/fn/form_finish.php pg_form_finish_sign'                          => 'person',
 		'includes/fn/order_completion.php pg_order_complete_line_form_create'      => 'order',
 		'includes/fn/order_completion.php pg_order_complete_line_form_update'      => 'order',
 		'includes/fn/order_follow.php pg_order_follow_pieces_write'                => 'order',

@@ -214,7 +214,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Recruitment Agency Job Alerts'),
-            'description'  => lang('The addresses left on the job alerts form of the recruitment agency.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

@@ -86,6 +86,54 @@ function pg_return_exchange_order_price(array $sale, array $wanted, array $earli
 }
 
 /**
+ * The price of an equal exchange of all that came back, at what the return is
+ * worth. A return of an invoiced order is worth what its return invoice comes
+ * to, and that document shares the tax out its own way: a cent or two away
+ * from the order's own figures, which the buyer would owe, or the shop. The
+ * tax takes the difference, the discount where the prices hold the tax. Pure.
+ *
+ * @param array    $priced   pg_return_exchange_order_price()'s, for every line
+ *                           of the return
+ * @param array    $sale     as that function takes it
+ * @param array    $wanted   as that function takes it
+ * @param array    $earlier  as that function takes it
+ * @param int|null $estimate what the return is worth (pg_return_refund_plan())
+ * @return array $priced
+ */
+function pg_return_exchange_order_even(array $priced, array $sale, array $wanted, array $earlier, $estimate)
+{
+    $gap = (int) $estimate - $priced['total'];
+
+    if (($estimate === null) || ($gap === 0) || (abs($gap) > (count($wanted) + 1) * max(1, (int) $sale['step']))
+        || (pg_return_refund_estimate($sale['lines'], array_map(function ($want) {
+            return (int) $want['quantity'];
+        }, $wanted), $sale['discount'], $sale['step'], $sale['tax'], $earlier, $sale['include']) !== $priced['total'])) {
+        return $priced;
+    }
+
+    if (empty($sale['include']) && ($priced['tax'] > 0) && ($priced['tax'] + $gap > 0)) {
+        $priced['tax'] += $gap;
+
+        // Without a discount the lines' tax is the order's.
+        if ($priced['discount'] === 0) {
+            $taxes = array_map(function ($line) {
+                return $line['tax_total'];
+            }, $priced['lines']);
+            $most = array_search(max($taxes), $taxes, true);
+            $priced['lines'][$most]['tax_total'] += $priced['tax'] - array_sum($taxes);
+        }
+    } elseif (!empty($sale['include']) && ($priced['discount'] - $gap >= 0)) {
+        $priced['discount'] -= $gap;
+    } else {
+        return $priced;
+    }
+
+    $priced['total'] += $gap;
+
+    return $priced;
+}
+
+/**
  * How a return's worth is set against what the exchange order costs. Pure.
  *
  * @param int $worth what the return can still pay, minor units
@@ -174,6 +222,12 @@ function pg_return_exchange_settled($return)
 
     if (($plan['rest'] <= 0) || ((int) ($plan['credit_remaining'] ?? 1) > 0)) {
         return $plan['rest'] <= 0;
+    }
+
+    // An order paid in part, with nothing of it left beyond the goods the
+    // buyer keeps: the rest is what they never paid.
+    if (!empty($plan['part'])) {
+        return true;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
@@ -384,7 +438,9 @@ function pg_return_exchange_difference_charged($difference, $include, $charged, 
  *                    sale and earlier (pg_return_exchange_order_price()),
  *                    worth, charged (delivery), refusal (plain text, '' when
  *                    an order can be made) and lines: order item id => id,
- *                    name, product_id, gift_card, quantity, wish, exchanges
+ *                    name, product_id, gift_card, quantity, pieces (the
+ *                    numbers of those that come back, empty while not said),
+ *                    wish, exchanges
  *                    (product id => label, difference, rate, name)
  */
 function pg_return_exchange_order_read($return, $now)
@@ -434,6 +490,7 @@ function pg_return_exchange_order_read($return, $now)
             'gift_card'  => $first['lines'][$id]['gift_card'],
             'quantity'   => (int) $item['quantity'],
             'returnable' => (int) $item['quantity'],
+            'pieces'     => (array) ($item['pieces'] ?? array()),
             'wish'       => (int) ($item['exchange_product_id'] ?? 0),
             'exchanges'  => array(),
         );
@@ -525,6 +582,15 @@ function pg_return_exchange_order_refusal($return, array $plan, array $lines, $m
     }
 
     if (((int) $plan['estimate'] > 0) && ((int) $plan['credit_remaining'] <= 0)) {
+        $part = (array) ($plan['part'] ?? array());
+
+        // Paid in part, and no more than the goods the buyer keeps come to.
+        if (((int) ($part['received'] ?? 0) > 0) && ((int) $part['received'] <= (int) $part['kept'])) {
+            return lang(array('string' => '{var:1} was received for this order, and what the customer keeps of it comes to {var:2}, shipping and fees included: nothing of it is left to pay for another order.',
+                'vars' => array(pg_return_money_text((int) $part['received'], $plan['order']), pg_return_money_text((int) $part['kept'], $plan['order']))))
+                . (((int) $part['open'] > 0) ? ' ' . lang('If the rest of the payment has arrived, record its receipt first.') : '');
+        }
+
         return lang('The money of this order went back already, so the return cannot pay for another one.');
     }
 
@@ -534,6 +600,11 @@ function pg_return_exchange_order_refusal($return, array $plan, array $lines, $m
 
     if (!array_filter(array_column($lines, 'exchanges'))) {
         return lang('None of these products has another size or colour that can be bought now.');
+    }
+
+    // A refund by lines gave the money of these same pieces back.
+    if (((int) $plan['estimate'] > 0) && ((int) ($plan['went'] ?? 0) > 0) && ((int) $plan['rest'] <= 0)) {
+        return lang('The money of this order went back already, so the return cannot pay for another one.');
     }
 
     return '';
@@ -616,6 +687,11 @@ function pg_return_exchange_order_sums(array $read, array $choice, $shipping)
     }
 
     $priced = pg_return_exchange_order_price($read['sale'], $wanted, $read['earlier']);
+
+    if (count($wanted) === count($read['lines'])) {
+        $priced = pg_return_exchange_order_even($priced, $read['sale'], $wanted, $read['earlier'], $read['plan']['estimate'] ?? null);
+    }
+
     $sums = array('goods' => $priced['total'], 'shipping' => $shipping, 'worth' => $read['worth']) + $priced;
     $sums['total'] += (int) $shipping;
 

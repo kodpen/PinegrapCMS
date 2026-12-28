@@ -1246,6 +1246,11 @@ function ws_ai_store_record_label($type, $id)
  */
 function ws_ai_store_name_of($kind, $id, $row)
 {
+    // No row: the record is gone, and its number is no name.
+    if (empty($row) && !empty($kind['names'])) {
+        return lang('Deleted record');
+    }
+
     foreach ((array) ($kind['names'] ?? array()) as $column) {
         $name = ws_change_name_text($row[$column] ?? '');
 

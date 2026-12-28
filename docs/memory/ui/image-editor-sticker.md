@@ -13,6 +13,7 @@ module: image_editor
 ## What is a sticker layer?
 - `{ type: 'sticker', kind, label, color, ink, x, y, w, h, rot, opacity }`. `stickerShape(l)` gives its outline in its box (`d`, a second path `hd`, `outline` for the stamp's two rings, `tick`, the label box `lb`); the stage (`node`) and the save (`paint`, `Path2D`) draw the same paths.
 - The label is written in system fonts (Impact family, the bubble in the system sans bold), sized by `stickerFont()` from the browser's measured width per character: the box's height bounds a short label, its width a long one. No web font, so a save waits for nothing.
+- Its letters stand where `X.letterDrop()` says, on the stage and in the save alike (`pg_image_editor_sticker.js`): SVG's `central` and a canvas's `middle` are different lines of a font (#22811: the word stood higher in the saved picture).
 - Upright: a turn or flip of the picture moves only its middle (`mapLayer()`); a corner keeps its shape (`ratio`).
 
 ## How do frames work?

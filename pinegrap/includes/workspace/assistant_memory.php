@@ -445,7 +445,9 @@ function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
     $brief = $place ? ws_memory_brief($actor, $place, $reader, false) : array('text' => '', 'whole' => '', 'ids' => array(), 'of' => array());
     $told = ($by === 'app') ? $brief['whole'] : $brief['text'];
     // Listed as the person reads them: what the place holds back is counted.
-    $chosen = ($memory['kind'] === 'general') ? array() : ws_assist_memory_entries(array_diff_key($actor, array('answers_in' => true)), $memory);
+    $chosen = ($memory['kind'] === 'general') ? array() : ws_assist_memory_entries(array_diff_key($actor, array('answers_in' => true)), $memory, WS_ASSIST_MEMORY_RECORDS_MAX + 1);
+    $more = count($chosen) > WS_ASSIST_MEMORY_RECORDS_MAX;
+    $chosen = array_slice($chosen, 0, WS_ASSIST_MEMORY_RECORDS_MAX);
     $places = ws_assist_job_places($job);
     $read = ws_assist_entries_read(ws_assist_notes_with($chosen, $job, $actor), $places, (string) $job['assistant']);
     $named = ws_assist_memory_text($read['given'], WS_ASSIST_MEMORY_MAX);
@@ -457,7 +459,7 @@ function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
         'text' => implode("\n\n", array_filter(array($told, $named['text']), 'strlen')),
         // A note kept with the box is no entry of a memory (id 0).
         'ids'  => array_values(array_filter(array_merge($brief['ids'], $named['ids']))),
-        'cut'  => $named['cut'] || ($told !== $brief['text']),
+        'cut'  => $more || $named['cut'] || ($told !== $brief['text']),
         'rule' => ($told !== '') ? ws_assistant_memory_rule($reader) : '',
         'left' => count(array_intersect(array_keys($read['left']), array_column($chosen, 'id'))),
         'held' => ws_assist_readings_held($places, (int) $job['channel_id']),

@@ -19,7 +19,7 @@ description: One job for many orders (invoice, delivery note, label, shipped) as
 
 ## What does the card say before the press?
 - Steps with their counts, orders, total (only orders with a waiting row), what is not undone for each step, that the carrier may charge (on the label's row), that the customer is told by e-mail (shipped), the rows left out.
-- "Apply" asks once for the whole card, for one waiting row too. "Apply … alone" asks its own step's sentence first (`asks` of a row): an order's own card asks it too. There is no Undo.
+- "Apply" asks once for the whole card, for one waiting row too. "Apply … alone" asks its own step's sentence first (`asks` of a row), in a channel and in the Assistant column (`assistant-card-asks-once-more.md`). There is no Undo.
 
 ## What if a run is cut off?
 - The row in hand is `lost`, saved before the write. The next run settles it (`ws_bulk_orders_settle()`): the invoice, delivery note or label is there: applied; an invoice or delivery note is not there: not applied, ask again. A label or a shipped mark nobody can tell stays "Not known", never written again: the carrier may have charged.

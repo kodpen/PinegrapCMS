@@ -28,7 +28,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(__DIR__ . '/bank_dates.php');
 require_once(__DIR__ . '/bank_side.php');
-require_once(__DIR__ . '/bank_currency.php');
+require_once(__DIR__ . '/bank_currency_places.php');
 
 /**
  * The words banks head their columns with, folded (erp_bank_heading_fold()).
@@ -915,7 +915,22 @@ function erp_bank_guess($rows, $card = false, $currency = '')
     }, (array) $rows));
 
     $guess = erp_bank_guess_columns($rows, $card);
-    $own = erp_bank_own_rows(erp_bank_body($rows, $guess), $guess, $currency);
+    $without = erp_bank_rows_without_others($rows, $currency);
+
+    // "Amount (USD)" beside "Amount (TRY)": the bank account's own is taken.
+    if ($without !== null) {
+        $beside = erp_bank_guess_columns($without, $card);
+        $columns = erp_bank_amount_columns($beside);
+
+        if ($columns && !array_filter($columns, function ($column) use ($rows) {
+            return in_array(erp_bank_heading_kind($rows[0][$column] ?? '', 'money'), array(null, 'other', 'balance'), true);
+        })) {
+            $rows = $without;
+            $guess = $beside;
+        }
+    }
+
+    $own = erp_bank_own_body($rows, $guess, $currency);
 
     if (!$own['others'] || !array_filter($own['rows'], 'erp_bank_cells_are_movement')) {
         return $guess;
@@ -1096,10 +1111,113 @@ function erp_bank_heading($rows, $mapping, $column)
 }
 
 /**
+ * What a file's headings are known by when the next file comes: a mark for
+ * each, not its text, since a row taken for the headings may hold a name.
+ *
+ * @param array $rows
+ * @param array $mapping  with 'header'
+ * @return string[]  column => mark, '' for an empty heading; none for a file without headings
+ */
+function erp_bank_heading_marks($rows, $mapping)
+{
+    $rows = array_values((array) $rows);
+
+    if (empty($mapping['header']) || !isset($rows[0])) {
+        return array();
+    }
+
+    return array_map(function ($heading) {
+        $heading = trim(erp_bank_heading_fold((string) $heading));
+
+        return ($heading === '') ? '' : substr(md5($heading), 0, 12);
+    }, array_values((array) $rows[0]));
+}
+
+/**
+ * Whether a heading allows what its column is remembered as. Pure.
+ *
+ * @param string $name     date | description | amount | debit | credit | direction | balance | currency
+ * @param string $heading
+ * @return bool|null  null for a heading that says nothing of it
+ */
+function erp_bank_heading_allows($name, $heading)
+{
+    $money = erp_bank_heading_kind($heading, 'money');
+    $date = erp_bank_heading_kind($heading, 'date');
+    $text = erp_bank_heading_kind($heading, 'text');
+    $currency = erp_bank_heading_currency($heading);
+    $allowed = array(
+        'date' => $date !== null,
+        'description' => ($text !== null) && ($text > 0),
+        'direction' => erp_bank_heading_is_direction($heading),
+        'currency' => ($currency === 'yes') || ($currency === 'may'),
+    );
+
+    if ($allowed[$name] ?? ($money === $name)) {
+        return true;
+    }
+
+    // "Type", "Reference": a column of texts that a person may have taken.
+    if (($text === 0) && ($currency === '') && in_array($name, array('description', 'direction'), true)) {
+        return null;
+    }
+
+    return (($money === null) && ($date === null) && ($text === null) && ($currency === '') && !$allowed['direction']) ? null : false;
+}
+
+/**
+ * Whether a file's headings name the remembered columns otherwise: "Balance"
+ * over what was Money in. The columns are then read anew, all of them.
+ *
+ * A heading that is the last file's own stands for what the person chose
+ * under it, whatever it says; a file without headings, or with ones no list
+ * knows, says nothing against it.
+ *
+ * @param array $stored  the last statement's mapping, 'headings' where it has them
+ * @param array $rows
+ * @param array $guess   erp_bank_guess()'s for this file
+ * @return bool
+ */
+function erp_bank_headings_against($stored, $rows, $guess)
+{
+    $marks = erp_bank_heading_marks($rows, $guess);
+    $last = (array) ($stored['headings'] ?? array());
+
+    if (!array_filter($marks) || ($marks === $last)) {
+        return false;
+    }
+
+    foreach (array('date', 'description', 'amount', 'debit', 'credit', 'direction', 'balance', 'currency') as $name) {
+        $column = (int) ($stored[$name] ?? -1);
+
+        if (($column < 0) || (($marks[$column] ?? '') === '') || ($marks[$column] === ($last[$column] ?? ''))) {
+            continue;
+        }
+
+        $allowed = erp_bank_heading_allows($name, erp_bank_heading($rows, $guess, $column));
+
+        if ($allowed === false) {
+            return true;
+        }
+
+        // A new word here, while the last file's own stands elsewhere.
+        if (($last[$column] ?? '') !== '' && in_array($last[$column], $marks, true)) {
+            return true;
+        }
+    }
+
+    // Letters beside the amounts that the last file had no column for.
+    return ((int) ($stored['amount'] ?? -1) >= 0) && ((int) ($stored['direction'] ?? -1) < 0) && ($guess['direction'] >= 0)
+        && erp_bank_heading_is_direction(erp_bank_heading($rows, $guess, $guess['direction']))
+        && (($marks[$guess['direction']] ?? '') !== ($last[$guess['direction']] ?? ''));
+}
+
+/**
  * The choices the column screen opens with.
  *
  * The columns the bank account's last statement was taken in with come
- * first, as long as they read a line of this file; otherwise they are
+ * first, as long as they read a line of this file and its headings do not
+ * name them otherwise (erp_bank_headings_against()); otherwise they are
  * guessed. How this file writes its dates and decimals is read from the file
  * wherever it says so, whatever is remembered.
  *
@@ -1113,7 +1231,8 @@ function erp_bank_heading($rows, $mapping, $column)
  * @param string $currency the bank account's, '' when it is not known
  * @return array  the mapping, with 'why', 'date_open', 'decimal_open',
  *                'remembered' (bool), 'refit' (bool: remembered, but it did not
- *                follow the balance), 'guessed' (names of the columns and
+ *                follow the balance), 'reread' (bool: something was remembered, but
+ *                the headings name the columns otherwise), 'guessed' (names of the columns and
  *                formats that were guessed), 'directions_guessed' and
  *                'letters_guessed' (keys), and 'sign_asked' (bool: a person
  *                said what a plus means, no balance did)
@@ -1143,8 +1262,11 @@ function erp_bank_screen_mapping($stored, $rows, $card = false, $currency = '')
         $remembered = $reads;
     }
 
-    $fresh = array('separator' => erp_bank_csv_separator_key($stored['separator'] ?? 'auto')) + $guess
-        + array('minus' => '', 'remembered' => false, 'refit' => false, 'sign_asked' => false, 'guessed' => array(), 'directions_guessed' => array_map('strval', array_keys($guess['directions'])),
+    $reread = $remembered && erp_bank_headings_against($stored, $rows, $guess);
+    $remembered = $remembered && !$reread;
+
+    $fresh = array('separator' => erp_bank_csv_separator_key($stored['separator'] ?? 'auto'), 'named' => (array) ($stored['named'] ?? array())) + $guess
+        + array('minus' => '', 'remembered' => false, 'reread' => $reread, 'refit' => false, 'sign_asked' => false, 'guessed' => array(), 'directions_guessed' => array_map('strval', array_keys($guess['directions'])),
             'letters_guessed' => array_map('strval', array_keys($guess['letters'])));
 
     foreach (array('date', 'description', 'amount', 'debit', 'credit', 'direction', 'balance', 'currency') as $name) {
@@ -1183,8 +1305,8 @@ function erp_bank_screen_mapping($stored, $rows, $card = false, $currency = '')
     $mapping['currency'] = (int) ($stored['currency'] ?? -1);
     $mapping['currencies'] = (array) ($stored['currencies'] ?? array());
 
-    if (($mapping['currency'] < 0) || in_array($mapping['currency'], array($mapping['date'], $mapping['amount'], $mapping['debit'], $mapping['credit']), true)
-        || !erp_bank_currency_fits(erp_bank_currency_values(erp_bank_body($rows, $mapping), $mapping, $currency))) {
+    if (($mapping['currency'] < 0) || ($mapping['currency'] >= max(array_map('count', $rows))) || in_array($mapping['currency'], array($mapping['date'], $mapping['amount'], $mapping['debit'], $mapping['credit']), true)
+        || !erp_bank_currency_fits(erp_bank_currency_asked($rows, $mapping, $currency))) {
         $mapping['currency'] = $guess['currency'];
     }
 
@@ -1233,7 +1355,7 @@ function erp_bank_screen_mapping($stored, $rows, $card = false, $currency = '')
  */
 function erp_bank_remembered_side($mapping, $fresh, $rows, $card, $currency = '')
 {
-    $body = erp_bank_own_rows(erp_bank_body($rows, $mapping), $mapping, $currency)['rows'];
+    $body = erp_bank_own_body($rows, $mapping, $currency)['rows'];
     $known = $mapping['letters'];
     $mapping['letters'] = (array) $known;
     $values = erp_bank_letter_values($body, $mapping);
@@ -1370,7 +1492,7 @@ function erp_bank_mapping_check($mapping, $rows, $card = false, $currency = '')
     }
 
     $all = erp_bank_body($rows, $mapping);
-    $asked = erp_bank_currency_values($all, $mapping, $currency);
+    $asked = erp_bank_currency_asked($rows, $mapping, $currency);
     $answers = array();
 
     if (!erp_bank_currency_fits($asked) || (($mapping['currency'] >= 0) && in_array($mapping['currency'], array($mapping['date'], $mapping['amount'], $mapping['debit'], $mapping['credit']), true))) {
@@ -1385,17 +1507,17 @@ function erp_bank_mapping_check($mapping, $rows, $card = false, $currency = '')
         if (in_array($answer, array('own', 'other'), true)) {
             $answers[$key] = $answer;
         } else {
-            $errors[erp_bank_currency_field($mapping['currency'], $key)] = lang(array(
-                'string' => 'Choose whether {var:1} in the currency column is {var:2}, the currency of the bank account.',
-                'vars' => array(erp_bank_direction_label($value['label']), strtoupper(trim((string) $currency))),
-            ));
+            $vars = array(erp_bank_direction_label($value['label']), strtoupper(trim((string) $currency)));
+            $errors[erp_bank_currency_field(($value['place'] === 'column') ? $mapping['currency'] : -1, $key)] = ($value['place'] === 'column')
+                ? lang(array('string' => 'Choose whether {var:1} in the currency column is {var:2}, the currency of the bank account.', 'vars' => $vars))
+                : lang(array('string' => 'The file says {var:1}. Choose whether its amounts are in {var:2}, the currency of the bank account.', 'vars' => $vars));
         }
     }
 
     $mapping['currencies'] = $answers;
 
     // Taken in, 1.250,00 USD would be booked as 1.250,00 of the account's own.
-    $own = erp_bank_own_rows($all, $mapping, $currency);
+    $own = erp_bank_own_body($rows, $mapping, $currency);
     $body = $own['rows'];
 
     if ($own['others'] && !array_filter($body, function ($cells) use ($mapping) {
@@ -1531,7 +1653,7 @@ function erp_bank_unproven_answers($mapping, $rows, $sign_guessed, $marks, $curr
 {
     $mapping['sign_asked'] = ($mapping['sign'] !== '') && !$sign_guessed;
 
-    $body = erp_bank_own_rows(erp_bank_body($rows, $mapping), $mapping, $currency)['rows'];
+    $body = erp_bank_own_body($rows, $mapping, $currency)['rows'];
 
     if (erp_bank_balance_there($body, $mapping)) {
         return $mapping;
@@ -1639,11 +1761,12 @@ function erp_bank_balance_refusal($check, $currency, $others = array())
  */
 function erp_bank_preview($rows, $mapping, $limit = 6, $currency = '')
 {
+    $own = erp_bank_own_body($rows, $mapping, $currency)['rows'];
     $rows = erp_bank_body($rows, $mapping);
     $lines = array();
     $read = 0;
 
-    foreach (erp_bank_own_rows($rows, $mapping, $currency)['rows'] as $cells) {
+    foreach ($own as $cells) {
         $line = erp_bank_line_read($cells, $mapping);
 
         if ($line === null) {

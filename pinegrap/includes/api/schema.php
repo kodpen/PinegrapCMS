@@ -1562,7 +1562,7 @@ function api_schema() {
 				array('name' => 'reason',     'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_return_reasons()), 'required' => true, 'description' => 'Why the goods go back.'),
 				array('name' => 'note',       'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The customer\'s words. Required with reason other.'),
 				array('name' => 'notify',     'in' => 'body', 'type' => 'bool', 'description' => 'true sends the customer the "we received your return request" mail My Account sends. Left out it does not.'),
-				array('name' => 'customer_rules', 'in' => 'body', 'type' => 'bool', 'description' => 'true holds the request to the customer\'s rules, as My Account does: the goods have left, a delivery date is known, the return period is open, and no more of a line goes back than was sent, less what a refund of the order\'s lines gave back. For an app acting for the customer. Left out, the request is recorded as staff record it.')
+				array('name' => 'customer_rules', 'in' => 'body', 'type' => 'bool', 'description' => 'true holds the request to the customer\'s rules, as My Account does: the goods have left, a delivery date is known, the return period is open, and no more of a line goes back than was sent, less what a refund of the order\'s lines gave back, and a product without the right of withdrawal comes back only as damaged, faulty, wrong_item or not_as_described. For an app acting for the customer. Left out, the request is recorded as staff record it.')
 			)
 		),
 
@@ -2130,7 +2130,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a customer',
-			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. A contact that is a user account\'s own is refused (409 customer_has_account), and so is one linked to an ERP account (409 customer_has_erp_account). Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
+			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. Refused with 409: a user account\'s own contact (customer_has_account), one linked to an ERP account (customer_has_erp_account), one whose finished order has no invoice yet (customer_has_order_to_invoice).',
+			'details' => 'An order without an invoice holds its contact only while accounting is on; invoice or cancel the order first. Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -5731,7 +5732,7 @@ function api_schema() {
 			'returns' => 'FormSubmission',
 			'summary' => 'One submission',
 			'description' => 'With its values, whether it was sent or only saved. The value of a rows field carries codes and rows: each row\'s id, reference code and values in order (a file of a row is read on the row\'s own record, a submission of the child form). preview_url opens the record: preview_kind page is its public page (live), panel the panel\'s record screen, staff sign-in. The form is part of the address: a submission made on another form is answered 404, and so is one made on a form in a folder the owner may not edit.',
-			'details' => 'made_by_order_id, made_by_order_number (the number people see) and made_by_order_item_id name the order, and its line, whose product made the submission when the order completed (GET /orders/{id}): null for one no order made, one made before the site kept it, one whose order was deleted, and for a caller without orders:read. order_number is another order, the one that pays the form\'s fee. ticket_state says that the order behind the submission was cancelled (order_cancelled) or its place given back (given_back, or partly_given_back with ticket_units_back of ticket_units): whoever lists attendees leaves order_cancelled and given_back out. Null for a ticket that stands and for a submission no order made.',
+			'details' => 'made_by_order_id, made_by_order_number (the number people see) and made_by_order_item_id name the order, and its line, whose product made the submission when the order completed (GET /orders/{id}): null for one no order made, one made before the site kept it, one whose order was deleted, and for a caller without orders:read. order_number is another order, the one that pays the form\'s fee. ticket_state says that the order behind the submission was cancelled (order_cancelled) or its place given back (given_back, or partly_given_back with ticket_units_back of ticket_units): whoever lists attendees leaves order_cancelled and given_back out. Null for a ticket that stands and for a submission no order made. like_count is how many members like the record on the site.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)

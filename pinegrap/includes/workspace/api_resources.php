@@ -7669,6 +7669,8 @@ function ws_api_change_fields_present($row, $action, $entry = array())
         // the card gives this reader.
         if ((ws_change_points_to($type, $name) !== '') || ws_change_reader_field($type, $name)) {
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
+            $held = (string) (array_column((array) ($entry['fields'] ?? array()), 'from', 'name')[$name] ?? '');
+            $shown['from_shown'] = (($shown['from_shown'] !== null) && ($held !== '')) ? $held : $shown['from_shown'];
             $item['to'] = array_column((array) ($entry['fields'] ?? array()), 'ids', 'name')[$name] ?? ($item['to'] ?? null);
         }
 

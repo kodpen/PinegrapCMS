@@ -240,6 +240,13 @@ function pg_order_follow_columns(array $first, $kind, $code, $now)
         $columns[$column] = (string) $order[$column];
     }
 
+    // The account the first order was billed to, where it named one: its
+    // money pays for this order, and a receipt closes only an invoice of its
+    // own account.
+    if ((int) ($order['erp_account_id'] ?? 0) > 0) {
+        $columns['erp_account_id'] = (int) $order['erp_account_id'];
+    }
+
     if (array_key_exists('type', $order)) {
         $columns['type'] = 'online';
     }

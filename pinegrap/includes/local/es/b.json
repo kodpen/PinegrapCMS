@@ -1250,6 +1250,7 @@
     "Bookcase": "Estantería",
     "Booked": "Reservado",
     "Booked In": "Con cita",
+    "Booked at a rate of 1. The recorded rate of its day is {var:1}: if the amount is in {var:2}, change it and leave the rate empty.": "Registrado con un tipo de 1. El tipo registrado de ese día es {var:1}: si el importe está en {var:2}, cámbielo y deje el tipo vacío.",
     "Booked by": "Reservado por",
     "Booked by the hour, one hour at least": "Se reserva por horas, mínimo una hora",
     "Booked by the hour, screen and coffee included": "Se reserva por horas, pantalla y café incluidos",

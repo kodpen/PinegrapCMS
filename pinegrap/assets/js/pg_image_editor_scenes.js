@@ -250,6 +250,8 @@
         if (!fx.el) {
             fx.el = el('canvas', { class: 'pgie-sfx', 'aria-hidden': 'true' });
             this.frame.appendChild(fx.el);
+            // A canvas only opened has its pictures on the stage alone.
+            fx.loaded = this.layersLoaded(this.doc);
         }
 
         if (fx.busy) {
@@ -264,15 +266,19 @@
         fx.busy = true;
         fx.want = false;
 
-        this.renderFrame(this.time, w, h, canvas).then(function () {
+        fx.loaded.then(function () {
+            // The playhead left while the pictures loaded.
+            return ((fx.el === canvas) && (self.time !== null)) ? self.renderFrame(self.time, w, h, canvas) : null;
+        }).then(function (drawn) {
             fx.busy = false;
 
-            if (fx.el === canvas) {
+            if (drawn && (fx.el === canvas)) {
                 self.layersSvg.style.visibility = 'hidden';
+            }
 
-                if (fx.want && (self.time !== null)) {
-                    self.sceneFx(true);
-                }
+            // Asked for meanwhile, by a canvas put up after this one too.
+            if (fx.el && fx.want && (self.time !== null)) {
+                self.sceneFx(true);
             }
         }, function () {
             fx.busy = false;

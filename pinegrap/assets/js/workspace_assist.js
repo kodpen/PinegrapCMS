@@ -199,6 +199,22 @@
         });
     }
 
+    // The question of a yes that has one (ws_change_press_asks()), with what
+    // was chosen beside the button after it, as the change's own card asks.
+    function asksFirst(h, button, place) {
+        var question = button.getAttribute('data-asks');
+
+        if (!question) {
+            return Promise.resolve(true);
+        }
+
+        return h.ask([question].concat(Array.prototype.map.call(place.querySelectorAll('.ws-change-choice'), function (choice) {
+            var typed = choice.querySelector('[data-ws-choice][type=email]');
+
+            return typed ? choice.querySelector('label').textContent + ': ' + typed.value + '.' : choice.querySelector('.ws-change-warning').textContent;
+        })).join(' '), button.textContent.trim() || h.t('change_apply'), true);
+    }
+
     function decide(button, action) {
         var shown = diff;
         var choices = (action === 'ws_ai_change_apply') ? chosen(shown.node) : [];
@@ -207,6 +223,14 @@
             return;
         }
 
+        asksFirst(shown.h, button, shown.node).then(function (yes) {
+            if (yes) {
+                decided(shown, button, action, choices);
+            }
+        });
+    }
+
+    function decided(shown, button, action, choices) {
         button.disabled = true;
         shown.h.api(action, (action === 'ws_ai_change_apply') ? { change_id: shown.change, choices: choices } : { change_id: shown.change }).then(function (answer) {
             bookingsSaid(shown.h, answer);
@@ -306,18 +330,31 @@
     }
 
     // One request at a time: the buttons wait while it runs, and every
-    // answer ends in a fresh read of the conversation.
+    // answer ends in a fresh read of the conversation. A done request draws
+    // the card anew without them; one that left something as it was (a run
+    // whose undo was refused answers so too) may change nothing on the card,
+    // so they are given back.
     function send(buttons, view, h, action, data, done) {
-        buttons.forEach(function (button) { button.disabled = true; });
+        var off = function (on) {
+            buttons.forEach(function (button) { button.disabled = on; });
+        };
+
+        off(true);
 
         h.api(action, data).then(function (answer) {
+            answer = answer || {};
+
             if (done) {
-                done(answer || {});
+                done(answer);
+            }
+
+            if (answer.failed || answer.left || (answer.done === 0)) {
+                off(false);
             }
 
             view.sync();
         }).catch(function (error) {
-            buttons.forEach(function (button) { button.disabled = false; });
+            off(false);
             h.fail(error);
             view.sync();
         });
@@ -359,7 +396,11 @@
                 var choices = chosen(row);
 
                 if (choices) {
-                    send(Array.prototype.slice.call(row.querySelectorAll('[data-ws-assist="apply"], [data-ws-assist="for-good"], [data-ws-assist="dismiss"]')), view, h, 'ws_ai_change_apply', { change_id: changeId, choices: choices, for_good: (what === 'for-good') ? 1 : 0 }, function (answer) { bookingsSaid(h, answer); });
+                    asksFirst(h, button, row).then(function (yes) {
+                        if (yes) {
+                            send(Array.prototype.slice.call(row.querySelectorAll('[data-ws-assist="apply"], [data-ws-assist="for-good"], [data-ws-assist="dismiss"]')), view, h, 'ws_ai_change_apply', { change_id: changeId, choices: choices, for_good: (what === 'for-good') ? 1 : 0 }, function (answer) { bookingsSaid(h, answer); });
+                        }
+                    });
                 }
             } else if (what === 'dismiss') {
                 send([button], view, h, 'ws_ai_change_dismiss', { change_id: changeId });
@@ -373,8 +414,8 @@
                 h.ask(h.t('assist_apply_ask', button.getAttribute('data-count')) + left, h.t('assist_apply_all')).then(function (yes) {
                     if (yes) {
                         send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'apply', listed: listed }, function (answer) {
-                            // An approval that waits for the other deciders wrote nothing yet.
-                            h.toast(answer.text, answer.left || answer.failed || answer.waiting ? 'warning' : 'success');
+                            // Not every yes wrote something: refused, waiting, or nothing to change.
+                            h.toast(answer.text, answer.left || answer.failed || answer.waiting || answer.nothing || answer.refused ? 'warning' : 'success');
                         });
                     }
                 });

@@ -202,6 +202,19 @@ $empty_text = empty($all_rows)
     ? (($marks['planned'] === '') ? lang('The plan is worked out every night once the daily record has begun; come back tomorrow.') : lang('No product that tracks stock is planned yet.'))
     : lang('No product matches the filters.');
 
+// No plan yet, and nothing runs the job that writes it: tomorrow brings none.
+$output_unkept = '';
+
+if ($ready && ($marks['planned'] === '')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_cron_list.php');
+    $output_unkept = pg_maintenance_cron_unkept_now('erp_stock_plan_job', $user['role']);
+
+    if ($output_unkept !== '') {
+        $empty_text = lang('No product that tracks stock is planned yet.');
+        $output_unkept = '<div class="alert theme-warning mt-7 mb-0" role="status">' . $output_unkept . '</div>';
+    }
+}
+
 // The plan is a nightly copy: with the job stopped, "5 days left" stays as it
 // was on the last night and an order would take that night's quantity.
 $stopped_on = erp_stock_plan_stopped_on($marks['planned'], $today);
@@ -227,7 +240,7 @@ pg_page_shell([
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
-    ' . $output_stopped . '
+    ' . $output_stopped . $output_unkept . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             <div class="card my-7">

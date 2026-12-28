@@ -1306,6 +1306,10 @@ function ws_screen_config($viewer, $mode, $extra = array())
         // The site's own clock, which the time labels are written in.
         'timezone'     => date_default_timezone_get(),
         'today'        => date('Y-m-d'),
+        // The reader's own day, which a task's "Today" and "overdue" mean
+        // (ws_task_reader_today()), and the zone it is counted on in.
+        'reader_today'    => ws_task_reader_today(),
+        'reader_timezone' => pg_time_uses_user_zone(array()) ? (string) USER_TIMEZONE : date_default_timezone_get(),
         // The page counts the day on from here (siteDay() in workspace.js).
         'now'          => time(),
         'board_from'   => ws_screen_board_from(),

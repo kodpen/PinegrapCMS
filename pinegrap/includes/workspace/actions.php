@@ -1131,7 +1131,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error($result['error']);
             }
 
-            return ws_action_ok(array('task' => ws_task_brief(ws_task($task['id']), ws_task_assignee_ids($task['id']))));
+            return ws_action_ok(array('task' => ws_task_brief_reader(ws_task($task['id']))));
 
         // A card dropped at a place of a column on its channel's Board: the
         // column as ws_task_stage writes it, then the place
@@ -1151,7 +1151,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error($result['error']);
             }
 
-            return ws_action_ok(array('task' => ws_task_brief(ws_task($task['id']), ws_task_assignee_ids($task['id']))));
+            return ws_action_ok(array('task' => ws_task_brief_reader(ws_task($task['id']))));
 
         // The rules of a channel's board: its flows that start on a task
         // event and the ready rules, turned on and off (channel_board_rules.php).
@@ -5655,7 +5655,7 @@ function ws_handle_action($action, $request)
             $result = ws_assist_decide_all($viewer, (int) ($request['job_id'] ?? 0), ((string) ($request['decision'] ?? '') === 'apply') ? 'apply' : 'dismiss',
                 isset($request['listed']) ? (string) $request['listed'] : null);
 
-            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'waiting' => $result['waiting'], 'left' => $result['left'], 'failed' => $result['failed'], 'text' => $result['text'],
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'waiting' => $result['waiting'], 'left' => $result['left'], 'failed' => $result['failed'], 'nothing' => $result['nothing'], 'writing' => $result['writing'], 'refused' => $result['refused'], 'text' => $result['text'],
                 'changed' => ws_action_changed(null, (int) ($request['job_id'] ?? 0)))) : ws_action_error($result['error']);
 
         case 'ws_assist_stop':
@@ -6173,7 +6173,19 @@ function ws_handle_action($action, $request)
         // the toast's "Undo" and "Restore" in "Deleted tasks" bring it back;
         // "Delete for good" in that view's row menu ends it at once.
         case 'ws_task_delete':
-            $result = ws_task_delete($viewer, ws_task((int) ($request['task_id'] ?? 0)));
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            // "ask": what the question before it says of the repeat; nothing
+            // is deleted.
+            if (!empty($request['ask'])) {
+                $check = ws_task_delete_check($viewer, $task);
+
+                return $check['ok']
+                    ? ws_action_ok(array('repeat' => ws_task_bin_repeat_line($task['id'], ((int) ($task['recurrence_id'] ?? 0) > 0) ? ws_recurrence($task['recurrence_id']) : null)))
+                    : ws_action_error($check['error']);
+            }
+
+            $result = ws_task_delete($viewer, $task);
 
             return $result['ok'] ? ws_action_ok(array('task_id' => (int) $request['task_id'], 'days' => ws_task_bin_days())) : ws_action_error($result['error']);
 
@@ -6327,7 +6339,7 @@ function ws_handle_action($action, $request)
 
             $task = ws_task($task['id']);
 
-            return ws_action_ok(array('task' => ws_task_brief($task, ws_task_assignee_ids($task['id']))));
+            return ws_action_ok(array('task' => ws_task_brief_reader($task)));
 
         case 'ws_task_check':
             $fields = ws_action_task_fields($request);
@@ -6827,7 +6839,7 @@ function ws_handle_action($action, $request)
             $task = ws_task($task['id']);
 
             return ws_action_ok(array(
-                'task' => ws_task_brief($task, ws_task_assignee_ids($task['id'])),
+                'task' => ws_task_brief_reader($task),
                 'html' => ws_task_card_html($viewer, $task, ws_task_assignee_ids($task['id'])),
             ));
 

@@ -179,6 +179,8 @@ function pg_form_paid_link_give(array $gift)
         return '';
     }
 
+    pg_record_likes_forget_own($form_id);
+
     $not_given = pg_form_gives_column($form_id)['not_given'];
     $form = pg_form_gives_paid_form(array('group' => 0, 'offer' => 0, 'double_opt_in' => 0) + $gift['wait'], $record);
 

@@ -9,6 +9,7 @@ module: booking_deposit_back
 - `pg_booking_deposit_back($order)` alone decides (pure): `refunded` as `pg_order_refunded_in_full()` says, `cancelled` (a cancelled order whose money is still owed, or never came), `partly`, `unpaid` (Payment Received was taken back), else nothing. A restored order reads as before.
 - `pg_booking_deposit_rows()` lays it on booking rows as `deposit_back`, one query for a list; the agenda, a booking's own reader and My bookings pass through it. A new reader of `bookings` must too, or it reads "Deposit paid".
 - Both amounts stand beside a part refund, and beside "Deposit order cancelled" when a part went back before; gift card money counts in them, in the order's currency (`pg_booking_deposit_words()`).
+- An order deleted later leaves its end as `booking_deposit_ended_<order id>` in `config_text` (`pg_booking_deposit_end_keep()`, #22671), or the booking read "Deposit paid" again.
 - "Deposit awaiting refund" stays on a request until the whole refund is recorded; then the customer may cancel it again.
 - API: `deposit_state` and `deposit_refunded` on a booking, `deposit_state` in `booking` of `GET /orders/{id}`. The booking e-mails name no deposit.
 

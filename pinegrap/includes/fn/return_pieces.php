@@ -356,22 +356,25 @@ function pg_return_piece_label(array $line, $piece)
 /**
  * What a returned line says of its pieces: the ones that come back, or the
  * answers of the one form they share; for tickets both. Nothing when it was
- * not said. Last the variant wished for instead, where there is one. Pure.
+ * not said. First the event date the line reserved
+ * (pg_return_event_lines()), last the variant wished for instead, where there
+ * is one. Pure.
  *
  * @param array $line forms, texts, tickets, shared, pieces (the ones that
- *                    come back), exchange (pg_return_items_of())
+ *                    come back), exchange (pg_return_items_of()), event
  * @return string[] plain text
  */
 function pg_return_pieces_told(array $line)
 {
     $wish = ((string) ($line['exchange'] ?? '') !== '')
         ? array(lang(array('string' => 'Wants instead: {var:1}', 'vars' => array((string) $line['exchange'])))) : array();
+    $event = array_filter(array((string) ($line['event'] ?? '')), 'strlen');
 
     if (((int) ($line['forms'] ?? 0) === 1) && empty($line['tickets'])) {
-        return array_merge(array_values(array_filter(array((string) ($line['texts'][1] ?? '')), 'strlen')), $wish);
+        return array_merge(array_values($event), array_values(array_filter(array((string) ($line['texts'][1] ?? '')), 'strlen')), $wish);
     }
 
-    $told = array_filter(array((string) ($line['shared'] ?? '')), 'strlen');
+    $told = array_merge($event, array_filter(array((string) ($line['shared'] ?? '')), 'strlen'));
 
     foreach (pg_return_pieces_list($line['pieces'] ?? array()) as $piece) {
         $told[] = pg_return_piece_label($line, $piece);
@@ -426,7 +429,7 @@ function pg_return_pieces_site_classes()
 /**
  * What a form shows of a line's pieces under its name: a tick a piece, one
  * another return holds only named; the answers of a form they share; '' for a
- * line without a form.
+ * line without a form. The event date the line reserved stands above them.
  *
  * @param array $line   id, returnable, forms, texts, pieces_held, and for
  *                      tickets what pg_return_tickets_line() adds
@@ -444,15 +447,17 @@ function pg_return_pieces_form_html(array $line, array $ticked, $panel = false)
         'label' => 'small text-break min-w-0',
     ) : pg_return_pieces_site_classes();
     $quiet = $class['quiet'];
+    $event = ((string) ($line['event'] ?? '') !== '') ? '<div class="' . $quiet . '">' . h((string) $line['event']) . '</div>' : '';
+    unset($line['event']);
 
     if ((int) ($line['forms'] ?? 0) <= 1) {
         // One ticket is named by itself; staff see whether it was used.
         $told = pg_return_pieces_told(!empty($line['tickets']) ? array('pieces' => array(1)) + $line : $line);
 
-        return $told ? '<div class="' . $quiet . '">' . h($told[0]) . '</div>' : '';
+        return $event . ($told ? '<div class="' . $quiet . '">' . h($told[0]) . '</div>' : '');
     }
 
-    $shared = ((string) ($line['shared'] ?? '') !== '') ? '<div class="' . $quiet . '">' . h($line['shared']) . '</div>' : '';
+    $shared = $event . (((string) ($line['shared'] ?? '') !== '') ? '<div class="' . $quiet . '">' . h($line['shared']) . '</div>' : '');
 
     if ((int) $line['returnable'] <= 0) {
         return $shared;

@@ -610,6 +610,15 @@ function ws_agent_undo_reverse($row, $types = null)
         return (ws_bulk_work_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
     }
 
+    // A post the Site keeper put on the site by itself (site_keeper_publish.php).
+    if ($kind && ($type === 'form') && ((int) ($row['record_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+
+        if (ws_keeper_publication_own($row)) {
+            return array('action' => 'update', 'fields' => array(array('name' => 'complete', 'from' => true, 'to' => false)));
+        }
+    }
+
     if (!$kind || ((int) ($row['record_id'] ?? 0) <= 0) || (ws_change_row_tier($row, $types) !== WS_TIER_REVERSIBLE)) {
         return null;
     }
@@ -833,10 +842,26 @@ function ws_agent_undo_open($row, $now, $types = null)
 define('WS_AGENT_UNDO_WRITE_SECONDS', 10);
 
 /**
+ * The kinds an agent may make at once and whose deletion is final (no
+ * recycle bin), by the column that keeps their last change. A new kind of
+ * that sort is added here. Pure.
+ *
+ * @return array kind => column
+ */
+function ws_agent_undo_stamps()
+{
+    return array_fill_keys(array('contact', 'offer', 'product_new', 'shipping_method', 'shipping_zone', 'country', 'state', 'arrival_date', 'referral_source'), 'timestamp')
+        + array_fill_keys(array('calendar_event', 'record_new', 'product_attribute', 'ship_date_adjustment', 'verified_address', 'menu_item', 'calendar',
+            'contact_group', 'event_location', 'ad', 'auto_dialog'), 'last_modified_timestamp')
+        + array_fill_keys(array('own_plan', 'note_group', 'board_column'), 'updated_at')
+        + array('folder' => 'folder_timestamp');
+}
+
+/**
  * Whether somebody changed a record an agent made since it was made, read
  * from the record's last-change time. Only for the kinds whose deletion is
- * final (no recycle bin): undoing their creation would delete a person's
- * later edits with it, also of fields the agent did not write. Pure.
+ * final (ws_agent_undo_stamps()): undoing their creation would delete a
+ * person's later edits with it, also of fields the agent did not write. Pure.
  *
  * @param string $type
  * @param array  $record the record as ws_change_record() reads it
@@ -845,14 +870,27 @@ define('WS_AGENT_UNDO_WRITE_SECONDS', 10);
  */
 function ws_agent_undo_touched($type, $record, $decided_at)
 {
-    $columns = array('contact' => 'timestamp', 'calendar_event' => 'last_modified_timestamp', 'own_plan' => 'updated_at');
-    $column = $columns[(string) $type] ?? '';
+    $column = ws_agent_undo_stamps()[(string) $type] ?? '';
 
     if (($column === '') || !isset($record[$column])) {
         return false;
     }
 
     return (int) $record[$column] > ((int) $decided_at + WS_AGENT_UNDO_WRITE_SECONDS);
+}
+
+/**
+ * Whether a record an agent made has since been given records that its
+ * deletion takes with it and its own last-change time does not tell: a
+ * country's states.
+ *
+ * @param string $type
+ * @param int    $id
+ * @return bool
+ */
+function ws_agent_undo_filled($type, $id)
+{
+    return ((string) $type === 'country') && ((int) db_value("SELECT COUNT(*) FROM states WHERE country_id = '" . (int) $id . "'") > 0);
 }
 
 /**
@@ -1165,7 +1203,7 @@ function ws_agent_change_undo($viewer, $change_id, $reverse = null)
     }
 
     // A new record somebody edited since is not deleted with their edits.
-    if (($reverse['action'] === 'delete') && ws_agent_undo_touched($type, (array) $laid['record'], (int) $change['decided_at'])) {
+    if (($reverse['action'] === 'delete') && (ws_agent_undo_touched($type, (array) $laid['record'], (int) $change['decided_at']) || ws_agent_undo_filled($type, $change['record_id']))) {
         $release();
 
         return $fail(lang('The record changed after this change, so it cannot be undone.'));

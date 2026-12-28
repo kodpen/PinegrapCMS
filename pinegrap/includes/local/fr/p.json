@@ -1040,6 +1040,7 @@
     "Payment Installment cannot be bigger than accepted Installment!": "Le nombre de versements ne peut pas dépasser le nombre accepté !",
     "Payment Method": "Mode de paiement",
     "Payment Methods": "Modes de paiement",
+    "Payment Methods (radios — Site Settings › Ecommerce › Payment methods)": "Modes de paiement (boutons radio — Paramètres du site › E-commerce › Modes de paiement)",
     "Payment Methods (radios — site Settings → E-Commerce)": "Modes de paiement (boutons radio — Paramètres du site → E-commerce)",
     "Payment Methods (radios)": "Modes de paiement (boutons radio)",
     "Payment Mode": "Mode du paiement",

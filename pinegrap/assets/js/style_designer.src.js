@@ -17208,6 +17208,15 @@ const StyleDesigner = (function () {
     }
 
     // ── Record view: members' likes ───────────────────────────────────────
+    // Whether the widget's last day of likes is over, by this computer's day;
+    // the site goes by its own time zone (pg_record_likes_ended()).
+    function _sdRecordLikesEnded(cfg) {
+        var until = (cfg && typeof cfg.likes_until === 'string') ? cfg.likes_until : '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return false;
+        var now = new Date(), two = function (n) { return (n < 10 ? '0' : '') + n; };
+        return now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate()) > until;
+    }
+
     // Why the site leaves out a like element of a form_item_view, or '': the
     // switch (pg_record_likes_switch()), a control that is neither a link nor
     // a button, one inside a form or a list of the record's
@@ -17223,6 +17232,7 @@ const StyleDesigner = (function () {
         if (!control && !count && b.eo_visible_if !== 'record_has_likes' && b.eo_visible_if !== 'record_liked_by_me') return '';
         if (!(cfg.likes === true || cfg.likes === '1' || cfg.likes === 1)) return _sdT('Off — Likes is off in the widget');
         if (!control) return '';
+        if (_sdRecordLikesEnded(cfg)) return _sdT('Off — voting has ended');
         var tag = (node.type === 'semantic') ? String(props.tag || '').toLowerCase() : '';
         if (tag !== 'a' && tag !== 'button' && !(node.type === 'component' && props.componentType === 'btn') &&
             !(node.type === 'content' && props.contentType === 'link')) {
@@ -19412,7 +19422,7 @@ const StyleDesigner = (function () {
                     eo_billing:                _sdT('Billing Block — the whole form (filled by the backend)'),
                     eo_billing_country_select: _sdT('Country List — <select> (filled by the backend — 240 countries)'),
                     eo_payment:                _sdT('Payment Block — the whole block (filled by the backend)'),
-                    eo_payment_methods:        _sdT('Payment Methods (radios — site Settings → E-Commerce)'),
+                    eo_payment_methods:        _sdT('Payment Methods (radios — Site Settings › Ecommerce › Payment methods)'),
                     eo_installment:            _sdT('Instalment Picker (iyzico BIN lookup — filled once the card number is entered)'),
                     eo_terms:                  _sdT('Terms Acceptance (LEGACY — the new tree uses a real checkbox + a Bootstrap modal)'),
                     eo_saved_cart_link:        _sdT('Saved Cart Link (the visitor can return to the cart with the order #)'),
@@ -20368,6 +20378,7 @@ const StyleDesigner = (function () {
         '__error_message': _sdT('Sorry, the item could not be found.'),
         '__requested_url': '/old-page',
         '__group_name': _sdT('Newsletter'),
+        '__group_description': _sdT('News and campaigns, once a month.'),
         '__opt_in_sms_label': _sdT('Yes, you may send me text messages.'),
         '__recipient_full_name': _sdT('Jane Doe'),
         '__recipient_address': _sdT('Sample Street 1, 34000 Istanbul, Türkiye'),
@@ -20866,7 +20877,7 @@ const StyleDesigner = (function () {
     // The record statistics a form list can order by (the detail page's
     // counters, the record's newest activity and its star rating); the same
     // list as pg_sw_form_order_counters() (includes/fn/widgets.php).
-    var _SW_FORM_ORDER_COUNTERS = ['number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average'];
+    var _SW_FORM_ORDER_COUNTERS = ['number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average', 'record_like_count'];
 
     // Preview values for the system fields of a submitted form and for the
     // account fields beside them. Without these a reference code would fall
@@ -48025,7 +48036,7 @@ const StyleDesigner = (function () {
                 // right-panel "Express Order Settings" controls the buttons /
                 // labels. Bindable sections (designer-draggable section nodes)
                 // are not supported yet.
-                _sourceInfoHtml = _sdT('The cart, billing, payment and totals are rendered on the server. Customize the labels from <strong>Express Order Settings</strong> in the right-hand panel. The payment methods come from site Settings → E-Commerce → Payment.');
+                _sourceInfoHtml = _sdT('The cart, billing, payment and totals are rendered on the server. Customize the labels from <strong>Express Order Settings</strong> in the right-hand panel. The payment methods come from Site Settings › Ecommerce › Payment methods.');
             } else if (_isFormListView || _isFormItemView) {
                 // Form dropdown — populated lazily once _customFormsCache is filled.
                 // Form list view AND form item view both use the same source
@@ -48278,6 +48289,7 @@ const StyleDesigner = (function () {
                         html += '<option value="recent_views"'       + (selected === 'recent_views'       ? ' selected' : '') + '>' + esc(_sdT('Views in recent days')) + '</option>';
                         html += '<option value="newest_activity_date_and_time"' + (selected === 'newest_activity_date_and_time' ? ' selected' : '') + '>' + esc(_sdT('Newest Activity Date & Time')) + '</option>';
                         html += '<option value="comment_rating_average"' + (selected === 'comment_rating_average' ? ' selected' : '') + '>' + esc(_sdT('Average star rating')) + '</option>';
+                        html += '<option value="record_like_count"' + (selected === 'record_like_count' ? ' selected' : '') + '>' + esc(_sdT('Number of likes')) + '</option>';
                         html += '</optgroup>';
                         if (_ff.length) {
                             html += '<optgroup label="' + esc(_sdT('Form fields')) + '">';
@@ -48923,12 +48935,17 @@ const StyleDesigner = (function () {
                     // control and the count.
                     row(_sdT('Likes'),
                         '<label class="sd-prop-switch">' +
-                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="likes" data-sw-cfg-kind="bool"' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="likes" data-sw-cfg-kind="bool" data-sw-cfg-repaint="canvas"' +
                                 ((_cfg.likes === true || _cfg.likes === '1' || _cfg.likes === 1) ? ' checked' : '') + '>' +
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Signed-in members like the record; a visitor is asked to sign in. Add the "{var}" part from the Components list to the layout.', _sdT('Like Button'))) + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Signed-in members like the record; a visitor is asked to sign in. Click inside the layout and add the "{var}" part from the Components list.', _sdT('Like Button'))) + '</div>'
                     ) +
+                    // The last day of the likes (pg_record_likes_ended()).
+                    ((_cfg.likes === true || _cfg.likes === '1' || _cfg.likes === 1) ? row(_sdT('Likes until'),
+                        '<input type="date" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="likes_until" data-sw-cfg-max="10" data-sw-cfg-repaint="canvas" aria-label="' + esc(_sdT('Likes until')) + '" value="' + esc(typeof _cfg.likes_until === 'string' ? _cfg.likes_until : '') + '">' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The last day members can like a record or take a like back, in the site\'s time zone. After it the page says that voting has ended and the number stays. Empty: no end.')) + '</div>'
+                    ) : '') +
                     row(_sdT('Question for the AI assistants'),
                         '<input type="text" class="form-control form-control-sm" id="sd-sw-fiv-ai-prompt" data-sw-id="' + sid + '" value="' + esc(typeof _cfg.ai_prompt_text === 'string' ? _cfg.ai_prompt_text : '') + '" maxlength="500" placeholder="' + esc(_sdT('Summarize the main points of this article: {url}')) + '">' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The links bound to the ChatGPT, Claude, Perplexity and Google AI addresses open the assistant with this question typed in; {url} is the record\'s address. Empty: the software\'s wording, in the page\'s language.')) + '</div>'
@@ -49004,7 +49021,7 @@ const StyleDesigner = (function () {
                             '<input type="checkbox" class="sd-sw-inp" id="sd-sw-lf-remember-me" data-sw-id="' + sid + '"' + (_lfShowRememberMe ? ' checked' : '') + '>' +
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('While off, the <code>remember_me</code> control and its label are not drawn. They are not drawn either when the site setting (Settings → Security → Remember Me) is off.') + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('While off, the <code>remember_me</code> control and its label are not drawn. They are not drawn either when the site setting (Site Settings › Accounts and sign-in › Remember me) is off.') + '</div>'
                     ) +
                     row(_sdT('Forgot password page'),
                         '<select class="form-control form-control-sm" id="sd-sw-lf-forgot-page" data-sw-id="' + sid + '">' + _lfForgotOpts + '</select>' +
@@ -52145,7 +52162,7 @@ const StyleDesigner = (function () {
                 // A switch can fade a control on the canvas (the address
                 // type radios), so the canvas repaints after it.
                 _patchSysCfg(sid, function (cfg) { cfg[key] = v; },
-                    (kind === 'choice') ? { afterSave: function () { renderProperties(); render(); } }
+                    (kind === 'choice' || (kind === 'bool' && this.dataset.swCfgRepaint === 'canvas')) ? { afterSave: function () { renderProperties(); render(); } }
                         : ((kind === 'bool') ? { afterSave: function () { render(); } }
                             : ((this.dataset.swCfgRepaint === 'canvas') ? { afterSave: function () { renderProperties(); render(); } }
                                 : (this.dataset.swCfgRepaint ? { afterSave: function () { renderProperties(); } } : undefined))));
@@ -52828,7 +52845,9 @@ const StyleDesigner = (function () {
         ['__page_number',   _sdT('Page shown')],
         ['__page_count',    _sdT('Number of pages')],
         ['__prev_page_url', _sdT('Previous page link')],
-        ['__next_page_url', _sdT('Next page link')]
+        ['__next_page_url', _sdT('Next page link')],
+        // How many members like the row's record (pg_record_like_counts()).
+        ['record_like_count', _sdT('Number of likes (empty at none)')]
     ];
     var SW_BUILTIN_FIELD_OPTIONS = SW_STANDARD_FIELD_OPTIONS.concat(SW_FORM_LIST_VIEW_TOKENS);
 
@@ -54745,7 +54764,8 @@ const StyleDesigner = (function () {
         ]},
         { label: _sdT('Mailing List (loop_area)'), tokens: [
             ['__group_id',          _sdT('List ID')],
-            ['__group_name',        _sdT('List name')]
+            ['__group_name',        _sdT('List name')],
+            ['__group_description', _sdT('List description')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__my_account_url',    _sdT('My account page address (the link drops when there is none)')],
@@ -60868,7 +60888,8 @@ const StyleDesigner = (function () {
             ['is_signed_out',      _sdT('The visitor is signed out and has no campaign link')],
             ['has_contact_groups', _sdT('There are mailing lists to choose')],
             ['no_contact_groups',  _sdT('There are no mailing lists to choose')],
-            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')]
+            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')],
+            ['group_has_description', _sdT('Row: the mailing list has a description')]
         ],
         address_book: [
             ['is_signed_in',   _sdT('The visitor is signed in')],
@@ -85900,7 +85921,9 @@ const StyleDesigner = (function () {
                             _attrs: [{ name: 'type', value: 'checkbox' }, { name: 'name', value: 'contact_group' },
                                      { name: 'value', value: '1' }] }),
                         createNode('semantic', { tag: 'label', cssClass: 'form-check-label', text: _sdT('List name'), customName: _sdT('Label'),
-                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } })
+                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } }),
+                        createNode('content', { contentType: 'paragraph', text: _sdT('List description'), cssClass: 'small text-muted mb-0',
+                            _bindings: { text: '__group_description' } })
                     ])
                 ]);
                 return _swAcctPage(_sdT('Email Preferences Card'), '8', '6', [

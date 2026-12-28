@@ -69,7 +69,7 @@
     }
 
     // A glyph as SVG in the rotated space: its character in the middle of
-    // its box, turned around its centre.
+    // its box (X.letterDrop(), as the save), turned around its centre.
     function glyphNode(l) {
         var cx = l.x + l.w / 2, cy = l.y + l.h / 2, g = document.createElementNS(SVGNS, 'g'), text = document.createElementNS(SVGNS, 'text');
 
@@ -82,11 +82,10 @@
         }
 
         text.setAttribute('x', String(cx));
-        text.setAttribute('y', String(cy));
+        text.setAttribute('y', String(cy + X.letterDrop(400, M.glyphSize(l), family(l))));
         text.setAttribute('font-family', family(l));
         text.setAttribute('font-size', String(M.glyphSize(l)));
         text.setAttribute('text-anchor', 'middle');
-        text.setAttribute('dominant-baseline', 'central');
 
         if (l.set === 'bi') {
             text.setAttribute('fill', l.color || '#000000');
@@ -106,9 +105,9 @@
         g.rotate((l.rot || 0) * Math.PI / 180);
         g.font = M.glyphSize(l) + 'px ' + family(l);
         g.textAlign = 'center';
-        g.textBaseline = 'middle';
+        g.textBaseline = 'alphabetic';
         g.fillStyle = (l.set === 'bi') ? (l.color || '#000000') : '#000000';
-        g.fillText(M.glyphText(l), 0, 0);
+        g.fillText(M.glyphText(l), 0, X.letterDrop(400, M.glyphSize(l), family(l)));
     }
 
     // ---- adding ----

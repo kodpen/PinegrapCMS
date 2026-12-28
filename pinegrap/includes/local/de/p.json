@@ -1040,6 +1040,7 @@
     "Payment Installment cannot be bigger than accepted Installment!": "Die Zahlungsrate darf nicht größer als die akzeptierte Rate sein!",
     "Payment Method": "Zahlungsart",
     "Payment Methods": "Zahlungsarten",
+    "Payment Methods (radios — Site Settings › Ecommerce › Payment methods)": "Zahlungsarten (Optionsfelder – Website-Einstellungen › E-Commerce › Zahlungsarten)",
     "Payment Methods (radios — site Settings → E-Commerce)": "Zahlungsarten (Optionsfelder – Website-Einstellungen → E-Commerce)",
     "Payment Methods (radios)": "Zahlungsarten (Optionsfelder)",
     "Payment Mode": "Zahlungsmodus",
