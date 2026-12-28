@@ -408,7 +408,9 @@ function pg_comment_catalog_item_state($item_type, $item_id, $fetch = 'db_items'
  *
  * Returns the decision plus 'record': the widget's context (null when the
  * page carries no such widget). add_comment.php treats a page with an
- * accepted record as a form item view page.
+ * accepted record as a form item view page. A record a legacy form item view
+ * page keeps from this visitor (pg_classic_record_hidden()) is refused as
+ * 'missing': the callers answer it as a record that is not there.
  *
  * @param int|string $page_id
  * @param mixed      $page_type the page row's page_type
@@ -457,6 +459,15 @@ function pg_comment_thread_verify($page_id, $page_type, $item_type, $item_id)
     );
 
     $decision['record'] = $record;
+
+    if ($decision['accept'] && is_scalar($page_type) && ((string) $page_type === 'form item view')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_shown.php');
+
+        if (pg_classic_record_hidden($page_id, $item_id)) {
+            $decision['accept'] = false;
+            $decision['refusal'] = 'missing';
+        }
+    }
 
     return $decision;
 }
@@ -1922,7 +1933,9 @@ function pg_comment_watcher_record_live($item_type, $record_state)
 /**
  * The state of a form record under the record view on a page, as the page
  * answers a visitor's address for it (pg_sw_record_filter_state(), no e-mail
- * bypass), or null when the page carries no record view.
+ * bypass), or null when the page carries no record view. A classic form item
+ * view page without submitter security shows everybody its Complete records:
+ * another one is 'rows' there, as on a record view.
  *
  * @param int $page_id the page the thread belongs to
  * @param int $form_id the record (submitted form) id
@@ -1932,7 +1945,9 @@ function pg_comment_record_view_state($page_id, $form_id)
 {
     $widget = pg_sw_page_widget($page_id, 'form_item_view');
     if (!$widget) {
-        return null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_shown.php');
+
+        return (pg_classic_record_live($page_id, $form_id) === false) ? 'rows' : null;
     }
 
     return pg_sw_record_filter_state(pg_sw_record_view_form_page_id($widget['cfg']), pg_sw_record_view_filters($widget['cfg']), $form_id, $page_id, pg_sw_record_view_complete_only($widget['cfg']));

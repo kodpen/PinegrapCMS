@@ -309,8 +309,12 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
             return $fail(lang('Site Settings do not let this record be sent to an outside assistant.'));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+        $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+        $told = pg_user_id_is_keeper($job['actor_id'] ?? 0) ? array('title' => (string) ($fields['name'] ?? '')) : array();
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
-        $record = ws_assist_record_brief($item, ws_ai_record_text((string) $item['record_type'], $fields))
+        $record = ws_assist_record_brief($told + $item, ws_ai_record_text((string) $item['record_type'], $fields))
             . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
     }
 

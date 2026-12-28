@@ -798,7 +798,9 @@ function ws_assist_making_files($job, $config, $actor)
     $made = array();
 
     foreach (ws_assist_made_done($config) as $one) {
-        if (!ws_assist_made_closed((int) $one['file_id'], $actor)) {
+        // A picture taken from a source is never drawn into one of its own,
+        // which would stand without the source's name.
+        if (empty($one['from']) && !ws_assist_made_closed((int) $one['file_id'], $actor)) {
             $made[(string) $one['id']] = (int) $one['file_id'];
         }
     }
@@ -1012,7 +1014,8 @@ function ws_assist_making_design($row, $job, $config, $actor, $args)
  *
  * @param array  $job
  * @param string $token
- * @param array  $made name, doc and png, or bytes of a document; width, height
+ * @param array  $made name, doc and png, or bytes of a document or a picture;
+ *                     width, height, alt, more (kept in the entry as given)
  * @return array error, or the config's entry
  */
 function ws_assist_making_keep($job, $token, $made)
@@ -1070,7 +1073,7 @@ function ws_assist_making_keep($job, $token, $made)
         'height' => (int) $made['height'],
         'alt'    => (string) ($made['alt'] ?? ''),
         'time'   => time(),
-    ));
+    ) + (array) ($made['more'] ?? array()));
 
     if (!$kept) {
         ws_assist_made_discard($file_id);

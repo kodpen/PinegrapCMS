@@ -28,7 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_store.php');
 
 // Raised when a job is added or judged otherwise. An older pass still holds;
 // the card then offers the new test.
-define('WS_AGENT_TEST_VERSION', 1);
+define('WS_AGENT_TEST_VERSION', 2);
 
 /**
  * The mark of an application's key as it is now: another key, or a new

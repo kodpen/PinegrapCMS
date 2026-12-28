@@ -15,7 +15,7 @@ description: Two people on one e-mail conversation (#19034): Send tells who wrot
 - Two who take it at the same moment: the UPDATE names the holder it read, the second is told.
 
 ## Who is not asked?
-- A caller that sends none of the three: the API, Pinegrap AI, a page drawn before the update. WhatsApp and SMS answers are not asked for `seen`.
+- A caller that sends none of the three: the API, a page drawn before the update. A card of Pinegrap AI compares by itself what it was proposed on (`pinegrap-ai-mail-state.md`, `pinegrap-ai-workspace-writes-more.md`). WhatsApp and SMS answers are not asked for `seen`.
 - A mail written over the hours of Send later is asked when it is set, not when it leaves.
 
 Tests: `tests/workspace_mail_three_colleagues_test.php`; walked with two signed-in browsers on a sandbox.

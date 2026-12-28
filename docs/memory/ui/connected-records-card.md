@@ -16,13 +16,15 @@ module: person_records
 
 ## What does the ledger line show?
 - `pg_person_ledger_html()`: every current account of the contact, active first, with the balance and "owes you" / "you owe"; "Open an Account" when there is none, except for the ERP's read-only right. Without the ERP right nothing is drawn, and nothing tells that an account exists.
+- With several accounts, or beside the open one on an ERP screen, each line reads the account's title ("Engine Ltd: …"); one alone reads "Ledger account: …". A long title wraps (`h-auto`, as a `pg-button` has a fixed height). A passive account has the "Passive" badge. Before #22613 every line read "Ledger account: <balance>", so nothing told them apart and another account's balance on Edit Account read as the open one's.
+- The balance is in the base currency, also for an account kept in another one; the account's own screen shows both.
 - Until PN2 each screen showed the account with the lowest id alone, an inactive one too, and one user of a contact that has several.
 
 ## Which name does Edit User give the contact?
 - The one in the head of the screen (first and last name, else the username), put over the row's name, so a contact with a company only is called as before.
 
 ## How does the ERP draw it?
-- `erp_connected_records($account_id, $contact_id, $user)` reads and `erp_connected_records_html()` draws (`includes/erp/connected_records.php`): the contact with company, phone, place and orders, its users, its other current accounts (never the open one). Edit Account and Create Account put it beside the contact search and Unlink, the drawer in a section of its own.
+- `erp_connected_records($account_id, $contact_id, $user)` reads and `erp_connected_records_html()` draws (`includes/erp/connected_records.php`): the contact with company, phone, place and orders, its users, its other current accounts (never the open one; the rows are read from the account when it is saved with the contact). Edit Account and Create Account put it beside the contact search and Unlink, the drawer in a section of its own.
 - The contact is the one the form carries; not saved yet, it says "Linked when the account is saved." How much is read: `ui/erp-contact-search-rights.md`.
 - The order count is a button for who may open the contact, else a line of text.
 

@@ -211,3 +211,27 @@ function test_workspace_agent_door_ask_cards_are_an_administrators()
 		}
 	}
 }
+
+function test_workspace_agent_door_ask_ends_when_the_door_is_set_another_way()
+{
+	$waits = workspace_agent_door_ask_test_row();
+	$save = function ($door, $sealed = null) use ($waits) {
+		return json_decode((string) (workspace_agent_door_ask_test_run(array('ask' => $waits, 'save' => $door, 'sealed' => $sealed))['row'] ?? ''), true);
+	};
+
+	$other = $save(array('door_kind' => 'push', 'door_url' => 'https://agent.example/wake'), 'sealed');
+	pg_assert_same(array('dismissed', 74, 13), array($other['state'] ?? '', $other['by'] ?? 0, $other['app'] ?? 0), 'a person chose another door: the card would write over it');
+
+	$same = $save(array('door_kind' => 'push', 'door_url' => AGENT_DOOR_ASK_TEST_URL), 'sealed');
+	pg_assert_same(array('saved', 74), array($same['state'] ?? '', $same['by'] ?? 0), 'a person entered the asked door in the form');
+	pg_assert_same(null, $save(array('door_kind' => 'push', 'door_url' => AGENT_DOOR_ASK_TEST_URL)), 'its token is still wanted: the card stays');
+	pg_assert_same(null, $save(array('name' => 'Another name')), 'a save that leaves the door leaves the card');
+
+	$own = workspace_agent_door_ask_test_run(array('ask' => $waits, 'params' => array('door' => 'poll')));
+	pg_assert_same(200, $own['status']);
+	pg_assert_same('', json_decode((string) ($own['row'] ?? ''), true)['state'] ?? 'waiting', 'the agent chose another door itself');
+	pg_assert_same('', $own['body']['asked']['state'], 'and is told so in the same answer');
+
+	$dry = workspace_agent_door_ask_test_run(array('ask' => $waits, 'dry_run' => true, 'params' => array('door' => 'poll')));
+	pg_assert_false(isset($dry['row']), 'a dry run writes nothing');
+}

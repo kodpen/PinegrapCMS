@@ -140,6 +140,12 @@ function test_transfer_order_awaits_only_what_is_open()
 	pg_assert_same(0, pg_transfer_order_awaits($order(array('refund_status' => 'refunded')), 0), 'refunded');
 	pg_assert_same(0, pg_transfer_order_awaits($order(array('total' => 0)), 0), 'nothing to pay');
 	pg_assert_same(0, pg_transfer_order_awaits($order(), 25000), 'all of it came');
+
+	$exchange = array('paid_at' => 1765000000, 'gift_card_short' => 100, 'follows_kind' => 'exchange');
+	pg_assert_same(100, pg_transfer_order_awaits($order($exchange), 0), 'an exchange asks for the difference alone');
+	pg_assert_same(0, pg_transfer_order_awaits($order(array('gift_card_short' => 0) + $exchange), 0), 'paid');
+	pg_assert_same(0, pg_transfer_order_awaits($order(array('status' => 'cancelled') + $exchange), 0), 'cancelled');
+	pg_assert_same(0, pg_transfer_order_awaits($order(array('follows_kind' => '') + $exchange), 0), 'a rest of gift cards beside a payment that came');
 }
 
 function test_transfer_order_is_not_on_account_or_on_delivery()

@@ -6539,11 +6539,36 @@ echo $shell . '
 		return true;
 	};
 
+	// What the page\'s notice says of a save or a connect lies behind the
+	// drawer that opens with it: the drawer says it too, under the field at
+	// fault, else at the top of its body.
+	var tellInside = function (drawer) {
+		var said = [].slice.call(document.querySelectorAll(".software_error, .software_notice, .software_warning")).filter(function (box) {
+			return !box.closest("dialog");
+		});
+		var field = drawer.querySelector(".is-invalid[aria-invalid=\'true\']");
+		var reason = said.length ? said[0].querySelector(".error") : null;
+		if (!said.length) { return; }
+		if (field && reason && window.pgFieldInvalid) {
+			window.pgFieldInvalid(field, true, reason.textContent.trim());
+			field.focus({ preventScroll: true });
+			field.scrollIntoView({ block: "center" });
+			return;
+		}
+		var body = drawer.querySelector(".drawer-body");
+		body.prepend.apply(body, said.map(function (box) {
+			var copy = box.cloneNode(true);
+			copy.classList.add("connections-drawer-said");
+			return copy;
+		}));
+	};
+
 	// The drawer a refused save, an address (#connections-dropbox) or the
 	// return from a provider names opens with the screen; a provider whose
 	// application moved onto its page (#connections-google) goes there.
 	var pages = ' . json_encode($moved_drawers, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ';
-	var openNamed = function () {
+	var openNamed = function (event) {
+		var first = !event;
 		var named = window.location.hash.match(/^#(connections-[a-z0-9_]+)$/);
 		if (named && pages[named[1]]) {
 			window.location.replace(pages[named[1]]);
@@ -6552,7 +6577,7 @@ echo $shell . '
 		document.querySelectorAll("dialog.connections-drawer").forEach(function (drawer) {
 			if (drawer.dataset.open === "1" || (named && drawer.id === named[1])) {
 				delete drawer.dataset.open;
-				pgUI.ready(function () { openDrawer(drawer.id); });
+				pgUI.ready(function () { if (openDrawer(drawer.id) && first) { tellInside(drawer); } });
 			}
 		});
 	};

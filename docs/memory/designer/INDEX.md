@@ -1476,6 +1476,7 @@
 - page-link-list-rows.md: A page link (__page_link) drawn in a list row sends values of the row: row params, props._pgRowLinks, the pgpl placeholder, stage 2 fill, settle, the panel's row group (W15, #1734)
 - page-link-record-address.md: A record's address (form_item_view) sent by a link to another page is the whole address with the site's origin, so it can be pasted into a browser (#4878); the path when longer than 100 characters.
 - page-list-feeds.md: A designed page with several public lists announces one feed per list; the first at ?rss=true, the others at ?list=<widget id>&rss=true, answered by get_page.php
+- page-messages-redraw-step.md: Data step 11.0.455 that draws the pages with a Messages element on the page itself again: which pages, why, the place in config_text, what the operator reads, the command line's path [decision: decisions-made-product-420.md]
 - page-messages-shown-once.md: "A Messages element on the page itself shows a message once; a classic form region does not repeat it; a page showing messages is never kept by the page cache (#22508)" [decision: decisions-made-product-420.md]
 - page-record-values.md: W17: a value of the page's record printed by an element outside the widget (stored placeholders filled and escaped per request); the form record's public post fields.
 - page-region-into-page-tree.md: A page's own regions (pregion) moved into its designer tree: one _editable block per page region node, the Nth node takes the Nth row, refused inside shared components, rows kept unread [decision: here]
@@ -1605,6 +1606,7 @@
 - record-edit-in-place-spots.md: Which bound elements of a page the Preview lets a person correct in place for one collection item, and with which control (RE2, #11583): PGRecordEditSpots, scopes, tokens, properties
 - record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names [decision: here]
 - record-files-designed-hunt.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
+- record-likes-page.md: The like on a record page: the Form Item View's Likes switch, the action record_like, the token record_like_count, the two conditions, the script, the "Like Button" part
 - record-likes-rules.md: A signed-in member's like of a record on the server: the record_likes table, who may like, the record_like.php door, the widget's switch, what removes likes, export, erasure
 - record-list-order-by-stars.md: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, the classic list [decision: decisions-made-product-415.md, decisions-made-schema-137.md]
 - record-media-field-share-image.md: A form's RSS media upload opens with the record; og:image comes from the form's share image field, then the media field, and skips an upload an anonymous visitor cannot open (#2191, #2174, #2891)

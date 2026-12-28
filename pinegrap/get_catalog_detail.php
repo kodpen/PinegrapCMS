@@ -110,6 +110,7 @@ function get_catalog_detail($properties) {
                 address_name,
                 price,
                 selection_type,
+                default_quantity,
                 shippable,
                 inventory,
                 " . pg_stock_web_sql('products') . " AS inventory_quantity,
@@ -268,6 +269,7 @@ function get_catalog_detail($properties) {
                 products.image_name,
                 products.price,
                 products.selection_type,
+                products.default_quantity,
                 products.shippable,
                 products.inventory,
                 " . pg_stock_web_sql('products') . " AS inventory_quantity,
@@ -329,6 +331,14 @@ function get_catalog_detail($properties) {
 
         $products[$key] = $product;
 
+    }
+
+    // The number the quantity box starts with, in both layouts: the product's
+    // Default Quantity. What the visitor typed before an error stays.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+
+    if ($non_donation_products_exist && !$form->field_in_session('quantity')) {
+        $form->assign_field_value('quantity', pg_catalog_quantity_start($products));
     }
 
     // preorder_label of each product: "Pre-order, ships from <date>", or ''.

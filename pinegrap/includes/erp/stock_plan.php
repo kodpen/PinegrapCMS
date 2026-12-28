@@ -860,32 +860,7 @@ function erp_stock_plan_fill_days($from, $to)
  */
 function erp_stock_plan_job_switch_on()
 {
-    if (!pg_schema_has('config', 'job_dispatch')) {
-        return false;
-    }
-
-    $row = db_q("SELECT job_dispatch_enabled, job_dispatch FROM config LIMIT 1");
-    $row = ($row instanceof mysqli_result) ? mysqli_fetch_assoc($row) : null;
-
-    if (empty($row) || ((int) $row['job_dispatch_enabled'] !== 1)) {
-        return false;
-    }
-
-    $list = array();
-
-    foreach (explode(',', (string) $row['job_dispatch']) as $name) {
-        if (trim($name) !== '') {
-            $list[] = trim($name);
-        }
-    }
-
-    if (in_array('erp_stock_plan_job', $list, true)) {
-        return true;
-    }
-
-    $list[] = 'erp_stock_plan_job';
-
-    return db_q("UPDATE config SET job_dispatch = ?", array(implode(',', $list))) !== false;
+    return pg_cron_job_join('erp_stock_plan_job', false);
 }
 
 /**

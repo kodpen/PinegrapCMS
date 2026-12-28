@@ -246,6 +246,11 @@
         drawer.querySelector('[data-pg-ap-note-entry]').value = button.getAttribute('data-pg-ap-entry');
         drawer.querySelector('[data-pg-ap-note-name]').textContent = button.getAttribute('data-pg-ap-entry-name');
         drawer.querySelector('textarea').value = '';
+        // The next row's button empties the note, so a press beside the
+        // drawer or Escape asks before a typed one goes.
+        if (window.pgFormKeeper) {
+            window.pgFormKeeper.guardWindow(drawer, { ui: pgUI.drawer });
+        }
         drawer.classList.toggle('drawer-end', !phone.matches);
         drawer.classList.toggle('drawer-bottom', phone.matches);
         pgUI.drawer.show(drawer);
