@@ -8,8 +8,8 @@
  * lays it itself (pg_image_editor_drawing3dloop.js). On a design of a talk
  * the server orders it as the design is kept, a piece of the talk waits for
  * it (assistant_talk_pieces.php, way "address": nobody here draws, the
- * drawing service does) and its file becomes a version of the design: with a
- * ground a video layer over the drawing, without one a file beside it.
+ * drawing service does) and its file becomes a version of the design: a
+ * video layer over the drawing, without a ground of an animated picture.
  *
  * Loaded where it is needed, never by functions.php or the Workspace's
  * bootstrap.php (docs/memory/platform/request-memory-limit.md).
@@ -188,7 +188,8 @@ function ws_canvas_loop3d_still_text()
 function ws_canvas_loop3d_text($seconds, $clear, $open)
 {
     return 'A loop of ' . $seconds . ' seconds is made by itself once the drawing is placed, in one to four minutes. '
-        . ($clear ? 'This drawing has no ground: the canvas keeps the still, and the loop becomes a file beside the canvas' . ($open ? ' when the person saves it' : '') . ', for a page.' : 'It then plays over the drawing, beneath the words, which do not move.')
+        . 'It then plays on the canvas over the drawing, beneath the words, which do not move.'
+        . ($clear ? ' This drawing has no ground: the loop keeps its transparency and becomes a file beside the canvas too' . ($open ? ' when the person saves it' : '') . ', for a page.' : '')
         . ' Say that it is still being made, never that it is there.';
 }
 
@@ -500,7 +501,7 @@ function ws_canvas_loop3d_found($doc, $id)
  *
  * @param object     $doc  its layers are changed
  * @param string     $id
- * @param array|null $made id, clear, seconds, width, height, fileId, name, url
+ * @param array|null $made id, clear, film, seconds, width, height, fileId, name, url
  * @return bool whether a drawing waited for it
  */
 function ws_canvas_loop3d_laid($doc, $id, $made)
@@ -574,7 +575,7 @@ function ws_canvas_loop3d_file($user_id, $canvas, $id, $loop, array $context)
     };
     $placed = call_user_func($put, $id, $file['bytes'], $loop['clear'] ? 'webp' : 'mp4', pg_file_name_stem((string) $canvas['name']), (int) $canvas['folder'], $user, $still);
 
-    return $placed ? array('id' => $id) + ($loop['clear'] ? array('clear' => true) : array())
+    return $placed ? array('id' => $id) + ($loop['clear'] ? array('clear' => true, 'film' => true) : array())
         + array('seconds' => $loop['seconds'], 'width' => $loop['width'], 'height' => $loop['height'], 'fileId' => (int) $placed['id'], 'name' => $placed['name'], 'url' => $placed['url']) : null;
 }
 

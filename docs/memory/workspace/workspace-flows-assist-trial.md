@@ -25,6 +25,7 @@ description: Try on the assistant box: a trial job (ws_assist_jobs.trial) on the
 
 ## Why did a trial say "Nothing to do" for a job that makes something?
 - Only proposals and questions counted (#22409). Now each held make is a log line `would` (thing, name, changed; `ws_assist_trial_would()`): it counts for the arrow and the boxes behind it, on its record's row in a list, else in a row of its own.
+- A bulk change keeps its kind and ids there, so a record it reaches reads "It would propose 1 change.", not "Up to date" (#22566).
 - The name is told to whoever is told the job's words (`ws_assist_told()`) and opens its records; the job record says the kind alone.
 - A new tool that makes something needs its line in `ws_assist_trial_would()`: a test walks the `send` tools.
 

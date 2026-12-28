@@ -45,7 +45,7 @@ define('TIMEZONE', 'Europe/Berlin'); date_default_timezone_set('Europe/Berlin');
 $noon = mktime(12, 0, 0, 3, 11, 2026); $mails = array(); $mail_works = true; $config = array(); $trial = false;
 $pdo = pg_test_sqlite(array('CHAR_LENGTH' => function ($text) { return mb_strlen((string) $text); }, 'GREATEST' => function () { return max(func_get_args()); }));
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, trial INTEGER, applied INTEGER, config TEXT NULL, log TEXT NULL, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
-$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, status TEXT)");
+$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, status TEXT, decided_by INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE ws_channel_memory (id INTEGER PRIMARY KEY, user_id INTEGER, project TEXT, title TEXT, text TEXT, tags TEXT, created_at INTEGER, expires_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_flows (id INTEGER, name TEXT)");
 $pdo->exec("INSERT INTO ws_flows VALUES (8, 'Old duty')");
@@ -100,7 +100,10 @@ function test_site_keeper_summary_counts_the_sites_own_rows()
 {
 	$out = site_keeper_summary_test_run('
 		job("a", $noon - 60, array("applied" => 2, "log" => line("refused", array("record_type" => "order")) . line("record_read", array("title" => "\"kind\":\"refused\"")) . line("source_read", array("refused" => "not_listed")) . line("refused")));
-		job("a", $noon - 50, array("outcome" => "failed")); job("a", $noon - 40, array("outcome" => "rejected"));
+		job("a", $noon - 50, array("outcome" => "failed")); $no = job("a", $noon - 40, array("outcome" => "rejected"));
+		// Set aside by a newer proposal of the keeper itself: nobody said no.
+		$aside = job("b", $noon - 35, array("outcome" => "rejected", "log" => line("not_applied", array("why" => "keeper_replaced"))));
+		$pdo->exec("INSERT INTO ws_ai_changes (assist_job_id, status, decided_by) VALUES ($no, \'dismissed\', 1), ($aside, \'dismissed\', 0)");
 		job("b", $noon - 30, array("outcome" => "partial", "log" => line("stopped", array("why" => "time")) . str_repeat(line("skipped", array("title" => str_repeat("ş", 50))), 60) . line("stopped", array("why" => "tokens")) . line("ended")));
 		job("b", $noon - 20, array("outcome" => "partial", "log" => line("stopped", array("why" => "time"))));
 		foreach (array(array("actor_id" => 1), array("trial" => 1), array("finished_at" => $noon), array("finished_at" => $noon - 101), array("status" => "running", "finished_at" => 0)) as $other) { job("a", $noon - 60, $other + array("applied" => 50)); }
@@ -115,9 +118,9 @@ function test_site_keeper_summary_counts_the_sites_own_rows()
 	pg_assert_same(array('a', 'b'), array_keys($out));
 	pg_assert_same(array(3, 2, 2, 3, 300), array($out['a']['runs'], $out['a']['changes'], $out['a']['waits'], $out['a']['refused'], $out['a']['tokens']));
 	pg_assert_same(array('outside' => 3, 'failed' => 1, 'rejected' => 1), $out['a']['reasons']);
-	pg_assert_same(array(2, 0), array($out['b']['runs'], $out['b']['waits']));
+	pg_assert_same(array(3, 0), array($out['b']['runs'], $out['b']['waits']));
 	ksort($out['b']['reasons']);
-	pg_assert_same(array('time' => 1, 'tokens' => 1), $out['b']['reasons']);
+	pg_assert_same(array('replaced' => 1, 'time' => 1, 'tokens' => 1), $out['b']['reasons'], 'a value a person changed since is named; a proposal set aside by the site is no refusal');
 }
 
 // The notebook: what was cleaned, a full page by its duty's name, a changed

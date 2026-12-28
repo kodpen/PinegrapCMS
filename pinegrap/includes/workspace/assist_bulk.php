@@ -225,7 +225,7 @@ function ws_assist_bulk_run($row, &$state, $job, $args)
     if (!empty($job['trial'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
-        return ws_assist_trial_held($job, 'propose_bulk_change', array('action' => $action, 'records' => count($rows)), $state);
+        return ws_assist_trial_held($job, 'propose_bulk_change', array('action' => $action, 'records' => count($rows), 'type' => $as, 'ids' => array_column($rows, 'id')), $state);
     }
 
     // The records looked at now are the ones a yes changes.

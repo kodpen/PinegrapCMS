@@ -4973,7 +4973,6 @@
     "Counted at the stock location {var:1}.": "Contado en la ubicación de existencias {var:1}.",
     "Counted before the stock at the scan was kept: applying sets the counted figure.": "Contado antes de que se guardaran las existencias del momento de la lectura: al aplicar se fija la cifra contada.",
     "Counted by top-level comments; each keeps its replies.": "Se cuenta por comentarios de primer nivel; cada uno conserva sus respuestas.",
-    "Counted for each recipient of an order, not for the whole order.": "Se cuenta por cada destinatario de un pedido, no por el pedido completo.",
     "Counted from cancellation": "Contado desde la cancelación",
     "Counted from delivery": "Contado desde la entrega",
     "Counted from shipping, no delivery recorded": "Contado desde el envío, sin entrega registrada",

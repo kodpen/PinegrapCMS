@@ -1044,9 +1044,10 @@ function ws_scheduled_draft_ai_propose($row, &$state, $args)
  *
  * @param array $row   the request
  * @param array $state by reference: scheduled_todo, proposals
+ * @param int   $steps the step that drafts
  * @return string how it came out, for the model
  */
-function ws_scheduled_draft_ai_drafted($row, &$state)
+function ws_scheduled_draft_ai_drafted($row, &$state, $steps)
 {
     $sentence = (string) array_shift($state['scheduled_todo']);
     $asker = ws_ai_viewer((int) $row['requested_by']);
@@ -1118,7 +1119,7 @@ function ws_scheduled_draft_ai_drafted($row, &$state)
  */
 function ws_scheduled_draft_ai_step($row, $state, $steps)
 {
-    $told = ws_scheduled_draft_ai_drafted($row, $state);
+    $told = ws_scheduled_draft_ai_drafted($row, $state, $steps);
     $state['messages'][] = array('role' => 'user', 'content' => $told);
 
     ws_ai_save($row, $state, $steps + 1);

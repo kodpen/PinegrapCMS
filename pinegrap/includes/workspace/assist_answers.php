@@ -229,6 +229,11 @@ function ws_assist_reply_may($viewer, $job, $record = null)
         return false;
     }
 
+    // What a member writes on the Site keeper's card is no order to it.
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        return false;
+    }
+
     $channel = ws_channel((int) $job['channel_id']);
     $writes = $channel && ws_can_post_channel($viewer, $channel);
     $settings = ws_assist_job_settings($job);
