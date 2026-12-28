@@ -219,3 +219,32 @@ function test_designer_widget_part_variant_attribute_takes_its_style()
 	$body = _test_part_style_cut('    function _sdVariantAttrHtml(');
 	pg_assert_contains("esc(_sdSitePath(cfg.style))", $body, 'the canvas writes it on the same box');
 }
+
+// Shift+Click looked for the two elements' parent in the page's own tree, so
+// inside a widget it took the two ends and left out what lies between.
+function test_designer_widget_part_shift_click_takes_the_range()
+{
+	$got = _test_part_style_node(
+		_test_part_style_cut('    function findParent(node, root) {')
+		. _test_part_style_cut('    function _findParentInShared(node) {')
+		. _test_part_style_cut('    function _sdAnyParent(')
+		. 'function _parentIndexFor() { return null; } function renderSelectionOnly() {} function renderProperties() {}'
+		. 'function click(e, node) {' . _test_part_style_cut('            if (e.shiftKey && selectedNode && selectedNode !== node) {', "\n            }\n") . '}'
+		. <<<'JS'
+function el(id, kids) { return { _id: id, type: 'semantic', props: {}, children: kids || [] }; }
+var a = el('a'), b = el('b'), c = el('c'), d = el('d'), inner = el('in', [d]);
+var x = el('x'), y = el('y'), z = el('z');
+var tree = el('page', [x, y, z]), _sharedCache = { 7: { tree: el('root', [el('box', [a, b, c, inner])]) } };
+var selectedNode, selectedNodes;
+function run(from, to) {
+	selectedNode = from; selectedNodes = [];
+	click({ shiftKey: true, stopPropagation: function () {} }, to);
+	return selectedNodes.map(function (n) { return n._id; }).join('');
+}
+console.log(JSON.stringify([run(a, c), run(c, a), run(x, z), run(a, d), run(x, a)]));
+JS
+	);
+	if ($got !== null) {
+		pg_assert_same(array('abc', 'abc', 'xyz', 'ad', 'xa'), $got, 'siblings give the range in a widget as on the page; others the two clicked');
+	}
+}

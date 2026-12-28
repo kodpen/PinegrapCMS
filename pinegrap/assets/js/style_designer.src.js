@@ -19588,10 +19588,10 @@ const StyleDesigner = (function () {
             // ── Shift+Click: range select between siblings ──
             if (e.shiftKey && selectedNode && selectedNode !== node) {
                 e.stopPropagation();
-                var _rangeParent = findParent(selectedNode, tree);
-                var _nodeParent  = findParent(node, tree);
-                if (_rangeParent && _nodeParent && _rangeParent._id === _nodeParent._id) {
-                    var _siblings = _rangeParent.children;
+                var _rangeParent = _sdAnyParent(selectedNode);
+                var _nodeParent  = _sdAnyParent(node);
+                if (_rangeParent && _nodeParent && _rangeParent.parent === _nodeParent.parent) {
+                    var _siblings = _rangeParent.parent.children;
                     var _ia = _siblings.indexOf(selectedNode);
                     var _ib = _siblings.indexOf(node);
                     var _from = Math.min(_ia, _ib), _to = Math.max(_ia, _ib);
