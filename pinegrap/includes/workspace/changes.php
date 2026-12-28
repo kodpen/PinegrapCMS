@@ -1373,6 +1373,9 @@ function ws_change_value($field, $value)
             return trim(mb_substr(str_replace("\r\n", "\n", (string) $value), 0, (int) $field[1]));
 
         case 'money':
+            // A space after a number is no number before PHP 8.
+            $value = is_string($value) ? trim($value) : $value;
+
             // The limit is the column's ceiling in minor units (products.price
             // is a signed INT); 0 for a column wide enough for any amount.
             // Sessions run non-strict, so MySQL would clamp a larger value in
@@ -1747,7 +1750,7 @@ function ws_change_value_refusal($field, $value, $label)
     $amounts = ($field[0] === 'market_prices') ? (array) $value : (($field[0] === 'money') ? array($value) : array());
 
     foreach ($amounts as $amount) {
-        if (is_float($amount) || (is_string($amount) && preg_match('/[0-9]/', $amount) && (ws_change_money_decimal($amount) || !is_numeric($amount)))) {
+        if (is_float($amount) || (is_string($amount) && preg_match('/[0-9]/', $amount) && (ws_change_money_decimal($amount) || !is_numeric(trim($amount))))) {
             return lang(array('string' => '{var:1} takes an amount in hundredths, a whole number with no point or comma: {var:2} is sent as {var:3}.', 'vars' => array((string) $label, number_format(31, pg_currency_written_decimals(pg_shop_currency_code()), '.', ''), 3100)));
         }
     }
