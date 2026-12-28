@@ -740,6 +740,13 @@ function ws_change_write_memory_record($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => lang('That could not be saved.'), 'id' => 0);
     }
 
+    // Undo brings back the record as it was taken out, not as it was when the
+    // card was made: a pin or an expiry given meanwhile makes no card stale.
+    if ($action === 'delete') {
+        $kept = ws_memory_record_kept('delete', $record, array())['snapshot'];
+        db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), (int) $change['id']));
+    }
+
     ws_memory_record_log($viewer, $agent, $action, $row);
 
     return array('ok' => true, 'error' => '', 'id' => $id);

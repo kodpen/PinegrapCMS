@@ -411,6 +411,35 @@ function test_assistant_memory_write_what_undo_keeps()
 	pg_assert_same('delete', ws_agent_undo_reverse($row('delete', $kept), $types)['action'] ?? null, 'a removed record as well');
 }
 
+// A card may wait for days: what Undo brings back is the record as it was
+// taken out, with a pin or an expiry it was given meanwhile.
+function test_assistant_memory_write_undo_of_a_card_that_waited()
+{
+	if (!function_exists('PgTestMemoryTaken\\ws_change_write_memory_record')) {
+		eval('namespace PgTestMemoryTaken;
+			class S { public static $change = array(), $wrote = array(); }
+			function ws_assist_up_in_hand() { return S::$change; }
+			function ws_memory_delete() { return array("ok" => true, "error" => ""); }
+			function ws_memory_place($row) { return array("id" => $row["channel_id"], "user_id" => $row["user_id"]); }
+			function ws_memory_record_agent() { return "ai"; }
+			function ws_memory_record_log() { }
+			function db_q($sql, $values) { S::$wrote[] = array(strtok($sql, "="), $values); }
+			' . pg_test_function_source('ws_change_write_memory_record'));
+	}
+
+	$record = array('id' => 12, 'channel_id' => 5, 'user_id' => 0, 'title' => 'Tone', 'text' => 'Formal', 'tags' => '', 'project' => '', 'pinned' => 1, 'expires_at' => 99);
+	\PgTestMemoryTaken\S::$change = array('id' => 70, 'record_type' => 'memory_record', 'snapshot' => json_encode(array('pinned' => 0, 'expires_at' => 0) + $record));
+	pg_assert_same(array('ok' => true, 'error' => '', 'id' => 12), \PgTestMemoryTaken\ws_change_write_memory_record(array('id' => 3), 'delete', $record, array()));
+	pg_assert_same(1, count(\PgTestMemoryTaken\S::$wrote));
+	pg_assert_same($record, json_decode((string) (\PgTestMemoryTaken\S::$wrote[0][1][0] ?? ''), true));
+	pg_assert_same(70, \PgTestMemoryTaken\S::$wrote[0][1][1] ?? 0);
+
+	// One that holds what no memory keeps still leaves none of its words.
+	\PgTestMemoryTaken\S::$wrote = array();
+	\PgTestMemoryTaken\ws_change_write_memory_record(array('id' => 3), 'delete', array('text' => 'password: Kx82hfLq0z') + $record, array());
+	pg_assert_false(strpos((string) json_encode(\PgTestMemoryTaken\S::$wrote), 'Kx82hfLq0z') !== false);
+}
+
 function test_assistant_memory_write_the_card()
 {
 	$entry = array('id' => 7, 'type' => 'memory_record', 'type_label' => 'Memory', 'action' => 'create', 'action_label' => 'New record', 'record_label' => 'Tone', 'status' => 'applied', 'can_undo' => true,
