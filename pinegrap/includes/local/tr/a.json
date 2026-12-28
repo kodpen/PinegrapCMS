@@ -1299,6 +1299,7 @@
     "A file in the upload folders whose name lets the server run it.": "Yükleme klasörlerinde, adı sunucunun onu çalıştırmasına izin veren bir dosya.",
     "A file is added to a task of a channel: this task stands in none.": "Dosya bir kanalın görevine eklenir: bu görev hiçbir kanalda değil.",
     "A file is at this place again, so nothing was moved back over it.": "Bu konumda yeniden bir dosya var; bu yüzden üzerine geri taşınmadı.",
+    "A file name takes no / or \\.": "Bir dosya adında / veya \\ olamaz.",
     "A file no longer in Files": "Artık Dosyalar'da olmayan bir dosya",
     "A file of an earlier version that this version no longer uses.": "Bu sürümün artık kullanmadığı, önceki bir sürüme ait dosya.",
     "A file of this change is no longer a picture that can be read.": "Bu değişikliğin bir dosyası artık okunabilen bir görsel değil.",
