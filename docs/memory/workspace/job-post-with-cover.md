@@ -18,7 +18,7 @@ description: A job (the Site keeper's too) makes a post with its cover in one ch
 - A required upload field does not hold the record back: it is saved for later.
 
 ## What if the post itself is refused?
-- A job whose last new record or product was refused, and which never proposed it again, says "A new record could not be made." first, whatever its assistant wrote ("the post is ready"): `record_refused` in the job's config, `ws_assist_rn_refused_said()`. The rule that holds an answer back (`ws_ai_holds_answer()`) sends it back once and does not stop a second false one.
+- A job whose last new record or product was refused, and which never proposed it again, says "A new record could not be made." first, whatever its assistant wrote ("the post is ready"): `record_refused` in the job's config, `ws_assist_rn_refused_said()`. The rule that holds an answer back (`ws_ai_holds_answer()`) sends it back only once.
 
 ## Two posts in one run?
 - A second `propose_record` whose answers share none with the first is sent back: `another` true keeps both, false puts it in the first one's place. Before, it silently took the first one's place.
@@ -32,6 +32,6 @@ description: A job (the Site keeper's too) makes a post with its cover in one ch
 - The record, and the public copy of its cover to the Recycle Bin when it still holds what was put and nothing on the site shows it (`ws_assist_picture_on_site()`: by id, and by name in the texts "Where used" reads). The made file under the job's card stays.
 
 ## What was tried?
-- On a sandbox, a person's job and the Site keeper's; tests: `tests/job_post_with_cover_test.php`. Not tried: `draw_canvas` with drawn SVG art (that server's Imagick reads no SVG), a real model.
+- On a sandbox, a person's job and the Site keeper's; tests: `tests/job_post_with_cover_test.php`. Not tried: `draw_canvas` with drawn SVG art (no SVG in that server's Imagick), a real model.
 
 Related: docs/memory/workspace/workspace-flows-assist-picture-fields.md, docs/memory/workspace/workspace-flows-assist-record-new.md, docs/memory/workspace/post-cover-from-canvas.md, docs/memory/workspace/site-keeper-overview.md
