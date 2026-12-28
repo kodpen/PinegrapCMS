@@ -237,9 +237,22 @@ function ws_loose_tag_named($before, $after, $names)
 function ws_loose_tag_names($person_id, $tokens)
 {
     $viewer = ((int) $person_id > 0) ? ws_ai_viewer((int) $person_id) : null;
+
+    return $viewer ? ws_loose_tag_labels(ws_refs_resolve($viewer, $tokens)) : array();
+}
+
+/**
+ * The names a text may write beside the tag of a record its reader may open.
+ * Pure.
+ *
+ * @param array $refs ws_refs_resolve()
+ * @return array "type:id" => names
+ */
+function ws_loose_tag_labels($refs)
+{
     $out = array();
 
-    foreach ($viewer ? ws_refs_resolve($viewer, $tokens) : array() as $key => $ref) {
+    foreach ((array) $refs as $key => $ref) {
         if (empty($ref['known'])) {
             continue;
         }

@@ -7,7 +7,8 @@
  * photo's credit, the old ones beside the new, on the proposal's row of the
  * work card and in "See the difference". Each reader sees a file by their
  * own right on it: one they may not open is "A picture", with no name and no
- * address in the page. A photo not fetched yet is shown from its source, and
+ * address in the page; a record's file keeps the name its change says and a
+ * canvas is "A canvas", neither with its picture. A photo not fetched yet is shown from its source, and
  * a new photo is never left out of a row: nobody approves one unseen.
  * Loaded where such a card is drawn.
  *
@@ -33,13 +34,14 @@ define('WS_ASSIST_PICTURE_SHOWN', 3);
  *
  * @param array   $viewer
  * @param array[] $changes ws_ai_changes: id, assist_job_id, record_type, record_id, action, fields
+ * @param bool    $files   a record's upload fields too when no picture of the job is in them
  * @return array change id => field => from, to (lists of ws_assist_picture_shown())
  */
-function ws_assist_picture_sides($viewer, $changes)
+function ws_assist_picture_sides($viewer, $changes, $files = false)
 {
     // Waiting (an id) or put (put): any other change's names say enough.
-    $changes = array_filter((array) $changes, function ($change) {
-        return ((int) ($change['assist_job_id'] ?? 0) > 0) && preg_match(WS_ASSIST_PICTURE_ID, (string) ($change['fields'] ?? ''));
+    $changes = array_filter((array) $changes, function ($change) use ($files) {
+        return ((int) ($change['assist_job_id'] ?? 0) > 0) && ($files || preg_match(WS_ASSIST_PICTURE_ID, (string) ($change['fields'] ?? '')));
     });
 
     if (!$changes) {
@@ -61,12 +63,13 @@ function ws_assist_picture_sides($viewer, $changes)
 
             $shape = ws_assist_picture_shape($field);
 
-            if (($shape !== '') && (!empty($item['put']) || ws_assist_picture_ids($item['to'] ?? null, $shape))) {
+            if (($shape !== '') && (($files && ($shape === 'files')) || !empty($item['put']) || ws_assist_picture_ids($item['to'] ?? null, $shape))) {
                 $plan[(int) $change['id']][(string) $item['name']] = ws_assist_picture_plan($item, $jobs[(int) $change['assist_job_id']], $shape, (int) ($change['record_id'] ?? 0));
             }
         }
     }
 
+    $plan = ws_assist_picture_canvases($plan);
     $ids = array();
     $names = array();
     array_walk_recursive($plan, function ($value, $key) use (&$ids, &$names) {
@@ -103,13 +106,94 @@ function ws_assist_picture_sides($viewer, $changes)
 }
 
 /**
+ * The canvases of a plan with the file each one's picture is kept in: that
+ * file's own rule says who sees it. One not drawn yet is a blank, which
+ * would read as its picture, so it is marked.
+ *
+ * @param array $plan change id => field => from, to (ws_assist_picture_plan())
+ * @return array the same, canvases with file_id and blank
+ */
+function ws_assist_picture_canvases($plan)
+{
+    foreach ($plan as $change_id => $fields) {
+        foreach ($fields as $name => $sides) {
+            foreach ($sides['to'] as $at => $one) {
+                if (empty($one['canvas'])) {
+                    continue;
+                }
+
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+                $file_id = ws_change_cover_file($one['canvas']);
+
+                if ($file_id === 0) {
+                    $message = ws_message((int) $one['canvas']);
+                    $file_id = ($message && empty($message['deleted_at'])) ? (int) $message['file_id'] : 0;
+                }
+
+                $plan[$change_id][$name]['to'][$at] = array('file_id' => $file_id, 'blank' => ($file_id > 0) && !empty(ws_canvas_message_state($file_id)['pending'])) + $one;
+            }
+        }
+    }
+
+    return $plan;
+}
+
+/**
+ * The files a job's change gives a record's upload fields, or a new record,
+ * for the drawer of the change: every kind of them, each with its field's
+ * label and what is said of the texts drawn into it.
+ *
+ * @param array $viewer
+ * @param array $data   ws_assist_diff_data(): change_id, hidden, status, pictures
+ * @return array the data, its pictures with files
+ */
+function ws_assist_picture_record_files($viewer, $data)
+{
+    $change = empty($data['hidden']) ? db_item("SELECT id, assist_job_id, record_type, record_id, action, fields, snapshot FROM ws_ai_changes WHERE id = '" . (int) $data['change_id'] . "' LIMIT 1") : null;
+
+    if (!is_array($change) || !in_array((string) $change['record_type'], array('form', 'record_new'), true) || !in_array((string) $change['action'], array('create', 'update'), true)) {
+        return $data;
+    }
+
+    $sides = ws_assist_picture_sides($viewer, array($change), true)[(int) $change['id']]['files'] ?? null;
+
+    if ($sides === null) {
+        return $data;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+
+    $values = array_column((array) json_decode((string) $change['fields'], true), 'to', 'name');
+    $asked = ws_change_form_known(ws_change_form_id_of($change, $values))['fields'];
+
+    foreach ($sides as $side => $list) {
+        foreach ($list as $at => $one) {
+            $one['label'] = ws_change_answer_label($asked[$one['field']]['label'] ?? '', $one['field']);
+
+            if ($side === 'to') {
+                $words = ((string) $data['status'] === 'pending') ? ws_change_cover_words((array) ($values['files'][$one['field']] ?? array())) : 0;
+                $one = array('new' => true, 'said' => ($words > 0) ? ws_change_cover_words_text($words) : '') + $one;
+            }
+
+            $sides[$side][$at] = $one;
+        }
+    }
+
+    $data['pictures']['files'] = $sides;
+
+    return $data;
+}
+
+/**
  * The two sides of one field before any file is read. Pure but for lang().
  *
  * @param array  $item      name, from, to, put
  * @param array  $list      ws_assist_picture_list() of its job
  * @param string $shape     ws_assist_picture_shape()
  * @param int    $record_id the file whose picture it is
- * @return array from, to (lists of id, file_id, file, alt, credit, thumb, title, new)
+ * @return array from, to (lists of id, file_id, file, alt, credit, thumb, title, new; of a
+ *               record's files also field, named and for a canvas canvas)
  */
 function ws_assist_picture_plan($item, $list, $shape = 'many', $record_id = 0)
 {
@@ -122,15 +206,7 @@ function ws_assist_picture_plan($item, $list, $shape = 'many', $record_id = 0)
     if ($shape === 'many') {
         $from = (array) ($item['from'] ?? array());
     } elseif ($shape === 'files') {
-        $to = array_map(function ($file) use ($none) {
-            // A canvas has no file until the change is applied.
-            if (!empty($file['canvas'])) {
-                return array('title' => lang('A canvas'), 'new' => true) + $none;
-            }
-
-            return ws_assist_picture_is($file['id'] ?? null) ? $file['id'] : (string) ($file['name'] ?? '');
-        }, $to);
-        $from = array_column((array) ($item['from'] ?? array()), 'name');
+        return ws_assist_picture_plan_files($item, $list, $put, $none);
     } else {
         // Once applied, the file holds the new picture: the old one is a version.
         $from = (($shape === 'one') && !$put) ? array($record_id) : (($shape === 'page') ? array_map('ws_cp_address_file_name', (array) ($item['from']['tags'] ?? array())) : array());
@@ -142,20 +218,68 @@ function ws_assist_picture_plan($item, $list, $shape = 'many', $record_id = 0)
     }
 
     foreach (array_filter($to) as $value) {
-        if (is_array($value)) {
-            $sides['to'][] = $value;
-            continue;
-        }
-
         if (!ws_assist_picture_is($value)) {
             $had = $put[(string) $value] ?? array();
             $sides['to'][] = (($shape === 'one') ? array('file_id' => $record_id) : array('file' => (string) $value)) + array('new' => (bool) $had) + array_intersect_key($had, array('id' => 0, 'alt' => 0, 'credit' => 0)) + $none;
             continue;
         }
 
-        $one = $list[$value] ?? array();
-        $sides['to'][] = array('id' => $value, 'file_id' => (int) ($one['file_id'] ?? 0), 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one),
-            'thumb' => (string) ($one['thumb'] ?? ''), 'title' => (($value[0] === 'p') && $one) ? ws_assist_picture_photo_title($one) : '', 'new' => true) + $none;
+        $sides['to'][] = ws_assist_picture_plan_own((string) $value, $list, $none);
+    }
+
+    return $sides;
+}
+
+/**
+ * One picture of the job in a plan. Pure but for lang().
+ *
+ * @param string $id   m1, p1
+ * @param array  $list ws_assist_picture_list()
+ * @param array  $none an empty entry
+ * @return array
+ */
+function ws_assist_picture_plan_own($id, $list, $none)
+{
+    $one = $list[$id] ?? array();
+
+    return array('id' => $id, 'file_id' => (int) ($one['file_id'] ?? 0), 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one),
+        'thumb' => (string) ($one['thumb'] ?? ''), 'title' => (($id[0] === 'p') && $one) ? ws_assist_picture_photo_title($one) : '', 'new' => true) + $none;
+}
+
+/**
+ * The two sides of a record's upload fields, each entry with its field. A
+ * file is read by its id, as its name may be another file's by now. Pure but
+ * for lang().
+ *
+ * @param array $item name, from, to: upload field => id, name, canvas
+ * @param array $list ws_assist_picture_list()
+ * @param array $put  the pictures put as it was applied, by file name
+ * @param array $none an empty entry
+ * @return array from, to
+ */
+function ws_assist_picture_plan_files($item, $list, $put, $none)
+{
+    $sides = array('from' => array(), 'to' => array());
+
+    foreach (array_keys($sides) as $side) {
+        foreach ((array) ($item[$side] ?? array()) as $field => $file) {
+            $id = $file['id'] ?? null;
+            $name = (string) ($file['name'] ?? '');
+
+            if (!empty($file['canvas'])) {
+                // It has no file of its own until the change is applied.
+                $one = array('title' => lang('A canvas'), 'new' => true, 'canvas' => ws_cp_canvas($file)) + $none;
+            } elseif (ws_assist_picture_is($id)) {
+                $one = ws_assist_picture_plan_own($id, $list, $none);
+            } elseif (((int) $id > 0) || ($name !== '')) {
+                $had = ($side === 'to') ? ($put[$name] ?? array()) : array();
+                $one = array('file_id' => (int) $id, 'file' => $name, 'named' => $name, 'new' => (bool) $had) + array_intersect_key($had, array('id' => 0, 'alt' => 0, 'credit' => 0)) + $none;
+            } else {
+                continue;
+            }
+
+            $sides[$side][] = $one + array('field' => (string) $field);
+        }
     }
 
     return $sides;
@@ -167,14 +291,15 @@ function ws_assist_picture_plan($item, $list, $shape = 'many', $record_id = 0)
  * @param array      $one    ws_assist_picture_plan()'s
  * @param array|null $file   id, name, timestamp
  * @param string     $reason pg_files_refusals()'s, '' for a file they may open
- * @return array id, title, alt, credit, thumb, note, new
+ * @return array id, title, alt, credit, thumb, note, new; a record's file also field
  */
 function ws_assist_picture_shown($one, $file, $reason)
 {
-    $out = array('id' => (string) $one['id'], 'title' => lang('A picture'), 'alt' => '', 'credit' => (string) $one['credit'], 'thumb' => '', 'note' => '', 'new' => !empty($one['new']));
+    $out = array('id' => (string) $one['id'], 'title' => lang('A picture'), 'alt' => '', 'credit' => (string) $one['credit'], 'thumb' => '', 'note' => '', 'new' => !empty($one['new'])) + array_intersect_key($one, array('field' => 0));
+    $canvas = !empty($one['canvas']);
 
     // A photo not fetched yet: its source's small copy.
-    if ((string) $one['title'] !== '') {
+    if (((string) $one['title'] !== '') && !$canvas) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
 
         return array('title' => (string) $one['title'], 'alt' => (string) $one['alt'], 'thumb' => pg_photo_route_host_allowed((string) $one['thumb']) ? (string) $one['thumb'] : '') + $out;
@@ -186,7 +311,10 @@ function ws_assist_picture_shown($one, $file, $reason)
             return array('title' => (string) $one['file']) + $out;
         }
 
-        return array('note' => in_array($reason, array('missing', 'bin'), true) ? lang('Its file was deleted.') : lang('You may not open its folder.')) + $out;
+        // Named as its change names it, a canvas by its kind alone.
+        $title = $canvas ? (string) $one['title'] : (string) ($one['named'] ?? '');
+
+        return (($title !== '') ? array('title' => $title) : array()) + array('note' => in_array($reason, array('missing', 'bin'), true) ? lang('Its file was deleted.') : lang('You may not open its folder.')) + $out;
     }
 
     $name = (string) $file['name'];
@@ -195,7 +323,7 @@ function ws_assist_picture_shown($one, $file, $reason)
         'title' => function_exists('pg_row_own_name') ? pg_row_own_name($name, (int) $file['id']) : $name,
         'alt'   => (string) $one['alt'],
         // Stamped: another picture may stand under the same address.
-        'thumb' => preg_match('/\.(jpe?g|jpe|png|gif|webp|avif|svg)$/i', $name) ? ws_file_thumb_url(PATH . encode_url_path($name) . '?v=' . (int) $file['timestamp']) : '',
+        'thumb' => (empty($one['blank']) && preg_match('/\.(jpe?g|jpe|png|gif|webp|avif|svg)$/i', $name)) ? ws_file_thumb_url(PATH . encode_url_path($name) . '?v=' . (int) $file['timestamp']) : '',
     ) + $out;
 }
 
@@ -209,7 +337,7 @@ function ws_assist_picture_img($one)
 {
     return ($one['thumb'] !== '')
         ? '<img class="ws-assist-pic" src="' . h($one['thumb']) . '" alt="' . h(($one['alt'] !== '') ? $one['alt'] : $one['title']) . '" title="' . h($one['title']) . '" width="56" height="40" loading="lazy" referrerpolicy="no-referrer">'
-        : '<span class="ws-assist-pic" role="img" aria-label="' . h($one['title']) . '" title="' . h($one['title']) . '"><i class="bi bi-image" aria-hidden="true"></i></span>';
+        : '<span class="ws-assist-pic" role="img" aria-label="' . h($one['title']) . '" title="' . h($one['title']) . '"><i class="bi ' . (preg_match('/\.(?!(?:jpe?g|jpe|png|gif|webp|avif|svg)$)[a-z0-9]{1,8}$/i', $one['title']) ? 'bi-file-earmark' : 'bi-image') . '" aria-hidden="true"></i></span>';
 }
 
 /**
@@ -264,7 +392,7 @@ function ws_assist_picture_row_html($fields)
 
 /**
  * One side of a field's pictures in the drawer: each with its name and its
- * line. Pure but for lang().
+ * line, a record's file with its field first (label). Pure but for lang().
  *
  * @param array[] $list
  * @return string
@@ -274,7 +402,7 @@ function ws_assist_picture_list_html($list)
     $html = '';
 
     foreach ((array) $list as $one) {
-        $line = implode(' · ', array_filter(array((($one['alt'] !== '') && (strpos($one['title'], $one['alt']) === false)) ? $one['alt'] : '', $one['note'], $one['credit']), 'strlen'));
+        $line = implode(' · ', array_filter(array((string) ($one['label'] ?? ''), (($one['alt'] !== '') && (strpos($one['title'], $one['alt']) === false)) ? $one['alt'] : '', $one['note'], $one['credit'], (string) ($one['said'] ?? '')), 'strlen'));
         $html .= '<li class="ws-diff-pic">' . ws_assist_picture_img($one) . '<span class="ws-diff-pic-text"><span>' . h($one['title']) . '</span>'
             . (($line !== '') ? '<span class="pg-text-meta">' . h($line) . '</span>' : '') . '</span></li>';
     }

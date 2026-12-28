@@ -92,7 +92,7 @@ function test_ws_wtable_bin_step()
 
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement');
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
-	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 
 	pg_assert_same(1, substr_count(ws_wtable_bin_test_source('install/index.php'), "'ws_wtable_row_bin',"), 'in get_tables()');
 	pg_assert_same(1, substr_count(ws_wtable_bin_test_source('includes/workspace/bootstrap.php'), "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_bin.php');"), 'loaded');

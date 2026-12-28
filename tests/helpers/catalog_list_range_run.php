@@ -46,6 +46,7 @@ function db_items($sql)
 }
 
 function pg_product_attribute_title($label, $name) { return ((string) $label !== '') ? $label : $name; }
+function pg_product_attribute_title_alone($title) { return rtrim($title, ': '); }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 function pg_catalog_reach_visitor() { return array('any' => true); }
 function pg_catalog_closed_products(array $ids) { return array_intersect_key(array(10 => true), array_flip($ids)); }

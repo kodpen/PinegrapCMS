@@ -23,8 +23,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * The amounts of one line given back: as the figures by product count a line
  * (price times quantity without the tax inside it, before the discount), and
- * after its share of the order's discount. What a buyer paid for the parts of
- * a set they kept stays sold, in proportion. Pure.
+ * after its share of the order's discount, a share of the same amount: under
+ * prices with tax the discount holds tax too. What a buyer paid for the parts
+ * of a set they kept stays sold, in proportion. Pure.
  *
  * @param array $row price, sold, tax_total, units, subtotal, discount,
  *                   prices_include_tax, kept_amount (minor units, tax included)
@@ -41,7 +42,7 @@ function pg_order_exchange_line_amounts(array $row)
     $back = ($worth > 0) ? 1 - min(1, max(0, (int) $row['kept_amount']) / $worth) : 1;
     $line = $goods - ($inside ? $tax : 0);
 
-    return array('line' => (int) round($line * $back), 'net' => (int) round(($line - $goods * $share) * $back));
+    return array('line' => (int) round($line * $back), 'net' => (int) round($line * (1 - $share) * $back));
 }
 
 /**

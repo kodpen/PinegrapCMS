@@ -5693,6 +5693,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
 
     $types = ws_change_types();
     $people_ids = array();
@@ -5759,6 +5760,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             if ($field && ($field[0] === 'ids') && !empty($types[$field[1]]['tag'])) {
                 foreach ((array) $item['to'] as $id) {
                     $tokens[] = array('type' => $types[$field[1]]['tag'], 'id' => (int) $id);
+                }
+            }
+
+            // The records its text names.
+            if ($field && ws_plain_field_draws_tags((string) $row['record_type'], (string) $item['name'], $field)) {
+                foreach (array($item['from'] ?? '', $item['to'] ?? '') as $text) {
+                    $tokens = array_merge($tokens, is_string($text) ? ws_tokens(ws_loose_tags_read($text)) : array());
                 }
             }
 
@@ -6048,6 +6056,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             if (ws_change_is_submission($type) && ($field[0] === 'answers')) {
                 $items = array_merge($items, ws_change_answer_rows($action, $item, $form_id, ($uncut > 0) ? 0 : 300));
                 continue;
+            }
+
+            // The records a text names, by their names.
+            if (ws_plain_field_draws_tags($type, $name, $field)) {
+                $item['from'] = ws_plain_field_named($item['from'] ?? null, $refs);
+                $item['to'] = ws_plain_field_named($item['to'] ?? null, $refs);
             }
 
             // A step on a record its chain has yet to make knows no old value.

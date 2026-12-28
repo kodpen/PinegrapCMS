@@ -180,7 +180,8 @@ function test_privacy_copied_import_report()
 		'contacts' => array(array('id' => 8, 'first_name' => 'Defne', 'last_name' => 'Örnek')),
 		'tables' => array(
 			'imports' => array(array('id' => 1, 'status' => 'done', 'report' => json_encode($report)), array('id' => 2, 'status' => 'running', 'report' => json_encode($report)),
-				array('id' => 3, 'status' => 'dry_run', 'report' => json_encode(array('dry' => array('counts' => array('contact' => 1), 'lines' => array(array('kind' => 'contact', 'title' => 'defne@example.test'))))))),
+				array('id' => 3, 'status' => 'dry_run', 'report' => json_encode(array('dry' => array('counts' => array('contact' => 1), 'lines' => array(array('kind' => 'contact', 'title' => 'defne@example.test')),
+					'unplaced' => array('groups' => array(array('kind' => 'contact', 'reason' => 'x', 'count' => 2)), 'lines' => array(array('group' => 0, 'kind' => 'contact', 'title' => 'Ada Su', 'email' => 'ada@example.test'), array('group' => 0, 'kind' => 'contact', 'title' => 'D. Ö.', 'email' => 'defne@example.test')))))))),
 			'import_items' => array(array('id' => 1, 'import_id' => 1, 'kind' => 'contact', 'item_id' => 8, 'source_key' => 'shopify:customer:77')),
 		),
 	));
@@ -190,6 +191,7 @@ function test_privacy_copied_import_report()
 	pg_assert_same('shopify:email:' . hash('sha256', 'defne@example.test'), $now['lines'][0]['key'], 'the address in the key');
 	pg_assert_same(array('Imported already.', 3), array($now['lines'][0]['reason'], $now['more']), 'the rest of the report');
 	pg_assert_same('Deleted customer', json_decode($out['now']['imports'][3], true)['dry']['lines'][0]['title'], 'the check before an import');
+	pg_assert_same(array(array('Ada Su', 'Deleted customer'), array('ada@example.test', 'Deleted customer')), array(array_column(json_decode($out['now']['imports'][3], true)['dry']['unplaced']['lines'], 'title'), array_column(json_decode($out['now']['imports'][3], true)['dry']['unplaced']['lines'], 'email')), 'the names of what it cannot place');
 	pg_assert_same(json_encode($report), $out['now']['imports'][2], 'one still running is left');
 	pg_assert_same(array(2), array_map('intval', $out['left1']['imports']['ids']), 'and listed');
 }

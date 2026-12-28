@@ -259,7 +259,9 @@ function erp_invoice_recurring_rate_differs($line, $rates)
 /**
  * The rates of a line's product, as the invoice form fills them in when it
  * is picked (erp_product_line_rate()); a product keeps no second tax rate.
- * A line paid on the customer's behalf carries no tax and follows no rate.
+ * A line paid on the customer's behalf carries no tax and follows no rate. A
+ * product marked so has lost its own rate, and the zone's is not its rate: a
+ * line that is not marked keeps the one it was agreed with.
  *
  * @param array $line
  * @param int   $account_id
@@ -274,7 +276,11 @@ function erp_invoice_recurring_product_rates($line, $account_id, $products)
 
     $product = $products[(int) ($line['product_id'] ?? 0)] ?? null;
 
-    return is_array($product) ? array('tax_rate' => erp_product_line_rate($product, (int) $account_id)['rate']) : null;
+    if (!is_array($product) || erp_on_behalf_marked($product)) {
+        return null;
+    }
+
+    return array('tax_rate' => erp_product_line_rate($product, (int) $account_id)['rate']);
 }
 
 /**

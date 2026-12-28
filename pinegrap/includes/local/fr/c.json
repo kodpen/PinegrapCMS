@@ -4974,7 +4974,6 @@
     "Counted at the stock location {var:1}.": "Compté à l’emplacement de stock {var:1}.",
     "Counted before the stock at the scan was kept: applying sets the counted figure.": "Compté avant que le stock au moment du scan soit conservé : appliquer fixe le chiffre compté.",
     "Counted by top-level comments; each keeps its replies.": "Comptés par commentaires de premier niveau ; chacun garde ses réponses.",
-    "Counted for each recipient of an order, not for the whole order.": "Compté pour chaque destinataire d’une commande, pas pour toute la commande.",
     "Counted from cancellation": "Compté à partir de l’annulation",
     "Counted from delivery": "Compté à partir de la livraison",
     "Counted from shipping, no delivery recorded": "Compté à partir de l’expédition, aucune livraison enregistrée",

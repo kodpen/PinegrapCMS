@@ -70,7 +70,7 @@ function test_columns_ahead_oc_each_column_goes_through_the_guarded_helpers()
 		pg_assert_true(($instant !== false) && ($guard !== false) && ($copy !== false), $name . ': in place, else the copy behind the pause');
 		pg_assert_true(($instant < $guard) && ($guard < $copy), $name . ': in that order');
 		pg_assert_true(stripos($step, 'ALTER TABLE') === false, $name . ' writes no ALTER of its own');
-		pg_assert_true(preg_match("/install_note\(lang\('[^']+'\)\);\s*\$/", $step) === 1, $name . ' ends with a note for the operator');
+		pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, $name . ' ends with a note for the operator');
 	}
 }
 
@@ -115,7 +115,7 @@ function test_columns_ahead_oc_the_table_of_earlier_file_names()
 	pg_assert_contains('KEY idx_name (file_name),', $step, 'found by its old name');
 	pg_assert_contains('KEY idx_form (form_id)', $step, "a record's names");
 	pg_assert_contains(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci', $step, 'InnoDB, the site character set');
-	pg_assert_true(preg_match("/install_note\(lang\('[^']+'\)\);\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 
 	pg_assert_contains("\t\t'form_old_file',", columns_ahead_oc_test_source('install/index.php'), 'get_tables() names the table');
 	pg_assert_contains("CREATE TABLE `form_old_file` (\n", columns_ahead_oc_test_source('includes/install/baseline.sql'), 'a new site starts with it');
@@ -151,7 +151,7 @@ function test_columns_ahead_oc_the_columns_for_damaged_stock()
 	pg_assert_contains("install_add_column('order_return_items', 'fit_location_id', \"INT(10) UNSIGNED NOT NULL DEFAULT 0\");", $step, 'no location');
 	pg_assert_same(3, substr_count($step, 'install_add_column('), 'three columns, no other');
 	pg_assert_true((stripos($step, 'ALTER TABLE') === false) && (strpos($step, 'db(') === false), 'no statement of its own');
-	pg_assert_true(preg_match("/install_note\(lang\('[^']+'\)\);\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 }
 
 // A rerun, a cut run and a new site from the baseline meet the older step

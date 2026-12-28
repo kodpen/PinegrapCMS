@@ -31,4 +31,5 @@ description: Decisions made, product part 363 (2026-12-25, architect): the door'
 - The test fails for a health, document number, birth date or bank field of a shipped form that is not on that list. A running site keeps its own e-mail and screen.
 
 ## What is left for the owner from this day?
-- A paid form or a booking that shows the pre-information form and the contract; a form field's switch "keep this answer out of e-mails"; one invoice for a customer's orders of a month (#20545); a subscriber skips a delivery or changes it (#20546); goods made from other goods (#20547).
+- A paid form or a booking that shows the pre-information form and the contract; a form field's switch "keep this answer out of e-mails".
+- Decided since (owner, 2026-12-28, `decisions-made-product-415.md`): one invoice for a customer's orders of a month (#20545), a subscriber skips a delivery or changes it (#20546), goods made from other goods (#20547).
