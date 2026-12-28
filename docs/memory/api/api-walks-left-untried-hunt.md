@@ -19,7 +19,7 @@ description: The lines the December hunts of the Site API, storefront API, webho
 - Lists: 481 combinations of list and filter, page by page, nothing skipped or repeated. `GET` lists that count rows instead of holding a place: only the journey among those whose rows move.
 - PATCH of one field on the update routes: only that field changed. A dry run of 367 writing routes wrote nothing.
 - Webhooks: twelve events sent once each while two runs of the job overlapped, with the new state (a local receiver).
-- MCP: 181 read tools without arguments against the same GET, the same answer but for `privacy_inventory`, whose length was the same and whose difference was not looked into; refusals name the field; an update of one field; a stock change whose query fails on a held row answers a JSON error, changes nothing, and the next call goes through.
+- MCP: 181 read tools without arguments against the same GET, the same answer (`privacy_inventory` counts the request log, which each call grows); refusals name the field; an update of one field; a stock change whose query fails on a held row answers a JSON error, changes nothing, and the next call goes through.
 - Orders with variants, exchange orders, transfers, cart quotes, key codes, events and bookings; the ERP's money chain.
 
 ## What is known and stays?
