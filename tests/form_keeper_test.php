@@ -205,7 +205,7 @@ function test_form_keeper_notes_and_settings_keep_a_failed_save()
 {
 	$notes = form_keeper_source('assets/js/workspace.js');
 	$panel = form_keeper_source('assets/js/backend.src.js');
-	$start = (int) strpos($panel, "url: endpoint,\n            method: 'POST'");
+	$start = (int) strpos($panel, "url: endpoint,\n                method: 'POST'");
 	$send = substr($panel, $start, (int) strpos($panel, 'function spot(', $start) - $start);
 
 	pg_assert_contains('if (current && dirty && unreached && editable()) {', $notes, 'a note whose save failed asks before the page is left');
