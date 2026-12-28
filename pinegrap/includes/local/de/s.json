@@ -7699,6 +7699,7 @@
     "Switch the Google Merchant Center feed on and save, so it has an address Google can fetch.": "Schalten Sie den Google-Merchant-Center-Feed ein und speichern Sie, damit er eine Adresse hat, die Google abrufen kann.",
     "Switch the account on and let it bring orders in before registering a webhook. Deliveries are refused until then.": "Schalten Sie das Konto ein und lassen Sie es Bestellungen hereinholen, bevor Sie einen Webhook registrieren. Bis dahin werden Zustellungen abgelehnt.",
     "Switch the engine off when you wait longer than a minute": "Stellen Sie den Motor ab, wenn Sie länger als eine Minute warten",
+    "Switch the job on": "Job einschalten",
     "Switch the rule on and give it a period first.": "Schalten Sie die Regel ein und geben Sie ihr zuerst einen Zeitraum.",
     "Switch the theme": "Design wechseln",
     "Switch them on under Accounts and sign-in › Registration & Membership.": "Schalten Sie sie unter Konten und Anmeldung › Registrierung und Mitgliedschaft ein.",

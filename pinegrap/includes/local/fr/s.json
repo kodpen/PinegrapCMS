@@ -7702,6 +7702,7 @@
     "Switch the Google Merchant Center feed on and save, so it has an address Google can fetch.": "Activez le flux Google Merchant Center et enregistrez, pour qu’il ait une adresse que Google puisse lire.",
     "Switch the account on and let it bring orders in before registering a webhook. Deliveries are refused until then.": "Activez le compte et laissez-le importer des commandes avant d’enregistrer un webhook. Les livraisons sont refusées d’ici là.",
     "Switch the engine off when you wait longer than a minute": "Coupez le moteur si vous attendez plus d’une minute",
+    "Switch the job on": "Activer la tâche",
     "Switch the rule on and give it a period first.": "Activez d’abord la règle et donnez-lui une durée.",
     "Switch the theme": "Changer de thème",
     "Switch them on under Accounts and sign-in › Registration & Membership.": "Activez-les sous Comptes et connexion › Inscription et adhésion.",

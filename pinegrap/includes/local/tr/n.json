@@ -2961,6 +2961,8 @@
     "No rental on sale online right now: come to the rental shop.": "Şu anda çevrim içi ekipman kiralama yok: kiralama dükkanına uğrayın.",
     "No reorder reminder yet.": "Henüz yeniden sipariş hatırlatması yok.",
     "No repeat": "Tekrarlama yok",
+    "No repeating task is handed out and no calendar address is read: no server task runs the scheduled job \"{var:1}\".": "Tekrarlayan görevler dağıtılmıyor, takvim adresleri okunmuyor: “{var:1}” zamanlanmış görevini çalıştıran bir sunucu görevi yok.",
+    "No repeating task is handed out and no calendar address is read: the scheduled job \"{var:1}\" is switched off.": "Tekrarlayan görevler dağıtılmıyor, takvim adresleri okunmuyor: “{var:1}” zamanlanmış görevi kapalı.",
     "No replies yet": "Henüz yanıt yok",
     "No replies yet.": "Henüz yanıt yok.",
     "No replies yet. Be the first to answer.": "Henüz yanıt yok. İlk yanıtı siz yazın.",

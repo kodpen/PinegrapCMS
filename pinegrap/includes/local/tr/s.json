@@ -7730,6 +7730,7 @@
     "Switch the Google Merchant Center feed on and save, so it has an address Google can fetch.": "Google'ın alabileceği bir adresi olması için Google Merchant Center akışını açıp kaydedin.",
     "Switch the account on and let it bring orders in before registering a webhook. Deliveries are refused until then.": "Webhook kaydetmeden önce hesabı açın ve siparişleri içeri almasını sağlayın. O zamana kadar gönderimler reddedilir.",
     "Switch the engine off when you wait longer than a minute": "Bir dakikadan uzun bekleyecekseniz motoru kapatın",
+    "Switch the job on": "Görevi aç",
     "Switch the rule on and give it a period first.": "Önce kuralı açın ve bir süre verin.",
     "Switch the theme": "Tema değiştir",
     "Switch them on under Accounts and sign-in › Registration & Membership.": "Hesaplar ve oturum açma › Kayıt ve Üyelik altında açın.",

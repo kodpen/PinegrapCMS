@@ -312,7 +312,10 @@ if (function_exists('pg_page_revisions_retention') && pg_schema_has('config', 'p
     // The workspace switch, only once its column exists.
     $sql_workspace_setting = '';
 
+    $workspace_switched_on = false;
+
     if (db_item("SHOW COLUMNS FROM config WHERE Field = 'workspace_enabled'")) {
+        $workspace_switched_on = post_value('workspace_enabled') && !db_value("SELECT workspace_enabled FROM config LIMIT 1");
         $sql_workspace_setting = "workspace_enabled = '" . (post_value('workspace_enabled') ? 1 : 0) . "',";
     }
 
@@ -359,6 +362,12 @@ if (function_exists('pg_page_revisions_retention') && pg_schema_has('config', 'p
             " . $sql_workspace_setting . "
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
+
+// The Workspace switched on brings its scheduled job.
+if ($workspace_switched_on) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_job.php');
+    pg_workspace_job_switch_on(false);
+}
 
 // The System Status line on WebP at a picture's own address reads these
 // switches; its ten-minute cache would show the old answer after a change.

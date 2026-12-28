@@ -10185,6 +10185,7 @@
     "The scheduled job carries on by itself; you can leave this page.": "Zamanlanmış görev kendiliğinden sürdürür; bu sayfadan ayrılabilirsiniz.",
     "The scheduled job comes less often than every 15 minutes, or its last runs are not known yet, so e-mail is sent immediately; many e-mails at once wait for its next run.": "Zamanlanmış görev 15 dakikada birden seyrek geliyor ya da son çalışmaları henüz bilinmiyor; bu yüzden e-posta hemen gönderilir, toplu e-posta sonraki çalışmayı bekler.",
     "The scheduled job has not run yet.": "Zamanlanmış görev henüz çalışmadı.",
+    "The scheduled job is switched on.": "Zamanlanmış görev açıldı.",
     "The scheduled job of this site has never run.": "Bu sitenin zamanlanmış görevi hiç çalışmadı.",
     "The scheduled job of this site has not run for {var:1}.": "Bu sitenin zamanlanmış görevi {var:1} süredir çalışmadı.",
     "The scheduled message was deleted.": "Zamanlanmış mesaj silindi.",

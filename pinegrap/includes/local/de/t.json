@@ -10041,6 +10041,7 @@
     "The scheduled flow is live.": "Der geplante Ablauf ist live.",
     "The scheduled job carries on by itself; you can leave this page.": "Der geplante Job macht von selbst weiter; Sie können diese Seite verlassen.",
     "The scheduled job has not run yet.": "Der geplante Job ist noch nicht gelaufen.",
+    "The scheduled job is switched on.": "Der geplante Job ist eingeschaltet.",
     "The scheduled job of this site has never run.": "Der geplante Job dieser Website ist noch nie gelaufen.",
     "The scheduled job of this site has not run for {var:1}.": "Der geplante Job dieser Website ist seit {var:1} nicht gelaufen.",
     "The scheduled message was deleted.": "Die geplante Nachricht wurde gelöscht.",

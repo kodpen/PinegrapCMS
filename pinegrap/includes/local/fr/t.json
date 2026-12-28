@@ -10058,6 +10058,7 @@
     "The scheduled flow is live.": "Le scénario planifié est actif.",
     "The scheduled job carries on by itself; you can leave this page.": "La tâche planifiée continue seule ; vous pouvez quitter cette page.",
     "The scheduled job has not run yet.": "La tâche planifiée ne s’est pas encore exécutée.",
+    "The scheduled job is switched on.": "La tâche planifiée est activée.",
     "The scheduled job of this site has never run.": "La tâche planifiée de ce site n’a jamais tourné.",
     "The scheduled job of this site has not run for {var:1}.": "La tâche planifiée de ce site n’a pas tourné depuis {var:1}.",
     "The scheduled message was deleted.": "Le message planifié a été supprimé.",
