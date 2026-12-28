@@ -60,3 +60,25 @@ function test_home_care_export_lists_the_visits()
 	pg_assert_same('', pg_privacy_export_visits_sql(array()), 'nobody, nothing');
 	pg_assert_contains('pg_privacy_export_visits_sql($contact_ids)', pg_test_function_source('pg_privacy_export_collect'));
 }
+
+// Before "Erase" the office reads what is still ahead: the visits, which lose
+// their customer, and the invoice that stops repeating.
+function test_home_care_erasure_names_visits_and_repeats_ahead()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+
+	$labels = pg_privacy_coming_labels();
+
+	pg_assert_true(isset($labels['visits'], $labels['invoice_repeats']), 'both kinds have a name');
+
+	$visits = pg_privacy_coming_visits(array(array('count' => '58', 'first_at' => '1798381420', 'last_at' => '1803000000', 'first_id' => '7')));
+
+	pg_assert_same(array('visits', 58), array($visits[0]['kind'], $visits[0]['count']), 'two visits a day are one row');
+	pg_assert_same('workspace_calendar.php?month=' . date('Y-m', 1798381420) . '&event=7', $visits[0]['url'], 'opens on the first');
+	pg_assert_same(array(), pg_privacy_coming_visits(array(array('count' => '0', 'first_at' => null, 'last_at' => null))), 'none ahead, no row');
+
+	$source = pg_test_function_source('pg_privacy_coming');
+
+	pg_assert_contains("kind = 'visit' AND ends_at > '", $source, 'a visit that is over is not to come');
+	pg_assert_contains("status = 'active'", $source, 'a stopped repeat is not to come');
+}

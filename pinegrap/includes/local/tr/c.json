@@ -5878,6 +5878,7 @@
     "Customer visits ahead with this person, which stay as they are: {var:1}.": "Bu kişiyle ileri tarihli müşteri ziyaretleri, olduğu gibi kalır: {var:1}.",
     "Customer visits ahead: {var:1}": "İleri tarihli müşteri ziyaretleri: {var:1}",
     "Customer visits on the Work Calendar": "İş Takvimindeki müşteri ziyaretleri",
+    "Customer visits: they stay on the calendar, without the customer": "Müşteri ziyaretleri: müşterisi silinerek takvimde kalır",
     "Customer's IP Address": "Müşterinin IP Adresi",
     "Customer's first name": "Müşterinin adı",
     "Customer's name": "Müşterinin adı",
