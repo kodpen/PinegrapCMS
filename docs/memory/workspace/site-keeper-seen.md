@@ -14,6 +14,10 @@ module: site_keeper_heartbeat
 ## How is it seen?
 - Coordinator (2026-12-27): nothing acts from the mail. Its link opens the panel with `keeper_seen=<mark>`; the screen calls `ws_keeper_seen_mark($viewer, $mark)`, which takes it from an administrator alone.
 
+## Where is it set?
+- On the card "Report" (`ws_keeper_seen_html()`): the minutes, "Somebody is away until" and the deputy, these two only with two addresses or more. The page opened from the link says that the mail was seen (`ws_keeper_seen_opened_html()`); signed out it asks for the sign-in first, so a mail scanner that opens links marks nothing.
+- The switch "A mail when the site is silent" stands under it (`ws_keeper_beat_html()`).
+
 ## What does the site tell the licence service?
 - Architect (2026-12-27): in the licence check's own request, every two hours while a keeper is at work and at each licence check, the field `keeper`: `active`, `runs` (a count), and `notify` (addresses) only while a person turned that on. Off by default; the sentence beside the switch (`pg_keeper_beat_text()`) says which addresses leave the site, to whom and for what.
 - Every two hours and not at each wake: a weekly duty would read as six hours of silence.

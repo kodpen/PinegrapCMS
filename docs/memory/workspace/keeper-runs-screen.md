@@ -21,6 +21,9 @@ description: "Latest runs" on the Site keeper's screen (site_keeper_runs.php): w
 ## How fast is it? (sandbox, 2026-12-28)
 - The whole screen 95 queries, about 36 ms, 202 KB with 44 runs; a run is asked by itself.
 
+## How does a person judge a run?
+- "Good" and "Not like this" at the foot of an open run that ended, while its duty is allowed (`ws_keeper_judge_html()`, `ws_keeper_judge()`). "Not like this" needs a reason. It is a line of the notebook; a later judgement takes the place of the one before, and what was said stands under the buttons.
+
 Tests: `tests/site_keeper_runs_test.php`.
 
 Related: docs/memory/workspace/keeper-running-screen.md, docs/memory/workspace/keeper-notes-screen.md, docs/memory/workspace/site-keeper-alone.md

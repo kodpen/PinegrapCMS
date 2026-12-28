@@ -49252,6 +49252,13 @@ body.workspace.workspace_site_keeper .ws-shell-main {
     white-space: normal;
   }
 }
+/* What a person asks: an order for a duty, and the parts of the report. */
+.ws-keeper-tell,
+.ws-keeper-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
 /* The notebook: a line with what it is under it, its buttons at its end. */
 .ws-keeper-note-list {
   display: grid;

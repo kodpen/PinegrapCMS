@@ -5425,6 +5425,7 @@
     "Somebody has voted, so these two no longer change.": "Oy verildiği için bu iki ayar artık değişmez.",
     "Somebody has voted, so whether the poll takes several answers and whether it is anonymous no longer change.": "Oy verildiği için oylamanın birden çok seçime izin verip vermediği ve anonim olup olmadığı artık değişmez.",
     "Somebody has {var:1} open in the Page Design Studio. Take the bundle back when they are done.": "{var:1} birinin Sayfa Tasarım Stüdyosu'nda açık. İşi bitince paketi geri alın.",
+    "Somebody is away until": "Biri şu güne kadar yok",
     "Somebody is in the conversation now.": "Şu anda konuşmada biri var.",
     "Somebody is waiting on an answer to the {var:1} sent in this week.": "Bu hafta gönderilen {var:1} için yanıt bekleyen biri var.",
     "Somebody marked \"Not in the team\" under Team members has no access, even with this right.": "Ekip üyeleri altında \"Ekipte değil\" olarak işaretlenen kişi, bu yetkisi olsa da erişemez.",

@@ -174,6 +174,7 @@ function ws_keeper_history_text($viewer, $item, $went)
  */
 function ws_keeper_report_card_html($viewer, $keeper, $plan, $offered)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asks.php');
     $report = ws_keeper_report($keeper['report']);
     $to = ws_keeper_report_to($keeper);
     $readers = ws_keeper_readers(ws_keeper_report_named($keeper), $keeper['report']['whose'] ?? null);
@@ -204,5 +205,7 @@ function ws_keeper_report_card_html($viewer, $keeper, $plan, $offered)
         . $select('day', lang('Weekday'), ws_recurrence_weekday_names(), $report['day'], $report['every'] === 'daily')
         . $select('hour', lang('Hour'), $hours, $report['hour'])
         . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_report">' . h(lang('Save')) . '</button></div>'
-        . ($to ? '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_test_mail"><i class="bi bi-envelope" aria-hidden="true"></i>' . h(lang('Send a test mail')) . '</button></div>' : '') . '</section>';
+        . ($to ? '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_test_mail"><i class="bi bi-envelope" aria-hidden="true"></i>' . h(lang('Send a test mail')) . '</button></div>' : '')
+        . ws_keeper_seen_html($to, ws_keeper_seen_read(pg_config_text(WS_KEEPER_SEEN_ROW), $keeper['id']), time())
+        . ws_keeper_beat_html($to, pg_keeper_beat_state(pg_config_text(PG_KEEPER_BEAT_ROW))['on']) . '</section>';
 }

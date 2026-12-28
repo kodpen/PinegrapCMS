@@ -79,7 +79,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
             'day'       => ws_keeper_day_said($allowance, $keeper['assistant']),
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
         ))
-        . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), $week, $stops, $offered, $ahead, $now)
+        . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), $week, $stops, $offered, $ahead, $now, $on)
         . ws_keeper_week_card($keeper, $now)
         . (ws_site_keeper_wakes_ready() ? ws_keeper_wakes_html($waiting, $now) : '')
         . ws_keeper_runs_html(ws_keeper_runs($keeper, '', 0), ws_keeper_report_duties($keeper), ws_keeper_run_of($keeper, $run))
@@ -234,19 +234,27 @@ function ws_keeper_band_html($band)
  * @param bool    $offered whether duties can be changed here
  * @param array   $ahead   ws_keeper_wakes_ahead()
  * @param int     $now
+ * @param bool    $on      whether the keeper is at work, so a person can start a duty
  * @return string HTML
  */
-function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $ahead, $now)
+function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $ahead, $now, $on = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asks.php');
     $rows = '';
+    $start = array();
 
     foreach ($plan['duties'] as $duty) {
-        $rows .= ws_keeper_duty_row_html($viewer, $duty, $last[$duty['key']] ?? null, $week[$duty['key']] ?? null, ws_keeper_paused_by($stops, $duty['key']), $ahead[$duty['key']] ?? 0, $now);
+        $paused = ws_keeper_paused_by($stops, $duty['key']);
+        $rows .= ws_keeper_duty_row_html($viewer, $duty, $last[$duty['key']] ?? null, $week[$duty['key']] ?? null, $paused, $ahead[$duty['key']] ?? 0, $now, $on);
+
+        if ($on && $duty['can'] && ($paused === '')) {
+            $start[$duty['key']] = ws_keeper_duty_called($duty);
+        }
     }
 
     return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-duties"><div class="ws-keeper-may-head"><h2 class="pg-title-section mb-0" id="ws-keeper-duties">' . h(lang('Duties')) . '</h2>'
         . ($offered ? '<a class="pg-button pg-button-quiet pg-button-sm" href="site_keeper.php?step=2"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Change')) . '</a>' : '') . '</div>'
-        . (($rows !== '') ? '<div class="pg-card-inner ws-agset-list">' . $rows . '</div>' : '<p class="pg-text-2 mb-0">' . h(lang('It has no duty now, so it does nothing.')) . '</p>') . '</section>';
+        . (($rows !== '') ? '<div class="pg-card-inner ws-agset-list">' . $rows . '</div>' : '<p class="pg-text-2 mb-0">' . h(lang('It has no duty now, so it does nothing.')) . '</p>') . ws_keeper_tell_html($start) . '</section>';
 }
 
 /**
@@ -259,9 +267,10 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
  * @param string     $paused ws_keeper_paused_by()
  * @param int        $next   its next wake at a time of its own, 0 for none
  * @param int        $now
+ * @param bool       $on     whether the keeper is at work
  * @return string HTML
  */
-function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $now)
+function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $now, $on = false)
 {
     $name = ws_keeper_duty_called($duty);
     $lines = array();
@@ -312,7 +321,7 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
         . implode('', array_map(function ($line) {
             return '<div class="pg-text-meta">' . h($line) . '</div>';
         }, array_filter($lines, 'strlen'))) . '</div><span class="pg-pill ws-agset-state pg-tone-' . $pill['tone'] . '">' . h($pill['label']) . '</span>'
-        . '<div class="d-flex flex-wrap gap-2">' . ($duty['can'] ? (($paused !== '') ? $button('ws_site_keeper_duty_resume', lang('Go on'), 'bi-play') : $button('ws_site_keeper_duty_pause', lang('Pause'), 'bi-pause')) : '')
+        . '<div class="d-flex flex-wrap gap-2">' . ($duty['can'] ? (($paused !== '') ? $button('ws_site_keeper_duty_resume', lang('Go on'), 'bi-play') : ($on ? $button('ws_site_keeper_run_now', lang('Run now'), 'bi-play', ' data-once') : '') . $button('ws_site_keeper_duty_pause', lang('Pause'), 'bi-pause')) : '')
         . $button('ws_site_keeper_duty_remove', lang('Remove'), 'bi-trash', ' data-title="' . h(lang(array('string' => 'Remove “{var:1}”?', 'vars' => $name))) . '" data-message="' . h(lang('It stops at once and its permission goes. What it changed stays. To have it again you write it and allow it anew.')) . '" data-confirm="' . h(lang('Remove')) . '" data-variant="danger"')
         . '</div></div>';
 }
@@ -366,6 +375,7 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
         case 'ws_site_keeper_run':
         case 'ws_site_keeper_run_undo':
         case 'ws_site_keeper_run_why':
+        case 'ws_site_keeper_run_judge':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
 
             return ws_keeper_runs_action($action, $viewer, $request);
@@ -408,6 +418,14 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
         case 'ws_site_keeper_duty_remove':
             $done = ws_keeper_narrow($viewer, array('duties' => array($key => true)), $now);
             break;
+
+        case 'ws_site_keeper_run_now':
+        case 'ws_site_keeper_tell':
+        case 'ws_site_keeper_seen':
+        case 'ws_site_keeper_beat':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asks.php');
+
+            return ws_keeper_asks_action($action, $viewer, $request, $now);
 
         default:
             return ws_action_error(lang('Invalid action.'));

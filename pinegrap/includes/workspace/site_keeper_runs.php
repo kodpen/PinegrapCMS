@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asks.php');
 
 /** The runs drawn at once; "Older runs" brings as many more. */
 define('WS_KEEPER_RUNS_SHOWN', 20);
@@ -233,7 +234,8 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
         . ws_assist_record_html($shown['record'], $kicker)
         . (($refused && $offered) ? '<p class="pg-text-2 mb-0">' . h(lang('It wanted something its permission does not hold.')) . ' <a href="site_keeper.php?step=2">' . h(lang('Change the duties')) . '</a></p>' : '')
         . (ws_keeper_run_undone($viewer, $keeper, (int) $job['id']) ? '<div><label class="pg-field-label" for="' . $id . '">' . h(lang('Why did you undo it?')) . '</label><div class="ws-keeper-share-row"><input type="text" class="pg-input ws-keeper-why" id="' . $id . '" maxlength="300" aria-describedby="' . $id . '-help">'
-            . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-run-why="' . (int) $job['id'] . '">' . h(lang('Save')) . '</button></div><p class="pg-field-help mb-0" id="' . $id . '-help">' . h(lang('It stands in the notebook, and the next runs of the duty read it.')) . '</p></div>' : '');
+            . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-run-why="' . (int) $job['id'] . '">' . h(lang('Save')) . '</button></div><p class="pg-field-help mb-0" id="' . $id . '-help">' . h(lang('It stands in the notebook, and the next runs of the duty read it.')) . '</p></div>' : '')
+        . ws_keeper_judge_html($job, ws_keeper_lesson_duty($keeper, $job), ws_keeper_judged_said($keeper, $job));
 }
 
 /**
@@ -241,7 +243,7 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
  *
  * @param string $action
  * @param array  $viewer
- * @param array  $request duty, before (the list); key (a run); value (the reason)
+ * @param array  $request duty, before (the list); key (a run); value (the reason); good (a judgement)
  * @return array ws_action_ok() with html and, after an act, said; or ws_action_error()
  */
 function ws_keeper_runs_action($action, $viewer, $request)
@@ -280,6 +282,11 @@ function ws_keeper_runs_action($action, $viewer, $request)
         }
 
         $said = $done['ok'] ? lang('The reason is in the notebook.') : '';
+    }
+
+    if ($action === 'ws_site_keeper_run_judge') {
+        $done = ws_keeper_judge($viewer, (int) $job['id'], !empty($request['good']), $text('value'), time());
+        $said = $done['ok'] ? lang('It stands in the notebook now.') : '';
     }
 
     if (isset($done) && !$done['ok']) {

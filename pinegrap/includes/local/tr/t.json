@@ -699,6 +699,7 @@
     "Tell the customer that the quote {{trigger.number}} stays as it is": "{{trigger.number}} numaralı teklifin değişmeyeceğini müşteriye söyleyin",
     "Tell the customer why the return is rejected.": "İadenin neden reddedildiğini müşteriye yazın.",
     "Tell the harbour office what you want done and the boatyard sends you an offer before the work starts.": "Ne yapılmasını istediğinizi liman ofisine söyleyin; tekne bakım alanı iş başlamadan önce size bir teklif gönderir.",
+    "Tell the keeper": "Bekçiye söyle",
     "Tell the maker what you think": "Üreticiye düşüncenizi söyleyin",
     "Tell the moderators about a post that breaks a rule.": "Bir kuralı çiğneyen gönderiyi moderatörlere bildirin.",
     "Tell the moderators about a post that breaks the community guidelines. Only the moderators see your report.": "Topluluk kurallarına aykırı bir gönderiyi moderatörlere bildirin. Şikâyetinizi yalnızca moderatörler görür.",

@@ -19,6 +19,7 @@ $user = validate_user();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asks.php');
 
 $viewer = ws_screen_gate($user);
 
@@ -38,7 +39,7 @@ echo pg_page_shell(array(
 <main id="content" class="container-fluid p-0">
     <div class="ws-shell">
         <div class="ws-shell-main">
-            ' . ws_keeper_screen_html($viewer, isset($_GET['step']) && is_string($_GET['step']) ? $_GET['step'] : '', isset($_GET['run']) && is_string($_GET['run']) ? (int) $_GET['run'] : 0) . '
+            ' . (isset($_GET['keeper_seen']) ? ws_keeper_seen_opened_html($viewer, $_GET['keeper_seen']) : '') . ws_keeper_screen_html($viewer, isset($_GET['step']) && is_string($_GET['step']) ? $_GET['step'] : '', isset($_GET['run']) && is_string($_GET['run']) ? (int) $_GET['run'] : 0) . '
         </div>
     </div>
 </main>
