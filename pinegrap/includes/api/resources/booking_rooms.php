@@ -704,9 +704,11 @@ function api_booking_rooms_update($params) {
 
 }
 
-// A service's needs as sent, checked with the screen's own check. Answers
-// needs: the lists to write, null when they are what the service has.
-function api_booking_needs_prepare($needs, $service_id, $service_ids) {
+// A service's needs as sent, checked with the screen's own check: one no
+// staff member takes keeps a need, or nobody would offer it. $services is
+// pg_booking_agenda_services(). Answers needs: the lists to write, null when
+// they are what the service has.
+function api_booking_needs_prepare($needs, $service_id, $services) {
 
 	$posted = array('seen' => 1);
 
@@ -718,11 +720,19 @@ function api_booking_needs_prepare($needs, $service_id, $service_ids) {
 
 	}
 
-	$checked = pg_booking_needs_checked(array($service_id => $posted), $service_ids, pg_booking_service_needs(array($service_id)), pg_booking_resources());
+	$stored = pg_booking_service_needs(array($service_id));
+
+	$checked = pg_booking_needs_checked(array($service_id => $posted), array_keys($services), $stored, pg_booking_resources());
 
 	foreach ($checked['errors'] as $refused) {
 
 		api_fail_validation(pg_booking_need_refusal_text($refused[2], $refused[3]), 'needs');
+
+	}
+
+	if (pg_booking_unstaffed($services[$service_id] ?? array()) && pg_booking_needs_missing(array($service_id), $checked['needs'], $stored)) {
+
+		api_fail_validation(pg_booking_need_refusal_text('alone'), 'needs');
 
 	}
 
@@ -744,7 +754,7 @@ function api_booking_services_needs($params) {
 
 	}
 
-	$prepared = api_booking_needs_prepare($params['needs'], $id, array_keys($services));
+	$prepared = api_booking_needs_prepare($params['needs'], $id, $services);
 
 	api_dry_run_stop('updated', 'booking_service', array('id' => $id));
 

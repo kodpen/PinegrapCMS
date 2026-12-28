@@ -4639,13 +4639,21 @@ function ws_ai_propose_change($row, &$state, $args)
         $rest = 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ';
     }
 
+    // A change the job applies by itself waits for no person.
+    $applies = '';
+
+    if ($checked['ok'] && ((int) ($row['assist_job_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+        $applies = ws_assist_words_note($row, $type, $action, ($action === 'create') ? 0 : $id, array_keys((array) $change['fields']));
+    }
+
     return array(
         'ok'   => true,
     ) + ((empty($card) || $waits) ? array() : array('card' => $card, 'words' => ws_change_card_told_note($card))) + array(
         // One thing to do while a field is missing: the call that gives it.
-        'note' => !empty($waits) ? ($checked['ok'] ? '' : 'Not proposed yet: no card stands for it. ') . 'Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : ($checked['ok'] ? 'Proposed, not done: it is shown under your answer and the person who asked applies it. ' : 'Kept, not proposed yet: no card stands for it until the rest is given. ')
+        'note' => !empty($waits) ? ($checked['ok'] ? '' : 'Not proposed yet: no card stands for it. ') . 'Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : ($checked['ok'] ? (($applies !== '') ? $applies : 'Proposed, not done: it is shown under your answer and the person who asked applies it. ') : 'Kept, not proposed yet: no card stands for it until the rest is given. ')
             . $gone_told . $rest
-            . ($checked['ok'] ? 'Then call answer, saying that you propose it.' : '')
+            . ($checked['ok'] ? (($applies !== '') ? 'Then call answer, saying what you propose, neither that it is done nor that it waits.' : 'Then call answer, saying that you propose it.') : '')
             . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array(), $state, $key)
             . ws_ai_cover_told($type, $checked['ok'] ? $checked['rows'] : array())
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
@@ -6531,8 +6539,10 @@ function ws_ai_start($row)
     // A flow's assistant job: its brief and nothing of a channel
     // (assist_jobs.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+
         return function_exists('ws_assist_start')
-            ? ws_assist_start($row, $asker)
+            ? ws_assist_words_started($row, ws_assist_start($row, $asker))
             : array('ok' => false, 'error' => lang('The job is no longer open.'), 'state' => null);
     }
 

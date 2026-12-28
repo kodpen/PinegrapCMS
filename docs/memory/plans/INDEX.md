@@ -127,9 +127,6 @@
 - integrations-census-today-2.md: Census (2026-11-17) of the outside services the product connects to today, the rest: mail, SMS, chat, accounts, files, analytics, maps, AI, and what the market's lists hold that is absent here
 - integrations-census-today.md: Census (2026-11-17) of the outside services the product connects to today, the selling side: how they were counted, payments, shipping, marketplaces, e-documents, how a new one is added
 - integrations-census.md: Start file of the integrations census (2026-11-17, the owner's request in the agent channel): what was asked, the parts, the decisions that bind, the summary, what is still to decide
-- load-by-entry-point-site-api-room.md: The Site API's load before the release (architect, 2026-12-27): the next cut keeps its ceiling at 136 MB so the trains have room; what a PR does meanwhile
-- load-by-entry-point-widgets.md: Steps LW1-LW4 of plans/load-by-entry-point.md (owner 2026-12-26, before the release): the widget files leave the general load and are loaded by the door that draws or saves a widget
-- load-by-entry-point.md: Plan (architect, 2026-12-25): what only the general job, the Site API, the panel or one module needs leaves the load of the others; steps LE1-LE7, the widget files LW1-LW4
 - market-table-stakes.md: Plan (owner 2026-11-17): what the Turkish market's lists expect and the product lacks: a Google XML product feed now (TS1); the price sites, Craftgate and the integrators after 2026.11.0
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
 - merge-candidates-census.md: Plan (owner 2026-12-22): six censuses of features built twice: the two searches, log screens, submissions and Data tables, two calendars, the person card, tasks; MC1-MC6, memory only
@@ -158,6 +155,7 @@
 - product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop
 - product-attribute-kinds-steps.md: Steps AK1-AK11 of the plan product-attribute-kinds: the model, the attribute form, the two product pages, the list, Edit Product, the view switch, what leaves the shop, pictures
 - product-attribute-kinds.md: Plan (owner 2026-12-25): product attributes get a kind (colour, swatch, buttons), a use (choice, quality, a way to look at the product) and a meaning; pictures get an order and an alt text
+- product-unit-price.md: Plan (owner 2026-12-28, poll 614, #19491): a product's content amount and unit, and the price per kilo, litre, metre or piece beside its price; steps UP1-UP7
 - qr-reader-own.md: Plan (owner 2026-12-24, poll 433): a QR reader of our own in JavaScript, no library, first for the event door on iPhone Safari, made so other screens can use it; steps QR1-QR4
 - record-likes.md: Plan (owner 2026-12-28, polls 614 and 615, #19378): a signed-in member likes a record once; the count on the record page and in lists, a list ordered by likes; steps RL1-RL4
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size

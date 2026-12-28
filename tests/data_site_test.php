@@ -268,7 +268,7 @@ function test_data_site_schema_step_adds_the_columns_and_the_table_through_the_h
 	pg_assert_contains(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci', $step, 'InnoDB, the site character set');
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement, no data moved');
-	pg_assert_true(preg_match("/install_note\\('[^']+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 }
 
 function test_data_site_the_table_is_one_of_the_software_tables()

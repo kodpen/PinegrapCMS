@@ -135,8 +135,8 @@ function test_workspace_assist_picture_more_plan()
 
 	pg_assert_same(array('from' => array('|5|'), 'to' => array('m1|10|')), $told(ws_assist_picture_plan(array('from' => 'aa', 'to' => 'm1'), $list, 'one', 5)));
 	pg_assert_same(array('from' => array(), 'to' => array('m1|5|')), $told(ws_assist_picture_plan(array('from' => 'aa', 'to' => 'bb', 'put' => $put), $list, 'one', 5)), 'applied, the file holds the new one');
-	pg_assert_same(array('from' => array('|0|old.jpg'), 'to' => array('m1|10|', '|0|b.pdf')), $told(array_map('array_values', ws_assist_picture_plan(array('from' => array('Cover' => array('id' => 4, 'name' => 'old.jpg')),
-		'to' => array('Cover' => array('id' => 'm1', 'name' => 'x'), 'Side' => array('id' => 9, 'name' => 'b.pdf'))), $list, 'files'))));
+	pg_assert_same(array('from' => array('|4|old.jpg'), 'to' => array('m1|10|', '|9|b.pdf')), $told(array_map('array_values', ws_assist_picture_plan(array('from' => array('Cover' => array('id' => 4, 'name' => 'old.jpg')),
+		'to' => array('Cover' => array('id' => 'm1', 'name' => 'x'), 'Side' => array('id' => 9, 'name' => 'b.pdf'))), $list, 'files'))), 'a file by its id: its name may be another\'s by now');
 	pg_assert_same(array('from' => array(), 'to' => array('m1|10|')), $told(array_map('array_values', ws_assist_picture_plan(array('to' => array('sd_3' => 'm1')), $list, 'places'))));
 }
 
@@ -208,5 +208,100 @@ function test_workspace_assist_picture_more_beside_a_canvas()
 
 	$sides = ws_assist_picture_plan(array('to' => $to), array('m1' => array('id' => 'm1', 'file_id' => 10, 'alt' => '')), 'files');
 	pg_assert_same(array('', 'A canvas', ''), array_column($sides['to'], 'title'), 'the card names the canvas too');
-	pg_assert_same(array('title' => 'A canvas', 'thumb' => '', 'note' => '', 'new' => true), array_intersect_key(ws_assist_picture_shown($sides['to'][1], null, 'missing'), array('title' => 0, 'note' => 0, 'thumb' => 0, 'new' => 0)));
+	pg_assert_same(array('Cover', 'Banner', 'Side'), array_column($sides['to'], 'field'), 'each with its field');
+	$shown = ws_assist_picture_shown($sides['to'][1], null, 'missing');
+	pg_assert_same(array('A canvas', '', 'Its file was deleted.', true), array($shown['title'], $shown['thumb'], $shown['note'], $shown['new']), 'a canvas that is gone');
+}
+
+// Each kind of picture an upload field can get, for a reader who may open it
+// and for one who may not: named for both, its picture and address for the
+// first alone. File 7 is a site's, 71 drawn in a conversation, 72 the canvas
+// of message 12, 73 one not drawn yet, 10 made by the job.
+function test_workspace_assist_picture_more_drawer_of_a_record()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PATH', '/');
+function lang($text) { return is_array($text) ? str_replace('{var:1}', is_array($text['vars']) ? $text['vars'][0] : $text['vars'], $text['string']) : $text; }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function e($text) { return addslashes((string) $text); }
+function encode_url_path($text) { return rawurlencode($text); }
+function ws_file_thumb_url($url) { return $url . '&thumb'; }
+function pg_photo_route_host_allowed($url) { return strpos($url, 'https://api.openverse.org/') === 0; }
+function pg_files_refusals($ids, $viewer) { return ($viewer['id'] === 1) ? array() : array_fill_keys($ids, 'workspace'); }
+function ws_change_types() { return array_fill_keys(array('form', 'record_new'), array('fields' => array('files' => array('record_files', array(20), 'Files', '__files')))); }
+function ws_change_field($type, $name) { return $type['fields'][$name] ?? null; }
+function ws_message($id) { return array('id' => $id, 'file_id' => ($id === 12) ? 72 : 73, 'deleted_at' => 0); }
+function ws_canvas_message_state($id) { return array('pending' => $id === 73); }
+function ws_canvas_open_doc($id) { return ($id === 71) ? json_decode('{"layers":[{"type":"svg","markup":"<g><text>Sale</text></g>"}]}') : null; }
+function ws_change_form_id_of($row, $values) { return 3; }
+function ws_change_form_known($id) { return array('name' => 'Blog', 'fields' => array('cover' => array('label' => 'Cover picture:'))); }
+function ws_change_answer_label($label, $name) { return ($label !== '') ? rtrim($label, ':') : $name; }
+function ws_plain_field_words($text) { return (string) $text; }
+function ws_change_name_value() { return null; }
+function ws_assist_diff_correct_html() { return ''; }
+function ws_canvas_ai_photo_load() {}
+function pg_photo_credit_text($credit) { return 'Photo by ' . $credit['creator']; }
+function db_value($sql) {
+	return json_encode(array('made' => array(array('id' => 'm1', 'kind' => 'picture', 'state' => 'done', 'status' => 'done', 'file_id' => 10, 'name' => 'made.png', 'alt' => 'A loaf')),
+		'photos' => array(array('id' => 'p1', 'source' => 'openverse', 'photo' => 'x', 'title' => 'Bread', 'alt' => 'Bread', 'thumb' => 'https://api.openverse.org/v1/x', 'credit' => array('source' => 'openverse', 'creator' => 'Maria', 'license' => 'cc0')))));
+}
+function db_items($sql) {
+	$names = array(7 => 'site.jpg', 71 => 'drawn.png', 72 => 'canvas.png', 73 => 'blank.png', 10 => 'made.png', 8 => 'plan.pdf');
+	preg_match('/id IN \(([0-9,]+)\)/', $sql, $ids);
+	return array_map(function ($id) use ($names) { return array('id' => $id, 'name' => $names[$id] ?? '', 'timestamp' => 5); }, array_filter(array_map('intval', explode(',', $ids[1] ?? '')), function ($id) use ($names) { return isset($names[$id]); }));
+}
+function db_item($sql) { return $GLOBALS['change']; }
+foreach (array('assist_picture', 'change_picture', 'change_cover', 'assist_picture_card', 'assist_record_new') as $file) {
+	eval('?>' . preg_replace('/^\s*require_once\(.*\n/m', '', file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php')));
+}
+if (!function_exists('ws_assist_made_done')) {
+	function ws_assist_made_done($config) { return (array) ($config['made'] ?? array()); }
+}
+$new = function ($id, $name = '', $more = array()) { return array('id' => $id, 'name' => $name, 'new' => 1) + $more; };
+$to = array('cover' => $new(0, '', array('canvas' => 'file:71')), 'b' => $new(0, '', array('canvas' => 12)), 'c' => $new(0, '', array('canvas' => 13)),
+	'd' => $new(7, 'site.jpg'), 'e' => $new('m1', 'A picture'), 'f' => $new('p1', 'Photo'), 'g' => $new(8, 'plan.pdf'), 'h' => $new(99, 'gone.jpg'));
+$out = array();
+foreach (array('all' => $to, 'alone' => array('cover' => $to['cover'])) as $case => $files) {
+	$change = array('id' => 5, 'assist_job_id' => 2, 'record_type' => 'record_new', 'record_id' => 0, 'action' => 'create', 'status' => 'pending', 'fields' => json_encode(array(
+		array('name' => 'files', 'from' => null, 'to' => $files))));
+	foreach (array(1, 2) as $reader) {
+		$data = ws_assist_picture_record_files(array('id' => $reader), array('change_id' => 5, 'hidden' => false, 'status' => 'pending', 'pictures' => array()));
+		foreach ($data['pictures']['files']['to'] as $one) {
+			$out[$case][$reader][$one['field']] = array($one['title'], $one['thumb'], $one['note']);
+		}
+		$out[$case . '_label'][$reader] = array($data['pictures']['files']['to'][0]['label'], $data['pictures']['files']['to'][0]['said'] !== '');
+	}
+}
+$words = array('reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '', 'may_apply' => false, 'may_dismiss' => false, 'url' => '', 'title' => '');
+$out['html'] = ws_assist_rn_diff_html($data + $words, $change, array('cover' => 'Cover picture'), 'Blog')['body'];
+$out['hidden'] = ws_assist_picture_record_files(array('id' => 1), array('change_id' => 5, 'hidden' => true, 'status' => 'pending', 'pictures' => array()))['pictures'];
+$change['record_type'] = 'page';
+$out['page'] = ws_assist_picture_record_files(array('id' => 1), array('change_id' => 5, 'hidden' => false, 'status' => 'pending', 'pictures' => array()))['pictures'];
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$closed = 'You may not open its folder.';
+	pg_assert_same(null, $run['error'] ?? null);
+	pg_assert_same(array(
+		'cover' => array('drawn.png', '/drawn.png?v=5&thumb', ''), 'b' => array('canvas.png', '/canvas.png?v=5&thumb', ''), 'c' => array('blank.png', '', ''),
+		'd' => array('site.jpg', '/site.jpg?v=5&thumb', ''), 'e' => array('made.png', '/made.png?v=5&thumb', ''), 'f' => array('Photo “Bread”', 'https://api.openverse.org/v1/x', ''),
+		'g' => array('plan.pdf', '', ''), 'h' => array('gone.jpg', '', 'Its file was deleted.'),
+	), $run['all'][1], 'one who may open them');
+	pg_assert_same(array(
+		'cover' => array('A canvas', '', $closed), 'b' => array('A canvas', '', $closed), 'c' => array('A canvas', '', $closed),
+		'd' => array('site.jpg', '', $closed), 'e' => array('A picture', '', $closed), 'f' => array('Photo “Bread”', 'https://api.openverse.org/v1/x', ''),
+		'g' => array('plan.pdf', '', $closed), 'h' => array('gone.jpg', '', 'Its file was deleted.'),
+	), $run['all'][2], 'one who may not');
+	pg_assert_same(array('cover' => array('drawn.png', '/drawn.png?v=5&thumb', '')), $run['alone'][1], 'a canvas and nothing else');
+	pg_assert_same(array('Cover picture', true), $run['alone_label'][1], 'its field, and that a text is part of the drawing');
+	pg_assert_contains('<td>Cover picture</td><td><ul class="ws-diff-pics">', $run['html']);
+	pg_assert_same(false, strpos($run['html'], 'drawn.png'), 'nothing of it for who may not open it');
+	pg_assert_same(array(), $run['hidden'], 'no values, no pictures');
+	pg_assert_same(array(), $run['page'], 'another kind keeps its own');
 }
