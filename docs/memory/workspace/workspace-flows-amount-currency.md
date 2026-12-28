@@ -5,12 +5,12 @@ description: The shop's currency beside an amount in the Flows quick setup and o
 
 ## Which fields show a currency?
 - Every field that holds an amount in the shop's own currency: "Only when" of the quick setup, a condition on a value of a record read, on a count kept in money or on a record's field, a condition of the box that finds records, a field of the box that changes a record.
-- It is found from the field's own type, never from a list of names: `ws_flow_record_get_outputs()`, `ws_step_records_find_form()`, the counts and `ws_flow_money_marked()` add `currency` (the code) to a `money` field. A count, days or stock carries none.
+- It is found from the field's own type, never from a list of names: `ws_flow_record_get_outputs()`, `ws_step_records_find_form()`, the counts and `ws_flow_shop_money()` mark it `money`; the code stands once, as `currency` of the quick setup's catalogue and of the canvas's `steps`. A count, days or stock carries no mark.
 - None where the shop's code would be wrong: an ERP document, a return and a refund are in the currency of their own record (`ws_change_currency_read_money()`, `ws_change_currency_own()`), a workflow table's money column in the column's. The `amount` a payment or subscription event gives is typed in minor units and is no money type: none there either.
 - Before #22402 the canvas showed none at all, and the quick setup lost the type: money became `number` on its way.
 
 ## How is it drawn?
-- `currencyBeside(input, code)` of `workspace_flow.js` (`window.PGWsFlow.currencyBeside`), used by the canvas and by `whenRow()` of `workspace_flow_quick.js`: an `input-group` with the code in an `input-group-text`, tied to the field by `aria-describedby`. No code, no change.
+- `currencyBeside(input, code)` of `workspace_flow.js` (`window.PGWsFlow.currencyBeside`), used by the canvas (with `shopMoney()`) and by `whenRow()` of `workspace_flow_quick.js`: an `input-group` with the code in an `input-group-text`, tied to the field by `aria-describedby`. No code, no change.
 
 ## What is typed?
 - "Only when" and a condition on a value of a record: whole units, `1250.50` (`ws_flow_record_get_money()` turns the record's minor units into units before the comparison). A record's field and a change's field are kept in minor units and shown as units. Neither was changed.

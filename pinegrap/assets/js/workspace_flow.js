@@ -924,7 +924,9 @@
             mcp: steps.mcp || [],
             // Why a list is empty and what is said of a chosen value it does
             // not hold, by list (ws_flow_lists_form()).
-            lists: steps.lists || {}
+            lists: steps.lists || {},
+            // The shop's currency, beside its amounts (shopMoney()).
+            currency: steps.currency || ''
         };
     }
 
@@ -7102,6 +7104,39 @@
         return [ask, pop];
     }
 
+    // The code of the shop's currency for an amount kept in it, '' for a
+    // plain number and for an amount in a currency of its own. The server
+    // marks a value, a count or a field that holds one (money).
+    function shopMoney(item) {
+        return (item && item.money) ? stepLists().currency : '';
+    }
+
+    // The currency beside a box that takes an amount, read out with it. The
+    // box is wrapped where it stands (with what is drawn round it, `box`);
+    // without a code it stays as it is. Gives what stands in its place.
+    function currencyBeside(input, code, box) {
+        var part = box || input;
+
+        if (!code) {
+            return part;
+        }
+
+        var group = el('div', 'input-group input-group-sm');
+        var said = el('span', 'input-group-text', code);
+
+        said.id = 'wsf-c' + (++uid);
+
+        if (part.parentNode) {
+            part.parentNode.replaceChild(group, part);
+        }
+
+        group.appendChild(part);
+        group.appendChild(said);
+        input.setAttribute('aria-describedby', ((input.getAttribute('aria-describedby') || '') + ' ' + said.id).trim());
+
+        return group;
+    }
+
     // A labelled control with an optional help (helpSplit()). A tick (a
     // checkbox, .pg-checkbox) stands before its label on one line, the help
     // under the label; any other control stands under its label.
@@ -7382,7 +7417,7 @@
         var add = function (token, item) {
             if (!keys[item.key]) {
                 keys[item.key] = true;
-                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list, column: item.column || null, values: item.values || null });
+                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list, column: item.column || null, values: item.values || null, money: !!item.money });
             }
         };
 
@@ -13267,10 +13302,20 @@
 
         help = ((node.kind === 'records_find') && (column.type === 'number')) ? t('fl_find_number_help') : help;
 
-        return valueField(node, t('fl_rows_where_value'), whereShown(column, current), 500, function (text) {
+        var wrap = valueField(node, t('fl_rows_where_value'), whereShown(column, current), 500, function (text) {
             item.value = whereKept(column, text);
             keep();
         }, false, help);
+        var input = wrap.querySelector('.wsf-values');
+        var holder = wrap.querySelector('.wsf-values-box');
+
+        if (holder) {
+            holder.classList.add('flex-fill', 'min-w-0');
+        }
+
+        currencyBeside(input, shopMoney(column), holder);
+
+        return wrap;
     }
 
     // A tried box's conditions in words, a line each: the column's name, the
@@ -15977,7 +16022,7 @@
             return;
         }
 
-        conditionCompare(box, node, rule, choices, (picked && (picked.type === 'number')) ? { kind: 'number' } : null);
+        conditionCompare(box, node, rule, choices, (picked && (picked.type === 'number')) ? { kind: 'number', money: picked.money } : null);
     }
 
     // A count compared with a number; a count of a channel's tasks reads one
@@ -16030,7 +16075,7 @@
             box.appendChild(field(t('fl_cond_threshold'), most));
         }
 
-        conditionCompare(box, node, rule, lists.counts.map(function (op) { return [op, lists.operators[op] || op]; }), null);
+        conditionCompare(box, node, rule, lists.counts.map(function (op) { return [op, lists.operators[op] || op]; }), (info && info.money) ? { kind: 'number', money: true } : null);
     }
 
     // A field of a record compared with a value.
@@ -16135,6 +16180,7 @@
         }
 
         box.appendChild(field(t('fl_cond_value'), input, (rule.op === 'within') ? t('fl_cond_within_help') : ''));
+        currencyBeside(input, shopMoney(meta));
     }
 
     // The site's decimal mark (ws_flow_js_config()): ',' where the panel writes 1.234,5.
@@ -16346,6 +16392,8 @@
             });
             var row = field(meta.label, input);
 
+            currencyBeside(input, shopMoney(meta));
+
             if (state.edit) {
                 var remove = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_change_remove'), 'bi-x');
 
@@ -16453,7 +16501,10 @@
             if (!refused && note.parentNode) {
                 note.parentNode.removeChild(note);
             } else if (refused && input.parentNode && !note.parentNode) {
-                input.parentNode.insertBefore(note, input.nextSibling);
+                // Under the currency beside the box too (currencyBeside()).
+                var shown = input.closest('.input-group') || input;
+
+                shown.parentNode.insertBefore(note, shown.nextSibling);
             }
 
             return refused;
@@ -23060,5 +23111,5 @@
         });
     }
 
-    window.PGWsFlow = { start: start, mount: mount, showAction: showAction, runFlag: runFlag, embed: embed, boxForm: boxForm, boxKind: boxKind, boxConfig: boxConfig, boxOffered: boxOffered, boxMeta: boxMeta, offerCard: offerCard, drafts: { here: draftHere, free: draftFree, leave: draftLeave, show: draftShow } };
+    window.PGWsFlow = { currencyBeside: currencyBeside, start: start, mount: mount, showAction: showAction, runFlag: runFlag, embed: embed, boxForm: boxForm, boxKind: boxKind, boxConfig: boxConfig, boxOffered: boxOffered, boxMeta: boxMeta, offerCard: offerCard, drafts: { here: draftHere, free: draftFree, leave: draftLeave, show: draftShow } };
 })();
