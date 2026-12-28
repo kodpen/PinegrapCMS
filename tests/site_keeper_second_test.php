@@ -286,10 +286,11 @@ function test_site_keeper_second_a_held_change_is_written_with_its_assistant_in_
 {
 	$out = site_keeper_second_test_run('
 		$assistant = "model:4"; change(1); ws_keeper_hold(1, 100); ws_keeper_held_apply(100);
-		$assistant = "ai"; change(2); ws_keeper_hold(2, 100); ws_keeper_held_apply(100); $out = array($as, $hand);');
+		$assistant = "ai"; change(2); ws_keeper_hold(2, 100); ws_keeper_held_apply(100); $out = array($as, $hand);
+		$assistant = "model:7"; change(3); ws_keeper_hold(3, 100); $out[] = array(ws_keeper_held_apply(100), count($as), ws_keeper_held()["held"], db_value("SELECT status FROM ws_ai_changes WHERE id = 3"));');
 
 	if ($out !== null) {
-		pg_assert_same(array(array(4, 0), 'none'), $out);
+		pg_assert_same(array(array(4, 0), 'none', array(0, 2, array(), 'pending')), $out, 'one whose assistant is gone stays a proposal');
 	}
 }
 
