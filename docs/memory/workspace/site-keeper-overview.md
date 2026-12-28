@@ -19,13 +19,13 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 
 ## Which file holds what?
 - The record, its states, who may change it, its row in Site Settings: `site-keeper-row.md`.
-- What it writes down for its next run: `site-keeper-notebook.md`; its upkeep, the lesson from an Undo: `site-keeper-upkeep.md`.
+- Its notes for the next run: `site-keeper-notebook.md`; how they are kept clean, the lesson from an Undo: `site-keeper-upkeep.md`.
 - Who acts in its runs, who hears of a failure: `site-keeper-actor.md`.
-- What a plan holds, its check, the cut to a person's rights: `site-keeper-plan.md`.
-- How the plan is asked for, what a changed one asks again: `site-keeper-plan-question.md`.
-- Propose, Allow, taking away, the history, the trial week: `site-keeper-permission-kept.md`.
-- The permission in a job: reads, changes, tools, MCP servers, who decides on a proposal: `site-keeper-gate.md`.
-- What a run applies by itself, the guard before the write: `site-keeper-alone.md`; open proposals: `site-keeper-waiting.md`.
+- What a plan holds, its check, the cut to a person's rights, the estimate: `site-keeper-plan.md`.
+- How the plan is asked for: `site-keeper-plan-question.md`.
+- Propose, Allow, taking away, the trial week: `site-keeper-permission-kept.md`.
+- The permission in a job, who decides on a proposal: `site-keeper-gate.md`.
+- What a run applies by itself, the guard before the write: `site-keeper-alone.md`; the list after words from outside: `site-keeper-alone-list.md`; open proposals: `site-keeper-waiting.md`.
 - What it leaves alone: `site-keeper-guards.md`.
 - The duties as flows and the report channel: `site-keeper-duties.md`; their wakes, the alert of a silent keeper: `site-keeper-wakes.md`.
 - The second check, quiet hours: `site-keeper-second.md`; a faulty model version: `site-keeper-licence-answer.md`.
@@ -33,8 +33,8 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The mail at once: `site-keeper-report.md`; the summary: `site-keeper-summary.md`.
 - The duty "Daily digest": `keeper-digest-duty.md`; "Watch security": `keeper-security-duty.md`.
 - What a run reads: `site-keeper-reads.md`; its ceilings, a cut run: `site-keeper-ceilings.md`.
-- What a run may claim, and what not: `site-keeper-checks.md`; how it writes articles: `site-keeper-articles.md`.
-- The wakes a run sets itself: `site-keeper-single-wakes.md`; tried with nobody signed in: `site-keeper-proofs.md`.
+- What a run may claim, and what not: `site-keeper-checks.md`; how it writes: `site-keeper-articles.md`, `site-keeper-posts.md`.
+- Wakes a run sets: `site-keeper-single-wakes.md`; tried with nobody signed in: `site-keeper-proofs.md`.
 
 ## How is a new part added?
 - A new right goes into the plan (`ws_keeper_plan()`), the cut (`site_keeper_plan.php`), the difference (`site_keeper_plan_difference.php`), narrowing (`ws_keeper_plan_narrow()`) and the gate in one PR; one the gate does not ask is no right.

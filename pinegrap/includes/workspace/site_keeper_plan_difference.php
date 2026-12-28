@@ -111,6 +111,10 @@ function ws_keeper_plan_difference($old, $new)
                 $say('touch', $duty, $about);
             }
 
+            foreach ($duty['alone'] as $entry) {
+                $say('alone', $duty, $entry);
+            }
+
             continue;
         }
 
@@ -148,6 +152,10 @@ function ws_keeper_plan_difference($old, $new)
             }
         }
 
+        foreach (ws_keeper_alone_new($duty['alone'], $was['alone']) as $entry) {
+            $say('alone', $duty, $entry);
+        }
+
         $tools = array_column($was['mcp'], 'tools', 'id');
 
         foreach ($duty['mcp'] as $server) {
@@ -156,6 +164,10 @@ function ws_keeper_plan_difference($old, $new)
                     $say('mcp', $duty, $server['name'] . ': ' . $name);
                 }
             }
+        }
+
+        foreach (array_diff($duty['pictures'], $was['pictures']) as $about) {
+            $say('pictures', $duty, $about);
         }
 
         foreach ($duty['wakes'] as $wake) {
@@ -258,6 +270,15 @@ function ws_keeper_note_text($note)
         case 'idle':
             return lang(array('string' => '{var:1}: left out, as nothing is changed there.', 'vars' => $about));
 
+        case 'alone':
+            return lang(array('string' => '{var:1}: it asks a person after reading from outside, as this change or its value cannot be allowed there.', 'vars' => $about));
+
+        case 'alone_range':
+            return lang(array('string' => '{var:1}: it asks a person after reading from outside, as the duty does not say from where to where.', 'vars' => $about));
+
+        case 'alone_idle':
+            return lang(array('string' => '{var:1}: it asks a person after reading from outside, as the duty does not make this change by itself.', 'vars' => $about));
+
         case 'wake':
             return lang('A time or an event it should wake on could not be read and was left out.');
 
@@ -333,6 +354,10 @@ function ws_keeper_wake_text($viewer, $wake)
  */
 function ws_keeper_difference_text($viewer, $item, $assistant = '')
 {
+    if ($item['code'] === 'alone') {
+        return lang(array('string' => 'By itself also after reading from outside: {var:1}', 'vars' => ws_keeper_alone_text($item['about'])));
+    }
+
     $about = is_array($item['about']) ? ws_keeper_wake_text($viewer, $item['about']) : (in_array($item['code'], array('address', 'web', 'mcp', 'assistant'), true) ? $item['about'] : ws_keeper_named($item['about']));
 
     switch ($item['code']) {
@@ -380,6 +405,9 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
         case 'web':
         case 'mcp':
             return lang(array('string' => 'A new source: {var:1}', 'vars' => $about));
+
+        case 'pictures':
+            return lang(array('string' => 'It may use the pictures of: {var:1}', 'vars' => ws_assist_outside_address_label($about)));
 
         case 'wake':
             return lang(array('string' => 'A new time to wake: {var:1}', 'vars' => $about));

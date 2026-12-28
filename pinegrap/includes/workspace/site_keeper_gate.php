@@ -68,7 +68,9 @@ function ws_keeper_duty_of($keeper, $job)
 
     foreach ($plan ? $plan['duties'] : array() as $duty) {
         if (ws_site_keeper_duty_node($duty['key']) === $box) {
-            return ws_keeper_plan_duty($plan, $duty['key']);
+            $duty = ws_keeper_plan_duty($plan, $duty['key']);
+
+            return $duty ? $duty + array('about' => ws_keeper_alone_about(json_decode((string) ($job['config'] ?? ''), true))) : null;
         }
     }
 

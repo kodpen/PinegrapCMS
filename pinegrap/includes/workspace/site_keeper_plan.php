@@ -26,8 +26,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_alone_list.php');
+
 /** The shape of a plan; one of another version is no plan. */
 define('WS_KEEPER_PLAN_VERSION', 1);
+
+/** The ready duty that follows the addresses a person lists (site_keeper_news.php). */
+define('WS_KEEPER_NEWS', 'news');
 
 /** What a plan and an entry hold at most. */
 define('WS_KEEPER_DUTIES_MAX', 20);
@@ -308,8 +313,12 @@ function ws_keeper_duty($duty)
         'outside_texts' => (($duty['outside_texts'] ?? null) === true),
         'tier3'   => $list('tier3', 100, 120),
         'reads'   => $list('reads', 50, 32),
+        // Done alone after words from outside too (site_keeper_alone_list.php).
+        'alone'   => ws_keeper_alone($duty['alone'] ?? null),
         'because' => array(),
         'web'     => ws_assist_outside_web_normalize($duty['web'] ?? null),
+        // Of those, the ones a person ticked "its pictures may be used".
+        'pictures' => array(),
         // The "Do not touch" lines a person took off for it (site_keeper_guards.php).
         'touch'   => array_values(array_intersect(array('legal', 'checkout', 'prices', 'home'), is_array($duty['touch'] ?? null) ? array_filter($duty['touch'], 'is_string') : array())),
         'web_search' => (($duty['web_search'] ?? null) === true),
@@ -322,6 +331,10 @@ function ws_keeper_duty($duty)
         'tokens_day' => max(0, ws_scheduled_draft_int($duty['tokens_day'] ?? 0)),
         'fits'       => (($duty['fits'] ?? true) !== false),
     );
+
+    if ($out['ready'] === WS_KEEPER_NEWS) {
+        $out['pictures'] = array_values(array_intersect($out['web'], ws_assist_outside_web_normalize($duty['pictures'] ?? null)));
+    }
 
     foreach (is_array($duty['wakes'] ?? null) ? $duty['wakes'] : array() as $wake) {
         $wake = ws_keeper_wake($wake);
@@ -603,6 +616,11 @@ function ws_keeper_duty_settle($duty, $names)
     }
 
     $duty['tier3'] = array_values($duty['tier3']);
+    list($duty['alone'], $gone) = ws_keeper_alone_settled($duty, $names);
+
+    foreach ($gone as $name) {
+        $duty['notes'][] = array('code' => 'alone_idle', 'about' => $name);
+    }
 
     if ($duty['publish'] && (($duty['areas']['page_new'] ?? '') !== 'apply')) {
         $duty['publish'] = false;
@@ -638,7 +656,7 @@ function ws_keeper_duty_settle($duty, $names)
  * never the answer's. Pure.
  *
  * @param mixed   $answer    ws_keeper_ask_parse()
- * @param array[] $duties    key, text, ready
+ * @param array[] $duties    key, text, ready, sources, pictures
  * @param array   $lists     ws_keeper_lists()
  * @param string  $assistant ai or model:<id>
  * @param mixed   $report_to the addresses the administrator gave
@@ -661,12 +679,37 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
 
     foreach (array_values((array) $duties) as $at => $duty) {
         $entry = $found[$at + 1] ?? null;
+        $follows = (string) ($duty['ready'] ?? '') === WS_KEEPER_NEWS;
+        $entry = ($follows && ($entry !== null)) ? array('web' => array()) + $entry : $entry;
         $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? ''));
         $checked = array('key' => $duty['key'] ?? '', 'text' => $duty['text'] ?? '', 'ready' => $duty['ready'] ?? '') + $checked;
+        $checked = $follows ? ws_keeper_news_duty($checked, $duty['sources'] ?? array(), $duty['pictures'] ?? array()) : $checked;
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
     }
 
     return ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => $assistant, 'report_to' => $report_to, 'report_channel' => $channel, 'duties' => $out));
+}
+
+/**
+ * The duty's entry with the addresses the person listed as the only ones it
+ * reads; with none it cannot be done. Pure but for lang().
+ *
+ * @param array $checked  what ws_keeper_duty() takes
+ * @param mixed $sources  addresses
+ * @param mixed $pictures those of them whose pictures may be used
+ * @return array
+ */
+function ws_keeper_news_duty($checked, $sources, $pictures = array())
+{
+    $checked['web'] = ws_assist_outside_web_normalize($sources);
+    $checked['pictures'] = $pictures;
+
+    if (empty($checked['web'])) {
+        $checked['can'] = false;
+        $checked['cannot'] = array(lang('It has no address to follow.'));
+    }
+
+    return $checked;
 }
 
 /**
@@ -814,6 +857,7 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         }
     }
 
+    $alone = ws_keeper_alone_check($entry['alone'] ?? null, $text, $lists['alone'] ?? array(), $note);
     $reads = array();
 
     foreach ($many('reads') as $type) {
@@ -920,7 +964,7 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
         'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
-        'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads,
+        'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads, 'alone' => $alone,
         'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
     ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
 }
@@ -945,6 +989,7 @@ function ws_keeper_plan_cut($plan, $holder)
         $note = function ($about) use (&$duty) {
             $duty['notes'][] = array('code' => 'right', 'about' => (string) $about);
         };
+        $asked = $duty['tier3'];
 
         foreach ($duty['areas'] as $area => $level) {
             $lowered = ws_assist_area_level_kept($area, ws_assist_level_min($level, $holder['areas'][$area] ?? 'off'));
@@ -1000,7 +1045,9 @@ function ws_keeper_plan_cut($plan, $holder)
             }
         }
 
-        foreach ((array) ($holder['tier3'] ?? array()) as $name) {
+        // Those of the duty that the person does not hold too: what stands on
+        // one of them in its list goes with it.
+        foreach (array_merge((array) ($holder['tier3'] ?? array()), $asked) as $name) {
             $parts = explode('.', $name);
             $names[$name] = array('area' => ws_assist_area_of($parts[0], $parts[1] ?? ''));
         }
