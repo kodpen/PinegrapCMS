@@ -28,8 +28,8 @@ description: Money received against an invoice as the assistant proposes it (erp
 ## As a step of a chain?
 - `create`, `issue`, `payment` on `step:1`. The invoice is not written yet, so `ws_erp_payment_invoice_to_be()` builds its total from the create step, and day, method and rate are filled in there. What is missing is asked for before anything is written.
 - On a draft that exists the refusal has the key `not_issued`, which an issue step before it ends. The description waits for the number.
-- When the open amount differs at the press, the chain stops, the card says what changed (or why the part no longer fits) and "Try again" records on the new amount, at the rate of the card: `ws_erp_invoice_relaid()`. The same holds for an order paid meanwhile: the card then says to check first that the payment is not recorded already.
-- Part payments of one invoice in one chain, on an invoice that exists or on `step:1`: each is laid on what the ones before it leave open (`ws_erp_payment_chain_left()`, handed on as `chain_paid`), and parts over the open amount are refused at the proposal. A part that was skipped leaves the later one to "Try again" (#22465: the second part was refused as changed for ever).
+- When the open amount differs at the press, the chain stops, the card says what changed (or why the part no longer fits) and "Try again" records on the new amount, at the rate of the card: `ws_erp_invoice_relaid()`. An order paid meanwhile stops it the same way.
+- Part payments of one invoice in one chain, on an invoice that exists or on `step:1`: each is laid on what the ones before it leave open (`ws_erp_payment_chain_left()`, handed on as `chain_paid`), and parts over the open amount are refused at the proposal. A skipped part leaves the later one to "Try again" (#22465: the second part was refused for ever).
 
 ## How is it taken back?
 - On the receipt's own screen, "Cancel the Receipt": reversing rows, and the invoice opens again. The card links the receipt and says so before the press; it has no "Undo".

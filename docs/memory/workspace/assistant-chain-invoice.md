@@ -19,7 +19,7 @@ description: The invoice kind an assistant proposes (draft, issue, e-document, e
 ## How is a second issue or a second mail made impossible?
 - The card keeps the digest of the draft it showed (`erp_invoice_draft_digest()`); `erp_invoice_issue(…, $digest)` compares it under the row lock, where the status is read too. Two presses, two cards or an edit in between: one issues, the others are refused. (tried 2026-12-27)
 - `email` keeps the address and the last mail it knew; `ws_erp_invoice_email()` compares them under a `GET_LOCK` per invoice. (tried 2026-12-27)
-- A draft changed between two steps, or an address changed before the mail, stops the chain; the card then shows the new amount or address and "Try again" goes on with it (`ws_erp_invoice_relaid()`, #22465). An invoice mailed meanwhile stays stopped.
+- A draft changed between two steps, or an address changed before the mail, stops the chain; "Try again" goes on with the new one (`ws_erp_invoice_relaid()`, #22465). An invoice mailed meanwhile stays stopped.
 
 ## And the mail the site sends by itself?
 - With automatic invoice mails on, the issue card warns of it, and an `email` step after it counts as done: the customer is not mailed twice. An earlier mail sent by hand is only a warning.
