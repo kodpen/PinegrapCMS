@@ -492,15 +492,16 @@ function pg_bundle_parts_apart_note($components)
  *
  * 'fixed' keeps the price typed on the bundle; 'sum' adds the components'
  * prices times their quantities and takes the discount off, rounded to the
- * nearest minor unit.
+ * smallest unit of the base currency (a whole yen).
  *
  * @param string $pricing     'fixed' or 'sum'
  * @param int    $own_price   products.price of the bundle
  * @param array  $components  rows with price and quantity
  * @param int    $discount_bp the discount in basis points (1250 = 12.5%)
+ * @param int    $step        pg_currency_minor_step() of the base
  * @return int
  */
-function pg_bundle_price($pricing, $own_price, $components, $discount_bp)
+function pg_bundle_price($pricing, $own_price, $components, $discount_bp, $step = 1)
 {
     if ($pricing !== 'sum') {
         return (int) $own_price;
@@ -514,7 +515,7 @@ function pg_bundle_price($pricing, $own_price, $components, $discount_bp)
 
     $discount_bp = min(10000, max(0, (int) $discount_bp));
 
-    return (int) round($sum * (10000 - $discount_bp) / 10000);
+    return (int) pg_round_to_step((int) round($sum * (10000 - $discount_bp) / 10000), pg_money_step_kept($step, array_column((array) $components, 'price')));
 }
 
 /**
@@ -796,10 +797,11 @@ function pg_bundle_rows_now(array $bundle_ids)
 
     $contents = pg_bundle_items_of(array_keys($bundles));
     $stock = pg_bundle_stock_now($contents);
+    $step = pg_currency_minor_step(pg_base_move_catalogue_base());
 
     foreach ($bundles as $id => $bundle) {
         $bundles[$id]['now'] = array(
-            'price'              => pg_bundle_price($bundle['bundle_pricing'], $bundle['price'], $contents[$id], $bundle['bundle_discount_bp']),
+            'price'              => pg_bundle_price($bundle['bundle_pricing'], $bundle['price'], $contents[$id], $bundle['bundle_discount_bp'], $step),
             'inventory'          => $stock[$id]['inventory'],
             'inventory_quantity' => $stock[$id]['inventory_quantity'],
             'backorder'          => pg_bundle_backorder($bundle, $stock[$id]['backorder_allowed']),
