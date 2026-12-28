@@ -224,7 +224,7 @@ function get_email_preferences($properties = array()) {
 
     // In both places after prepare(), which fills the forms it finds.
     $output = str_replace('<!--pg-confirm-address-->', pg_email_boxes_locked_note($user_id, $locked, $held, $page_id ? 'classic' : 'panel'), $output);
-    $output = str_replace('<!--pg-preferences-drawn-->', pg_email_preferences_drawn_field(pg_email_preferences_drawn_in($output, $opt_in, $boxes)), $output);
+    $output = str_replace('<!--pg-preferences-drawn-->', pg_email_preferences_drawn_field(pg_email_preferences_drawn_in($output, $opt_in, $boxes), $email_address), $output);
         
     $form->remove_form();
 

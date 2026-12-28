@@ -851,6 +851,40 @@ function erp_edoc_inbox_number_then($history, $issue_date)
 }
 
 /**
+ * The ISO code of a currency as a document writes it: TL is what some
+ * integrators write for the Turkish lira; the code is TRY. Pure.
+ *
+ * @param mixed $code
+ * @return string
+ */
+function erp_edoc_inbox_currency_code($code)
+{
+    $code = strtoupper((string) $code);
+
+    return in_array($code, array('TL', 'TRL'), true) ? 'TRY' : $code;
+}
+
+/**
+ * The supplier's own exchange rate for a document, when it is the rate of the
+ * document's currency into the store's. Pure.
+ *
+ * @param array  $rate      source, target, rate, as the document gives them
+ * @param string $currency  The document's currency, erp_edoc_inbox_currency_code()
+ * @param string $base      erp_base_currency()
+ * @return float  0.0 when the document gives none of use
+ */
+function erp_edoc_inbox_rate($rate, $currency, $base)
+{
+    if (($currency === $base)
+        || (erp_edoc_inbox_currency_code($rate['source'] ?? '') !== $currency)
+        || (erp_edoc_inbox_currency_code($rate['target'] ?? '') !== $base)) {
+        return 0.0;
+    }
+
+    return max(0.0, (float) ($rate['rate'] ?? 0));
+}
+
+/**
  * What taking a document in would create, checked against the document.
  *
  * @param array $row  An erp_edoc_inbox_row()
@@ -892,11 +926,7 @@ function erp_edoc_inbox_proposal($row)
         $refusals[] = lang(array('string' => 'The supplier\'s account ({var:1}) is passive. Make it active to take the invoice in.', 'vars' => $account['title']));
     }
 
-    // TL is what some integrators write; the code is TRY.
-    $currency = strtoupper((string) $document['currency']);
-    if (($currency === 'TL') || ($currency === 'TRL')) {
-        $currency = 'TRY';
-    }
+    $currency = erp_edoc_inbox_currency_code($document['currency']);
 
     if (!erp_fx_currency_allowed($currency)) {
         $refusals[] = lang(array('string' => 'The invoice is in {var:1}, which is not enabled for the ERP.', 'vars' => $currency));
@@ -1008,11 +1038,10 @@ function erp_edoc_inbox_proposal($row)
 
     $base = erp_base_currency();
     $rate = (array) $document['exchange_rate'];
-    $exchange_rate = 0.0;
+    $exchange_rate = erp_edoc_inbox_rate($rate, $currency, $base);
     $rate_date = (string) $document['issue_date'];
 
-    if (($currency !== $base) && ((string) $rate['source'] === $currency) && ((string) $rate['target'] === $base) && ((float) $rate['rate'] > 0)) {
-        $exchange_rate = (float) $rate['rate'];
+    if ($exchange_rate > 0) {
         $rate_date = ((string) $rate['date'] !== '') ? (string) $rate['date'] : $rate_date;
     }
 

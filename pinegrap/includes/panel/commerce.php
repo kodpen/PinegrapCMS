@@ -669,6 +669,9 @@ function pg_panel_get_product($request, $action)
     // with them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $product['price_tax_note']           = pg_unit_price_html($_pg_pid, $_pg_shown['price']) . pg_tax_note_html($_pg_pid) . pg_withdrawal_exempt_note_html($_pg_pid);
+    $_pg_unit_price             = pg_unit_price_tokens($_pg_pid, $_pg_shown['price']);
+    $product['unit_price']      = $_pg_unit_price['__unit_price'];
+    $product['content']         = $_pg_unit_price['__content'];
     $product['image_url']       = $_pg_main !== '' ? pg_file_page_address($_pg_main) : '';
     $product['address_name']    = $_pg_addr;
     $product['gallery']         = $_pg_gallery;
@@ -1412,6 +1415,40 @@ function pg_panel_product_name_check($request, $action)
         'message' => pg_product_name_taken_text($name, $holder),
         'url' => PATH . SOFTWARE_DIRECTORY . '/edit_product.php?id=' . (int) $holder['id'],
         'link' => lang('Open it')));
+}
+
+function pg_panel_product_unit_price($request, $action)
+{
+    // The product screen's Content row asks while the operator types, so the
+    // unit price it says is worked out where the shop's own is
+    // (pg_content_line()). Reads only.
+
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+    $user = validate_user();
+    // The product screens' own rule, as pg_panel_product_name_check().
+    if (($user['role'] > 2) && ($user['manage_ecommerce'] != true)) {
+        log_activity(lang('access denied to commerce'), $_SESSION['sessionusername']);
+        respond(array(
+            'status' => 'error',
+            'message' => lang('Access denied')));
+    }
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+
+    $post = array('content_enabled' => '1');
+
+    foreach (array('price', 'content_amount', 'content_unit', 'selection_type', 'gift_card', 'bundle', 'bundle_pricing') as $name) {
+        $post[$name] = is_scalar($request[$name] ?? '') ? (string) ($request[$name] ?? '') : '';
+    }
+
+    respond(array('status' => 'success') + pg_content_line_of($post, (int) ($request['product_id'] ?? 0)));
 }
 
 function pg_panel_shipment_label_choose($request, $action)

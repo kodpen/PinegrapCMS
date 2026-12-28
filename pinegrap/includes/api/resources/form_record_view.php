@@ -752,7 +752,7 @@ function api_form_frame($form_page_id) {
 		$frame['page'] = array(
 			'id'          => $record_page['page_id'],
 			'name'        => $record_page['page_name'],
-			'url_pattern' => api_form_record_url_pattern(URL_SCHEME . HOSTNAME_SETTING . PATH, $record_page['page_name'], $record_page['pretty'])
+			'url_pattern' => api_form_record_url_pattern(URL_SCHEME . HOSTNAME_SETTING . PATH, $record_page[$record_page['pretty'] ? 'named_page' : 'page_name'], $record_page['pretty'])
 		);
 
 		$frame['design'] = api_form_page_design($record_page['page_id']);

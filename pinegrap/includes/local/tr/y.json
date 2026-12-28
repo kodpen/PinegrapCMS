@@ -1765,6 +1765,7 @@
     "Your subscription has been cancelled. No further charges will be made.": "Aboneliğiniz iptal edildi. Başka ödeme alınmayacak.",
     "Your subscription has been paused.": "Aboneliğiniz duraklatıldı.",
     "Your subscription has been resumed.": "Aboneliğiniz devam ettirildi.",
+    "Your subscription is changed. From {var:1} on you get {var:2}, and {var:3} is charged that day.": "Aboneliğiniz değiştirildi. {var:1} tarihinden itibaren {var:2} alacaksınız ve o gün {var:3} tahsil edilecek.",
     "Your subscription is confirmed, and campaign e-mails are now on for this address.": "Aboneliğiniz onaylandı ve bu adres için kampanya e-postaları açıldı.",
     "Your subscription is confirmed. Thank you.": "Aboneliğiniz onaylandı. Teşekkür ederiz.",
     "Your subscription is delivered there: {var:1}. Its next deliveries go to the address of its first order again.": "Bu adrese gönderilen aboneliğiniz: {var:1}. Sonraki teslimatlar yeniden ilk siparişin adresine gönderilir.",

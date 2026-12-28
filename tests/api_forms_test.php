@@ -461,7 +461,8 @@ function test_api_forms_record_page_falls_back_to_classic_pages()
 	$classic = api_forms_test_function_source('api_form_classic_record_page');
 	pg_assert_contains("page.page_type = 'form item view'", $classic, 'classic record pages');
 	pg_assert_contains("submitter_security = '0'", $classic, 'not limited to the submitter');
-	pg_assert_contains("get_access_control_type(\$folder) !== 'public'", $classic, 'public folders only');
+	pg_assert_contains('api_form_first_public_page(', $classic, 'the first page everybody may open');
+	pg_assert_contains("get_access_control_type(\$folder) !== 'public'", api_forms_test_function_source('api_form_first_public_page'), 'public folders only');
 }
 
 // The site's addresses as api_form_site() gives them, for a site at /site/.
@@ -1031,4 +1032,51 @@ function test_api_forms_update_checks_the_address_name()
 	$check = api_forms_test_function_source('api_form_update_address_refusal');
 	pg_assert_contains('pg_submitted_form_check_field(', $check, 'the screen\'s check');
 	pg_assert_contains('(int)$row[\'id\']', $check, 'the record itself is not counted');
+}
+
+// Pages 1 a form, 2 a classic list, 3 the classic record page, 4 a designed
+// record page: the address given is the one that opens.
+function test_api_forms_classic_record_is_named_under_its_list()
+{
+	require_once __DIR__ . '/helpers/sqlite.php';
+
+	if (!class_exists('PgClassicAddressTest\S', false)) {
+		$source = '';
+
+		foreach (array('api_form_record_page', 'api_form_submission_url', 'api_form_first_public_page', 'api_form_classic_list_page', 'api_form_classic_record_page') as $name) {
+			$source .= preg_replace('/^\s*require_once\([^\n]*\n/m', '', api_forms_test_function_source($name)) . "\n";
+		}
+
+		eval('namespace PgClassicAddressTest; const URL_SCHEME = "https://"; const HOSTNAME_SETTING = "example.com"; const PATH = "/";
+			class S { public static $db, $designed, $pretty; } ' . $source . '
+			function api_rows($sql) { return S::$db->query($sql)->fetchAll(\PDO::FETCH_ASSOC); }
+			function get_access_control_type($folder) { return ($folder === 1) ? "public" : "private"; }
+			function pg_ap_record_page($id) { return S::$designed ? array("page_id" => 4, "page_name" => "post") : null; }
+			function pg_sw_record_named_on_page($page, $form) { return S::$pretty; }
+			function pg_sw_record_url($page, $code, $name, $pretty, $base) { return $base . $page . (($pretty && $name !== "") ? "/" . $name : "?r=" . $code); }');
+	}
+
+	// Each form is asked once per request, so each case has a form of its own.
+	$at = function ($form, $list_folder, $name, $designed = false, $pretty = true, $opens = 3) {
+		$db = pg_test_sqlite();
+		$db->exec("CREATE TABLE folder (folder_id INTEGER, folder_archived INTEGER); INSERT INTO folder VALUES (1, 0), (2, 0);
+			CREATE TABLE page (page_id INTEGER, page_name TEXT, page_folder INTEGER, page_type TEXT);
+			INSERT INTO page VALUES (2, 'blog', $list_folder, 'form list view'), (3, 'blog-post', 1, 'form item view');
+			CREATE TABLE form_item_view_pages (page_id INTEGER, custom_form_page_id INTEGER, submitter_security INTEGER);
+			INSERT INTO form_item_view_pages VALUES (3, $form, 0);
+			CREATE TABLE form_list_view_pages (page_id INTEGER, custom_form_page_id INTEGER, form_item_view_page_id INTEGER, collection TEXT);
+			INSERT INTO form_list_view_pages VALUES (2, $form, $opens, 'a')");
+		\PgClassicAddressTest\S::$db = $db;
+		\PgClassicAddressTest\S::$designed = $designed;
+		\PgClassicAddressTest\S::$pretty = $pretty;
+
+		return \PgClassicAddressTest\api_form_submission_url(array('page_id' => $form, 'complete' => 1, 'reference_code' => 'ABC', 'address_name' => $name));
+	};
+
+	pg_assert_same('https://example.com/blog/hello', $at(11, 1, 'hello'), 'the name stands under the list');
+	pg_assert_same('https://example.com/blog-post?r=ABC', $at(12, 1, ''), 'a record without a name opens by its code');
+	pg_assert_same('https://example.com/blog-post?r=ABC', $at(13, 2, 'hello'), 'a list not open to everyone names nothing');
+	pg_assert_same('https://example.com/blog-post?r=ABC', $at(14, 1, 'hello', false, true, 9), 'a list that opens another page names nothing');
+	pg_assert_same('https://example.com/blog-post?r=ABC', $at(15, 1, 'hello', false, false), 'a form without pretty addresses');
+	pg_assert_same('https://example.com/post/hello', $at(16, 1, 'hello', true), 'a designed record page answers itself');
 }

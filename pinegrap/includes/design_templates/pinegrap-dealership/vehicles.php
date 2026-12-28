@@ -14,7 +14,7 @@
  * parts.php gives, so a link with ?make=, ?body=, ?fuel= or ?condition=
  * filters the lists by the words a visitor sees. Year, mileage, power and
  * price are number fields, so a list can sort on them; the price label is
- * the words the cards show ("$21,900"). The photos are image fields kept
+ * the words the cards show ("$21,900", "20 900 €"). The photos are image fields kept
  * in the public folder. Status and Featured are the staff's (office use
  * only): a sold car leaves the public lists, a featured one is shown on
  * the home page.

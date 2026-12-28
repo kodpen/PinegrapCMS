@@ -1,15 +1,14 @@
 ---
 name: columns-ahead-of-their-readers
-description: What 2026.11.0 adds before the code that reads it (a product's content, makes, a subscription's own line), why columns came in one PR, and what a dropped job takes out before a release
+description: What 2026.11.0 added before the code that reads it (one index is left, the others have landed), why columns came in one PR, and what a dropped job takes out before a release
 ---
 
 ## Which columns of 2026.11.0 are there before the code that reads them?
 | Table or column | Step | The job that reads it |
 |---|---|---|
-| `products.content_amount`, `products.content_unit` | 11.0.453, poll 614 | the shop window reads them; the product screen that fills them follows (UP3) (`commerce/product-content-unit-price.md`) |
-| tables `erp_makes`, `erp_make_items`, the kinds `make_out`, `make_in`, `make_undo` of `erp_stock_moves` | 11.0.452 | goods made from other goods: the rules and the save are there, the screens follow (MK3) |
+| index `orders.idx_contact` | 11.0.453 | a contact's order list and count; no job has to follow |
 
-- The others have landed (searched 2026-12-28 on `development`), a subscription's own line (11.0.454) with its readers, the likes of a record (11.0.450) with #22674. The index `orders.idx_contact` (poll 453) serves a contact's order list and count, and waited for no job.
+- The others have landed (searched 2026-12-28): a product's content (11.0.453, poll 614) with its screen (#22867), makes (11.0.452) with theirs (#22862), a subscription's own line (11.0.454), the likes of a record (11.0.450, #22674).
 
 ## What happens when such a job is dropped?
 - It takes its column out of the open version's step, of the `CREATE TABLE` where the version creates the table (`open-version-creates-last-shape.md`), and of `baseline.sql` before the release: a released version's schema stays (`released-vs-open-version.md`). The architect decides on what nothing reads before a release is cut.

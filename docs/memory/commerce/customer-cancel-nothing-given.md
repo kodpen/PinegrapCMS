@@ -19,7 +19,8 @@ module: customer_order_cancel
 | `delivered` | paid, and a line was given with the payment: a file or folder, a start page, membership days, a gift card, or a product with an E-mail Page |
 | `label_ready` | a bought label whose parcel has not left; staff cancel both (architect, #20664) |
 | `shipped` | a parcel that left (`units-to-send.md`) |
-| `handed_over` | a line marked shipped without a parcel, or goods of a counter sale (`orders.type` `local`) |
+| `handed_over` | a line marked shipped without a parcel, or goods of a counter sale |
+| `proof_approved` | [[customer-cancel-proof-approved]] |
 
 - "Delivered" is open while the order is unpaid, and for a pre-ordered file whose day has not come. No download is recorded or asked. A right of withdrawal is never this button.
 - "Begun" is read in the site's time zone, which event times are written in. An all-day event begins with its day; a line with its own date by that date; a series sharing its places by its first date still in the calendar. An event since deleted closes nothing by its time, but a ticket of it used at the door does.
@@ -42,4 +43,4 @@ module: customer_order_cancel
 
 Tests: `tests/customer_order_cancel_test.php`
 
-Related: docs/memory/commerce/order-cancellation-flow.md, docs/memory/commerce/order-cancel-shipping-gate.md, docs/memory/commerce/order-cancellation-config.md, docs/memory/designer/custom-form-fee-record-deleted.md
+Related: docs/memory/commerce/order-cancellation-flow.md, docs/memory/commerce/order-cancel-shipping-gate.md, docs/memory/commerce/order-cancellation-config.md

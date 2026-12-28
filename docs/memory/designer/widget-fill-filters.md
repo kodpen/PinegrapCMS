@@ -35,4 +35,4 @@ module: widgets_fill
 
 ## Which date tokens are typed?
 - `_pg_sw_calendar_event_times()`: `__event_date`, `__event_start_date`, `__event_end_date`. A timed event is a `date and time` (`Y-m-d H:i:s`), so `d.m.Y H:i` shows its start time; an all-day event is a `date`, whose time letters read 00:00. The order view's dates: [[widget-fill-shop]]. `SW_DATE_FIELD_TOKENS` lists them, so the calendar widgets draw a Date format row (the form views and my_account draw theirs in the binding rows).
-- `date()` month and day names (F, M, l, D) are English, as in the form views.
+- Month, day names: [[form-mail-absolute-dates]].

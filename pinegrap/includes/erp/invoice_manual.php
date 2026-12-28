@@ -211,6 +211,14 @@ function erp_manual_lines_build($lines_in, $step = 1, $direction = 'sales')
         if ($price[0] === '-') {
             return $fail(lang(array('string' => 'Line {var:1}: the unit price cannot be negative.', 'vars' => $row_no)), $field('unit_price'));
         }
+        // The store names no second tax any more. A line that was written with
+        // one is refused rather than taxed at less than its document says.
+        if (!$tax2_on && ((float) ($line['tax2_rate'] ?? 0) > 0)) {
+            return $fail(lang(array(
+                'string' => 'Line {var:1} carries a second tax of {var:2} and the store names none. Name it again under Settings, or save the lines without it.',
+                'vars' => array($row_no, erp_percent_text($line['tax2_rate'])),
+            )), $field('tax2_rate'));
+        }
         if (!erp_price_fits($price, $quantity)) {
             return $fail(lang(array('string' => 'Line {var:1}: the amount is too large.', 'vars' => $row_no)), $field(erp_line_amount_fits(0, $quantity) ? 'unit_price' : 'quantity'));
         }

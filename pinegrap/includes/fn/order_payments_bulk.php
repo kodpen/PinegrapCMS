@@ -675,7 +675,7 @@ function pg_order_payments_fee(array $post, array $sums, array $chosen)
     $checked = erp_expense_save_check($expense);
 
     if ($checked['error'] === '') {
-        $checked['error'] = erp_expense_till_refusal($expense['cash_account_id'], $currency);
+        $checked['error'] = erp_expense_till_refusal($expense['cash_account_id'], $currency, $expense['exchange_rate'] ?? 1);
     }
 
     return ($checked['error'] !== '') ? $fail((string) $checked['error']) : array('error' => '', 'expense' => array('pay' => true) + $expense);

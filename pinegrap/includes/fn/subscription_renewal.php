@@ -1128,13 +1128,14 @@ function pg_subscription_renewal_io()
  * (pg_subscription_price_today()) with the last renewal order's line, what
  * pg_subscription_renewal_figures() splits the amount by.
  *
- * @param array $row the subscriptions row
+ * @param array       $row the subscriptions row
+ * @param string|null $day Y-m-d of the charge, today when omitted
  * @return array|null order, item, vat (pg_subscription_vat_state(), or
  *                    pg_subscription_exemption_state() for one sold tax-exempt),
  *                    delivery (pg_subscription_address(), the place today's
  *                    tax stands for)
  */
-function pg_subscription_renewal_first_order($row)
+function pg_subscription_renewal_first_order($row, $day = null)
 {
     $page_column = pg_schema_has('orders', 'checkout_page_id');
     $currency_columns = (pg_order_charged_ready() ? ', charged_currency, charged_rate' : '')
@@ -1164,7 +1165,7 @@ function pg_subscription_renewal_first_order($row)
 
     $order = pg_tax_exempt_line_order($order, $item['tax_total']);
     $item['include_tax'] = (int) ($order['prices_include_tax'] ?? 0);
-    $item['today'] = pg_subscription_price_today($row, date('Y-m-d'));
+    $item['today'] = pg_subscription_price_today($row, $day ?? date('Y-m-d'));
     $item = pg_subscription_address_tax_places($row, $item);
 
     if ($item['today'] !== null) {
@@ -2758,6 +2759,22 @@ function pg_subscription_price_comparable($row, $base = null)
 }
 
 /**
+ * The day whose tax rates count for a subscription: the charge's own, for a
+ * notice the next charge's, as a rate may be known before it begins. Pure.
+ *
+ * @param array       $row        the subscriptions row (next_charge_at)
+ * @param string|null $charge_day Y-m-d of the charge, null for the next one
+ * @param string|null $today      Y-m-d, today when omitted
+ * @return string Y-m-d, never a day that has passed
+ */
+function pg_subscription_rate_day($row, $charge_day = null, $today = null)
+{
+    $next = (int) ($row['next_charge_at'] ?? 0);
+
+    return max(($today === null) ? date('Y-m-d') : (string) $today, (string) ($charge_day ?? (($next > 0) ? date('Y-m-d', $next) : '')));
+}
+
+/**
  * What the store charges today for a subscription's product: its price for
  * this customer (pg_subscription_customer_price()), and the tax rate the cart takes for the address it goes to (the one chosen for
  * it, else the first order's recipient, else the billing one). For a
@@ -2765,10 +2782,11 @@ function pg_subscription_price_comparable($row, $base = null)
  * price stands for the product's (pg_subscription_own_today()). Null when
  * the first order, its recipient or the product is gone.
  *
- * @param array       $row        the subscriptions row (id, amount, currency)
- * @param string|null $charge_day Y-m-d of the charge a tax exemption is asked
- *                                for; null for the charge a price notice given
- *                                now is about
+ * @param array       $row        the subscriptions row (id, amount, currency,
+ *                                next_charge_at)
+ * @param string|null $charge_day Y-m-d of the charge the tax is asked for; null
+ *                                for the charge a price notice given now is
+ *                                about (pg_subscription_rate_day())
  * @return array|null price (minor units), rate (percent), step (the smallest
  *                    unit of the order's money), include_tax (whether the
  *                    first order's prices hold their tax) and own_rate (the
@@ -2781,13 +2799,14 @@ function pg_subscription_price_comparable($row, $base = null)
  */
 function pg_subscription_price_today($row, $charge_day = null)
 {
+    $tried = pg_subscription_line_tried()[(int) ($row['id'] ?? 0)] ?? null;
     $sale = db_item("SELECT o.id AS order_id, o.billing_country, o.billing_state, o.tax_exempt" . (pg_schema_has('orders', 'prices_include_tax') ? ', o.prices_include_tax' : '') . (pg_vat_order_ready() ? ', o.vat_id, o.vat_checked_at, o.vat_request_id' : '') . ",
             " . pg_subscription_line_columns_sql() . "oi.ship_to_id, oi.product_id, oi.recurring_start_date, oi.price AS line_price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate AS line_rate, ' : '') . "st.id AS recipient_id, st.country, st.state,
             p.price, p.selection_type, p.taxable, p.tax_rate" . (pg_schema_has('products', 'tax_class') ? ', p.tax_class' : '') . "
         FROM subscriptions AS s
         INNER JOIN orders AS o ON o.id = s.order_id
         INNER JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
-        INNER JOIN products AS p ON p.id = s.product_id
+        INNER JOIN products AS p ON p.id = " . (is_array($tried) ? "'" . (int) $tried['product_id'] . "'" : 's.product_id') . "
         LEFT JOIN ship_tos AS st ON st.id = oi.ship_to_id
         WHERE s.id = '" . e((int) ($row['id'] ?? 0)) . "'");
 
@@ -2800,13 +2819,16 @@ function pg_subscription_price_today($row, $charge_day = null)
     $sale = pg_tax_exempt_line_order($sale, $sale['tax_total']);
     $own = isset($sale['own_quantity']) ? (int) $sale['own_quantity'] : null;
 
-    if ($own !== null) {
+    if (is_array($tried)) {
+        $sale['product_id'] = (int) $tried['product_id'];
+    } elseif ($own !== null) {
         $sale['product_id'] = $sale['own_product_id'];
     }
 
+    $rate_day = pg_subscription_rate_day($row, $charge_day);
     $today = array(
         'price' => (string) $sale['price'],
-        'rate'  => pg_subscription_tax_rate_today($sale, date('Y-m-d')),
+        'rate'  => pg_subscription_tax_rate_today($sale, $rate_day),
         'step'  => max(pg_order_money_step((int) $sale['order_id']), pg_currency_minor_step(((string) ($row['currency'] ?? '') !== '') ? $row['currency'] : (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''))),
     );
 
@@ -2820,18 +2842,20 @@ function pg_subscription_price_today($row, $charge_day = null)
     if ($vat !== null) {
         $today['vat'] = $vat;
         $today['free_rate'] = $today['rate'];
-        $today['taxed_rate'] = pg_subscription_tax_rate_today(pg_subscription_tax_order($sale, $vat, ''), date('Y-m-d'));
+        $today['taxed_rate'] = pg_subscription_tax_rate_today(pg_subscription_tax_order($sale, $vat, ''), $rate_day);
         $today['rate'] = $today[($vat['status'] === 'ended') ? 'taxed_rate' : 'free_rate'];
     } elseif (pg_vat_order_tax_mode($sale['tax_exempt'], (string) ($sale['vat_id'] ?? '')) === 'exempt') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_exemption.php');
 
         $today['exemption'] = pg_subscription_exemption_today($sale, $row, $charge_day);
         $today['free_rate'] = $today['rate'];
-        $today['taxed_rate'] = pg_subscription_tax_rate_today(array('tax_exempt' => '0') + $sale, date('Y-m-d'));
+        $today['taxed_rate'] = pg_subscription_tax_rate_today(array('tax_exempt' => '0') + $sale, $rate_day);
         $today['rate'] = $today[($today['exemption']['status'] === 'ended') ? 'taxed_rate' : 'free_rate'];
     }
 
     if (!pg_subscription_price_comparable($row)) {
+        // The net price is the one charged now, so it is read with the
+        // quantity charged now, also while another one is tried.
         return pg_subscription_own_today($row, $today, pg_subscription_line_of(array(
             'price'     => $sale['line_price'],
             'quantity'  => $sale['quantity'],
@@ -2934,7 +2958,8 @@ function pg_subscription_line_taxed_at($item, $rate, $step = 1)
  * net price in another currency than the store's: the unit price times the
  * line's quantity, plus its tax. While $item['today'] is known and its rate
  * is another than the line's, the tax is the cart's at that rate
- * (pg_order_line_taxes()); else the line's own tax moves with the price, so
+ * (pg_order_line_taxes()), as it is for a quantity of the subscription's own
+ * (taxed_anew); else the line's own tax moves with the price, so
  * an unchanged price and rate make the amount charged to the minor unit.
  * In a currency without decimals the price is taken in whole units, as the
  * cart charges it. Where the first order's prices hold their tax the amount
@@ -2968,7 +2993,7 @@ function pg_subscription_price_amount($item, $product_price)
         $rate = (float) ($today['rate'] ?? 0);
         $step = (int) ($today['step'] ?? 1);
 
-        if (!pg_subscription_line_taxed_at($item, $rate, $step)) {
+        if (!empty($item['taxed_anew']) || !pg_subscription_line_taxed_at($item, $rate, $step)) {
             return $price * $quantity + (int) pg_order_line_taxes(array(array('amount' => $price * $quantity, 'rate' => $rate)), $step)[0];
         }
     }
@@ -3366,7 +3391,7 @@ function pg_subscription_price_pending_sql(array $ids)
         INNER JOIN subscriptions AS s ON s.id = e.subscription_id
         LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
         LEFT JOIN products AS p ON p.id = s.product_id
-        WHERE (e.subscription_id IN (" . implode(', ', array_map('intval', $ids)) . ")) AND (e.kind = 'price_notice')
+        WHERE (e.subscription_id IN (" . implode(', ', array_map('intval', $ids)) . ")) AND " . pg_subscription_price_told_sql('e.') . "
             AND ((p.selection_type IS NULL) OR (p.selection_type <> 'donation'))
         ORDER BY e.id DESC";
 }
@@ -3386,7 +3411,7 @@ function pg_subscription_price_notices($id)
     }
 
     return (array) db_items("SELECT amount, detail FROM subscription_events
-        WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'price_notice')
+        WHERE (subscription_id = '" . e((int) $id) . "') AND " . pg_subscription_price_told_sql() . "
             AND NOT EXISTS (SELECT 1 FROM subscriptions AS s
                 INNER JOIN products AS p ON p.id = s.product_id
                 WHERE (s.id = subscription_events.subscription_id) AND (p.selection_type = 'donation'))
@@ -3412,7 +3437,7 @@ function pg_subscription_price_notice_sql($one = false, $stopped = false)
             (SELECT COUNT(*) FROM subscription_events AS r
                 WHERE (r.subscription_id = s.id) AND (r.kind = 'renewed')) AS renewed_count,
             (SELECT e.amount FROM subscription_events AS e
-                WHERE (e.subscription_id = s.id) AND (e.kind = 'price_notice')
+                WHERE (e.subscription_id = s.id) AND " . pg_subscription_price_told_sql('e.') . "
                 ORDER BY e.id DESC LIMIT 1) AS notice_amount
         FROM subscriptions AS s
         INNER JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)

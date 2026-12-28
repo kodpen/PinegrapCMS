@@ -16476,6 +16476,8 @@ function upgrade_2026_11_0_version_end() {
 	install_note(lang('Accounting: while a deposit is held, the reconciliation letter asks for the debt and for each deposit by itself. A letter template you saved tells both in its sentence but keeps its one reply row; reset it to get a reply for each.'));
 	install_note(lang('Accounting: cancelling a return to a supplier brings the average cost back to where it stood before the return. For returns made before this update it is worked out as before.'));
 	install_note(lang('Likes of a record: with the Likes setting of a Form Item View on, signed-in members can like the record on its page, and the page shows how many do. It is off until you switch it on.'));
+	install_note(lang('Accounting: goods can be made from other goods: what goes in leaves the stock at its cost, and what comes out takes that cost. The stock moves you already have stay as they are.'));
+	install_note(lang('Products: a product can say what it contains, and its price per kilo, litre, metre or piece then stands beside its price. No product has a content yet.'));
 
 	if (function_exists('pg_search_index_rebuild_soon')) {
 

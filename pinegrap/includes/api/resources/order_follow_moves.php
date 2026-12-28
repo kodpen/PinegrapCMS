@@ -484,6 +484,8 @@ function api_orders_send_again($params) {
 
 	}
 
+	api_idempotency_written('api_order_follow_answer', array($made['order_id'], 201, array('buyer_mailed' => $made['mailed'])));
+
 	log_activity(lang(array(
 		'string' => 'Order {var:1}, goods sent again, was made through the API by the application {var:2} (key {var:3}).',
 		'vars'   => api_order_follow_log_vars($made['order_id'])

@@ -47,9 +47,21 @@ function ws_keeper_summary_slot($report, $zone, $now)
 }
 
 /**
+ * The figures of a duty that did nothing in the period. Pure.
+ *
+ * @return array one duty's row of ws_keeper_figures()
+ */
+function ws_keeper_figures_none()
+{
+    return array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0);
+}
+
+/**
  * What the keeper's runs did, counted from the site's rows, by duty: the runs
  * that began in a period, what those that ended in it did, and what still
- * waits for a person now. A run whose changes wait has begun and not ended.
+ * waits for a person now. "runs" are the runs that began, those that still
+ * wait among them, so nothing is added to it; "ended" those that ended, a run
+ * that began before the period too, and what a run spent and changed goes by it.
  *
  * @param int $actor the keeper's number
  * @param int $from  first second counted
@@ -69,7 +81,7 @@ function ws_keeper_figures($actor, $from, $to)
     $out = array();
     $duty = function ($row) use (&$out) {
         $key = (strpos((string) $row['node_id'], 'd_') === 0) ? substr((string) $row['node_id'], 2) : (string) $row['node_id'];
-        $out += array($key => array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'open' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
+        $out += array($key => ws_keeper_figures_none());
 
         return $key;
     };
@@ -102,17 +114,15 @@ function ws_keeper_figures($actor, $from, $to)
         $why = 'cut';
 
         foreach (ws_assist_log_lines((string) $row['log']) as $line) {
-            $why = ($line['kind'] === 'stopped') ? (string) ($line['values']['why'] ?? 'cut') : $why;
+            $why = ($line['kind'] === 'stopped') ? (string) ($line['values']['why'] ?? 'cut') . (isset($line['values']['of']) ? ':' . $line['values']['of'] : '') : $why;
         }
 
         $out[$key]['reasons'][$why] = ($out[$key]['reasons'][$why] ?? 0) + 1;
     }
 
-    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS waits, COUNT(DISTINCT j.id) AS open_runs FROM ws_assist_jobs j INNER JOIN ws_ai_changes c ON c.assist_job_id = j.id
+    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS waits FROM ws_assist_jobs j INNER JOIN ws_ai_changes c ON c.assist_job_id = j.id
         WHERE " . $mine . " AND j.status IN ('running', 'waiting') AND c.status = 'pending' GROUP BY j.node_id") as $row) {
-        $key = $duty($row);
-        $out[$key]['waits'] = (int) $row['waits'];
-        $out[$key]['open'] = (int) $row['open_runs'];
+        $out[$duty($row)]['waits'] = (int) $row['waits'];
     }
 
     return $out;
@@ -166,7 +176,7 @@ function ws_keeper_month($keeper, $actor, $zone, $now)
 /**
  * Why something was not done, from its code. Pure but for lang().
  *
- * @param string $code
+ * @param string $code  a ceiling of records or calls names itself: "ceiling:records"
  * @return string
  */
 function ws_keeper_reason($code)
@@ -182,7 +192,9 @@ function ws_keeper_reason($code)
     );
 
     // The work card says the others: time, changes, tokens, budget, steps...
-    return $own[$code] ?? rtrim(ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => array('why' => $code)))), '.');
+    list($why, $of) = explode(':', (string) $code . ':');
+
+    return $own[$code] ?? rtrim(ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => array('why' => $why, 'of' => $of)))), '.');
 }
 
 /**
@@ -234,6 +246,10 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
 
         if (!empty($did['mends'])) {
             $lines[] = lang(array('string' => 'Mends looked back at: {var:1} helped, {var:2} did not', 'vars' => array(pg_format_number($did['mends']['helped'] ?? 0, 0), pg_format_number($did['mends']['not_helped'] ?? 0, 0))));
+        }
+
+        if (!empty($did['stuck'])) {
+            $lines[] = $did['stuck'];
         }
 
         $reasons = array();
@@ -371,13 +387,15 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $figures = ws_keeper_figures($actor, $from, $now);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
     $figures = ws_keeper_made_into($figures, $from, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+    $figures = ws_keeper_stuck_into($figures, ws_keeper_cut_twice($actor, $now));
     $names = ws_keeper_report_names($keeper, $figures);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
     $figures = ws_keeper_worth_into($figures, ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
 
     foreach (ws_keeper_mends_counted(ws_keeper_mends(), date('Y-m-d', (int) $from), date('Y-m-d', (int) $now)) as $key => $mends) {
-        $figures[$key] = array('mends' => $mends) + ($figures[$key] ?? array('runs' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
+        $figures[$key] = array('mends' => $mends) + ($figures[$key] ?? ws_keeper_figures_none());
     }
 
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);

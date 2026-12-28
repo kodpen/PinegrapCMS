@@ -213,7 +213,7 @@ function pg_explorer_handle_paste($type, $request, $user)
                     break;
                 }
 
-                $refusal = pg_explorer_copy_page_refusal($page['folder'], $target_id, pg_page_draft_folder_id(false));
+                $refusal = pg_explorer_copy_page_refusal($page['folder'], $target_id, pg_page_draft_folder_id(false), pg_page_folder_in_workspace($target_id));
 
                 if ($refusal !== '') {
                     $errors[] = pg_explorer_page_refusal_message($refusal, $page['name']);
@@ -250,6 +250,9 @@ function pg_explorer_handle_paste($type, $request, $user)
     if ($copies['page']) {
         pg_page_copy_relink($copies['page'], $copies['folder']);
     }
+
+    // The Workspace's sentence names no page: said once for all of them.
+    $errors = array_values(array_unique($errors));
 
     $left_out_count = count($left_out) + $left_out_inside;
 

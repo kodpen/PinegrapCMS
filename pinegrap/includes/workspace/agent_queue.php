@@ -1764,7 +1764,8 @@ function ws_agent_brief($agent, $row, $scopes, $rules = false)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $lines = array_merge($lines, ws_content_rules_brief(($said !== '') ? $said : $request, $rules));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asked.php');
+    $lines = array_merge($lines, ws_content_rules_brief(($said !== '') ? $said : $request, $rules), $wake ? array() : ws_keeper_asked_told(($said !== '') ? $said : $request, $asker, false));
 
     $own = $channel ? ws_channel_agent_row((int) $channel['id'], (int) $agent['id']) : null;
 

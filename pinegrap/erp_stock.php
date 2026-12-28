@@ -87,14 +87,19 @@ if ($product_id > 0) {
 
 $output_moves = '';
 $costless = erp_profit_costless_products(array_column($moves, 'product_id'));
+$moves_makes = erp_makes_of_items(array_column(array_filter($moves, function ($move) {
+    return in_array((string) $move['kind'], array('make_out', 'make_in', 'make_undo'), true);
+}), 'line_id'));
 
 foreach ($moves as $move) {
     $name = (trim((string) $move['product_name']) !== '') ? (string) $move['product_name'] : (string) $move['product_sku'];
     $document = (trim((string) $move['full_number']) !== '') ? (string) $move['full_number'] : ('#' . (int) $move['invoice_id']);
     $cost_texts = erp_stock_move_cost_texts($move, $costless);
-    // A make's move names no invoice.
+    // A make's move names no invoice but its make.
+    $make = ((int) $move['invoice_id'] === 0) ? ($moves_makes[(int) $move['line_id']] ?? null) : null;
     $output_document = ((int) $move['invoice_id'] > 0)
-        ? '<a class="pg-link-body-emphasis" href="edit_erp_invoice.php?id=' . (int) $move['invoice_id'] . '">' . h($document) . '</a>' : '—';
+        ? '<a class="pg-link-body-emphasis" href="edit_erp_invoice.php?id=' . (int) $move['invoice_id'] . '">' . h($document) . '</a>'
+        : (($make !== null) ? '<a class="pg-link-body-emphasis" href="erp_make.php?id=' . $make['id'] . '">' . h($make['number']) . '</a>' : '—');
 
     $output_moves .= '
         <tr>
@@ -186,6 +191,7 @@ pg_page_shell(array(
                 ' . ((!$readonly && erp_stock_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock.php?view=costs"><i class="bi bi-tag" aria-hidden="true"></i>' . lang('Opening costs') . '</a>' : '') . '
                 ' . ((function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock_minimums.php"><i class="bi bi-sliders" aria-hidden="true"></i>' . lang('Minimum stock') . '</a>' : '') . '
                 ' . ((function_exists('erp_stock_counts_ready') && erp_stock_counts_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock_counts.php"><i class="bi bi-upc-scan" aria-hidden="true"></i>' . lang('Stock counts') . '</a>' : '') . '
+                ' . (erp_make_ready() ? '<a class="pg-button pg-button-quiet" href="erp_makes.php"><i class="bi bi-box-seam" aria-hidden="true"></i>' . lang('Make entries') . '</a>' : '') . '
                 <div class="pg-toolbar-grow"></div>
                 ' . pg_list_table_search_box('erp_stock') . '
                 ' . pg_list_sort_menu('erp_stock.php', pg_list_table_sort_columns($list_source['columns']), $list_source['levels'], pg_erp_stock_list_default_sort(), $only_supplier ? array('show' => 'supplier') : (($product_id > 0) ? array('product_id' => $product_id) : array())) . '

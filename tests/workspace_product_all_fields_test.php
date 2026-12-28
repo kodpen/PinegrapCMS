@@ -28,7 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_customs.php');
 
 function workspace_product_all_fields_names()
 {
-	return array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
+	return array('barcode', 'content', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
 		'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid', 'proof_required', 'withdrawal_exempt',
 		'primary_weight_points', 'secondary_weight_points', 'container_required', 'preparation_time',
 		'selection_type', 'default_quantity', 'tax_class', 'on_behalf', 'maximum_quantity_scope', 'maximum_quantity_days');
@@ -45,7 +45,7 @@ function test_workspace_product_all_fields_are_in_the_catalogue()
 	$written = array();
 
 	foreach (workspace_product_all_fields_names() as $name) {
-		if (strpos($fields[$name][3], '__') === 0) {
+		if ((strpos($fields[$name][3], '__') === 0) || ($name === 'content')) {
 			$written[] = $name;
 		}
 	}

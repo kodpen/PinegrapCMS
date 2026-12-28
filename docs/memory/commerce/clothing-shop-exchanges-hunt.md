@@ -24,7 +24,7 @@ module: returns
 ## What was left?
 - #20210: a return closed because its parcel never came cannot be received later.
 - Prices with the tax inside do not exist yet (`plans/shop-prices-with-tax.md`): the euro shop added its tax.
-- Not tried: a card's own refund, marketplace orders, orders shipped in part, the webhook bodies.
+- Not tried: a card's own refund, marketplace orders, the webhook bodies. An order shipped in part ran clean later: `shop-walks-left-untried-hunt.md`.
 
 Tests: `tests/returns_in_parts_test.php`.
 

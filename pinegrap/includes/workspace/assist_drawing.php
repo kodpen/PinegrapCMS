@@ -252,7 +252,7 @@ function ws_assist_drawing_settle($file, $user)
         $name = in_array($src, $sources, true) ? ws_canvas_split_file_name($src, defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '', PATH) : '';
         $id = ($name !== '') ? (int) db_value("SELECT id FROM files WHERE name = '" . e($name) . "' LIMIT 1") : 0;
 
-        return (($id > 0) && !pg_file_refused($id, $user)) ? pg_file_local_copy($id) : '';
+        return (($id > 0) && !ws_assist_made_closed($id, $user)) ? pg_file_local_copy($id) : '';
     });
 
     if (($png !== '') && pg_image_editor_canvas_keep((int) $file['id'], $doc, (int) $user['id'], 'agent', true, (int) $newest['version_no'])) {

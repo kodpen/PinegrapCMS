@@ -193,3 +193,48 @@ function test_api_idempotency_short_link_token_url_is_kept_out_of_the_record()
 	pg_assert_false(isset($route['idempotency_restore']), 'and cannot be read back: only its hash is kept');
 	pg_assert_contains('carries token_url null', (string) ($route['description'] ?? ''), 'the description tells a client what a retry answers');
 }
+
+// A write that fails after it was written (the answer could not be read, the
+// request died) keeps its key: the retry is answered from what was written
+// and does not write it a second time.
+function test_api_idempotency_a_failure_after_the_write_keeps_the_key()
+{
+	$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/idempotency_written_run.php') . ' 2>&1'), true);
+
+	pg_assert_true(is_array($out), 'the helper answered');
+	pg_assert_same(array(array(500, array('error' => 'server_error')), array(201, array('id' => 41)), 1), $out['late'], 'a failure');
+	pg_assert_same(array('fatal', array(201, array('id' => 41)), 1), $out['fatal'], 'a fatal error');
+	pg_assert_same(array(array(201, array('id' => 41, 'first' => true)), array(201, array('id' => 41, 'first' => true)), 1, '201'), $out['well'], 'the first answer replaces the note');
+	pg_assert_same(array(array(500, array('error' => 'server_error')), null), $out['unknown'], 'a name that is not a function is not kept');
+	pg_assert_same(array(array(500, array('error' => 'server_error')), null), $out['hook'], 'a tool call keeps no note');
+	pg_assert_same(array(array(201, array('id' => 43, 'first' => true)), '201'), $out['refused'], 'a note the database refused');
+}
+
+// The writes a second run would repeat (a sale, a card, credit, goods, money)
+// say that they are written before anything after them can fail.
+function test_api_idempotency_writes_that_must_not_repeat_say_so()
+{
+	foreach (array(
+		'api/resources/orders_create.php'      => array('api_orders_create' => 'api_orders_create_answer'),
+		'api/resources/gift_cards.php'         => array('api_gift_cards_create' => 'api_gift_card_answer'),
+		'api/resources/customer_credit.php'    => array('api_customers_credit_issue' => 'api_store_credit_card_answer'),
+		'api/resources/inventory.php'          => array('api_inventory_transfer' => 'api_ok', 'api_inventory_apply' => 'api_inventory_level_answer'),
+		'api/resources/order_follow_moves.php' => array('api_orders_send_again' => 'api_order_follow_answer'),
+		'erp/api_resources.php'                => array('erp_api_receipts_create' => 'erp_api_receipt_answer', 'erp_api_expenses_create' => 'erp_api_expense_answer'),
+		'erp/api_cash.php'                     => array('erp_api_cash_transfers_create' => 'erp_api_cash_transfer_answer', 'erp_api_cheques_create' => 'erp_api_cheque_answer')
+	) as $file => $handlers) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $file);
+
+		foreach ($handlers as $handler => $answer) {
+			$body = substr($source, (int) strpos($source, 'function ' . $handler . '('));
+			$body = substr($body, 0, (int) strpos($body, "\n}"));
+			$note = strpos($body, "api_idempotency_written('" . $answer . "'");
+
+			pg_assert_true($note !== false, $handler . ' notes that it wrote');
+			pg_assert_true($note < max((int) strrpos($body, 'log_activity('), (int) strrpos($body, 'erp_api_log(')), $handler . ' notes it before the log line');
+		}
+	}
+
+	// The retry's answer runs without the handler, which loads this file.
+	pg_assert_contains("\$reads_accounts, \$status) {\n\n\trequire_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php'));
+}

@@ -9,11 +9,11 @@ description: A job (the Site keeper's too) makes a post with its cover in one ch
 
 ## Why could the Site keeper not do it?
 - It reads no channel, the one it reports to included, and what a job makes lies in that channel's folder: its own picture was "no such picture in this job", the post was never proposed, and the answer still said it was ready.
-- `ws_assist_made_closed()` (`assist_making.php`) opens to it a file in its job's own list that it made itself and that still lies in its report channel's folder. Moved elsewhere, made by somebody else, or asked for by a person: `pg_file_refused()` decides as before.
+- `ws_assist_made_closed()` (`assist_making.php`) opens to it a file in its job's own list, or a picture its design holds (`workspace-flows-assist-3d.md`), that it made itself and that still lies in its report channel's folder. Moved elsewhere, made by somebody else, or asked for by a person: `pg_file_refused()` decides as before.
 
 ## What happens when the cover fails?
 - As it is proposed (an unknown id, a field the form does not have, a photo that cannot be read): the record is proposed with the files that can be given (`ws_assist_rn_files_kept()`), and the answer names each one left out and why. A refusal of the record itself still proposes nothing.
-- As the job applies it by itself: the record is made without it (`ws_assist_pictures_lay()`). A person's press waits with the reason, as before (`workspace-flows-assist-picture.md`).
+- As the job applies it by itself: the record is made without it (`ws_assist_pictures_lay()`). A person's press waits with the reason (`workspace-flows-assist-picture.md`).
 - The job's sentence begins with "A picture could not be added to the new record.", as the assistant's own words may say that it is there: `pictures_left` in the job's config, `ws_assist_rn_left_said()`, `ws_assist_words_renew()`. A later cover for the same record takes the note away.
 - A required upload field does not hold the record back: it is saved for later.
 
@@ -25,13 +25,13 @@ description: A job (the Site keeper's too) makes a post with its cover in one ch
 - `files` alone goes on the last one begun. The first steps aside in the turn's list as `record_new:create:<n>` (`ws_assist_rn_aside()`), so `ws_ai_propose_change()` is unchanged.
 
 ## Do the words and the alt text arrive?
-- The public copy keeps the layers, so a `draw_picture` text stays a text layer and is drawn in each language as any picture's (`core/picture-text-record-rows.md`).
-- The alternative text goes into the copy's description, as a photo's title does.
+- The public copy keeps the layers: a `draw_picture` text stays a text layer, drawn in each language as any picture's (`core/picture-text-record-rows.md`).
+- The alternative text goes into the copy's description.
 
 ## What does Undo take?
 - The record, and the public copy of its cover to the Recycle Bin when it still holds what was put and nothing on the site shows it (`ws_assist_picture_on_site()`: by id, and by name in the texts "Where used" reads). The made file under the job's card stays.
 
 ## What was tried?
-- On a sandbox, a person's job and the Site keeper's; tests: `tests/job_post_with_cover_test.php`. Not tried: `draw_canvas` with drawn SVG art (no SVG in that server's Imagick), a real model.
+- On a sandbox, a person's job and the Site keeper's; tests: `tests/job_post_with_cover_test.php`. Not: `draw_canvas` with drawn SVG art (no SVG in that server's Imagick), a real model.
 
 Related: docs/memory/workspace/workspace-flows-assist-picture-fields.md, docs/memory/workspace/workspace-flows-assist-record-new.md, docs/memory/workspace/post-cover-from-canvas.md, docs/memory/workspace/site-keeper-overview.md

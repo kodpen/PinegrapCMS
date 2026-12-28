@@ -17,9 +17,10 @@
 // caller in full (no fields=), so an update is only conditional where such a
 // route exists; elsewhere the header is ignored and the API document leaves
 // it out of that operation. The record is read right before the handler runs,
-// with no lock: a write that lands between that read and the update is not
-// caught. When that read fails on the server side (5xx), the update answers
-// that error rather than 412: a broken read says nothing about the record.
+// under the lock api_update_lock() takes on it: another update of the API
+// waits, a save on a panel screen does not. When that read fails on the
+// server side (5xx), the update answers that error rather than 412: a broken
+// read says nothing about the record.
 //
 // The pure helpers come first; api_if_match_check() is what the router calls.
 
@@ -42,6 +43,58 @@ function api_route_is_update($route) {
 	}
 
 	return (bool)array_intersect($methods, array('PATCH', 'PUT'));
+
+}
+
+// The record an update changes, named for a lock: the route's path with the
+// values of this call, '' when the route is no update or names no record in
+// its path (then every caller would wait for every other). Pure.
+function api_update_lock_key($route, $params) {
+
+	$path = isset($route['path']) ? (string)$route['path'] : '';
+
+	if (!api_route_is_update($route) || (strpos($path, '{') === false)) {
+
+		return '';
+
+	}
+
+	return preg_replace_callback('#\{([^}]+)\}#', function ($name) use ($params) {
+
+		return (isset($params[$name[1]]) && is_scalar($params[$name[1]])) ? rawurlencode((string)$params[$name[1]]) : '';
+
+	}, $path);
+
+}
+
+// Two updates of one record run one after the other. An update takes only the
+// fields sent, but several handlers read the record and write all of its
+// columns back, so of two updates that met, each changing a field of its own,
+// one was lost while both were answered 200. GET_LOCK names belong to the
+// whole database server, hence the database. An update that waited ten
+// seconds goes on without the lock. It is given back when the request ends,
+// before the work a handler leaves for after its answer.
+function api_update_lock($route, $params) {
+
+	$key = api_update_lock_key($route, $params);
+
+	if ($key === '') {
+
+		return;
+
+	}
+
+	$lock = "CONCAT('pg_api_update_', MD5(CONCAT(DATABASE(), ':', '" . e($key) . "')))";
+
+	if ((int)db_value("SELECT GET_LOCK(" . $lock . ", 10)") === 1) {
+
+		register_shutdown_function(function () use ($lock) {
+
+			db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+
+		});
+
+	}
 
 }
 

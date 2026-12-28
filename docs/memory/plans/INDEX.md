@@ -64,6 +64,12 @@
 - assistants-any-model-steps.md: Steps AM1-AM11 of the plan assistants-any-model: the provider registry, the Responses translation, pictures, the test, the talk, the setup card, the simple setup, the guides, the trial
 - assistants-any-model-test.md: The ability and security test of the plan assistants-any-model: what a model assistant is asked to do, how it is judged, where a passed result is kept, and what a pass opens
 - assistants-any-model.md: Plan (owner 2026-12-26): a model assistant of any provider reaches the level of Claude and Pinegrap AI; a named assistant that is not set up shows a setup card; AM1-AM11
+- assistants-pane-parts.md: Plan assistants-pane, the map: every part the pane Assistants and agents has today, by its row and English label, with its new place: stays, moves or goes
+- assistants-pane-permissions.md: Plan assistants-pane in words: the Permissions row with seven access tiles, the window as in Application Access with four stops, the Site keeper's row, the dashboard strip
+- assistants-pane-screen.md: Plan assistants-pane, the screen in words: the pane's five groups and their rows, the one list of assistants and agents with its pills, the Add window's four cards and three steps, the Turkish labels
+- assistants-pane-steps.md: Steps AP1-AP9 of the plan assistants-pane: the five groups, the one list, the Add window, the permission row and window, Do not touch, what runs by itself, the dashboard strip, the close-out
+- assistants-pane-true.md: Plan assistants-pane, what must be true: lines a test can count in the pane, the list, the Add window, the permission window and the dashboard strip, and what does not change
+- assistants-pane.md: Plan assistants-pane (AP1-AP9): Assistants and agents in Site Settings in one order: five groups, one list, one Add window, permissions as in Application Access, the keeper's row and dashboard strip
 - automation-platforms-features.md: Plan automation-platforms, features A1 to A13: the contract the apps rely on, newest-first lists, the subscription limit, event fields and samples, the panel's subscription form, the guide
 - automation-platforms-rules.md: Plan automation-platforms: what the API and Application Access do today that no step may lose (K1 to K9), the rules every step keeps, what a step's PR body carries
 - automation-platforms-steps-2.md: Plan automation-platforms, steps AU8 to AU10 and the order of all ten: the panel's sheet for the owner, the panel build (starting point, subscription form, sample, guide), the pages and close-out

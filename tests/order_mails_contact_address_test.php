@@ -140,3 +140,43 @@ function test_order_mails_contact_address_asked_by_every_mail()
 
 	pg_assert_same(0, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_mail.php'), 'billing_email_address'));
 }
+
+/**
+ * The address the mail "Your pre-order is out" goes to, on an address of the
+ * test's own.
+ *
+ * @param array  $order   orders row
+ * @param string $address pg_order_mail_address()'s answer
+ * @return string '' when nothing went out
+ */
+function order_mails_contact_address_preorder(array $order, $address)
+{
+	$space = 'PgPreorderOutAddressTest';
+
+	if (!function_exists($space . '\\pg_preorder_open_mail')) {
+		eval('namespace ' . $space . '; use Throwable; const EMAIL_ADDRESS = "shop@example.test"; const URL_SCHEME = "https://"; const HOSTNAME_SETTING = "shop.example.test"; const PATH = "/";'
+			. ' const PG_FUNCTIONS_DIR = "' . PG_FUNCTIONS_DIR . '";'
+			. ' function defined($name) { return $name === "EMAIL_ADDRESS"; }'
+			. ' function db_value($sql) { return ""; }'
+			. ' function get_page_type_url($type) { return ""; }'
+			. ' function pg_order_mail_address($order_id) { return $GLOBALS["pg_preorder_out"]["address"]; }'
+			. ' function pg_order_mail_to_contact_log($order, $to, $subject) {}'
+			. ' function pg_order_mail_lang($order, $build) { return array("subject" => "Out", "body" => "Out"); }'
+			. ' function email($mail) { $GLOBALS["pg_preorder_out"]["to"] = $mail["to"]; return true; }'
+			. "\n" . pg_test_function_source('pg_preorder_open_mail'));
+	}
+
+	$GLOBALS['pg_preorder_out'] = array('address' => $address, 'to' => '');
+	call_user_func($space . '\\pg_preorder_open_mail', $order, array(), 5);
+
+	return $GLOBALS['pg_preorder_out']['to'];
+}
+
+function test_order_mails_contact_address_preorder_out_months_later()
+{
+	$order = array('id' => 9, 'type' => '', 'contact_id' => 4, 'billing_email_address' => 'old@example.test', 'billing_first_name' => 'Ada', 'billing_last_name' => 'Berk');
+
+	pg_assert_same('new@example.test', order_mails_contact_address_preorder($order, 'new@example.test'), 'the address the customer has on the day the files open');
+	pg_assert_same('old@example.test', order_mails_contact_address_preorder($order, 'old@example.test'), 'no other address since');
+	pg_assert_same('', order_mails_contact_address_preorder($order, ''), 'no address at all');
+}
