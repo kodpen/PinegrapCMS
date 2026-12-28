@@ -5417,7 +5417,7 @@ function ws_change_enum_label($type, $value)
     }
 
     if ($type === 'order') {
-        $labels += array('payment' => lang('The payment of the order'), 'gift_card_short' => lang('The part still to be paid'));
+        $labels += array('payment' => lang('The payment of the order'), 'gift_card_short' => lang('The part still to be paid'), 'receipt' => lang('A part of the payment'));
     }
 
     // How a refund goes back, as the return's screen names it.
@@ -6125,7 +6125,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         // The one who asked may apply it only with a right to this very record
         // (a role only an administrator, a page only in a folder they edit).
         $may = $asker && $sees && ws_change_allowed($viewer, $type, (int) $row['record_id']);
-        $may = $may && (ws_order_documents_refused($viewer, $type, (string) $row['action']) === '');
+        $may = $may && (ws_order_documents_refused($viewer, $type, (string) $row['action'], (array) json_decode((string) $row['fields'], true)) === '');
 
         $fields = json_decode((string) $row['fields'], true);
         $fields = is_array($fields) ? $fields : array();
@@ -6366,6 +6366,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         // An invoice's amounts, or who is e-mailed and what.
         if ($sees && ($type === 'erp_invoice')) {
             $items = ws_erp_invoice_rows($row, $fields, $items);
+        } elseif ($sees && ($type === 'order') && (ws_order_document_word($action, $fields) === 'part_paid')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_part_paid.php');
+            $items = ws_order_part_paid_rows($row, $fields);
         }
 
         if ($sees && ($row['status'] === 'pending') && ($type . ':' . $action === 'return:return_inv')) {
@@ -6531,6 +6534,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
         if (ws_order_document_is($type, $action)) {
             $action_labels = ws_order_document_labels();
+            $action_labels['paid'] = $action_labels[ws_order_document_word('paid', $fields)];
         } elseif ($type === 'booking') {
             $action_labels['email'] = lang('Send the link again');
         } elseif ($moves) {
@@ -6963,6 +6967,15 @@ function ws_change_apply_record_check($viewer, $change)
         $record['seen'] = array_column($fields, 'seen', 'name');
     } elseif (($type === 'erp_account') && ($action === 'remind')) {
         // Compared at the send, under its lock (ws_erp_reminder_send()).
+        $record['seen'] = array_column($fields, 'seen', 'name');
+    } elseif (($type === 'order') && (ws_order_document_word($action, $fields) === 'part_paid')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_part_paid.php');
+        $moved = ws_order_part_paid_moved((int) $record['id'], $fields);
+
+        if ($moved !== '') {
+            return $fail($moved, true);
+        }
+
         $record['seen'] = array_column($fields, 'seen', 'name');
     }
 
@@ -7875,7 +7888,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     if (ws_order_document_is($type, $action)) {
         // Its money makes none, and its amount is not for the channel.
         $lines = isset($done['made']) ? array('<#' . $done['made']['type'] . ':' . (int) $done['made']['id'] . '>') : array();
-        $sentence = ws_order_document_sentence($action);
+        $sentence = ws_order_document_sentence((($action === 'paid') && $lines) ? 'part_paid' : $action);
     } elseif (($type === 'return') && ($action === 'return_inv')) {
         $lines = array('<#invoice:' . (int) ($done['made']['id'] ?? 0) . '>');
         $sentence = ws_order_document_sentence($action);

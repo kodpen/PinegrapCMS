@@ -159,7 +159,7 @@ function ws_change_chain_marks($row, $types)
             $mails = ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($order), pg_order_ship_mail_address($order)) !== '';
         } elseif (in_array($action, ws_order_money_actions(), true)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
-            $mails = ws_order_money_mails($action, (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'"));
+            $mails = ws_order_money_mails($action, (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'"), $values);
         } else {
             $mails = (($values['status'] ?? '') === 'cancelled') && pg_order_cancellation_mail_on() && pg_order_cancellation_mails_customer($order);
         }
@@ -535,5 +535,5 @@ function ws_change_chain_does($step)
         return ws_change_chain_moved_to($step);
     }
 
-    return $words[(string) $step['action']] ?? lang('changed');
+    return $words[ws_order_document_word($step['action'], json_decode((string) ($step['fields'] ?? ''), true))] ?? lang('changed');
 }

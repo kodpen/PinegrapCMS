@@ -6,11 +6,11 @@ description: An order marked as paid (paid) or its refund given as store credit 
 ## Which actions are there, and what does each run?
 - Kind `order` of `ws_change_types()`; code in `includes/workspace/change_order_money.php`, reached through the document actions (road `money` in `change_order_documents.php`), so both are tier 3: only a person's own press applies one.
 - `paid`: the order screen's Payment Received, `pg_order_record_payment()`. `credit`: "Give it as store credit" of Mark refund as processed, `pg_credit_refund_cancelled_order()`. The Site Log lines are theirs.
-- The shop's right alone is asked for, as the order screen asks. A chain's reader without it sees the step's name and no figure.
+- The shop's right alone is asked for, as the order screen asks; a part also needs the receipt's rights. A chain's reader without it sees the step's name and no figure.
 - A refund sent through the payment service is `refund` (`assistant-chain-order-refund.md`), reached through the same functions.
 
 ## Which amount is applied?
-- The site fills it at the proposal (`ws_order_money_fill()`): `amount` and `part` for `paid`, `amount` and `credit` for `credit`. An amount an assistant sends is only compared.
+- The site fills it at the proposal (`ws_order_money_fill()`): `amount` and `part` for `paid`, `amount` and `credit` for `credit`. For `paid`, an amount below the open one is a part (`assistant-chain-order-part-paid.md`) and one above it is refused; for `credit` it is only compared.
 - At the press it is worked out again: `paid` under `pg_order_cancel_lock()`, `credit` under the order's refund lock (the `$shown` of `pg_credit_refund_cancelled_order()`). Another amount writes nothing and the refusal names the new one; the change is then failed, so it is proposed again.
 - `part` says which payment: `payment`, or `gift_card_short`, what a gift card did not cover. A change made for one never records the other.
 
