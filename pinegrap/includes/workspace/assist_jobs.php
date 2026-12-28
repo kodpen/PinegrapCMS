@@ -341,7 +341,9 @@ function ws_assist_job_tools($row, $types)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
-    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+
+    return array_merge(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job)), ws_keeper_tools_given($more), array(ws_keeper_note_tool()));
 }
 
 /**

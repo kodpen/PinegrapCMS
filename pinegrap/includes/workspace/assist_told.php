@@ -274,7 +274,18 @@ function ws_assist_told_channel($job)
  */
 function ws_assist_told_reason($job)
 {
-    switch ((string) (json_decode((string) ($job['config'] ?? ''), true)['failed_by'] ?? '')) {
+    return ws_assist_told_kind_said((string) (json_decode((string) ($job['config'] ?? ''), true)['failed_by'] ?? ''));
+}
+
+/**
+ * A kind of failure (ws_assist_told_kind()) as a sentence. Pure but for lang().
+ *
+ * @param string $kind
+ * @return string
+ */
+function ws_assist_told_kind_said($kind)
+{
+    switch ((string) $kind) {
         case 'right':
             return lang('A record or a permission the job needs is not open to it.');
 
