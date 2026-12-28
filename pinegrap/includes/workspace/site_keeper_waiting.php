@@ -185,6 +185,9 @@ function ws_keeper_away_refused($job, $type, $action, $id, $values)
  */
 function ws_keeper_rows_kept($job, $rows)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+    // Of an article a run fills the title, the summary, the text, pictures and categories.
+    $rows = ws_keeper_article_rows($job, $rows);
     $waiting = $rows ? ws_keeper_waiting() : array();
     $open = count(array_keys(array_column($waiting, 'node_id'), (string) $job['node_id'], true));
     $most = ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW));

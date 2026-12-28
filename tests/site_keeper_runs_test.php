@@ -46,6 +46,24 @@ function test_site_keeper_runs_list_names_the_duty_and_goes_on()
 	pg_assert_same(false, strpos(ws_keeper_runs_html(array(site_keeper_runs_test_run(9)), array('a1' => 'One')), '<select'), 'one duty has nothing to choose');
 }
 
+// A run taken back says so in the list too, and one of another year carries it.
+function test_site_keeper_runs_list_says_what_stands_and_when()
+{
+	$row = function ($more) {
+		return ws_keeper_runs_rows_html(array(site_keeper_runs_test_run(9, $more)), array('a1' => 'Watch'));
+	};
+	$changed = array('outcome' => 'changed', 'proposed' => 2, 'applied' => 2);
+
+	pg_assert_contains(h(lang('Undone')), $row($changed + array('undone' => 2)));
+	pg_assert_same(array('applied' => 1, 'undone' => 1), ws_keeper_run_stands(array('applied' => 2, 'undone' => 1)));
+	pg_assert_same(false, strpos($row($changed), h(lang('Undone'))));
+
+	$now = mktime(16, 5, 0, 3, 4, (int) date('Y'));
+	$before = mktime(16, 5, 0, 12, 24, (int) date('Y') - 1);
+	pg_assert_same(array(pg_short_time_text($now, 'day_and_time'), pg_short_time_text($before, 'date_and_time')), array(ws_keeper_run_time($now), ws_keeper_run_time($before)));
+	pg_assert_contains((string) (date('Y') - 1), $row(array('started_at' => $before)));
+}
+
 function test_site_keeper_runs_open_the_one_a_link_leads_to()
 {
 	$names = array('a1' => 'Watch');
@@ -77,7 +95,10 @@ function ws_action_error($message) { return $message; }
 function pg_user_id_is_keeper($id) { return (int) $id === 77; }
 function ws_site_keeper() { return array('living' => true, 'created_at' => 500); }
 function ws_site_keeper_offered() { return true; }
-function ws_assist_job($id) { $of = array(1 => array(77, 0, 900), 2 => array(5, 0, 900), 3 => array(77, 1, 900), 4 => array(77, 0, 400)); return isset($of[$id]) ? array('id' => $id, 'actor_id' => $of[$id][0], 'trial' => $of[$id][1], 'created_at' => $of[$id][2]) : null; }
+function ws_assist_job($id) { $of = array(1 => array(77, 0, 900), 2 => array(5, 0, 900), 3 => array(77, 1, 900), 4 => array(77, 0, 400)); return isset($of[$id]) ? array('id' => $id, 'actor_id' => $of[$id][0], 'trial' => $of[$id][1], 'created_at' => $of[$id][2], 'status' => 'done', 'outcome' => 'changed', 'proposed' => 2, 'applied' => 2) : null; }
+function db_value($sql) { return 2; }
+function ws_assist_card_state($run) { return $run['status']; }
+function ws_assist_card_pill($state, $outcome, $counts) { return $counts['applied'] . '/' . $counts['undone']; }
 function ws_assist_undo_run($viewer, $id) { $GLOBALS['calls'][] = array('undo', $id); return array('ok' => $GLOBALS['works'], 'error' => 'Nothing', 'text' => '2 undone.'); }
 function ws_keeper_lesson_why($viewer, $id, $why) { $GLOBALS['calls'][] = array('why', $id, $why); return array('ok' => true, 'error' => ''); }
 function ws_keeper_lines($keeper) { return array(array('kind' => 'lesson', 'job' => 1, 'about' => 'page.update'), array('kind' => 'lesson', 'job' => 6, 'about' => 'page.delete')); }
@@ -91,6 +112,7 @@ foreach (array(1, 2, 3, 4, 5, array(1)) as $key) { $out[] = ws_keeper_runs_actio
 $out[] = ws_keeper_runs_action('ws_site_keeper_run', $viewer, array('key' => '1'));
 $out[] = ws_keeper_runs_action('ws_site_keeper_run_why', $viewer, array('key' => 1, 'value' => 'Too dear'));
 $undone = array(); $out[] = ws_keeper_runs_action('ws_site_keeper_run_why', $viewer, array('key' => 1, 'value' => 'Too dear'));
+$out[] = ws_keeper_runs_action('ws_site_keeper_run_why', $viewer, array('key' => 1, 'value' => '  '));
 $works = false; $out[] = ws_keeper_runs_action('ws_site_keeper_run_undo', $viewer, array('key' => 1));
 echo json_encode(array($out, $calls));
 PHP
@@ -101,8 +123,8 @@ PHP
 	}
 
 	$gone = 'That job could not be found.';
-	pg_assert_same(array(array('ok', 'html' => 'run 1', 'said' => '2 undone.'), $gone, $gone, $gone, $gone, $gone, array('ok', 'html' => 'run 1', 'said' => ''), array('ok', 'html' => 'run 1', 'said' => 'The reason is in the notebook.'),
-		'That line is no longer in the notebook.', 'Nothing'), $ran[0] ?? $ran);
+	pg_assert_same(array(array('ok', 'html' => 'run 1', 'said' => '2 undone.', 'state' => '0/2'), $gone, $gone, $gone, $gone, $gone, array('ok', 'html' => 'run 1', 'said' => '', 'state' => '0/2'), array('ok', 'html' => 'run 1', 'said' => 'The reason is in the notebook.', 'state' => '0/2'),
+		'That line is no longer in the notebook.', 'Write the reason first.', 'Nothing'), $ran[0] ?? $ran);
 	pg_assert_same(array(array('undo', 1), array('why', 32, 'Too dear'), array('undo', 1)), $ran[1] ?? null, 'one lesson a kind of change, of this run alone');
 }
 
@@ -119,4 +141,25 @@ function test_site_keeper_runs_says_more_was_wanted_only_when_it_was()
 	pg_assert_same(true, ws_keeper_run_wanted_more(array($line('keeper_lists'))));
 	pg_assert_same(false, ws_keeper_run_wanted_more(array()));
 	pg_assert_contains('ws_keeper_run_wanted_more(', pg_test_function_source('ws_keeper_run_html'));
+}
+
+// The closing words name a record as their reader may read it.
+function test_site_keeper_runs_words_name_their_records()
+{
+	require_once(__DIR__ . '/helpers/function_text.php');
+
+	if (!function_exists('PgKeeperRunsTest\\ws_keeper_run_words')) {
+		eval('namespace PgKeeperRunsTest; ' . pg_test_function_text('includes/workspace/site_keeper_runs.php', 'ws_keeper_run_words') . '
+			function ws_refs_resolve($viewer, $tokens) { return array("form:727" => array("type" => "form", "id" => 727, "label" => "Spring <opening>", "known" => true),
+				"page:5" => array("type" => "page", "id" => 5, "label" => "Page", "known" => false)); }');
+	}
+
+	$read = function ($words) {
+		return \PgKeeperRunsTest\ws_keeper_run_words(array('id' => 1), $words);
+	};
+
+	pg_assert_same("Published, but not looked at: Spring <opening>; no answer.\n\nSeen: Page.", $read("Published, but not looked at: <#form:727>; no answer.\n\nSeen: <#page:5>."));
+	pg_assert_same('Spring <opening> is up.', $read('Spring <opening> <#form:727> is up.'), 'a tag beside the title goes');
+	pg_assert_same("No tag here.\n1 < 2", $read("No tag here.\n1 < 2"));
+	pg_assert_contains('nl2br(h($summary))', pg_test_function_source('ws_keeper_run_html'), 'a title is text, never markup');
 }

@@ -72,7 +72,7 @@ function api_webhook_event_payloads() {
 		'source'     => array('string', 'Who recorded the request: account (the customer in My Account), panel or api.'),
 		'reason'     => array('string', 'The reason\'s key, such as damaged or wrong_item.'),
 		'without_goods' => array('boolean', 'True when the shop does not want the goods back: nothing is sent, and the refund follows without them.'),
-		'items'      => array('object[]', 'The returned lines: order_item_id, quantity and pieces, the numbers of the units of the line that come back (a ticket\'s is its number on the line), null while it was not said; exchange_product_id is the size or colour the customer wants instead, null for money back.'),
+		'items'      => array('object[]', 'The returned lines: order_item_id, quantity and pieces, the numbers of the units of the line that come back (a ticket\'s is its number on the line), null while it was not said; exchange_product_id is the size or colour the customer wants instead, null for money back; parts says what came back of a set, a list of its products with product_id, quantity (the units in the returned sets), kept_quantity (those the buyer kept), fit_quantity (those fit for sale, null when no stock is kept of it) and kept_amount (what the kept units take off the refund, minor units), empty for any other product and while nobody has said.'),
 		'exchange_order_id'     => array('integer?', 'The order the return was exchanged for, null for none.'),
 		'exchange_order_number' => array('string?', 'That order\'s number, null for none.')
 	);
@@ -93,7 +93,7 @@ function api_webhook_event_payloads() {
 		'kind' => 'stuck', 'province' => 'Ankara', 'days_in_transit' => 9, 'usual_days' => 2.5);
 
 	$return_sample = function ($status) use ($order_sample) {
-		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2), 'exchange_product_id' => null)), 'exchange_order_id' => null, 'exchange_order_number' => null);
+		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2), 'exchange_product_id' => null, 'parts' => array())), 'exchange_order_id' => null, 'exchange_order_number' => null);
 	};
 
 	$withdrawal = $order + array(

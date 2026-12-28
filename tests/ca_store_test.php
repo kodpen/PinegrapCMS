@@ -141,3 +141,21 @@ function test_ca_store_status_row_probes_only_when_due()
 	// The override's store is never the server's, so it is never probed.
 	pg_assert_false(pg_ca_bundle_config_probe_now('override', $never, $now));
 }
+
+// open_basedir on shared hosting leaves PHP's own store outside the allowed
+// folders: the question is answered without a warning in the error log.
+function test_ca_store_asked_without_a_warning_under_open_basedir()
+{
+	$file = tempnam(sys_get_temp_dir(), 'pg_store_');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
+
+	pg_assert_true(preg_match('/^function pg_ca_bundle_php_store_present\(.*?^}/ms', $source, $found) === 1, 'the function is found');
+
+	file_put_contents($file, '<?php ' . $found[0] . ' var_export(pg_ca_bundle_php_store_present("/usr/lib/ssl/own.pem", array("default_cert_file" => "/usr/lib/ssl/cert.pem", "default_cert_dir" => "/usr/lib/ssl/certs")));');
+
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -d error_reporting=-1 -d open_basedir=' . escapeshellarg(sys_get_temp_dir()) . ' ' . escapeshellarg($file) . ' 2>&1');
+
+	unlink($file);
+
+	pg_assert_same('false', trim($output));
+}

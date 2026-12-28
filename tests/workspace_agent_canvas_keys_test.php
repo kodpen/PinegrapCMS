@@ -192,7 +192,7 @@ function test_workspace_canvas_keys_in_the_read()
 	pg_assert_same(array('duration' => 4000, 'loop' => 0, 'base' => 'none'), $read['motion'], 'the animation\'s length');
 	pg_assert_same(array(), ws_canvas_read(array('layers' => array()), array())['groups'], 'no groups');
 
-	$shown = ws_canvas_ai_present($read, 5);
+	$shown = ws_canvas_ai_present($read, 5, 6);
 	pg_assert_false(array_key_exists('keys', $shown['layers'][3]), 'the model reads only what a layer has');
 	pg_assert_true(isset($shown['layers'][0]['keys'], $shown['groups'], $shown['motion']), 'and reads the keys, groups and motion');
 

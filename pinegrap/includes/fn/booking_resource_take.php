@@ -158,11 +158,11 @@ function pg_booking_resource_chosen($needs, $had, $chosen, $busy, $start, $servi
  * @param array $chosen     what staff chose (pg_booking_resource_chosen());
  *                          without a choice the free ones are picked
  * @return array answer 'ok' / 'taken' / 'error', booking_id, had, take, locks,
- *               start, now
+ *               start, now, under_way (a choice made while the booking lasts)
  */
 function pg_booking_resource_claim($service_id, $service, $start, $booking_id, $now, $keep = false, $chosen = array())
 {
-    $claim = array('answer' => 'error', 'booking_id' => (int) $booking_id, 'had' => array(), 'take' => array(), 'locks' => array(), 'start' => (int) $start, 'now' => (int) $now);
+    $claim = array('answer' => 'error', 'booking_id' => (int) $booking_id, 'had' => array(), 'take' => array(), 'locks' => array(), 'start' => (int) $start, 'now' => (int) $now, 'under_way' => false);
 
     $needs = pg_booking_service_needs(array((int) $service_id));
     $needs = $needs[(int) $service_id] ?? array();
@@ -201,8 +201,12 @@ function pg_booking_resource_claim($service_id, $service, $start, $booking_id, $
 
     $zone = new DateTimeZone(date_default_timezone_get());
     $busy = pg_booking_resource_busy($resources, $rows, $now, $zone);
+
+    // What staff choose while the booking lasts is needed from now on.
+    $rest = pg_booking_service_rest($service, $start, $now);
+    $claim['under_way'] = $chosen && ($rest['start'] > (int) $start);
     $take = $chosen
-        ? pg_booking_resource_chosen($needs, $claim['had'], $chosen, $busy, $start, $service, $zone)
+        ? pg_booking_resource_chosen($needs, $claim['had'], $chosen, $busy, $rest['start'], $rest['service'], $zone)
         : pg_booking_resource_choose($needs, $claim['had'], $busy, $start, $service, $keep, $zone);
 
     if ($take === null) {
@@ -256,15 +260,16 @@ function pg_booking_resource_settle($claim, $written, $booking_id = 0)
 /**
  * The lane of a booking no staff member takes, under the claim's locks: the
  * first room or device it takes, whose start is freed from a hold that ran
- * out.
+ * out. A booking under way keeps the lane it has: on the new one its start may
+ * be that of a booking that is over.
  *
  * @param array $claim    an 'ok' of pg_booking_resource_claim()
  * @param int   $staff_id the staff member the booking gets, 0 for none
- * @return int 0 for a staff member's, or when it takes nothing
+ * @return int 0 for a staff member's, when it takes nothing or keeps its lane
  */
 function pg_booking_resource_lane($claim, $staff_id)
 {
-    if (((int) $staff_id > 0) || !$claim['take']) {
+    if (((int) $staff_id > 0) || !$claim['take'] || $claim['under_way']) {
         return 0;
     }
 

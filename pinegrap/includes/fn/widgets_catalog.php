@@ -9027,6 +9027,8 @@ function _pg_catalog_product_group_paths($root_id)
 //   'gallery'          — gallery file names (_pg_product_rss_galleries()) for
 //                        <g:additional_image_link>; given only under the
 //                        Structured data switch
+//   'content'          — the product's row of pg_unit_price_feed_products()
+//                        for <g:unit_pricing_measure>
 // A donation with an open amount has no price to name, and a feed item may
 // not go without one or say 0.00: no item ('').
 function _pg_build_product_rss_item($product, $detail_url, $extra = array())
@@ -9044,9 +9046,11 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
     // Offer-driven sale price. Only emitted when it actually undercuts the
     // sticker price, so a same-value offer doesn't produce a pointless tag.
     $sale_price = '';
+    $paid_cents = (int)$product['price'];
     if (isset($extra['sale_price_cents'])) {
         $_sale_cents = (int)round($extra['sale_price_cents']);
         if ($_sale_cents > 0 && $_sale_cents < (int)$product['price']) {
+            $paid_cents = $_sale_cents;
             $sale_price = '<g:sale_price>' . sprintf('%01.2f', $_sale_cents / 100) . ' ' . h($currency_code) . '</g:sale_price>';
         }
     }
@@ -9087,7 +9091,7 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             <description>' . h($description) . '</description>
             ' . $image_link . '
             <g:price>' . $price_decimal . ' ' . h($currency_code) . '</g:price>
-            ' . $sale_price . '
+            ' . $sale_price . pg_unit_price_google_xml($extra['content'] ?? null, $paid_cents, $currency_code) . '
             <g:condition>new</g:condition>
             <g:id>' . (int)$product['id'] . '</g:id>
             ' . $category . '
@@ -9240,6 +9244,7 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
         // No picture whose file was deleted and no placeholder, asked once for the feed.
         $products = pg_shop_rows_pictures_given($products);
         $_gallery = _pg_product_rss_galleries(array_column($products, 'id'));
+        $_contents = pg_unit_price_feed_products(array_column($products, 'id'));
         foreach ($products as $product) {
             $_pid = (int)$product['id'];
             $items .= _pg_build_product_rss_item(
@@ -9249,6 +9254,7 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
                     'sale_price_cents' => isset($_disc[$_pid]) ? $_disc[$_pid] : null,
                     'product_type'     => isset($_paths[$_pid]) ? $_paths[$_pid] : '',
                     'gallery'          => isset($_gallery[$_pid]) ? $_gallery[$_pid] : array(),
+                    'content'          => $_contents[$_pid] ?? null,
                 )
             );
         }
@@ -9286,6 +9292,7 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
             'sale_price_cents' => isset($_disc[$_pid]) ? $_disc[$_pid] : null,
             'product_type'     => isset($_paths[$_pid]) ? $_paths[$_pid] : '',
             'gallery'          => isset($_gallery[$_pid]) ? $_gallery[$_pid] : array(),
+            'content'          => pg_unit_price_feed_products(array($_pid))[$_pid] ?? null,
         ));
         $title  = _pg_product_rss_title($product);
     }
@@ -9380,6 +9387,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
         'category'          => pg_product_jsonld_category($product_id, $category_root),
         'meanings'          => pg_product_jsonld_meanings($product_id),
         'price_valid_until' => $price['valid_until'],
+        'unit_price'        => pg_product_jsonld_unit_price($product_id, $price),
     ));
 }
 

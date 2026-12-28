@@ -137,11 +137,55 @@ function pg_user_held_ways($user_id, array $counts, $user)
         }
     }
 
+    if ((int) ($counts['records'] ?? 0) > 0) {
+        $records_way = pg_user_edited_records_link($user_id, (int) $counts['records'], $user);
+
+        if ($records_way !== '') {
+            $out['ways']['records'] = $records_way;
+        }
+    }
+
     if (isset($out['ways']['tasks']) || isset($out['ways']['visits'])) {
         $out['hand_over'] = 'user_hand_over.php?id=' . (int) $user_id;
     }
 
     return $out;
+}
+
+/**
+ * The address of the Submitted Forms list on the records whose Form Editor a
+ * person is, where one press gives them all to a colleague. Its filter finds
+ * a part of a username ("ali" also finds "alice"), so there is a way only
+ * when it holds all of the person's records and nobody else's.
+ *
+ * @param int   $user_id
+ * @param int   $count  how many there are, pg_user_left_behind()
+ * @param array $viewer id, role, manage_forms
+ * @return string a URL relative to the panel's directory, '' for none
+ */
+function pg_user_edited_records_link($user_id, $count, $viewer)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_shown_records.php');
+
+    $user_id = (int) $user_id;
+    $username = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . $user_id . "'");
+    $forms = pg_user_shown_records_read("SELECT page_id, MIN(submitted_timestamp) AS oldest FROM forms WHERE form_editor_user_id = '" . $user_id . "' GROUP BY page_id + 0");
+
+    if (($user_id <= 0) || ($username === '') || !$forms) {
+        return '';
+    }
+
+    // Field filters left on the list would narrow it further.
+    $left = preg_grep('/^form_field_/', array_keys((array) ($_SESSION['software']['forms']['view_submitted_forms'] ?? array())));
+    $url = pg_user_shown_records_url(array('form_editor' => $username, 'status' => '') + array_fill_keys($left, ''),
+        array_map('intval', array_column($forms, 'page_id')), min(array_map('intval', array_column($forms, 'oldest'))), time());
+    $list = pg_user_shown_records_list($url, $viewer);
+    $row = pg_user_shown_records_read("SELECT SUM(CASE WHEN forms.form_editor_user_id = '" . $user_id . "' THEN 1 ELSE 0 END) AS own, COUNT(*) AS found "
+        . $list['from'] . ' ' . $list['where'], $list['params']);
+
+    return ($row && ((int) $row[0]['own'] === (int) $count) && ((int) $row[0]['found'] === (int) $count)) ? $url : '';
 }
 
 /**

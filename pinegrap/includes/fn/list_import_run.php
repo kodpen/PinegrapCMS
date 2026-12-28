@@ -708,6 +708,20 @@ function pg_list_run_stop(array &$run, $message)
 }
 
 /**
+ * Whether an import has to stop before the server ends its request: three
+ * tenths of the limit are kept for what follows the last row and the answer.
+ * A server that lets the import raise the limit gives it hours. Pure.
+ *
+ * @param float $elapsed seconds since the request began
+ * @param int   $limit   max_execution_time in force, 0 for none
+ * @return bool
+ */
+function pg_list_run_time_over($elapsed, $limit)
+{
+    return ($limit > 0) && ($elapsed >= ($limit * 0.7));
+}
+
+/**
  * The imports that go on: each kind's form, and the screen that shows its
  * result with the liveform that carries it there.
  *
@@ -785,8 +799,12 @@ function pg_list_run_was(array $run, array $start)
  */
 function pg_list_run_next(array &$run)
 {
+    $limit = 0;
+
+    // Asked only after a row of this request, so each Continue gets further.
     if ($run['working']) {
         pg_list_run_row_done($run);
+        $limit = ($run['token'] !== '') ? (int) ini_get('max_execution_time') : 0;
     }
 
     while (true) {
@@ -798,6 +816,12 @@ function pg_list_run_next(array &$run)
 
         if ($text === false) {
             return null;
+        }
+
+        if (pg_list_run_time_over(microtime(true) - (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true)), $limit)) {
+            pg_list_run_stop($run, lang(array(
+                'string' => 'This server ends a request after {var:1} seconds, so the import stopped between two rows: {var:2} rows are done. Go on with it from the import screen. To import a long file in one go, ask your host to raise max_execution_time.',
+                'vars' => array($limit, pg_format_number($run['done'], 0)))));
         }
 
         list($line, $cells) = json_decode($text, true);

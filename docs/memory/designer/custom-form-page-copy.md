@@ -19,7 +19,7 @@ module: custom_form
 - A widget set to "existing form" of another page owns no form on the copy: nothing is copied.
 
 ## Does the copy share the form widget?
-- Yes: both pages place one shared component, so a question changed on the copy changes the first page, and the next save of the first page deletes a removed question's answers there. "Make a copy for this page" in the designer sets them apart. Open: #19170 (needs a decision).
+- No: the copy gets a form widget of its own, so a question changed there leaves the first page alone (`designed-form-answers-kept.md`, #19170). Pages copied before that stay shared.
 
 ## Tests?
 - `tests/custom_form_copy_test.php`, `tests/page_copy_parts_test.php`. No database here: the copy itself was not run.

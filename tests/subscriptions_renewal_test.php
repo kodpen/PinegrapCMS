@@ -428,7 +428,7 @@ function test_subscription_mail_fields()
 	$day = date('Y-m-d', $next);
 	$row = subscriptions_renewal_test_row(array('next_charge_at' => (string) $next));
 	$fields = pg_subscription_mail_fields($row, array(
-		'product_name' => 'Coffee box', 'order_number' => '1042',
+		'product_name' => 'Coffee box', 'quantity' => 3, 'order_number' => '1042',
 		'confirm_url' => 'https://hooks.stripe.com/x', 'card_url' => 'https://example.com/c'));
 	$by_name = array();
 
@@ -436,8 +436,9 @@ function test_subscription_mail_fields()
 		$by_name[$field['name']] = $field;
 	}
 
-	pg_assert_same(array('subscription_product', 'subscription_amount', 'subscription_next_date', 'subscription_card_url', 'subscription_confirm_url', 'order_number'), array_keys($by_name));
+	pg_assert_same(array('subscription_product', 'subscription_quantity', 'subscription_amount', 'subscription_next_date', 'subscription_card_url', 'subscription_confirm_url', 'order_number'), array_keys($by_name));
 	pg_assert_same('Coffee box', $by_name['subscription_product']['data']);
+	pg_assert_same('3', $by_name['subscription_quantity']['data']);
 	pg_assert_same(pg_format_number(176.88, 2) . ' TRY', $by_name['subscription_amount']['data']);
 	pg_assert_same($day, $by_name['subscription_next_date']['data']);
 	pg_assert_same('date', $by_name['subscription_next_date']['type'], 'a %%format%% applies');
@@ -445,15 +446,16 @@ function test_subscription_mail_fields()
 	pg_assert_same('1042', $by_name['order_number']['data']);
 
 	$empty = pg_subscription_mail_fields(subscriptions_renewal_test_row(array('next_charge_at' => '0')), array());
-	pg_assert_same(6, count($empty), 'passed empty, so [[...||...]] takes its else part');
-	pg_assert_same('', $empty[2]['data'], 'held: no next date');
-	pg_assert_same('', $empty[3]['data']);
+	pg_assert_same(7, count($empty), 'passed empty, so [[...||...]] takes its else part');
+	pg_assert_same('', $empty[3]['data'], 'held: no next date');
+	pg_assert_same('', $empty[1]['data'], 'a quantity not known');
+	pg_assert_same('', $empty[4]['data']);
 
 	$due = pg_subscription_mail_fields(array_merge($row, array('status' => 'cancelled', 'retry_count' => '1')), array());
-	pg_assert_same('', $due[2]['data'], 'cancelled with a payment due: never charged on the stored date');
+	pg_assert_same('', $due[3]['data'], 'cancelled with a payment due: never charged on the stored date');
 
 	$paid = pg_subscription_mail_fields(array_merge($row, array('status' => 'cancelled', 'retry_count' => '0')), array());
-	pg_assert_same($day, $paid[2]['data'], 'cancelled in a paid period: the day it runs until');
+	pg_assert_same($day, $paid[3]['data'], 'cancelled in a paid period: the day it runs until');
 
 	$filled = replace_variables(array('content' => '^^subscription_product^^[[ ^^subscription_confirm_url^^||-]]', 'fields' => $empty, 'format' => 'plain_text'));
 	pg_assert_same('-', $filled);

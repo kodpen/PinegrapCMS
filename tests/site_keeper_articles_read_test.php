@@ -90,7 +90,7 @@ PHP
 	pg_assert_false(isset($out['error']), substr((string) json_encode($out), 0, 900));
 	pg_assert_same(10, count($out['numbers']));
 	pg_assert_same(array('/lamp-40', '/lamp-37'), array($out['numbers'][1], $out['numbers'][2]), 'the newest first, without a draft and one no visitor finds');
-	pg_assert_same(array('text' => "Lamp 40\nIt shines blue at night.", 'url' => '/lamp-40', 'at' => 86400), $out['part']);
+	pg_assert_same(array('id' => 40, 'text' => "Lamp 40\nIt shines blue at night.", 'url' => '/lamp-40', 'at' => 86400), $out['part']);
 	pg_assert_same(array(), $out['no title'], 'a home without a title of its own');
 	pg_assert_contains('- The lamp is blue. | Quote: "It shines blue at night."', $out['first']['facts']);
 	pg_assert_false(strpos((string) json_encode($out['first']), 'chairs'), 'a fact that stands on nothing');

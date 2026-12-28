@@ -33,11 +33,12 @@ define('WS_KEEPER_RUNS_SHOWN', 20);
  * @param array  $keeper ws_site_keeper()
  * @param string $duty   its key, '' for every duty
  * @param int    $before a run's number: only older ones, 0 for the newest
- * @return array[] ws_assist_jobs
+ * @return array[] ws_assist_jobs, with undone: its changes that were taken back
  */
 function ws_keeper_runs($keeper, $duty, $before)
 {
-    return (array) db_items("SELECT id, node_id, status, outcome, proposed, applied, error, tokens_in, tokens_out, created_at, started_at, finished_at FROM ws_assist_jobs
+    return (array) db_items("SELECT id, node_id, status, outcome, proposed, applied, error, tokens_in, tokens_out, created_at, started_at, finished_at,
+            (SELECT COUNT(*) FROM ws_ai_changes c WHERE c.assist_job_id = ws_assist_jobs.id AND c.status = 'undone') AS undone FROM ws_assist_jobs
         WHERE flow_id IN (SELECT id FROM ws_flows WHERE owner_id = '" . PG_SITE_KEEPER_ID . "') AND actor_id = '" . PG_SITE_KEEPER_ID . "' AND trial = 0
             AND created_at >= '" . (int) $keeper['created_at'] . "'"
         . (($duty !== '') ? " AND node_id = '" . e('d_' . $duty) . "'" : '') . (($before > 0) ? " AND id < '" . (int) $before . "'" : '')
@@ -73,10 +74,10 @@ function ws_keeper_runs_rows_html($runs, $names, $open = 0)
 
     foreach (array_slice($runs, 0, WS_KEEPER_RUNS_SHOWN) as $run) {
         $key = (string) preg_replace('/^d_/', '', (string) $run['node_id']);
-        $pill = ws_assist_card_pill(ws_assist_card_state($run, 1), (string) $run['outcome'], array('pending' => max(1, (int) $run['proposed'] - (int) $run['applied']), 'questions' => 0, 'applied' => (int) $run['applied']));
+        $pill = ws_keeper_run_pill($run);
         $html .= '<details class="pg-sub-fold" data-ws-keeper-run="' . (int) $run['id'] . '"' . (((int) $run['id'] === $open) ? ' open' : '') . '><summary class="pg-sub-fold-head"><span class="pg-sub-fold-name">' . h($names[$key] ?? lang('A duty that is no longer there')) . '</span>'
-            . '<span class="pg-sub-fold-state pg-tabular">' . h(pg_short_time_text((int) $run['started_at'] ?: (int) $run['created_at'], 'day_and_time')) . '</span>'
-            . '<span class="pg-pill pg-tone-' . h($pill['tone']) . '">' . h($pill['label']) . '</span><i class="bi bi-chevron-down pg-sub-fold-chevron" aria-hidden="true"></i></summary>'
+            . '<span class="pg-sub-fold-state pg-tabular">' . h(ws_keeper_run_time((int) $run['started_at'] ?: (int) $run['created_at'])) . '</span>'
+            . '<span data-ws-keeper-run-state class="pg-pill pg-tone-' . h($pill['tone']) . '">' . h($pill['label']) . '</span><i class="bi bi-chevron-down pg-sub-fold-chevron" aria-hidden="true"></i></summary>'
             . '<div class="pg-sub-fold-body" data-ws-keeper-run-body aria-live="polite"><p class="pg-text-2 mb-0">' . h(lang('Loading…')) . '</p></div></details>';
     }
 
@@ -85,6 +86,41 @@ function ws_keeper_runs_rows_html($runs, $names, $open = 0)
     }
 
     return $html;
+}
+
+/**
+ * What of a run's changes stands, for its pill. Pure.
+ *
+ * @param array $run applied, undone
+ * @return array applied, undone
+ */
+function ws_keeper_run_stands($run)
+{
+    $undone = (int) ($run['undone'] ?? 0);
+
+    return array('applied' => max(0, (int) $run['applied'] - $undone), 'undone' => $undone);
+}
+
+/**
+ * A run's pill in the list. Pure but for lang().
+ *
+ * @param array $run ws_keeper_runs()
+ * @return array label, tone
+ */
+function ws_keeper_run_pill($run)
+{
+    return ws_assist_card_pill(ws_assist_card_state($run, 1), (string) $run['outcome'], array('pending' => max(1, (int) $run['proposed'] - (int) $run['applied']), 'questions' => 0) + ws_keeper_run_stands($run));
+}
+
+/**
+ * When a run was: "24.12 16:05", with its year where that is another one.
+ *
+ * @param int $time
+ * @return string
+ */
+function ws_keeper_run_time($time)
+{
+    return pg_short_time_text($time, (date('Y', (int) $time) === date('Y')) ? 'day_and_time' : 'date_and_time');
 }
 
 /**
@@ -209,6 +245,36 @@ function ws_keeper_run_wanted_more($lines)
 }
 
 /**
+ * A run's closing words with each tagged record as its reader may read it:
+ * its title, the name of its kind where they may not open it. A tag beside
+ * the title it stands for goes, the lines stay as written.
+ *
+ * @param array  $viewer
+ * @param string $words
+ * @return string plain text
+ */
+function ws_keeper_run_words($viewer, $words)
+{
+    $words = ws_loose_tags_read($words);
+    $tokens = ws_tokens($words);
+
+    if (!$tokens) {
+        return $words;
+    }
+
+    $refs = ws_refs_resolve($viewer, $tokens);
+    $words = ws_loose_tags_read($words, function () use ($refs) {
+        return ws_loose_tag_labels($refs);
+    }, true);
+
+    return (string) preg_replace_callback('/<[@#](' . ws_token_types_pattern() . '):([0-9]{1,10})>/', function ($found) use ($refs) {
+        $ref = $refs[$found[1] . ':' . (int) $found[2]] ?? array();
+
+        return (string) ($ref['plain'] ?? ($ref['label'] ?? $found[0]));
+    }, $words);
+}
+
+/**
  * A run as it opens.
  *
  * @param array $viewer
@@ -222,9 +288,14 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
     $shown = ws_keeper_run_record($viewer, $job);
     $config = json_decode((string) $job['config'], true);
     $cut = ws_keeper_job_cut($job['id']);
-    $summary = $shown['told'] ? trim((string) $job['summary']) : '';
+    $summary = $shown['told'] ? ws_keeper_run_words($viewer, trim((string) $job['summary'])) : '';
     $id = 'ws-keeper-why-' . (int) $job['id'];
     $kicker = implode(' · ', array_filter(array(ws_keeper_run_woke((string) ($config['keeper_run']['wake'] ?? '')), lang(array('string' => 'Run number {var:1}', 'vars' => (int) $job['run_id']))), 'strlen'));
+    $kept = array_values(array_filter(ws_assist_log_lines((string) $job['log']), function ($line) {
+        return (string) $line['kind'] === 'not_translated';
+    }));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
+    $place = $kept ? ws_keeper_translated_link($viewer, (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) ($kept[0]['values']['record_id'] ?? 0) . "'")) : '';
     $refused = ws_keeper_run_wanted_more(ws_assist_log_lines((string) $job['log']));
 
     return (isset($cut['looked']) ? '<div class="alert theme-warning small py-3 mb-0">' . h($shown['told'] ? ws_keeper_cut_said($cut) : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut)))) . '</div>' : '')
@@ -232,6 +303,7 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
             . (ws_outside_words_read($job) ? '<div class="pg-text-meta mt-1"><i class="bi bi-chat-left-quote" aria-hidden="true"></i> ' . h(lang('Written after reading words from outside your team')) . '</div>' : '') . '</div>' : '')
         . ((!$shown['told'] && ((string) $job['summary'] !== '')) ? '<p class="pg-text-2 mb-0">' . h(lang('It read records you may not open, so what it wrote is not shown.')) . '</p>' : '')
         . ws_assist_record_html($shown['record'], $kicker)
+        . (($place !== '') ? '<p class="pg-text-2 mb-0">' . h(lang('What it published stays in one language, as its contents are not in the translation.')) . $place . '</p>' : '')
         . (($refused && $offered) ? '<p class="pg-text-2 mb-0">' . h(lang('It wanted something its permission does not hold.')) . ' <a href="site_keeper.php?step=2">' . h(lang('Change the duties')) . '</a></p>' : '')
         . (ws_keeper_run_undone($viewer, $keeper, (int) $job['id']) ? '<div><label class="pg-field-label" for="' . $id . '">' . h(lang('Why did you undo it?')) . '</label><div class="ws-keeper-share-row"><input type="text" class="pg-input ws-keeper-why" id="' . $id . '" maxlength="300" aria-describedby="' . $id . '-help">'
             . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-run-why="' . (int) $job['id'] . '">' . h(lang('Save')) . '</button></div><p class="pg-field-help mb-0" id="' . $id . '-help">' . h(lang('It stands in the notebook, and the next runs of the duty read it.')) . '</p></div>' : '')
@@ -271,9 +343,10 @@ function ws_keeper_runs_action($action, $viewer, $request)
         $done = ws_assist_undo_run($viewer, $job['id']);
         $said = $done['ok'] ? $done['text'] : '';
     } elseif ($action === 'ws_site_keeper_run_why') {
-        $done = array('ok' => false, 'error' => lang('That line is no longer in the notebook.'));
+        $wrote = trim($text('value')) !== '';
+        $done = array('ok' => false, 'error' => $wrote ? lang('That line is no longer in the notebook.') : lang('Write the reason first.'));
 
-        foreach (ws_keeper_run_undone($viewer, $keeper, (int) $job['id']) as $change_id) {
+        foreach ($wrote ? ws_keeper_run_undone($viewer, $keeper, (int) $job['id']) : array() as $change_id) {
             $done = ws_keeper_lesson_why($viewer, $change_id, $text('value'));
 
             if (!$done['ok']) {
@@ -294,5 +367,8 @@ function ws_keeper_runs_action($action, $viewer, $request)
     }
 
     // Read anew: an undo has written into its log.
-    return ws_action_ok(array('html' => ws_keeper_run_html($viewer, $keeper, ws_keeper_run_of($keeper, (int) $job['id']), ws_site_keeper_offered()), 'said' => $said));
+    $job = ws_keeper_run_of($keeper, (int) $job['id']);
+
+    return ws_action_ok(array('html' => ws_keeper_run_html($viewer, $keeper, $job, ws_site_keeper_offered()), 'said' => $said,
+        'state' => ws_keeper_run_pill($job + array('undone' => (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'undone'")))));
 }

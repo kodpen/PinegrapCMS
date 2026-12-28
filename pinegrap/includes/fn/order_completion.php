@@ -3345,8 +3345,9 @@ function pg_order_folder_access_left(array $plan, $expiration_date, $bought, $to
  * The lines of the orders the user was given (pg_order_given_orders_sql()),
  * not cancelled or incomplete, that grant this folder, by the day their access began, each with the units its
  * refunded returns left (pg_order_folder_access_bought_until()). A line whose
- * recurring profile ended and took its access back gives nothing any more,
- * and one sold on pre-order that is not out gives nothing yet.
+ * recurring profile ended and took its access back gives nothing any more, nor
+ * does one whose access ended with its subscription
+ * (pg_subscription_folder_access_running_lines()), and one sold on pre-order that is not out gives nothing yet.
  *
  * @param int $user_id
  * @param int $folder
@@ -3380,7 +3381,7 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
     $returned = array();
     $bought = array();
 
-    foreach (is_array($lines) ? $lines : array() as $line) {
+    foreach (is_array($lines) ? pg_subscription_folder_access_running_lines($lines) : array() as $line) {
         $id = (int) $line['order_id'];
 
         if (!isset($returned[$id])) {
@@ -3572,7 +3573,7 @@ function pg_order_folder_access_cancelled(array $order)
 /**
  * A restored order grants its folder access again, through the completion
  * step, for the units its refunded returns did not take back. The user's
- * home page is left as it is.
+ * home page is left as it is. What ended with its subscription stays closed.
  *
  * @param array $order id, user_id, order_number
  * @return int the lines granted again
@@ -3586,7 +3587,7 @@ function pg_order_folder_access_restored(array $order)
         return 0;
     }
 
-    foreach (pg_order_folder_access_lines($order['id']) as $line) {
+    foreach (pg_subscription_folder_access_running_lines(pg_order_folder_access_lines($order['id']), $order['id']) as $line) {
         if (((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0)) {
             continue;
         }

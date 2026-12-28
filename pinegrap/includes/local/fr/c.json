@@ -4480,6 +4480,7 @@
     "Connected for another purpose": "Connecté pour un autre usage",
     "Connected on {var:1}": "Connecté le {var:1}",
     "Connected records": "Enregistrements liés",
+    "Connected services": "Services connectés",
     "Connected services keep calling the old address: give them the new webhook and return addresses shown on Connections and on the marketplace accounts.": "Les services connectés appellent encore l’ancienne adresse : donnez-leur les nouvelles adresses de webhook et de retour affichées dans Connexions et sur les comptes marketplace.",
     "Connected sign-in accounts": "Comptes de connexion reliés",
     "Connected sign-ins": "Connexions reliées",

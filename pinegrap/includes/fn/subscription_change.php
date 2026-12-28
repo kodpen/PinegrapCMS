@@ -479,6 +479,7 @@ function pg_subscription_change_io()
         'event' => function ($id, $amount, $detail) {
             return pg_subscription_event_write($id, 'changed', 0, $amount, '', $detail);
         },
+        'mail' => 'pg_subscription_mail_send',
     ) + array_intersect_key(pg_subscription_customer_io(), array('lock' => 1, 'unlock' => 1));
 }
 
@@ -582,13 +583,41 @@ function pg_subscription_change_set($id, $user_id, array $asked, array $shown, $
             return $refused('busy');
         }
 
-        call_user_func($io['event'], $id, $same ? 0 : (int) $quote['amount'], pg_subscription_change_detail(date('Y-m-d', $now), $quote['today'] ?? null, $who,
+        $event_id = (int) call_user_func($io['event'], $id, $same ? 0 : (int) $quote['amount'], pg_subscription_change_detail(date('Y-m-d', $now), $quote['today'] ?? null, $who,
             $same ? '' : (int) $row['change_quantity'] . ' × #' . (int) $row['change_product_id'] . ' → ' . $quantity . ' × #' . $product_id));
-
-        return array('result' => 'done', 'amount' => (int) $quote['amount'], 'product' => $product);
     } finally {
         call_user_func($io['unlock'], $id);
     }
+
+    // With the lock let go: a mail never holds up a renewal.
+    call_user_func($io['mail'], $id, $event_id, 'changed', (string) $row['status'], (string) $row['status']);
+
+    return array('result' => 'done', 'amount' => (int) $quote['amount'], 'product' => $product);
+}
+
+/**
+ * Whether the shop sends a mail about a change.
+ *
+ * @return bool
+ */
+function pg_subscription_change_mails()
+{
+    return (int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
+        WHERE (enabled = 1) AND (action = 'subscription_updated') AND (action_item_id = 0)") > 0;
+}
+
+/**
+ * What the next charge of a subscription takes: its amount, or the one a
+ * price notice told for a day not after it.
+ *
+ * @param array $row the subscriptions row as it stands
+ * @return int minor units
+ */
+function pg_subscription_change_due($row)
+{
+    $told = pg_subscription_price_pending($row);
+
+    return ($told && ((string) $told['date'] <= date('Y-m-d', (int) $row['next_charge_at']))) ? (int) $told['amount'] : (int) $row['amount'];
 }
 
 /**

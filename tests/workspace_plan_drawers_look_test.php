@@ -72,7 +72,8 @@ function test_workspace_event_form_posts_the_names_of_before()
 {
 	$form = workspace_plan_drawers_look_test_event_form();
 
-	pg_assert_same(1, preg_match("/api\\('ws_event_save', \\{(.*?)\\n                \\}\\)/s", $form, $match), 'one save post');
+	pg_assert_same(1, preg_match("/formValues = function \\(\\) \\{\\s+return \\{(.*?)\\n                \\};/s", $form, $match), 'one form read');
+	pg_assert_same(1, substr_count($form, "api('ws_event_save', sent)"), 'one save post');
 	preg_match_all('/^\s*([a-z_]+):/m', $match[1], $names);
 	pg_assert_same(array('id', 'kind', 'title', 'scope', 'people', 'department_id', 'start', 'end', 'all_day', 'start_time', 'end_time', 'note', 'meeting_url', 'contact_id'), $names[1], 'the names posted before the step, in order');
 	pg_assert_contains("api('ws_event_delete', { event_id: event.id })", $form, 'the delete post');

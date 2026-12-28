@@ -545,7 +545,7 @@ function ws_keeper_removed_sweep($now)
             db_q("UPDATE ws_site_keeper_wakes SET note = '' WHERE keeper_id = ?", array($keeper['id']));
         }
 
-        foreach (array(WS_KEEPER_STOPS_ROW, WS_KEEPER_KEPT_ROW) as $name) {
+        foreach (array(WS_KEEPER_STOPS_ROW, WS_KEEPER_KEPT_ROW, 'ws_site_keeper_silent') as $name) {
             $kept = json_decode((string) pg_config_text($name), true);
 
             if (is_array($kept) && ((int) ($kept['keeper'] ?? 0) === $keeper['id'])) {

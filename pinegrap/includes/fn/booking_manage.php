@@ -142,6 +142,33 @@ function pg_booking_manage_months($now, $horizon_days, $zone)
 }
 
 /**
+ * The month the reschedule calendar opens at: the one asked for, else the
+ * booking's own in the site's zone, else the first. Pure.
+ *
+ * @param mixed    $asked    the address's month
+ * @param string[] $months   pg_booking_manage_months()
+ * @param int      $start_at the booking's start
+ * @param string   $zone
+ * @return string 'YYYY-MM'
+ */
+function pg_booking_manage_month($asked, array $months, $start_at, $zone)
+{
+    if (is_string($asked) && in_array($asked, $months, true)) {
+        return $asked;
+    }
+
+    try {
+        $tz = new DateTimeZone((string) $zone);
+    } catch (Exception $exception) {
+        $tz = new DateTimeZone(date_default_timezone_get());
+    }
+
+    $own = (new DateTime('@' . (int) $start_at))->setTimezone($tz)->format('Y-m');
+
+    return in_array($own, $months, true) ? $own : $months[0];
+}
+
+/**
  * The words a customer reads for a booking's status.
  *
  * @param string $status

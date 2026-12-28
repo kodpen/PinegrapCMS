@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/functions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
 
 const SUBSCRIPTION_CHANGE_NOW = 1800000000;
 
@@ -45,7 +46,8 @@ function subscription_change_test_io($row, &$made, array $over = array())
 		'product' => function ($row, $product_id) { return in_array($product_id, array(44, 45), true) ? subscription_change_test_product(array('id' => $product_id)) : null; },
 		'quote'   => function ($row, $product_id, $quantity) { return array('amount' => 1500 * $quantity, 'today' => array('price' => 1500, 'rate' => 0.0)); },
 		'write'   => function ($row, $fields) use (&$made) { $made[] = $fields; return true; },
-		'event'   => function ($id, $amount, $detail) use (&$made) { $made[] = array($id, $amount, $detail); },
+		'event'   => function ($id, $amount, $detail) use (&$made) { $made[] = array($id, $amount, $detail); return 55; },
+		'mail'    => function (...$told) use (&$made) { $made[] = array('mail' => $told); },
 	), $over);
 }
 
@@ -150,7 +152,7 @@ function test_subscription_change_writes_the_shown_amount_under_the_lock()
 
 	pg_assert_same(array('done', 3000), array($result['result'], $result['amount']));
 	pg_assert_same(array('lock', array('line_answers' => '[]', 'product_id' => 45, 'quantity' => 2, 'amount' => 3000),
-		array(7, 3000, date('Y-m-d', SUBSCRIPTION_CHANGE_NOW) . '; customer; 1 × #44 → 2 × #45'), 'unlock'), $made);
+		array(7, 3000, date('Y-m-d', SUBSCRIPTION_CHANGE_NOW) . '; customer; 1 × #44 → 2 × #45'), 'unlock'), array_slice($made, 0, 4));
 }
 
 function test_subscription_change_writes_nothing_it_did_not_show()
@@ -283,4 +285,22 @@ function test_subscription_change_saved_names_the_line_the_day_and_the_charge()
 	pg_assert_contains('3 × Dark Roast', $text);
 	pg_assert_contains(_pg_sw_short_date($row['next_charge_at'], pg_sw_default_date_format('date')), $text);
 	pg_assert_contains(pg_money_figure(81.16, 'USD') . ' USD', $text);
+}
+
+// One mail a written change, once the renewal's lock is let go; none for a
+// change that is refused.
+function test_subscription_change_mails_the_customer()
+{
+	subscription_change_test_set(array(), array(), array(), 3, array(), $made);
+	pg_assert_same(array('unlock', array('mail' => array(7, 55, 'changed', 'active', 'active'))), array_slice($made, -2));
+
+	pg_assert_same('amount', subscription_change_test_set(array(), array(), array('amount' => 1), 3, array(), $made)['result']);
+	pg_assert_same(array('lock', 'unlock'), $made);
+
+	pg_assert_same('subscription_updated', pg_subscription_mail_action('changed', 'active', 'active'));
+	pg_assert_same('', pg_subscription_webhook_event('changed', 'active', 'active'), 'no webhook of another event\'s name');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	pg_assert_contains('$commerce_options[lang(\'Subscription Changed\')] = \'subscription_updated\';', str_replace('\\$', '$', $form), 'offered in the form');
 }
