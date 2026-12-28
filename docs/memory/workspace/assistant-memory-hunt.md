@@ -13,12 +13,13 @@ description: Bug hunt of the assistants' three kinds of memory (a person's own, 
 - Entries of channels a person may not read pushed readable ones out of the flow box's list (`ws_step_assist_memory_offered()`): the readable memories are asked first. The job itself had the same order for memory by tag (`ws_assist_memory_entries()`), mended for #22490: `workspace-flows-assist-memory.md`.
 - Tags an assistant sent as a list were dropped without a word.
 
+- A save on the Memory screen at the moment a flow's job wrote a working note, or an application corrected the record: the later write put back the text it had read. All three take the record in hand first and read it then, `ws_memory_in_hand()` (#PRNO).
+
 ## What read clean?
 - Account deletion of own records, the own-memory export, "Use my memory", a deleted channel's records, the panel save's lock and version, the API's gates and log lines, a card whose record changed meanwhile, Undo with a passed expiry or a channel that is gone.
 
 ## What was left?
 - Issues: a tag in Hindi, Thai or with the Japanese long mark refuses the record (#22489); a conversation's deletion can take flow jobs' waiting proposals (#22482).
 - An API update of a record deleted in the same moment answers with an error; read in the code only.
-- A person's save of the working notes on the Memory tab at the moment a job writes a note: the two locks are not the same.
 
 Related: docs/memory/workspace/assistant-memory-overview.md, docs/memory/workspace/channel-memory-hunt.md, docs/memory/workspace/assistant-memory-writes.md
