@@ -311,6 +311,38 @@ function api_storefront_cart_shipping_methods($params) {
 
 }
 
+// What a call cannot name and a recipient filled in on the website may have:
+// the salutation holds for the same person, the district and the address type
+// for the same place. Anything else would go on another address's label. Pure.
+function api_storefront_cart_address_kept($recipient, $address) {
+
+	$same = function ($columns) use ($recipient, $address) {
+
+		foreach ($columns as $column) {
+
+			if (mb_strtolower(trim((string)$recipient[$column]), 'UTF-8') !== mb_strtolower((string)$address[$column], 'UTF-8')) {
+
+				return false;
+
+			}
+
+		}
+
+		return true;
+
+	};
+
+	$person = $same(array('first_name', 'last_name'));
+	$place = $same(array('address_1', 'address_2', 'city', 'state', 'zip_code', 'country'));
+
+	return array(
+		'salutation'   => $person ? (string)$recipient['salutation'] : '',
+		'address_type' => $place ? (string)$recipient['address_type'] : '',
+		'district'     => $place ? (string)($recipient['district'] ?? '') : ''
+	);
+
+}
+
 // POST /storefront/cart/shipping
 function api_storefront_cart_shipping($params) {
 
@@ -349,7 +381,7 @@ function api_storefront_cart_shipping($params) {
 		api_dry_run_stop('updated', 'cart', array('recipient_id' => (int)$recipient['id'], 'shipping_method_id' => (int)$params['shipping_method_id']));
 
 		pg_ship_to_choice_write($recipient['id'],
-			$address + array('salutation' => $recipient['salutation'], 'address_type' => $recipient['address_type'], 'district' => $recipient['district'] ?? ''),
+			$address + api_storefront_cart_address_kept($recipient, $address),
 			$arrival, $check['shipping_method'], $check['zone'] ?? array());
 		update_shipping_cost_for_ship_to($recipient['id']);
 
