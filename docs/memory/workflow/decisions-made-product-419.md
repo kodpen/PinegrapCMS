@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-419
-description: Decisions made, product part 419 (2026-12-28): a new US site's shipping samples, legal documents by country, the canvas lock, a bank statement's other currencies, the bell of a proof answer
+description: Decisions made, product part 419 (2026-12-28): a new US site's shipping samples, legal documents by country, the canvas lock, bank statement currencies, a proof answer's bell, lines with no withdrawal
 ---
 
 ## Where are the rules and the other parts?
@@ -26,4 +26,8 @@ description: Decisions made, product part 419 (2026-12-28): a new US site's ship
 ## Does the bell of a proof answer carry the buyer's words? (architect, 2026-12-28, #22453)
 - No. It says which answer it was ("Proof approved", "Proof to change") with the order's number; the buyer's own text stays on the order, one press away. Why: a bell row would outlive an erasure of that person. The rule it belongs to: `decisions-made-product-416.md`.
 
-Related: docs/memory/platform/install-region-shipping.md, docs/memory/commerce/order-legal-documents-install.md, docs/memory/ui/image-editor-layers.md, docs/memory/erp/erp-bank-statement-column-guess.md
+## Can a donation or a payment on an account be withdrawn from online? (architect, 2026-12-28, #22442)
+- No. A gift is no purchase and a payment on an account settles an earlier debt: both lines are shown with their reason and cannot be chosen; the shop can still give either back by hand. `pg_withdrawal_line_exempt()` answers for every reader, and an order of such lines alone offers no withdrawal.
+- The reason is of its own kind, not a code of article 16, and nothing is asked at the checkout. A line whose kind cannot be read has the right.
+
+Related: docs/memory/platform/install-region-shipping.md, docs/memory/commerce/order-legal-documents-install.md, docs/memory/ui/image-editor-layers.md, docs/memory/erp/erp-bank-statement-column-guess.md, docs/memory/commerce/product-withdrawal-mark.md
