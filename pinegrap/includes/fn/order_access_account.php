@@ -414,10 +414,67 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
 }
 
 /**
+ * The last day of what an order's lines sell on each folder, counted from
+ * the day of the order: the days of several lines add up, and a line that
+ * sells the folder without an end makes it 9999-12-31. Pure.
+ *
+ * @param array  $lines      pg_order_folder_access_lines()
+ * @param string $order_date Y-m-d
+ * @return string[] Y-m-d by folder id
+ */
+function pg_order_access_sold_until(array $lines, $order_date)
+{
+    $days = array();
+    $endless = array();
+
+    foreach ($lines as $line) {
+        foreach (pg_order_access_folders(array($line)) as $folder) {
+            $given = (int) ($line['private_days'] ?? 0);
+            $days[$folder] = ($days[$folder] ?? 0) + $given * (int) ($line['quantity'] ?? 1);
+
+            if ($given <= 0) {
+                $endless[$folder] = true;
+            }
+        }
+    }
+
+    foreach ($days as $folder => $count) {
+        $days[$folder] = isset($endless[$folder]) ? '9999-12-31' : pg_order_extended_until('', $count, 1, $order_date);
+    }
+
+    return $days;
+}
+
+/**
+ * Whether an account's rights on a folder, or on one above it, reach the
+ * last day an order sold: an edit right, a view right without an end, or one
+ * that ends no sooner. A right that ended before the order was placed gives
+ * nothing of it. Pure.
+ *
+ * @param array  $rows  aclfolder rows: aclfolder_rights, expiration_date
+ * @param string $until pg_order_access_sold_until()'s day
+ * @return bool
+ */
+function pg_order_access_folder_given(array $rows, $until)
+{
+    foreach ($rows as $row) {
+        $rights = (int) $row['aclfolder_rights'];
+        $end = (string) $row['expiration_date'];
+
+        if (($rights === 2) || (($rights === 1) && (in_array($end, array('', '0000-00-00'), true) || ($end >= (string) $until)))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * What an order sold and gave to no account, and why. Read from the order as
  * it stands: a cancelled or incomplete order, a counter sale, goods sent
- * again and lines refunded in full wait for nothing, and what the account with the billing
- * e-mail was given since is left out. Membership days wait only for an
+ * again and lines refunded in full wait for nothing, and a folder the account
+ * with the billing e-mail opens as long as the order sold it is left out
+ * (pg_order_access_folder_given()). Membership days wait only for an
  * account that exists: without one they are the contact's, who becomes a
  * member by registering.
  *
@@ -433,7 +490,7 @@ function pg_order_access_waiting($order_id)
     $nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0, 'order_id' => $order_id);
 
     $order = db_item(
-        "SELECT status, user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type")
+        "SELECT status, user_id, contact_id, order_date, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type")
             . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : '') . "
         FROM orders
         WHERE id = '$order_id'");
@@ -459,25 +516,28 @@ function pg_order_access_waiting($order_id)
     $user_id = is_array($account) ? (int) $account['user_id'] : 0;
 
     $reason = pg_order_access_reason($user_id, is_array($account) ? $account['user_email_verified_at'] : null);
-    $folders = pg_order_access_folders(pg_order_folder_access_lines($order_id));
+    $sold = pg_order_access_sold_until(pg_order_folder_access_lines($order_id), date('Y-m-d', (int) $order['order_date']));
+    $folders = array_keys($sold);
 
     $rows = ($folders === array()) ? array() : db_items(
         "SELECT folder_id, folder_name
         FROM folder
-        WHERE
-            (folder_id IN (" . implode(', ', $folders) . "))
-            AND NOT EXISTS (
-                SELECT 1 FROM aclfolder
-                WHERE
-                    (aclfolder_user = '$user_id')
-                    AND (aclfolder_folder = folder.folder_id)
-                    AND (aclfolder_rights > 0))
+        WHERE folder_id IN (" . implode(', ', $folders) . ")
         ORDER BY folder_name ASC");
 
     $names = array();
 
     foreach ((is_array($rows) ? $rows : array()) as $row) {
-        $names[(int) $row['folder_id']] = (string) $row['folder_name'];
+        $held = ($user_id <= 0) ? array() : db_items(
+            "SELECT aclfolder_rights, expiration_date
+            FROM aclfolder
+            WHERE
+                (aclfolder_user = '$user_id')
+                AND (aclfolder_folder IN (" . implode(', ', pg_order_access_folder_and_above($row['folder_id'])) . "))");
+
+        if (!pg_order_access_folder_given(is_array($held) ? $held : array(), $sold[(int) $row['folder_id']])) {
+            $names[(int) $row['folder_id']] = (string) $row['folder_name'];
+        }
     }
 
     $membership = ($reason === 'unproven') && pg_order_access_membership_waits($order_id, (int) $order['contact_id'], $user_id);

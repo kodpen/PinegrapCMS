@@ -22,11 +22,11 @@ module: order_access_account
 ## What does staff read?
 - `pg_order_access_waiting($order_id)` works out from the order as it stands which folders and membership days wait and why (`unproven`, else `none`); `pg_order_access_waiting_html()` is the notice View Order draws above the order's head. No column keeps it.
 - Membership days wait when the days went to the order's own contact and the account with the billing e-mail ends earlier (`pg_order_access_membership_waits()`). An account whose end is already later than that shows no notice.
-- Nothing waits for: an incomplete or cancelled order, a counter sale, a line refunded in full, a folder the account with the billing e-mail holds since (staff gave it).
+- Nothing waits for: an incomplete or cancelled order, a counter sale, a line refunded in full, a folder the account with the billing e-mail opens as long as the order sold it (`pg_order_access_folder_given()`: on it or on a folder above, without an end or to the order's day plus the days bought). A right that ended earlier, a student's last course, does not count (#22977).
 
 ## When does the bell tell it?
 - Once an order: action `access_waits`, type warning, `title` = order number, `order_id`. `pg_order_complete()` writes it (`pg_order_access_notify()`) behind its lock, so both completions do and a repeated payment message does not.
-- Only when `pg_order_access_waits()` holds and the order screen shows its notice: an account not verified that already holds the folder gets no row. A subscription's renewal writes none.
+- Only when `pg_order_access_waits()` holds and the order screen shows its notice: an account not verified that already opens the folder for as long as the order sold it gets no row. A subscription's renewal writes none.
 - "Access waits #<number>", text "Give the access by hand; the order says why."; opens View Order. Seen by whoever sees `oversold` (commerce on, `manage_ecommerce`, an API caller `orders:read`); module `shop`, no device push.
 - The row stays until deleted in the bell; deleting the order deletes it.
 
