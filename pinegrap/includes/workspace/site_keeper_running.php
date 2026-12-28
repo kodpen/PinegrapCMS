@@ -283,8 +283,7 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
     }
 
     if ($week && (($week['runs'] > 0) || ($week['waits'] > 0))) {
-        // A run that waits for an answer has not ended, and is one all the same.
-        $runs = $week['runs'] + (int) ($week['open'] ?? 0);
+        $runs = $week['runs'];
         $lines[] = lang(array('string' => 'In 7 days: {var:1} run{suffix:1}, {var:2} change{suffix:2}, {var:3} waiting for you', 'vars' => array($runs, $week['changes'], $week['waits']),
             'suffix' => array(($runs === 1) ? '' : 's', ($week['changes'] === 1) ? '' : 's')));
     }
