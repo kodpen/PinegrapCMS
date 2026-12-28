@@ -2512,7 +2512,8 @@
                 if (cards) {
                     cards.told(cards.cardsOf(lines), cards.cardsOf(fresh));
                 }
-                lines = takeReactions(designsNow(merge(lines, got.lines || []), got.lines || []), got, pressed);
+                lines = designsNow(merge(lines, got.lines || []), got.lines || []);
+                lines = takeReactions(lines, got, pressed);
                 takeMarks(got.added);
                 if (began === asks) {
                     running = !!got.running;
@@ -2641,7 +2642,8 @@
                 caughtUp = since;
 
                 var brought = (got.again || []).concat(got.lines || []);
-                var after = takeReactions(designsNow(merge(brought, lines), brought), got, pressed);
+                var after = designsNow(merge(brought, lines), brought);
+                after = takeReactions(after, got, pressed);
                 running = !!got.running;
                 resting = !!got.resting;
                 work = got.work || [];
