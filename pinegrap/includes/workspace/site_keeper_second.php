@@ -347,7 +347,7 @@ function ws_keeper_second_answers($rows)
  * @param string   $voice   the site's Content rules, '' for none
  * @param string[] $opened  "type:id" of the records the run opened
  * @param array[]  $changes id => ws_keeper_second_change()
- * @param array[]|null $known ws_keeper_facts_behind(), null for none
+ * @param array[]|null $known ws_keeper_facts_given()['facts'], null for none
  * @return string '' when a change is too long to be read whole
  */
 function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null)
@@ -410,7 +410,14 @@ function ws_keeper_second_start($row, $job)
     }, (array) db_items("SELECT record_type, record_id FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND record_id > 0 ORDER BY position LIMIT 200"));
     // The site's Content rules are the keeper's voice: one text, no second one.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $text = ($duty && $changes) ? ws_keeper_second_text($duty, ws_content_rules(), $opened, $changes, ws_keeper_facts_behind($job, $rows)) : '';
+    $given = ws_keeper_facts_given($job, $rows);
+
+    // Each fits alone and all together do not: never asked as if nothing had been read.
+    if (!$given['ask']) {
+        return array('ok' => false, 'error' => lang('The second check cannot be given the sources this was written from, so it waits for a person.'), 'state' => null);
+    }
+
+    $text = ($duty && $changes) ? ws_keeper_second_text($duty, ws_content_rules(), $opened, $changes, $given['facts']) : '';
 
     if ($text === '') {
         return array('ok' => false, 'error' => $duty ? lang('The change is too long for the second check.') : lang('The job is no longer open.'), 'state' => null);

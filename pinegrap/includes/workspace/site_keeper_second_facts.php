@@ -116,17 +116,17 @@ function ws_keeper_facts_apart($facts)
 }
 
 /**
- * The same for changes of a job: its own facts and those of the jobs that
- * wrote these records before, as a run may publish an earlier run's draft. An
- * article is made by a row of its own kind (record_new), as a page is.
+ * The jobs behind changes of a job: itself and those that wrote these records
+ * before, as a run may publish an earlier run's draft. An article is made by a
+ * row of its own kind (record_new), as a page is.
  *
  * @param array   $job     ws_assist_jobs row
  * @param array[] $changes ws_ai_changes rows
- * @return array[]|null ws_keeper_facts_of()
+ * @return array[] id => assistant (null for one that is gone), config
  */
-function ws_keeper_facts_behind($job, $changes)
+function ws_keeper_facts_jobs($job, $changes)
 {
-    $configs = array((int) $job['id'] => json_decode((string) $job['config'], true));
+    $jobs = array((int) $job['id'] => array('assistant' => (string) $job['assistant'], 'config' => $job['config']));
 
     foreach ($changes as $change) {
         $types = ((string) $change['record_type'] === 'form') ? array('form', 'record_new') : array('page', 'page_new', 'page_text', 'page_publish');
@@ -135,13 +135,45 @@ function ws_keeper_facts_behind($job, $changes)
             continue;
         }
 
-        foreach ((array) db_items("SELECT DISTINCT c.assist_job_id AS id, j.config FROM ws_ai_changes c LEFT JOIN ws_assist_jobs j ON j.id = c.assist_job_id
+        foreach ((array) db_items("SELECT DISTINCT c.assist_job_id AS id, j.assistant, j.config FROM ws_ai_changes c LEFT JOIN ws_assist_jobs j ON j.id = c.assist_job_id
             WHERE c.record_type IN ('" . implode("','", $types) . "') AND c.record_id = '" . (int) $change['record_id'] . "' AND c.status = 'applied' AND c.assist_job_id > 0") as $row) {
-            $configs += array((int) $row['id'] => json_decode((string) $row['config'], true));
+            $jobs += array((int) $row['id'] => array('assistant' => $row['assistant'] ?? null, 'config' => $row['config']));
         }
     }
 
-    return ws_keeper_facts_of($configs);
+    return $jobs;
+}
+
+/**
+ * What those jobs knew of their sources.
+ *
+ * @param array[] $jobs ws_keeper_facts_jobs()
+ * @return array[]|null ws_keeper_facts_of()
+ */
+function ws_keeper_facts_behind($jobs)
+{
+    return ws_keeper_facts_of(array_map(function ($job) {
+        return json_decode((string) $job['config'], true);
+    }, $jobs));
+}
+
+/**
+ * The facts the check is given for the changes of one request. Only what is
+ * put on the site counts: any other change is asked whatever its record was
+ * written from, and must not take the quotes from an article beside it.
+ *
+ * @param array   $job
+ * @param array[] $changes ws_ai_changes rows
+ * @return array facts (array[], null for a run without them), ask (false: a publication would be judged without its quotes)
+ */
+function ws_keeper_facts_given($job, $changes)
+{
+    $put = array_filter($changes, function ($change) {
+        return ws_keeper_held_act($change) === 'publish';
+    });
+    $facts = ws_keeper_facts_behind(ws_keeper_facts_jobs($job, $put));
+
+    return array('facts' => $facts, 'ask' => !$put || ($facts !== null));
 }
 
 /**
@@ -163,7 +195,7 @@ function ws_keeper_facts_unseen($assistant)
  *
  * @param array $job
  * @param array $change ws_ai_changes row
- * @return string '' | agent (its writer works outside the site) | sources (the check cannot be given them) | apart (one source contradicts itself)
+ * @return string '' | agent (one that wrote it works outside the site) | sources (the check cannot be given them) | apart (one source contradicts itself)
  */
 function ws_keeper_facts_why($job, $change)
 {
@@ -171,11 +203,16 @@ function ws_keeper_facts_why($job, $change)
         return '';
     }
 
-    if (ws_keeper_facts_unseen((string) $job['assistant'])) {
-        return 'agent';
+    $jobs = ws_keeper_facts_jobs($job, array($change));
+
+    // The one that wrote the draft counts as the one that publishes it.
+    foreach ($jobs as $one) {
+        if (($one['assistant'] !== null) && ws_keeper_facts_unseen($one['assistant'])) {
+            return 'agent';
+        }
     }
 
-    $facts = ws_keeper_facts_behind($job, array($change));
+    $facts = ws_keeper_facts_behind($jobs);
 
     if ($facts === null) {
         return 'sources';
