@@ -31,7 +31,7 @@ description: Bug hunt of a whole site moved to another server, path and address 
 
 ## What was left?
 - The Site keeper's screen says "On" while its assistant's key does not open: #22897, as open PRs held the file.
-- `data/config.php` does not move, so the page cache is off on B until it is turned on (Site Settings > Features). Without the key a guest's cart cookie opens no cart (`commerce/cart-comes-back.md`).
+- `data/config.php` does not move, so the page cache is off on B until it is turned on. Without the key a guest's cart cookie opens no cart (`commerce/cart-comes-back.md`).
 
 ## What was not tried?
 - The "files changed" check cannot be quiet on a checkout (#22866). A signed quote on its screen, the shared rows of remote copies, file store and calendars.
