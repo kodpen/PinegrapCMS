@@ -1627,6 +1627,10 @@
   color: var(--pgie-muted);
 }
 
+.pgie-part-head[hidden] {
+  display: none;
+}
+
 .pgie-part-head .pgie-val {
   font-weight: 500;
 }

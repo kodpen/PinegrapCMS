@@ -172,3 +172,28 @@ JS
 
 	pg_assert_same(array('free' => 'BODY', 'button' => 'Italic', 'fresh' => true, 'field' => array('Find', 2, 3), 'hidden' => 'MAIN', 'gone' => 'MAIN'), $r);
 }
+
+// Adjust's Reset comes with the first value set and goes with the last one
+// put back at 0, once the slider is let go and not under a drag.
+function test_image_editor_side_panel_adjust_reset()
+{
+	$r = image_editor_side_panel_run(array('', '_adjust'), <<<'JS'
+var e = editor(), out = [], row = null, first = true;
+e.tool = 'adjust'; e.adjustTab = 'adjust';
+X.slideRow = function (o) { if (first) { row = o; first = false; } return document.createElement('div'); };
+var body = document.createElement('div');
+e.adjustPanel(body);
+var shown = function () { return body.all().some(function (n) { return (n.className === 'pgie-link') && !n.parentNode.hidden; }); };
+var move = function (n) { row.input(n); var live = shown(); row.change(n); out.push([live, shown()]); };
+out.push(shown());
+move(20); move(30); move(0); move(0);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, array(false, true), array(true, true), array(true, false), array(false, false)), $r);
+}
