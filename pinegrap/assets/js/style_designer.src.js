@@ -56530,7 +56530,9 @@ const StyleDesigner = (function () {
 
     // The steps of container `node` in a custom_form widget, as
     // pg_cf_step_groups() makes them: [{at: index of its break, title}],
-    // a step with nothing in it left out. null when it holds no break.
+    // a step with nothing in it left out. The designed step buttons are no
+    // content of a step: the site takes them out before it splits the form
+    // (pg_cf_take_step_nav()). null when it holds no break.
     function _sdFormStepPlan(node) {
         var kids = (node && node.children) || [];
         if (!kids.some(_sdIsFormStepBreak) || _getSystemWidgetRegionType(node) !== 'custom_form') return null;
@@ -56540,7 +56542,7 @@ const StyleDesigner = (function () {
             if (_sdIsFormStepBreak(c)) {
                 if (cur && cur.size) steps.push(cur);
                 cur = { at: i, title: String(c.props.text || '').trim(), size: 0 };
-            } else if (cur) {
+            } else if (cur && !(c && c.props && c.props._bindings && c.props._bindings.section === 'form_step_nav')) {
                 cur.size++;
             }
         });
