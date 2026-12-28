@@ -203,7 +203,15 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     // The Site keeper's job: no more than its permission names. What is asked
     // of a person every time is done at once where it is named there.
     $keeper = ws_keeper_job_is($job);
-    $allowed = $keeper ? ws_keeper_gate_allows(ws_keeper_job_duty($job), $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+    $duty = $keeper ? ws_keeper_job_duty($job) : null;
+    $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+
+    // Undone by people in two runs of the duty (site_keeper_lesson.php).
+    if ($duty && $change) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
+        $allowed = ws_keeper_paused($duty['key'], $type, $action) ? ws_assist_level_min($allowed, 'read') : $allowed;
+    }
+
     $facts['person'] = $facts['person'] && !in_array($allowed, array('propose', 'apply'), true);
 
     // A job that knows words from outside publishes nothing by itself, the
@@ -320,11 +328,18 @@ function ws_assist_job_tools($row, $types)
 
     // Tasks, scheduled actions and a post's draft (assist_work.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
 
     $more = array_merge(ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job), ws_assist_design_tools($row, $job, $actor), ws_assist_live_tools($job, $actor),
-        ws_assist_work_tools($row, $job, $actor));
+        ws_assist_work_tools($row, $job, $actor), ws_assist_bulk_tools($job));
 
-    return array_merge($tools, $keeper ? ws_keeper_tools_given($more) : $more);
+    if (!$keeper) {
+        return array_merge($tools, $more);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+
+    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()));
 }
 
 /**
@@ -738,7 +753,9 @@ function ws_assist_changes_cap($box, $proposed)
 {
     $day = (int) ws_assist_site_settings()['changes_day'];
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-    $used = (int) db_value(ws_assist_changes_day_sql(strtotime('today'))) + ws_assist_design_count(0, '', strtotime('today'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
+    $used = (int) db_value(ws_assist_changes_day_sql(strtotime('today'))) + ws_assist_design_count(0, '', strtotime('today'))
+        + ws_assist_bulk_more("c.assist_job_id > 0 AND c.created_at >= '" . strtotime('today') . "' AND COALESCE(j.trial, 0) = 0");
 
     return ws_assist_changes_cap_of($box, $proposed, $day - $used);
 }
@@ -753,9 +770,10 @@ function ws_assist_changes_cap($box, $proposed)
 function ws_assist_proposed_count($job_id, $status = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
 
     return (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "'" . (($status !== '') ? " AND status = '" . e($status) . "'" : ''))
-        + ws_assist_design_count($job_id, $status);
+        + ws_assist_design_count($job_id, $status) + ws_assist_bulk_more("c.assist_job_id = '" . (int) $job_id . "'" . (($status !== '') ? " AND c.status = '" . e($status) . "'" : ''));
 }
 
 /**
@@ -2185,6 +2203,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         return ws_assist_work_run($row, $state, $job, $name, $args);
     }
 
+    if ($name === 'propose_bulk_change') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
+
+        return ws_assist_bulk_run($row, $state, $job, $args);
+    }
+
     switch ($name) {
         case 'search_records':
             return (($type === 'all') || (ws_assist_gate($job, $type, 'read', 0) !== 'off')) ? null : $refused('read');
@@ -2396,6 +2420,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
             return empty($job['trial']) ? ws_assist_notes_run($job, $args) : ws_assist_trial_held($job, $name, $args);
+
+        case 'keeper_note':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+
+            return empty($job['trial']) ? ws_keeper_note_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 

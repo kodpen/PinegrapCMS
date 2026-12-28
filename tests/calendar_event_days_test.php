@@ -129,3 +129,69 @@ function test_calendar_event_days_are_in_every_read()
 	pg_assert_contains('ws_event_repeats_of(', pg_test_function_source('ws_search_ai_records_seen'), 'search_records by its filters');
 	pg_assert_contains("'repeats'", pg_test_function_source('ws_api_claude_record_present'));
 }
+
+// Which dates of an event are on a range of days, its later ones too.
+function calendar_event_days_test_between($with, $removed, $from, $to)
+{
+	return pg_calendar_event_days_between(calendar_event_days_test_row($with), $removed,
+		($from !== '') ? strtotime($from . ' 00:00:00') : 0, ($to !== '') ? strtotime($to . ' 00:00:00 +1 day') : 0);
+}
+
+function test_calendar_event_days_between_finds_the_later_dates()
+{
+	$weekly = array('start_time' => '2026-11-02 14:00:00', 'end_time' => '2026-11-02 15:00:00', 'recurrence_type' => 'week', 'recurrence_number' => '20');
+
+	pg_assert_same(array(9 => array('2027-01-04', '2027-01-04')), calendar_event_days_test_between($weekly, array(), '2027-01-04', '2027-01-10'));
+	pg_assert_same(array(), calendar_event_days_test_between($weekly, array(9), '2027-01-04', '2027-01-10'), 'removed from the calendar');
+	pg_assert_same(array(), calendar_event_days_test_between($weekly, array(), '2027-01-05', '2027-01-10'), 'between two of its dates');
+	pg_assert_same(array(), calendar_event_days_test_between($weekly, array(), '2027-04-01', ''), 'after its last date');
+	pg_assert_same(array(19, 20), array_keys(calendar_event_days_test_between($weekly, array(), '2027-03-10', '')), 'an open end');
+	pg_assert_same(array(0, 1), array_keys(calendar_event_days_test_between($weekly, array(), '', '2026-11-09')), 'an open start');
+	pg_assert_same(array(), calendar_event_days_test_between(array('recurrence' => '0'), array(), '2026-12-01', '2027-01-31'), 'an event of one date has no such list');
+}
+
+// On each of its dates an event of several days counts for every day it
+// covers; one that ends at midnight is over the day before.
+function test_calendar_event_days_between_counts_every_day_covered()
+{
+	$camp = array('start_time' => '2026-10-30 09:00:00', 'end_time' => '2026-11-01 17:00:00', 'recurrence_type' => 'month', 'recurrence_number' => '5');
+
+	pg_assert_same(array(2 => array('2026-12-30', '2027-01-01')), calendar_event_days_test_between($camp, array(), '2027-01-01', '2027-01-03'));
+	pg_assert_same(array(), calendar_event_days_test_between($camp, array(), '2027-01-02', '2027-01-03'));
+
+	$night = array('start_time' => '2026-12-28 20:00:00', 'end_time' => '2026-12-29 00:00:00', 'recurrence_type' => 'week');
+
+	pg_assert_same(array(), calendar_event_days_test_between($night, array(), '2027-01-05', '2027-01-05'), 'over at midnight');
+	pg_assert_same(array(1 => array('2027-01-04', '2027-01-04')), calendar_event_days_test_between($night, array(), '2027-01-04', '2027-01-05'));
+
+	$whole = array('start_time' => '2026-12-28 00:00:00', 'end_time' => '2026-12-29 00:00:00', 'recurrence_type' => 'week', 'all_day' => '1');
+
+	pg_assert_same(array(1 => array('2027-01-04', '2027-01-05')), calendar_event_days_test_between($whole, array(), '2027-01-05', '2027-01-05'), 'its last whole day');
+	pg_assert_same(array(1), array_keys(calendar_event_days_test_between(array('end_time' => '0000-00-00 00:00:00', 'start_time' => '2026-12-28 00:00:00'), array(), '2026-12-29', '2026-12-29')), 'no end, at midnight');
+}
+
+// A count above the limit is not walked: its first date alone is looked at.
+function test_calendar_event_days_between_huge_count_by_its_first_date()
+{
+	$huge = array('recurrence_number' => '999999999');
+
+	pg_assert_same(array(0), array_keys(calendar_event_days_test_between($huge, array(), '2026-12-28', '2027-01-31')));
+	pg_assert_same(array(), calendar_event_days_test_between($huge, array(), '2027-01-01', '2027-01-31'));
+	pg_assert_same(array(), calendar_event_days_test_between($huge, array(0), '2026-12-28', '2027-01-31'), 'the first date removed');
+}
+
+function test_calendar_event_days_between_is_told()
+{
+	$end = ' Name these as the dates asked for; the start given is that of its first date.';
+
+	pg_assert_same('On the days asked for it takes place on 2027-01-04, 2027-01-11.' . $end,
+		pg_calendar_event_days_between_told(array(9 => array('2027-01-04', '2027-01-04'), 10 => array('2027-01-11', '2027-01-11'))));
+	pg_assert_same('On the days asked for it takes place on 2026-12-30 to 2027-01-01.' . $end,
+		pg_calendar_event_days_between_told(array(2 => array('2026-12-30', '2027-01-01'))));
+
+	$days = calendar_event_days_test_between(array('recurrence_number' => '30'), array(), '2027-01-01', '2027-01-31');
+
+	pg_assert_same('On the days asked for it takes place on 27 dates, the first on 2027-01-01, the last on 2027-01-27.' . $end, pg_calendar_event_days_between_told($days));
+	pg_assert_contains('which others are on these days is not known.', pg_calendar_event_days_between_told(array(array('2026-12-28', '2026-12-28')), false), 'a count that is not walked');
+	pg_assert_contains('pg_calendar_event_dates(', pg_test_function_source('pg_calendar_event_days_between'), 'the calendar\'s own walk');
+}

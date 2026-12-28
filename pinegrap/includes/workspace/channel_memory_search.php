@@ -257,7 +257,7 @@ function ws_memory_filter_where($channel_id, $options, $now, $shared = 'm.user_i
 function ws_memory_index_rows($channel_id, $options = array())
 {
     if (!ws_memory_ready() || (((string) ($options['project'] ?? '') !== '') && !ws_memory_project_ready())
-        || (((int) ($options['user_id'] ?? 0) > 0) && !ws_memory_person_ready())) {
+        || (((int) ($options['user_id'] ?? 0) > 0) && !ws_memory_person_kept($options['user_id']))) {
         return array();
     }
 
@@ -289,7 +289,7 @@ function ws_memory_search_page($channel_id, $terms, $options = array())
         return array('rows' => array(), 'more' => false);
     }
 
-    if (((int) ($options['user_id'] ?? 0) > 0) && !ws_memory_person_ready()) {
+    if (((int) ($options['user_id'] ?? 0) > 0) && !ws_memory_person_kept($options['user_id'])) {
         return array('rows' => array(), 'more' => false);
     }
 
@@ -314,7 +314,7 @@ function ws_memory_search_page($channel_id, $terms, $options = array())
  */
 function ws_memory_projects($channel_id, $expired = false, $user_id = 0)
 {
-    if (!ws_memory_ready() || (((int) $user_id > 0) && !ws_memory_person_ready())) {
+    if (!ws_memory_ready() || (((int) $user_id > 0) && !ws_memory_person_kept($user_id))) {
         return array();
     }
 

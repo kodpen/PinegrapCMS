@@ -20,6 +20,27 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_days.php');
 
 /**
+ * The dates removed from the calendar, by event.
+ *
+ * @param int[] $ids
+ * @return array[] an event's id => the numbers of its removed dates; none for
+ *                 an event that has all its dates
+ */
+function ws_event_repeats_removed($ids)
+{
+    $ids = array_filter(array_map('intval', (array) $ids));
+    $removed = array();
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT calendar_event_id, recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id IN (" . implode(', ', $ids) . ")") as $exception) {
+            $removed[(int) $exception['calendar_event_id']][] = (int) $exception['recurrence_number'];
+        }
+    }
+
+    return $removed;
+}
+
+/**
  * What an assistant is told of the dates of the events it reads.
  *
  * @param array[] $rows calendar_events rows
@@ -39,12 +60,7 @@ function ws_event_repeats_told($rows)
         return array();
     }
 
-    $removed = array();
-
-    foreach ((array) db_items("SELECT calendar_event_id, recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id IN (" . implode(', ', array_keys($repeating)) . ")") as $exception) {
-        $removed[(int) $exception['calendar_event_id']][] = (int) $exception['recurrence_number'];
-    }
-
+    $removed = ws_event_repeats_removed(array_keys($repeating));
     $told = array();
 
     foreach ($repeating as $id => $row) {

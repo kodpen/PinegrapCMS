@@ -116,7 +116,7 @@ function ws_assistant_abilities()
         'video'        => array('make_video'),
         'document'     => array('write_document'),
         'job_work'     => array(
-            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'propose_form', 'propose_record',
+            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'keeper_note', 'propose_form', 'propose_record',
             'mark_checks', 'propose_page',
         ),
     );
@@ -182,7 +182,8 @@ function ws_assistant_window_kinds()
         // A flow's assistant job (assist_jobs.php): it reads what a window
         // reads, inside its box's areas (assist_reading.php), and makes
         // pictures, designs and documents (assist_making.php), pages
-        // (assist_design.php) and tasks (assist_work.php). Claude has no route for
+        // (assist_design.php), tasks (assist_work.php) and changes over
+        // many records (assist_bulk.php). Claude has no route for
         // these in a job (ws_assistant_claude_routes()): the job's ways are
         // Pinegrap AI's and a model assistant's.
         'job'     => $studio + $canvas + array(
@@ -190,7 +191,6 @@ function ws_assistant_window_kinds()
             'channel_read' => 'left_out: no channel stands behind a job; it finds messages with search_messages',
             'channel_work' => 'left_out: a channel\'s pins, emoji, summary and topic are asked for by the people in it',
             'talk_read'    => 'left_out: a talk is private to the person who holds it, and a job works in the site\'s name',
-            'bulk'         => 'owed: a job cannot propose one change over many records yet',
             'flow'         => 'left_out: a flow is drafted for a person who opens it on the canvas; a job stands in one',
             'waiting'      => 'left_out: what waits for a person is told to that person, in their own window',
             'allowance'    => 'left_out: the licence\'s figure is told in a talk or a channel (workspace-ai-allowance-left)',
