@@ -444,3 +444,38 @@ function test_shipment_tracking_not_scanned_answer_keeps_a_parcel_on_its_way()
 	$decision = pg_shipment_tracking_decide(shipment_tracking_test_row(array('status' => 'exception')), $answer, 1800000000);
 	pg_assert_same('created', $decision['status']);
 }
+
+// The shop's account at the carrier service was changed: the parcels the
+// earlier one made are unknown there, the new one's parcels are not.
+function test_shipment_tracking_parcels_of_an_earlier_account_do_not_stop_the_new_ones()
+{
+	$unknown = shipment_tracking_test_track(404, '{"result":false,"code":"E1001","message":"Shipment not found"}');
+	$pass = function ($answers) {
+		$at = 0;
+
+		return pg_shipment_tracking_pass(
+			shipment_tracking_test_lists(array('geliver' => array(1, 2, 3, 4, 5))),
+			function () use (&$at, $answers) {
+				return $answers[$at++];
+			},
+			function () {
+			},
+			1800000100,
+			100,
+			function () {
+				return 1800000000;
+			});
+	};
+	$scanned = array('success' => true, 'status' => 'in_transit');
+
+	pg_assert_same(false, $unknown['success'], 'the service answers it has no such shipment');
+	$read = $pass(array($unknown, $unknown, $unknown, $unknown, $scanned));
+	pg_assert_same(array(5, 4, 1, array()), array($read['asked'], $read['failed'], $read['changed'], $read['stopped']), 'the new parcel after four old ones is followed');
+	pg_assert_contains('Shipment not found', $read['errors']['geliver'], 'and the reason is still told');
+
+	foreach (array('a page of a proxy' => array(404, '<html>Not found</html>'), 'a refused key' => array(401, '{"result":false,"message":"Unauthorized"}')) as $what => $answer) {
+		$answer = shipment_tracking_test_track($answer[0], $answer[1]);
+		$read = $pass(array($answer, $answer, $answer, $answer, $scanned));
+		pg_assert_same(array(3, array('geliver' => true)), array($read['asked'], $read['stopped']), $what . ' stops the service for this run');
+	}
+}
