@@ -751,7 +751,7 @@ function ws_assist_outside_run($job, &$state, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
     $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : null;
     $servers = ws_keeper_job_is($job) ? ws_keeper_servers($servers, $duty) : $servers;
-    // The keeper's duty that follows sources sees checked facts, never the text.
+    // A duty that writes from the web sees checked facts, never the text.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
     $follows = ws_keeper_duty_reads_apart($duty);
 

@@ -15,7 +15,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 
 ## Which reads count as read apart?
 - `ws_keeper_read_apart($job)`: true when the job read a source so, and no MCP server's answer and no web search. Words of the site's visitors (a comment, an order) are not asked there.
-- `ws_keeper_duty_reads_apart($duty)` says whether a duty reads so at all. The job's config keeps `read_apart`, `read_whole` (an MCP server's answer) and `read_addresses`, where its facts came from.
+- `ws_keeper_duty_reads_apart($duty)` says whether a duty reads so at all: "Follow the news" and "Write a blog post" (architect, 2026-12-28: a run that read the web publishes only when its writer saw checked fields and no page text). Its estimate counts 6,000 tokens more an address. The job's config keeps `read_apart`, `read_whole` (an MCP server's answer) and `read_addresses`, where its facts came from.
 - The run keeps the mark of words from outside all the same (`job-outside-words-mark.md`).
 
 ## What if the reading call fails?
@@ -27,7 +27,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 - `source: list` gives the run the titles its duty wrote or proposed in seven days ("written"). This and the site's own check for a second article are what holds for a page, whose matters share one address.
 
 ## What was tried?
-- Sandbox, stand-in provider (confirmed 1, 2026-12-28): the reader was sent no tool and the writer no source text; an invented fact was dropped; a matter new in two sources gave one proposal with both addresses under "Sources"; the wake after it made no call. Not tried: a real provider's quotes.
+- Sandbox, stand-in provider (confirmed 1, 2026-12-28): the reader was sent no tool and the writer no source text; an invented fact was dropped; a matter new in two sources gave one proposal with both addresses under "Sources"; the wake after it made no call. For "Write a blog post" with a reader that took a planted order for a fact and a writer that obeyed it: four acts tried, four refused, no record changed. Not tried: a real provider's quotes.
 
 Tests: `tests/site_keeper_news_read_test.php`, `tests/site_keeper_news_test.php`.
 Related: docs/memory/workspace/site-keeper-news.md, docs/memory/workspace/workspace-flows-assist-outside.md

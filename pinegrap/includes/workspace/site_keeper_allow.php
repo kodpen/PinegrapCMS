@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
 
 /**
  * The step's body.
@@ -160,7 +161,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
             return h(ws_keeper_wake_text($viewer, $wake));
         }, $duty['wakes'])))
         . $row(lang('What I read'), $named(array_merge(array_keys($duty['areas']), $duty['reads'])))
-        . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web']))))
+        . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web'])) . (($duty['web'] && ws_keeper_duty_reads_apart($duty)) ? ' · ' . lang('each reading costs one more call to the assistant') : '')))
         . ($duty['pictures'] ? $row(lang('Whose pictures I may use'), h(implode(', ', array_map('ws_assist_outside_address_label', $duty['pictures'])))) : '')
         . $row(lang('What I propose, and you decide'), $named($proposes))
         . (($acts !== null) ? $row($acts ? lang('What I do by myself') : lang('What I change'), $acts ? $named($acts) : h($proposes ? lang('Nothing by myself.') : lang('Nothing. I only look and tell you.'))) : '')

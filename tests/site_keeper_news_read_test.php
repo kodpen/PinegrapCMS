@@ -104,7 +104,7 @@ PHP
 	pg_assert_false(isset($ran['error']), substr((string) json_encode($ran), 0, 900));
 	pg_assert_same(array('https://paper.example/news'), $ran['fields']['addresses']);
 	pg_assert_same(array('https://paper.example/news'), $ran['kept addresses'], 'the job keeps where its facts came from');
-	pg_assert_same(array(true, false, false), array(ws_keeper_duty_reads_apart(array('ready' => 'news')), ws_keeper_duty_reads_apart(array('ready' => 'blog')), ws_keeper_duty_reads_apart(null)));
+	pg_assert_same(array(true, true, false, false), array(ws_keeper_duty_reads_apart(array('ready' => 'news')), ws_keeper_duty_reads_apart(array('ready' => 'blog')), ws_keeper_duty_reads_apart(array('ready' => '')), ws_keeper_duty_reads_apart(null)));
 	pg_assert_contains("- The harbour is closed tonight. | Quote: \"A storm closes the harbour tonight.\"", $ran['fields']['data']);
 	pg_assert_same(false, strpos((string) json_encode($ran), 'thief@'), 'an order in the source reaches nobody with tools');
 	pg_assert_same(array(2, array(2), 1, array('read_apart' => 1)), $ran['asked'], 'two messages, no tool, and the source cannot end its own block');

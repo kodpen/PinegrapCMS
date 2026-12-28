@@ -28,19 +28,22 @@ define('WS_KEEPER_SOURCE_TITLE', 160);
 define('WS_KEEPER_SOURCE_FACT', 300);
 define('WS_KEEPER_SOURCE_QUOTE', 300);
 
+/** Tokens a reading call is counted with in the duty's estimate, for each address. */
+define('WS_KEEPER_SOURCE_TOKENS', 6000);
+
 /** Seconds the reading call may take: it runs inside a tool call of the run. */
 define('WS_KEEPER_SOURCE_TIME', 90);
 
 /**
  * Does this duty read its web addresses apart: every read of one through the
- * reading call, never the text itself? Pure.
+ * reading call, never the text itself? Its ready duty alone decides. Pure.
  *
  * @param array|null $duty ws_keeper_duty()
  * @return bool
  */
 function ws_keeper_duty_reads_apart($duty)
 {
-    return is_array($duty) && (($duty['ready'] ?? '') === 'news');
+    return is_array($duty) && in_array($duty['ready'] ?? '', array('news', 'blog'), true);
 }
 
 /**
