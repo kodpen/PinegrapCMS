@@ -229,3 +229,11 @@ function test_workspace_ai_content_cards_a_short_link_shows_the_name_it_will_ope
 		pg_assert_same(array(191, 2048), array_slice($out, 3), 'as long as the short links screen takes');
 	}
 }
+
+function test_workspace_ai_content_cards_no_start_time_is_said_in_words()
+{
+	pg_assert_same(lang('(empty)'), ws_change_show('campaign', 'send_at', '1000-01-01 00:00:00'));
+	pg_assert_same(lang('(empty)'), ws_change_show('campaign', 'send_at', ''));
+	pg_assert_same(lang('(empty)'), ws_change_show('campaign', 'send_at', '0000-00-00 00:00:00'));
+	pg_assert_contains('2027', ws_change_show('campaign', 'send_at', '2027-01-05 09:30:00'));
+}
