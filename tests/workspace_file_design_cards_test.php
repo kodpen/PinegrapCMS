@@ -180,7 +180,10 @@ function lang($text) {
 	return str_replace('{var}', (string) ((array) $text['vars'])[0], $text['string']);
 }
 function db_value($sql) { return 3; }
-function db_item($sql) { return array('folder' => 3, 'page_folder' => 3) + $GLOBALS['stored']; }
+// The table's own column names; any other one is a query that failed.
+function db_item($sql) {
+	return (strpos($sql, 'SELECT page_folder, publish_at, unpublish_at FROM page WHERE') === 0) ? array('page_folder' => 3) + $GLOBALS['stored'] : false;
+}
 function pg_page_is_draft($folder) { return $GLOBALS['draft']; }
 function pg_page_revision_get($page, $no) { return ($no === 4) ? array('gone' => array('Yaz afişi', 'kapak.jpg')) : (($no === 5) ? array('gone' => array()) : null); }
 require_once $pg_dir . '/includes/fn/page_schedule.php';
@@ -213,4 +216,33 @@ function test_ws_design_card_restore_names_what_is_gone()
 	pg_assert_same($history . ' Deleted since, so they do not come back: Yaz afişi, kapak.jpg.', $note);
 	pg_assert_same($history, _ws_file_design_card_note($card(5)), 'nothing is missing');
 	pg_assert_same($history, _ws_file_design_card_note($card(4, 'applied')), 'already put back');
+}
+
+// A time that has passed acts as the button is pressed, and the card says so.
+function test_ws_design_card_passed_time_acts_at_once()
+{
+	$card = function ($times, $status = 'pending') {
+		$fields = array();
+		foreach ($times as $name => $to) {
+			$fields[] = array('name' => $name, 'from' => '', 'to' => $to);
+		}
+		return array('record_id' => 9, 'record_type' => 'page_times', 'status' => $status, 'fields' => json_encode($fields));
+	};
+	$on = 'The publish time has passed: the page goes on the site as soon as this is applied.';
+	$off = 'The time to come off the site has passed: the page comes off it as soon as this is applied.';
+	$passed = _ws_file_design_card_note($card(array('publish_at' => '2020-01-01 09:00')), true);
+
+	if ($passed === null) {
+		return;
+	}
+
+	pg_assert_same($on, $passed);
+	pg_assert_same($off, _ws_file_design_card_note($card(array('unpublish_at' => '2020-01-01 09:00'))));
+	pg_assert_same('', _ws_file_design_card_note($card(array('publish_at' => '2020-01-01 09:00'))), 'on the site already');
+	pg_assert_same('', _ws_file_design_card_note($card(array('unpublish_at' => '2020-01-01 09:00')), true), 'a draft already');
+	pg_assert_same('', _ws_file_design_card_note($card(array('publish_at' => '2020-01-01 09:00'), 'applied'), true), 'done');
+	pg_assert_same('The page is on the site now: it goes off it until its publish time.', _ws_file_design_card_note($card(array('publish_at' => '2099-01-01 09:00'))), 'a time to come');
+	pg_assert_same('', _ws_file_design_card_note($card(array('publish_at' => '2099-01-01 09:00')), true), 'a draft that waits');
+	pg_assert_same($on, _ws_file_design_card_note($card(array('publish_at' => '2020-01-01 09:00')), true, array('unpublish_at' => 4070908800)), 'its time to come off is ahead');
+	pg_assert_same($off, _ws_file_design_card_note($card(array('publish_at' => '')), false, array('unpublish_at' => 1577869200)), 'the time the page holds counts');
 }
