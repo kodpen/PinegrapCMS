@@ -88,6 +88,25 @@ function test_ws_bulk_pictures_after()
 	pg_assert_same(array('x.jpg'), ws_bulk_pictures_after(array('x.jpg'), array('x.jpg'), 'add'), 'nothing new');
 }
 
+// The database finds a file whatever the case of the name: "Mug.JPG" on an
+// imported product is the file mug.jpg.
+function test_ws_bulk_pictures_names_in_another_case()
+{
+	pg_assert_same(array('Mug.JPG', 'b.jpg'), ws_bulk_pictures_after(array('Mug.JPG'), array('mug.jpg', 'b.jpg'), 'add'), 'the picture is not put on twice');
+	pg_assert_same(array('a.jpg'), ws_bulk_pictures_after(array('Tile.PNG'), array('a.jpg'), 'add', array('tile.png')), 'the placeholder still gives way');
+	pg_assert_same(array('ÇAY.jpg'), ws_bulk_pictures_names(array('ÇAY.jpg', 'çay.jpg')));
+	pg_assert_same(array('https://cdn.example.com/A.jpg', 'https://cdn.example.com/a.jpg'), ws_bulk_pictures_names(array('https://cdn.example.com/A.jpg', 'https://cdn.example.com/a.jpg')), 'on another site the case can tell two pictures apart');
+	pg_assert_same(array('b.jpg'), ws_bulk_pictures_new(array('mug.jpg', 'b.jpg'), array('Mug.JPG'), 'add'));
+	pg_assert_true(ws_bulk_pictures_same(array('Mug.JPG'), array('mug.jpg')));
+	pg_assert_false(ws_bulk_pictures_same(array('b.jpg', 'mug.jpg'), array('mug.jpg', 'b.jpg')), 'the order counts');
+	pg_assert_same('1 picture: a.jpg · in place of its placeholder', ws_bulk_pictures_text(array('Tile.PNG'), array('a.jpg'), 'add', array('tile.png')));
+
+	$product = array('name' => 'MUG', 'short_description' => 'Mug', 'images' => array('Mug.JPG'), 'placeholders' => array());
+	$out = ws_ai_pp_answer(array('pairs' => array(3 => array('mug.jpg')), 'none' => array(), 'several' => array(), 'longer' => array()), array(3 => $product));
+	pg_assert_same(array('MUG'), $out['already_on_their_product']);
+	pg_assert_same(array(), $out['pairs']);
+}
+
 function test_ws_bulk_pictures_card_says_what_becomes_of_the_pictures()
 {
 	pg_assert_same('1 picture: a.jpg', ws_bulk_pictures_text(array(), array('a.jpg'), 'add'));

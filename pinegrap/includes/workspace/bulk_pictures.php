@@ -26,7 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_placeholder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_pictures.php');
 
 /**
  * The most products one card gives pictures.
@@ -58,9 +59,72 @@ function ws_bulk_pictures_is($spec)
  */
 function ws_bulk_pictures_names($names)
 {
-    return array_values(array_unique(array_filter(array_map(function ($name) {
-        return trim((string) $name);
-    }, (array) $names), 'strlen')));
+    $out = array();
+
+    foreach ((array) $names as $name) {
+        $name = trim((string) $name);
+
+        if (($name !== '') && !isset($out[ws_bulk_pictures_key($name)])) {
+            $out[ws_bulk_pictures_key($name)] = $name;
+        }
+    }
+
+    return array_values($out);
+}
+
+/**
+ * What a picture is compared by: its file's name without the case, as the
+ * database finds the file, or its address on another site as it is, where
+ * the case can tell two pictures apart. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function ws_bulk_pictures_key($name)
+{
+    return pg_product_picture_is_address($name) ? trim((string) $name) : pg_product_picture_key($name);
+}
+
+/**
+ * The names that are not among some others. Pure.
+ *
+ * @param string[] $names
+ * @param string[] $others
+ * @return string[]
+ */
+function ws_bulk_pictures_less($names, $others)
+{
+    $others = array_flip(array_map('ws_bulk_pictures_key', (array) $others));
+
+    return array_values(array_filter((array) $names, function ($name) use ($others) {
+        return !isset($others[ws_bulk_pictures_key($name)]);
+    }));
+}
+
+/**
+ * Are these the same pictures in the same order. Pure.
+ *
+ * @param string[] $names
+ * @param string[] $others
+ * @return bool
+ */
+function ws_bulk_pictures_same($names, $others)
+{
+    return array_map('ws_bulk_pictures_key', array_values((array) $names)) === array_map('ws_bulk_pictures_key', array_values((array) $others));
+}
+
+/**
+ * The pictures a row of the card writes: in mode add those the product does
+ * not have. Pure.
+ *
+ * @param string[] $images the row's
+ * @param string[] $has    the product's now
+ * @param string   $mode   add | replace
+ * @return string[]
+ */
+function ws_bulk_pictures_new($images, $has, $mode)
+{
+    return ($mode === 'replace') ? (array) $images : ws_bulk_pictures_less($images, $has);
 }
 
 /**
@@ -71,7 +135,12 @@ function ws_bulk_pictures_names($names)
  */
 function ws_bulk_pictures_placeholders($names)
 {
-    return pg_product_placeholder_names(ws_bulk_pictures_names($names));
+    $names = ws_bulk_pictures_names($names);
+    $tiles = pg_product_pictures_read($names)['tiles'];
+
+    return array_values(array_filter($names, function ($name) use ($tiles) {
+        return isset($tiles[ws_bulk_pictures_key($name)]);
+    }));
 }
 
 /**
@@ -85,7 +154,7 @@ function ws_bulk_pictures_placeholders($names)
  */
 function ws_bulk_pictures_after($has, $new, $mode, $placeholders = array())
 {
-    return ws_bulk_pictures_names(($mode === 'replace') ? $new : array_merge(array_diff((array) $has, (array) $placeholders), (array) $new));
+    return ws_bulk_pictures_names(($mode === 'replace') ? $new : array_merge(ws_bulk_pictures_less($has, $placeholders), (array) $new));
 }
 
 /**
@@ -109,8 +178,8 @@ function ws_bulk_pictures_text($has, $new, $mode, $placeholders = array())
         $text .= ', ' . (($count === WS_BULK_PICTURES_SHOWN + 1) ? lang('1 more') : lang(array('string' => '{var:1} more', 'vars' => $count - WS_BULK_PICTURES_SHOWN)));
     }
 
-    $tiles = count(array_intersect((array) $has, (array) $placeholders));
-    $kept = count((array) $has) - $tiles;
+    $kept = count(ws_bulk_pictures_less($has, $placeholders));
+    $tiles = count((array) $has) - $kept;
 
     if ($kept > 0) {
         if ($mode === 'replace') {
@@ -337,12 +406,12 @@ function ws_bulk_pictures_input($asker, $bulk)
             $has = (array) $record['__images'];
             $tiles = ws_bulk_pictures_placeholders($has);
             $after = ws_bulk_pictures_after($has, $row['images'], $mode, $tiles);
-            $new = ($mode === 'replace') ? $row['images'] : array_values(array_diff($row['images'], $has));
+            $new = ws_bulk_pictures_new($row['images'], $has, $mode);
             $refusal = ws_bulk_pictures_refusal($asker, $record, $row['images'], $after);
 
             if (($refusal === '') && isset($spec['values'][$id])) {
                 $refusal = lang('This product is on the card twice: give all its pictures in one row.');
-            } elseif (($refusal === '') && ($after === $has)) {
+            } elseif (($refusal === '') && ws_bulk_pictures_same($after, $has)) {
                 $refusal = lang('The product already has these pictures; leave the row out.');
             }
         }
@@ -432,7 +501,7 @@ function ws_bulk_pictures_write($viewer, $change_id, $spec, &$state, $id)
 
         $after = ws_bulk_pictures_after($has, $new, $mode, ws_bulk_pictures_placeholders($has));
 
-        if ($after === $has) {
+        if (ws_bulk_pictures_same($after, $has)) {
             $state['skipped']++;
 
             return;
