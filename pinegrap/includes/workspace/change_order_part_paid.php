@@ -142,6 +142,8 @@ function ws_order_part_paid_read($viewer, $order, $awaited, $values)
  */
 function ws_order_part_paid_fill($invoice, $list)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
     $list = array_values(array_filter($list, function ($item) {
         return $item['name'] !== 'part';
     }));
@@ -245,6 +247,8 @@ function ws_order_part_paid_warning()
  */
 function ws_order_part_paid_write($viewer, $order_id, $values, $seen)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
     if (!pg_order_cancel_lock($order_id)) {
         return array('ok' => false, 'error' => pg_order_cancel_busy_message());
     }
