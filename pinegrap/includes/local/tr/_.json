@@ -3438,6 +3438,7 @@
     "{var:1} unused offer rule/action record(s) were deleted": "{var:1} kullanılmayan teklif kuralı/hareketi kaydı silindi",
     "{var:1} unused record(s) were deleted.": "{var:1} kullanılmayan kayıt silindi.",
     "{var:1} up to date": "{var:1} güncel",
+    "{var:1} used up the length of its answer before it wrote anything. Ask for less at once, or choose another model for it.": "{var:1} bir şey yazamadan yanıtının uzunluk sınırını doldurdu. Bir seferde daha azını isteyin veya onun için başka bir model seçin.",
     "{var:1} user name(s) already exist. ({var:2})": "{var:1} kullanıcı adı zaten var. ({var:2})",
     "{var:1} user was deleted": "{var:1} kullanıcı silindi",
     "{var:1} user(s) with a right on this folder": "Bu klasörde hakkı olan {var:1} kullanıcı",

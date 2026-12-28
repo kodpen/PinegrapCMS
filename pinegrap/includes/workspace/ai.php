@@ -2102,9 +2102,23 @@ function ws_ai_step($row)
         $text = ws_ai_text_answer($content);
 
         if ($text === '') {
+            $closed = function_exists('ws_model_nothing_said') ? ws_model_nothing_said($state, (string) ($response['json']['choices'][0]['finish_reason'] ?? '')) : '';
+
+            // What it had prepared goes out with the last answer.
+            if (($closed !== '') && !empty(array_filter((array) ($state['proposals'] ?? array())))) {
+                return ws_ai_final($row, $state, $model);
+            }
+
+            if ($closed !== '') {
+                ws_ai_finish_fail($row, ws_ai_loop_sentence($closed));
+                return 'done';
+            }
+
             ws_ai_save($row, $state, $steps + 1);
             return 'step';
         }
+
+        $text = function_exists('ws_model_cut_told') ? ws_model_cut_told($text, $response) : $text;
 
         // An answer in plain words says no more steps follow; a leave given
         // for its job applies its changes all the same.
@@ -2118,6 +2132,14 @@ function ws_ai_step($row)
         }
 
         return $done;
+    }
+
+    // Each result finds its call by the id, which some services leave empty
+    // or give twice; the provider's own items name the calls as they came.
+    if (function_exists('ws_model_call_ids')) {
+        $named = ws_model_call_ids($calls, $steps);
+        $response['items'] = ($named === $calls) ? ($response['items'] ?? null) : null;
+        $calls = $named;
     }
 
     // Cut off at the length its model may write: the turn's last call is the
@@ -2863,7 +2885,7 @@ function ws_ai_final($row, $state, $model)
         'messages'    => $messages,
         'temperature' => 0.3,
         'reasoning_effort' => 'low',
-        'max_tokens'  => 3000,
+        'max_tokens'  => 3000 + (int) ($state['more_room'] ?? 0),
         'stream'      => false,
     ), ws_ai_call_timeout());
 
@@ -2909,6 +2931,8 @@ function ws_ai_final($row, $state, $model)
         ws_ai_finish_fail($row, ws_ai_loop_sentence('unfinished'));
         return 'done';
     }
+
+    $text = function_exists('ws_model_cut_told') ? ws_model_cut_told($text, $response) : $text;
 
     if (!empty($state['proposals']['pages']) && empty($state['design']) && ws_design_ai()) {
         $text = pg_design_ai_channel_words($text);
@@ -7433,17 +7457,20 @@ function ws_ai_tools_offered($row, $state, $tools = null)
  */
 function ws_ai_step_room($state, $tools)
 {
+    // A model whose thinking used up an answer is given more (ws_model_nothing_said()).
+    $more = (int) ($state['more_room'] ?? 0);
+
     if (!empty($state['design']) || !empty($state['design_tools']) || !empty($state['live_page_tools'])) {
-        return 8000;
+        return 8000 + $more;
     }
 
     foreach ((array) $tools as $tool) {
         if (in_array($tool['function']['name'] ?? '', array('draw_canvas', 'change_canvas', 'draw_3d', 'page_rewrite', 'make_live_page'), true)) {
-            return 8000;
+            return 8000 + $more;
         }
     }
 
-    return 3000;
+    return 3000 + $more;
 }
 
 /**
