@@ -55,6 +55,11 @@ function ws_keeper_ready_duties()
             'label' => lang('Write a blog post'),
             'text'  => lang('Every Monday at 10:00, write one blog post in each of the site\'s languages, on a subject our visitors look for and no post treats yet. Follow the Content rules, give it a picture and link it to related pages of the site. Publish it once it is ready, or propose that where the site asks a person; when it is on the site, propose a link to it in one older post that fits.'),
         ),
+        'mend_pages' => array(
+            'icon'  => 'bi-bandaid',
+            'label' => lang('Mend the pages'),
+            'text'  => lang('Every Monday at 08:00, look at the counts of where visitors get stuck on the pages. Take one page where an element stands out and look at it as a visitor meets it. Where a cause can be seen, change the page\'s design so that it no longer stops them. Tell me what was changed, and what had no cause to be seen. Never change a text\'s meaning.'),
+        ),
         'news' => array(
             'icon'  => 'bi-newspaper',
             'label' => lang('Follow the news'),
