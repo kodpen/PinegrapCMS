@@ -28,7 +28,7 @@ function assistant_screen_fill_test_look($change = array())
 		array('key' => 'country', 'label' => 'Country', 'type' => 'select', 'choices' => array(array('TR', 'Turkey'), array('DE', 'Germany')), 'more' => 0),
 		array('key' => 'tags', 'label' => 'Tags', 'type' => 'chips'),
 		array('key' => 'about', 'label' => 'About', 'type' => 'rich'),
-		array('key' => 'opt_in', 'label' => 'E-mail', 'type' => 'checkbox'),
+		array('key' => 'affiliate_approved', 'label' => 'E-mail', 'type' => 'checkbox'),
 		array('key' => 'groups[]', 'label' => 'Groups', 'type' => 'multi', 'choices' => array(array('1', 'A'), array('2', 'B'))),
 		array('key' => 'photo', 'label' => 'Photo', 'type' => 'file'),
 		array('key' => 'pass', 'label' => 'Password', 'type' => 'password'),
@@ -40,7 +40,7 @@ function test_assistant_screen_fill_look_is_cleaned()
 {
 	$look = ws_ai_fill_look_clean(assistant_screen_fill_test_look());
 
-	pg_assert_same(array('first_name', 'price', 'country', 'tags', 'about', 'opt_in', 'groups[]'), array_keys($look['fields']));
+	pg_assert_same(array('first_name', 'price', 'country', 'tags', 'about', 'affiliate_approved', 'groups[]'), array_keys($look['fields']));
 	pg_assert_same('edit_contact.php', $look['screen']);
 	pg_assert_same(null, ws_ai_fill_look_clean('no json'));
 	pg_assert_same(null, ws_ai_fill_look_clean(array('fields' => array())));
@@ -91,7 +91,7 @@ function test_assistant_screen_fill_check()
 		array('key' => 'token', 'value' => 'x'),
 		array('key' => 'tags', 'value' => '["red", "blue", "red"]'),
 		array('key' => 'groups[]', 'value' => 'A, 2'),
-		array('key' => 'opt_in', 'value' => true),
+		array('key' => 'affiliate_approved', 'value' => true),
 		array('key' => 'country', 'value' => 'france'),
 		array('key' => 'about', 'value' => '<p onclick="x()">Hi<script>alert(1)</script></p>'),
 	));
@@ -100,7 +100,7 @@ function test_assistant_screen_fill_check()
 	pg_assert_same('Ada Lovelace', $got['fields']['first_name']);
 	pg_assert_same(array('red', 'blue'), $got['fields']['tags']);
 	pg_assert_same(array('A', '2'), $got['fields']['groups[]']);
-	pg_assert_same('on', $got['fields']['opt_in']);
+	pg_assert_same('on', $got['fields']['affiliate_approved']);
 	pg_assert_same('<p>Hi</p>', $got['fields']['about'], 'rich text is cleaned');
 	pg_assert_same(array('photo', 'token'), array_keys($got['refused']));
 	pg_assert_same(array('country'), array_keys($got['unsure']));
@@ -248,4 +248,29 @@ function test_assistant_screen_fill_leaves_a_statement_to_the_person()
 	pg_assert_contains('I wrote this article myself', $got['refused']['12[]=yes']);
 	pg_assert_same('', $got['error']);
 	pg_assert_contains('only the person ticks', ws_ai_fill_check(ws_ai_fill_statements_mark($record, array(12)), array(array('key' => '12[]=yes', 'value' => true)))['error'], 'alone, nothing is written');
+}
+
+// A contact's opt-in takes a no, never a yes, by value or by label.
+function test_assistant_screen_fill_records_no_agreement_to_marketing()
+{
+	$fills = function ($screen, $field, $value) {
+		$look = ws_ai_fill_look_clean(json_encode(array('look' => 'abcdef-1', 'screen' => $screen, 'title' => 'T', 'fields' => array($field + array('key' => 'opt_in', 'label' => 'Opt-In Status')))));
+
+		return ws_ai_fill_check($look, array(array('key' => $field['key'] ?? 'opt_in', 'value' => $value)))['error'] === '';
+	};
+	$switch = array('type' => 'checkbox');
+	$three = array('type' => 'radio', 'choices' => array(array('', 'Not asked yet'), array('1', 'Has agreed'), array('0', 'Has refused')));
+
+	foreach (array(true, 'on', '1') as $yes) {
+		pg_assert_same(false, $fills('edit_contact.php', $switch, $yes));
+	}
+
+	pg_assert_same(true, $fills('edit_contact.php', $switch, false));
+
+	foreach (array('1' => false, 'Has agreed' => false, 'has AGREED' => false, 'agreed' => false, '0' => true, 'Has refused' => true, 'not asked yet' => true, '' => true) as $value => $may) {
+		pg_assert_same($may, $fills('add_contact.php', $three, (string) $value), 'said: ' . $value);
+	}
+
+	pg_assert_same(array(false, true), array($fills('edit_contact.php', $switch + array('key' => 'contact_group_opt_in_7'), true), $fills('edit_contact.php', $switch + array('key' => 'contact_group_opt_in_7'), false)), 'a mailing group\'s');
+	pg_assert_same(true, $fills('edit_page.php', $switch, true), 'a field of that name on another screen');
 }

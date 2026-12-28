@@ -941,6 +941,42 @@ function ws_ai_fill_value($type, $value)
 }
 
 /**
+ * May a value be written into a contact's opt-in, or into its opt-in to a
+ * mailing group? A no and "Not asked yet"
+ * may, a yes may not: the switch of Edit Contact switched on, or a choice of
+ * Create Contact that is not known to be another one than "Has agreed". Any
+ * other field: yes. Pure.
+ *
+ * @param array  $look  ws_ai_fill_look_clean()
+ * @param string $key
+ * @param mixed  $value ws_ai_fill_value()'s
+ * @return bool
+ */
+function ws_ai_fill_opt_in_stands($look, $key, $value)
+{
+    if (!in_array($look['screen'] ?? '', array('add_contact.php', 'edit_contact.php'), true) || !preg_match('/^(opt_in|contact_group_opt_in_\d+)(~\d+)?$/', (string) $key)) {
+        return true;
+    }
+
+    $field = $look['fields'][$key];
+
+    if ($field['type'] === 'checkbox') {
+        return $value === 'off';
+    }
+
+    $said = mb_strtolower(trim(is_scalar($value) ? (string) $value : ''));
+    $no = array('', '0');
+
+    foreach ($field['choices'] as $choice) {
+        if (in_array($choice[0], $no, true)) {
+            $no[] = mb_strtolower($choice[1]);
+        }
+    }
+
+    return in_array($said, $no, true);
+}
+
+/**
  * The fields of a call checked against the last look: only its keys, each
  * value in its type's shape. Whether a list holds a value is the browser's
  * to say, since another field may change the list; a value that is not
@@ -997,6 +1033,12 @@ function ws_ai_fill_check($look, $given)
 
         if (!$value['ok']) {
             $out['refused'][$asked] = $value['error'];
+            continue;
+        }
+
+        // Whether a person agreed to marketing e-mail is staff's to record.
+        if (!ws_ai_fill_opt_in_stands($look, $key, $value['value'])) {
+            $out['refused'][$asked] = 'says that the contact agreed to marketing e-mail, which only the person at the screen records; not agreed can be filled. Tell them that "' . $field['label'] . '" is theirs to set';
             continue;
         }
 
