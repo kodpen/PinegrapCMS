@@ -315,40 +315,58 @@ function pg_subscription_change_products($row, $only = 0)
     $first = ((int) $row['change_ship_to_id'] > 0) ? pg_subscription_address_first_recipient((int) $row['id']) : null;
     $address = is_array($first) ? pg_subscription_address((int) $row['id'])['address'] : null;
 
-    // What the address and the methods are is read once for all of them.
-    return pg_db_keeping(function () use ($products, $others, $row, $address, $first) {
-        pg_product_shipping_zones_keep(is_array($address) ? array_column($others, 'id') : array());
+    $delivered = is_array($address) ? pg_subscription_change_delivered(array_column($others, 'id'), $address, (int) ($first['shipping_method_id'] ?? 0)) : array();
 
-        foreach ($others as $product) {
-            if ((pg_cart_add_stock_refusal($product, 1) === '')
-                && (((int) $row['change_ship_to_id'] <= 0) || pg_subscription_change_delivered((int) $product['id'], $address, $first))) {
-                $products[(int) $product['id']] = $product;
-            }
+    foreach ($others as $product) {
+        if ((pg_cart_add_stock_refusal($product, 1) === '')
+            && (((int) $row['change_ship_to_id'] <= 0) || isset($delivered[(int) $product['id']]))) {
+            $products[(int) $product['id']] = $product;
         }
+    }
 
-        return $products;
-    });
+    return $products;
 }
 
 /**
- * Whether a product is delivered to a subscription's address: by the first
- * order's method, a pickup too, else by one the shop offers now.
+ * Which products are delivered to a subscription's address: by the first
+ * order's method, a pickup too, else by one the shop offers now. The zones
+ * are read once for all of them, the methods once for each set of zones.
  *
- * @param int        $product_id
- * @param array|null $address
- * @param array|null $first   the first order's recipient
- * @return bool
+ * @param array $product_ids
+ * @param array $address
+ * @param int   $method_id   the first order's shipping method, 0 for none
+ * @return array product id => true
  */
-function pg_subscription_change_delivered($product_id, $address, $first)
+function pg_subscription_change_delivered(array $product_ids, $address, $method_id)
 {
-    if (!is_array($address)) {
-        return false;
+    $of_address = array_map('intval', get_valid_zones_for_destination((string) $address['country'], (string) $address['state']));
+
+    if (!$product_ids || !$of_address) {
+        return array();
     }
 
-    $method_id = (int) ($first['shipping_method_id'] ?? 0);
+    $zones = array();
 
-    return (($method_id > 0) && pg_subscription_address_method_ids($product_id, $address, $method_id))
-        || (bool) pg_subscription_address_method_ids($product_id, $address);
+    foreach ((array) db_items("SELECT DISTINCT product_id, zone_id FROM products_zones_xref
+        WHERE (product_id IN (" . implode(', ', array_map('intval', $product_ids)) . ")) AND (zone_id IN (" . implode(', ', $of_address) . "))
+        ORDER BY product_id, zone_id") as $found) {
+        $zones[(int) $found['product_id']][] = (int) $found['zone_id'];
+    }
+
+    $delivered = array();
+    $known = array();
+
+    foreach ($zones as $product_id => $shared) {
+        $key = implode(',', $shared);
+        $known[$key] = $known[$key] ?? ((($method_id > 0) && pg_subscription_address_zone_method_ids($shared, $address, $method_id))
+            || (bool) pg_subscription_address_zone_method_ids($shared, $address));
+
+        if ($known[$key]) {
+            $delivered[$product_id] = true;
+        }
+    }
+
+    return $delivered;
 }
 
 /* ---------------------------------------------------------------------------
