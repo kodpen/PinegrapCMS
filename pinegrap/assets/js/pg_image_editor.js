@@ -1915,6 +1915,12 @@
         // selection's type, the canvas, or the tool (M.panelTitle()).
         var types = (this.tool === 'select') ? this.selected().map(function (l) { return l.type; }) : [];
         var key = M.panelTitle(this.tool, types, !!this.doc.artboard, !!this.layersOpen);
+
+        // A clip of an animated picture is no video.
+        if ((key === 'layer_video') && this.selected().every(function (l) { return !!l.picture; })) {
+            key = 'clipPictureName';
+        }
+
         var strings = config().strings || {}, title = t((strings[key] !== undefined) ? key : 'layers');
         var body = el('div', { class: 'pgie-pb' });
         var header = (!this.layersOpen && Editor.headers[this.tool]) ? Editor.headers[this.tool].call(this) : null;

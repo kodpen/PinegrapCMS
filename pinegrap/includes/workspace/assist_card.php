@@ -698,6 +698,12 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
 
         if (($status === 'pending') && !empty($entry['can_apply'])) {
             $row['buttons'][] = 'apply';
+
+            // Who decides without seeing the values is told so, as the
+            // drawer tells it.
+            if (!empty($entry['hidden'])) {
+                $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . lang('You may not read this record, so the values are not shown.');
+            }
         }
 
         // Asked every time: the two answers in words, on this row alone.
@@ -1015,12 +1021,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $designed[$change['assist_job_id']][] = $change;
     }
 
-    $types = function_exists('ws_change_types') ? ws_change_types() : array();
-    $sees = array();
-
-    foreach ($types as $type => $info) {
-        $sees[$type] = ((string) $info['right'] === '') || !empty($viewer[$info['right']]);
-    }
+    $sees = ws_assist_record_kinds($viewer);
 
     $now = time();
     $out = array();

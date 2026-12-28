@@ -226,6 +226,27 @@ function test_site_keeper_allowance_starts_no_duty_with_an_untested_assistant()
 		'Shop: Its assistant has not passed its test, or its model changed since, so no duty starts'), $out);
 }
 
+// What an application agent uses is not seen here: the setting is its day and
+// each of its runs counts as the duty's estimate.
+function test_site_keeper_allowance_counts_an_agents_runs_by_the_estimate()
+{
+	$out = site_keeper_allowance_test_run('
+		function ws_assist_agent_row($assistant) { return ($assistant === "agent:4") ? array("id" => 4) : null; }
+		$as = array("assistant" => "agent:4"); $night = mktime(0, 0, 0, 3, 10, 2026);
+		job($noon, 1, $as + array("config" => json_encode(array("token_budget" => 7000)))); job($noon, 1, $as); job($night - 1, 1, $as); job($noon, 1, $as + array("trial" => 1)); job($noon, 9, array("assistant" => "agent:5"));
+		keeper($as); $day = ws_keeper_allowance(ws_site_keeper(), $noon);
+		$out["day"] = array($day["from"], $day["day"], $day["used"]); $out["said"] = ws_keeper_day_said($day, "agent:4");
+		keeper(array("assistant" => "agent:9")); $out["gone"] = ws_keeper_allowance(ws_site_keeper(), $noon)["from"];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('setting', 300000, 27000), $out['day']);
+	pg_assert_contains('cannot count what the agent uses', $out['said']);
+	pg_assert_same('unread', $out['gone'], 'an agent that is gone starts nothing');
+}
+
 // No duty begins with less left than its own figure; a smaller one still
 // does. One mail a day says so, and the next day it goes on.
 function test_site_keeper_allowance_waits_until_the_day_turns()

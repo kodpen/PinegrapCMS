@@ -34,4 +34,4 @@ description: Changes asked for in one sentence on one record and what hangs on i
 
 Tests: `tests/workspace_ai_asked_together_test.php`, `tests/workspace_ai_chain_apart_test.php`.
 
-Related: assistant-chain-card.md, assistant-chain-apply.md, assistant-chains-overview.md, assistant-change-fields-one-call.md
+Related: assistant-chain-hint-turns.md, assistant-chains-overview.md, assistant-change-fields-one-call.md

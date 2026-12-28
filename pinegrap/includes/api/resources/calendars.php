@@ -102,8 +102,9 @@ function api_calendar_time($value) {
 
 }
 
-// The repeat rule of an event, or null for one that happens once.
-function api_calendar_event_recurrence($row) {
+// The repeat rule of an event, or null for one that happens once. $skipped are
+// the numbers of its removed dates.
+function api_calendar_event_recurrence($row, $skipped = array()) {
 
 	if ((int)$row['recurrence'] !== 1) {
 
@@ -145,6 +146,10 @@ function api_calendar_event_recurrence($row) {
 		$rule['month_by'] = ($row['recurrence_month_type'] === 'day_of_the_week') ? 'weekday' : 'date';
 
 	}
+
+	// The same in words, with the dates the calendar shows.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_days.php');
+	$rule['summary'] = pg_calendar_event_days_told($row, $skipped);
 
 	return $rule;
 
@@ -230,7 +235,7 @@ function api_calendar_event_present($row, $extras = array(), $full = false) {
 		// event and an event whose time is not announced both hide it.
 		'show_start_time'   => ((int)$row['show_start_time'] === 1),
 		'show_end_time'     => ((int)$row['show_end_time'] === 1),
-		'recurrence'        => api_calendar_event_recurrence($row),
+		'recurrence'        => api_calendar_event_recurrence($row, isset($extras['skipped'][$id]) ? $extras['skipped'][$id] : array()),
 		// The numbers of the repeats that were cancelled: 1 is the first
 		// repeat after the original date.
 		'skipped_occurrences' => isset($extras['skipped'][$id]) ? $extras['skipped'][$id] : array(),
@@ -659,7 +664,8 @@ function api_calendar_recurrence_schema() {
 		'unit'     => 'string',
 		'times'    => 'integer',
 		'days'     => 'string[]?',
-		'month_by' => 'string?'
+		'month_by' => 'string?',
+		'summary'  => 'string'
 	);
 
 }

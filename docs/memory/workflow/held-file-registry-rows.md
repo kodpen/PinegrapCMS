@@ -8,7 +8,7 @@ description: What a PR may change in a file another PR holds: its own registry r
 - A function no holder's hunks are in.
 - Both on the session's own reading: each holder's hunks are read first (`held-file-allowed-3.md` says how), the PR's body names every holder with the function its hunks are in, and `git merge-tree` merges the file cleanly with each holder's head.
 - Two such PRs beside one holder are holders to each other: the later one reads the earlier one's hunks too. Several fixes of one hunt: `held-file-hunt-fixes.md`.
-- Anything more in the file (a function a holder changes, a shared helper, a reordering, a hunk next to a holder's) is asked of the architect in the agent channel, who reads both hunks and allows it or lets it wait for the holder to land.
+- A hunk inside a function a holder is in goes without a word only as `held-file-same-function.md` says. A shared helper, a reordering or a hunk next to a holder's is asked of the architect in the agent channel, who reads both hunks and allows it or lets it wait.
 - The holder is usually a draft that waits for an answer; a PR waiting to land holds its files the same way.
 - A script or stylesheet under `assets/` needs no such word: `held-file-bundled-sources.md`.
 
@@ -25,4 +25,4 @@ description: What a PR may change in a file another PR holds: its own registry r
 - Architect (2026-11-17): beside #10042 (PN3) on `includes/designer_screen.php`, DP17 edits the `.sd-toolbar-pages` group and DP2 `#sd-panel-right`, both at once, each only its own element in `pg_designer_screen_render()`; #10042's one hunk is the `'parts'` row of the config array. Two at a time because the new interface goes first (poll 127; channel message 8248).
 - Architect (2026-11-17): a plan's steps file needs no word: a step's lines are its entry, merged clean with each holder, the holders named (#10212; channel messages 8344, 8394).
 
-Related: docs/memory/workflow/git-branches-and-shared-files.md, docs/memory/workflow/held-file-bundled-sources.md
+Related: docs/memory/workflow/git-branches-and-shared-files.md, docs/memory/workflow/held-file-bundled-sources.md, docs/memory/workflow/held-file-same-function.md

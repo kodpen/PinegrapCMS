@@ -41,6 +41,8 @@
     var list = null;
     var category = "all";
     var query = "";
+    // The cards drawn under "On the dashboard", id => true (drawList()).
+    var sections = {};
     // The look shown and the look saved; they differ while a pick is unsaved.
     var look = null;
     var savedLook = null;
@@ -365,6 +367,15 @@
         });
     }
 
+    // The cards to add first, the ones on the dashboard after them, each part
+    // in the list's order. placed: id => true. Pure.
+    function parts(ids, placed) {
+        return {
+            free: ids.filter(function (id) { return !placed[id]; }),
+            placed: ids.filter(function (id) { return !!placed[id]; })
+        };
+    }
+
     // The Recommended pill stands only while the preset recommends a card
     // the person may see (a preset's list is cut to those); with it gone the
     // gallery shows All rather than an empty list.
@@ -383,7 +394,21 @@
         }
     }
 
-    function drawList() {
+    // A card removed from the list makes the page shorter: scrolled to its
+    // end, it would pull the panel away under the pointer. The cards' column
+    // keeps its height until the list is sorted again or the panel closes.
+    function holdHeight(on) {
+        var main = work && work.querySelector(".pg-dash-work-main");
+        if (main) {
+            main.style.minHeight = on ? main.offsetHeight + "px" : "";
+        }
+    }
+
+    // sorted: which cards stand under "On the dashboard", settled again when
+    // the panel opens and when the search or the category changes. A card
+    // added or removed meanwhile keeps its place and changes its button
+    // alone, so nothing moves under the pointer.
+    function drawList(sorted) {
         if (!list) {
             return;
         }
@@ -393,16 +418,34 @@
             : null;
         var board = onBoard();
         var picks = recommended();
+        var was = category;
         syncRecommended(picks);
+        if (sorted || (category !== was)) {
+            holdHeight(false);
+            sections = board;
+        }
         var ids = matches();
+        var stand = parts(ids, sections);
+        var scrolled = list.scrollTop;
 
         list.textContent = "";
 
         if (!ids.length) {
             list.appendChild(el("p", "pg-dash-gal-none", S.no_match));
+        } else if (!stand.free.length) {
+            list.appendChild(el("p", "pg-dash-gal-none", S.none_left));
         }
 
-        ids.forEach(function (id) {
+        stand.free.forEach(drawItem);
+
+        if (stand.placed.length) {
+            var label = el("h3", "pg-dash-settings-label pg-dash-gal-label", S.on_board_title);
+            label.appendChild(el("span", "pg-dash-gal-count", String(stand.placed.filter(function (id) { return board[id]; }).length)));
+            list.appendChild(label);
+            stand.placed.forEach(drawItem);
+        }
+
+        function drawItem(id) {
             var card = config.cards[id];
             var on = !!board[id];
             var item = el("div", "pg-dash-gal-item");
@@ -426,6 +469,7 @@
             act.setAttribute("data-gal", id);
             act.addEventListener("click", function () {
                 if (on) {
+                    holdHeight(true);
                     pgDash.edit.remove(id);
                 } else {
                     add(id);
@@ -433,7 +477,9 @@
             });
             item.appendChild(act);
             list.appendChild(item);
-        });
+        }
+
+        list.scrollTop = sorted ? 0 : scrolled;
 
         if (focused) {
             var again = list.querySelector('[data-gal="' + focused + '"]');
@@ -467,7 +513,7 @@
         search.value = query;
         search.addEventListener("input", function () {
             query = search.value;
-            drawList();
+            drawList(true);
         });
         section.appendChild(search);
 
@@ -487,7 +533,7 @@
                 pills.querySelectorAll("[data-cat]").forEach(function (other) {
                     other.setAttribute("aria-pressed", other === pill ? "true" : "false");
                 });
-                drawList();
+                drawList(true);
             });
             pills.appendChild(pill);
         });
@@ -495,7 +541,7 @@
 
         list = el("div", "pg-dash-gal-list");
         section.appendChild(list);
-        drawList();
+        drawList(true);
 
         return section;
     }
@@ -910,7 +956,7 @@
             aside.querySelectorAll("[data-cat]").forEach(function (pill) {
                 pill.setAttribute("aria-pressed", pill.getAttribute("data-cat") === "all" ? "true" : "false");
             });
-            drawList();
+            drawList(true);
             search.focus();
         }
     };

@@ -230,9 +230,13 @@ function ws_ai_change_kinds_named($words, $types)
         $score['erp_account'] = PHP_INT_MAX;
     }
 
-    arsort($score);
+    // Kinds of one score stay in the order of the list; PHP 7 would shuffle them.
+    $kinds = array_keys($score);
+    $points = array_values($score);
+    $places = array_keys($kinds);
+    array_multisort($points, SORT_DESC, SORT_NUMERIC, $places, SORT_ASC, SORT_NUMERIC, $kinds);
 
-    return array_keys($score);
+    return $kinds;
 }
 
 /**
@@ -421,7 +425,8 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
         return null;
     }
 
-    if ($step >= ws_ai_request_turns($row, $state) - 2) {
+    // The turns added for one chain (ai_chain_apart.php) are not for the rules.
+    if ($step >= ws_ai_request_turns($row, $state) - (int) ($state['chain_turns'] ?? 0) - 2) {
         foreach ($new as $kind) {
             foreach (array_keys((array) $given) as $name) {
                 if ((ws_change_field($types[$kind], ws_change_field_key($kind, $name))[0] ?? '') === 'money') {

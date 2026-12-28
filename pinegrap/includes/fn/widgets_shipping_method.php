@@ -377,6 +377,7 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         }
     }
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
+    pg_widget_load('checkout_lists');
     pg_sw_list_publish('shipping', pg_sm_list_rows($items));
     $lf->remove();
 

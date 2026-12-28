@@ -92,7 +92,7 @@ foreach (array('name', 'service') as $field) {
 }
 
 $places_drawer = '
-    <dialog class="drawer drawer-end" id="queue_add" aria-labelledby="queue_add_title" style="width:min(480px,100%);--pg-drawer-height:70vh"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
+    <dialog class="drawer drawer-end" id="queue_add" aria-labelledby="queue_add_title" style="width:min(480px,100%);--pg-drawer-height:70vh" data-pg-queue-empty' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
         <form method="post" action="edit_queue_place.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '
             <div class="drawer-header">

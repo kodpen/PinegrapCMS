@@ -37,6 +37,9 @@ define('WS_KEEPER_DAY_TOKENS_MAX', 1000000000);
 define('WS_KEEPER_RUN_TOKENS', 100000);
 define('WS_KEEPER_RUN_TIMES', 3);
 
+/** Tokens a run of an application agent counts as where its duty has no estimate. */
+define('WS_KEEPER_DUTY_TOKENS', 20000);
+
 /** Failed runs in a row that pause a duty. */
 define('WS_KEEPER_FAILED_RUNS', 3);
 
@@ -166,6 +169,19 @@ function ws_keeper_day_base($assistant, $quota, $limit, $spent, $setting)
  */
 function ws_keeper_spent($assistant, $from)
 {
+    // What an application agent uses is on its own account and never seen
+    // here: each run counts as the estimate a person was shown.
+    if (ws_keeper_agent_is($assistant)) {
+        $spent = 0;
+
+        foreach ((array) db_items("SELECT config FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND assistant = '" . e((string) $assistant) . "'
+            AND trial = 0 AND started_at >= '" . (int) $from . "'") as $job) {
+            $spent += (int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS;
+        }
+
+        return $spent;
+    }
+
     if (!ws_ai_tokens_ready()) {
         return 0;
     }
@@ -193,6 +209,8 @@ function ws_keeper_allowance($keeper, $now)
     $quota = ($assistant === 'ai') ? pg_ai_quota() : null;
     $model = (strpos($assistant, 'model:') === 0) ? (int) substr($assistant, 6) : 0;
     $limit = (($model > 0) && ws_model_agent_row($model)) ? ws_agent_token_limit($model) : null;
+    // No limit is known of an application agent that is there: the setting holds.
+    $limit = (ws_keeper_agent_is($assistant) && ws_assist_agent_row($assistant)) ? 0 : $limit;
     $base = ws_keeper_day_base($assistant, $quota, $limit, ($limit > 0) ? ws_agent_month_tokens($model) : 0, $settings['day_tokens']);
     $starts_at = (int) strtotime('today', (int) $now);
     $share = max(1, min(100, (int) $keeper['share']));
@@ -218,6 +236,10 @@ function ws_keeper_day_said($allowance, $assistant)
     }
 
     $tokens = pg_format_number($allowance['day'], 0);
+
+    if (ws_keeper_agent_is($assistant)) {
+        return lang(array('string' => 'Up to {var:1} tokens a day, counted by the estimate of each duty. This site cannot count what the agent uses; its cost is on the agent\'s own account.', 'vars' => $tokens));
+    }
 
     return ((string) $assistant === 'ai') ? lang(array('string' => 'Up to {var:1} tokens a day.', 'vars' => $tokens))
         : lang(array('string' => 'Up to {var:1} tokens a day on your own key.', 'vars' => $tokens));
@@ -374,6 +396,17 @@ function ws_keeper_stop_tell($keeper, $code, $about, $duty, $now)
 // ----------------------------------------------------------------------------
 // A run
 // ----------------------------------------------------------------------------
+
+/**
+ * Is an assistant an application agent, which works outside this site? Pure.
+ *
+ * @param string $assistant
+ * @return bool
+ */
+function ws_keeper_agent_is($assistant)
+{
+    return (bool) preg_match('/^agent:[1-9][0-9]*$/D', (string) $assistant);
+}
 
 /**
  * The most one run of a duty spends: three times the estimate the person was

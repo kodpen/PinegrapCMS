@@ -128,10 +128,8 @@ function test_system_status_forget_is_the_one_way_to_drop_the_cache()
 
 	pg_assert_true(strpos(pg_test_function_source('erp_efatura_threshold_forget_status'), 'pg_system_status_forget();') !== false, 'the e-Fatura threshold save uses the helper');
 
-	$general = system_status_forget_code('includes/settings/maintenance.save.php');
-	$branch = system_status_forget_between($general, 'if ($maintenance_switched !== null) {', '}');
-
-	pg_assert_true(strpos($branch, 'pg_system_status_forget();') !== false, 'the Maintenance Mode switch uses the helper');
+	pg_assert_contains('pg_maintenance_write(', system_status_forget_code('includes/settings/maintenance.save.php'));
+	pg_assert_true(strpos(pg_test_function_source('pg_maintenance_write'), 'pg_system_status_forget();') !== false, 'the Maintenance Mode switch uses the helper');
 }
 
 function test_system_status_forget_after_a_payment_key_or_going_live()

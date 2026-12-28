@@ -1340,7 +1340,9 @@ function ws_claude_summary_wanted($now)
         return false;
     }
 
-    return true;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest.php');
+
+    return !ws_keeper_digest_holds($now);
 }
 
 /**
