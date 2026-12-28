@@ -259,3 +259,35 @@ function test_workspace_task_work_detach_keeps_whole_items()
 	pg_assert_same(array('Bring the form'), $result['items'] ?? null, (string) ($result['error'] ?? ''));
 	pg_assert_true($result['length'] <= 8000, 'the description stays within 8,000 characters');
 }
+
+// An item two calls make a task of at the same moment is made one: what was
+// made while the second waited is read after the wait.
+function test_workspace_task_work_item_made_a_task_once()
+{
+	$source = '
+define("PG_FUNCTIONS_DIR", sys_get_temp_dir() . "/pg-none");
+$made = false; $out = array(); $locks = array();
+function e($text) { return addslashes($text); }
+function db($sql) { return true; }
+function db_value($sql) { $GLOBALS["locks"][] = (strpos($sql, "RELEASE_LOCK(") !== false) ? "back" : "taken"; if (end($GLOBALS["locks"]) === "taken") { $GLOBALS["made"] = true; } return 1; }
+function ws_task($id) { return array("id" => $id); }
+function pg_test_check() { return $GLOBALS["made"] ? array("ok" => false, "error" => "made", "data" => array()) : array("ok" => true, "error" => "", "data" => array(), "parsed" => array()); }
+function ws_subtask_check($viewer, $task, $item) { return pg_test_check(); }
+function ws_checklist_item_task_check($viewer, $message, $item) { return pg_test_check(); }
+function ws_task_create($viewer, $data) { return array("ok" => false, "error" => "a second one", "task_id" => 0); }
+';
+
+	foreach (array('ws_checklist_in_turn', 'ws_subtask_create', 'ws_checklist_item_task') as $name) {
+		$source .= str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_work.php');", '', (string) pg_test_function_source($name)) . "\n";
+	}
+
+	$out = pg_test_php_run($source . '
+foreach (array("ws_subtask_create", "ws_checklist_item_task") as $make) { $made = false; $out[] = $make(array("id" => 1), array("id" => 5), 0)["error"]; }
+echo json_encode(array($out, $locks));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('made', 'made'), array('taken', 'back', 'taken', 'back')), $out);
+}
