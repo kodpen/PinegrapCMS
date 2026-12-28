@@ -44,14 +44,30 @@ function pg_ai_quota_time($value)
 }
 
 /**
+ * The raw number of the day's tokens read from the cache, as a part to add
+ * to a counter. The gateway counts them in `used` at a lower rate, so this
+ * number can be above it. Pure.
+ *
+ * @param array $data the gateway's ai block, or the kept row
+ * @return array used_cached; empty when $data holds no whole number from 0 up
+ */
+function pg_ai_quota_cached_part($data)
+{
+    $cached = $data['used_cached'] ?? null;
+
+    return (is_int($cached) && ($cached >= 0)) ? array('used_cached' => $cached) : array();
+}
+
+/**
  * The counter a gateway licence answer gives (its ai block: enabled,
- * daily_tokens with 0 for no limit, used, resets_at). An answer without the
+ * daily_tokens with 0 for no limit, used, used_cached, resets_at). An answer without the
  * block, or with AI off, gives a counter that is not shown, so the gateway is
  * not asked again before PG_AI_QUOTA_TTL. Pure.
  *
  * @param mixed $json the decoded answer
  * @param int   $now  when it was read
- * @return array enabled, limit, used, resets_at, checked
+ * @return array enabled, limit, used, resets_at, checked; used_cached when
+ *               the answer carries it
  */
 function pg_ai_quota_from($json, $now)
 {
@@ -63,7 +79,7 @@ function pg_ai_quota_from($json, $now)
         'used'      => max(0, (int) ($ai['used'] ?? 0)),
         'resets_at' => pg_ai_quota_time($ai['resets_at'] ?? 0),
         'checked'   => (int) $now,
-    );
+    ) + pg_ai_quota_cached_part($ai);
 }
 
 /**
@@ -86,7 +102,7 @@ function pg_ai_quota_decode($text)
         'used'      => max(0, (int) ($data['used'] ?? 0)),
         'resets_at' => max(0, (int) ($data['resets_at'] ?? 0)),
         'checked'   => max(0, (int) $data['checked']),
-    );
+    ) + pg_ai_quota_cached_part($data);
 }
 
 /**
@@ -210,8 +226,8 @@ function pg_ai_quota_ask($quota, $now, $since_asked, $refused)
  * @param int        $now
  * @return array|null used, limit (0 = no limit), percent (0-100), tone
  *                    (success | warning | danger), resets_at (0 when not
- *                    known); null when AI is not part of the licence or
- *                    nothing is known
+ *                    known), used_cached (0 when not known); null when AI is
+ *                    not part of the licence or nothing is known
  */
 function pg_ai_quota_view($quota, $now)
 {
@@ -220,11 +236,13 @@ function pg_ai_quota_view($quota, $now)
     }
 
     $used = (int) $quota['used'];
+    $cached = (int) ($quota['used_cached'] ?? 0);
     $limit = (int) $quota['limit'];
     $resets = (int) $quota['resets_at'];
 
     if (($resets > 0) && ($now >= $resets)) {
         $used = 0;
+        $cached = 0;
         $resets += (intdiv($now - $resets, 86400) + 1) * 86400;
     }
 
@@ -237,7 +255,7 @@ function pg_ai_quota_view($quota, $now)
         $tone = 'warning';
     }
 
-    return array('used' => $used, 'limit' => $limit, 'percent' => $percent, 'tone' => $tone, 'resets_at' => $resets);
+    return array('used' => $used, 'limit' => $limit, 'percent' => $percent, 'tone' => $tone, 'resets_at' => $resets, 'used_cached' => $cached);
 }
 
 /**
@@ -268,6 +286,20 @@ function pg_ai_quota_line($view)
 }
 
 /**
+ * The day's tokens read from the cache in one line. Pure but for lang() and
+ * the number separators.
+ *
+ * @param array $view pg_ai_quota_view()
+ * @return string plain text, '' when there are none
+ */
+function pg_ai_quota_cached_line($view)
+{
+    $cached = (int) ($view['used_cached'] ?? 0);
+
+    return ($cached > 0) ? lang(array('string' => 'Read from the cache: {var:1}', 'vars' => pg_ai_quota_number($cached))) : '';
+}
+
+/**
  * When the day's count starts again, in the site's clock. Pure but for lang().
  *
  * @param array $view pg_ai_quota_view()
@@ -284,7 +316,8 @@ function pg_ai_quota_reset_text($view)
 
 /**
  * The counter under the licence card's days: today's Pinegrap AI tokens of
- * the licence, a thin bar while there is a limit, and when it starts again.
+ * the licence, a thin bar while there is a limit, those read from the cache,
+ * and when it starts again.
  * Pure but for lang().
  *
  * @param array|null $view pg_ai_quota_view()
@@ -309,12 +342,15 @@ function pg_ai_quota_card_html($view)
                     </div>';
     }
 
+    $cached = pg_ai_quota_cached_line($view);
     $reset = pg_ai_quota_reset_text($view);
 
     return '
                 <div class="px-5 pb-3 text-center pg-lic-ai">
                     <div class="fg-secondary small">' . h($title) . '</div>
                     <div class="small fw-bold fg-' . h($view['tone']) . '">' . h(pg_ai_quota_line($view)) . '</div>' . $bar
+                    . (($cached !== '') ? '
+                    <div class="fg-secondary mt-1" style="font-size:.7rem;letter-spacing:.02em">' . h($cached) . '</div>' : '')
                     . (($reset !== '') ? '
                     <div class="fg-secondary mt-1" style="font-size:.7rem;letter-spacing:.02em">' . h($reset) . '</div>' : '') . '
                 </div>';

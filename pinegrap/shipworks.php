@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 // ShipWorks sends each of these once: one sent as a list (?action[]=x)
 // counts as not given instead of reaching the casts and the password check.
@@ -395,7 +396,7 @@ switch ($_REQUEST['action'] ?? '') {
                             order_items.product_name,
                             order_items.quantity,
                             order_items.price,
-                            products.short_description,
+                            " . pg_order_line_title_sql() . " AS short_description,
                             products.weight
                         FROM order_items
                         LEFT JOIN products ON order_items.product_id = products.id
@@ -490,7 +491,7 @@ switch ($_REQUEST['action'] ?? '') {
                                 <PostalCode>' . pg_product_feed_xml_text($order['billing_zip_code']) . '</PostalCode>
                                 <Country>' . pg_product_feed_xml_text($order['billing_country']) . '</Country>
                                 <Phone>' . pg_product_feed_xml_text($order['billing_phone_number']) . '</Phone>
-                                <Email>' . pg_product_feed_xml_text($order['billing_email_address']) . '</Email>
+                                <Email>' . pg_product_feed_xml_text(pg_privacy_shown_address($order['billing_email_address'])) . '</Email>
                             </BillingAddress>
                             <Items>
                                 ' . $output_items . '
@@ -672,7 +673,8 @@ switch ($_REQUEST['action'] ?? '') {
         // Update shipped quantity for all order items for this recipient
         // to what the parcel holds (pg_shipping_sent_items()): the quantity
         // ordered, less what was refunded before it was sent and what a pack
-        // closed short left out. Without a number a second parcel cannot be
+        // closed short left out, and of a line the shop holds a part of what
+        // is here. Without a number a second parcel cannot be
         // told from the first one reported again, so the rest is not counted.
         $sent_items = ($tracking_number !== '')
             ? pg_shipping_sent_items_read((int) $order_id, (int) $ship_to_id, array_merge(
@@ -682,10 +684,17 @@ switch ($_REQUEST['action'] ?? '') {
         if (!$sent_items) {
             $sent_pack = pg_shipping_sent_pack((int) $ship_to_id);
             $sent_items = pg_shipping_mark_items(pg_shipping_mark_lines((array) db_items(
-                "SELECT id, quantity, shipped_quantity FROM order_items WHERE ship_to_id = '$ship_to_id' ORDER BY id"), (int) $ship_to_id, $sent_pack), $sent_pack, false);
+                "SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items WHERE ship_to_id = '$ship_to_id' ORDER BY id"), (int) $ship_to_id, $sent_pack), $sent_pack, false);
         }
 
+        $short_items = array();
+
         foreach ($sent_items as $sent_item) {
+            if (!empty($sent_item['waits'])) {
+                $short_items[$sent_item['id']] = $sent_item['shipped_quantity'];
+                continue;
+            }
+
             db(
                 "UPDATE order_items
                 SET
@@ -693,6 +702,8 @@ switch ($_REQUEST['action'] ?? '') {
                     shipped_quantity = '" . $sent_item['shipped_quantity'] . "'
                 WHERE id = '" . $sent_item['id'] . "'");
         }
+
+        pg_units_left_write((int) $order_id, $short_items, true);
 
         // If the tracking number is not blank, then record it through the
         // shipment write path. A number already on this recipient stays one
@@ -725,7 +736,7 @@ switch ($_REQUEST['action'] ?? '') {
                     'tracking_numbers' => array($recorded['number']),
                     'ship_date'        => null,
                     'parcels'          => pg_shipment_api_parcels((int) $ship_to_id, null, $recorded['number']),
-                ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id))), array('listeners' => false, 'kept' => array('untold' => 1)));
+                ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id), array($recorded['number']))), array('listeners' => false, 'kept' => array('untold' => 1)));
             }
         }
 

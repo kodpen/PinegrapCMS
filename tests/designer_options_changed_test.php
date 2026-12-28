@@ -50,7 +50,8 @@ function designer_options_changed_test_run($code)
 	}
 
 	$esc = "function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n"
-		. "function _sdT(s) { return s; }\n";
+		. "function _sdT(s) { return s; }\n"
+		. "function _sdDotHtml(c) { return '<span class=\"sd-color-preview\" data-sd-col=\"' + esc(c) + '\"></span>'; }\n";
 	$file = tempnam(sys_get_temp_dir(), 'pgchg');
 	file_put_contents($file, $esc . $block . "\nvar out = null;\n" . $code . "\nconsole.log(JSON.stringify(out));");
 	$out = array();
@@ -175,7 +176,7 @@ out = {
 	shutHasBody: shut.indexOf('sd-prop-row') !== -1,
 	shutLazy: shut.indexOf('data-sd-lazy="sdscx"') !== -1,
 	shutCount: /sd-sect-count[^>]*>2</.test(shut),
-	shutSwatch: shut.indexOf('sd-color-preview bg-primary') !== -1,
+	shutSwatch: shut.indexOf('class="sd-color-preview" data-sd-col="bg-primary"') !== -1,
 	shutEscaped: shut.indexOf('Pri&lt;mary') !== -1,
 	shutClosed: shut.indexOf('aria-expanded="false"') !== -1,
 	openHasBody: open.indexOf('sd-prop-row') !== -1,

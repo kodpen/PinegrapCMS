@@ -122,6 +122,8 @@ function pg_privacy_request_form_switch($on, array $operator)
  */
 function pg_privacy_request_form_row(array $input, $source, array $person, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+
     $limits = pg_privacy_request_form_limits();
     $text = function ($value, $length) {
         $value = is_string($value) ? trim($value) : '';
@@ -376,6 +378,8 @@ function pg_privacy_request_account_person($user_id)
  */
 function pg_privacy_request_submit(array $input, $source, array $person)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+
     $now = time();
     $out = pg_privacy_request_form_row($input, $source, $person, $now);
 
@@ -450,6 +454,8 @@ function pg_privacy_request_send_proof($email, $url)
  */
 function pg_privacy_request_proof_row($id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+
     if (((int) $id <= 0) || !pg_privacy_requests_ready()) {
         return null;
     }
@@ -470,6 +476,8 @@ function pg_privacy_request_proof_row($id)
  */
 function pg_privacy_request_prove(array $request)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+
     $now = time();
     $changes = array('status' => 'open', 'received_at' => $now, 'due_at' => pg_privacy_request_due_at($now));
 
@@ -493,6 +501,8 @@ function pg_privacy_request_prove(array $request)
  */
 function pg_privacy_request_account_view()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+
     return array(
         'shown' => pg_privacy_requests_ready(),
         'url'   => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/privacy_request.php',

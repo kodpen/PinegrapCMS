@@ -25,7 +25,7 @@ description: Start file for the Workspace settings: the three categories of the 
 
 ## Which file holds which card?
 - Team and working hours: [[workspace-team-settings]] (Departments, Team members, Defaults in `ui/settings-workspace-gate.md`), [[workspace-holiday-settings]].
-- Assistants and agents, one folded row a part (`ui/settings-fold-rows.md`): [[workspace-assistant-settings]] (Claude, Bulk changes, Pinegrap AI), [[workspace-agent-settings]], [[workspace-mcp-settings-dialog]].
+- Assistants and agents, one folded row a part (`ui/settings-fold-rows.md`): [[workspace-assistant-settings]] (Claude, Pinegrap AI), [[workspace-agent-settings]], [[workspace-mcp-settings-dialog]].
 - Channels, mail and voice: [[workspace-channel-settings]] (templates, voice, GitHub), [[workspace-mail-settings-dialog]].
 - Saves and names: [[workspace-settings-card-saves]], [[workspace-settings-row-names]].
 

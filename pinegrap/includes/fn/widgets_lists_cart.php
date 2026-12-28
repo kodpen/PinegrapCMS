@@ -8,7 +8,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: the visitor's cart as a list
+// The visitor's cart as a list
 // (widgets_lists.php), so a designer draws a mini cart in the cart link (a
 // header's dropdown or offcanvas) and a read-only summary of the cart beside
 // the cart widget's own editable rows:
@@ -32,178 +32,10 @@
 // publish the rows (_render_system_widget_cart_link(),
 // _render_system_widget_shopping_cart()).
 //
-// Loaded by functions.php through require_once, never on its own.
+// Loaded by pg_widget_load('cart_lists') (includes/fn/widget_load.php).
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
-}
-
-// The cart source, in pg_sw_list_sources()'s shape.
-function pg_sw_list_cart_sources()
-{
-    return array(
-        'cart.items' => array(
-            'family'       => 'cart',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Products in the cart'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__item_id', lang('Row ID (order_items.id)')),
-                array('__item_name', lang('Product name (products.name)')),
-                array('__item_short_description', lang('Short description (display name)')),
-                array('__item_qty', lang('Quantity')),
-                array('__item_price', lang('Unit price')),
-                array('__item_total', lang('Row total')),
-                array('__item_image', lang('Image URL')),
-                array('__item_image_alt', lang('Image alt text')),
-                array('__item_url', lang('Product detail page URL')),
-                array('__item_remove_url', lang('Remove from cart URL')),
-            ),
-        ),
-        // The gift cards of a cart line, one row per unit (at most 100):
-        // the cart widget's gift card part (pg_sw_part_cart_item_gift_card())
-        // draws a box of controls per card. The controls' names and values
-        // are the system's (pg_sw_cart_gift_card_control()).
-        'cart.item_gift_cards' => array(
-            'family'       => 'cart',
-            'key'          => '__item_id',
-            'label'        => lang('Gift cards of the item'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__gift_card_number', lang('Number of the gift card')),
-                array('__gift_card_count', lang('Number of gift cards')),
-                array('__gift_card_field', lang('Name of the card\'s fields')),
-                array('__gift_card_email', lang('Recipient Email')),
-                array('__gift_card_from_name', lang('From Name')),
-                array('__gift_card_message', lang('Message')),
-                array('__gift_card_delivery_date', lang('Delivery Date')),
-            ),
-        ),
-        // The payment schedule of a cart line whose product lets the
-        // customer set it, one row: the cart widget's schedule part
-        // (pg_sw_part_cart_item_schedule()) draws its controls, whose names,
-        // values and rules are the system's (pg_sw_cart_schedule_control()).
-        'cart.item_schedule' => array(
-            'family'       => 'cart',
-            'key'          => '__item_id',
-            'label'        => lang('Payment schedule of the item'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__schedule_item', lang('Number of the cart line')),
-                array('__schedule_period', lang('Frequency')),
-                array('__schedule_payments', lang('Number of Payments')),
-                array('__schedule_start', lang('Start Date')),
-                array('__schedule_payments_required', lang('Whether the number of payments is required (1 / empty)')),
-                array('__schedule_payments_help', lang('The accepted number of payments')),
-                array('__schedule_start_shown', lang('Whether the start date may be chosen (1 / empty)')),
-                array('__schedule_period_invalid', lang('Error class of the frequency')),
-                array('__schedule_payments_invalid', lang('Error class of the number of payments')),
-                array('__schedule_start_invalid', lang('Error class of the start date')),
-                array('__schedule_period_options_html', lang('Choices of the frequency (HTML)')),
-            ),
-        ),
-        // A cart line's product form, a block per unit when the product
-        // asks for one per quantity: the cart widget's product form part
-        // (pg_sw_part_cart_item_form()) draws a box per block.
-        'cart.item_forms' => array(
-            'family'       => 'cart',
-            'key'          => '__item_id',
-            'label'        => lang('Product forms of the item'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__form_key', lang('Form in the order')),
-                array('__form_name', lang('Form name')),
-                array('__form_number', lang('Number of the form')),
-                array('__form_count', lang('Number of forms')),
-                array('__form_has_legend', lang('Has a heading (1 or empty)')),
-            ),
-        ),
-        // The fields of a product form block, in the product's order. The
-        // controls' names, values and whether they are required are the
-        // system's (pg_sw_cart_form_control()); __field_control picks which
-        // control a field shows.
-        'cart.item_form_fields' => array(
-            'family'       => 'cart',
-            'key'          => '__form_key',
-            'label'        => lang('Fields of the product form'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__field_key', lang('Field in the form')),
-                array('__field_label', lang('Label')),
-                array('__field_control', lang('Control of the field (input, textarea, select, choice, file, info)')),
-                array('__field_required', lang('Required (1 or empty)')),
-                array('__field_is_info', lang('Information field (1 or empty)')),
-                array('__field_has_info', lang('Has an information text (1 or empty)')),
-                array('__field_info_html', lang('Information (HTML)')),
-                array('__field_name', lang('Name of the control')),
-                array('__field_id', lang('ID of the control')),
-                array('__field_type', lang('Type of the input')),
-                array('__field_value', lang('Value')),
-                array('__field_maxlength', lang('Maximum length')),
-                array('__field_rows', lang('Rows')),
-                array('__field_cols', lang('Columns')),
-                array('__field_multiple', lang('Several choices (1 or empty)')),
-                array('__field_options_html', lang('Choices of the pick list (HTML)')),
-                array('__field_file', lang('Current file')),
-                array('__field_file_size', lang('Size of the current file')),
-                array('__field_file_url', lang('Address of the current file')),
-                array('__field_file_image', lang('Preview of the current file (an image\'s address, or empty)')),
-                array('__field_file_remove', lang('Name of the Remove check of the current file')),
-                array('__field_accept', lang('The file types an upload takes, for its accept attribute')),
-                array('__field_file_takes', lang('Types and largest size an upload takes, in words')),
-                array('__field_file_box', lang('What the browser checks a chosen file by')),
-                array('__field_control_required', lang('The control is required (1 or empty; not with a kept file)')),
-                array('__field_error', lang('Message of the last save')),
-            ),
-        ),
-        // The choices of a radio button or check box field, each a control.
-        'cart.item_form_field_options' => array(
-            'family'       => 'cart',
-            'key'          => '__field_key',
-            'label'        => lang('Choices of the field'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__option_label', lang('Label')),
-                array('__option_value', lang('Value')),
-                array('__option_id', lang('ID of the control')),
-                array('__option_name', lang('Name of the control')),
-                array('__option_type', lang('Type of the input')),
-                array('__option_checked', lang('Chosen (1 or empty)')),
-                array('__option_required', lang('Required (1 or empty)')),
-            ),
-        ),
-        // The offers the cart's applied offers box names, and the recurring
-        // amount of each payment period: the cart widget's opened parts
-        // (pg_cart_part()).
-        'cart.offers' => array(
-            'family'       => 'cart',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Offers applied to the cart'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__offer_code', lang('Offer code')),
-                array('__offer_text', lang('Offer text')),
-            ),
-        ),
-        'cart.periods' => array(
-            'family'       => 'cart',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Recurring totals by period'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__period_name', lang('Payment Period')),
-                array('__period_subtotal', lang('Subtotal')),
-            ),
-        ),
-    );
 }
 
 // The rows of the cart list, as pg_sw_list_publish('cart') files them:
@@ -229,7 +61,8 @@ function pg_sw_list_cart_rows($items, $offers = array(), $periods = array())
             '__item_name'              => $g('name'),
             '__item_short_description' => pg_product_store_name($g('short_description'), $g('name')),
             '__item_qty'               => (string)(int)$g('qty'),
-            '__item_price'             => $text($g('unit_price')) . (($g('unit_tax_note') === '') ? '' : ' ' . lang('Tax included')),
+            '__item_price'             => $text($g('unit_price')) . (($g('unit_tax_note') === '') ? '' : ' ' . lang('Tax included'))
+                . (($g('no_withdrawal_note') === '') ? '' : ' · ' . lang('No right of withdrawal')),
             '__item_total'             => $text($g('line_total')),
             '__item_image'             => $g('image'),
             '__item_image_alt'         => pg_product_store_name($g('short_description'), $g('name')),
@@ -243,6 +76,33 @@ function pg_sw_list_cart_rows($items, $offers = array(), $periods = array())
     return $out + pg_sw_list_cart_gift_card_rows($items) + pg_sw_list_cart_schedule_rows($items, pg_cart_schedule_rules())
         + pg_sw_list_cart_form_rows($items)
         + array('cart.offers' => array(0 => pg_sw_list_offer_rows($offers)), 'cart.periods' => array(0 => pg_sw_list_period_rows($periods)));
+}
+
+// ── Recurring schedule: the gateway's rules ─────────────────────────────
+//
+// The gateway decides three things, exactly as in get_shopping_cart.php: the
+// number of payments is required (and range-limited) on ClearCommerce and
+// First Data, and the start date box is absent on ClearCommerce, which
+// always bills from today. cart_action.php applies the same rules.
+//
+// @param bool|null   $cc_on    Credit/debit cards on (null: the site's setting)
+// @param string|null $gateway  Payment gateway (null: the site's setting)
+// @return array  payments_required, show_start (bool), payments_min,
+//                payments_max (int, 0 = none), payments_help (text)
+function pg_cart_schedule_rules($cc_on = null, $gateway = null)
+{
+    if ($cc_on === null)   $cc_on   = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true;
+    if ($gateway === null) $gateway = defined('ECOMMERCE_PAYMENT_GATEWAY') ? (string)ECOMMERCE_PAYMENT_GATEWAY : '';
+    $help = function_exists('get_number_of_payments_message') && defined('ECOMMERCE_CREDIT_DEBIT_CARD') && defined('ECOMMERCE_PAYMENT_GATEWAY')
+        ? trim((string)get_number_of_payments_message(), ' ()') : '';
+    return array(
+        'payments_required' => $cc_on && ($gateway === 'ClearCommerce' || $gateway === 'First Data Global Gateway'),
+        'show_start'        => !$cc_on || $gateway !== 'ClearCommerce',
+        'payments_min'      => ($cc_on && $gateway === 'ClearCommerce') ? 2 : 1,
+        'payments_max'      => ($cc_on && $gateway === 'ClearCommerce') ? 999
+                             : (($cc_on && $gateway === 'First Data Global Gateway') ? 99 : 0),
+        'payments_help'     => $help,
+    );
 }
 
 // The rows of a list of applied offers, the cart's, the express order's and
@@ -276,12 +136,21 @@ function pg_sw_list_period_rows($periods)
     return $rows;
 }
 
+// A price get_order_preview() wrote as HTML (prepare_price_for_output()'s
+// nowrap span) as the text a list row carries: the pass escapes row values
+// once, so the markup and the entity are taken off here.
+function _pg_op_price_text($html)
+{
+    return html_entity_decode(strip_tags((string)$html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
 // The rows of the cart's product form lists: array('cart.item_forms' =>
 // array(item id => rows), 'cart.item_form_fields' => array(form key =>
 // rows), 'cart.item_form_field_options' => array(field key => rows)).
 // $items: the cart widget's items, a line with a product form with 'form'
 // (_pg_cart_item_form_blocks()). A block's key is the item id times 1000
-// plus its number, a field's the block's key and its place in three digits,
+// plus its number, or the block's own (a part of a set,
+// pg_bundle_item_part_form_blocks()), a field's the block's key and its place in three digits,
 // so keys stay digits. An information field without label or text gives no
 // row. Raw values but the information and a pick list's choices, which are
 // markup: the pass escapes the rest once.
@@ -293,7 +162,7 @@ function pg_sw_list_cart_form_rows($items)
         $id = isset($item['item_id']) ? (int)$item['item_id'] : 0;
         if ($id <= 0) continue;
         foreach ($item['form'] as $b) {
-            $key = (string)($id * 1000 + (int)$b['number']);
+            $key = (string)($b['key'] ?? $id * 1000 + (int)$b['number']);
             $out['cart.item_forms'][$id][] = array(
                 '__form_key'        => $key,
                 '__form_name'       => (string)$b['legend'],

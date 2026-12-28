@@ -60,7 +60,7 @@ function test_collections_rows_delete_rows_go_with_the_record()
 function test_collections_rows_delete_order_in_the_record_delete()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
-	$read = strpos($source, 'pg_coll_rows_held_ids(array($form_id))');
+	$read = strpos($source, 'pg_coll_rows_held_ids(array($form_id), true)');
 	$gone = strpos($source, 'DELETE FROM forms WHERE id = ?');
 	$rows = strpos($source, "pg_coll_rows_delete_rows(\$row_ids, 'pg_submitted_form_delete')");
 	pg_assert_true($read !== false && $gone !== false && $rows !== false, 'the record delete takes its rows');

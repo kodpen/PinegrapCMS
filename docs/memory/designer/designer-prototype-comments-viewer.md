@@ -12,6 +12,7 @@ description: The prototype viewer's comment mode for a share link with "Allow co
 
 ## What may the frame say?
 - `pg_proto_frame_comment_script()`: in the mode a click follows nothing and is posted as `place` (nearest `data-pg-node`, the click inside it as two percentages, and where in the frame for the box). A pin click posts `pin` {id}; `missing` lists the pins whose node is not drawn (absent or zero size).
+- A press beside every node (under a short page it lands on `<html>`) goes to the nearest drawn node, its pin on the nearest edge (#20958: it was dropped). An empty page takes none.
 - The viewer (`assets/js/pg_proto_comments.js`, bundle `pg_proto_comments.min.js`) takes `place` only as node (the door's shape), x, y in 0-100 and two pixel numbers (`PGProtoComments.place()`); `pin`/`missing` only name threads it holds. Page, link, name and text never come from the frame. The frame gets pins as numbers and places, never a name or text.
 
 ## What does the guest see?

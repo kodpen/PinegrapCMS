@@ -187,3 +187,38 @@ function test_feedback_followup_wiring()
 	pg_assert_contains('pg_feedback_outcome_set(', $actions, 'closing a task keeps its outcome');
 	pg_assert_contains('pg_feedback_followup_part(', $tasks, 'the task drawer shows the answer');
 }
+
+function test_feedback_followup_part_gives_the_extra_answers()
+{
+	$row = array('score' => '2', 'comment' => null, 'answers' => '[{"question":"Who helped you?","answer":"<b>Ada</b>"}]', 'outcome' => '0', 'name' => 'Visit', 'kind' => (string) PG_FEEDBACK_NPS);
+	$part = pg_feedback_followup_part_present($row);
+
+	pg_assert_same('', $part['comment']);
+	pg_assert_same(array(array('question' => 'Who helped you?', 'answer' => '<b>Ada</b>')), $part['answers'], 'as text; the drawer writes it as text');
+	pg_assert_same(array(), pg_feedback_followup_part_present(array('answers' => null) + $row)['answers']);
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_followup.php');
+	pg_assert_contains('SELECT r.score, r.comment, r.answers', $source, 'read with the comment');
+
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_contains('part.answers.forEach', $script, 'the drawer draws them');
+}
+
+function test_feedback_followup_comment_sent_after_the_score()
+{
+	$survey = feedback_followup_test_survey();
+	$opened = pg_feedback_followup_input(feedback_followup_test_row(array('comment' => null)), $survey, 5, 22, 1800000000)['description'];
+	$whole = pg_feedback_followup_input(feedback_followup_test_row(array('comment' => "Too long\n<b>and cold</b>")), $survey, 5, 22, 1800000000)['description'];
+
+	pg_assert_same($whole, pg_feedback_followup_requote($opened, null, "Too long\n<b>and cold</b>"), 'as if both had come at once');
+	pg_assert_same($opened . "\n\nCalled on Monday.\n> Too long", pg_feedback_followup_requote($opened . "\n\nCalled on Monday.", '', 'Too long'), 'staff words stay');
+	pg_assert_same($opened . "\n> Late\nCalled.", pg_feedback_followup_requote($opened . "\n> Cold\nCalled.", 'Cold', 'Late'), 'a changed comment replaces its quote in place');
+	pg_assert_same($opened . "\n> Late", pg_feedback_followup_requote($opened, 'Cold', 'Late'), 'a quote staff took out: the new one goes to the end');
+	pg_assert_same($opened, pg_feedback_followup_requote($opened . "\n> Cold", 'Cold', ''), 'a comment taken out leaves no quote');
+	pg_assert_same($opened . "\n> Cold", pg_feedback_followup_requote($opened . "\n> Cold", 'Cold', ' Cold '), 'the same words change nothing');
+	pg_assert_same($opened . "\n> Cold", pg_feedback_followup_requote($opened . "\n> Cold", '', 'Cold'), 'never quoted twice');
+	pg_assert_same("> Cold one\n> Late", pg_feedback_followup_requote('> Cold one', 'Cold', 'Late'), 'a longer line is not the quote');
+
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_followup.php');
+	pg_assert_contains('pg_feedback_followup_comment($before, $row);', $module, 'every later write of the answer reaches the task');
+}

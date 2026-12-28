@@ -184,6 +184,10 @@ function ws_api_label_or_404($viewer, $id)
         api_fail_not_found(lang('Label'));
     }
 
+    if ((int) $label['channel_id'] > 0) {
+        ws_api_claude_channel_stop(ws_channel((int) $label['channel_id']));
+    }
+
     return $label;
 }
 
@@ -215,6 +219,10 @@ function ws_api_labels_list($params)
         api_fail_not_found(lang('Channel'));
     }
 
+    if ($channel_id > 0) {
+        ws_api_claude_channel_stop(ws_channel($channel_id));
+    }
+
     $archived = !empty($params['archived']);
     $rows = ws_labels_rows(0, $archived);
 
@@ -238,6 +246,10 @@ function ws_api_labels_create($params)
 
     if (($channel_id > 0) && !ws_label_can_read($viewer, $channel_id)) {
         api_fail_not_found(lang('Channel'));
+    }
+
+    if ($channel_id > 0) {
+        ws_api_claude_channel_stop(ws_channel($channel_id));
     }
 
     $data = ws_api_label_input($params);
@@ -305,6 +317,9 @@ function ws_api_labels_archive($params)
 function ws_api_task_labels_set($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $task = ws_api_task_or_404($viewer, $params['id']);
     $data = array('labels' => (array) ($params['labels'] ?? array()));
     $checked = ws_task_update_check($viewer, $task, $data);

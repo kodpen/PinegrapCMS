@@ -120,9 +120,11 @@ function ws_customer_history($viewer, $channel, $identity, $before, $limit)
         $data = array_merge($data, ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $read));
         $data['visits'] = ws_customer_history_visit_rows($identity, $before, $read);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+
         // The roadmaps the reader may see, through the plans' gate; never
         // to an application (the API's reader sets history_plans false).
-        if (function_exists('ws_personal_plans_of_contact') && ($viewer['history_plans'] ?? true)) {
+        if ($viewer['history_plans'] ?? true) {
             $data['plans'] = ws_personal_plans_listed($viewer, ws_personal_plans_of_contact($viewer, $identity['contact_id'] ?? 0, $before, $read));
         }
     }
@@ -519,6 +521,7 @@ function ws_customer_history_quote_rows($identity, $before, $limit)
         ORDER BY q.created_at DESC, q.id DESC
         LIMIT " . max(1, (int) $limit));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $statuses = erp_quote_statuses();
 
     foreach ($rows as $index => $row) {
@@ -549,7 +552,7 @@ function ws_customer_history_form_rows($viewer, $identity, $before, $limit)
         return array();
     }
 
-    $rows = (array) db_items("SELECT f.id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name
+    $rows = (array) db_items("SELECT f.id, f.page_id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name
         FROM forms f
         LEFT JOIN page p ON p.page_id = f.page_id
         LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
@@ -557,8 +560,10 @@ function ws_customer_history_form_rows($viewer, $identity, $before, $limit)
         ORDER BY f.submitted_timestamp DESC, f.id DESC
         LIMIT " . (max(1, (int) $limit) * 3));
 
+    $judged = $rows ? pg_page_draft_judged_folders() : array();
+
     foreach ($rows as $index => $row) {
-        $rows[$index]['open'] = ws_viewer_folder_open($viewer, (int) $row['page_folder']);
+        $rows[$index]['open'] = ws_viewer_folder_open($viewer, (int) ($judged[(int) $row['page_id']] ?? $row['page_folder']));
     }
 
     return $rows;
@@ -665,7 +670,7 @@ function ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $li
                 'channel_id'   => $channel_id,
                 'channel_name' => (string) $channels[$channel_id]['name'],
                 'sender_name'  => ws_person_name($message['sender_id']),
-                'excerpt'      => ws_plain_excerpt($viewer, $message['body'], 140),
+                'excerpt'      => ws_plain_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0]['body'], 140),
                 'created_at'   => (int) $message['created_at'],
             );
 
@@ -715,6 +720,11 @@ function ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $li
     }
 
     foreach (ws_ref_notes_open($viewer, $sources['note'], $before) as $note) {
+        if ($claude) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+        }
+
         if ($claude && !ws_api_note_reachable($viewer, $note)) {
             continue;
         }
@@ -732,6 +742,10 @@ function ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $li
     }
 
     foreach (ws_ref_rows_open($viewer, $sources['wtable_row'], $keys, $before) as $row) {
+        if ($claude) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+        }
+
         if ($claude && !ws_api_wtable_reachable($viewer, array('id' => $row['table_id'], 'access' => $row['access']))) {
             continue;
         }

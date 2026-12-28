@@ -470,24 +470,58 @@ function pg_order_recipients_apart(array $lines, $site_country)
  */
 function pg_order_shipping_apart($order_id, array $lines, $rate_key = 'rate')
 {
-    $rates = array_map('floatval', array_column($lines, $rate_key));
+    return pg_orders_shipping_apart(array((int) $order_id => $lines), $rate_key)[(int) $order_id];
+}
 
-    if (((int) $order_id < 1) || (count($lines) < 2) || (max($rates ?: array(0)) <= 0) || (min($rates) > 0) || !pg_order_charges_taxed()) {
-        return $lines;
+/**
+ * pg_order_shipping_apart() of several orders; the queries do not grow with
+ * the placed ones.
+ *
+ * @param array  $orders   order id => $lines
+ * @param string $rate_key the key of the line's rate
+ * @return array  $orders with the lines marked
+ */
+function pg_orders_shipping_apart(array $orders, $rate_key = 'rate')
+{
+    $asked = array_filter(array_keys($orders), function ($order_id) use ($orders, $rate_key) {
+        $rates = array_map('floatval', array_column($orders[$order_id], $rate_key));
+
+        return ((int) $order_id > 0) && (count($orders[$order_id]) > 1) && (max($rates ?: array(0)) > 0) && (min($rates) <= 0);
+    });
+
+    if (!$asked || !pg_order_charges_taxed()) {
+        return $orders;
     }
 
-    $order = db_item("SELECT status, order_date, " . (pg_schema_has('orders', 'type') ? 'type' : "'online' AS type") . " FROM orders WHERE id = '" . (int) $order_id . "'");
     $since = (int) pg_config_text(PG_SHIPPING_APART_SINCE);
+    $open = array();
+    $placed = array();
 
-    if (!is_array($order) || ((string) $order['type'] !== 'online')
-        || (((string) $order['status'] !== 'incomplete') && (($since <= 0) || ((int) $order['order_date'] < $since)))) {
-        return $lines;
+    foreach ((array) db_items("SELECT id, status, order_date, " . (pg_schema_has('orders', 'type') ? 'type' : "'online' AS type") . " FROM orders WHERE id IN (" . implode(', ', $asked) . ")") as $order) {
+        if ((string) $order['type'] !== 'online') {
+            continue;
+        }
+
+        if ((string) $order['status'] === 'incomplete') {
+            $open[] = (int) $order['id'];
+        } elseif (($since > 0) && ((int) $order['order_date'] >= $since)) {
+            $placed[] = (int) $order['id'];
+        }
+    }
+
+    if (!$open && !$placed) {
+        return $orders;
+    }
+
+    $lines = array();
+
+    foreach (array_merge($open, $placed) as $order_id) {
+        $lines += array_fill_keys(array_keys($orders[$order_id]), $order_id);
     }
 
     $rows = array();
-    $addresses = ((string) $order['status'] === 'incomplete') ? pg_order_tax_addresses() : array();
-
-    $in_part = pg_order_exempt_in_part((int) $order_id);
+    $addresses = $open ? pg_order_tax_addresses() : array();
+    $in_part = array_flip(pg_orders_exempt_in_part(array_merge($open, $placed)));
     $own = $in_part ? pg_shop_own_tax_state() : null;
 
     foreach ((array) db_items("SELECT order_items.id, order_items.ship_to_id, ship_tos.country" . ($in_part ? ", products.taxable, products.tax_rate" . pg_shop_tax_class_sql('products.') : '') . "
@@ -495,19 +529,23 @@ function pg_order_shipping_apart($order_id, array $lines, $rate_key = 'rate')
         LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id" . ($in_part ? "
         LEFT JOIN products ON products.id = order_items.product_id" : '') . "
         WHERE order_items.id IN (" . implode(', ', array_map('intval', array_keys($lines))) . ")") as $row) {
-        $rows[(int) $row['id']] = array(
+        $order_id = $lines[(int) $row['id']];
+        $rows[$order_id][(int) $row['id']] = array(
             'ship_to_id' => (int) $row['ship_to_id'],
-            'country' => $addresses[(int) $row['ship_to_id']]['country'] ?? $row['country'],
-            'rate' => $lines[(int) $row['id']][$rate_key] ?? null,
-            'exempt' => $in_part && !empty($row['taxable']) && ($own['zone_rate'] !== false)
+            'country' => (in_array($order_id, $open, true) ? ($addresses[(int) $row['ship_to_id']]['country'] ?? null) : null) ?? $row['country'],
+            'rate' => $orders[$order_id][(int) $row['id']][$rate_key] ?? null,
+            'exempt' => isset($in_part[$order_id]) && !empty($row['taxable']) && ($own['zone_rate'] !== false)
                 && (pg_order_line_tax_rate(true, 1, pg_shop_own_product_rate($own, $row['tax_rate'], (string) ($row['tax_class'] ?? 'standard')), $own['zone_rate']) > 0),
         );
     }
 
-    $apart = array_flip(pg_order_recipients_apart($rows, (string) pg_erp_store_country()));
+    $country = (string) pg_erp_store_country();
+    $apart = array_filter(array_map(function ($of_order) use ($country) {
+        return array_flip(pg_order_recipients_apart($of_order, $country));
+    }, $rows));
 
     if (!$apart) {
-        return $lines;
+        return $orders;
     }
 
     // From here on such an order's invoice keeps the shipping apart.
@@ -515,18 +553,33 @@ function pg_order_shipping_apart($order_id, array $lines, $rate_key = 'rate')
         pg_config_text_claim(PG_SHIPPING_APART_SINCE, '', (string) (time() - 1));
     }
 
-    $costs = pg_order_shipping_costs($order_id);
+    $costs = array();
 
-    foreach ($lines as $id => $line) {
-        $ship_to_id = $rows[$id]['ship_to_id'] ?? 0;
+    foreach (array_intersect($open, array_keys($apart)) as $order_id) {
+        $costs += array_map(function ($cost) {
+            return (int) $cost['cost'];
+        }, pg_order_shipping_costs($order_id));
+    }
 
-        if (isset($apart[$ship_to_id])) {
-            $lines[$id]['apart'] = (int) ($costs[$ship_to_id]['cost'] ?? 0);
-            $costs[$ship_to_id]['cost'] = 0;
+    // A placed order's recipients hold what they were charged.
+    if (array_intersect($placed, array_keys($apart))) {
+        foreach ((array) db_items("SELECT id, shipping_cost FROM ship_tos WHERE order_id IN (" . implode(', ', array_intersect($placed, array_keys($apart))) . ")") as $row) {
+            $costs[(int) $row['id']] = (int) $row['shipping_cost'];
         }
     }
 
-    return $lines;
+    foreach ($apart as $order_id => $recipients) {
+        foreach (array_keys($orders[$order_id]) as $id) {
+            $ship_to_id = $rows[$order_id][$id]['ship_to_id'] ?? 0;
+
+            if (isset($recipients[$ship_to_id])) {
+                $orders[$order_id][$id]['apart'] = $costs[$ship_to_id] ?? 0;
+                $costs[$ship_to_id] = 0;
+            }
+        }
+    }
+
+    return $orders;
 }
 
 /**

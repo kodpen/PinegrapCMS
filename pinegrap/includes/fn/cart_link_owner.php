@@ -127,9 +127,11 @@ function pg_cart_link_take_over($order_id)
 // the row, which every checkout screen would otherwise prefill for the
 // opener and send with their order. Their tax-exempt flag and VIES-confirmed
 // VAT id go too: update_order_item_taxes() reads both from the row, so the
-// opener's cart would be priced on the builder's exemption. $vat_ready says
-// whether orders carries the VAT columns (null: pg_vat_order_ready()).
-function pg_cart_link_reset_columns($vat_ready = null)
+// opener's cart would be priced on the builder's exemption. So do the tax
+// number and office typed with those details. $vat_ready says whether orders
+// carries the VAT columns (null: pg_vat_order_ready()), $tax_ready the tax
+// number's (null: pg_order_tax_ready()).
+function pg_cart_link_reset_columns($vat_ready = null, $tax_ready = null)
 {
     $columns = array(
         'billing_salutation'       => '',
@@ -165,6 +167,16 @@ function pg_cart_link_reset_columns($vat_ready = null)
         $columns['vat_request_id'] = '';
     }
 
+    if ($tax_ready === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+        $tax_ready = pg_order_tax_ready();
+    }
+
+    if ($tax_ready) {
+        $columns['tax_number'] = '';
+        $columns['tax_office'] = '';
+    }
+
     return $columns;
 }
 
@@ -177,41 +189,43 @@ function pg_cart_link_reset_columns($vat_ready = null)
 // (pg_cart_link_take_over()). A completed order keeps the rows that paid it.
 function pg_cart_link_reset_billing($order_id, $own_cart = false)
 {
-    $order_id = (int) $order_id;
+    return pg_db_not_keeping(function () use ($order_id, $own_cart) {
+        $order_id = (int) $order_id;
 
-    if ($order_id <= 0) {
-        return;
-    }
+        if ($order_id <= 0) {
+            return;
+        }
 
-    $columns = pg_cart_link_reset_columns();
-    $sets = array();
+        $columns = pg_cart_link_reset_columns();
+        $sets = array();
 
-    foreach (array_keys($columns) as $column) {
-        $sets[] = $column . ' = ?';
-    }
+        foreach (array_keys($columns) as $column) {
+            $sets[] = $column . ' = ?';
+        }
 
-    $params = array_values($columns);
-    $params[] = $order_id;
+        $params = array_values($columns);
+        $params[] = $order_id;
 
-    db_q("UPDATE orders SET " . implode(', ', $sets) . " WHERE id = ? AND status = 'incomplete'", $params);
+        db_q("UPDATE orders SET " . implode(', ', $sets) . " WHERE id = ? AND status = 'incomplete'", $params);
 
-    db_q(
-        "DELETE FROM form_data
-        WHERE
-            order_id = ?
-            AND ship_to_id = 0
-            AND order_item_id = 0
-            AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'incomplete')",
-        array($order_id, $order_id));
-
-    if (!$own_cart) {
         db_q(
-            "DELETE FROM applied_gift_cards
+            "DELETE FROM form_data
             WHERE
                 order_id = ?
+                AND ship_to_id = 0
+                AND order_item_id = 0
                 AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'incomplete')",
             array($order_id, $order_id));
-    }
+
+        if (!$own_cart) {
+            db_q(
+                "DELETE FROM applied_gift_cards
+                WHERE
+                    order_id = ?
+                    AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'incomplete')",
+                array($order_id, $order_id));
+        }
+    });
 }
 
 // The order columns the visit that opened the link writes, pure: its campaign

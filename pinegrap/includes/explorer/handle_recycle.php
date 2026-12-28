@@ -47,12 +47,129 @@ function pg_explorer_bin_status($done, $errors)
     return (count($errors) == 0) ? 'success' : ((($done > 0)) ? 'partial' : 'error');
 }
 
+// The ids of the picked folders and of every folder below them. $map is
+// pg_explorer_folder_map(). Pure.
+function pg_explorer_subtree_ids($map, $folder_ids)
+{
+    $children = array();
+
+    foreach ($map as $id => $row) {
+        $children[(int) $row['folder_parent']][] = (int) $id;
+    }
+
+    $left = array_map('intval', (array) $folder_ids);
+    $found = array();
+
+    while ($left) {
+        $id = array_pop($left);
+
+        if (isset($map[$id]) && !isset($found[$id])) {
+            $found[$id] = $id;
+            $left = array_merge($left, isset($children[$id]) ? $children[$id] : array());
+        }
+    }
+
+    return array_values($found);
+}
+
+// What the delete window says of the live flows that send a page of the
+// selection as an e-mail, '' when none does: the picked pages, and those in
+// the picked folders and below them, where this person has the edit right.
+// The pages are read in one query, however many there are.
+function pg_explorer_delete_mail_flows($items, $user)
+{
+    $picked = array('page' => array(), 'folder' => array());
+
+    foreach ((array) $items as $item) {
+        $kind = (is_array($item) && isset($item['kind']) && is_string($item['kind'])) ? $item['kind'] : '';
+        $id = (is_array($item) && isset($item['id']) && is_scalar($item['id'])) ? (int) $item['id'] : 0;
+
+        if (isset($picked[$kind]) && ($id > 0)) {
+            $picked[$kind][$id] = $id;
+        }
+    }
+
+    return pg_explorer_page_mail_flows_text(
+        pg_explorer_page_mail_flows($user, pg_explorer_delete_page_ids($picked['page'], $picked['folder'])),
+        $picked['folder'] || (count($picked['page']) > 1));
+}
+
+// The same for "Empty Recycle Bin": the pages it deletes, picked and in
+// picked folders. A record whose page or folder left the bin another way is
+// passed over, as the emptying leaves that page alone.
+function pg_explorer_bin_mail_flows($user)
+{
+    $bin_id = pg_recycle_ready() ? (int) pg_recycle_folder_id(false) : 0;
+
+    if ($bin_id <= 0) {
+        return '';
+    }
+
+    $inside = pg_explorer_subtree_ids(pg_explorer_folder_map(), array($bin_id));
+    $picked = array('page' => array(), 'folder' => array());
+
+    foreach ((array) db_items("SELECT item_type, item_id FROM recycle_bin WHERE item_type IN ('page', 'folder')") as $row) {
+        $picked[$row['item_type']][] = (int) $row['item_id'];
+    }
+
+    return pg_explorer_page_mail_flows_text(
+        pg_explorer_page_mail_flows($user, pg_explorer_delete_page_ids($picked['page'], array_intersect($picked['folder'], $inside), $inside)),
+        'bin');
+}
+
+// The ids of these pages and of those in these folders and below them, where
+// this person has the edit right. $inside: only pages in one of these folders.
+function pg_explorer_delete_page_ids($pages, $folders, $inside = null)
+{
+    $folder_ids = $folders ? pg_explorer_subtree_ids(pg_explorer_folder_map(), $folders) : array();
+    $where = array();
+
+    if ($pages) {
+        $where[] = "page_id IN (" . implode(',', array_map('intval', $pages)) . ")";
+    }
+
+    if ($folder_ids) {
+        $where[] = "page_folder IN (" . implode(',', $folder_ids) . ")";
+    }
+
+    if (!$where) {
+        return array();
+    }
+
+    $page_ids = array();
+    $inside = ($inside === null) ? null : array_flip($inside);
+
+    foreach ((array) db_items("SELECT page_id, page_folder FROM page WHERE " . implode(' OR ', $where)) as $page) {
+        if ((($inside === null) || isset($inside[(int) $page['page_folder']])) && pg_page_edit_access($page['page_id'], $page['page_folder'])) {
+            $page_ids[] = (int) $page['page_id'];
+        }
+    }
+
+    return $page_ids;
+}
+
 // Reports what deleting a folder together with its contents would remove,
 // and what blocks it. The deletion itself goes through the recycle bin
 // (explorer_recycle_delete) or its hard delete (explorer_hard_delete); a page
-// holding submitted forms is refused there too (recycle_bin.php).
+// holding submitted forms is refused there too (recycle_bin.php). For a
+// selection (items), or for all that the Recycle Bin holds (all), it answers
+// the flows that mail its pages, nothing else.
 function pg_explorer_handle_delete_check($type, $request, $user)
 {
+    if (!empty($request['all'])) {
+        respond(array(
+            'status' => 'success',
+            'request' => $type,
+            'mail_flows' => pg_explorer_bin_mail_flows($user)));
+    }
+
+    if (isset($request['items'])) {
+        respond(array(
+            'status' => 'success',
+            'request' => $type,
+            'mail_flows' => pg_explorer_delete_mail_flows($request['items'], $user)));
+    }
+
     $folder_id = (int) (isset($request['item_folder_id']) ? $request['item_folder_id'] : 0);
 
     $map = pg_explorer_folder_map();
@@ -195,6 +312,7 @@ function pg_explorer_handle_delete_check($type, $request, $user)
             'pages' => count($page_ids),
             'files' => count($file_ids)),
         'upload_fields' => $upload_fields,
+        'mail_flows' => pg_explorer_page_mail_flows_text(pg_explorer_page_mail_flows($user, $page_ids), true),
         'blockers' => $blockers));
 }
 
@@ -264,7 +382,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 
                 $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . e($item_id) . "'");
 
-                if (!$file || pg_recycle_is_inside($file['folder'])) {
+                if (!$file || pg_recycle_is_inside($file['folder']) || pg_folder_hidden($file['folder'])) {
                     $gone++;
                     break;
                 }
@@ -316,7 +434,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                     break;
                 }
 
-                if (check_edit_access($page['page_folder']) == false) {
+                if (pg_page_edit_access($page['page_id'], $page['page_folder']) == false) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($page['page_name'], $item_id)));
                     break;
                 }
@@ -354,7 +472,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 
                 $folder = db_item("SELECT folder_id, folder_name, folder_parent FROM folder WHERE folder_id = '" . e($item_id) . "'");
 
-                if (!$folder || (($item_id != $bin_id) && pg_recycle_is_inside($item_id))) {
+                if (!$folder || (($item_id != $bin_id) && pg_recycle_is_inside($item_id)) || pg_folder_hidden($item_id)) {
                     $gone++;
                     break;
                 }
@@ -571,6 +689,14 @@ function pg_explorer_bin_unread($items, $user, $map)
         }
     }
 
+    // A folder a deleted note or conversation left behind, emptied since,
+    // still speaks for its files that were thrown away one by one.
+    $chosen = $folders ? array_unique(array_merge(...array_values($folders))) : array();
+
+    foreach (pg_folders_right_refused_ids($chosen, $user) as $folder_id) {
+        $unread['folder'] += array($folder_id => 'left');
+    }
+
     return $unread;
 }
 
@@ -614,7 +740,7 @@ function pg_explorer_restore_notes($name, $reason, $new_name = '')
     if ($reason === 'gone') {
         $notes[] = lang(array('string' => '{var:1} went to the root folder because its folder is gone.', 'vars' => array($name)));
     } elseif ($reason === 'binned') {
-        $notes[] = lang(array('string' => '{var:1} went to the root folder because its folder is in the recycle bin.', 'vars' => array($name)));
+        $notes[] = lang(array('string' => '{var:1} went to the root folder because its folder is in the Recycle Bin.', 'vars' => array($name)));
     }
 
     return $notes;
@@ -628,7 +754,7 @@ function pg_explorer_restore_style_note($page_name, $style_name)
         return array();
     }
 
-    return array(lang(array('string' => 'The page {var:1} came back without its style {var:2}, which stays in the recycle bin until a designer restores it.', 'vars' => array($page_name, $style_name))));
+    return array(lang(array('string' => 'The page {var:1} came back without its style {var:2}, which stays in the Recycle Bin until a designer restores it.', 'vars' => array($page_name, $style_name))));
 }
 
 // The restore's answer: the count, or the refusals when there are any, with
@@ -793,6 +919,8 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
     // Asked before anything moves: a file put back is judged where it lies.
     $unread = pg_explorer_bin_unread($restore_items, $user, $folder_map);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     foreach ($restore_items as $item) {
 
         // Set only for a page whose style stays in the bin; every other
@@ -897,7 +1025,7 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
                 'url' => $restore_short_link['url']), null, (int) ($restore_short_link['redirect_code'] ?? 0));
 
             if ($restore_short_link_check['problem'] !== null) {
-                $errors[] = lang(array('string' => 'The short link {var:1} stays in the recycle bin: {var:2}', 'vars' => array($restore_short_link['name'], $restore_short_link_check['problem']['message'])));
+                $errors[] = lang(array('string' => 'The short link {var:1} stays in the Recycle Bin: {var:2}', 'vars' => array($restore_short_link['name'], $restore_short_link_check['problem']['message'])));
                 continue;
             }
 
@@ -919,12 +1047,12 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
         // Back to where it came from; to the root when that place is
         // gone or is itself in the bin by now.
-        $target = pg_explorer_restore_target($entry['original_parent_id'], $folder_map, pg_recycle_folder_id(false), $root_id, pg_explorer_direct_folders_hidden());
+        $target = pg_explorer_restore_target($entry['original_parent_id'], $folder_map, pg_recycle_folder_id(false), $root_id, pg_folders_hidden_ids());
         $target_id = $target['id'];
 
-        // It came from a direct message's folder this person is not in: a
-        // file goes back there, where the two people of that message alone
-        // open it; anything else stays in the bin for them.
+        // It came from a folder this person is not shown: a file goes back
+        // there, where whoever may open that folder's files opens it;
+        // anything else stays in the bin for them.
         if (($target['reason'] === 'hidden') && ($item_kind === 'file')) {
             $target_id = (int) $entry['original_parent_id'];
         } elseif ($target['reason'] === 'hidden') {
@@ -943,7 +1071,9 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
             continue;
         }
 
-        if (check_edit_access($target_id) == false) {
+        $may_put = ($target['reason'] === 'hidden') ? pg_folder_edit_right($target_id, $user['id'], $user['role']) : check_edit_access($target_id);
+
+        if ($may_put == false) {
             $errors[] = lang('You do not have access to move items to the folder that you selected.');
             continue;
         }
@@ -1070,7 +1200,8 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
 // The folder that holds a name a restored folder wanted: its id, its path
 // from the top and whether the File Manager shows it (an archived folder
-// or a direct message's folder is out of sight). null when none holds it.
+// is out of sight). null when none holds it, or a folder this person is not
+// shown does (pg_folder_hidden()).
 function pg_explorer_name_holder($name, $except_id)
 {
     $row = db_item(
@@ -1079,7 +1210,7 @@ function pg_explorer_name_holder($name, $except_id)
         ORDER BY folder_id
         LIMIT 1");
 
-    if (!$row) {
+    if (!$row || pg_folder_hidden($row['folder_id'])) {
         return null;
     }
 

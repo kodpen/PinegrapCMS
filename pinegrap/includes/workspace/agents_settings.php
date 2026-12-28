@@ -84,7 +84,8 @@ function ws_agents_settings_app_ids($apps, $current)
  * @return array kind, handle, name, role, app_id, provider, model, status,
  *               door_kind, door_url, base, wake_every, wake_note, key,
  *               key_clear, door_secret, door_secret_clear, token_limit,
- *               context_size
+ *               context_size, hourly_max (null when the form did not carry
+ *               it, as before the upgrade: the stored one stays)
  */
 function ws_agents_settings_input($source)
 {
@@ -96,7 +97,40 @@ function ws_agents_settings_input($source)
         $input[$field] = is_scalar($value) ? (string) $value : '';
     }
 
+    // Under Poll the push address is hidden but still posted: choosing Poll clears it.
+    if ($input['door_kind'] === 'poll') {
+        $input['door_url'] = '';
+    }
+
+    $hourly = is_array($source) ? ($source['hourly_max'] ?? null) : null;
+    $input['hourly_max'] = ($hourly === null) ? null : (is_scalar($hourly) ? (string) $hourly : '');
+
     return $input;
+}
+
+/**
+ * Why a form's push address is refused: no knock is ever sent to an address
+ * inside the site's own network (ws_agent_door_call()). Asked only of a new
+ * address, so an agent whose stored one is refused can still be paused or
+ * renamed; its row says why it is not knocked.
+ *
+ * @param array      $values  door_kind, door_url as they would be saved
+ * @param array|null $current ws_agent_shape(), null for a new agent
+ * @return string '' when it may be saved
+ */
+function ws_agents_settings_address_problem($values, $current)
+{
+    $url = trim((string) $values['door_url']);
+
+    if (((string) $values['door_kind'] !== 'push')
+        || ($current && ((string) $current['door_kind'] === 'push') && (trim((string) $current['door_url']) === $url))) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+    $address = api_http_check_url($url);
+
+    return $address['ok'] ? '' : lang((string) $address['error']);
 }
 
 /**
@@ -110,7 +144,7 @@ function ws_agents_settings_input($source)
  * @param array $input ws_agents_settings_input()
  * @return array ok, error (a sentence), field (the form's field), and what
  *               ws_agents_settings_write() needs: current, values, key, door, token_limit,
- *               context_size
+ *               context_size, app_scopes
  */
 function ws_agents_settings_check($viewer, $id, $input)
 {
@@ -144,17 +178,28 @@ function ws_agents_settings_check($viewer, $id, $input)
     $fields = $input;
 
     // A model agent's address has its own field, apart from a push door's.
-    if ((string) ($current ? $current['kind'] : $input['kind']) === 'model') {
+    $is_model = (string) ($current ? $current['kind'] : $input['kind']) === 'model';
+
+    if ($is_model) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
         $fields['door_url'] = $input['base'];
+        // Its application is made with it and kept, never chosen here.
+        $fields['app_id'] = (string) ws_model_setup_app_kept($current);
     }
 
     $agent_apps = (array) db_items("SELECT id, kind, app_id FROM ws_agents WHERE kind = 'app'");
-    $check = ws_agent_save_check($fields, $current, $taken, $user_names, ws_agents_settings_app_ids(ws_agents_settings_apps(), $current), ws_agent_apps_taken($agent_apps, $id));
+    $check = ws_agent_save_check($fields, $current, $taken, $user_names, $is_model ? array((int) $fields['app_id']) : ws_agents_settings_app_ids(ws_agents_settings_apps(), $current), ws_agent_apps_taken($agent_apps, $id));
 
     if (!$check['ok']) {
         $field = (string) $check['field'];
 
         return $fail($check['error'], (($field === 'door_url') && ($check['values']['kind'] === 'model')) ? 'base' : $field);
+    }
+
+    $address_problem = ($check['values']['kind'] === 'app') ? ws_agents_settings_address_problem($check['values'], $current) : '';
+
+    if ($address_problem !== '') {
+        return $fail($address_problem, 'door_url');
     }
 
     // Secrets are written, never shown: left empty, the stored one stays.
@@ -210,19 +255,51 @@ function ws_agents_settings_check($viewer, $id, $input)
         return $fail($context_size['error'], 'context_size');
     }
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'current' => $current, 'values' => $check['values'], 'key' => $key, 'door' => $door, 'token_limit' => $token_limit, 'context_size' => $context_size);
+    // The scopes of the application this save makes; null makes none.
+    $app_scopes = null;
+
+    if ($is_model && ((int) $check['values']['app_id'] === 0)) {
+        $app_scopes = ws_assistant_key_scopes(validate_user());
+
+        if (empty($app_scopes)) {
+            return $fail(lang('Your own permissions do not cover what an assistant writes, so its application cannot be made.'), 'handle');
+        }
+    }
+
+    return array('ok' => true, 'error' => '', 'field' => '', 'current' => $current, 'values' => $check['values'], 'key' => $key, 'door' => $door, 'token_limit' => $token_limit, 'context_size' => $context_size, 'app_scopes' => $app_scopes);
 }
 
 /**
  * Writes an agent ws_agents_settings_check() passed, with its Site Log line.
+ * A model assistant without an application gets one first; when that cannot
+ * be made nothing is written.
  *
  * @param array $viewer
  * @param array $checked ws_agents_settings_check(), ok
- * @return int the agent's id
+ * @return int the agent's id, 0 when its application could not be made
  */
 function ws_agents_settings_write($viewer, $checked)
 {
+    if (!empty($checked['app_scopes'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
+        $checked['values']['app_id'] = ws_model_setup_app_make(validate_user(), $checked['values']['name'], $checked['app_scopes']);
+
+        if ($checked['values']['app_id'] === 0) {
+            return 0;
+        }
+    }
+
     $saved_id = (int) ws_agent_save($viewer, $checked['values'], $checked['current'], $checked['key'], $checked['door']);
+
+    if (($saved_id > 0) && ((int) ($checked['values']['wake_every'] ?? 0) !== (int) ($checked['current']['wake_every'] ?? 0))) {
+        ws_agent_wake_origin_save($saved_id, (int) $viewer['id']);
+    }
+
+    // An application's agent added from now on works only on what it is asked.
+    if (!$checked['current'] && ($saved_id > 0) && ((string) $checked['values']['kind'] === 'app')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+        ws_agent_asked_only_set(array('id' => $saved_id, 'handle' => $checked['values']['handle']), true);
+    }
 
     if ($checked['token_limit'] && ($saved_id > 0)) {
         ws_agent_token_limit_save($saved_id, $checked['token_limit']['value']);
@@ -234,15 +311,21 @@ function ws_agents_settings_write($viewer, $checked)
 
     log_activity(lang(array('string' => 'the agent @{var:1} was saved', 'vars' => $checked['values']['handle'])), $_SESSION['sessionusername'] ?? '');
 
+    // A new application agent's security test begins with its first save. One
+    // that cannot be tested yet (no application, not active) is left as it is.
+    if (!$checked['current'] && ($checked['values']['kind'] === 'app') && ($saved_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test_card.php');
+        ws_agent_test_begin($saved_id, (int) $viewer['id'], time());
+    }
+
     return $saved_id;
 }
 
 /**
- * Deletes or tries an agent: a model agent's Try asks its model for one
- * short answer (model_agents.php).
+ * Deletes an agent, or holds an application's agent to its requests.
  *
  * @param array    $viewer
- * @param string   $action   agent_delete | agent_test
+ * @param string   $action   agent_delete | agent_asked_on
  * @param int      $id
  * @param liveform $liveform
  * @param callable $refuse   takes a refusal's sentence
@@ -261,6 +344,26 @@ function ws_agents_settings_act($viewer, $action, $id, $liveform, $refuse)
         return;
     }
 
+    if ($action === 'agent_asked_on') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
+        if (($current['kind'] !== 'app') || ws_agent_asked_only($current['id'])) {
+            return;
+        }
+
+        $error = ws_agent_asked_only_set($current, true);
+
+        if ($error !== '') {
+            $refuse($error);
+            return;
+        }
+
+        log_activity(lang(array('string' => '"Works only on what it is asked" was turned on for the agent @{var:1}', 'vars' => $current['handle'])), $_SESSION['sessionusername'] ?? '');
+        $liveform->add_notice(lang(array('string' => 'The agent @{var:1} now works only on what it is asked.', 'vars' => h($current['handle']))));
+
+        return;
+    }
+
     if ($action === 'agent_delete') {
         // Claude's row is never deleted here: its card switches it off.
         if ($current['kind'] === 'claude') {
@@ -271,16 +374,17 @@ function ws_agents_settings_act($viewer, $action, $id, $liveform, $refuse)
         ws_agents_settings_close_requests($current);
 
         if (ws_agent_delete($current)) {
+            // A run of its test under way ends with it (model_test_run.php).
+            pg_config_text_save('ws_model_test_run_' . (int) $current['id'], '');
+            pg_config_text_save('ws_model_test_spent_' . (int) $current['id'], '');
+            pg_config_text_save('ws_agent_door_ask_' . (int) $current['id'], '');
+            pg_config_text_save('ws_agent_asked_only_' . (int) $current['id'], '');
+            pg_config_text_save('ws_agent_wake_origin_' . (int) $current['id'], '');
             log_activity(lang(array('string' => 'the agent @{var:1} was deleted', 'vars' => $current['handle'])), $_SESSION['sessionusername'] ?? '');
             $liveform->add_notice(lang('The agent was deleted.'));
         }
 
         return;
-    }
-
-    if ($current['kind'] === 'model') {
-        $result = ws_model_agent_test($current['id']);
-        $result['ok'] ? $liveform->add_notice(h($result['message'])) : $refuse(h($result['message']));
     }
 }
 
@@ -321,16 +425,18 @@ function ws_agents_settings_close_requests($agent)
 }
 
 /**
- * One agent's form: a new agent's when $agent is null. Kind comes first and
- * the form shows only that kind's fields (an application's handle, name,
- * application and door, the push address and token only for a push door; a
- * model's handle, name, provider, model and key, the address only for a
- * provider without one of its own); status, the wake interval and note and
- * the monthly token limit sit under a closed Advanced part.
+ * One agent's form: a new agent's when $agent is null. The form shows only
+ * its kind's fields (an application's application and door, the push address
+ * and token only for a push door; a model's provider, key, model and the
+ * list of its provider's models, the address only for a provider without
+ * one of its own). A new agent starts from its kind and how it is reached,
+ * then who it is; an agent's own drawer from who it is. Status, the wake
+ * interval and note, how often it may be woken in an hour and the monthly
+ * token limit sit under a closed Advanced part.
  *
  * It has no form of its own: its fields are named ws_agent[<id>][<field>]
  * and join the Site Settings form ($form, its id), whose named submit
- * buttons ws_agent_save, ws_agent_test and ws_agent_delete (value: the id)
+ * buttons ws_agent_save and ws_agent_delete (value: the id)
  * stand in the drawer's foot (ws_agents_settings_buttons()).
  *
  * @param array|null $agent ws_agent_shape()
@@ -363,14 +469,25 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
     };
     // $when: field=value[|value] of the field it hangs on; hidden while that
     // field holds another value.
-    $field = function ($field, $label, $control, $help = '', $when = '', $shown = true) use ($p) {
+    // A help line that depends on the provider: the chosen one's alone shows.
+    $chosen = ($agent && ($agent['kind'] === 'model')) ? $agent['provider'] : 'openai';
+    $by_provider = function ($lines) use ($chosen) {
+        $out = '';
+
+        foreach ($lines as $provider_id => $line) {
+            $out .= '<span' . (($provider_id === $chosen) ? '' : ' class="d-none"') . ' data-ws-agent-when="provider=' . h($provider_id) . '">' . h($line) . '</span>';
+        }
+
+        return $out;
+    };
+    $field = function ($field, $label, $control, $help = '', $when = '', $shown = true) use ($p, $by_provider) {
         // The help is the field's description (the look's field recipe).
         if ($help !== '') {
             $control = preg_replace('~ id="' . preg_quote($p . $field, '~') . '"~', '$0 aria-describedby="' . $p . $field . '-help"', $control, 1);
         }
 
         return '<div class="md:col-6' . ($shown ? '' : ' d-none') . '"' . (($when !== '') ? ' data-ws-agent-when="' . h($when) . '"' : '') . '><label class="pg-field-label" for="' . $p . $field . '">' . h($label) . '</label>' . $control
-            . (($help !== '') ? '<div class="pg-field-help" id="' . $p . $field . '-help">' . h($help) . '</div>' : '') . '</div>';
+            . (($help !== '') ? '<div class="pg-field-help" id="' . $p . $field . '-help">' . (is_array($help) ? $by_provider($help) : h($help)) . '</div>' : '') . '</div>';
     };
     $input = function ($field, $current, $extra = '') use ($p, $disabled, $name) {
         return '<input class="pg-input pg-input-sm" name="' . h($name($field)) . '" id="' . $p . $field . '" value="' . $current . '"' . $extra . $disabled . '>';
@@ -405,6 +522,7 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
 
     $rows = '';
     $advanced = '';
+    $kind_row = '';
 
     // A new agent's kind is chosen first; an agent's kind never changes.
     $when_kind = function ($of) use ($agent) {
@@ -412,7 +530,10 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
     };
 
     if (!$agent) {
-        $rows .= $field('kind', lang('Kind'), $select('kind', array('app' => lang('Works through an application'), 'model' => lang('Runs on a model')), 'app'));
+        $kind_row = $field('kind', lang('Kind'), $select('kind', array('app' => lang('Works through an application'), 'model' => lang('Runs on a model')), 'app'));
+        // Application Access makes the agent's application; its agent starting
+        // point makes the agent with it.
+        $kind_row .= '<div class="md:col-6 ws-agset-start" data-ws-agent-when="kind=app"><a class="pg-button pg-button-quiet pg-button-sm" href="api_settings.php"><i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Start from an application')) . '</a></div>';
     }
 
     $rows .= $field('handle', lang('Handle (@name)'), $input('handle', $value('handle'), ' maxlength="32" autocomplete="off"' . ($claude ? ' readonly' : '')), lang('Called with @ in the channels: 2 to 32 small letters, digits, - or _.'));
@@ -430,9 +551,8 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
             . '<div class="pg-field-help" id="' . $p . 'duty-help">' . h(lang(array('string' => 'What the agent is there for, in your words, up to {var:1} characters. The agent card shows it to the channel\'s readers; an application agent also reads it in its instructions.', 'vars' => WS_AGENT_DUTY_MAX))) . '</div></div>';
     }
 
-    // Who it is above, how it is reached under it.
     $who = $rows;
-    $rows = '';
+    $rows = $kind_row;
 
     if (!$claude && ($kind === 'app')) {
         $push = $agent && ($agent['door_kind'] === 'push');
@@ -456,26 +576,27 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
     }
 
     if ($kind === 'model' || !$agent) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
         $providers = array();
         $hints = array();
         $own_address = array();
+        $addresses = array();
 
         foreach (ws_model_providers() as $provider_id => $provider) {
-            $providers[$provider_id] = ws_model_provider_name($provider_id);
-            $hints[] = $providers[$provider_id] . ': ' . (!empty($provider['hint_lang']) ? lang($provider['model_hint']) : $provider['model_hint']);
+            $providers[$provider_id] = ws_model_setup_label($provider_id);
+            $hints[$provider_id] = ws_model_provider_name($provider_id) . ': ' . (!empty($provider['hint_lang']) ? lang($provider['model_hint']) : $provider['model_hint']);
 
             if ((string) $provider['base'] === '') {
                 $own_address[] = $provider_id;
+                $addresses[$provider_id] = lang('The chat API\'s address, such as') . ' ' . $provider['base_example'];
             }
         }
 
-        $chosen = $agent ? $agent['provider'] : 'openai';
-        $terms = ($agent && ws_model_provider_terms($chosen) !== '') ? lang(ws_model_provider_terms($chosen)) : lang('For an agent that runs on a model.');
+        $terms = ($agent && ws_model_provider_terms($chosen) !== '') ? lang(ws_model_provider_terms($chosen)) : lang('The service whose model answers.');
         $shown = (bool) $agent;
 
         $rows .= $field('provider', lang('Provider'), $select('provider', $providers, $chosen), $terms, $when_kind('model'), $shown);
-        $rows .= $field('model', lang('Model'), $input('model', $value('model'), ' maxlength="100"'), implode(' · ', $hints), $when_kind('model'), $shown);
-        $rows .= $field('base', lang('Address'), $input('base', ($kind === 'model') ? $value('door_url') : '', ' type="url" maxlength="500" placeholder="https://your-resource.openai.azure.com/openai/v1"'), lang('Only for Azure OpenAI and a custom address: the chat API\'s address.'),
+        $rows .= $field('base', lang('Address'), $input('base', ($kind === 'model') ? $value('door_url') : '', ' type="url" maxlength="500" placeholder="https://…"'), $addresses,
             'provider=' . implode('|', $own_address), in_array($chosen, $own_address, true));
         // A provider with a connection shows it instead of a key field; only
         // the others (a custom address) take a key on the form.
@@ -498,26 +619,39 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
             $rows .= $field('key', lang('Provider key'), $secret('key', $agent && $agent['key_set']), '', 'provider=' . implode('|', $own_key), $shown && in_array($chosen, $own_key, true));
         }
 
+        $rows .= $field('model', lang('Model'), $input('model', $value('model'), ' maxlength="100" autocomplete="off"'), $hints, $when_kind('model'), $shown);
+        $rows .= $admin ? ws_model_setup_list_html($id, $chosen, $shown) : '';
+
         if (ws_agent_token_limit_ready()) {
-            $limit = $agent ? ws_agent_token_limit((int) $agent['id']) : 0;
+            $limit = $agent ? ($agent['month']['limit'] ?? ws_agent_token_limit((int) $agent['id'])) : 0;
             $advanced .= $field('token_limit', lang('Monthly token limit'), $input('token_limit', (string) $limit, ' inputmode="numeric" maxlength="20"'), lang('Tokens in and out in a calendar month; once reached, its requests fail until the next month. 0: no limit.'), $when_kind('model'), $shown);
         }
+    }
+
+    // How often it may be woken in an hour, once the upgrade has added the
+    // column. Claude's routine goes by no hourly count.
+    $hourly = '';
+
+    if (!$claude && pg_schema_has('ws_agents', 'hourly_max')) {
+        $hourly = $field('hourly_max', lang('Wakes in an hour at most'), $input('hourly_max', (string) ws_agent_hourly_max($agent), ' inputmode="numeric" maxlength="20" autocomplete="off"'),
+            lang(array('string' => '1 to {var:1}. A person\'s message always wakes it and is not counted.', 'vars' => WS_AGENT_HOURLY_MOST)));
     }
 
     $advanced = $field('status', lang('Status'), $select('status', array('active' => lang('Active'), 'paused' => lang('Paused'), 'off' => lang('Off')), $agent ? $agent['status'] : 'active'))
         . $field('wake_every', lang('Wake it every (minutes)'), $input('wake_every', $value('wake_every', '0'), ' type="number" min="0" max="1440"'), lang('0: only when it is called.'))
         . $field('wake_note', lang('Wake note'), $input('wake_note', $value('wake_note'), ' maxlength="250"'))
+        . $hourly
         . $advanced;
 
-    // In a section of its own each: who it is, how it is reached, Advanced
-    // closed. The buttons stand in the drawer's foot
+    // In a section of its own each, Advanced closed. The buttons stand in the drawer's foot
     // (ws_agents_settings_buttons()).
     $section = function ($label, $inside) {
         return '<section class="ws-agset-section"><h4 class="pg-group-label">' . h($label) . '</h4><div class="row g-4">' . $inside . '</div></section>';
     };
+    $sections = array($section(lang('Who it is'), $who), ($rows !== '') ? $section(lang('How it is reached'), $rows) : '');
     $body = '
             ' . ($claude ? '<p class="pg-field-help mt-0">' . h(lang('Claude\'s routine, its address and token, is set on the Claude card.')) . '</p>' : '') . '
-            ' . $section(lang('Who it is'), $who) . (($rows !== '') ? $section(lang('How it is reached'), $rows) : '') . '
+            ' . implode('', $agent ? $sections : array_reverse($sections)) . '
             <details class="ws-agset-section ws-agset-advanced">
                 <summary class="pg-group-label">' . h(lang('Advanced')) . '</summary>
                 <div class="row g-4 mt-1">' . $advanced . '</div>
@@ -527,10 +661,10 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
 }
 
 /**
- * An agent form's buttons: Save (Add for a new agent), Try for a model
- * agent, Delete at the end. Each is a named submit button of the Site
+ * An agent form's buttons: Save (Add for a new agent), Delete at the
+ * end. Each is a named submit button of the Site
  * Settings form ($form, its id) carrying the agent's id (ws_agent_save,
- * ws_agent_test, ws_agent_delete), drawn in the drawer's foot.
+ * ws_agent_delete), drawn in the drawer's foot.
  *
  * @param array|null $agent ws_agent_shape()
  * @param bool       $admin
@@ -551,7 +685,6 @@ function ws_agents_settings_buttons($agent, $admin, $form)
     };
 
     return $button('agent_save', 'pg-button pg-button-fill pg-button-sm', $agent ? lang('Save') : lang('Add'))
-        . (($agent && ($agent['kind'] === 'model')) ? $button('agent_test', 'pg-button pg-button-quiet pg-button-sm', lang('Try')) : '')
         . (($agent && ($agent['kind'] !== 'claude')) ? $button('agent_delete', 'pg-button pg-button-danger pg-button-sm ws-agset-delete', lang('Delete'), lang('Delete this agent? It leaves every channel it is in.')) : '');
 }
 
@@ -741,6 +874,24 @@ function ws_agents_settings_row_html($agent, $counts, $now, $warnings = '', $anc
 }
 
 /**
+ * The quiet line of an agent whose key reaches everything its permissions
+ * allow (api_agent_asked.php), with the button that holds it to its
+ * requests.
+ *
+ * @param array  $agent ws_agent_shape()
+ * @param bool   $admin
+ * @param string $form  the settings form's id
+ * @return string HTML
+ */
+function ws_agents_settings_reach_html($agent, $admin, $form)
+{
+    $ask = lang('The agent then reads and writes only what the request it works on may reach. A script that uses the same key outside its requests stops reaching the rest: give it an application of its own.');
+
+    return '<div class="d-flex flex-wrap align-items-center gap-3 mt-1"><span class="pg-text-meta">' . h(lang('Reaches everything its permissions allow.')) . '</span>'
+        . ($admin ? '<button type="submit" name="ws_agent_asked_on" value="' . (int) $agent['id'] . '" form="' . h($form) . '" class="pg-button pg-button-quiet pg-button-sm" onclick="return confirm(' . h(json_encode($ask)) . ');">' . h(lang('For its requests alone')) . '</button>' : '') . '</div>';
+}
+
+/**
  * What an agent's drawer tells first, in the agent card's boxes (PF2): its
  * state, the requests waiting for it, when it was last seen, today's
  * answers, the model and each usage window as the agent reported them.
@@ -758,7 +909,7 @@ function ws_agents_settings_facts_html($agent, $counts, $now)
         return '<div class="ws-agent-card-row' . $class . '"><span class="ws-agent-card-key">' . h($key) . '</span><span class="ws-agent-card-value">' . $value_html . '</span></div>';
     };
     $rows = $row(lang('State now'), '<span class="pg-pill ' . $state['tone'] . '">' . h($state['words']) . '</span>')
-        . $row(lang('Waiting for it'), h(lang(array('string' => '{var:1} requests', 'vars' => (int) $mine['queued']))), ' pg-tabular');
+        . $row(lang('Waiting for it'), h(lang(array('string' => '{var:1} request{suffix:1}', 'vars' => (int) $mine['queued'], 'suffix' => ((int) $mine['queued'] === 1) ? '' : 's'))), ' pg-tabular');
 
     if ($state['seen'] !== '') {
         $rows .= $row(lang('Last seen'), h($state['seen']));
@@ -799,15 +950,17 @@ function ws_agents_settings_facts_html($agent, $counts, $now)
 /**
  * The agents card of the Site Settings dialog: each agent is a line with an
  * Edit button; its activity and its form open in a drawer
- * (ws_settings_agent_drawer()), as does Add an agent.
+ * (ws_settings_agent_drawer()), as do Add an assistant and Add an agent.
  *
  * @param array       $viewer
  * @param string      $form the settings form's id
  * @param string|null $all  set to every agent's row for the drawer "Show
  *                          all N" opens, '' while all fit
+ * @param int         $added the assistant just added, whose drawer the page
+ *                          opens: its row stands in the pane; 0 for none
  * @return string
  */
-function ws_agents_settings_card($viewer, $form, &$all = null)
+function ws_agents_settings_card($viewer, $form, &$all = null, $added = 0)
 {
     $all = '';
 
@@ -828,19 +981,29 @@ function ws_agents_settings_card($viewer, $form, &$all = null)
     $copies = array();
     $asks = array();
 
+    // The application agents whose key reaches more than their requests.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+    $wide = array_fill_keys(array_column(ws_agents_not_asked_only(), 'id'), true);
+
     foreach ($agents as $agent) {
         $door_error = ws_agent_door_error_shown($agent);
         $error = ($door_error !== '') ? '<div class="small fg-danger">' . h($door_error) . '</div>' : '';
         $error .= ws_agent_door_double($agent) ? '<div class="small fg-danger" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
         $key = (int) $agent['id'];
+        $wrong = ($error !== '');
+        $error .= isset($wide[$key]) ? ws_agents_settings_reach_html($agent, $admin, $form) : '';
         $rows[$key] = ws_agents_settings_row_html($agent, $requests, $now, $error);
         $copies[$key] = ws_agents_settings_row_html($agent, $requests, $now, $error, false);
-        $asks[$key] = ws_assistants_list_asks(ws_agents_settings_state($agent, $requests, $now)['tone']) || ($error !== '');
+        $asks[$key] = ws_assistants_list_asks(ws_agents_settings_state($agent, $requests, $now)['tone']) || $wrong;
     }
 
     // Five agents in the pane, the ones that need something first; every
     // agent in the drawer "Show all N" opens.
     $shown = ws_assistants_list_cut($asks);
+
+    if (isset($rows[$added]) && !in_array($added, $shown)) {
+        $shown[count($shown) - 1] = $added;
+    }
 
     foreach ($shown as $key) {
         $list .= $rows[$key];
@@ -854,21 +1017,30 @@ function ws_agents_settings_card($viewer, $form, &$all = null)
         $list = '<p class="small fg-secondary mb-0">' . h(lang('No agent yet')) . '</p>';
     }
 
+    // Both open the one drawer, each with its kind chosen.
+    $add = function ($kind, $label) {
+        return '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-agent-0" aria-controls="pgset-ws-agent-0" data-ws-agent-add="' . $kind . '"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h($label) . '</button>';
+    };
+
     // A key of its own: "Agents" is the real-estate template's estate agents,
     // worded "Danışmanlar" in Turkish.
+    if (isset($rows[$added])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
+    }
+
     return '
     <div id="pgset-ws-agents" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
                 <span class="pg-title-section ws-grow">' . h(lang('Workspace agents')) . '</span>
-                ' . ($admin ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-agent-0" aria-controls="pgset-ws-agent-0"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add an agent')) . '</button>' : '') . '
+                ' . ($admin ? $add('model', lang('Add an assistant')) . $add('app', lang('Add an agent')) : '') . '
             </div>
             <div class="card-body">
                 ' . $intro . '
                 ' . (empty($agents) ? $list : '<div class="pg-card-inner ws-agset-list">' . $list . '</div>' . ws_assistants_show_all_html('ws-agents', count($rows))) . '
             </div>
         </div>
-    </div>' . ws_agents_settings_script();
+    </div>' . ws_agents_settings_script() . (isset($rows[$added]) ? ws_model_setup_open_script($added) : '');
 }
 
 /**
@@ -877,7 +1049,8 @@ function ws_agents_settings_card($viewer, $form, &$all = null)
  * an application agent's start text, its activity with the request rows'
  * buttons, its form) or, with $agent null, Add an agent's.
  *
- * @param array|null $agent     ws_agent_shape()
+ * @param array|null $agent     ws_agent_shape(); a model assistant's month: its
+ *                              part of ws_model_test_months(), read here without one
  * @param array      $viewer
  * @param array[]    $apps      ws_agents_settings_apps()
  * @param array      $counts    ws_agent_activity_read_counts()
@@ -887,19 +1060,21 @@ function ws_agents_settings_card($viewer, $form, &$all = null)
  * @param string     $later     the address its Requests are read from when the
  *                              drawer first opens (pg_settings_later_url()); ''
  *                              draws them now from $counts
+ * @param string     $later_test the same for an application agent's Security test
  * @return string HTML
  */
-function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_dialog, $requests = null, $later = '')
+function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_dialog, $requests = null, $later = '', $later_test = '')
 {
     $admin = ((int) $viewer['role'] === 0);
     $foot = ws_agents_settings_buttons($agent, $admin, $form);
 
     if (!$agent) {
-        // Application Access makes the agent's application; its agent starting
-        // point makes the agent with it.
-        $start = '<div class="ws-agset-section mt-0"><a class="pg-button pg-button-quiet pg-button-sm" href="api_settings.php"><i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Start from an application')) . '</a></div>';
+        // The title follows the kind (ws_model_setup_script()).
+        $title = '<span data-ws-agent-title-app="' . h(lang('Add an agent')) . '" data-ws-agent-title-model="' . h(lang('Add an assistant')) . '">' . h(lang('Add an agent')) . '</span>';
 
-        return pg_settings_drawer('pgset-ws-agent-0', h(lang('Add an agent')), $start . ws_agents_settings_form(null, $apps, $admin, $form), $in_dialog, $foot);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
+
+        return pg_settings_drawer('pgset-ws-agent-0', $title, ws_agents_settings_form(null, $apps, $admin, $form) . ($admin ? ws_model_setup_script() : ''), $in_dialog, $foot);
     }
 
     $now = time();
@@ -907,6 +1082,10 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     $state = ws_agent_door_state_words($agent, $now);
     $door_error = ws_agent_door_error_shown($agent);
     $error = ($state !== '') ? '<p class="pg-text-2 mb-0" data-ws-agent-door-state>' . h($state) . '</p>' : '';
+    // What an administrator decided about the push door it asked for.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_ask.php');
+    $asked = $admin ? ws_agent_door_ask_words($agent, $now) : '';
+    $error .= ($asked !== '') ? '<p class="pg-text-meta mb-0" data-ws-agent-door-ask>' . h($asked) . '</p>' : '';
     $error .= ($door_error !== '') ? '<div class="alert theme-danger small py-3">' . h($door_error) . '</div>' : '';
     $error .= ws_agent_door_double($agent) ? '<div class="alert theme-danger small py-3" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
     // Its requests hold no field: a pane with a later address draws skeleton
@@ -917,6 +1096,23 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
         $activity = function_exists('ws_agent_activity_block') ? ws_agent_activity_block($viewer, $agent, $counts, $form) : '';
     }
     $role = ws_agent_role_label($agent['role'] ?? '');
+    $test = '';
+    $security = '';
+
+    if (in_array($agent['kind'], array('model', 'app'), true)) {
+        // Its script is every card's: it stands in the first drawer alone.
+        static $scripted = false;
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+        $script = ($admin && !$scripted) ? ws_model_test_card_script() : '';
+        $scripted = true;
+
+        if ($agent['kind'] === 'model') {
+            $test = '<section class="ws-agset-section">' . ws_model_test_card($agent, $admin) . '</section>' . $script;
+        } else {
+            $security = '<section class="ws-agset-section">' . (($later_test !== '') ? pg_settings_later_html($later_test) : ws_settings_agent_test_html((int) $agent['id'], $admin)) . '</section>' . $script;
+        }
+    }
 
     // Who it is at the top, then what it is doing now, its requests, how to
     // start it, and its form.
@@ -926,7 +1122,9 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
         . '<div class="pg-text-meta">' . h(ws_agents_settings_summary($agent)) . '</div></div></div>';
     $body = $head
         . '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Now')) . '</h4>' . ws_agents_settings_facts_html($agent, $requests, $now) . $error . '</section>'
+        . $security
         . (($activity !== '') ? '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Requests')) . '</h4>' . $activity . '</section>' : '')
+        . $test
         . ws_agent_start_box($agent)
         . ws_agent_door_box($agent)
         . ws_agents_settings_form($agent, $apps, $admin, $form);
@@ -956,14 +1154,29 @@ function ws_agents_settings_connected($provider)
 }
 
 /**
- * The agent a later part names: agent-requests-<id>. Pure.
+ * The agent a later part names: agent-requests-<id>, agent-test-<id>. Pure.
  *
  * @param string $part
  * @return int the agent's id, 0 for any other name
  */
 function ws_settings_agents_later_id($part)
 {
-    return (is_string($part) && preg_match('/^agent-requests-([1-9][0-9]{0,9})$/', $part, $match)) ? (int) $match[1] : 0;
+    return (is_string($part) && preg_match('/^agent-(?:requests|test)-([1-9][0-9]{0,9})$/', $part, $match)) ? (int) $match[1] : 0;
+}
+
+/**
+ * An application agent's Security test in its drawer.
+ *
+ * @param int  $id
+ * @param bool $admin
+ * @return string|null HTML, null when there is no such agent
+ */
+function ws_settings_agent_test_html($id, $admin)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test_card.php');
+    $agent = ws_agent_test_agent($id);
+
+    return $agent ? ws_agent_test_card($agent, $admin, time()) : null;
 }
 
 /**
@@ -971,7 +1184,8 @@ function ws_settings_agents_later_id($part)
  * (includes/settings/later.php): its figures and its waiting and failed
  * requests with their buttons, which post the settings form by its id.
  *
- * @param string $part      agent-requests-<id>
+ * @param string $part      agent-requests-<id>; agent-test-<id>, an application
+ *                          agent's Security test
  * @param array  $user      validate_user()
  * @param bool   $in_dialog the Site Settings dialog asks, not the page
  * @return string|null HTML, null when the agent is not there
@@ -987,6 +1201,11 @@ function ws_settings_agents_later_part($part, $user, $in_dialog)
     // The pane's gate was asked; the Agents card is drawn for every reader
     // of the pane once the agents' table is there.
     $viewer = ws_viewer($user);
+
+    if (strpos($part, 'agent-test-') === 0) {
+        return ws_settings_agent_test_html($id, (int) $viewer['role'] === 0);
+    }
+
     $form = $in_dialog ? 'pg_settings_modal_form' : 'pg_settings_page_form';
     $agent = ws_agent($id);
 

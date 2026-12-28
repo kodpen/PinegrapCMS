@@ -53,7 +53,8 @@ function test_shop_off_the_event_form_and_save_use_the_stored_product()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
-	pg_assert_contains('pg_calendar_event_form_product_field($liveform, $user, $stored_product_id, $product_id)', $source, 'the field');
+	pg_assert_contains('pg_calendar_event_form_kinds_html($liveform, $user, $stored_product_id, $product_id, $calendar_event_id)', $source, 'the field');
+	pg_assert_contains('pg_calendar_event_form_product_refused($row[\'product_id\'],', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_kinds_form.php'), 'the save of a further ticket kind');
 	pg_assert_contains("pg_calendar_event_form_product_refused(\$liveform->get_field_value('product_id'), \$stored_product_id)", $source, 'the save');
 	pg_assert_true(strpos($source, 'validate_required_field(\'product_id\'') < strpos($source, "pg_calendar_event_form_product_refused(\$liveform->"), 'after the required check, which clears the field\'s error');
 	pg_assert_same(2, substr_count($source, '$stored_product_id = pg_calendar_event_form_stored_product($calendar_event_id);'), 'both read the row');

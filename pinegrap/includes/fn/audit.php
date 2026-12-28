@@ -107,6 +107,26 @@ function pg_audit_as_job($on = null)
 }
 
 /**
+ * Whose work a scheduled job's lines are, where it has a name of its own
+ * (the Site keeper's runs): kept in the line's username, with no account.
+ *
+ * @param string|null $name  the name from now on, '' for none, null to ask
+ * @return string  the name before this call (the current one when asking)
+ */
+function pg_audit_job_name($name = null)
+{
+    static $kept = '';
+
+    $was = $kept;
+
+    if ($name !== null) {
+        $kept = mb_substr((string) $name, 0, 100, 'UTF-8');
+    }
+
+    return $was;
+}
+
+/**
  * Record the lines that follow as a site visitor's: sign-up, the member's
  * profile, checkout and the e-mail preferences page change a contact on the
  * visitor's behalf. A member logged in on the site would otherwise be
@@ -135,12 +155,13 @@ function pg_audit_as_site($on = null)
  * @param string $table
  * @param int    $id
  * @param array  $before  empty for a create
+ * @param string|null $label pg_audit_record()'s
  * @return bool  whether a line was written
  */
-function pg_audit_site_record($action, $table, $id, array $before = array())
+function pg_audit_site_record($action, $table, $id, array $before = array(), $label = null)
 {
     $was = pg_audit_as_site(true);
-    $written = pg_audit_record($action, $table, $id, $before);
+    $written = pg_audit_record($action, $table, $id, $before, $label);
     _pg_audit_site_contact_left($action, $table, array((int) $id => $before));
     pg_audit_as_site($was);
 
@@ -203,7 +224,7 @@ function pg_audit_sources()
 function pg_audit_actor()
 {
     if (pg_audit_as_job()) {
-        return array('source' => 'job', 'user_id' => 0, 'username' => '');
+        return array('source' => 'job', 'user_id' => 0, 'username' => pg_audit_job_name());
     }
 
     if (pg_audit_as_site()) {
@@ -236,7 +257,7 @@ function pg_audit_actor()
     }
 
     if ((PHP_SAPI === 'cli') || (($user_id <= 0) && ($username === ''))) {
-        return array('source' => 'job', 'user_id' => 0, 'username' => '');
+        return array('source' => 'job', 'user_id' => 0, 'username' => pg_audit_job_name());
     }
 
     return array('source' => 'panel', 'user_id' => $user_id, 'username' => mb_substr($username, 0, 100, 'UTF-8'));

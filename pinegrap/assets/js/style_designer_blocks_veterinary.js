@@ -299,7 +299,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         _vaRow(_sdT('1 year'), '15', '15', '14', 'young'),
                         _vaRow(_sdT('2 years'), '24', '24', '22', 'adult'),
                         _vaRow(_sdT('4 years'), '32', '32', '34', 'adult'),
-                        _vaRow(_sdT('7 years'), '44', '44', '50', 'senior'),
+                        _vaRow(_sdT('7 years (of age)', null, '7 years'), '44', '44', '50', 'senior'),
                         _vaRow(_sdT('10 years'), '56', '56', '66', 'senior'),
                         _vaRow(_sdT('14 years'), '72', '72', '88', 'senior')
                     ]), { effect: 'fade', trigger: 'view', duration: 500, stagger: 90 })
@@ -311,7 +311,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.p(_sdT('A rough guide: big dogs age faster than small ones, and every stage needs its own care.'), 'lead text-body-secondary mb-0')
                     ]), { effect: 'fade', trigger: 'view', duration: 700 }),
                     kit.row(_sdT('Row'), [
-                        kit.col(_sdT('Chart'), [
+                        kit.col(_sdT('Chart (of ages)', null, 'Chart'), [
                             kit.div('table-responsive position-relative rounded-4 border bg-body p-2 p-md-3', _sdT('Table Wrap'), [ ages ], kit.region(_sdT('A pet\'s age in human years')))
                         ], '8'),
                         kit.col(_sdT('Care by Stage'), [

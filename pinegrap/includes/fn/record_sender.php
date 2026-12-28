@@ -165,7 +165,7 @@ function pg_record_sender_is_staff(array $sender)
     }
 
     return ((string) $sender['user_manage_forms'] === 'yes')
-        && pg_folder_edit_access((int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $sender['page_id'] . "'"), (int) $sender['user_id'], (int) $sender['user_role']);
+        && pg_page_person_edit_access((int) $sender['page_id'], (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $sender['page_id'] . "'"), (int) $sender['user_id'], (int) $sender['user_role']);
 }
 
 /**

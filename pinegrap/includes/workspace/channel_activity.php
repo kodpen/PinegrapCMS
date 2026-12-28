@@ -302,7 +302,9 @@ function ws_channel_activity_agent_extra($agent)
  */
 function ws_channel_activity_link_name($viewer, $channel)
 {
-    if (!function_exists('ws_github_links_ready') || !ws_github_links_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
+
+    if (!ws_github_links_ready()) {
         return '';
     }
 
@@ -416,8 +418,8 @@ function ws_channel_activity_waiting_rows($viewer, $channel, $now)
             WHERE a.channel_id = '" . $channel_id . "' AND a.closed_at = 0
                 AND (a.closes_at = 0 OR a.closes_at > '" . (int) $now . "')
                 AND a.message_id > '" . $floor . "'";
-        $rows = (array) db_items("SELECT a.message_id, a.title, m.created_at AS message_at " . $from . "
-            ORDER BY a.id ASC LIMIT " . WS_CHANNEL_ACTIVITY_WAITING_READ);
+        $rows = ws_titles_as_read($viewer, (array) db_items("SELECT a.message_id, a.title, m.created_at AS message_at " . $from . "
+            ORDER BY a.id ASC LIMIT " . WS_CHANNEL_ACTIVITY_WAITING_READ));
         $total += (count($rows) < WS_CHANNEL_ACTIVITY_WAITING_READ) ? count($rows) : (int) db_value("SELECT COUNT(*) " . $from);
 
         foreach ($rows as $row) {
@@ -486,8 +488,8 @@ function ws_channel_activity_decisions($viewer, $channel, $day_start)
     $where = "channel_id = '" . $channel_id . "' AND kind = 'decision' AND deleted_at = 0 AND marked_at >= '" . (int) $day_start . "'";
     $decisions = array();
 
-    foreach ((array) db_items("SELECT id, body, marked_at FROM ws_messages WHERE " . $where . "
-        ORDER BY marked_at DESC, id DESC LIMIT " . WS_CHANNEL_ACTIVITY_DECISIONS_SHOWN) as $row) {
+    foreach (ws_rows_as_read($viewer, (array) db_items("SELECT id, body, marked_at FROM ws_messages WHERE " . $where . "
+        ORDER BY marked_at DESC, id DESC LIMIT " . WS_CHANNEL_ACTIVITY_DECISIONS_SHOWN)) as $row) {
         $decisions[] = array('message_id' => (int) $row['id'], 'text' => ws_open_items_short(ws_plain_text($viewer, (string) $row['body'])), 'marked_at' => (int) $row['marked_at']);
     }
 
@@ -632,6 +634,8 @@ function ws_channel_activity($viewer, $channel, $now)
     $out_agents = ws_channel_activity_order($out_agents);
     $waiting = ws_channel_activity_waiting_rows($viewer, $channel, $now);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity_repo.php');
+
     return array(
         'channel_id' => (int) $channel['id'],
         'summary'    => ws_channel_activity_summary(array_map(function ($row) { return $row['state']; }, $out_agents)),
@@ -642,7 +646,7 @@ function ws_channel_activity($viewer, $channel, $now)
         'decisions'  => ws_channel_activity_decisions($viewer, $channel, (int) strtotime('today', $now)),
         'usage'      => ws_channel_activity_windows($agents, $now),
         'usage_tip'  => lang('As the agent reported it; the site cannot check it.'),
-        'repository' => function_exists('ws_channel_activity_repo') ? ws_channel_activity_repo($viewer, $channel, $now) : null,
+        'repository' => ws_channel_activity_repo($viewer, $channel, $now),
     );
 }
 

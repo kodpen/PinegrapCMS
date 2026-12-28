@@ -24,6 +24,8 @@ module: calendar_writes, calendar, ecommerce
 - Until #17656 (PR #17748) the cart had its own copy of the repeat rule and took the end as the start plus the first date's seconds: an event first held on the night the clocks go forward left the cart an hour early on its later dates, one first held as they go back stayed an hour late.
 - An event that no longer repeats but keeps an old repeat count has no repeat left. Tests: `tests/cart_repeating_event_end_test.php`.
 
+- A line whose date's sale closed ("Bookings close") is dropped too: `event-ticket-kinds.md`.
+
 ## What did it fix?
 - The number came from the hidden field of the event page (the link's `recurrence_number`) unchecked. A number past the last occurrence, or a removed one, had no `remaining_reservation_spots` row, so `get_calendar_event()` gave the initial spots: a full event could be booked again, and the visitor paid for a date that does not take place.
 

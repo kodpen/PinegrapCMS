@@ -51,12 +51,33 @@ define('WS_ASSIST_TRIAL_TOKENS_RECORD', 1000);
  */
 function ws_assist_trial_tool_kinds()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
     return array(
         'answer'              => 'end',
         'fail'                => 'end',
         'search_records'      => 'read',
         'read_record'         => 'read',
+        'read_memory'         => 'read',
         'read_outside_source' => 'read',
+        'load_tools'          => 'read',
+        'read_file'           => 'read',
+        'view_image'          => 'read',
+        'read_module'         => 'read',
+        'read_report'         => 'read',
+        'read_site'           => 'read',
+        'read_watch'          => 'read',
+        'find_post_homes'     => 'read',
+        'read_posts'          => 'read',
+        'read_flow'           => 'read',
+        'read_flow_runs'      => 'read',
+        'list_mail'           => 'read',
+        'read_mail_conversation' => 'read',
+        'search_messages'     => 'read',
+        'find_photos'         => 'read',
+        'read_canvas'         => 'read',
+        'read_3d_guide'       => 'read',
+        'read_live_page'      => 'read',
         'propose_change'      => 'propose',
         'write_translation'   => 'propose',
         'propose_page_text'   => 'propose',
@@ -64,9 +85,21 @@ function ws_assist_trial_tool_kinds()
         'propose_record'      => 'propose',
         'mark_checks'         => 'propose',
         'propose_page'        => 'propose',
+        'propose_task'        => 'propose',
+        'add_task_note'       => 'propose',
         'ask_question'        => 'send',
+        'draw_picture'        => 'send',
+        'draw_canvas'         => 'send',
+        'edit_canvas'         => 'send',
+        'draw_3d'             => 'send',
+        'make_live_page'      => 'send',
+        'edit_live_page'      => 'send',
         'note_for_next_time'  => 'send',
-    );
+        'keeper_note'         => 'send',
+        'write_document'      => 'send',
+        'draft_post'          => 'send',
+        'propose_scheduled_action' => 'send',
+    ) + str_replace('change', 'propose', ws_assist_design_tool_kinds());
 }
 
 /**
@@ -213,7 +246,9 @@ function ws_assist_trial_leaves($counts, $failed, $stopped)
  */
 function ws_assist_trial_sends($graph, $node_id, $outcome)
 {
-    $groups = function_exists('ws_flow_quick_groups') ? ws_flow_quick_groups() : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
+    $groups = ws_flow_quick_groups();
     $sending = (array) ($groups['message']['kinds'] ?? array('email', 'sms', 'whatsapp', 'notify', 'post', 'report'));
     $nodes = array();
 
@@ -279,9 +314,10 @@ function ws_assist_trial_refused($lines)
  * @param array[]  $changes   ws_ai_changes (id, record_type, record_id, fields)
  * @param array[]  $lines     the log's lines (kind, item, values)
  * @param callable $item_type a change's kind => its item's kind
+ * @param array|null $reader  sees, closed: whose words are told; null for all
  * @return array[] title, state, text, change
  */
-function ws_assist_trial_rows($items, $changes, $lines, $item_type)
+function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = null)
 {
     $by_record = array();
     $asked = array();
@@ -296,6 +332,11 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type)
         if (((string) ($line['kind'] ?? '') === 'question') && ((int) ($line['item'] ?? 0) > 0)) {
             $asked[(int) $line['item']] = (string) ($line['values']['text'] ?? '');
         }
+
+        // A page's design is not kept: its line says it (assist_design.php).
+        if (((string) ($line['kind'] ?? '') === 'proposed') && isset($line['values']['design'])) {
+            $by_record[(string) $line['values']['record_type'] . ':' . (int) $line['values']['record_id']][] = array(0, 1);
+        }
     }
 
     $rows = array();
@@ -303,7 +344,9 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type)
     foreach ((array) $items as $item) {
         $proposals = $by_record[(string) $item['record_type'] . ':' . (int) $item['record_id']] ?? array();
         $status = (string) $item['status'];
-        $note = trim((string) ($item['note'] ?? ''));
+        // What was asked and noted of a record, only where the reader opens it.
+        $told = ($reader === null) || ws_assist_record_open($reader, (string) $item['record_type'], (int) $item['record_id']);
+        $note = $told ? trim((string) ($item['note'] ?? '')) : '';
         $row = array('title' => (string) $item['title'], 'state' => 'skip', 'text' => '', 'change' => 0);
 
         if (!empty($proposals)) {
@@ -311,7 +354,7 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type)
             $row = array('state' => 'ok', 'change' => $proposals[0][0],
                 'text' => lang(array('string' => 'It would propose {var:1} change{suffix:1}.', 'vars' => $count, 'suffix' => ($count === 1) ? '' : 's'))) + $row;
         } elseif (isset($asked[(int) $item['id']])) {
-            $row = array('state' => 'question', 'text' => lang(array('string' => 'It would ask: "{var:1}"', 'vars' => $asked[(int) $item['id']]))) + $row;
+            $row = array('state' => 'question', 'text' => $told ? lang(array('string' => 'It would ask: "{var:1}"', 'vars' => $asked[(int) $item['id']])) : lang('Has a question')) + $row;
         } elseif ($status === 'failed') {
             $row = array('state' => 'failed', 'text' => trim(lang('It would fail.') . ' ' . $note)) + $row;
         } elseif ($status === 'left') {
@@ -391,7 +434,11 @@ function ws_assist_trial_propose($row, &$state, $job, $args)
     // The trial's list stands in for the answer's while it is checked.
     $real = (array) ($state['proposals']['changes'] ?? array());
     $state['proposals']['changes'] = $trial;
-    $proposed = ws_ai_propose_change($row, $state, $args);
+    // The pictures the job made may be named in it (assist_picture.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+    $proposed = ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+        return ws_ai_propose_change($row, $state, $args);
+    });
     $after = (array) $state['proposals']['changes'];
     $state['proposals']['changes'] = $real;
     $state['trial_changes'] = $after;
@@ -436,8 +483,15 @@ function ws_assist_trial_keep($row, $job, $change)
     $one = $checked['rows'][0];
     $fields = (string) json_encode($one['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $snapshot = ($one['snapshot'] !== null) ? json_encode($one['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
-    $kept = (int) db_value("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'
-        AND record_type = '" . e((string) $one['type']) . "' AND action = '" . e((string) $one['action']) . "' AND record_id = '" . (int) $one['record_id'] . "' LIMIT 1");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+    $name = ws_assist_work_name($one['type'], $one['fields']);
+    $kept = 0;
+
+    foreach ((array) db_items("SELECT id, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'
+        AND record_type = '" . e((string) $one['type']) . "' AND action = '" . e((string) $one['action']) . "' AND record_id = '" . (int) $one['record_id'] . "' ORDER BY id") as $before) {
+        // A second new task beside the first is one of its own.
+        $kept = (($kept === 0) && (ws_assist_work_name($one['type'], $before['fields']) === $name)) ? (int) $before['id'] : $kept;
+    }
 
     if ($kept > 0) {
         db_q("UPDATE ws_ai_changes SET fields = ?, reason = ?, snapshot = ? WHERE id = ? AND status = 'stale'", array($fields, (string) $one['reason'], $snapshot, $kept));
@@ -457,7 +511,7 @@ function ws_assist_trial_keep($row, $job, $change)
  * note is not kept.
  *
  * @param array  $job
- * @param string $name ask_question | note_for_next_time
+ * @param string $name ask_question | note_for_next_time | keeper_note
  * @param array  $args
  * @return array what the model is told
  */
@@ -561,7 +615,7 @@ function ws_assist_trial_box($viewer, $flow, $node_id)
         return $fail($check['error']);
     }
 
-    return array('ok' => true, 'error' => '', 'graph' => $graph, 'node' => $node, 'owner' => $owner, 'action' => ws_step_fill_action('assist', $check['action'], array()));
+    return array('ok' => true, 'error' => '', 'graph' => $graph, 'node' => $node, 'owner' => $owner, 'action' => ws_step_assist_apart($check['action'], array(), (array) $graph['nodes']));
 }
 
 /**
@@ -638,7 +692,7 @@ function ws_assist_trial_look($viewer, $flow, $node_id)
         'taken'    => $taken,
         'tokens'   => ws_assist_trial_estimate($jobs, max(1, $taken)),
         'cost'     => ws_assist_trial_cost_line($list, $taken, ws_assist_trial_estimate($jobs, max(1, $taken))),
-        'found_line' => $list ? lang(array('string' => '{var:1} records match the filters.', 'vars' => ws_assist_card_number($found))) : '',
+        'found_line' => $list ? (((int) $found === 1) ? lang('1 record matches the filters.') : lang(array('string' => '{var:1} records match the filters.', 'vars' => ws_assist_card_number($found)))) : '',
     ));
 }
 
@@ -669,7 +723,7 @@ function ws_assist_trial_cost_line($list, $taken, $tokens)
         return lang(array('string' => 'The trial runs the job once and spends tokens (about {var:1}).', 'vars' => ws_assist_card_number($tokens)));
     }
 
-    return lang(array('string' => 'The trial runs with the first {var:1} records and spends tokens (about {var:2}).', 'vars' => array($taken, ws_assist_card_number($tokens))));
+    return lang(array('string' => 'The trial runs with the first {var:1} record{suffix:1} and spends tokens (about {var:2}).', 'vars' => array($taken, ws_assist_card_number($tokens)), 'suffix' => ((int) $taken === 1) ? '' : 's'));
 }
 
 /**
@@ -705,9 +759,9 @@ function ws_assist_trial_start($viewer, $flow, $node_id, $after)
     }
 
     $config['per_run'] = WS_ASSIST_TRIAL_RECORDS;
+    $config['values'] = (string) $box['action']['values'];
     $config += array(
         'token_budget' => ws_step_assist_tokens_budget($config['tokens'], $config['assistant'], function_exists('pg_ai_quota') ? pg_ai_quota() : null),
-        'memory_max'   => WS_ASSIST_MEMORY_MAX,
         'box_title'    => mb_substr(ws_assist_trial_title($box['node']), 0, 160),
         'flow_name'    => mb_substr((string) $flow['name'], 0, 160),
         'trial_flow'   => (int) $flow['id'],
@@ -813,17 +867,24 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
         $job = ws_assist_job((int) $job['id']);
     }
 
-    $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+    $items = ws_assist_api_items_as_read($viewer, (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position"));
     $changes = (array) db_items("SELECT id, record_type, record_id, status, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
     $lines = ws_assist_log_lines((string) $job['log']);
     $open = in_array((string) $job['status'], array('queued', 'running'), true);
     $item_type = function_exists('ws_assist_item_type') ? 'ws_assist_item_type' : 'strval';
-    $rows = ws_assist_trial_rows($items, $changes, $lines, $item_type);
+    // The record names the kinds the reader may read, as the run view does.
+    $reader = ws_assist_record_reader($viewer, $job, true);
+    $reader['sees'] = ws_assist_record_kinds($viewer);
+    $reader['closed'] = ws_assist_card_closed($viewer, $job, array_merge($items, $changes));
+    $rows = ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader);
     $questions = count(array_filter($rows, function ($row) {
         return $row['state'] === 'question';
     }));
     $stopped = in_array('stopped', array_column($lines, 'kind'), true);
-    $leaves = ws_assist_trial_leaves(array('proposed' => count($changes), 'questions' => $questions), (string) $job['status'] === 'failed', $stopped);
+    $leaves = ws_assist_trial_leaves(array('proposed' => count($changes) + count(array_filter($lines, function ($line) {
+        return ((string) $line['kind'] === 'proposed') && isset($line['values']['design']);
+    })), 'questions' => $questions), (string) $job['status'] === 'failed', $stopped);
     $node = (string) ($config['trial_node'] ?? '');
     $sends = array();
     $kinds = ws_flow_kinds();
@@ -831,14 +892,6 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
     foreach (ws_assist_trial_sends(ws_flow_graph_of($flow), $node, $leaves) as $send) {
         $kind = (string) ($kinds[$send['kind']]['label'] ?? $send['kind']);
         $sends[] = ($send['label'] !== '') ? $kind . ' “' . $send['label'] . '”' : $kind;
-    }
-
-    // The record names the kinds the reader may read, as the run view does.
-    $reader = ws_assist_record_reader($viewer, $job, true);
-    $reader['sees'] = array();
-
-    foreach (ws_change_types() as $type => $info) {
-        $reader['sees'][$type] = ((string) $info['right'] === '') || !empty($viewer[$info['right']]);
     }
 
     $record = ws_assist_record_data($job, $items, $changes, $reader, time());
@@ -863,8 +916,8 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
         'title'    => (string) ($config['box_title'] ?? ''),
         'list'     => ((string) $job['mode'] === 'list'),
         'found'    => ((string) $job['mode'] === 'list') ? (($taken > 0)
-            ? lang(array('string' => '{var:1} records match the filters; records {var:2}–{var:3} were tried.', 'vars' => array(ws_assist_card_number($found), $from, $from + $taken - 1)))
-            : lang(array('string' => '{var:1} records match the filters; none was tried.', 'vars' => ws_assist_card_number($found)))) : '',
+            ? (((int) $found === 1) ? lang('1 record matches the filters; it was tried.') : lang(array('string' => '{var:1} records match the filters; records {var:2}–{var:3} were tried.', 'vars' => array(ws_assist_card_number($found), $from, $from + $taken - 1))))
+            : (((int) $found === 1) ? lang('1 record matches the filters; it was not tried.') : lang(array('string' => '{var:1} records match the filters; none was tried.', 'vars' => ws_assist_card_number($found))))) : '',
         'rows'     => $rows,
         'leaves'   => $open ? '' : $leaves,
         'arrow'    => $open ? '' : lang(array('string' => 'Arrow: {var:1}', 'vars' => ws_assist_record_outcome_label($leaves))),
@@ -922,11 +975,17 @@ function ws_assist_trial_action($viewer, $request)
     $do = (string) ($request['do'] ?? 'look');
 
     if ($do === 'start') {
-        $result = ws_assist_trial_start($viewer, $flow, $node_id, max(0, (int) ($request['after'] ?? 0)));
+        // The box is looked at as the run looks at it, without the
+        // inspections of the person's page (ws_audit_open()).
+        $result = ws_request_carry(function () use ($viewer, $flow, $node_id, $request) {
+            return ws_assist_trial_start($viewer, $flow, $node_id, max(0, (int) ($request['after'] ?? 0)));
+        });
     } elseif ($do === 'read') {
         $result = ws_assist_trial_read($viewer, $flow, (int) ($request['job_id'] ?? 0));
     } else {
-        $result = ws_assist_trial_look($viewer, $flow, $node_id);
+        $result = ws_request_carry(function () use ($viewer, $flow, $node_id) {
+            return ws_assist_trial_look($viewer, $flow, $node_id);
+        });
     }
 
     if ($result['ok']) {

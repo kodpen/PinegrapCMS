@@ -443,7 +443,8 @@ function test_look_examples_assist_card()
 {
 	$html = array_column(pg_look_examples_patterns('light'), 'html', 'id')['pattern-assist-card'];
 
-	pg_assert_same(3, substr_count($html, 'class="pg-card-inner ws-assist-card ws-assist-'), 'three cards');
+	pg_assert_same(4, substr_count($html, 'class="pg-card-inner ws-assist-card ws-assist-'), 'three states, and one with a page design under it');
+	pg_assert_same(1, substr_count($html, 'ws-assist-designs"'), 'the page design');
 	pg_assert_contains('ws-assist-working', $html);
 	pg_assert_contains('ws-assist-waiting', $html);
 	pg_assert_contains('ws-assist-done', $html);
@@ -633,5 +634,5 @@ function test_look_examples_assistant_talk_sender()
 	pg_assert_contains('var send = opts.send || apiSend;', $mount, 'the sender, api.php by default');
 	pg_assert_contains(': apiSendFile;', $mount, 'a file by default as before');
 	pg_assert_same(0, preg_match_all('/(?<![.\w])apiSend(File)?\(/', $mount), 'no request past the sender');
-	pg_assert_contains('window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows};', $js, 'the other screens keep api.php\'s');
+	pg_assert_contains('window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows, escapeOpen: escapeOpen};', $js, 'the other screens keep api.php\'s');
 }

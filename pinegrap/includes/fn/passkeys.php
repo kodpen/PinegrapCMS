@@ -179,6 +179,7 @@ function pg_passkeys_available()
  */
 function pg_passkey_ready()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/webauthn/webauthn.php');
     $rp = pg_passkeys_table_exists() ? pg_passkey_relying_party() : null;
 
     if ($rp === null) {
@@ -1387,14 +1388,10 @@ function pg_passkey_passwordless_signin()
         setcookie('software[remember_me]', $remember ? 'true' : 'false', time() + 315360000, '/');
     }
 
-    pg_session_sign_in($user_id, $username);
+    pg_session_sign_in($user_id, $username, 'passkey', array($name));
 
     require_once(PG_FUNCTIONS_DIR . '/connect_user_to_order.php');
     connect_user_to_order();
-
-    log_activity(pg_log_lang(array(
-        'string' => 'user signed in with a passkey ({var:1})',
-        'vars'   => array($name))), $username);
 
     send_user_to_login_home();
     exit();

@@ -359,6 +359,21 @@ function pg_install_region_problems($data)
         }
     }
 
+    // Taxes the shop adds itself, with the page they were read at and the day.
+    if (isset($data['provincial_taxes'])) {
+        $provincial = $data['provincial_taxes'];
+
+        if ((strpos((string) ($provincial['page'] ?? ''), 'https://') !== 0) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($provincial['read'] ?? ''))) {
+            $problems[] = 'provincial taxes without the page and the day they were read';
+        }
+
+        foreach ((array) ($provincial['taxes'] ?? array()) as $tax) {
+            if (!isset($states[$data['country'] . ':' . ($tax['state'] ?? '')]) || (trim((string) ($tax['name'] ?? '')) === '') || !((float) ($tax['rate'] ?? 0) > 0)) {
+                $problems[] = 'a provincial tax without a known state, a name or a rate';
+            }
+        }
+    }
+
     foreach ($data['zones'] as $key => $zone) {
         if (!preg_match('/^[a-z][a-z0-9_]{0,31}$/', (string) $key)) {
             $problems[] = 'a zone key ' . $key . ' that is not lowercase letters, digits and underscores';
@@ -474,6 +489,14 @@ function pg_install_region_zone_taxes($zone, $say)
     }
 
     return $taxes;
+}
+
+// Whether a new site in this country starts with prices that hold their tax
+// (the setting of includes/fn/tax_inside.php): everywhere but in the countries
+// listed here, where a price is stated without its sales tax. Pure.
+function pg_install_prices_include_tax($country)
+{
+    return !in_array(strtoupper((string) $country), array('US', 'CA'), true);
 }
 
 // The statements that write a region's data into a database loaded from the
@@ -600,6 +623,10 @@ function pg_install_region_statements($data, $language)
 
             $statements[] = 'INSERT INTO excluded_transit_dates (shipping_method_id, date) VALUES ' . implode(', ', $dates);
         }
+    }
+
+    if (pg_install_prices_include_tax($data['country'])) {
+        $statements[] = "INSERT INTO config_text (name, value) VALUES ('ecommerce_prices_include_tax', '1') ON DUPLICATE KEY UPDATE value = VALUES(value)";
     }
 
     $set = array();

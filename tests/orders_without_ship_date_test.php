@@ -128,5 +128,5 @@ function test_orders_without_ship_date_is_a_date_type()
 
 	$report = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
 	pg_assert_contains('date_type=no_ship_date', $report, 'the heading opens them');
-	pg_assert_contains('orders.order_date,', $report, 'over their order dates');
+	pg_assert_contains('MIN(order_date) AS first_order_date, MAX(order_date) AS last_order_date', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_report.php'), 'over their order dates');
 }

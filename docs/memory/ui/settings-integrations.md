@@ -23,6 +23,6 @@ module: integrations_settings_fold
 - Google reviews: `pg_grev_settings_connection_html()` draws a connect row (tile, name, its sentence, pill, "Manage in Connections" / "Connect in Connections"); id `pgsub-google-reviews-connection` stays.
 
 ## What stays?
-- Card ids `pgset-api`, `pgset-api-storage`, `pgset-google-reviews`, `pgset-integration-links`, their search words ("Uploads & Logs" is still the card's heading and section label), every field name and `api.save.php`.
+- Card ids `pgset-api`, `pgset-api-storage`, `pgset-google-reviews`, `pgset-integration-links`, their search words (the heading and the section label, which the settings search shows, are the row's name), every field name and `api.save.php`.
 
 Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/connections-one-place.md

@@ -169,19 +169,14 @@ function test_workspace_memory_panel_line()
 	pg_assert_same('', ws_memory_panel_line('', array('x')));
 }
 
-// The tab's search goes through the API's word match, both parts, the
-// expired records too.
+// The open tab's search goes through the API's word match, the expired
+// records too.
 function test_workspace_memory_tab_search_wiring()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_panel.php');
 
-	pg_assert_contains("\$terms = ws_memory_search_terms(\$request['search'] ?? '');", $actions);
-	pg_assert_contains("\$parts[] = ws_memory_panel_part('general', 0, true, false, \$terms);", $actions);
-	pg_assert_contains("ws_memory_can_write(\$viewer, \$channel), \$general, \$terms);", $actions);
-
-	$memory = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
-
-	pg_assert_contains("ws_memory_search_page(\$channel_id, \$terms, array('expired' => true, 'limit' => WS_MEMORY_PANEL_SEARCH))", $memory);
+	pg_assert_contains("\$terms = ws_memory_search_terms(\$request['search'] ?? '');", $panel);
+	pg_assert_contains("ws_memory_search_page(\$place['id'], \$terms, array('expired' => true, 'limit' => WS_MEMORY_PANEL_SEARCH, 'user_id' => \$user_id))", $panel);
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
 
@@ -197,12 +192,12 @@ function test_workspace_memory_filter_where_narrows_in_the_query()
 {
 	$where = ws_memory_filter_where(7, array('tag' => 'api', 'project' => 'Design'), 1000);
 
-	pg_assert_same('m.channel_id = ? AND (m.expires_at = 0 OR m.expires_at > ?) AND FIND_IN_SET(?, m.tags) > 0 AND m.project = ?', $where['sql']);
+	pg_assert_same('m.channel_id = ? AND m.user_id = 0 AND (m.expires_at = 0 OR m.expires_at > ?) AND FIND_IN_SET(?, m.tags) > 0 AND m.project = ?', $where['sql']);
 	pg_assert_same(array(7, 1000, 'api', 'Design'), $where['params']);
 
 	$all = ws_memory_filter_where(0, array('expired' => true), 1000);
 
-	pg_assert_same('m.channel_id = ?', $all['sql'], 'the expired ones too, no tag, no project');
+	pg_assert_same('m.channel_id = ? AND m.user_id = 0', $all['sql'], 'the expired ones too, no tag, no project');
 	pg_assert_same(array(0), $all['params']);
 }
 

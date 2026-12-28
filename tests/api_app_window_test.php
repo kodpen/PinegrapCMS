@@ -133,7 +133,7 @@ function test_api_app_window_links_from_other_screens()
 	$seen = array_keys($seen);
 	sort($seen);
 
-	pg_assert_same(array('includes/fn/ops_alerts.php #events', 'includes/fn/system_status.php #events'), $seen,
+	pg_assert_same(array('includes/fn/ops_alerts.php #events', 'includes/fn/settings_home_lines.php #api_cors', 'includes/fn/system_status.php #events'), $seen,
 		'the links with something after the file name');
 }
 

@@ -85,7 +85,7 @@ function test_workspace_api_poll_result_names_voters()
 	pg_assert_same(351, $result['result_message_id'], 'the closing\'s message');
 	pg_assert_same(false, $result['in_earlier_version'], 'in the current conversation');
 	pg_assert_same(2, $result['options'][0]['count'], 'an option\'s count');
-	pg_assert_same(array(array('name' => 'Ayşe', 'guest' => false, 'text' => ''), array('name' => 'Visitor', 'guest' => true, 'text' => '')), $result['options'][0]['voters'], 'names only: no user id or avatar');
+	pg_assert_same(array(array('name' => 'Ayşe', 'guest' => false, 'agent' => false, 'text' => ''), array('name' => 'Visitor', 'guest' => true, 'agent' => false, 'text' => '')), $result['options'][0]['voters'], 'names only: no user id or avatar');
 	pg_assert_same('Friday morning', $result['options'][1]['voters'][0]['text'], 'the words on the Other row');
 	pg_assert_same(false, array_key_exists('mine', $result['options'][0]), 'the reader\'s own choice is the message route\'s');
 	pg_assert_same(array_keys(ws_api_poll_result_schema()), array_keys($result), 'the answer is what the schema declares');

@@ -29,6 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_writes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/product_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/product_sale_settings.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 // A field given to the kind is given to the route, and the other way round.
 function test_workspace_product_sale_fields_are_the_settings_of_the_route()
@@ -61,7 +62,9 @@ function test_workspace_product_sale_fields_tiers()
 {
 	$types = pg_test_ws_change_types();
 	$waits = array('recurring', 'recurring_schedule_editable_by_customer', 'start_days', 'number_of_payments', 'payment_period', 'gift_card',
-		'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc');
+		'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc',
+		'email_page_id', 'gift_card_email_page_id', 'submit_form', 'submit_form_custom_form_page_id', 'submit_form_create', 'submit_form_create_fields', 'submit_form_update',
+		'submit_form_update_fields', 'submit_form_update_where_field', 'submit_form_update_where_value', 'submit_form_quantity_type');
 
 	foreach (ws_ps_names() as $name) {
 		pg_assert_same(in_array($name, $waits, true) ? 3 : 2, ws_change_tier('product', 'update', array($name), $types), $name);

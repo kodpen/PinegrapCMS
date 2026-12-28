@@ -154,16 +154,17 @@ function ws_app_picker_entries($apps, $claude_app_id, $ai_app_id, $taken, $agent
  * allows (ws_agent_picker_entries()), then the applications a mention
  * reaches through their subscription (ws_app_mention_reached()).
  *
- * @param array $channel the channel or discussion
+ * @param array        $channel the channel or discussion
+ * @param array[]|null $rows    ws_agent_reach_rows() of it, read when not given
  * @return array[]
  */
-function ws_channel_app_picker($channel)
+function ws_channel_app_picker($channel, $rows = null)
 {
     // The registry agents the channel allows (agent_shown.php; in a
     // discussion also those of the channel it is about) come first;
     // an application that is one is not offered twice.
     // Each with its role, state and usage mark (ws_agent_picker_briefs()).
-    $rows = function_exists('ws_agent_reach_rows') ? ws_agent_reach_rows($channel) : array();
+    $rows = is_array($rows) ? $rows : (function_exists('ws_agent_reach_rows') ? ws_agent_reach_rows($channel) : array());
     $agents = function_exists('ws_agent_picker_entries')
         ? ws_agent_picker_entries($rows, function_exists('ws_agent_picker_briefs') ? ws_agent_picker_briefs($rows, time()) : array())
         : array();

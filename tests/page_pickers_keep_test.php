@@ -47,7 +47,7 @@ function test_select_page_lets_the_selected_page_past_the_archived_rule()
 	pg_assert_contains("lang('IN RECYCLE BIN')", $body, 'bin mark');
 	pg_assert_contains("lang('ARCHIVED')", $body, 'archived mark');
 	pg_assert_contains('pg_recycle_parked_original(', $body, 'a page in the bin shows its name from before the bin');
-	pg_assert_contains('check_folder_access_in_array($page[\'folder_id\'], $folders_that_user_has_access_to)', $body, 'the role-3 folder filter still applies to the selected page');
+	pg_assert_contains('check_folder_access_in_array($judged[(int) $page[\'id\']] ?? $page[\'folder_id\'], $folders_that_user_has_access_to)', $body, 'the role-3 folder filter still applies to the selected page');
 }
 
 function test_calendar_event_next_page_keeps_the_stored_page()
@@ -56,8 +56,9 @@ function test_calendar_event_next_page_keeps_the_stored_page()
 	$edit = page_pickers_keep_test_source('edit_calendar_event.php');
 
 	// The page field shows the stored page however it is and posts it unchanged.
-	pg_assert_contains("pg_picker_field('page', 'next_page_id', \$liveform->get_field_value('next_page_id'))", $form, 'the Next Page field holds the stored page');
-	pg_assert_contains("\$liveform->assign_field_value('next_page_id', \$row['next_page_id']);", $edit, 'edit fills it from the stored event');
+	pg_assert_contains("pg_picker_field('page', 'next_page_id', \$liveform->get_field_value('next_page_id'), array(", $form, 'the Next Page field holds the stored page');
+	pg_assert_contains("'product_id', 'next_page_id'", $form, 'read with the stored event');
+	pg_assert_contains('$stored = pg_calendar_event_form_stored($id, $choices);', $edit, 'edit fills it from the stored event');
 	pg_assert_contains('pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_event_locations, $id)', $edit, 'edit passes its id');
 	// Add passes event id 0 (and only the day picked in the calendar grid).
 	pg_assert_contains("pg_calendar_event_form_cards(\$liveform, \$user, \$choices['calendars'], \$choices['calendar_event_locations'], 0, ", page_pickers_keep_test_source('add_calendar_event.php'), 'add keeps nothing');

@@ -48,6 +48,11 @@ function _api_binned_page_load()
 		function api_ok_list($data) { throw new Answer($data); }
 		function api_fail($status, $code) { throw new Answer(array("error" => $code)); }
 		function api_dry_run_stop($action, $type, $data) { if (Calls::$dry) { throw new Answer($data); } }
+		function api_dry_run_requested() { return Calls::$dry; }
+		function api_current_scopes() { return array(); }
+		function api_has_scope($scopes, $scope) { return in_array($scope, $scopes, true); }
+		function pg_explorer_page_mail_flows() { return array(); }
+		function pg_explorer_page_mail_flows_first($names) { return array("count" => count($names), "names" => $names); }
 		function api_current_app() { return array("name" => "Sync", "api_key" => "k1", "owner" => array("id" => 1, "role" => 0, "username" => "owner")); }
 		function escape($value) { return addslashes((string) $value); }
 		function log_activity($text) { Calls::$log[] = $text; }

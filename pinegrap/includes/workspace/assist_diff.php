@@ -248,7 +248,8 @@ function ws_assist_diff_spaces($ops)
  * A value as the drawer lays it out: a text keeps its paragraphs (a break,
  * a closed paragraph or a line ends one, a blank line between them), markup
  * and runs of spaces go; any
- * other kind is shown as the card shows it, uncut. Pure but for lang().
+ * other kind is shown as the card shows it, uncut. Pure but for lang() and
+ * the form a file's field is of.
  *
  * @param string $type
  * @param string $name
@@ -259,6 +260,12 @@ function ws_assist_diff_spaces($ops)
  */
 function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
 {
+    // A form record's files by the labels of their fields, as on the card.
+    if ($field[0] === 'record_files') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+        $value = ws_change_answers_by_label($value, ws_change_form_known(ws_change_form_id_of(array('record_id' => $record_id), array()))['fields']);
+    }
+
     if (!in_array($field[0], array('text', 'long', 'email'), true) || is_array($value)) {
         return ws_change_show($type, $name, $value, 60000, $record_id);
     }
@@ -270,6 +277,24 @@ function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
         return $name_text;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+
+    if (ws_plain_field_sort($type, $name) === 'plain') {
+        return trim(str_replace("\r\n", "\n", (string) $value));
+    }
+
+    return ws_assist_diff_lines($value);
+}
+
+/**
+ * A text's words, a paragraph or a line of it apart from the next, without
+ * its markup. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function ws_assist_diff_lines($value)
+{
     $text = preg_replace('~<\s*br\s*/?\s*>|</\s*(p|div|li|h[1-6])\s*>~i', "\n", (string) $value);
     $text = html_entity_decode(ws_assist_diff_untag((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $lines = array();
@@ -661,9 +686,11 @@ function ws_assist_diff_context($viewer, $change_id)
     }
 
     $entries = ws_assist_decide_entries($viewer, $job, $entries);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
     // A trial's proposal has no card: its entry is read by its request,
     // and it is shown as a trial's (assist_trial.php).
-    if (function_exists('ws_assist_trial_is') && ws_assist_trial_is($job)) {
+    if (ws_assist_trial_is($job)) {
         $change['status'] = 'trial';
         $entries = ws_assist_trial_entries($viewer, $change);
     }
@@ -695,20 +722,31 @@ function ws_assist_diff_data($viewer, $change_id)
     $job = $context['job'];
     $entry = $context['entry'];
     $types = ws_change_types();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
     $type = (string) $change['record_type'];
     $tag = (string) ($types[$type]['tag'] ?? '');
     $hidden = !empty($entry['hidden']);
+
+    // The pictures the job puts on it, and their names for the texts.
+    $pictures = array();
+
+    if (!$hidden && ws_change_job_pictures($change)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+        $pictures = ws_assist_picture_sides($viewer, array($change))[(int) $change['id']] ?? array();
+        $change = ws_assist_picture_worded($viewer, array($change))[0];
+    }
+
     $record = (!$hidden && ((int) $change['record_id'] > 0)) ? ws_change_record($type, (int) $change['record_id']) : null;
     $ref = (!$hidden && ($tag !== '') && ((int) $change['record_id'] > 0)) ? (ws_refs_resolve($viewer, array(array('type' => $tag, 'id' => (int) $change['record_id'])))[$tag . ':' . (int) $change['record_id']] ?? null) : null;
     $known = is_array($ref) && !empty($ref['known']);
     $lines = ws_assist_log_lines((string) $job['log']);
     $item = (int) db_value("SELECT id FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND record_id = '" . (int) $change['record_id'] . "' AND record_type IN ('" . e($type) . "', '" . e($tag) . "') LIMIT 1");
     $memory = $hidden ? array() : (array) (ws_assist_record_reader($viewer, $job, false)['memory'] ?? array());
-    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('pending', 'applying') ORDER BY id"));
+    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type <> 'flow' AND status IN ('pending', 'applying') ORDER BY id"));
 
     // A decided proposal opened from its row still has its own place.
     if (!in_array((int) $change['id'], $ids, true)) {
-        $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id"));
+        $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type <> 'flow' ORDER BY id"));
     }
 
     $last = ws_assist_diff_last_edit($record);
@@ -734,12 +772,17 @@ function ws_assist_diff_data($viewer, $change_id)
         // comment's words and reply, a redirect's count (assist_upkeep.php).
         'notes'     => $hidden ? array() : array_merge(ws_assist_pt_diff_notes($type, (array) json_decode((string) $change['fields'], true), (int) $job['id'], (int) $change['record_id']), ws_assist_up_diff_notes($type, $record)),
         'open'      => ($tag === 'page') ? lang('Open the page') : lang('Open the record'),
-        'looked'    => $hidden ? array() : ws_assist_diff_looked($lines, $item, $memory),
+        'looked'    => $hidden ? array() : ws_assist_diff_looked(ws_assist_lines_as_read($viewer, $lines), $item, $memory),
         'rule'      => $hidden ? '' : ws_assist_diff_rule($lines, $type, $tag, (int) $change['record_id']),
         'status'    => (string) $change['status'],
-        'warning'   => (string) ($entry['warning'] ?? ''),
+        'warning'   => trim((((string) $change['status'] === 'pending') && !$hidden && ((string) ($change['error'] ?? '') !== '') ? lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . ' ' : '') . implode(' ', array_merge(array((string) ($entry['warning'] ?? '')), $hidden ? array() : ws_cp_told($entry)))),
+        'fields'    => (string) $change['fields'],
+        'pictures'  => $pictures,
+        'choices_html' => (string) ($entry['choices_html'] ?? ''),
+        'chosen'    => implode(' ', (array) ($entry['chosen'] ?? array())),
         'approvals' => (string) ($entry['approvals'] ?? ''),
         'may_apply' => !empty($entry['can_apply']) && ((string) $change['status'] === 'pending'),
+        'words'     => $entry['words'] ?? null,
         'may_dismiss' => !empty($entry['can_dismiss']) && ((string) $change['status'] === 'pending'),
         'may_edit'  => !$hidden && !empty($entry['can_apply']) && ((string) $change['status'] === 'pending') && ($approvals === 0),
         // A decider's reply under the card corrects it (assist_answers.php).
@@ -806,7 +849,7 @@ function ws_assist_diff_html($data)
     $body = '';
 
     if ($data['hidden']) {
-        $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+        $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read this record, so the values are not shown.')) . '</p>';
     } elseif (empty($data['tabs'])) {
         $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('This proposal changes no field that can be shown side by side.')) . '</p>';
     } else {
@@ -815,12 +858,22 @@ function ws_assist_diff_html($data)
 
         foreach ($data['tabs'] as $index => $tab) {
             $id = 'ws-diff-pane-' . (int) $data['change_id'] . '-' . $index;
+            $pictures = $data['pictures'][$tab['name']] ?? null;
             $tabs .= '<button type="button" class="pg-seg-item" role="tab" data-ws-diff="tab" aria-controls="' . h($id) . '" aria-selected="' . ($index ? 'false' : 'true') . '"' . ($index ? ' tabindex="-1"' : '') . '>'
-                . h($tab['label']) . ' <span class="pg-seg-count">' . h(isset($tab['counted']) ? $tab['counted'] : (string) (int) $tab['count']) . '</span></button>';
+                . h($tab['label']) . ' <span class="pg-seg-count">' . h($pictures ? (string) count(array_filter(array_column($pictures['to'], 'new'))) : (isset($tab['counted']) ? $tab['counted'] : (string) (int) $tab['count'])) . '</span></button>';
 
             // A language of a translation: its texts, folded (assist_translation.php).
             if (isset($tab['texts'])) {
                 $panes .= ws_assist_tr_pane_html($tab, $id, $index > 0);
+                continue;
+            }
+
+            // Pictures stand as pictures, old beside new.
+            if ($pictures !== null) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+                $panes .= '<div class="ws-diff-pane" role="tabpanel" id="' . h($id) . '" data-field="' . h($tab['name']) . '"' . ($index ? ' hidden' : '') . '>'
+                    . '<div class="ws-diff-cols"><section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang('On the site now')) . '</h6>' . ws_assist_picture_list_html($pictures['from']) . '</section>'
+                    . '<section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang('The assistant\'s proposal')) . '</h6>' . ws_assist_picture_list_html($pictures['to']) . '</section></div></div>';
                 continue;
             }
 
@@ -851,6 +904,13 @@ function ws_assist_diff_html($data)
         $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['warning']) . '</p>';
     }
 
+    if (($data['chosen'] ?? '') !== '') {
+        $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['chosen']) . '</p>';
+    }
+
+    // Server-drawn and escaped in ws_change_choices_html().
+    $notes .= $data['choices_html'] ?? '';
+
     if ($data['approvals'] !== '') {
         $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['approvals']) . '</p>';
     }
@@ -860,7 +920,7 @@ function ws_assist_diff_html($data)
     $foot = '';
 
     if ($data['may_apply']) {
-        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and apply')) . '</button>';
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and apply'))) . '</button>';
     }
 
     if ($data['may_edit'] && !empty(array_filter(array_column($data['tabs'], 'editable')))) {
@@ -878,7 +938,7 @@ function ws_assist_diff_html($data)
     $foot .= '<span class="flex-grow-1"></span>';
 
     if ($data['may_dismiss']) {
-        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h(lang('Dismiss')) . '</button>';
+        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h((string) ($data['words']['dismiss'] ?? lang('Dismiss'))) . '</button>';
     }
 
     if ($data['url'] !== '') {
@@ -1006,6 +1066,12 @@ function ws_assist_change_edit($viewer, $change_id, $name, $value)
     }
 
     $change = $context['change'];
+
+    // A step's values are what the steps after it were checked against.
+    if ((int) ($change['chain_id'] ?? 0) > 0) {
+        return array('ok' => false, 'error' => lang('This is one step of several proposed together. They are applied in order, by the person who asked.'));
+    }
+
     $lines = ws_assist_log_lines((string) $context['job']['log']);
     $refusal = ws_assist_diff_edit_refusal($change, $context['entry'], (string) $name, count(ws_assist_approvals_of($lines, (int) $change['id'])));
 

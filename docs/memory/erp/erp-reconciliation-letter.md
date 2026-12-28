@@ -6,6 +6,7 @@ description: ERP account reconciliation letter (cari mutabakat): as-of balance f
 ## How is the letter built? (phase 5)
 Files: `includes/erp/reconciliation.php`, `includes/erp/templates/reconciliation_default.html`, `erp_reconciliation.php?id=<account>`, `get_erp_reconciliation_pdf.php`; entry from the `edit_erp_account.php` toolbar.
 - As-of, from the ledger: `erp_reconciliation_balance($id, $as_of)` sums `erp_account_transactions` with `doc_date <= as_of`; the `erp_accounts.balance` cache is NOT used. Movements via `erp_account_statement($id, $from, $as_of)`.
+- While a deposit to be given back is held, the letter asks for the debt and each deposit by itself: `erp-reconciliation-two-sums.md`.
 - Sign is the ledger's: positive = debit (account owes you), negative = credit; the letter sentence is built from it.
 - The own-currency sentence and the balance box figure name their own side when they run against the base balance (erp-account-fc-position-side.md).
 - It is a movement list, not an invoice list: `paid_total` is today's value and cannot be rebuilt as of a date; the statement is cut exactly by date.
@@ -15,7 +16,7 @@ Files: `includes/erp/reconciliation.php`, `includes/erp/templates/reconciliation
 - `erp_reconciliation_options()` falls back to defaults on bad input (today / start of the fiscal year / 7 days) and never errors; `as_of` cannot be after today, `from` cannot be after `as_of`.
 - Reference `MUT-{Ymd}-{account id}` is derived, spends no series.
 - The reply deadline (`erp_reconciliation_reply_by()`) is Days to reply counted from the letter's date (today, or the balance date if later). It counted from the balance date and moved to today only once that deadline had passed, so a letter written days after its balance date asked for a reply "within 7 days" by a closer date (bug hunt, ERP reconciliation letter).
-- 400+ rows (`ERP_RECONCILIATION_MAX_ROWS`) fold into the opening line; the closing balance is unchanged.
+- 400+ rows (`ERP_RECONCILIATION_MAX_ROWS`) fold into the opening line, deposits into a line of their own; the closing balance is unchanged.
 
 ## How is the letter e-mailed?
 - `email()` (`includes/fn/mail.php`) takes attachments: `'attachments' => [['name' => …, 'content' => <bytes>, 'type' => …], …]` via `addStringAttachment`; without the option behaviour is as before. The letter PDF goes this way.

@@ -34,6 +34,9 @@ if (!defined('PG_INIT_LOADED')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_sync.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_inbox.php');
 
 function ws_api_direct_test_route($id)
 {
@@ -110,10 +113,10 @@ function test_workspace_api_direct_post_takes_messages_only()
 	pg_assert_contains("ws_channel_is_direct(\$channel) && ((\$kind !== 'message') || \$ack)", $source, 'no decision, note or read receipts in a direct message');
 	pg_assert_true(strpos($source, 'ws_channel_is_direct(') < strpos($source, 'api_dry_run_stop('), 'refused before the dry run stops');
 
-	// Editing and deleting stay the person's own words: a key or a
-	// connection is refused there as in any channel.
-	pg_assert_contains('ws_api_own_words_only();', pg_test_function_source('ws_api_messages_update'));
-	pg_assert_contains('ws_api_own_words_only();', pg_test_function_source('ws_api_messages_delete'));
+	// Editing and deleting are the writer's: a key or a connection reads no
+	// direct message, so it finds none to change there.
+	pg_assert_contains('ws_api_message_own_writer(', pg_test_function_source('ws_api_messages_update'));
+	pg_assert_contains('ws_api_message_own_writer(', pg_test_function_source('ws_api_messages_delete'));
 	pg_assert_contains('ws_api_person_only();', pg_test_function_source('ws_api_channels_read'));
 }
 

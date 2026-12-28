@@ -20,9 +20,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
 
 /**
@@ -341,6 +338,8 @@ function ws_canvas_layout_doc($name, $theme, $values = null)
         'layers'   => array(),
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
+
     foreach (array_chunk($made['operations'], ws_canvas_edit_max_ops()) as $chunk) {
         $done = ws_canvas_edit_apply($doc, $chunk);
 
@@ -417,6 +416,7 @@ function ws_canvas_layout_fill($name, $theme, $fill)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php');
     $filled = ws_canvas_template_fill(ws_canvas_layout_doc($name, $theme, $values), $fill);
     $filled['bars'] = $bars;
 
@@ -432,6 +432,8 @@ function ws_canvas_layout_fill($name, $theme, $fill)
 function ws_canvas_layout_fill_error_text($result)
 {
     if ($result['error'] !== 'chart') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php');
+
         return ws_canvas_template_fill_error_text($result);
     }
 

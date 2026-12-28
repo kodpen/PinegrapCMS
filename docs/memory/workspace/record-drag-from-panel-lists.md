@@ -13,7 +13,7 @@ description: A panel list's row (products, orders, contacts, pages, submitted fo
 ## How does a row carry it?
 - A row of the list table driver takes `'ref' => pg_list_table_ref($kind, $id, $label, $icon)` (`includes/fn/list_table.php`, pure): `pg_list_table_row_html()` prints `data-pg-ref`, `-label`, `-icon`; the rows answer carries `ref` and `pg_list_table.js`'s `row()` sets the same on a row read later.
 - The kind is one `ws_ref_types()` tags; the icon is the kind's icon there.
-- `workspace_ref_drag.js` makes such a row draggable when a mouse first comes over it, and only on a page with a box that takes it (`#assistant_panel`, a channel box, the Workspace talk): elsewhere a draggable row would only stop its words being selected. A press then drags it only while that box is shown: with the Assistant column closed the row's words select as before (`record-drag-into-talk.md`).
+- `workspace_ref_drag.js` makes such a row draggable when a mouse first comes over it, and only on a page with a box that takes it (`#assistant_panel`, a channel box): elsewhere a draggable row would only stop its words being selected. A press then drags it only while that box is shown: with the Assistant column closed the row's words select as before (`record-drag-into-talk.md`).
 
 ## Where does the drag module live?
 - In the panel's bundle (`includes/asset_lists/js/backend.txt`), on every panel screen, the Workspace's and a record's drawer included; no longer in `workspace.min.js` (a source sits in one bundle only).

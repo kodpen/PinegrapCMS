@@ -15,7 +15,9 @@
  * - The card: the first scene's picture, the name, the board's size and
  *   the pages; "Open" (the Artifact Canvas), "Download" (a menu of what the
  *   canvas itself saves: ws_talk_design_rows()) and "Send to channel".
- *   A later edit draws the same card again.
+ *   A later edit is named in its own request's work file as `redrawn`: its
+ *   answer brings the design's card as it is now, and the talk puts it on
+ *   the line where the card stands (designsNow(), pg_assistant_talk.js).
  * - Action assistant_talk_download: a design's document for the person's
  *   tab to draw a file from, a presentation's slides written as a .pptx,
  *   a document of an answer written as a PDF with dompdf. Each reaches only
@@ -98,6 +100,8 @@ function ws_talk_design_pending($row, $message, $user_id)
         return;
     }
 
+    pg_picture_load();
+
     $newest = pg_file_versions_newest((int) $message['file_id']);
     $doc = $newest ? json_decode((string) $newest['doc_json'], true) : null;
 
@@ -125,8 +129,8 @@ function ws_talk_design_line($payload)
 
 /**
  * Does a canvas document move: a layer's entrance, loop, exit or keys in
- * any scene, the board's own move, or two scenes and their passing
- * (Editor.animMoves()). Pure.
+ * any scene, the loop of a 3D drawing, the board's own move, or two scenes
+ * and their passing (Editor.animMoves()). Pure.
  *
  * @param array $doc decoded as arrays
  * @return bool
@@ -159,6 +163,11 @@ function ws_talk_design_moves($doc)
         }
 
         if (!empty($layer['keys'])) {
+            return true;
+        }
+
+        // The loop of a 3D drawing plays in the video.
+        if (!empty($layer['loop3d']) && empty($layer['hidden'])) {
             return true;
         }
     }
@@ -240,19 +249,39 @@ function ws_talk_design_card($design, $name, $doc, $version, $base, $site)
 }
 
 /**
+ * The designs a request's work file names, each file once: those it drew,
+ * and those of earlier answers it changed (redrawn). Pure.
+ *
+ * @param array $file ws_talk_work_file()
+ * @return array[] file_id, message_id, redrawn
+ */
+function ws_talk_designs_named($file)
+{
+    $named = array();
+
+    foreach (array('designs', 'redrawn') as $list) {
+        foreach ((array) ($file[$list] ?? array()) as $design) {
+            $named += array((int) ($design['file_id'] ?? 0) => array('redrawn' => ($list === 'redrawn')) + (array) $design);
+        }
+    }
+
+    return array_values($named);
+}
+
+/**
  * The design cards of the answers whose work files ws_talk_extras() has
  * read: one query for the files still there, one for their newest
  * versions.
  *
  * @param array $files answer id => ws_talk_work_file()
- * @return array answer id => card[]
+ * @return array answer id => card[]; redrawn: of an earlier answer's design
  */
 function ws_talk_design_cards($files)
 {
     $ids = array();
 
     foreach ((array) $files as $file) {
-        foreach ((array) ($file['designs'] ?? array()) as $design) {
+        foreach (ws_talk_designs_named($file) as $design) {
             $ids[] = (int) ($design['file_id'] ?? 0);
         }
     }
@@ -270,20 +299,36 @@ function ws_talk_design_cards($files)
         $names[(int) $row['id']] = (string) $row['name'];
     }
 
+    pg_picture_load();
+
     foreach ($ids as $id) {
         $newest = isset($names[$id]) ? pg_file_versions_newest($id) : null;
         $docs[$id] = $newest ? array(json_decode((string) $newest['doc_json'], true), (int) $newest['version_no']) : array(null, 0);
+
+        // A person's save carries an agent's mark along, its picture drawn.
+        if (is_array($docs[$id][0])) {
+            $docs[$id][0]['picture'] = ws_canvas_doc_mark($docs[$id][0], (string) $newest['source']);
+        }
     }
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $out = array();
 
     foreach ((array) $files as $answer_id => $file) {
-        foreach ((array) ($file['designs'] ?? array()) as $design) {
+        foreach (ws_talk_designs_named($file) as $design) {
             $id = (int) ($design['file_id'] ?? 0);
             $card = ws_talk_design_card((array) $design, $names[$id] ?? '', $docs[$id][0] ?? null, $docs[$id][1] ?? 0, $base, PATH);
 
             if ($card) {
+                // What the assistant's own look left open.
+                $card['left'] = '';
+                $card['redrawn'] = $design['redrawn'];
+
+                if (!empty($file['looks'])) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+                    $card['left'] = ws_look_left($file['looks'], 'canvas:' . $id, $docs[$id][1]);
+                }
+
                 $out[(int) $answer_id][] = $card;
             }
         }
@@ -478,6 +523,9 @@ function ws_talk_download($viewer, $request)
     }
 
     $reach = ws_talk_design_reach($viewer, (int) ($request['file_id'] ?? 0));
+
+    pg_picture_load();
+
     $newest = $reach ? pg_file_versions_newest((int) $reach[0]['file_id']) : null;
     $doc = $newest ? json_decode((string) $newest['doc_json']) : null;
 

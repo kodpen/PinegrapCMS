@@ -104,7 +104,7 @@ function test_order_membership_back_called_on_cancel_restore_and_return_refund()
 
 	pg_assert_same(1, substr_count($ecommerce, 'pg_order_membership_take_back($order_id);'), 'a cancellation takes them back');
 	pg_assert_same(1, substr_count($ecommerce, 'pg_order_membership_give_again($order_id);'), 'a restore gives them again');
-	pg_assert_same(1, substr_count($returns, 'pg_order_membership_take_back($return[\'order_id\'], $returned_quantities);'), 'a refunded return takes its units');
+	pg_assert_same(1, substr_count($returns, 'pg_order_refund_rights_back($return[\'order_id\'], $returned_quantities, '), 'a refunded return takes its units');
 	pg_assert_same(1, substr_count($module, 'pg_order_complete_line_membership($line,'), 'given through the completion\'s function');
 	pg_assert_same(2, substr_count($module, "<=> 'marketplace'"), 'a marketplace order gave no days: neither taken nor counted');
 }

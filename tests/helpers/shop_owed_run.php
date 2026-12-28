@@ -30,7 +30,7 @@ define('FORMS', true);
 define('OUTPUT_PATH', '/');
 define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 
-foreach (array('orders' => 'status TEXT', 'order_returns' => 'status TEXT', 'subscriptions' => 'status TEXT', 'shipping_tracking_numbers' => 'number TEXT', 'gift_cards' => 'user_id INTEGER') as $table => $column) {
+foreach (array('orders' => 'status TEXT', 'order_returns' => 'status TEXT', 'order_withdrawals' => 'status TEXT', 'subscriptions' => 'status TEXT', 'shipping_tracking_numbers' => 'number TEXT', 'gift_cards' => 'user_id INTEGER') as $table => $column) {
 	$database->exec("CREATE TABLE " . $table . " (id INTEGER PRIMARY KEY, " . $column . ")");
 
 	foreach ((array) ($site['rows'][$table] ?? array()) as $value) {

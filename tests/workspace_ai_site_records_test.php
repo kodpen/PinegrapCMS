@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 
 function workspace_ai_site_records_source($file, $function)
 {
@@ -43,7 +44,7 @@ function test_workspace_ai_site_records_scopes()
 	// event locations from ai_campaign_kinds.php, ads, auto dialogs, regions and
 	// designs from ai_design_kinds.php, gift cards, commissions
 	// and cart quotes from ai_store_kinds.php.
-	pg_assert_same(array('comment', 'campaign', 'return', 'subscription', 'subscription_address', 'menu_item', 'short_link', 'folder', 'calendar', 'booking', 'contact_group', 'event_location',
+	pg_assert_same(array('comment', 'campaign', 'return', 'subscription', 'subscription_address', 'menu_item', 'short_link', 'folder', 'calendar', 'booking', 'booking_room', 'booking_needs', 'contact_group', 'event_location',
 		'ad', 'ad_region', 'auto_dialog', 'common_region', 'design', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
 		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency'), array_keys($info));
 	pg_assert_same('contact_groups:read', $info['contact_group']['scope']);
@@ -93,7 +94,7 @@ function test_workspace_ai_site_records_panel_right()
 	// At run time the key's scopes are narrowed to the asker as the API
 	// narrows a key to its owner, and the right is asked again.
 	$reader = workspace_ai_site_records_source('includes/workspace/record_ai_site.php', 'ws_record_site_reader');
-	pg_assert_contains('api_load_owner((int) $asker[\'id\'])', $reader);
+	pg_assert_contains('$owner = ws_ai_asker_owner($asker);', $reader, 'the asker\'s own account (site_keeper_actor.php)');
 	pg_assert_contains('ws_report_ai_scopes($owner)', $reader);
 	pg_assert_contains('api_has_scope($scopes, $info[$kind][\'scope\'])', $reader);
 	pg_assert_contains('ws_record_site_right($asker, $kind)', $reader);
@@ -184,7 +185,7 @@ function test_workspace_ai_site_records_comment_answer()
 
 	pg_assert_same(array('order:4', 'comment:12'), $state['seen']);
 
-	$propose = workspace_ai_site_records_source('includes/workspace/ai.php', 'ws_ai_propose_change');
+	$propose = workspace_ai_site_records_source('includes/workspace/ai.php', 'ws_ai_propose_refusal');
 	pg_assert_contains('$tag = ($tag === \'\') ? $type : $tag;', $propose);
 
 	$read = workspace_ai_site_records_source('includes/workspace/record_ai_site.php', 'ws_record_site_comment_read');

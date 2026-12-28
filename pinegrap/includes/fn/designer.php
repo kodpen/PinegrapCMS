@@ -803,7 +803,7 @@ function _expand_shared_refs($html, $depth = 0, $ancestors = array())
     // Batch fetch — one query for every distinct shared id on the page
     // Also fetch system_region_config to detect system widgets.
     $ids_str = implode(',', $ids);
-    $rows    = db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN ($ids_str)");
+    $rows    = db_page_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN ($ids_str)");
     $by_id   = array();
     if ($rows) {
         foreach ($rows as $r) {
@@ -980,11 +980,12 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
     $away_spans = array();
 
     // A saved tree still binding a token a default part now draws gets the
-    // part here, the one door every render passes (widgets_parts.php).
+    // part here, the one door every render passes (widgets_parts.php). The
+    // label of a catalog path is then said in the page's language.
     foreach ($configs as $c_sid => $c_cfg) {
-        $configs[$c_sid]['_tree_json'] = pg_sw_default_parts_apply(
+        $configs[$c_sid]['_tree_json'] = pg_sw_say_labels(pg_sw_default_parts_apply(
             $c_cfg['_tree_json'], isset($c_cfg['regionType']) ? (string)$c_cfg['regionType'] : '', $c_cfg, $email
-        );
+        ));
     }
 
     // A widget's records show their pictures through bound ^^tokens^^, so
@@ -1052,6 +1053,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             if ($region_type === 'catalog_listing') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
                 $product_group_id = isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0;
+                pg_widget_load('catalog');
                 return _render_system_widget_catalog_listing($product_group_id, $tree_json, $sid, $cfg);
             }
 
@@ -1063,6 +1065,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             if ($region_type === 'catalog_item_view') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
                 $product_group_id = isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0;
+                pg_widget_load('catalog');
                 return pg_sw_name_quantity_boxes(pg_sw_quantity_boxes_as_text(
                     _render_system_widget_catalog_item_view($product_group_id, $tree_json, $sid, $cfg), '/^quantity$/'
                 ), '/^quantity$/');
@@ -1128,6 +1131,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             //              ^^__item_remove_url^^.
             if ($region_type === 'shopping_cart') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('cart');
                 // A cart in a market prints as it is, in its currency.
                 return pg_sw_name_quantity_boxes(pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg) {
                     return _render_system_widget_shopping_cart($tree_json, $sid, $cfg);
@@ -1156,6 +1160,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
                 // The visitor's last submit is read before rendering: the
                 // widget drops the form from the session as it draws.
                 $legal_values = pg_legal_documents_form_values('express_order');
+                pg_widget_load('cart');
                 return pg_legal_documents_inject(pg_sw_quantity_boxes_as_text(pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg) {
                     return _render_system_widget_express_order($tree_json, $sid, $cfg);
                 }), '/^quantity\[\d+\]$/'), $legal_values);
@@ -1205,32 +1210,35 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
 
             // The account widgets (widgets_account.php): each posts to the
             // processor of the legacy page type it stands in for. The login
-            // region is the header's view of the session; the cart link
-            // (widgets_cart.php) sits beside it. Favourites
-            // (widgets_wishlist.php) lists the visitor's saved products.
-            $account_renderers = array(
-                'login_region'      => '_render_system_widget_login_region',
-                'logout'            => '_render_system_widget_logout',
-                'change_password'   => '_render_system_widget_change_password',
-                'set_password'      => '_render_system_widget_set_password',
-                'account_profile'   => '_render_system_widget_account_profile',
-                'email_preferences' => '_render_system_widget_email_preferences',
-                'address_book'      => '_render_system_widget_address_book',
-                'account_security'  => '_render_system_widget_account_security',
-                'account_invoices'  => '_render_system_widget_account_invoices',
-                'account_email'     => '_render_system_widget_account_email',
-                'wishlist'          => '_render_system_widget_wishlist',
-                'cart_link'         => '_render_system_widget_cart_link',
-            );
-            if (isset($account_renderers[$region_type])) {
+            // region is the header's view of the session. Each is drawn by
+            // _render_system_widget_<kind>() of that file.
+            if (in_array($region_type, array('login_region', 'logout', 'change_password', 'set_password', 'account_profile',
+                'email_preferences', 'address_book', 'account_security', 'account_invoices', 'account_email'), true)) {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
-                return call_user_func($account_renderers[$region_type], $tree_json, $sid, $cfg, $mode);
+                pg_widget_load('account');
+                return call_user_func('_render_system_widget_' . $region_type, $tree_json, $sid, $cfg, $mode);
+            }
+
+            // 'wishlist' — Favourites, the visitor's saved products
+            // (widgets_wishlist.php).
+            if ($region_type === 'wishlist') {
+                if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('wishlist');
+                return _render_system_widget_wishlist($tree_json, $sid, $cfg, $mode);
+            }
+
+            // 'cart_link' — the header's cart (widgets_cart_link.php).
+            if ($region_type === 'cart_link') {
+                if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('cart_link');
+                return _render_system_widget_cart_link($tree_json, $sid, $cfg, $mode);
             }
 
             // 'error_page' — the site's error screen (widgets_error.php):
             // get_error_screen() renders the page that carries it.
             if ($region_type === 'error_page') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('error');
                 return _render_system_widget_error_page($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1238,6 +1246,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // page in that language (widgets_language.php).
             if ($region_type === 'language_switcher') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('language');
                 return _render_system_widget_language_switcher($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1246,6 +1255,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // widget's; the comments and their settings are the page's.
             if ($region_type === 'comments') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('comments');
                 return _render_system_widget_comments($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1254,6 +1264,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // (widgets_shipping_address.php).
             if ($region_type === 'shipping_address_and_arrival') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('shipping_address');
                 return _render_system_widget_shipping_address_and_arrival($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1261,6 +1272,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // posting to shipping_method.php (widgets_shipping_method.php).
             if ($region_type === 'shipping_method') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('shipping_method');
                 // A cart in a market prints as it is, in its currency.
                 return pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg, $mode) {
                     return _render_system_widget_shipping_method($tree_json, $sid, $cfg, $mode);
@@ -1272,6 +1284,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // (widgets_order_form.php).
             if ($region_type === 'order_form') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('order_form');
                 return _render_system_widget_order_form($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1280,6 +1293,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // (widgets_folder_view.php).
             if ($region_type === 'folder_view') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('folder_view');
                 return _render_system_widget_folder_view($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1287,6 +1301,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // photos of the page's folder (widgets_photo_gallery.php).
             if ($region_type === 'photo_gallery') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('photo_gallery');
                 return _render_system_widget_photo_gallery($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1294,6 +1309,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // posting to affiliate_sign_up_form.php (widgets_affiliate_sign_up.php).
             if ($region_type === 'affiliate_sign_up_form') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('affiliate_sign_up');
                 return _render_system_widget_affiliate_sign_up_form($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1301,6 +1317,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // the menu screen (widgets_menu.php).
             if ($region_type === 'menu_region') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('menu');
                 return _render_system_widget_menu_region($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1308,24 +1325,28 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // in a menu (widgets_menu.php).
             if ($region_type === 'menu_sequence_region') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('menu');
                 return _render_system_widget_menu_sequence_region($tree_json, $sid, $cfg, $mode);
             }
 
             // 'ad_region' — the ads of an ad region (widgets_ad_region.php).
             if ($region_type === 'ad_region') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('ad_region');
                 return _render_system_widget_ad_region($tree_json, $sid, $cfg, $mode);
             }
 
             // 'tag_cloud_region' — the keywords of a search results page (widgets_tag_cloud.php).
             if ($region_type === 'tag_cloud_region') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('tag_cloud');
                 return _render_system_widget_tag_cloud_region($tree_json, $sid, $cfg, $mode);
             }
 
             // 'google_reviews' — the business's Google rating and reviews (widgets_google_reviews.php).
             if ($region_type === 'google_reviews') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('google_reviews');
                 return _render_system_widget_google_reviews($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1333,6 +1354,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // hold (widgets_booking.php).
             if ($region_type === 'booking') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('booking');
                 return _render_system_widget_booking($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1340,6 +1362,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // the nightly accessibility report (widgets_accessibility.php).
             if ($region_type === 'accessibility_statement') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('accessibility');
                 return _render_system_widget_accessibility_statement($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1347,6 +1370,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // site access (widgets_data_view.php). No layout is needed: the
             // view follows it when no part is bound.
             if ($region_type === 'data_view') {
+                pg_widget_load('data_view');
                 return _render_system_widget_data_view($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1354,6 +1378,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // posting to billing_information.php (widgets_billing_information.php).
             if ($region_type === 'billing_information') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('billing_information');
                 return _render_system_widget_billing_information($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1364,6 +1389,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             if ($region_type === 'order_preview') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
                 $legal_values = pg_legal_documents_form_values('order_preview');
+                pg_widget_load('order_preview');
                 return pg_legal_documents_inject(_render_system_widget_order_preview($tree_json, $sid, $cfg, $mode), $legal_values);
             }
 
@@ -1388,10 +1414,10 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             } finally {
                 pg_sw_finish_close();
             }
-            $out = $email ? pg_sw_finish_widget_html($out, $scope)
-                : pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias(pg_sw_finish_widget_html($out, $scope))));
+            $out = pg_shop_html_with_texts(pg_sw_finish_widget_html($out, $scope));
+            if (!$email) $out = pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias($out)));
             if (isset($away[$sid])) $away_spans += pg_sw_away_take($out, array_keys($away[$sid]));
-            return $out;
+            return pg_sw_drawn_mark($out, pg_sw_drawn_name(isset($configs[$sid]['_name']) ? $configs[$sid]['_name'] : '', $kind));
         },
         $html
     );
@@ -2214,14 +2240,18 @@ function pg_page_draft_ready($recheck = false)
 
 /**
  * The private folder drafts are kept in, created on first use when $create
- * is set. 0 before the upgrade, or while there is none.
+ * is set. 0 before the upgrade, or while there is none; that answer is kept
+ * for the request too, as a list asks about every page, until a call that
+ * creates the folder.
  */
 function pg_page_draft_folder_id($create = false)
 {
     static $cached = 0;
+    static $none = false;
 
     if (!pg_page_draft_ready()) return 0;
     if ($cached > 0) return $cached;
+    if ($none && !$create) return 0;
 
     $id = (int)db_value("SELECT draft_folder_id FROM config");
 
@@ -2237,7 +2267,10 @@ function pg_page_draft_folder_id($create = false)
         return $id;
     }
 
-    if (!$create) return 0;
+    if (!$create) {
+        $none = true;
+        return 0;
+    }
 
     $root_id    = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
     $root_level = (int)db_value("SELECT folder_level FROM folder WHERE folder_id = '$root_id'");
@@ -2320,6 +2353,248 @@ function pg_page_draft_publish_folder($page_id)
     }
 
     return (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
+}
+
+/**
+ * The folder whose rights decide about a page: the one a draft is published
+ * to, and for every other page the one it sits in. Every screen, list and
+ * picker asks this (or pg_page_judged_folder_sql(), pg_page_draft_judged_folders()),
+ * so they agree on who may work on a draft.
+ *
+ * @param int $page_id
+ * @param int $page_folder the folder the page sits in
+ * @return int
+ */
+function pg_page_judged_folder($page_id, $page_folder)
+{
+    return (((int)$page_id > 0) && pg_page_is_draft($page_folder))
+        ? pg_page_draft_publish_folder($page_id)
+        : (int)$page_folder;
+}
+
+/**
+ * Whether the signed-in user may edit a page: check_edit_access() of the
+ * folder that decides about it.
+ *
+ * @param int $page_id
+ * @param int $page_folder the folder the page sits in
+ * @return bool
+ */
+function pg_page_edit_access($page_id, $page_folder)
+{
+    // A manager and above edits every folder: which one it is changes nothing.
+    if (defined('USER_ROLE') && (USER_ROLE < 3)) return check_edit_access($page_folder);
+
+    return check_edit_access(pg_page_judged_folder($page_id, $page_folder));
+}
+
+/**
+ * pg_page_edit_access() asked of a named person, not of whoever is signed in.
+ *
+ * @param int $page_id
+ * @param int $page_folder the folder the page sits in
+ * @param int $user_id
+ * @param int $role
+ * @return bool
+ */
+function pg_page_person_edit_access($page_id, $page_folder, $user_id, $role)
+{
+    return ((int)$role < 3) || (bool)pg_folder_edit_access(pg_page_judged_folder($page_id, $page_folder), (int)$user_id, (int)$role);
+}
+
+/**
+ * Whether this visitor may view a page. A page that is not a draft follows
+ * its folder (check_view_access()); a draft, pg_page_draft_view_access().
+ *
+ * @param int  $page_id
+ * @param int  $page_folder  the folder the page sits in
+ * @param bool $always_grant check_view_access()'s second argument
+ * @return bool
+ */
+function pg_page_view_access($page_id, $page_folder, $always_grant = false)
+{
+    if (!pg_page_is_draft($page_folder)) return (bool)check_view_access($page_folder, $always_grant);
+
+    return pg_page_draft_view_access($page_id, $page_folder, pg_session_view_person());
+}
+
+/**
+ * pg_page_view_access() for a list that goes through its rows: each folder is
+ * asked once, and what the drafts are judged by is read once, at the first
+ * draft.
+ *
+ * @param bool $always_grant check_view_access()'s second argument
+ * @return callable function ($page_id, $page_folder): bool
+ */
+function pg_page_view_checker($always_grant = false)
+{
+    $folders = array();
+    $judged  = null;
+
+    return function ($page_id, $page_folder) use ($always_grant, &$folders, &$judged) {
+        $page_folder = (int)$page_folder;
+
+        if (pg_page_is_draft($page_folder)) {
+            $person = pg_session_view_person();
+            if (($judged === null) && !empty($person['signed_in']) && ($person['role'] >= 3)) $judged = pg_page_draft_judged_folders();
+
+            return pg_page_draft_view_access($page_id, $page_folder, $person, $judged);
+        }
+
+        if (!isset($folders[$page_folder])) $folders[$page_folder] = (bool)check_view_access($page_folder, $always_grant);
+
+        return $folders[$page_folder];
+    };
+}
+
+/**
+ * pg_page_view_access() asked of a named person, not of whoever is signed in.
+ *
+ * @param int   $page_id
+ * @param int   $page_folder the folder the page sits in
+ * @param array $person      as pg_folder_view_access() takes it
+ * @return bool
+ */
+function pg_page_person_view_access($page_id, $page_folder, $person)
+{
+    return pg_page_is_draft($page_folder)
+        ? pg_page_draft_view_access($page_id, $page_folder, $person)
+        : (bool)pg_folder_view_access($page_folder, $person);
+}
+
+/**
+ * Who views a draft: a manager and above, whoever may edit the folder it is
+ * published to, and whoever may view both that folder and the Drafts folder.
+ * Never a visitor who is not signed in, however open the two folders are.
+ *
+ * @param int        $page_id
+ * @param int        $page_folder the Drafts folder
+ * @param array      $person      as pg_folder_view_access() takes it
+ * @param array|null $judged      pg_page_draft_judged_folders()
+ * @return bool
+ */
+function pg_page_draft_view_access($page_id, $page_folder, $person, $judged = null)
+{
+    if (empty($person['signed_in'])) return false;
+
+    $id   = (int)($person['id'] ?? 0);
+    $role = (int)($person['role'] ?? 3);
+    if ($role < 3) return true;
+
+    $folder = (int)($judged[(int)$page_id] ?? pg_page_judged_folder($page_id, $page_folder));
+
+    // The folder a page is published to is never a Workspace one, so the rank
+    // and the rights alone answer, on every page drawn.
+    return pg_folder_edit_right($folder, $id, $role)
+        || (pg_folder_view_access($page_folder, $person) && pg_folder_view_access($folder, $person));
+}
+
+/**
+ * The folders a draft can be published to (every one but the Drafts folder
+ * and the recycle bin with the folders under it), and the top folder, which
+ * a draft goes to when its own is none of them.
+ *
+ * @return array 'offered' => folder ids, 'top' => folder id
+ */
+function pg_page_draft_targets()
+{
+    $off  = array_flip(pg_page_off_site_folder_ids());
+    $out  = array('offered' => array(), 'top' => 0);
+    $rows = db_items("SELECT folder_id, folder_parent FROM folder ORDER BY folder_id");
+
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        $id = (int)$row['folder_id'];
+        if (((int)$row['folder_parent'] === 0) && ($out['top'] === 0)) $out['top'] = $id;
+        if (!isset($off[$id])) $out['offered'][] = $id;
+    }
+
+    return $out;
+}
+
+/**
+ * pg_page_judged_folder() of every draft in one read, for a list that goes
+ * through its rows: `$judged[$page_id] ?? $page_folder`.
+ *
+ * @return array page id => folder id
+ */
+function pg_page_draft_judged_folders()
+{
+    $draft = pg_page_draft_folder_id(false);
+    if ($draft <= 0) return array();
+
+    $rows = db_items(
+        "SELECT page.page_id, page_drafts.folder_id
+         FROM page
+         LEFT JOIN page_drafts ON page_drafts.page_id = page.page_id
+         WHERE page.page_folder = '$draft'");
+    if (!is_array($rows) || !$rows) return array();
+
+    $targets = pg_page_draft_targets();
+    $offered = array_flip($targets['offered']);
+    $out     = array();
+    foreach ($rows as $row) {
+        $out[(int)$row['page_id']] = isset($offered[(int)$row['folder_id']]) ? (int)$row['folder_id'] : $targets['top'];
+    }
+
+    return $out;
+}
+
+/**
+ * The condition that keeps the pages whose deciding folder
+ * (pg_page_judged_folder()) is one of these. It names only the table `page`,
+ * and MySQL finds the drafts itself: no read a page.
+ *
+ * @param array $folder_ids
+ * @return string
+ */
+function pg_page_judged_folder_sql($folder_ids)
+{
+    $draft   = pg_page_draft_folder_id(false);
+    $targets = (($draft > 0) && $folder_ids) ? pg_page_draft_targets() : array('offered' => array(), 'top' => 0);
+
+    return pg_page_judged_folder_condition($folder_ids, $draft, $targets['offered'], $targets['top']);
+}
+
+/**
+ * The condition of pg_page_judged_folder_sql(). Pure.
+ *
+ * @param array $folder_ids the folders whose pages are kept
+ * @param int   $draft      the Drafts folder, 0 when there is none
+ * @param array $offered    the folders a draft can be published to
+ * @param int   $top        the top folder
+ * @return string
+ */
+function pg_page_judged_folder_condition($folder_ids, $draft, $offered, $top)
+{
+    $folder_ids = array_values(array_unique(array_map('intval', $folder_ids)));
+    if (!$folder_ids) return '(1 = 0)';
+
+    $draft = (int)$draft;
+    if ($draft <= 0) return '(page.page_folder IN (' . implode(', ', $folder_ids) . '))';
+
+    $offered = array_map('intval', $offered);
+    $own     = array_values(array_diff($folder_ids, array($draft)));
+
+    // A draft without a folder to go to (no row, a folder that is gone or
+    // binned) goes to the top folder, so with the top folder kept only the
+    // drafts of the other folders are left out.
+    if (in_array((int)$top, $folder_ids, true)) {
+        $others = array_values(array_diff($offered, $folder_ids));
+        $drafts = $others
+            ? ' AND page.page_id NOT IN (SELECT page_drafts.page_id FROM page_drafts WHERE page_drafts.folder_id IN (' . implode(', ', $others) . '))'
+            : '';
+    } else {
+        $kept = array_values(array_intersect($offered, $folder_ids));
+        $drafts = $kept
+            ? ' AND page.page_id IN (SELECT page_drafts.page_id FROM page_drafts WHERE page_drafts.folder_id IN (' . implode(', ', $kept) . '))'
+            : null;
+    }
+
+    $parts = array();
+    if ($own) $parts[] = 'page.page_folder IN (' . implode(', ', $own) . ')';
+    if ($drafts !== null) $parts[] = '(page.page_folder = ' . $draft . $drafts . ')';
+
+    return $parts ? '(' . implode(' OR ', $parts) . ')' : '(1 = 0)';
 }
 
 /**
@@ -3175,7 +3450,7 @@ function pg_designer_delete_design($style_id, $user, $collab_key = '')
     $bin_ready = pg_recycle_ready();
     if (!$bin_ready) {
         if ((int)db_value("SELECT COUNT(page_id) FROM page WHERE page_style = '$style_id'") > 0) {
-            $out['error'] = lang('The recycle bin is not available. Delete the page from the pages list instead.');
+            $out['error'] = lang('The Recycle Bin is not available. Delete the page from the pages list instead.');
             return $out;
         }
     } else {
@@ -4150,7 +4425,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // page's id lets the warnings ask that once a widget is found, and a
     // page saved with the pages that name it is marked
     // (pg_designer_mark_comment_email_pages()).
-    if ($vt['ok'] && function_exists('pg_comments_save_warnings')) {
+    if ($vt['ok']) {
+        pg_widget_load('comments');
         $cw_tree = json_decode(!empty($vt['cleaned_json']) ? $vt['cleaned_json'] : $tree_raw, true);
         $cw_on   = array_key_exists('pg_comments', $page) && in_array($page['pg_comments'], array(1, '1', true), true);
         foreach (pg_comments_save_warnings($cw_tree, $cw_on, $name, $page_id, !empty($page['comments_email_page'])) as $w) $warnings[] = $w;
@@ -4663,7 +4939,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // The Design Canvas pictures the page's own code shows wait to be drawn
     // in the other languages, and their texts go to the same engines
     // (includes/fn/picture_translation.php).
-    if (function_exists('pg_picture_tr_page_saved') && $multi_ready && $page_id > 0 && $tree_code !== '') {
+    if ($multi_ready && $page_id > 0 && $tree_code !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
         pg_picture_tr_page_saved(pg_designer_resolve_output_placeholders($tree_code, (string)PATH), (int)($user['id'] ?? 0));
     }
 
@@ -6188,6 +6465,15 @@ function &_pg_parent_stack()
     return $stack;
 }
 
+// Whether an Image element stands in a <picture> with its modern formats: not
+// an image of a classic page (_bare, set by the importer), whose theme may
+// read or style the direct child <img>, nor one whose parent styles its
+// direct children, unless it has a ratio box of its own.
+function _pg_img_takes_picture($props, $in_ratio)
+{
+    return empty($props['_bare']) && ($in_ratio || !_pg_parent_styles_children());
+}
+
 // Whether the element being drawn is the direct child of one whose CSS styles
 // its direct children: Bootstrap's .ratio (.ratio > *) and .row (.row > *).
 // An image there cannot be wrapped in a <picture>, which would take that
@@ -6807,6 +7093,7 @@ function _render_component_html($props, $pad, $kids = '')
             // The languages and the addresses are the request's, not the
             // saved page's: a placeholder the page's last pass draws the
             // switcher into (pg_language_switcher_expand()).
+            pg_widget_load('language');
             $html .= $pad . pg_language_switcher_placeholder($props) . "\n";
             break;
 
@@ -7465,7 +7752,8 @@ function _render_content_html($props, $pad, $kids = '')
             // <source>s in a <picture>, unless the element around it styles
             // its direct children (.row, .ratio). A srcset written in the
             // Attributes panel (imported markup) is the author's and stays
-            // alone. How it loads: pg_img_loading_attrs().
+            // alone. An image of a classic page (_pg_img_takes_picture())
+            // gets the srcset only. How it loads: pg_img_loading_attrs().
             $_written  = _pg_attr_names($props);
             $_sets     = ($raw_src !== '' && $raw_src !== '#' && !in_array('srcset', $_written, true)) ? pg_img_responsive($raw_src) : null;
             $_loading  = pg_img_loading_attrs(isset($props['loading']) ? $props['loading'] : '', $_written);
@@ -7479,12 +7767,12 @@ function _render_content_html($props, $pad, $kids = '')
                 // only with a height from the markup or from its own ratio
                 // box, whose height the image takes.
                 $_auto  = $_lazy && $_fills && ($_in_ratio || pg_img_height_given('<img' . $h_attr . ($cls ? ' class="' . $cls . '"' : '') . $obj_pos . $img_extra . '>'));
-                $_sizes = in_array('sizes', $_written, true) ? _user_attr_value($props, 'sizes') : pg_img_sizes($img_w_raw, $_sets['width'], $_auto, !$_in_ratio && pg_img_shrinks($cls));
+                $_sizes = in_array('sizes', $_written, true) ? _user_attr_value($props, 'sizes') : pg_img_sizes($img_w_raw, $_sets['width'], $_auto, !$_in_ratio && pg_img_shrinks($cls), !empty($props['_bare']) ? 30 : 0);
                 if ($_sets['srcset'] !== '') {
                     $_resp .= ' srcset="' . h($_sets['srcset']) . '"';
                     if (!in_array('sizes', $_written, true)) $_resp .= ' sizes="' . h($_sizes) . '"';
                 }
-                if ($_in_ratio || !_pg_parent_styles_children()) $_sources = $_sets['sources'];
+                if (_pg_img_takes_picture($props, $_in_ratio)) $_sources = $_sets['sources'];
                 // In its own .ratio box the <picture> is the box's child and
                 // the image fills it, as it did as the child itself.
                 if ($_sources && $_in_ratio) $cls .= ($cls ? ' ' : '') . 'w-100 h-100';
@@ -7928,26 +8216,21 @@ function get_style_designer_regions_as_json()
 
     // Pages built with the Search Results widget: the Tag Cloud widget links
     // to them too (the classic tag cloud region does not).
-    if (function_exists('pg_sw_widget_pages')) {
-        foreach (pg_sw_widget_pages('search_results') as $row) {
-            $data['tag_cloud_widget_pages'][] = (string)$row['page_name'];
-        }
-        $data['tag_cloud_widget_pages'] = array_values(array_unique($data['tag_cloud_widget_pages']));
-        sort($data['tag_cloud_widget_pages']);
+    foreach (pg_sw_widget_pages('search_results') as $row) {
+        $data['tag_cloud_widget_pages'][] = (string)$row['page_name'];
     }
+    $data['tag_cloud_widget_pages'] = array_values(array_unique($data['tag_cloud_widget_pages']));
+    sort($data['tag_cloud_widget_pages']);
 
     // The design and the audience of each of those pages, so the picker
     // can mark another design's page or a draft, and a new widget takes an
     // open page of the design being edited.
-    if (function_exists('pg_tcw_page_info')) {
-        $styles = array();
-        $result = mysqli_query(db::$con, "SELECT style_id, style_name FROM style") or output_error(lang('Query failed.'));
-        while ($row = mysqli_fetch_assoc($result)) { $styles[(int)$row['style_id']] = (string)$row['style_name']; }
-        if (function_exists('pg_sw_widget_pages')) {
-            $tag_cloud_pages = array_merge($tag_cloud_pages, pg_sw_widget_pages('search_results'));
-        }
-        $data['tag_cloud_page_info'] = (object)pg_tcw_page_info($tag_cloud_pages, $styles, 'get_access_control_type');
-    }
+    pg_widget_load('tag_cloud');
+    $styles = array();
+    $result = mysqli_query(db::$con, "SELECT style_id, style_name FROM style") or output_error(lang('Query failed.'));
+    while ($row = mysqli_fetch_assoc($result)) { $styles[(int)$row['style_id']] = (string)$row['style_name']; }
+    $tag_cloud_pages = array_merge($tag_cloud_pages, pg_sw_widget_pages('search_results'));
+    $data['tag_cloud_page_info'] = (object)pg_tcw_page_info($tag_cloud_pages, $styles, 'get_access_control_type');
 
     $result = mysqli_query(db::$con, "SELECT page_name as name FROM page WHERE (
             (page_type = 'folder view') OR (page_type = 'photo gallery') OR (page_type = 'custom form') OR
@@ -9142,6 +9425,10 @@ function _pg_tpl_builtin_load($file)
     $tpl = _pg_tpl_include($file);
     if (!is_array($tpl) || empty($tpl['pages']) || !is_array($tpl['pages'])) return null;
     if (!_pg_tpl_requirement_met(isset($tpl['requires']) ? $tpl['requires'] : '')) return null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+    $tpl = pg_withdrawal_template_footer($tpl);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_way_back.php');
+    $tpl = pg_design_template_way_back($tpl);
     $tpl['builtin'] = true;
     return _pg_tpl_normalize($tpl, $id);
 }
@@ -9235,9 +9522,11 @@ function pg_design_template_today()
 }
 
 // Runs a template file in a scope of its own: the variables it sets while
-// building its pages (an $id in a loop) cannot overwrite the list above.
+// building its pages (an $id in a loop) cannot overwrite the list above. The
+// one place a template is read: what the templates name is loaded here.
 function _pg_tpl_include($file)
 {
+    pg_widget_load('template');
     return include $file;
 }
 
@@ -9867,6 +10156,8 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
             db("INSERT INTO products_groups_xref (product, product_group, sort_order, featured, featured_sort_order, new_date)
                 VALUES ('$pid', '$gid', '$n', '" . (!empty($p['featured']) ? 1 : 0) . "', '" . (!empty($p['featured']) ? $n : 0) . "',
                         '" . (!empty($p['new']) ? $today : '0000-00-00') . "')");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+            pg_tag_cloud_follow_products($pid);
         }
     };
 
@@ -11266,6 +11557,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         if (empty($w['starter'])) continue;
         $cfg  = json_decode((string)$w['system_region_config'], true);
         $kind = pg_sw_widget_kind($cfg);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
         $tree = ($kind !== '' && isset($starters[$kind]))
             ? _pg_tpl_clean_starter(pg_design_template_starter_add(pg_design_starter_for_store($starters[$kind]), isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
             : null;
@@ -11433,6 +11725,8 @@ function pg_design_template_install($template_id, $user, $opts = array())
         foreach (array_merge($form_plan['order'], $form_plan['again']) as $form_page_id) {
             pg_cf_reconcile_page_form($form_page_id, (int)$user['id'], $form_settings[$form_page_id]);
         }
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_save.php');
+        if (($binding_refused = pg_cf_contact_field_refused_text()) !== '') $warnings[] = $binding_refused;
     }
 
     // One home page: the one just marked.
@@ -11453,8 +11747,11 @@ function pg_design_template_install($template_id, $user, $opts = array())
         }
     }
 
-    // The new design's pages and records are in the site search after the
-    // next scheduled tick, not the next day's index run.
+    // The new design's pages and records are in the site search at once when
+    // the caller has the noted pages read (update_search_index.php for new
+    // pages, as the installer does), else after the next scheduled tick.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_new_pages.php');
+    pg_search_new_pages_note($written_pages);
     if (function_exists('pg_search_index_refresh_soon')) pg_search_index_refresh_soon();
 
     // The template's blog form, for the dashboard's "Write a post": nothing
@@ -11510,7 +11807,15 @@ function _pg_tpl_preview_tree($node, $tpl, $depth = 0, $context = null)
             if (!_pg_tpl_requirement_met(isset($w['requires']) ? $w['requires'] : '')) return null;
             $layout = ($w['tree'] === 'starter') ? _pg_tpl_preview_starter_tree(pg_sw_widget_kind(isset($w['config']) ? $w['config'] : array())) : $w['tree'];
             if (!is_array($layout)) return null;
-            $wrap = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => ''),
+            $kind = pg_sw_widget_kind(isset($w['config']) ? $w['config'] : array());
+            if ($kind === 'custom_form') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_preview_forms.php');
+                $layout = _pg_tpl_preview_form_tree($layout);
+            }
+            // A form without a <form> element is named for the preview's script.
+            $is_form = in_array($kind, array('custom_form', 'login_form', 'registration', 'forgot_password'), true);
+            $wrap = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => '')
+                              + ($is_form ? array('_attrs' => array(array('name' => 'data-pg-preview-form', 'value' => ''))) : array()),
                           'children' => isset($layout['children']) ? $layout['children'] : array());
             return _pg_tpl_preview_tree($wrap, $tpl, $depth + 1, _pg_tpl_preview_context($tpl, $w));
         }
@@ -11748,11 +12053,13 @@ function pg_design_template_preview_html($template_id, $page_key, $look = '', $p
     if (!empty($fw['bootstrap'])) $head .= '<link rel="stylesheet" href="' . h(pg_design_icons_url()) . '">';
     if (function_exists('pg_design_theme_links')) $head .= pg_design_theme_links($look, $palette, $tpl['framework']);
     $head .= _pg_tpl_preview_assets($tpl, (string)$page_key);
-    // A preview is looked at, not used: nothing on it is submitted.
-    $head .= '<style>form{pointer-events:none}</style>';
+    // A picture of the page has no script to stop a form being sent; where the
+    // scripts run, _pg_tpl_preview_foot() takes this off and answers instead.
+    $head .= '<style id="pg-preview-still">form{pointer-events:none}</style>';
     $foot = ($fw['js'] !== '') ? '<script src="' . h($fw['js']) . '"></script>' : '';
     $foot .= '<script>try{parent.postMessage({pgDesignPreview:' . json_encode((string)$page_key) . '},"*")}catch(e){}</script>';
     $html = pg_sw_hide_empty_fields($html);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_preview_forms.php');
     $foot .= _pg_tpl_preview_foot($html);
 
     $html = preg_replace('~<!--pg-active:(?:begin|end)-->~', '', $html);
@@ -12313,9 +12620,9 @@ function pg_designer_preview_widgets($page_id, $widgets, $comment_settings = arr
     // around this request are neither read nor cleared; the comment settings
     // the editor holds for the page.
     $saved_ctx      = pg_sw_render_context(array('email' => false, 'page_id' => $page_id));
-    $saved_comments = function_exists('pg_comments_widget_pages') ? pg_comments_widget_pages(array()) : null;
+    $saved_comments = pg_comments_widget_pages(array());
     $saved_preview  = null;
-    $preview_set    = function_exists('pg_comments_preview_page') && $page_id > 0
+    $preview_set    = $page_id > 0
         && is_array($comment_settings) && !empty($comment_settings);
     if ($preview_set) {
         $saved_preview = pg_comments_preview_page(array('page_id' => $page_id, 'columns' => pg_comment_editor_columns($comment_settings)));
@@ -12374,8 +12681,9 @@ function pg_designer_preview_widgets($page_id, $widgets, $comment_settings = arr
             );
             // A Data view of a table for members or named people offers
             // "Visitor" ("Signed out" / "Signed in").
-            if ($type === 'data_view' && pg_data_view_widget_offers_visitor($cfg)) {
-                $setups[(int)$sid]['visitor'] = true;
+            if ($type === 'data_view') {
+                pg_widget_load('data_view');
+                if (pg_data_view_widget_offers_visitor($cfg)) $setups[(int)$sid]['visitor'] = true;
             }
 
             $html = pg_preview_as_while($setup, function () use ($sid) {
@@ -12398,7 +12706,7 @@ function pg_designer_preview_widgets($page_id, $widgets, $comment_settings = arr
         pg_error_throws($saved_throw);
         pg_sw_preview_overrides(array());
         pg_sw_render_context($saved_ctx);
-        if (is_array($saved_comments)) pg_comments_widget_pages($saved_comments);
+        pg_comments_widget_pages($saved_comments);
         if ($preview_set) {
             pg_comments_preview_page(array());
             if (is_array($saved_preview)) pg_comments_preview_page($saved_preview);

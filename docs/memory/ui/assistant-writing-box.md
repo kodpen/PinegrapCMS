@@ -12,13 +12,13 @@ module: assistant_panel
 ## How does a file of the file manager reach the talk?
 - It rides above the field as `{library: id, name}` until the line is sent, as an upload does. `assistant_talk_attach` gets `file_id` (JSON, no form part).
 - `pg_assistant_talk_attach_way()` (pure) refuses an id that is no positive whole number with "Sorry, we could not find the file." before the talk is opened; a good id goes to `ws_library_attach` → `ws_library_send()`: a copy, the same refusals, ceiling and who may pick which file (`workspace/workspace-file-manager-files.md`).
-- `ws_library_attach` tags a talk's line with `asked_place` as `ws_send` and `ws_attach` do. `assistant_talk_attach` takes `place` from the request (`pg_assistant_panel_place()`), so a file sent in the Workspace's talk reads "Workspace", not the panel.
+- `ws_library_attach` tags a talk's line with `asked_place` as `ws_send` and `ws_attach` do. `assistant_talk_attach` takes `place` from the request (`pg_assistant_panel_place()`), so a file sent in the column on the Workspace reads "Workspace", not the panel.
 
 ## How does a sent file show in the talk?
 - `ws_talk_line()` carries `file` (name, url) and `ws_talk_view_lines()` keeps a line with a file and no words; the talk draws it under the words as a link `.pg-assistant-line-file`. Before #15732 the talk showed only the words, and a file sent alone was not drawn at all.
 
 ## What does the picker do in the Workspace?
-- Picking another assistant calls `opts.onPick`; the Workspace passes `showAssistant(key)`: that talk opens in place and the address becomes `?assistant=<key>`. Before #15732 it passed none and the list only closed.
+- Picking another assistant calls `opts.onPick`: the column reads that talk and keeps the choice for the session.
 
 ## What does the box keep across a send or a pick?
 - After a send or a / command, the field is emptied only while it still holds the sent words (`clearSent()`): it stays open while the request is out, and words typed meanwhile stay. Before #15901 they were wiped.

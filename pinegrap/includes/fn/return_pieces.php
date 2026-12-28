@@ -178,6 +178,7 @@ function pg_return_pieces_lines(array $lines, $except = 0)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 
     $rows = array();
 
@@ -199,7 +200,7 @@ function pg_return_pieces_lines(array $lines, $except = 0)
         LEFT JOIN products ON products.id = order_items.product_id
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
         LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
-        WHERE form_data.order_item_id IN (" . $in . ")
+        WHERE form_data.order_item_id IN (" . $in . ")" . pg_form_data_part_sql(0) . "
         ORDER BY form_data.quantity_number, (form_fields.id IS NULL), form_fields.sort_order, form_data.id") as $row) {
         $rows[(int) $row['order_item_id']][] = $row;
     }
@@ -339,6 +340,8 @@ function pg_return_pieces_differ($items, $sent)
  */
 function pg_return_piece_label(array $line, $piece)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $text = (string) ($line['texts'][$piece] ?? '');
 
     if (isset($line['tickets'][$piece])) {
@@ -353,25 +356,28 @@ function pg_return_piece_label(array $line, $piece)
 /**
  * What a returned line says of its pieces: the ones that come back, or the
  * answers of the one form they share; for tickets both. Nothing when it was
- * not said. Pure.
+ * not said. Last the variant wished for instead, where there is one. Pure.
  *
  * @param array $line forms, texts, tickets, shared, pieces (the ones that
- *                    come back)
+ *                    come back), exchange (pg_return_items_of())
  * @return string[] plain text
  */
 function pg_return_pieces_told(array $line)
 {
-    $told = array_filter(array((string) ($line['shared'] ?? '')), 'strlen');
+    $wish = ((string) ($line['exchange'] ?? '') !== '')
+        ? array(lang(array('string' => 'Wants instead: {var:1}', 'vars' => array((string) $line['exchange'])))) : array();
 
     if (((int) ($line['forms'] ?? 0) === 1) && empty($line['tickets'])) {
-        return array_values(array_filter(array((string) ($line['texts'][1] ?? '')), 'strlen'));
+        return array_merge(array_values(array_filter(array((string) ($line['texts'][1] ?? '')), 'strlen')), $wish);
     }
+
+    $told = array_filter(array((string) ($line['shared'] ?? '')), 'strlen');
 
     foreach (pg_return_pieces_list($line['pieces'] ?? array()) as $piece) {
         $told[] = pg_return_piece_label($line, $piece);
     }
 
-    return $told;
+    return array_merge($told, $wish);
 }
 
 /**
@@ -533,6 +539,8 @@ function pg_return_pieces_kept(array $line, $liveform)
  */
 function pg_return_pieces_choosable(array $return)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $lines = array();
 
     if (!pg_return_pieces_ready() || !in_array((string) $return['status'], pg_return_open_statuses(), true)) {

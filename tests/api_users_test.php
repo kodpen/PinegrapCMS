@@ -252,7 +252,19 @@ function test_api_users_routes_reach_a_handler_under_the_users_scope()
 		}
 	}
 
-	pg_assert_same(array('users.list', 'users.get', 'users.create', 'users.update', 'users.delete', 'users.delete_post'), $found);
+	pg_assert_same(array('users.list', 'users.get', 'users.create', 'users.update', 'users.own_contact', 'users.delete', 'users.delete_post'), $found);
+}
+
+// The router spells the domain of a posted address in its xn-- form: the
+// stored address sent back is no change, another one is.
+function test_api_user_address_sent_back_is_no_change()
+{
+	$fields = array('email' => "ada@m\u{fc}nchen.de") + api_user_fields_new();
+	$same = api_user_fields_apply($fields, array('email' => 'ada@xn--mnchen-3ya.de'), 0, array(), array());
+	pg_assert_same("ada@m\u{fc}nchen.de", $same['fields']['email'] ?? $same['email'] ?? null);
+
+	$new = api_user_fields_apply($fields, array('email' => 'ada@example.com'), 0, array(), array());
+	pg_assert_same('ada@example.com', $new['fields']['email'] ?? $new['email'] ?? null);
 }
 
 // The role a write gives is strictly below the owner's: an administrator's
@@ -381,7 +393,7 @@ function test_api_users_delete_names_and_cancels_subscriptions()
 	$body = substr($source, strpos($source, 'function api_users_delete('));
 	$places = array();
 
-	foreach (array("api_require_scope('customers:write')", "'running_subscriptions' => \$running, 'shown_records' => \$shown));\n\n\tif (!empty(\$params['cancel_subscriptions']))", 'pg_user_cancel_subscriptions(', "api_fail(409, 'subscription_move_refused'", 'pg_user_delete(', "'deleted' => true, 'running_subscriptions' => \$running, 'shown_records' => \$shown") as $part) {
+	foreach (array("api_require_scope('customers:write')", "api_dry_run_stop('deleted', 'user', ", "api_fail(422, 'tables_unanswered'", 'pg_user_cancel_subscriptions(', "api_fail(409, 'subscription_move_refused'", 'pg_user_tables_hand_over(', 'pg_user_delete(', 'pg_user_tables_delete(', "'deleted' => true, 'running_subscriptions' => \$running, 'shown_records' => \$shown") as $part) {
 		$at = strpos($body, $part);
 		pg_assert_true($at !== false, $part);
 		$places[] = $at;
@@ -389,7 +401,7 @@ function test_api_users_delete_names_and_cancels_subscriptions()
 
 	$sorted = $places;
 	sort($sorted);
-	pg_assert_same($sorted, $places, 'scope, dry run, cancel, refusal, delete, answer');
+	pg_assert_same($sorted, $places, 'scope, dry run, tables, cancel, refusal, delete, answer');
 
 	foreach (array('users.delete' => 'query', 'users.delete_post' => 'body') as $id => $in) {
 		foreach (api_schema() as $endpoint) {
@@ -398,6 +410,10 @@ function test_api_users_delete_names_and_cancels_subscriptions()
 				pg_assert_same(array($in, 'bool', false), array($param[0]['in'], $param[0]['type'], !empty($param[0]['required'])), $id);
 				pg_assert_same('integer[]', $endpoint['returns']['running_subscriptions']);
 				pg_assert_same('integer?', $endpoint['returns']['shown_records']);
+				pg_assert_same('UserTable[]', $endpoint['returns']['tables']);
+				$types = array_column($endpoint['params'], 'type', 'name');
+				pg_assert_same(array('bool', 'int'), array($types['tables_delete_used'], $types['tables_to']), $id);
+				pg_assert_true(isset($types['tables_hand_over'], $types['tables_delete']), $id);
 			}
 		}
 	}

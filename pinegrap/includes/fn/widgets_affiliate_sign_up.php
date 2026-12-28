@@ -310,29 +310,6 @@ function pg_aff_code_earned($code)
 }
 
 /**
- * What an affiliate's link does on arrival when visits are not recorded:
- * the code is kept for the visit, as a referral link's is
- * (pg_referral_arrival()), so the affiliate is paid for the order. With
- * visits recorded init_tracking() keeps it, in the cookie too. A code no
- * approved affiliate holds is left, and the visitor's earlier one stays.
- *
- * @param mixed $code ?a=
- * @return void
- */
-function pg_aff_link_arrival($code)
-{
-    if ((AFFILIATE_PROGRAM != true) || (defined('VISITOR_TRACKING') && VISITOR_TRACKING) || !is_string($code)) {
-        return;
-    }
-
-    $code = trim($code);
-
-    if (($code !== '') && (pg_order_affiliate_row($code) !== null)) {
-        $_SESSION['software']['affiliate_code'] = $code;
-    }
-}
-
-/**
  * Where the sign-in a signed-out post is sent to brings the visitor back:
  * the page the form was posted from, else the request (the classic screen).
  * Before, a designed page's post whose sign-in had ended came back to the
@@ -514,6 +491,8 @@ function _pg_aff_page_settings($page_id, $cfg, $write)
 // not_logged_in_message.
 function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('account');
+    pg_widget_load('shipping_address');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();

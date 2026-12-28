@@ -54,6 +54,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
     // The sentences of the codes no check words itself.
     function _pcTexts() {
         return {
+            title_present: _sdT('The browser title is empty.'),
             link_broken: _sdT('The link leads to a page that is gone.'),
             link_empty: _sdT('The link has no target.'),
             page_unreached: _sdT('No link of the design leads to this page.'),
@@ -75,7 +76,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
     function _pcHow(code) {
         var alt = _sdT('Select the picture and write what it shows in "Alt text".');
         var level = _sdT('Select the heading and choose its level in "Tag".');
-        var title = _sdT('Write the page\'s title in Page Settings, under "Page title".');
+        var title = _sdT('Write it in Page Settings, "Search Engines", under "Page Title".');
         var named = _sdT('Select it and give it words a visitor can read.');
         return {
             h1_missing: _sdT('Search engines read the page\'s subject from its H1. Which heading is the main one?'),
@@ -95,10 +96,10 @@ StyleDesigner.definePart('publishcheck', function (K) {
             form_label: _sdT('Select the field and give it a label.'),
             form_no_submit: _sdT('Add a button that sends the form.'),
             dup_id: _sdT('Select the element and give it an id no other element has.'),
-            title_present: title,
+            title_present: _sdT('Visitors see the site\'s title until it is filled in.') + ' ' + title,
             title_tag_missing: title,
             a11y_page_title: title,
-            desc_present: _sdT('Write a short summary of the page in Page Settings, under "Description".'),
+            desc_present: _sdT('Write a short summary of the page in Page Settings, "Search Engines", under "Meta Description".'),
             link_broken: _sdT('Select the link and choose a page that is on the site.'),
             link_empty: _sdT('Select the link and choose where it leads, or remove it.'),
             link_self: _sdT('Point the link at another page, or remove it.'),
@@ -208,7 +209,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
             // older server), false when the draft did not render.
             var weight = (seo && seo.status === 'success' && seo.weight !== undefined) ? seo.weight : null;
             var found = C.regroup(F.read({ audit: audit, seo: seo, links: links ? links.list : false,
-                weight: weight ? weight.findings : weight }, texts));
+                weight: weight ? weight.findings : weight, page: { title: p.page_title } }, texts));
             try {
                 found = found.concat(C.read(t, { samples: _pcSamples(), links: links ? links.spots : [], page: { id: p.page_id || 0, tab: p.key } }, texts));
             } catch (e) { /* the content check adds nothing when it cannot run */ }
@@ -249,6 +250,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
         if (!k || !p) return { shown: [], ignored: [], fixed: [], sum: { state: 'failed' } };
         var s = F.split(k.found, F.ignored(K._pgTreeOf(p)), k.fixed);
         s.sum = F.summary(s.shown);
+        s.sum.blocks = s.shown.filter(function (f) { return f.level === 'block'; }).map(function (f) { return f.id; });
         return s;
     }
 
@@ -792,16 +794,25 @@ StyleDesigner.definePart('publishcheck', function (K) {
             var at = F.walkAt(list, f.id, 0, 0);
             _pcGo(key, at.finding, show);
             _pcWalk(key, list, at);
+            if (!show || at.finding.node) return;
+            // Page Settings closed: on to the card's way back.
+            var settings = document.getElementById('styleSettingsModal');
+            if (!settings || !window.pgUI) return;
+            pgUI.dialog.on(settings, 'hidden', function () {
+                var to = line && line.el.querySelector('.sd-pc-walk-back');
+                if (to) to.focus();
+            }, { once: true });
         });
     }
 
-    // The element of a finding selected, or the page's settings opened for
-    // one of the page; a toast when the element is gone.
+    // The element of a finding selected, or the page's settings opened on
+    // the field of one of the page; a toast when the element is gone.
     function _pcGo(key, f, show) {
         if (!f.node) {
             if (show) {
                 if (key !== K.activeKey) K._pgTabsSwitch(key);
-                K._pgTabsOpenPageSettings();
+                var to = F.settingsPlace(f.code);
+                K._pgTabsOpenPageSettings(to.pane, to.field);
             }
             return;
         }
@@ -905,7 +916,11 @@ StyleDesigner.definePart('publishcheck', function (K) {
             _pcWalkOff();
             K._pgPublishSheet({ reopen: key });
         });
-        l.key = function (e) { if (e.key === 'Escape') _pcWalkOff(); };
+        // An Escape in a window over the card (Page Settings) is that
+        // window's: the card stays as the way back.
+        l.key = function (e) {
+            if (e.key === 'Escape' && !(e.target && e.target.closest && e.target.closest('dialog[open]'))) _pcWalkOff();
+        };
         line = l;
         draw();
         host.appendChild(el);

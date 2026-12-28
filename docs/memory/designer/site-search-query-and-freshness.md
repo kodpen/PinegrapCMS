@@ -24,13 +24,13 @@ module: site_search
 Yes. The legacy page's simple search (`SEARCH_TYPE = simple`, `get_search_results.php`) filters its four queries (featured, regions, keywords, comments) with `$sql_live_pages`: folder not archived plus `pg_designer_not_binned_sql()`, as the widget's simple path does. Fixed (#6064): only the featured query checked the archive and none the bin, so a page answering 410 was listed.
 
 ## When does the index see a new design?
-`pg_design_template_install()` calls `pg_search_index_refresh_soon()` on success: it moves `cron_runs.last_run_at` of `update_search_index` back by the job's interval (`LEAST`, so never forward), and the dispatcher's next tick runs it. No new job; a run already holding the lock writes its own time at the end, so the request is lost then. Publish and moving to the bin do not trigger it; the live filter covers the bin.
+Within seconds: [[new-design-in-site-search]]. `pg_design_template_install()` also calls `pg_search_index_refresh_soon()` on success: it moves `cron_runs.last_run_at` of `update_search_index` back by the job's interval (`LEAST`, so never forward), and the next tick runs it. A run already holding the lock writes its own time at the end, so the request is lost then. Moving to the bin does not trigger it; the live filter covers it.
 
 ## How is a result labelled?
 `pg_search_item_type()`: `file` (no page), `page` (url is the page's own encoded name), `record` (any other address the page shows: `?r=`, a pretty record address, `?id=` events). The widget reads each row with its page's name and title (`LEFT JOIN page AS sp`); a record's `__result_type_label` is its detail page's title (the template's "Topic", "Guide"), else `lang('Record')`; a file says `lang('File')`. `__result_type` is `record`/`file` for them. The legacy page shows no type.
 
 ## What was left of #3552?
-Item 1 ("Guide" Kılavuz/Rehber), 2 (`sifre-…` against "Parola") and 4 (`lang` of untranslated design text) need a decision.
+Items 1 ("Guide" Kılavuz/Rehber), 2 (`sifre-…`, "Parola") and 4 (`lang` of untranslated text) need a decision.
 
 ## Tests?
 `tests/site_search_query_test.php`: the term helper (operators, phrases, Turkish letters, empty), mode and score, the live SQL builder, item type, source checks of both call sites and the template install.

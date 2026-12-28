@@ -11,7 +11,7 @@ description: The one date-and-time control across panel and sites (#2693): which
 ## Which rules from the plan stay?
 - The hour is zero-padded before the library gets it: its 12-hour pattern refuses `5:00 PM`.
 - The Done button is ours; Left and Right keep moving the text cursor while the popup is open (`pg-datepicker.md`).
-- The library tag loads once (`pg_datetime.js` guard); every screen printing `pg_fields_script()` also prints `get_date_picker_format()`; the library's labels come from `lang()` through `tools/tr_add.php`.
+- The library tag loads once (`pg_datetime.js` guard); the site's date order and first weekday are on its tag (`date-field-site-order.md`); the library's labels come from `lang()` through `tools/tr_add.php`.
 - Ranges are two fields, each with the control; a range calendar would be a new step, asked first.
 - Sites keep Bootstrap 5.3.8 and jQuery UI loaded; only the picker changed. Phones get the control too, never the OS picker.
 

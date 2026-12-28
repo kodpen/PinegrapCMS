@@ -21,6 +21,8 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_link.php');
+pg_widget_load('affiliate_sign_up');
 
 // With the program switched off nobody applies: the form would approve an
 // affiliate or ask the staff to, and mail a welcome to a program that pays
@@ -111,7 +113,7 @@ if (!isset($_POST['submit'])) {
     $liveform->validate_required_field('first_name', lang('First Name is required.'));
     $liveform->validate_required_field('last_name', lang('Last Name is required.'));
     $liveform->validate_required_field('address_1', lang(array('string'=>'{var:1} is required.','vars'=>lang('Address') )) );
-    $liveform->validate_required_field('city', lang(array('string'=>'{var:1} is required.','vars'=>lang('City') )) );
+    $liveform->validate_required_field('city', pg_address_required_error('city', $liveform->get('country')) );
     $liveform->validate_required_field('country', lang(array('string'=>'{var:1} is required.','vars'=>lang('Country') )) );
 
     // If a country has been selected and then determine if state and zip code are required.
@@ -124,7 +126,7 @@ if (!isset($_POST['submit'])) {
             WHERE countries.code = '" . e($liveform->get('country')) . "'
             LIMIT 1")
         ) {
-            $liveform->validate_required_field('state', lang(array('string'=>'{var:1} is required.','vars'=>lang('State/Province') )) );
+            $liveform->validate_required_field('state', pg_address_required_error('state', $liveform->get('country')) );
         }
 
         // If this country requires a zip code, then require it.
@@ -177,10 +179,13 @@ if (!isset($_POST['submit'])) {
     // The address becomes the account's e-mail, which signs in like a
     // username: it must not be another account's e-mail or username, or the
     // sign-in lookup could find either account for it.
+    // On a site that does not say whether an address has an account the new
+    // one waits for its link, and nothing is said about it here.
     $new_email_address = $liveform->get_field_value('email_address');
+    $address_waits = !$liveform->check_field_error('email_address') && pg_account_address_waits($current_user_email, $new_email_address);
     $query = "SELECT user_id FROM user WHERE ((" . pg_email_address_sql('user_username', $new_email_address) . ") OR (" . pg_email_address_sql('user_email', $new_email_address) . ")) AND (user_id != ?)";
     $result = db_q($query, array((string) (int) $user_id)) or output_error('Query failed.');
-    if (mysqli_num_rows($result) > 0) {
+    if (!$address_waits && (mysqli_num_rows($result) > 0)) {
         $liveform->mark_error('email_address', lang('That email address is already in use. Please enter a different email address.'));
         $liveform->assign_field_value('email_address', '');
     }
@@ -225,6 +230,14 @@ if (!isset($_POST['submit'])) {
 
     // if an error does not exist
     if ($liveform->check_form_errors() == false) {
+        // The application is stored with the account's own address until then.
+        $address_told = '';
+
+        if ($address_waits) {
+            $address_told = pg_account_address_ask((int) $user_id, $current_user_email, $new_email_address);
+            $liveform->assign_field_value('email_address', $current_user_email);
+        }
+
         // if the user did not enter a website, then clear http:// from website value
         if ($liveform->get_field_value('affiliate_website') == 'http://') {
             $liveform->assign_field_value('affiliate_website', '');
@@ -487,6 +500,8 @@ if (!isset($_POST['submit'])) {
         $_SESSION['software']['affiliate_sign_up_confirmation']['affiliate_name'] = $liveform->get_field_value('affiliate_name');
         $_SESSION['software']['affiliate_sign_up_confirmation']['affiliate_website'] = $liveform->get_field_value('affiliate_website');
         
+        $_SESSION['software']['affiliate_sign_up_confirmation']['address_told'] = '';
+
         // Both e-mails to the affiliate are in their language: that of the
         // page they wrote from, else the one the site knows them by.
         require_once(dirname(__FILE__) . '/includes/fn/outside_mail_language.php');
@@ -498,7 +513,7 @@ if (!isset($_POST['submit'])) {
             list($subject, $body) = pg_outside_mail_lang($affiliate, function () use ($next_page_id) {
                 if ($next_page_id) {
                     require_once(dirname(__FILE__) . '/get_page_content.php');
-                    $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+                    $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true));
                 } else {
                     $body = pg_consent_without_notice(function () {
                         return get_affiliate_sign_up_confirmation_screen(true);
@@ -606,6 +621,10 @@ if (!isset($_POST['submit'])) {
             $liveform->get_field_value('affiliate_code'),
             $liveform->get_field_value('affiliate_name'));
 
+        // The page that follows says it; the e-mails above, drawn from the same
+        // screen, do not.
+        $_SESSION['software']['affiliate_sign_up_confirmation']['address_told'] = $address_told;
+
         // remove liveform because we don't need it anymore
         $liveform->remove_form('affiliate_sign_up_form');
 
@@ -625,6 +644,11 @@ if (!isset($_POST['submit'])) {
             $confirmed->add_notice($application_unchanged
                 ? pg_aff_waiting_notice()
                 : pg_member_confirmation_notice($widget_cfg, lang('Thank you. Your affiliate application has been sent.')));
+
+            if ($address_told !== '') {
+                $confirmed->add_notice(h($address_told));
+            }
+
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($current_page['page_name']));
 
         // else a next page was not supplied, so forward user to general screen

@@ -57,6 +57,12 @@ define('WS_DECISIONS_PAGE', 300);
  */
 function ws_message($message_id)
 {
+    $ahead = ws_row_ahead('message', $message_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT * FROM ws_messages WHERE id = '" . (int) $message_id . "'");
 
     return is_array($row) ? $row : null;
@@ -147,6 +153,21 @@ function ws_messages_newer_count($channel_id, $last_id, $most = 1)
 }
 
 /**
+ * Whether the channel holds a message before a given one, in the version of
+ * the conversation it is in now.
+ *
+ * @param int $channel_id
+ * @param int $first_id
+ * @return bool
+ */
+function ws_messages_has_older($channel_id, $first_id)
+{
+    return (int) db_value("SELECT 1 FROM ws_messages
+        WHERE channel_id = '" . (int) $channel_id . "' AND id < '" . (int) $first_id . "' AND id > '" . ws_channel_floor($channel_id) . "'
+        LIMIT 1") > 0;
+}
+
+/**
  * The messages around one, as the screen opens on it: up to the newest one
  * when WS_MESSAGES_SINCE_MAX or fewer lie between, else the messages around
  * it alone. The screen then holds a window of the conversation and reads on
@@ -179,7 +200,11 @@ function ws_messages_window($channel_id, $message_id)
  * @param array[] $rows
  * @param array   $options hidden_as_deleted: the rows are changes of messages
  *                         the screen already shows, so one the person hid
- *                         comes as deleted rather than not at all
+ *                         comes as deleted rather than not at all;
+ *                         words: only the text, its writer and its
+ *                         highlights are wanted: no card, file, reaction or
+ *                         discussion under a message is read, and those keys
+ *                         come empty
  * @return array[]
  */
 function ws_message_payloads($viewer, $rows, $options = array())
@@ -221,6 +246,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }
     }
 
+    $rows = ws_rows_as_read($viewer, $rows);
     $tokens = array();
     $senders = array();
     $task_ids = array();
@@ -234,7 +260,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
             $senders[] = (int) $row['sender_id'];
         }
 
-        if ((int) $row['task_id'] > 0) {
+        if (($row['kind'] === 'task') && ((int) $row['task_id'] > 0)) {
             $task_ids[] = (int) $row['task_id'];
         }
 
@@ -254,15 +280,9 @@ function ws_message_payloads($viewer, $rows, $options = array())
 
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people($senders);
-    $tasks = array();
-
-    if (!empty($task_ids)) {
-        foreach (ws_tasks_with_field_lines((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql())) as $task) {
-            $tasks[(int) $task['id']] = $task;
-        }
-    }
-
-    $assignees = ws_task_assignees_map(array_keys($tasks));
+    $words = !empty($options['words']);
+    $task_cards = (empty($task_ids) || $words) ? array()
+        : ws_task_cards($viewer, (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql()));
 
     // Reactions, ticks and polls: one query each for the whole page.
     $ids = array();
@@ -276,7 +296,30 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }
     }
 
+    // What the text itself is drawn from: its ticks, the mail or the agent it
+    // is written by, and the marks on its words.
+    if ($words) {
+        $extra = array(
+            'words'        => true,
+            'traces'       => $traces,
+            'answer_lines' => $answer_lines,
+            'highlights'   => function_exists('ws_highlights_map') ? ws_highlights_map($ids, $viewer) : array(),
+            'checks'       => ws_checks_map($ids),
+            'item_tasks'   => $item_tasks,
+            'can_post'     => $can_post,
+            'agents'       => function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map($ids) : array(),
+            'proposals'    => function_exists('ws_proposals_by_reply') ? ws_proposals_by_reply($ids) : array(),
+            'mail'         => function_exists('ws_mail_items_map') ? ws_mail_items_map($rows) : array(),
+        );
+
+        return array_map(function ($row) use ($viewer, $refs, $people, $extra) {
+            return ws_message_payload($viewer, $row, $refs, $people, array(), $extra);
+        }, array_values($rows));
+    }
+
     ws_ai_cards_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
 
     $extra = array(
         'traces'     => $traces,
@@ -299,16 +342,23 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // Requests to Claude, and the tasks and record changes its answers
         // propose.
         'claude'     => function_exists('ws_claude_requests_map') ? ws_claude_requests_map($ids) : array(),
+        // Replies taken into the work of an assistant (assistant_channel_added.php).
+        'added'      => ws_channel_added_map($viewer, $rows),
         'drafts'     => function_exists('ws_claude_drafts_map') ? ws_claude_drafts_map($viewer, $ids) : array(),
         // Right or Wrong on an agent's reply, for the asker and the
         // channel's managers only (agent_feedback.php).
         'feedback'   => function_exists('ws_agent_feedback_map') ? ws_agent_feedback_map($viewer, $ids) : array(),
-        'changes'    => function_exists('ws_changes_map') ? ws_bulk_pictures_entries(ws_changes_map($viewer, $ids)) : array(),
+        'changes'    => function_exists('ws_changes_map') ? ws_changes_map_chains($viewer, ws_bulk_pictures_entries(ws_changes_map($viewer, $ids))) : array(),
         // Page changes the answers propose (includes/designer_ai.php).
         'design'     => (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_proposals_map($viewer, $ids) : array(),
         // A permission an answer's application lacked
         // (assistant_permission_card.php).
         'permission' => function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $ids) : array(),
+        // The model that wrote a model assistant's answer
+        // (assistant_answer_model.php).
+        'models'     => ws_answer_models_map(array_column(array_filter($rows, function ($row) {
+            return ($row['sender_kind'] === 'app');
+        }), 'id')),
         // The pictures, videos and documents an answer made
         // (assistant_channel_cards.php).
         'made'       => ws_ai_made_map($viewer, $ids),
@@ -370,32 +420,111 @@ function ws_message_payloads($viewer, $rows, $options = array())
 
     // The people the reader mentioned in their own messages who are not in
     // the channel: the screen offers to invite them.
-    foreach ($rows as $row) {
-        if (($row['sender_kind'] === 'user') && ((int) $row['sender_id'] === (int) $viewer['id']) && ((int) $row['deleted_at'] === 0)
-            && (strpos((string) $row['body'], '<@user:') !== false)) {
-            $outside = ws_message_mentions_outside($viewer, $row);
+    $mentioning = array_filter($rows, function ($row) use ($viewer) {
+        return ($row['sender_kind'] === 'user') && ((int) $row['sender_id'] === (int) $viewer['id']) && ((int) $row['deleted_at'] === 0)
+            && (strpos((string) $row['body'], '<@user:') !== false);
+    });
+    $inside = ws_message_mentions_inside($mentioning);
 
-            if (!empty($outside)) {
-                $extra['outside'][(int) $row['id']] = array_values(ws_people($outside));
-            }
+    foreach ($mentioning as $row) {
+        $outside = ws_message_mentions_outside($viewer, $row, $inside);
+
+        if (!empty($outside)) {
+            $extra['outside'][(int) $row['id']] = array_values(ws_people($outside));
         }
     }
 
+    $extra += ws_message_files_read($rows, $viewer);
     $out = array();
 
     foreach ($rows as $row) {
-        $out[] = ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $extra);
+        $out[] = ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra);
     }
 
     return $out;
 }
 
 /**
- * One message as the screen draws it.
+ * What the file cards of a page of messages are drawn from, one query a
+ * kind: the files' names as they are stored, the newest version of the
+ * pictures that are canvases, the messages whose canvas has parts, and the
+ * recordings; for a reader also what the cards of live pages and joined
+ * canvases take (canvas_card.php). ws_message_payload() reads for itself
+ * what it is not given.
+ *
+ * @param array[]    $rows   ws_messages rows
+ * @param array|null $viewer who reads them; null leaves the cards out
+ * @return array file_names (file id => name, none for a file that is gone; a
+ *               canvas's part too), canvas_states, canvas_parts (by message
+ *               id), voices, and for a reader cards (ws_canvas_cards_read())
+ */
+function ws_message_files_read($rows, $viewer = null)
+{
+    $files = array();
+    $htmls = array();
+    $pictures = array();
+    $recordings = array();
+
+    foreach ($rows as $row) {
+        $file_id = (int) $row['file_id'];
+
+        if (((int) $row['deleted_at'] > 0) || ($file_id <= 0)) {
+            continue;
+        }
+
+        $files[(int) $row['id']] = $file_id;
+        $kind = ws_file_kind($row['file_name']);
+
+        if (($kind === 'image') && (strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION)) === 'png')) {
+            $pictures[] = $file_id;
+        } elseif ($kind === 'audio') {
+            $recordings[] = $file_id;
+        }
+
+        if (strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION)) === 'html') {
+            $htmls[(int) $row['id']] = $file_id;
+        }
+    }
+
+    $names = array();
+    $parts = function_exists('ws_canvas_part_rows_map') ? ws_canvas_part_rows_map(array_keys($files)) : array();
+    // The messages of a joined canvas, whose either file may be its drawing.
+    $joined = array_intersect_key($files, $parts);
+    $wanted = array_values($files);
+
+    foreach ($joined as $id => $file_id) {
+        $pictures[] = $file_id;
+        $pictures[] = (int) ($parts[$id]['drawing'] ?? 0);
+        $wanted[] = (int) ($parts[$id]['drawing'] ?? 0);
+    }
+
+    if ($files) {
+        foreach ((array) db_items("SELECT id, name FROM files WHERE id IN (" . implode(',', array_unique($wanted)) . ")") as $file) {
+            $names[(int) $file['id']] = (string) $file['name'];
+        }
+    }
+
+    $read = array(
+        'file_names'    => $names,
+        'canvas_states' => function_exists('ws_canvas_card_states') ? ws_canvas_card_states($pictures) : array(),
+        'canvas_parts'  => $parts,
+        'voices'        => function_exists('ws_voice_panels_present') ? ws_voice_panels_present($recordings) : array(),
+    );
+
+    if (is_array($viewer) && function_exists('ws_canvas_cards_read')) {
+        $read['cards'] = ($htmls || $joined) ? ws_canvas_cards_read($viewer, $htmls, $joined, $parts) : array();
+    }
+
+    return $read;
+}
+
+/**
+ * One message as the screen draws it; $task_cards is ws_task_cards() of the
+ * page's tasks.
  *
  * @return array
  */
-function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $extra = array())
+function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra = array())
 {
     $deleted = ((int) $row['deleted_at'] > 0);
     $id = (int) $row['id'];
@@ -427,6 +556,11 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
 
     if ($mail) {
         $sender = ws_mail_sender($extra['mail'][(int) $row['sender_id']] ?? null);
+
+        // The card a retention rule left names nobody.
+        if ((int) $row['sender_id'] === 0) {
+            $sender = ws_mail_sender(array('from_email' => '', 'from_name' => lang('Customer')));
+        }
     }
 
     // An MCP agent's answer is kept in the name of the person who asked
@@ -575,6 +709,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'claude'      => (!$deleted && !empty($extra['claude'][$id])) ? array_map(function ($request) use ($viewer, $row) {
             return ws_claude_request_state($viewer, $request, false, $row);
         }, $extra['claude'][$id]) : null,
+        'added'       => $deleted ? null : ($extra['added'][$id] ?? null),
         'drafts'      => $deleted ? array() : ($extra['drafts'][$id] ?? array()),
         // The mark on an agent's reply, null for a reader who may not mark
         // it; a job's work card answers its requests but is no reply.
@@ -615,6 +750,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         // message only.
         'one_line'    => false,
         'mentions_me' => false,
+        // The model that wrote a model assistant's answer, '' for any other.
+        'model'       => $deleted ? '' : (string) ($extra['models'][$id] ?? ''),
     );
 
     if (!$deleted && ($row['sender_kind'] === 'app') && !$agent) {
@@ -629,9 +766,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
     $payload['can_remove_preview'] = !$past && function_exists('ws_link_preview_can_remove')
         && ws_link_preview_can_remove($viewer, $row, $payload['link_preview'] !== '');
 
-    if (!$deleted && ((int) $row['file_id'] > 0)) {
+    if (!$deleted && ((int) $row['file_id'] > 0) && empty($extra['words'])) {
         $extension = strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION));
-        $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'");
+        $stored = isset($extra['file_names']) ? (string) ($extra['file_names'][(int) $row['file_id']] ?? '')
+            : (string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'");
 
         if ($stored === '') {
             $payload['file_gone'] = array('name' => (string) $row['file_name']);
@@ -642,7 +780,19 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
             // drawn here by a member who may write while an agent's version
             // waits for it, or has only the server's picture
             // (assets/js/workspace_canvas_picture.js).
-            $canvas = (($kind === 'image') && ($extension === 'png') && function_exists('ws_canvas_message_state')) ? ws_canvas_message_state((int) $row['file_id']) : null;
+            $canvas = null;
+
+            if (($kind === 'image') && ($extension === 'png') && function_exists('ws_canvas_message_state')) {
+                $canvas = isset($extra['canvas_states']) ? ($extra['canvas_states'][(int) $row['file_id']] ?? null) : ws_canvas_message_state((int) $row['file_id']);
+            }
+
+            $voice = null;
+
+            if (($kind === 'audio') && function_exists('ws_voice_panel_present')) {
+                $voice = isset($extra['voices']) ? ($extra['voices'][(int) $row['file_id']] ?? null) : ws_voice_panel_present((int) $row['file_id']);
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
 
             $payload['file'] = array(
                 // The file's own id: a poll option's picture names it.
@@ -674,10 +824,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                 // An agent's live page (page_card.php): its card instead of
                 // the file line; null for any other file.
                 'page'     => (($extension === 'html') && function_exists('ws_page_card'))
-                    ? ws_page_card($id, (int) $row['file_id'], $can_post, $viewer) : null,
+                    ? ws_page_card($id, (int) $row['file_id'], $can_post, $viewer, $extra['cards'] ?? null) : null,
                 // A canvas with a drawing and a page (canvas_card.php): the
                 // joined card instead of either part's own; null otherwise.
-                'joined'   => function_exists('ws_canvas_joined_card') ? ws_canvas_joined_card($row, $can_post, $viewer) : null,
+                'joined'   => (function_exists('ws_canvas_joined_card') && (!isset($extra['canvas_parts']) || !empty($extra['canvas_parts'][$id]))) ? ws_canvas_joined_card($row, $can_post, $viewer, $extra) : null,
                 'image'    => ($kind === 'image'),
                 'kind'     => $kind,
                 'ext'      => $extension,
@@ -687,11 +837,11 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                 // A Word or Excel file opens in the preview window, read on
                 // the server (ws_file_office); a .csv or .tsv too, as a
                 // sheet only looked at, beside its text window.
-                'office'   => function_exists('pg_office_preview_kind') && (pg_office_preview_kind($row['file_name']) !== ''),
+                'office'   => (pg_office_preview_kind($row['file_name']) !== ''),
                 'message_id' => (int) $id,
                 'versions' => (int) ($extra['versions'][$id] ?? 0),
                 // A recording's length, waveform and transcript (voice.php).
-                'voice'    => (($kind === 'audio') && function_exists('ws_voice_panel_present')) ? ws_voice_panel_present((int) $row['file_id']) : null,
+                'voice'    => $voice,
                 // In an agent channel: the open link to it (its mark, Stop
                 // sharing) and can_make (Share by link...); null elsewhere.
                 'share'    => (($extra['share_links'][$id]['kind'] ?? '') === 'file') ? $extra['share_links'][$id] : null,
@@ -699,10 +849,14 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         }
     }
 
-    if (($row['kind'] === 'task') && isset($tasks[(int) $row['task_id']])) {
-        $payload['task_html'] = ws_task_card_html($viewer, $tasks[(int) $row['task_id']], $assignees[(int) $row['task_id']] ?? array());
+    if (!empty($extra['words'])) {
+        return $payload;
+    }
+
+    if (($row['kind'] === 'task') && isset($task_cards[(int) $row['task_id']])) {
+        $payload['task_html'] = $task_cards[(int) $row['task_id']]['html'];
         // "Delete" in the card's menu (ws_task_can_delete()).
-        $payload['task_can_delete'] = ws_task_can_delete($viewer, $tasks[(int) $row['task_id']]);
+        $payload['task_can_delete'] = $task_cards[(int) $row['task_id']]['can_delete'];
     } elseif (($row['kind'] === 'task') && ((int) $row['task_id'] > 0) && !$deleted) {
         // The card of a deleted task says so instead of standing empty.
         $payload['task_html'] = '<div class="ws-task-card ws-task-card-hidden">' . h(ws_task_number($row['task_id']) . ' · ' . lang('This task was deleted.')) . '</div>';
@@ -950,6 +1104,8 @@ function ws_message_row_sender($row, $people, $mail = array())
         case 'guest':
             return function_exists('ws_guest_sender') ? ws_guest_sender($id) : null;
         case 'mail':
+            // The card a retention rule left names no mail.
+            $mail += array(0 => array('from_email' => '', 'from_name' => lang('Customer')));
             return function_exists('ws_mail_sender') ? ws_mail_sender($mail[$id] ?? null, $people) : null;
     }
 
@@ -982,19 +1138,177 @@ function ws_message_system($channel_id, $body, $task_id = 0)
     return $message_id;
 }
 
+/** The most messages a person writes by hand in a minute. */
+define('WS_MESSAGES_A_MINUTE', 20);
+
+/** How many of the newest ids a count of the last moments looks at first. */
+define('WS_MESSAGES_LOOK_BACK', 1000);
+
 /**
- * Is this person writing too fast? Twenty messages a minute is more than
- * anyone types; beyond it is a stuck key or a script. Files sent together
- * count once, by their group's head, so a large send is not cut off midway.
+ * The tag ws_messages.asked_place keeps for a message nobody typed: a flow, a
+ * scheduled action or a clock wrote it in the person's name. What a flow's box
+ * wrote names its flow behind it, unattended:<flow id>
+ * (ws_message_unattended_tag()). No place of a talk reads like either
+ * (ws_talk_place_parse()), so no screen shows it.
+ */
+define('WS_MESSAGE_UNATTENDED', 'unattended');
+
+/**
+ * Can a message say that nobody typed it? Not before the update that adds
+ * the column.
  *
- * @param int $user_id
  * @return bool
  */
-function ws_rate_limited($user_id)
+function ws_message_unattended_ready()
 {
+    return pg_schema_has('ws_messages', 'asked_place');
+}
+
+/**
+ * The flow whose box is at work in this request, 0 for none: the messages
+ * written meanwhile are the flow's. Given an id it takes that flow and answers
+ * the one before it, which the caller gives back when the box is done.
+ *
+ * @param int|null $flow_id null only asks
+ * @return int
+ */
+function ws_flow_writing($flow_id = null)
+{
+    static $writing = 0;
+
+    $was = $writing;
+
+    if ($flow_id !== null) {
+        $writing = max(0, (int) $flow_id);
+    }
+
+    return $was;
+}
+
+/**
+ * Is what is written now the site's own for a press on a card: a change
+ * applied, a note's card, a Word file. The person typed none of it, so it is
+ * neither held to how fast they write nor counted. Given a value it takes
+ * that and answers the one before it, which the caller gives back.
+ *
+ * @param bool|null $on null only asks
+ * @return bool
+ */
+function ws_message_pressed($on = null)
+{
+    static $pressed = false;
+
+    $was = $pressed;
+
+    if ($on !== null) {
+        $pressed = (bool) $on;
+    }
+
+    return $was;
+}
+
+/**
+ * The tag of a message nobody typed: with the flow that wrote it, whoever it
+ * is written as; '' for a message of a person or of an application on its own.
+ *
+ * @param array $options of ws_message_send(): unattended, flow_id
+ * @param int   $app_id  the application it is written as, 0 for the person
+ * @return string
+ */
+function ws_message_unattended_tag($options, $app_id)
+{
+    if (!ws_message_unattended_ready()) {
+        return '';
+    }
+
+    $flow_id = ((int) ($options['flow_id'] ?? 0) > 0) ? (int) $options['flow_id'] : ws_flow_writing();
+
+    if ($flow_id > 0) {
+        return WS_MESSAGE_UNATTENDED . ':' . $flow_id;
+    }
+
+    return (((int) $app_id === 0) && (!empty($options['unattended']) || ws_message_pressed())) ? WS_MESSAGE_UNATTENDED : '';
+}
+
+/**
+ * An id every message written after a moment stands above, so that a count of
+ * the last moments reads the newest rows by the primary key and costs the same
+ * however old the Workspace is; ws_messages has no key on its time. Ids rise
+ * with the time: the look goes back from the newest id, further each time,
+ * until it meets a stretch of rows that are all older. A stretch, not one row,
+ * since two requests may write in the other order than they took their time.
+ *
+ * @param int $since
+ * @return int 0 for the whole table
+ */
+function ws_messages_floor($since)
+{
+    $newest = (int) db_value("SELECT MAX(id) FROM ws_messages");
+
+    for ($back = WS_MESSAGES_LOOK_BACK; $back < $newest; $back *= 2) {
+        $floor = $newest - $back;
+        $last = (int) db_value("SELECT MAX(created_at) FROM ws_messages WHERE id > '" . ($floor - 100) . "' AND id <= '" . $floor . "'");
+
+        // 0 for a stretch of ids without a row, which says nothing.
+        if (($last > 0) && ($last <= (int) $since)) {
+            return $floor;
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * How many messages this person wrote by hand in the last minute. Files sent
+ * together count once, by their group's head, so a large send is not cut off
+ * midway; what a flow or a scheduled action wrote in their name is left out.
+ *
+ * @param int      $user_id
+ * @param int|null $now     the moment, null for this one
+ * @return int
+ */
+function ws_messages_typed_lately($user_id, $now = null)
+{
+    $since = (($now === null) ? time() : (int) $now) - 60;
+
     return (int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE sender_kind = 'user' AND sender_id = '" . (int) $user_id . "' AND created_at > '" . (time() - 60) . "'"
-        . ws_file_group_counted_sql()) >= 20;
+        WHERE id > '" . ws_messages_floor($since) . "' AND created_at > '" . $since . "' AND sender_kind = 'user' AND sender_id = '" . (int) $user_id . "'"
+        . (ws_message_unattended_ready() ? " AND asked_place NOT LIKE '" . WS_MESSAGE_UNATTENDED . "%'" : '')
+        . ws_file_group_counted_sql());
+}
+
+/**
+ * How many messages a flow wrote in the last hour, by the tag each carries
+ * (ws_message_unattended_tag()): those of its boxes tried again and of its
+ * runs swept since as well.
+ *
+ * @param int      $flow_id
+ * @param int|null $now     the moment, null for this one
+ * @return int
+ */
+function ws_messages_of_flow_lately($flow_id, $now = null)
+{
+    if (((int) $flow_id <= 0) || !ws_message_unattended_ready()) {
+        return 0;
+    }
+
+    $since = (($now === null) ? time() : (int) $now) - 3600;
+
+    return (int) db_value("SELECT COUNT(*) FROM ws_messages
+        WHERE id > '" . ws_messages_floor($since) . "' AND created_at > '" . $since . "' AND asked_place = '" . WS_MESSAGE_UNATTENDED . ':' . (int) $flow_id . "'");
+}
+
+/**
+ * Is this person writing too fast? Twenty messages a minute is more than
+ * anyone types; beyond it is a stuck key or a script.
+ *
+ * @param int      $user_id
+ * @param int|null $now     the moment, null for this one
+ * @return bool
+ */
+function ws_rate_limited($user_id, $now = null)
+{
+    return ws_messages_typed_lately($user_id, $now) >= WS_MESSAGES_A_MINUTE;
 }
 
 /**
@@ -1026,7 +1340,7 @@ function ws_message_send_check($viewer, $channel, $body, $options = array())
         return array('ok' => false, 'error' => lang(array('string' => 'A message can be at most {var:1} characters long.', 'vars' => WS_MESSAGE_MAX)));
     }
 
-    if (((int) ($options['app_id'] ?? 0) === 0) && ws_rate_limited($viewer['id'])) {
+    if (((int) ($options['app_id'] ?? 0) === 0) && empty($options['unattended']) && !ws_message_pressed() && ws_rate_limited($viewer['id'])) {
         return array('ok' => false, 'error' => lang('You are sending messages too quickly. Please wait a moment.'));
     }
 
@@ -1091,7 +1405,13 @@ function ws_message_parent_check($channel, $parent_id)
  *                        ws_file_group_head(): written into the group, no
  *                        mention, ring or application notice of its own),
  *                        asked_place (in a talk with an assistant: where the
- *                        line was asked, ws_talk_place_for())
+ *                        line was asked, ws_talk_place_for()),
+ *                        unattended (nobody typed it: a flow, a scheduled
+ *                        action or a clock writes it in $viewer's name; the
+ *                        brake on typing neither stops nor counts it. Set by
+ *                        that code alone, never from a request),
+ *                        flow_id (the flow whose job writes it, where no box
+ *                        of the flow is at work: ws_flow_writing())
  * @return array ok, error, message_id, apps_unread (the tags of the applications
  *               it mentions that may not read the channel, for the writer),
  *               apps_untold (the tags of those not told for another cause)
@@ -1141,6 +1461,9 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     // Where a line of a talk with an assistant was asked: a tag the server
     // built (ws_talk_place_for(), assistant_talk_ask.php).
     $place = (ws_channel_is_assistant_talk($channel) && function_exists('ws_talk_place_clean')) ? ws_talk_place_clean($options['asked_place'] ?? '') : '';
+
+    $unattended = ws_message_unattended_tag($options, $app_id);
+    $place = ($unattended !== '') ? $unattended : $place;
 
     db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name,
             marked_by, marked_at, created_at" . ($app_mark ? ', marked_by_kind' : '') . (($via > 0) ? ', via_client_id' : '') . (($group > 0) ? ', file_group' : '') . (($place !== '') ? ', asked_place' : '') . ")
@@ -1319,6 +1642,20 @@ function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip 
     // to Pinegrap AI unless it asks it by name.
     if (function_exists('ws_assist_reply_after_send') && ws_assist_reply_after_send($viewer, $channel, $message_id, $body) && !ws_ai_asked($body)) {
         $skip['ai'] = true;
+    }
+
+    // The asker's own reply under a question an assistant works on goes into
+    // that work and asks it nothing more (assistant_channel_added.php).
+    if ((int) (ws_message($message_id)['parent_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
+
+        foreach (ws_channel_added_join($viewer, $channel, $message_id, $body, array_merge($skip['agents'], array_keys(array_filter(array('claude' => $skip['claude'], 'ai' => $skip['ai']))))) as $joined) {
+            if (($joined === 'claude') || ($joined === 'ai')) {
+                $skip[$joined] = true;
+            } else {
+                $skip['agents'][] = $joined;
+            }
+        }
     }
 
     $follows = ws_channel_is_thread($channel) && function_exists('ws_thread_follow_ready') && ws_thread_follow_ready();
@@ -1578,7 +1915,10 @@ function ws_message_ask_added($viewer, $channel, $message_id, $old, $new, $by_ap
         return $asked;
     }
 
-    $asked['agents'] = function_exists('ws_agent_after_send') ? ws_agent_after_send($viewer, $channel, $message_id, $added, '', true) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
+    $waits = ws_message_ask_skip(ws_channel_added_waits($message_id));
+
+    $asked['agents'] = function_exists('ws_agent_after_send') ? ws_agent_after_send($viewer, $channel, $message_id, $added, '', true, array('skip' => $waits['agents'])) : array();
     $asked['models'] = !empty(array_filter($asked['agents'], function ($value) {
         return strpos($value, 'model:') === 0;
     }));
@@ -1594,13 +1934,13 @@ function ws_message_ask_added($viewer, $channel, $message_id, $old, $new, $by_ap
         ws_everyone_hint_after($channel, true, $added, $asked['agents']);
     }
 
-    $asked['claude'] = function_exists('ws_claude_asked') && ws_claude_asked($added) && ws_claude_after_send($viewer, $channel, $message_id, $added);
+    $asked['claude'] = !$waits['claude'] && function_exists('ws_claude_asked') && ws_claude_asked($added) && ws_claude_after_send($viewer, $channel, $message_id, $added);
 
     // Without a message id only an alias written counts, not an answer.
     $server = function_exists('ws_mcp_ask_server') ? ws_mcp_ask_server($added, 0) : null;
     $agent = ($server && function_exists('ws_mcp_agent_after_send')) ? ws_mcp_agent_after_send($viewer, $channel, $message_id, $added) : null;
     $asked['agent'] = ($agent === true);
-    $asked['ai'] = ($agent === null) && function_exists('ws_ai_asked') && ($server || ws_ai_asked($added)) && ws_ai_after_send($viewer, $channel, $message_id, $added);
+    $asked['ai'] = ($agent === null) && !$waits['ai'] && function_exists('ws_ai_asked') && ($server || ws_ai_asked($added)) && ws_ai_after_send($viewer, $channel, $message_id, $added);
 
     if (($asked['claude'] || $asked['ai']) && ws_channel_is_thread($channel)) {
         ws_thread_assistant_asked($channel, $asked['claude'] ? 'claude' : 'ai');
@@ -1662,11 +2002,14 @@ function ws_message_item_tags_writer($viewer, $channel, $in_canvas = false)
  * @param bool   $by_app     ws_message_by_app()
  * @param bool   $assistants false: the registry's agents alone (a task note,
  *                           whose Claude, AI and MCP go through delegation.php)
+ * @param bool   $as_message the text is a message's own, whose tags ask
+ *                           whoever wrote it (a poll's question,
+ *                           ws_poll_ask_tags())
  * @return array ws_message_ask_assistants()'s shape
  */
-function ws_message_ask_item($viewer, $channel, $message_id, $old, $new, $by_app = false, $assistants = true)
+function ws_message_ask_item($viewer, $channel, $message_id, $old, $new, $by_app = false, $assistants = true, $as_message = false)
 {
-    if (((int) $message_id <= 0) || !ws_message_item_tags_writer($viewer, $channel)) {
+    if (((int) $message_id <= 0) || (!$as_message && !ws_message_item_tags_writer($viewer, $channel))) {
         return ws_message_asked_none();
     }
 
@@ -1866,11 +2209,14 @@ function ws_channel_can_invite($viewer, $channel)
  * somebody who could bring them in. In a private channel the mention has not
  * reached them at all.
  *
- * @param array $viewer
- * @param array $message
+ * @param array      $viewer
+ * @param array      $message
+ * @param array|null $inside  ws_message_mentions_inside() of the messages this
+ *                            one is among, when the caller read it; null asks
+ *                            each person's membership
  * @return int[]
  */
-function ws_message_mentions_outside($viewer, $message)
+function ws_message_mentions_outside($viewer, $message, $inside = null)
 {
     $channel = ws_channel($message['channel_id']);
 
@@ -1887,12 +2233,46 @@ function ws_message_mentions_outside($viewer, $message)
             continue;
         }
 
-        if (ws_is_team_member($user_id) && !ws_channel_membership($channel['id'], $user_id)) {
+        $is_inside = is_array($inside) ? isset($inside[(int) $channel['id']][$user_id]) : (bool) ws_channel_membership($channel['id'], $user_id);
+
+        if (ws_is_team_member($user_id) && !$is_inside) {
             $out[$user_id] = $user_id;
         }
     }
 
     return array_values($out);
+}
+
+/**
+ * Which of the people some messages mention are in the channel each message
+ * is in, in one query.
+ *
+ * @param array[] $messages ws_messages rows
+ * @return array channel id => (user id => true)
+ */
+function ws_message_mentions_inside($messages)
+{
+    $channels = array();
+    $people = array();
+    $out = array();
+
+    foreach ((array) $messages as $message) {
+        foreach (ws_tokens($message['body']) as $token) {
+            if (($token['type'] === 'user') && ((int) $token['id'] > 0)) {
+                $channels[(int) $message['channel_id']] = (int) $message['channel_id'];
+                $people[(int) $token['id']] = (int) $token['id'];
+            }
+        }
+    }
+
+    if (!empty($people)) {
+        foreach ((array) db_items("SELECT channel_id, user_id FROM ws_channel_members
+            WHERE channel_id IN (" . implode(',', $channels) . ") AND user_id IN (" . implode(',', $people) . ")") as $row) {
+            $out[(int) $row['channel_id']][(int) $row['user_id']] = true;
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -2381,7 +2761,7 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
         }
 
         $owner = pg_load_user_row((int) $apps[$app_id]['owner_user_id']);
-        $reader = is_array($owner) ? ws_viewer($owner) : null;
+        $reader = is_array($owner) ? ws_viewer_of_app(ws_viewer($owner), $apps[$app_id]) : null;
         $reads[$app_id] = ws_app_reads_channel($reader, $channel);
 
         if (!$reads[$app_id]) {
@@ -3468,7 +3848,38 @@ function ws_message_app_id($message_id)
 {
     $row = db_item("SELECT sender_kind, sender_id FROM ws_messages WHERE id = '" . (int) $message_id . "'");
 
+    return ws_message_row_app_id($row);
+}
+
+/**
+ * The application a ws_messages row was written by, 0 for none. Pure.
+ *
+ * @param array|null $row sender_kind, sender_id
+ * @return int
+ */
+function ws_message_row_app_id($row)
+{
     return (is_array($row) && (($row['sender_kind'] ?? '') === 'app')) ? (int) $row['sender_id'] : 0;
+}
+
+/**
+ * ws_message_app_id() for several messages, in one query.
+ *
+ * @param int[] $message_ids
+ * @return array message id => application id; a message that is not there is left out
+ */
+function ws_message_app_ids($message_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $message_ids));
+    $out = array();
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT id, sender_kind, sender_id FROM ws_messages WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+            $out[(int) $row['id']] = ws_message_row_app_id($row);
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -3702,7 +4113,7 @@ function ws_channel_file_rows($channel_id, $before = 0, $limit = 300, $after = 0
  * @param int    $limit
  * @return array[] ws_messages rows, newest first, each with _channel (its channel row)
  */
-function ws_message_readable_rows($viewer, $where, $limit)
+function ws_message_readable_rows($viewer, $where, $limit, $query = '')
 {
     $channels = array();
     $closed = array();
@@ -3717,7 +4128,10 @@ function ws_message_readable_rows($viewer, $where, $limit)
             ORDER BY id DESC
             LIMIT 200");
 
-        foreach ($rows as $row) {
+        // A message is found by the words its reader is given of it.
+        $read = ws_rows_as_read($viewer, $rows);
+
+        foreach ($rows as $index => $row) {
             $id = (int) $row['channel_id'];
             $before = (int) $row['id'];
 
@@ -3730,7 +4144,7 @@ function ws_message_readable_rows($viewer, $where, $limit)
                 }
             }
 
-            if ($channels[$id] !== null) {
+            if (($channels[$id] !== null) && (($read[$index]['body'] === $row['body']) || ws_change_scoped_found($viewer, $row, $read[$index], $query))) {
                 $row['_channel'] = $channels[$id];
                 $visible[] = $row;
             }
@@ -3763,8 +4177,8 @@ function ws_message_search($viewer, $query, $channel_id = 0)
         return array();
     }
 
-    $visible = ws_search_phrase_first($query, ws_search_message_fields(), 50, function ($found, $limit) use ($viewer, $channel_id) {
-        return ws_message_readable_rows($viewer, $found . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit);
+    $visible = ws_search_phrase_first($query, ws_search_message_fields(), 50, function ($found, $limit) use ($viewer, $channel_id, $query) {
+        return ws_message_readable_rows($viewer, $found . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit, $query);
     });
     $channels = array_column($visible, '_channel', 'channel_id');
 

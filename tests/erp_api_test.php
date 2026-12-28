@@ -38,6 +38,10 @@ function test_erp_api_routes_reach_a_handler()
 		pg_assert_false(isset($ids[$route['id']]), $route['id'] . ' is declared once');
 		$ids[$route['id']] = true;
 
+		if (isset($route['file'])) {
+			require_once(PG_FUNCTIONS_DIR . '/includes/' . $route['file']);
+		}
+
 		pg_assert_true(function_exists($route['handler']), $route['id'] . ': ' . $route['handler'] . '() exists');
 		pg_assert_true(in_array($route['scope'], array('erp:read', 'erp:write', 'erp_cash:read', 'erp_cash:write'), true), $route['id'] . ' asks for one of the module\'s scopes');
 	}

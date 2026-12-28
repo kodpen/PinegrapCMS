@@ -14,7 +14,7 @@ description: Decisions made, product part 291 (2026-12-23, architect): an accoun
 
 ## What do a deleted account's flows and scheduled messages do? (architect, 2026-12-23)
 - Before: a deleted person's scheduled message was not sent and their flow did not start, and nobody was told (`workspace/flow-disabled-owner-hunt.md`, `workspace/scheduled-disabled-creator.md`).
-- Architect (2026-12-23): at the deletion (`pg_user_delete()`) the person's live flows leave "live" by the state a flow switched off by hand already has; they are not handed to somebody else, and the flows list says the owner's account was deleted. No new state.
+- Architect (2026-12-23): at the deletion (`pg_user_delete()`) the person's live flows leave "live" by the state a flow switched off by hand already has; they are handed to nobody by themselves (a Manager may take one over: `decisions-made-product-297.md`), and the flows list says the owner's account was deleted. No new state.
 - Their waiting scheduled messages and actions are cancelled at the deletion, not left to fail later.
 - The Workspace's managers (Manager and above, `decisions-made-product-297.md`) get one notification: who was deleted, how many flows stopped, how many messages were cancelled. The person deleting reads the same sentence.
 - An upgrade step does it once for flows whose owner is already gone. A disabled account is not changed by this.

@@ -112,6 +112,6 @@ function test_contact_one_name_callers()
 // not show before: these rows are read without it.
 function test_contact_one_name_no_address_for_the_store()
 {
-	pg_assert_contains('"SELECT first_name, last_name, company FROM contacts WHERE id = ', contact_one_name_test_source('view_cart_quotes.php'), 'the cart quote list\'s heading');
+	pg_assert_contains('"SELECT first_name, last_name, company, business_country FROM contacts WHERE id = ', contact_one_name_test_source('view_cart_quotes.php'), 'the cart quote list\'s heading');
 	pg_assert_same(0, substr_count(contact_one_name_test_source('includes/api/resources/cart_quotes.php'), 'email_address'), 'the API\'s cart quote');
 }

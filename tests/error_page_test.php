@@ -98,7 +98,7 @@ function test_error_page_title_is_asked_by_the_page_renderer()
 	$written = strpos($source, "if (\$page_title != '') {\n        \$content = pg_head_title_replace(");
 
 	pg_assert_true(($asked !== false) && ($written !== false) && ($asked < $written), 'before the title tag is written');
-	pg_assert_true(preg_match('/\(\(\$pg_error_screen = pg_sw_error_context\(\)\) !== null\)\)\s*\{\s*\$page_title = pg_sw_error_title\(\$pg_error_screen\[\'code\'\], \$page_title\);/', $source) === 1, 'only on an error screen');
+	pg_assert_true(preg_match('/\(\(\$pg_error_screen = pg_sw_error_context\(\)\) !== null\)\s*\{\s*pg_widget_load\(\'error\'\);\s*\$page_title = pg_sw_error_title\(\$pg_error_screen\[\'code\'\], \$page_title\);/', $source) === 1, 'only on an error screen');
 }
 
 // The requested address: the visitor's own on the site, the page's address in
@@ -206,7 +206,7 @@ function test_error_page_canonical_is_the_requested_address()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-	pg_assert_true(preg_match('/\} else if \(\(\$page_type == \'error\'\)\s*\|\| \(function_exists\(\'pg_sw_error_context\'\) && \(pg_sw_error_context\(\) !== null\)\)\) \{\s*\$path = pg_market_link_strip\(REQUEST_URL\);/', $source) === 1, 'the requested address, without the country a link may name, on every error screen');
+	pg_assert_true(preg_match('/\} else if \(\(\$page_type == \'error\'\)\s*\|\| \(pg_sw_error_context\(\) !== null\)\) \{\s*\$path = pg_market_link_strip\(REQUEST_URL\);/', $source) === 1, 'the requested address, without the country a link may name, on every error screen');
 }
 
 // The requested address is one long word (/shop?utm_source=...&utm_campaign=...)

@@ -216,7 +216,7 @@ function test_workspace_message_ref_numbers_for_kept_texts()
 	pg_assert_same('no tag', ws_message_refs_as_numbers('no tag'));
 	pg_assert_same('See ' . $label, ws_plain_line(array('id' => 1, 'role' => 0), ws_message_refs_as_numbers('See <#message:42>'), array()), 'reads as its number');
 
-	pg_assert_contains('ws_plain_excerpt($viewer, (string) $message[\'body\'], WS_THREAD_TITLE_MAX, true)', pg_test_function_source('ws_thread_start'), 'a discussion\'s title: every # tag neutral (ws_tag_neutral_label())');
+	pg_assert_contains('ws_plain_excerpt($viewer, ws_app_text_as_read($message[\'body\'], null, null), WS_THREAD_TITLE_MAX, true)', pg_test_function_source('ws_thread_start'), 'a discussion\'s title: every # tag neutral (ws_tag_neutral_label())');
 	pg_assert_contains('ws_plain_line($viewer, (string) $body, $refs, false, true)', pg_test_function_source('ws_command_task_reply_title'), 'a task made of a reply: every # tag neutral (ws_tag_neutral_label())');
 }
 

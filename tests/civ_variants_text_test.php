@@ -91,7 +91,9 @@ function civ_variants_text_test_variant($id, $option)
 // attribute is drawn a second time, as buttons, and every second pick is made
 // there) and 'typed' (what the visitor writes in the quantity box before each
 // pick, '' for nothing) and 'late' (the requests, counted from 0, whose answers
-// come only after the last pick, in this order). Prints what each element was given after the
+// come only after the last pick, in this order) and 'payload' (fields that
+// replace the payload's; the controls of its other attributes come with
+// 'more', and 'options' of each look says what they show). Prints what each element was given after the
 // load (the refresh of the variant shown), after each pick and after its
 // refresh; a rich element also its markup; what the status region says and
 // the notice, with the class of the element holding it; which buttons are
@@ -128,6 +130,7 @@ function civ_variants_text_test_run($replies, $options = array())
 		'api_url'            => '/software/api.php',
 		'labels'             => array('no_match' => 'Nothing fits.', 'out_of_stock' => 'Sold out'),
 	);
+	$payload = array_merge($payload, isset($options['payload']) ? $options['payload'] : array());
 
 	$script = <<<'JS'
 var vm = require('vm');
@@ -220,7 +223,7 @@ El.prototype.contains = function (n) {
 };
 El.prototype.getAttribute = function (n) { return Object.prototype.hasOwnProperty.call(this.attrs, n) ? this.attrs[n] : null; };
 El.prototype.setAttribute = function (n, v) { this.attrs[n] = String(v); };
-El.prototype.removeAttribute = function (n) { delete this.attrs[n]; };
+El.prototype.removeAttribute = function (n) { delete this.attrs[n]; if (n === 'title') this.title = ''; };
 El.prototype.hasAttribute = function (n) { return Object.prototype.hasOwnProperty.call(this.attrs, n); };
 El.prototype.matches = function (sel) {
 	var self = this;
@@ -305,6 +308,12 @@ var rich = RICH.map(function (r) {
 // Other parts of the page, looked at by 'parts': a quantity box, a carousel.
 var more = MORE;
 build(form, more);
+form.querySelectorAll('[data-option]').forEach(function (o) {
+	o.id = o.attrs.id; o.value = o.attrs.value; o.type = o.attrs.type; o.disabled = false; o.checked = o.hasAttribute('checked');
+	var l = form.querySelector('label[for="' + o.id + '"]');
+	if (l) { l.style = {}; l.title = ''; }
+});
+form.querySelectorAll('[data-list]').forEach(function (s) { s.options = s.children; s.value = s.attrs['data-list']; });
 var typed = TYPED;
 form.querySelectorAll('input[name="quantity"]').forEach(function (q) { q.value = q.attrs.value || ''; });
 
@@ -355,6 +364,14 @@ function look() {
 		var oids = Object.keys(c.radios);
 		return [c.select.value, oids.filter(function (o) { return c.radios[o].checked; }).join(), oids.filter(function (o) { return c.radios[o].label.classList.contains('active'); }).join()];
 	});
+	// Each option of the controls in 'more': closed or not, its label's or its
+	// own text, the label's title, class and line.
+	seen.options = {};
+	form.querySelectorAll('[data-option]').forEach(function (o) {
+		var l = form.querySelector('label[for="' + o.id + '"]');
+		seen.options[o.value] = [o.disabled, (l || o).textContent, l ? l.title : null, l ? l.className : null, (l && l.style.textDecoration) || ''];
+	});
+	seen.chosen = form.querySelectorAll('[data-pg-civ-attr-chosen]').map(function (el) { return el.textContent; });
 	seen.said = status.length ? status[0].textContent : null;
 	var notice = form.querySelector('.pg-civ-picker-notice');
 	seen.notice = notice ? [notice.parentNode.className, notice.getAttribute('role'), notice.textContent] : null;
@@ -794,6 +811,27 @@ function test_civ_variants_carousel_of_a_variant_without_pictures()
 		'more' => array(array('tag' => 'div', 'attrs' => array('class' => 'pg-carousel-empty'), 'kids' => array(array('tag' => 'img', 'attrs' => array('src' => '/none.svg'), 'kids' => array())))),
 		'variants' => array(1 => array('gallery' => array()), 2 => array('gallery' => array('/blue.jpg')))));
 	pg_assert_same('/blue.jpg', $run['pick']['parts']['empty']);
+}
+
+// The gallery of a variant takes the alt texts typed for its pictures; a
+// picture without one keeps its number.
+function test_civ_variants_carousel_says_the_alt_texts()
+{
+	$run = civ_variants_text_test_run(array(null, null, null), array(
+		'more' => array(array('tag' => 'div', 'attrs' => array('class' => 'carousel pg-carousel'), 'kids' => array(
+			array('tag' => 'div', 'attrs' => array('class' => 'carousel-inner'), 'kids' => array())))),
+		'picks' => array('72', '71'),
+		'variants' => array(1 => array('gallery' => array('/red.jpg')), 2 => array('gallery' => array('/b1.jpg', '/b2.jpg'), 'picture_texts' => array('A "blue" <mug>', '')))));
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	$slides = $run['steps'][0]['pick']['parts']['slides'];
+	pg_assert_contains('alt="A &quot;blue&quot; &lt;mug&gt;"', $slides);
+	pg_assert_same(1, preg_match('/alt="[^"]*2[^"]*2"/', $slides), 'the second is "Image 2 of 2"');
+	pg_assert_false(strpos($run['steps'][1]['pick']['parts']['slides'], 'mug'), 'nor does it stay for the next variant');
 }
 
 // The quantity box of the page, drawn for variant 1 with $max.

@@ -9,8 +9,8 @@
  *
  * A conversation is read only through its channel: the person who asked
  * reads the channel (ws_can_read_channel()) and the channel is open to
- * Pinegrap AI (ws_ai_channel_allowed()), and to the model assistant that
- * answers (ws_ai_loop_channel_allowed()). A box kept in no channel (its room
+ * Pinegrap AI and to the model assistant that answers
+ * (ws_ai_loop_channel_told()). A box kept in no channel (its room
  * of kind mailbox) is never read. Nothing is sent, marked read or assigned
  * here: a reply is offered as a draft the way the new-mail suggestion offers
  * it (ws_mail_triage_draft_offer()), and each conversation given is noted as
@@ -143,8 +143,7 @@ function ws_mail_ai_card_tag($row)
 function ws_mail_ai_channel_reached($asker, $channel)
 {
     return is_array($channel) && $channel && ws_mail_ai_channel_kind_read((string) ($channel['kind'] ?? ''))
-        && ws_ai_channel_allowed($channel)
-        && ws_ai_loop_channel_allowed($channel)
+        && ws_ai_loop_channel_told($channel, $asker)
         && ws_can_read_channel($asker, $channel);
 }
 
@@ -310,7 +309,10 @@ function ws_mail_ai_list($asker, &$state, $args)
         ws_ai_seen_record($state, 'mail_state', (int) $row['id']);
     }
 
-    return array('conversations' => $out, 'count' => count($out),
+    $total = (count($out) < $limit) ? null : db_value("SELECT COUNT(*) FROM ws_mail_conversations WHERE " . $where);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_counts.php');
+
+    return array('conversations' => $out) + ws_search_count_told(count($out), count($out) < $limit, is_numeric($total) ? (int) $total : null) + array(
         'note' => empty($out) ? 'Nothing matched.' : 'Read one with read_mail_conversation before you state what it says. Name each to the person by its card tag, never by its id.');
 }
 

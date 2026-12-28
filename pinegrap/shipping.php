@@ -18,6 +18,28 @@
 
 // Various functions related to shipping
 
+/**
+ * update_shipping_cost_for_ship_to() for the recipients whose lines a save
+ * changed, each once after its last line is written: the cost is of all a
+ * recipient holds, and asking a carrier once a line made the visitor wait. A
+ * recipient that has gone meanwhile, or has no address and method yet, is
+ * left alone.
+ *
+ * @param array $ship_to_ids
+ */
+function pg_shipping_costs_update($ship_to_ids) {
+
+    $ids = array_filter(array_unique(array_map('intval', $ship_to_ids)));
+
+    if (!$ids) {
+        return;
+    }
+
+    foreach (db_values("SELECT id FROM ship_tos WHERE (id IN (" . implode(',', $ids) . ")) AND (complete = 1) ORDER BY id") as $ship_to_id) {
+        update_shipping_cost_for_ship_to($ship_to_id);
+    }
+}
+
 function update_shipping_cost_for_ship_to($ship_to_id) {
 
     // get info for this ship to
@@ -1515,6 +1537,7 @@ function get_shipping_realtime_rate($properties) {
             // If we are updating a recipient with this real-time rate, rather than just calculating
             // a rate for the list of methods on the shipping method screen, then prepare a
             // description of packages for admin to view on view order screen.
+            // Plain text: the order's screens escape it.
 
             if ($ship_to_id) {
 
@@ -1527,7 +1550,7 @@ function get_shipping_realtime_rate($properties) {
 
                     $description .=
                         $package['container']['name'] .
-                        ' (' . prepare_amount($package['rate'] / 100) . ', ';
+                        ' (' . pg_order_log_money($package['rate']) . ', ';
 
                     foreach ($package['items'] as $item_key => $item) {
 
@@ -1546,7 +1569,7 @@ function get_shipping_realtime_rate($properties) {
 
                     $description .=
                         $package['items'][0]['name'] .
-                        ' (' . prepare_amount($package['rate'] / 100) . ')';
+                        ' (' . pg_order_log_money($package['rate']) . ')';
                 }
             }
         }
@@ -1556,7 +1579,7 @@ function get_shipping_realtime_rate($properties) {
 
     log_activity(pg_log_lang(array(
         'string' => 'Real-time shipping rate calculation: total rate {var:1}, order ID {var:2}, ship to ID {var:3}, service {var:4}, state {var:5}, zip code {var:6}, error {var:7}. Packages: {var:8}',
-        'vars' => array(prepare_amount($rate / 100), $_SESSION['ecommerce']['order_id'] ?? '', $ship_to_id, get_shipping_service_name($service), $state, $zip_code, $error, print_r($packages, true)))));
+        'vars' => array(pg_order_log_money($rate), $_SESSION['ecommerce']['order_id'] ?? '', $ship_to_id, get_shipping_service_name($service), $state, $zip_code, $error, print_r($packages, true)))));
 
     if ($error) {
         return false;
@@ -1819,20 +1842,23 @@ function get_shipping_methods($properties) {
     // get valid zones
     $zones = get_valid_zones($ship_to_id, $country, $state);
 
+    // The methods each of these zones allows, read once for all of them.
+    $zone_methods = array();
+
+    if ($zones) {
+        foreach (db_items("SELECT zone_id, shipping_method_id FROM shipping_methods_zones_xref WHERE zone_id IN (" . implode(',', array_map('intval', $zones)) . ")") as $row) {
+            $zone_methods[(int) $row['zone_id']][(int) $row['shipping_method_id']] = true;
+        }
+    }
+
     // foreach valid shipping method
     foreach ($shipping_methods as $key => $shipping_method_id) {
         $zone_found = false;
 
         // foreach valid zone
         foreach ($zones as $zone_id) {
-            // see if this zone is allowed for this shipping method
-            $query = "SELECT shipping_method_id
-                     FROM shipping_methods_zones_xref
-                     WHERE (shipping_method_id = ?) AND (zone_id = ?)";
-            $result = db_q($query, array((int) $shipping_method_id, (string) $zone_id)) or output_error('Query failed.');
-
             // if this zone is allowed for this shipping method, remember that
-            if (mysqli_num_rows($result) > 0) {
+            if (isset($zone_methods[(int) $zone_id][(int) $shipping_method_id])) {
                 $zone_found = true;
                 // we have found a valid zone for this shipping method, so the shipping method is valid, so break
                 break;
@@ -1858,14 +1884,12 @@ function get_shipping_methods($properties) {
         */
         
         $zones_for_destination = get_valid_zones_for_destination($country, $state);
-        
+        $methods_by_zones = array();
+
         foreach ($items as $key => $value) {
             
             // Get zones that are allowed for this item.
-            $zones_for_order_item = db_values(
-                "SELECT zone_id
-                FROM products_zones_xref
-                WHERE product_id = '" . e($items[$key]['product_id']) . "'");
+            $zones_for_order_item = pg_product_shipping_zone_ids($items[$key]['product_id']);
             
             // Get zones that are valid for both item and destination.
             $valid_zones = array_intersect($zones_for_order_item, $zones_for_destination);
@@ -1902,14 +1926,18 @@ function get_shipping_methods($properties) {
                         AND ($address_type = 1)
                         AND (shipping_methods.available_on_" . $day_of_week . " = '1')
                         AND ((shipping_methods.available_on_" . $day_of_week . "_cutoff_time = '00:00:00') OR (shipping_methods.available_on_" . $day_of_week . "_cutoff_time > CURRENT_TIME()))";
-            $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-            
+
+            // Lines that go to the same zones have the same methods.
+            if (!isset($methods_by_zones[$sql_zones])) {
+                $methods_by_zones[$sql_zones] = db_items($query);
+            }
+
             // get prepared to store shipping methods for this order item
             $items[$key]['shipping_methods'] = array();
             
             $largest_transit_for_order_item = 0;
             
-            while ($row = mysqli_fetch_assoc($result)) {
+            foreach ($methods_by_zones[$sql_zones] as $row) {
                 $shipping_method_id = $row['shipping_method_id'];
                 $base_transit_days = $row['base_transit_days'];
                 
@@ -2090,16 +2118,9 @@ function get_shipping_methods($properties) {
 
         // loop through all valid zones in order to find a zone that is allowed for this shipping method
         foreach ($zones as $zone_id) {
-            $query = "SELECT shipping_method_id
-                     FROM shipping_methods_zones_xref
-                     WHERE (shipping_method_id = ?) AND (zone_id = ?)";
-            $result = db_q($query, array((string) $shipping_method_id, (string) $zone_id)) or output_error('Query failed.');
-
-            if (mysqli_num_rows($result) > 0) {
+            if (isset($zone_methods[(int) $zone_id][(int) $shipping_method_id])) {
                 // get zone info
-                $query = "SELECT base_rate, primary_weight_rate, secondary_weight_rate, item_rate FROM zones WHERE id = ?";
-                $result = db_q($query, array((string) $zone_id)) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
+                $row = db_item("SELECT base_rate, primary_weight_rate, secondary_weight_rate, item_rate FROM zones WHERE id = '" . (int) $zone_id . "'");
 
                 $zone_base_rate = $row['base_rate'];
                 $zone_primary_weight_rate = $row['primary_weight_rate'];

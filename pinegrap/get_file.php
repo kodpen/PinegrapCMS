@@ -166,7 +166,8 @@ $query =
         type,
         size,
         storage,
-        storage_key
+        storage_key,
+        EXISTS (SELECT 1 FROM file_translation ft WHERE ft.picture_file_id = files.id) AS copy
     FROM files
     WHERE name = '" . escape($file['name']) . "'";
 $result = @mysqli_query(db::$con, $query);
@@ -194,6 +195,8 @@ $file['id'] = $row['id'];
 $file['name'] = $row['name'];
 $file['folder_id'] = $row['folder_id'];
 $file['attachment'] = $row['attachment'];
+// A picture's copy in a language, which opens as its source does.
+$file['copy'] = isset($row['copy']) ? (int) $row['copy'] : null;
 $file['type'] = isset($row['type']) ? (string) $row['type'] : '';
 $file['size'] = isset($row['size']) ? (int) $row['size'] : 0;
 $file['stored'] = isset($row['storage']) && ($row['storage'] === 's3') && !empty($row['storage_key']);
@@ -216,7 +219,7 @@ $access_control_type = $file_open['access'];
 $designed_attachment = $file_open['designed'];
 
 // To whoever may not open these, the file does not exist.
-if (in_array($file_open['reason'], array('withheld', 'erp', 'workspace', 'note', 'note_lock', 'left', 'bin'), true)) {
+if (in_array($file_open['reason'], array('withheld', 'erp', 'workspace', 'note', 'note_lock', 'left', 'bin', 'source'), true)) {
     if (!in_array($file_open['reason'], array('withheld', 'erp'), true)) {
         header('Cache-Control: no-store');
     }
@@ -791,6 +794,8 @@ if ($video_frame_request !== null) {
             $file['path'] = $derivative['path'];
             $extension = $derivative['extension'];
 
+            require_once(dirname(__FILE__) . '/includes/image_negotiation.php');
+
             // The plain address keeps the picture's name, so the copy saves
             // as photo.webp; a width asked for names it, as before.
             $file['download_name'] = (($image_negotiation['format'] !== '') && ($derivative_request['width'] < 1))
@@ -929,8 +934,9 @@ if ($designed_attachment) {
 // A submitted-form or comment attachment was let through by the attachment
 // check above, which a shared cache never runs: a CDN that keeps a public
 // copy (by extension: .pdf, .jpg, .docx) would hand it to the next anonymous
-// request for the same address, whatever the folder's access says.
-if ($file['attachment'] == 1) {
+// request for the same address, whatever the folder's access says. The same
+// goes for a picture's copy in a language, whose source is such an upload.
+if (($file['attachment'] == 1) || $file_open['upload']) {
     $cache_control_type = 'private';
 }
 
@@ -1240,7 +1246,7 @@ function initialize_user()
         && (isset($_SESSION['sessionuserid']) == FALSE)
         && (pg_sign_in_cookie() !== '')
     ) {
-        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie());
+        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie(), $returned);
 
         // The refusals initialize_user() makes, from the same function: a
         // disabled account's or a blocked member's token signs nobody in and
@@ -1257,9 +1263,8 @@ function initialize_user()
             $user = pg_load_user_row($token_user_id);
 
             if (is_array($user) && isset($user['id'])) {
-                pg_session_sign_in($user['id'], $user['username']);
+                pg_session_sign_in($user['id'], $user['username'], $returned ? 'remembered' : 'same_return');
                 pg_session_bind_token(pg_sign_in_cookie_selector(), $user['id']);
-                log_activity(pg_log_lang(array('string' => 'user logged in')), $user['username']);
             } else {
                 $user = null;
             }

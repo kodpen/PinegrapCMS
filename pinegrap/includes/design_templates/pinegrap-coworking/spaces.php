@@ -116,16 +116,16 @@ $space_pages[] = array(
     )),
 );
 
-// Meeting rooms by the hour: the booking widget in the editor's starter
-// layout, beside the desks and the staffed hours.
+// Meeting rooms by the hour and desks for the day: the booking widget in the
+// editor's starter layout, beside the free first day and the staffed hours.
 $space_pages[] = array(
     'key'              => 'book_online',
     'name'             => lang('book-online'),
     'folder'           => 'public',
-    'title'            => lang('Meeting Rooms'),
-    'meta_description' => lang('Book a meeting room online by the hour: choose the room, the day and one of the free times.'),
+    'title'            => lang('Meeting Rooms and Desks'),
+    'meta_description' => lang('Book a meeting room by the hour or a desk for the day online: choose the day and one of the free times.'),
     'tree'             => $page(array(
-        $page_header(lang('Meeting Rooms'), lang('Choose the room, the day and one of the free times. The room is yours as soon as you confirm.')),
+        $page_header(lang('Meeting Rooms and Desks'), lang('Choose a meeting room by the hour or a desk for the day, then one of the free times. It is yours as soon as you confirm.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(
@@ -136,8 +136,8 @@ $space_pages[] = array(
                     ), '', '8'),
                     $col(array(
                         $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('Desks'), array(
-                            $heading('h2', lang('Need a desk for the day?'), 'h5 fw-semibold mb-2'),
-                            $para(lang('Book a tour and your first day at a hot desk is on us; after that, a day pass or a plan.'), 'small text-body-secondary mb-3'),
+                            $heading('h2', lang('Your first day with us?'), 'h5 fw-semibold mb-2'),
+                            $para(lang('Book a tour and your first day at a hot desk is on us; after that, book a desk by the day or choose a plan.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                                 $link(lang('Book a Tour'), '{{page:tour}}', 'btn btn-sm btn-outline-primary px-3'),
                                 $link(lang('See the Plans'), '{{page:plans}}', 'btn btn-sm btn-outline-primary px-3'),

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 // A designer control: a semantic node with its HTML attributes and, when
 // given, the address-book column it is bound to.
 function sms_consent_test_control($tag, $attrs, $contact_field = '')
@@ -188,7 +190,7 @@ function test_sms_consent_checkout_screens()
 		pg_assert_true($after($source, "' . \$output_opt_in . '", "' . \$output_opt_in_sms . '"), $file . ': table row after the e-mail box');
 		pg_assert_true(strpos($source, 'pg_consent_sms_checkout_row($form)') !== false, $file . ': table row with its mark');
 		pg_assert_true(strpos($source, "'opt_in_sms' => \$opt_in_sms,") !== false, $file . ': layout told');
-		pg_assert_true(strpos($source, "'opt_in_sms', '1')") !== false, $file . ': starts ticked');
+		pg_assert_true(strpos($source, "'opt_in_sms', pg_marketing_box_value('sms', ") !== false, $file . ': starts as the refusal says');
 	}
 
 	foreach (array('includes/templates/billing_information.php', 'includes/templates/express_order.php') as $file) {
@@ -201,7 +203,7 @@ function test_sms_consent_checkout_screens()
 	pg_assert_true(strpos(pg_consent_sms_checkout_row(new sms_consent_test_form()), 'name="opt_in_sms_shown" value="1"') !== false, 'the table row marks itself');
 
 	foreach (array('billing_information.php', 'express_order.php', 'submit_order.php') as $file) {
-		$source = $read($file);
+		$source = pg_test_checkout_source($file);
 		pg_assert_true(strpos($source, "'opt_in_sms', 'opt_in_sms_shown'") !== false, $file . ': reads the box and its mark');
 		pg_assert_true(strpos($source, "pg_consent_checkout_sms_answers(\$liveform->get_field_value('opt_in_sms_shown'), \$ghost, \$liveform->get_field_value('billing_phone_number'), \$liveform->get_field_value('opt_in_sms'), \$liveform->get_field_value('billing_country'))") !== false, $file . ': written with the e-mail answer');
 	}

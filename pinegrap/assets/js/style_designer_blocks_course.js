@@ -26,6 +26,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
 
     var _SD_BLOCK_CSS_NEEDS = {
+        'course-progress': ['pg-progress-12']
     };
 
     var hidden = { name: 'hidden', value: '' };
@@ -56,7 +57,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.tag('li', 'list-group-item', _sdT('Row'), [
                 kit.div('d-flex flex-wrap justify-content-between align-items-center column-gap-3 row-gap-1', _sdT('Line'), [
                     marked(kit.link(rowName, '#', 'link-body-emphasis', _sdT('Name')), [mark('link')]),
-                    kit.createNode('semantic', { tag: 'span', cssClass: 'badge text-bg-primary', text: _sdT('Open'), customName: _sdT('State'), _attrs: [mark('state')] })
+                    kit.createNode('semantic', { tag: 'span', cssClass: 'badge text-bg-primary', text: _sdT('Open'), customName: _sdT('State (condition)', null, 'State'), _attrs: [mark('state')] })
                 ])
             ], [mark('item')])
         ], [mark('list')]);
@@ -75,7 +76,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var buildProgress = function () {
         return root('progress', _sdT('Course Progress'), [
             marked(kit.h('h2', _sdT('Course name'), 'h5 fw-bold mb-3'), [mark('name')]),
-            kit.div('progress mb-2', _sdT('Bar'), [
+            kit.div('progress pg-progress-12 mb-2', _sdT('Bar'), [
                 kit.div('progress-bar', _sdT('Fill'), [], [mark('fill')])
             ], [
                 { name: 'role', value: 'progressbar' }, { name: 'aria-label', value: _sdT('Course progress') },

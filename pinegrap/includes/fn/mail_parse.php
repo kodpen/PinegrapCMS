@@ -1391,7 +1391,7 @@ function pg_mail_safe_filename($name)
  *
  * The VERP tokens (pg_mail_bounce_token()) are taken from anywhere in the
  * raw mail: the report's own To or Delivered-To and the returned message's
- * Return-Path. candidates are every address the report names, the reported
+ * Return-Path or X-Pinegrap-Bounce (pg_mail_bounce_way()). candidates are every address the report names, the reported
  * recipient first; pg_mail_bounce_dsn_match() keeps the one a token signs.
  *
  * @param string $raw

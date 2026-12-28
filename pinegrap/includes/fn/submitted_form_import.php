@@ -132,10 +132,11 @@ function pg_submitted_form_import_seconds($text)
 /**
  * An imported cell of a date, date and time or time field as the add screen
  * stores it: '2026-12-20', '2026-12-20 17:05', '17:05'
- * (pg_import_cell_date(), pg_import_cell_time()). An empty cell is ''; a
- * value that is no real date or time is null, so the caller leaves the field
- * empty and names the line: a date field takes no time but midnight, a date
- * and time field needs one. Other field types are returned as they are.
+ * (pg_import_cell_date(), pg_import_cell_time()). An empty cell is '', and
+ * so is a date of zeros only (pg_date_input_zero()); a value that is no real
+ * date or time is null, so the caller leaves the field empty and names the
+ * line: a date field takes no time but midnight, a date and time field needs
+ * one. Other field types are returned as they are.
  *
  * @param mixed  $value
  * @param string $type the form field's type
@@ -155,6 +156,10 @@ function pg_submitted_form_import_value($value, $type)
 
     if ($type === 'time') {
         return pg_import_cell_time($value);
+    }
+
+    if (pg_date_input_zero($value)) {
+        return '';
     }
 
     $read = pg_import_cell_date($value);
@@ -277,7 +282,7 @@ function pg_submitted_form_import_choice_code($kind, $code)
             FROM page
             INNER JOIN folder ON folder.folder_id = page.page_folder
             WHERE (page.page_id = '" . escape($code) . "') AND (folder.folder_archived = '0')" . pg_designer_not_binned_sql('page.page_folder'));
-        $found = (is_array($page) && $page && check_view_access((int) $page['page_folder'])) ? $page['page_id'] : null;
+        $found = (is_array($page) && $page && pg_page_view_access($page['page_id'], $page['page_folder'])) ? $page['page_id'] : null;
     }
 
     return $cache[$key] = (is_scalar($found) && ((string) $found !== '') && ($found !== false)) ? (string) $found : null;
@@ -989,7 +994,7 @@ function pg_submitted_form_import_answer_dates()
 {
     $page_id = is_string($_POST['custom_form_page_id'] ?? null) ? (int) $_POST['custom_form_page_id'] : 0;
     $folder = db_value("SELECT page.page_folder FROM page WHERE (page.page_id = '" . $page_id . "') AND " . pg_form_page_sql('page'));
-    $open = $folder && check_edit_access((int) $folder);
+    $open = $folder && pg_page_edit_access($page_id, (int) $folder);
     $map = function ($columns) use ($page_id) {
         static $maps = array();
         $key = serialize($columns);

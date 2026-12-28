@@ -11,7 +11,7 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - `data/temp/ops_alerts_state.json`: send times, last pass, certificate reading (a cache).
 
 ## When is an alert sent again?
-- Once per code per 24 h, or the code's `window` (`pg_ops_alert_window()`; `maintenance_scan` 23 h): the later of the newest bell row and the state file; claimed in the state file under `flock()`. With a subject (sales watch) once per code and subject, state file only (`pg_ops_alert_key()`, #10735); no file: the code's newest bell row (`pg_ops_alert_reads_bell()`, #11358).
+- Once per code per 24 h, or the code's `window` (`pg_ops_alert_window()`; `maintenance_scan` 23 h): the later of the newest bell row and the state file; claimed (`pg_ops_alert_claim()`) under `flock()`. With a subject (sales watch) once per code and subject, state file only (`pg_ops_alert_key()`, #10735); no file: the code's newest bell row (`pg_ops_alert_reads_bell()`, #11358).
 - `security_finding` (#15418) and `maintenance_scan` (its job's, `ui/settings-maintenance-scan-schedule.md`) tell only what is new; this rule delays it.
 
 ## Which channels and settings?
@@ -21,12 +21,12 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 ## Where is each source checked?
 - `pg_ops_alerts_run()` from the general job every tick: checks at most every 10 min, a tick overlapping a pass skips (`data/temp/ops_alerts.lock`).
 - `backup_stale`: a month without a whole backup, once per gap (`backup-age-rule.md`). `backup_failed`: `auto_backup.php` with `pg_backup_last_error()`, or no pdo_mysql. `backup_remote_failed`: `pg_backup_remote_record()`.
-- `integrity`: `check_directory_file_integrity()`, cwd = software dir; not in development mode.
-- `error_spike`: last MB of `php_errors.log` (and `.1` when written within the hour), lines dated in the site zone; names the commonest message.
+- `integrity`: `check_directory_file_integrity()`, not in development mode.
+- `error_spike`: last MB of `php_errors.log` (and `.1` when written within the hour), lines dated in the site zone; names the commonest.
 - `disk_low`: `disk_free_space()` of `data/`. `mail_failures`: a day's unsent `mail_outbox` rows. `webhook_failing`: `api_webhooks.status` failing.
 - `security_finding`: a new open critical or high finding, told once (`waf/security-scan-card.md`); not in development mode.
 - `supplier_feed`: a feed's brake (`commerce/supplier-feed-sync.md`).
-- `connection_stopped`: `api/api-connected-accounts-stopped.md`. `accounting_sync_failed`: `api/accounting-sync-log.md`. `payment_notice`: `commerce/payment-callback.md`, `commerce/payment-unclear-alert.md`.
+- `connection_stopped`: `api/api-connected-accounts-stopped.md`. `accounting_sync_failed`: `api/accounting-sync-log.md`. `site_keeper_silent`: `workspace/site-keeper-wakes.md`. `payment_notice`: `commerce/payment-callback.md`, `commerce/payment-unclear-alert.md`.
 - `group => 'sales'`: the sales watch's sources (`commerce/sales-watch.md`); `'shipping'`: the delivery tower's pass (`commerce/delivery-tower-alerts-events.md`).
 - `cert_expiring`: https and a public host only; read daily (`pg_ops_certificate_end()`), judged each pass. Chain: `certificate-chain-key-check.md`.
 

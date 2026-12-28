@@ -5,8 +5,8 @@
  * Designer part 'ai', read by pg_designer_part_files()
  * (includes/fn/output.php).
  *
- * The assistant panel, for designers with the assistant on, and the
- * browser check of its proposals.
+ * The assistant panel, for designers with the assistant on, the browser
+ * check of its proposals and the talk's own cards.
  *
  * Memory: docs/memory/designer/designer-parts-on-demand.md
  *
@@ -22,8 +22,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 return array(
 	'sources' => array(
+		'assets/js/pg_assistant_ask.js',
 		'assets/js/pg_assistant_permission.js',
+		'assets/js/pg_assistant_feedback.js',
+		'assets/js/pg_assistant_plans.js',
+		'assets/js/pg_assistant_memory.js',
+		'assets/js/pg_assistant_pieces.js',
+		'assets/js/pg_assistant_conversations.js',
+		'assets/js/pg_assistant_chain.js',
+		'assets/js/pg_assistant_cards.js',
+		'assets/js/pg_assistant_watch.js',
+		'assets/js/pg_assistant_watch_switch.js',
 		'assets/js/designer_ai_check.js',
+		'assets/js/designer_ai_watch.js',
 		'assets/js/designer_ai.js',
 	),
 	'when'    => 'ai',

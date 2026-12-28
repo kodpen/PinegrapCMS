@@ -392,7 +392,7 @@ function pg_supplier_feed_pull_locked($feed_id, $deadline, $kind, $drop_ok)
     }
 
     if (!is_array($state)) {
-        $state = pg_supplier_feed_pull_start($feed, $kind, $drop_ok);
+        $state = pg_supplier_feed_pull_start($feed, $mapping, $kind, $drop_ok);
 
         if ($state === null) {
             return 'braked';
@@ -474,15 +474,17 @@ function pg_supplier_feed_pull_locked($feed_id, $deadline, $kind, $drop_ok)
 }
 
 /**
- * Starts a pull: a run row, the download into the pull's own file.
- * A failed download is a brake.
+ * Starts a pull: a run row, the download into the pull's own file, made
+ * UTF-8 there for every step that reads on from it.
+ * A failed download, or a "Character set" it cannot be in, is a brake.
  *
  * @param array $feed
+ * @param array $mapping
  * @param int   $kind
  * @param bool  $drop_ok
  * @return array|null the state, null after a brake
  */
-function pg_supplier_feed_pull_start($feed, $kind, $drop_ok)
+function pg_supplier_feed_pull_start($feed, $mapping, $kind, $drop_ok)
 {
     $now = time();
 
@@ -509,6 +511,14 @@ function pg_supplier_feed_pull_start($feed, $kind, $drop_ok)
 
     if (!$download['ok']) {
         pg_supplier_feed_brake($feed, $state, $download['error'], array());
+
+        return null;
+    }
+
+    $error = pg_supplier_feed_text_ready($state['file'], $mapping['format'], $mapping['encoding'], $download['charset'], $set);
+
+    if ($error !== '') {
+        pg_supplier_feed_brake($feed, $state, pg_supplier_feed_error_text($error, $set), array());
 
         return null;
     }
@@ -1282,7 +1292,7 @@ function pg_supplier_feed_pull_drop($feed, $reason)
  */
 function pg_supplier_feed_writers()
 {
-    if (!function_exists('api_inventory_apply')) {
+    if (!function_exists('api_inventory_apply') || !function_exists('api_products_set_price')) {
         if (!defined('PG_API_PANEL')) {
             define('PG_API_PANEL', true);
         }

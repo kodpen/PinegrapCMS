@@ -129,7 +129,7 @@ function api_openapi_example_within($param, $number)
 function api_openapi_example_off()
 {
     return array(
-        'permanent', 'force', 'overwrite', 'all', 'send_anyway', 'confirm_no_collection', 'remove_picture',
+        'permanent', 'force', 'overwrite', 'all', 'send_anyway', 'confirm_no_collection', 'confirm_zero_price', 'remove_picture',
         'disabled', 'archived', 'notify', 'notify_reserved', 'send_notifications'
     );
 }
@@ -256,7 +256,7 @@ function api_openapi_example_text($name, $max_length = 0)
  */
 function api_openapi_example_said()
 {
-    $line = array(array('product_id' => 1, 'description' => 'Installation', 'quantity' => 1, 'unit_price' => 1999, 'tax_rate' => 20));
+    $line = array(array('product_id' => 1, 'description' => 'Installation', 'quantity' => 1, 'unit_price' => 1999, 'unit_price_exact' => '19.99', 'tax_rate' => 20));
 
     // What a product takes only where the shop has set it up, and its places
     // among records the shop may not have.
@@ -280,7 +280,11 @@ function api_openapi_example_said()
         'inventory.bulk'                => array('items' => array(array('id' => 1, 'op' => 'adjust', 'quantity' => 1))),
         'products.prices'               => array('items' => array(array('id' => 1, 'price' => 1999))),
         'products.shelf'                => array('location' => null),
-        'product_attributes.update'     => array('options' => array(array('id' => null, 'label' => 'Red')), 'remove_option_ids' => null),
+        'products.image_details'        => array('image_details' => array(array('url' => 'desk-lamp.jpg', 'alt' => 'A brass desk lamp, switched on'))),
+        // A color to choose by: the use, the mark and what goes with a view
+        // are left out, since not every one of them goes with every other.
+        'product_attributes.create'     => array('role' => null, 'several' => null, 'kind' => 'color', 'unit' => null, 'meaning' => 'color', 'view_list' => null, 'view_product' => null, 'options' => array(array('label' => 'Red', 'color' => 'D32F2F'))),
+        'product_attributes.update'     => array('role' => null, 'several' => null, 'kind' => 'color', 'unit' => null, 'meaning' => 'color', 'view_list' => null, 'view_product' => null, 'options' => array(array('id' => null, 'label' => 'Red', 'color' => 'D32F2F')), 'remove_option_ids' => null),
         'orders.create'                 => array('account_id' => null, 'tax_exempt' => null, 'payment_method' => 'cash', 'received' => null, 'payment_parts' => null),
         'campaigns.update'              => array('status' => 'paused', 'bcc' => null),
         'campaigns.profiles.create'     => array('schedule_period' => 'after'),
@@ -362,6 +366,7 @@ function api_openapi_example_said()
         'workspace.claude.requests.canvas_steps' => array('operations' => array(array('op' => 'add', 'type' => 'text', 'text' => 'Opening day', 'x' => 40, 'y' => 40))),
         'workspace.claude.requests.picture' => array('layers' => array(array('type' => 'text', 'text' => 'Opening day', 'preset' => 'heading'))),
         'workspace.claude.requests.work'    => array('steps' => array(array('kind' => 'read', 'ok' => true, 'report' => 'Read the page'))),
+        'workspace.claude.requests.questions' => array('questions' => array(array('question' => 'Which products go in the campaign?', 'choices' => array(array('label' => 'Summer', 'description' => 'The summer folder', 'recommended' => true), array('label' => 'All products', 'description' => 'Every product on sale', 'recommended' => false)), 'multiple' => false, 'picture' => 0))),
         'workspace.claude.requests.answer'  => array('changes' => $change),
         'forms.submission_create'       => array('values' => array(array('name' => 'message', 'value' => 'Hello'))),
         'forms.submission_update'       => array('values' => array(array('name' => 'message', 'value' => 'Hello'))),

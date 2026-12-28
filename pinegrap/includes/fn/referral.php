@@ -493,6 +493,8 @@ function pg_referral_referrer($contact_id, $order_id = 0)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     return array(
         'user_id'            => (int) $row['user_id'],
         'contact_id'         => (int) $row['contact_id'],
@@ -502,7 +504,7 @@ function pg_referral_referrer($contact_id, $order_id = 0)
         'orders'             => (int) db_value(
             "SELECT COUNT(*) FROM orders
             WHERE (" . pg_order_rights_orders_sql((int) $row['user_id']) . " OR (contact_id = '" . (int) $row['contact_id'] . "'))
-                AND (status IN ('complete', 'exported'))
+                AND (status IN ('complete', 'exported'))" . pg_order_own_sale_sql() . "
                 AND (id <> '" . (int) $order_id . "')"),
     );
 }
@@ -634,7 +636,8 @@ function pg_referral_friend_orders(array $order, $user_id)
         return 0;
     }
 
-    $rows = db_items("SELECT " . (($own_sql !== '') ? "IF(" . $own_sql . ", " . $user_id . ", 0)" : "0") . " AS user_id, billing_email_address FROM orders WHERE " . $where);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $rows = db_items("SELECT " . (($own_sql !== '') ? "IF(" . $own_sql . ", " . $user_id . ", 0)" : "0") . " AS user_id, billing_email_address FROM orders WHERE " . $where . pg_order_own_sale_sql());
 
     return pg_referral_friend_orders_count(is_array($rows) ? $rows : array(), $user_id, $emails);
 }
@@ -1029,7 +1032,7 @@ function pg_referral_pending_run($limit = 10)
  * friend's order, the reward, the referrer's contact and account and the
  * store credit card it was given on. Pure.
  *
- * @param array $reward id, reference_code, affiliate_code, order_id, amount, contact_id, user_id, card_id
+ * @param array $reward id, reference_code, affiliate_code, order_id, order_number, amount, contact_id, user_id, card_id
  * @return array
  */
 function pg_referral_rewarded_event(array $reward)
@@ -1039,6 +1042,7 @@ function pg_referral_rewarded_event(array $reward)
         'reference_code' => (string) ($reward['reference_code'] ?? ''),
         'affiliate_code' => (string) ($reward['affiliate_code'] ?? ''),
         'order_id'       => (int) ($reward['order_id'] ?? 0),
+        'order_number'   => pg_event_number($reward['order_number'] ?? ''),
         'amount'         => (int) ($reward['amount'] ?? 0),
         'customer_id'    => (int) ($reward['contact_id'] ?? 0),
         'account_id'     => (int) ($reward['user_id'] ?? 0),
@@ -1117,6 +1121,7 @@ function pg_referral_order_reward(array $order, $code, $contact_id, array $setti
         'reference_code' => $reference_code,
         'affiliate_code' => $code,
         'order_id'       => (int) $order['id'],
+        'order_number'   => (string) ($order['order_number'] ?? ''),
         'amount'         => (int) $settings['reward'],
         'contact_id'     => (int) $contact_id,
         'user_id'        => (int) $referrer['user_id'],
@@ -1640,7 +1645,7 @@ function pg_referral_mail_reward($contact_id, $amount, $days)
         // and order follow the language as the words do.
         list($subject, $body) = pg_outside_mail_lang(array('contact_id' => (int) $contact_id, 'user_id' => (int) $row['user_id'], 'email' => $to), function () use ($customer, $amount, $balance, $days, $account_url, $from_name) {
             $money = function ($minor) {
-                return html_entity_decode(pg_order_log_money((int) $minor), ENT_QUOTES, 'UTF-8');
+                return pg_order_log_money((int) $minor);
             };
 
             if (($account_url !== '') && pg_auto_campaign_translated()) {

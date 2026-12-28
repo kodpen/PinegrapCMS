@@ -59,7 +59,7 @@ function pg_import_woocommerce_mapping($file = '')
 
     $rows = array(
         'product_group' => array('label' => lang('Product group the categories go under'), 'type' => 'product_group', 'required' => false),
-        'file_folder'   => array('label' => lang('Folder for pictures'), 'type' => 'folder', 'required' => false),
+        'file_folder'   => pg_import_folder_row('pictures'),
     );
 
     foreach ($unknown as $name => $headings) {
@@ -877,7 +877,7 @@ function pg_import_woocommerce_money($row, $today = null)
     $starts = substr(trim((string) ($row['date sale price starts'] ?? '')), 0, 10);
     $ends = substr(trim((string) ($row['date sale price ends'] ?? '')), 0, 10);
     $day = '/^\d{4}-\d{2}-\d{2}$/';
-    $on_sale = !((preg_match($day, $starts) === 1) && ($starts > $today)) && !((preg_match($day, $ends) === 1) && ($ends < $today));
+    $on_sale = !((preg_match($day, $starts) === 1) && ($starts > $today)) && !((preg_match($day, $ends) === 1) && !pg_date_input_zero($ends) && ($ends < $today));
 
     if (($amounts['sale price'] !== null) && $on_sale) {
         $money['price'] = $amounts['sale price'];

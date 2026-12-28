@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-overview
-description: Workspace Flows ("Akışlar") as a whole: what it is, the decisions that bind it, every box kind and editor part by its label, where each part is, what is left out
+description: Workspace Flows ("Akışlar"): the decisions that bind it, every box kind and editor part by its label, where each part is
 ---
 
 ## What is it?
@@ -15,7 +15,7 @@ description: Workspace Flows ("Akışlar") as a whole: what it is, the decisions
 - People: Task `task` (waits for it), Open a task without waiting `task_open`, E-mail people their tasks `task_digest`, Ask for a check-in `checkin`, Bring a customer into a channel `lead`, Ask for approval `approval`.
 - Assistant: Write a post `write_post`, Complete with an assistant `assist`.
 - Logic: Condition `condition`, Split `split`, Wait `delay`, Set a variable `set_variable`, For each `for_each` with End for each `for_each_end`, End `end`.
-- System: Call a webhook `webhook`, Check a web address `web_check`, Start a flow `start_flow`, Change a record `change`, Run a tool of an MCP server `mcp`, Add / Change / Read a row `row_add` / `row_set` / `row_get`, Read rows of a table `rows_get`, Read a record `record_get`, Read the records of a list `list_records`, Add to / take out of a contact group `contact_group`, Ask Pinegrap AI `ai`, Ask an agent `agent`.
+- System: Call a webhook `webhook`, Check a web address `web_check`, Start a flow `start_flow`, Change a record `change`, Run a tool of an MCP server `mcp`, Add / Change / Read a row `row_add` / `row_set` / `row_get`, Read rows of a table `rows_get`, Read a record `record_get`, Find records `records_find`, Read the records of a list `list_records`, Add to / take out of a contact group `contact_group`, Ask Pinegrap AI `ai`, Ask an agent `agent`.
 - Values, no arrows: Constants `constants`, Derived value `value`. Not offered: `start_action`.
 
 ## What is on the editor? (`workspace-flows-canvas.md`)
@@ -25,7 +25,7 @@ description: Workspace Flows ("Akışlar") as a whole: what it is, the decisions
 ## Where is each part?
 - Store, check, problems: `workspace-flows-store.md`, variables `-variables.md`; look: `-box-look.md`, `-visual-spec.md`; runner: `-runner.md`, who drives it `-runner-rounds.md`, return arrows `-return-arrows.md`, retry and skip `-retry-skip.md`.
 - Boxes: `workspace-flows-<name>-box.md`, `-table-boxes.md`, `-for-each.md`, `-steps.md`; starts: `-anchors.md`, `-web-start.md`, `-mention-start.md`, `-*-start-events.md`.
-- Values: `-outputs.md`, `-trigger-values.md`, `-references.md`, `-value-picker.md`, `-thread-*.md`. Runs: `-run-view.md`, `-run-notice.md`, `-run-events.md`.
+- Values: `-outputs.md`, `-trigger-values.md`, `-references.md`, `-value-picker.md`, `-thread-*.md`. Runs: `-run-{view,notice,events,app-names}.md`.
 - AI drafts: `workspace-flow-ai-drafts.md`; API: `-api-*.md` (new keys: `-api-audit.md`), `-catalogue.md`; shares: `-shares.md`, `-member.md`.
 - Adding a box or start event: `-adding.md`; a template: `-template-adding.md`.
 

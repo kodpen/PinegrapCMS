@@ -36,16 +36,11 @@ function _contact_bookings_ids(array $rows)
 
 function test_contact_bookings_are_the_persons_own()
 {
-	$asked = 0;
-	$find = function ($row) use (&$asked) {
-		$asked++;
-		return ($row['name'] === 'Ayşe Yılmaz') ? 7 : 8;
-	};
-	$rows = array(_contact_bookings_row(1, 100), _contact_bookings_row(2, 200, 'done', array('name' => 'Can Yılmaz')), _contact_bookings_row(3, 300));
+	$rows = array(_contact_bookings_row(1, 100), _contact_bookings_row(2, 200, 'done', array('name' => 'Can Yılmaz')), _contact_bookings_row(3, 300), _contact_bookings_row(4, 400));
+	$people = array(1 => 7, 2 => 8, 3 => 7, 4 => 0);
 
-	pg_assert_same(array(1, 3), _contact_bookings_ids(pg_contact_bookings_own($rows, 7, $find)), 'not those of a relative with the same address');
-	pg_assert_same(2, $asked, 'one question a person');
-	pg_assert_same(array(2), _contact_bookings_ids(pg_contact_bookings_own($rows, 8, $find)), 'which stand on the relative\'s card');
+	pg_assert_same(array(1, 3), _contact_bookings_ids(pg_contact_bookings_own($rows, 7, $people)), 'not those of a relative with the same address');
+	pg_assert_same(array(2), _contact_bookings_ids(pg_contact_bookings_own($rows, 8, $people)), 'which stand on the relative\'s card');
 }
 
 function test_contact_bookings_ahead_first()

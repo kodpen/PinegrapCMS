@@ -64,8 +64,10 @@ function pg_order_part_payment(array $order, $received)
         return $marked ? null : array('state' => 'waiting', 'received' => $received, 'left' => 0);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    // What a return paid of an exchange order leaves no receipt.
     $left = $marked
-        ? ((int) ($order['total'] ?? 0) - max(0, (int) ($order['refunded_amount'] ?? 0), (int) ($order['returned'] ?? 0)) - $received)
+        ? (pg_order_money_asked($order) - max(0, (int) ($order['refunded_amount'] ?? 0), (int) ($order['returned'] ?? 0)) - $received)
         : pg_order_cod_remainder(array('received' => $received) + $order);
 
     return ($left > 0) ? array('state' => $marked ? 'marked' : 'waiting', 'received' => $received, 'left' => $left) : null;
@@ -84,7 +86,8 @@ function pg_order_part_payment_of(array $order)
         return null;
     }
 
-    $received = pg_order_erp_received((int) ($order['id'] ?? 0));
+    $received = ((string) ($order['status'] ?? '') === 'cancelled') ? pg_order_cancel_received($order) : null;
+    $received = ($received !== null) ? $received : pg_order_erp_received((int) ($order['id'] ?? 0));
 
     if ($received <= 0) {
         return null;
@@ -94,15 +97,107 @@ function pg_order_part_payment_of(array $order)
 }
 
 /**
+ * What came in of an order by the books, once it is cancelled, over the
+ * query's orders row: what is settled on its invoice, less gift cards and a
+ * remainder the shop closed, and its receipts that stand on no invoice, as
+ * they do once that invoice is cancelled or returned. Money put on another
+ * invoice since is not the order's any more. NULL when nothing came in, for
+ * a payment that is no transfer and for an order on the customer's account;
+ * a counter sale is read whatever it was paid with. A receipt in another
+ * currency counts at the invoice's rate. Pure.
+ *
+ * @return string SQL, minor units of the order's currency
+ */
+function pg_order_cancel_received_sql()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
+    $bill = "(SELECT MAX(last_bill.id) FROM erp_invoices last_bill WHERE (last_bill.order_id = orders.id) AND (last_bill.direction = 'sales') AND (last_bill.doc_type = 'invoice'))";
+    $spent = pg_erp_settled_receipt_sql('cash.id');
+
+    $settled = pg_erp_settled_sql("(orders.erp_invoice_id > 0) AND (e.invoice_id = orders.erp_invoice_id)
+            AND EXISTS (SELECT 1 FROM erp_account_transactions entry WHERE (entry.id = e.account_txn_id) AND (entry.doc_type NOT IN ('gift_card', 'remainder', 'return')))");
+    $free = "(SELECT COALESCE(SUM(CASE WHEN cash.currency = bill.currency THEN cash.amount - " . pg_erp_settled_sql($spent) . "
+            ELSE ROUND((cash.amount_base - " . pg_erp_settled_sql($spent, '', 'amount_base') . ") / NULLIF(bill.exchange_rate, 0)) END), 0)
+        FROM erp_cash_transactions cash
+        INNER JOIN erp_invoices bill ON bill.id = " . $bill . "
+        WHERE (cash.order_id = orders.id) AND (cash.direction = 'in') AND (cash.doc_type = 'collection')
+            AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions undone WHERE (undone.doc_type = 'cancel') AND (undone.doc_id = cash.id)))";
+
+    return "NULLIF(CASE WHEN (orders.type = 'local') OR ((orders.payment_method = 'Offline Payment') AND (orders.erp_on_account = 0))
+        THEN GREATEST(0, " . $settled . ' + ' . $free . ') END, 0)';
+}
+
+/**
+ * What the order asked for, the most of what came in that is its payment:
+ * its total and, while its payment is not marked, the part its gift cards
+ * left short (pg_order_cod_remainder()). Pure.
+ *
+ * @return string SQL over the query's orders row
+ */
+function pg_order_cancel_asked_sql()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    return '(CAST(' . pg_order_money_asked_sql() . ' AS SIGNED) + CASE WHEN orders.paid_at = 0 THEN CAST(orders.gift_card_short AS SIGNED) ELSE 0 END)';
+}
+
+/**
+ * Whether the books can say what came in of an order.
+ *
+ * @return bool
+ */
+function pg_order_cancel_received_ready()
+{
+    return defined('ERP_ENABLED') && ERP_ENABLED && pg_order_erp_received_ready() && pg_schema_has('erp_cash_transactions', 'order_id')
+        && pg_schema_has('orders', 'type') && pg_schema_has('orders', 'paid_at') && pg_schema_has('orders', 'erp_on_account') && pg_schema_has('orders', 'gift_card_short');
+}
+
+/**
+ * What came in of one order, which is what it owes back once it is
+ * cancelled, whether its payment is marked or not.
+ *
+ * @param array $order the orders row: id, payment_method, type (absent: not
+ *                     known, so it is looked up)
+ * @return int|null minor units, at most what the order asked for; null when
+ *                  the books name no receipt, and its paid_at decides
+ */
+function pg_order_cancel_received(array $order)
+{
+    if (((int) ($order['id'] ?? 0) <= 0) || !pg_order_cancel_received_ready()
+        || (((string) ($order['payment_method'] ?? '') !== 'Offline Payment') && ((string) ($order['type'] ?? 'local') !== 'local'))) {
+        return null;
+    }
+
+    $received = db_value('SELECT LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ") FROM orders WHERE orders.id = '" . (int) $order['id'] . "'");
+
+    return is_numeric($received) ? max(0, (int) $received) : null;
+}
+
+/**
+ * What came in of an order, over the query's orders row: a cancelled one's
+ * receipts count off its invoice too (pg_order_cancel_received_sql()). Pure.
+ *
+ * @param bool $tied pg_order_cancel_received_ready()
+ * @return string SQL, minor units
+ */
+function pg_order_part_payment_received_sql($tied)
+{
+    return $tied
+        ? "(CASE WHEN orders.status = 'cancelled' THEN COALESCE(" . pg_order_cancel_received_sql() . ', ' . pg_order_erp_received_amount_sql() . ') ELSE ' . pg_order_erp_received_amount_sql() . ' END)'
+        : pg_order_erp_received_amount_sql();
+}
+
+/**
  * The receipts and returns of many orders in one query. Pure.
  *
  * @param int[] $ids      orders.id
  * @param bool  $returned erp_invoices.parent_invoice_id exists
+ * @param bool  $tied     pg_order_cancel_received_ready()
  * @return string SQL: id, received, returned
  */
-function pg_order_part_payments_sql(array $ids, $returned = true)
+function pg_order_part_payments_sql(array $ids, $returned = true, $tied = false)
 {
-    return "SELECT orders.id, " . pg_order_erp_received_amount_sql() . " AS received, "
+    return "SELECT orders.id, " . pg_order_part_payment_received_sql($tied) . " AS received, "
         . ($returned ? pg_order_erp_returned_amount_sql() : '0') . " AS returned
         FROM orders WHERE orders.id IN (" . implode(', ', pg_order_list_ids($ids)) . ")";
 }
@@ -132,7 +227,7 @@ function pg_order_part_payments(array $orders)
 
     $parts = array();
 
-    foreach ((array) db_items(pg_order_part_payments_sql(array_keys($offline), pg_schema_has('erp_invoices', 'parent_invoice_id'))) as $row) {
+    foreach ((array) db_items(pg_order_part_payments_sql(array_keys($offline), pg_schema_has('erp_invoices', 'parent_invoice_id'), pg_order_cancel_received_ready())) as $row) {
         $part = pg_order_part_payment(array('returned' => (int) $row['returned']) + $offline[(int) $row['id']], (int) $row['received']);
 
         if ($part !== null) {
@@ -150,11 +245,12 @@ function pg_order_part_payments(array $orders)
  * reader asks first. Pure.
  *
  * @param bool $returned erp_invoices.parent_invoice_id exists
+ * @param bool $tied     pg_order_cancel_received_ready()
  * @return string SQL over orders
  */
-function pg_order_part_payment_unmarked_sql($returned = true)
+function pg_order_part_payment_unmarked_sql($returned = true, $tied = false)
 {
-    $received = pg_order_erp_received_amount_sql();
+    $received = pg_order_part_payment_received_sql($tied);
 
     return "(orders.payment_method = 'Offline Payment' AND orders.paid_at = 0 AND " . $received . " > 0"
         . " AND (orders.status = 'cancelled' OR (orders.status IN ('complete', 'exported')"
@@ -260,6 +356,41 @@ function pg_order_part_payment_question(array $order, $part, $cod_on = null)
         'string' => 'Only {var:1} came in and {var:2} is still to be paid. Mark this order paid all the same? Its invoice stays open for the rest until a receipt is recorded.',
         'vars' => array(pg_order_money($order, $part['received']), pg_order_money($order, $part['left'])),
     ));
+}
+
+/**
+ * The question asked before the payment an order waits for is recorded, by
+ * View Order's Payment Received and by a proposed change. Plain text.
+ *
+ * @param array $order orders row; part_payment (pg_order_part_payment_of())
+ *                     is read when it is not there
+ * @return string
+ */
+function pg_order_payment_question(array $order)
+{
+    if (pg_order_gift_card_short_waits($order)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+        return pg_order_short_text($order, 'question');
+    }
+
+    if (pg_order_payment_pending($order)) {
+        return (pg_order_payment_pending_service($order) === 'stripe') ? lang('Record that Stripe completed the payment for this order?') : lang('Record that PayPal completed the payment for this order?');
+    }
+
+    $question = pg_order_part_payment_question($order, array_key_exists('part_payment', $order) ? $order['part_payment'] : pg_order_part_payment_of($order));
+
+    if ($question !== '') {
+        return $question;
+    }
+
+    if (pg_order_card_uncharged($order)) {
+        return lang('Record that the card of this order has been charged?');
+    }
+
+    return !empty($order['erp_on_account'])
+        ? lang('Record that this order, put on the customer\'s account, has been paid? A receipt recorded for its invoice does this by itself, and the order is sent without it.')
+        : lang('Record that the bank transfer for this order has arrived?');
 }
 
 /**

@@ -5,7 +5,7 @@
  * Tests for the content section of the Visitors overview
  * (includes/visitors/content.php): the rollup window, the row keys and the
  * earlier figure, the landing pages with the home page folded, the escaping
- * of the tables, and the columns the page rows are grouped by.
+ * of the tables, and the names the reads give their results.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -148,13 +148,15 @@ function test_visitors_content_tables_escape_names()
 	pg_assert_false(strpos($html, lang('Previous period')) !== false, 'no earlier column when not compared');
 }
 
-// The page rows are grouped by the table's columns. The select list names its
-// MAX() results page_id and page_name as well, so a bare name in the grouping
-// is ambiguous: MariaDB answered every load of the Visitors screen with
-// warning 1052. It grouped by the column, so the figures were right.
-function test_visitors_content_page_grouping_names_the_table()
+// A select list that gave its MAX() results the names of columns the query
+// groups by was ambiguous: MariaDB answered every load of the Visitors screen
+// with warning 1052.
+function test_visitors_content_results_never_take_a_column_name()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/visitors/content.php');
 
-	pg_assert_contains("\$group = \"visitor_content_hourly.item_type, CASE WHEN visitor_content_hourly.item_type = 'form' THEN visitor_content_hourly.item_id ELSE visitor_content_hourly.page_id END, CASE WHEN visitor_content_hourly.item_type = '' AND visitor_content_hourly.page_id = 0 THEN visitor_content_hourly.page_name ELSE '' END\";", $source, 'page and record grouping');
+	preg_match_all('/ AS (\w+)/', implode("\n", preg_grep('/SELECT .* AS /', explode("\n", $source))), $names);
+
+	pg_assert_true(count($names[1]) >= 5, 'the reads are found');
+	pg_assert_same(array(), array_values(array_intersect($names[1], array('page_id', 'page_name', 'item_type', 'item_id', 'views', 'stat_date', 'stat_hour'))), 'no result is named as a column');
 }

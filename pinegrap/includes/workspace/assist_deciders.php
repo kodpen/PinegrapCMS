@@ -71,6 +71,11 @@ function ws_assist_approvals_of($lines, $change_id)
         $values = (array) ($line['values'] ?? array());
         $by = (int) ($values['by'] ?? 0);
 
+        // A picture that could not be put: the approvals start again.
+        if (((string) ($line['kind'] ?? '') === 'not_applied') && !empty($values['waits']) && ((int) ($values['change'] ?? 0) === (int) $change_id)) {
+            $out = array();
+        }
+
         if (((string) ($line['kind'] ?? '') === 'approved') && ((int) ($values['change'] ?? 0) === (int) $change_id) && ($by > 0) && !in_array($by, $out, true)) {
             $out[] = $by;
         }
@@ -190,7 +195,7 @@ function ws_assist_approvals_label($count, $need, $names, $held)
         return '';
     }
 
-    $text = lang(array('string' => '{var:1} / {var:2} approvals', 'vars' => array((int) $count, (int) $need)));
+    $text = lang(array('string' => '{var:1} / {var:2} approval{suffix:2}', 'vars' => array((int) $count, (int) $need), 'suffix' => array('', ((int) $need === 1) ? '' : 's')));
     $names = array_values(array_filter(array_map('strval', (array) $names)));
 
     return empty($names) ? $text : $text . ' (' . implode(', ', $names) . ')';
@@ -226,7 +231,8 @@ function ws_assist_deciding($set = null)
 function ws_assist_decide_context($change)
 {
     // A change the job applies itself (its area at "Applies") is no decision.
-    if (ws_assist_deciding() || ws_assist_applying() || ((int) ($change['assist_job_id'] ?? 0) <= 0) || !ws_assist_ready()) {
+    // Nor is a step of a chain, which the person who asked alone applies.
+    if (ws_assist_deciding() || ws_assist_applying() || ((int) ($change['assist_job_id'] ?? 0) <= 0) || ((int) ($change['chain_id'] ?? 0) > 0) || !ws_assist_ready()) {
         return null;
     }
 
@@ -253,6 +259,12 @@ function ws_assist_decide_context($change)
  */
 function ws_assist_decider_may($viewer, $job, $settings, $change, $decision)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    if (ws_keeper_job_is($job)) {
+        return ws_keeper_decides($viewer, $change);
+    }
+
     $type = (string) $change['record_type'];
     $types = ws_change_types();
     $channel = ws_channel((int) $change['channel_id']);
@@ -336,36 +348,64 @@ function ws_assist_decide($viewer, $change_id, $decision)
         return array('ok' => false, 'error' => (string) $check['error'], 'stale' => false, 'decision_id' => 0);
     }
 
-    $job = $context['job'];
-    $settings = $context['settings'];
+    $done = ws_assist_decide_count($viewer, $context['job'], $context['settings'], (int) $change['id'], $decision);
 
     if ($decision === 'dismiss') {
-        ws_assist_log((int) $job['id'], 'declined', array('change' => (int) $change['id'], 'by' => (int) $viewer['id']));
-        ws_assist_decide_set_aside($job, array((int) $change['id']), (int) $viewer['id'], '');
+        ws_change_told_job($change);
+    }
+
+    return $done;
+}
+
+/**
+ * Counts a person's yes or no, already checked, and does what follows: waits
+ * for the others, writes, or sets aside.
+ *
+ * @param array  $viewer
+ * @param array  $job
+ * @param array  $settings
+ * @param int    $id       ws_ai_changes; a page design's negative (assist_design.php)
+ * @param string $decision apply | dismiss
+ * @return array as ws_assist_decide()
+ */
+function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
+{
+    $values = array('change' => (int) $id, 'by' => (int) $viewer['id']);
+
+    if ((int) $id < 0) {
+        $values += array('design' => -(int) $id, 'record_type' => 'page', 'record_id' => (int) db_value("SELECT page_id FROM design_proposals WHERE id = '" . -(int) $id . "'"));
+    }
+
+    if ($decision === 'dismiss') {
+        ws_assist_log((int) $job['id'], 'declined', $values);
+        ws_assist_decide_set_aside($job, array((int) $id), (int) $viewer['id'], '');
 
         // "Apply none": one refusal sets the job's other proposals aside.
         if ($settings['partial'] === 'none') {
-            $others = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'"));
+            $others = ws_assist_decide_pending($job);
             ws_assist_decide_set_aside($job, $others, (int) $viewer['id'], lang('Set aside: another proposal of the job was refused.'));
         }
 
         ws_message_touch((int) $job['message_id']);
-        ws_change_told_job($change);
+
+        if ((int) $id < 0) {
+            ws_assist_job_settle((int) $job['id']);
+        }
 
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
     }
 
-    ws_assist_log((int) $job['id'], 'approved', array('change' => (int) $change['id'], 'by' => (int) $viewer['id']));
+    ws_assist_log((int) $job['id'], 'approved', $values);
     $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"));
     $need = ws_assist_approvals_need($settings['deciders']);
-    $pending = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id"));
+    $pending = ws_assist_decide_pending($job);
     $ready = true;
 
-    foreach ($pending as $id) {
-        $ready = $ready && (count(ws_assist_approvals_of($lines, $id)) >= $need);
+    foreach ($pending as $other) {
+        $ready = $ready && (count(ws_assist_approvals_of($lines, $other)) >= $need);
     }
 
-    $next = ws_assist_approval_next(count(ws_assist_approvals_of($lines, (int) $change['id'])), $need, $settings['partial'], $ready);
+    $next = ws_assist_approval_next(count(ws_assist_approvals_of($lines, (int) $id)), $need, $settings['partial'], $ready);
 
     // Counted but not written yet: the other deciders (or, under "Apply
     // none", the job's other proposals) are still missing.
@@ -375,9 +415,38 @@ function ws_assist_decide($viewer, $change_id, $decision)
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'waiting' => true);
     }
 
-    $done = ws_assist_decide_apply($job, ($next === 'apply_all') ? $pending : array((int) $change['id']), false, (int) $viewer['id']);
+    $done = ws_assist_decide_apply($job, ($next === 'apply_all') ? $pending : array((int) $id), false, (int) $viewer['id']);
 
-    return $done[(int) $change['id']] ?? array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+    return $done[(int) $id] ?? array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+}
+
+/**
+ * The proposals of a job its deciders still decide about: the steps of a
+ * chain are the person's who asked, so they are neither counted here nor set
+ * aside with the others. A page design's id is negative (assist_design.php).
+ *
+ * @param array $job
+ * @return int[]
+ */
+function ws_assist_decide_pending($job)
+{
+    $ids = array();
+
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id") as $row) {
+        if ((int) ($row['chain_id'] ?? 0) === 0) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    foreach (ws_assist_design_rows(array((int) $job['id'])) as $row) {
+        if ($row['status'] === 'pending') {
+            $ids[] = $row['id'];
+        }
+    }
+
+    return $ids;
 }
 
 /**
@@ -403,6 +472,14 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
     ws_assist_applying(true);
 
     foreach ((array) $ids as $id) {
+        // A page's design is written with the page's own right of who pressed.
+        if ((int) $id < 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+            $out[(int) $id] = ws_design_ai() ? ws_assist_design_write($job, -(int) $id, ((int) $by > 0) ? ws_ai_viewer((int) $by) : $actor, (int) $by === 0)
+                : array('ok' => false, 'error' => lang('The database has not been upgraded yet.'), 'stale' => false, 'decision_id' => 0);
+            continue;
+        }
+
         $out[(int) $id] = ws_change_apply($actor, (int) $id, $by_app);
 
         // The row names who approved it, not the person it was written for.
@@ -436,6 +513,16 @@ function ws_assist_decide_set_aside($job, $ids, $by, $error)
         return;
     }
 
+    if (min($ids) < 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+        foreach ($ids as $id) {
+            if ($id < 0) {
+                ws_assist_design_set_aside($job, $error, 0, 0, -$id, $by);
+            }
+        }
+    }
+
     db("UPDATE ws_ai_changes SET status = 'dismissed', error = '" . e(mb_substr((string) $error, 0, 250)) . "',
             decided_by = '" . (int) $by . "', decided_at = '" . time() . "'
         WHERE assist_job_id = '" . (int) $job['id'] . "' AND id IN (" . implode(',', $ids) . ") AND status = 'pending'");
@@ -450,15 +537,31 @@ function ws_assist_decide_set_aside($job, $ids, $by, $error)
  */
 function ws_assist_decide_close($job)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $settings = ws_assist_job_settings($job);
     $pending = array();
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id") as $change) {
+        // A chain asks the person: the end of the time applies no step of it.
+        if ((int) ($change['chain_id'] ?? 0) > 0) {
+            $pending[(int) $change['id']] = false;
+            continue;
+        }
+
         $fields = ws_assist_change_fields($change);
 
-        $pending[(int) $change['id']] = ($settings['on_close'] === 'apply')
+        $pending[(int) $change['id']] = ($settings['on_close'] === 'apply') && !ws_change_deletes_upload($change) && !ws_change_takes_canvas($change) && !ws_content_rules_marked($change)
             && (ws_assist_change_tier((string) $change['record_type'], (string) $change['action'], $fields) < WS_TIER_IRREVERSIBLE)
             && (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], $fields) === 'apply');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    foreach (ws_assist_design_rows(array((int) $job['id'])) as $change) {
+        if ($change['status'] === 'pending') {
+            $pending[$change['id']] = ($settings['on_close'] === 'apply') && ($change['rules_wait'] === 0)
+                && (ws_assist_gate($job, 'page', 'design', $change['record_id'], ws_assist_design_fields(json_decode($change['ops'], true)), 'page_design') === 'apply');
+        }
     }
 
     // A row the second pair of eyes set aside is left to a person
@@ -474,7 +577,8 @@ function ws_assist_decide_close($job)
 
     db("UPDATE ws_ai_changes SET status = 'dismissed', error = '" . e(lang('Closed unanswered.')) . "', decided_at = '" . time() . "'
         WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
-    ws_assist_log((int) $job['id'], 'decided', array('closed' => (int) mysqli_affected_rows(db::$con)));
+    $closed = max(0, (int) mysqli_affected_rows(db::$con));
+    ws_assist_log((int) $job['id'], 'decided', array('closed' => $closed + ws_assist_design_set_aside($job, lang('Closed unanswered.'))));
     ws_message_touch((int) $job['message_id']);
     ws_assist_job_settle((int) $job['id']);
 }
@@ -502,7 +606,10 @@ function ws_assist_decide_entries($viewer, $job, $entries)
     $rows = array();
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'") as $row) {
-        $rows[(int) $row['id']] = $row;
+        // A chain's step keeps the card without buttons it has.
+        if ((int) ($row['chain_id'] ?? 0) === 0) {
+            $rows[(int) $row['id']] = $row;
+        }
     }
 
     foreach ($entries as $id => $entry) {

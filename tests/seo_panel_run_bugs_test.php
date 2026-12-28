@@ -109,7 +109,7 @@ function test_seo_fresh_indicators_markup()
 	$html = pg_seo_render_fresh_indicators(array('seo_score' => 0, 'seo_analysis' => ''), 'page', 12);
 
 	pg_assert_contains('<template data-pg-seo-fresh="badge" data-pg-seo-key="page:12">', $html, 'badge key');
-	pg_assert_contains('<template data-pg-seo-fresh="bar" data-pg-seo-key="page:12">', $html, 'bar key');
+	pg_assert_contains('<template data-pg-seo-fresh="bar" data-pg-seo-key="page:12" data-pg-seo-name="', $html, 'bar key and the label of the link it goes into');
 	pg_assert_same('', pg_seo_render_fresh_indicators(array(), 'other', 12), 'unknown type');
 }
 
@@ -122,7 +122,7 @@ function test_seo_analysis_missing_page_is_not_found()
 
 	pg_assert_contains("if (\$seo_page_folder === NULL) {\n        exit(lang('Sorry, we could not find that record.'));", $block, 'not found first');
 	pg_assert_false(strpos($block, '($seo_page_folder === NULL) ||') !== false, 'not joined to the access check');
-	pg_assert_contains('if (!check_edit_access($seo_page_folder)) {', $block, 'access check kept');
+	pg_assert_contains('if (!pg_page_edit_access($id, $seo_page_folder)) {', $block, 'access check kept');
 }
 
 // Turkish lines of the checklist.

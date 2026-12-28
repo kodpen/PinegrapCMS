@@ -29,6 +29,7 @@ function test_view_order_vat_id_read_with_the_order()
 	pg_assert_true($capture !== false, 'the VAT id is taken with the order columns');
 	pg_assert_true(($note !== false) && ($reused !== false), 'markers');
 	pg_assert_true(($capture < $reused) && ($note < $reused), 'before $row is reused');
+	pg_assert_contains('$order_vat_id = pg_vat_id_shown($order_vat_id);', $source, 'an erased one is said to be erased');
 	pg_assert_same(1, substr_count($source, "\$row['vat_id']"), 'no other read of the column from $row');
 	pg_assert_contains("pg_order_view_kv(lang('EU VAT ID'), ((\$order_vat_note !== '') ? h(\$order_vat_id)", $source, 'the row prints the captured id');
 }

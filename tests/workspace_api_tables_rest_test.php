@@ -29,6 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_flow.php');
 
 function ws_tables_rest_test_route($id)
 {
@@ -84,7 +85,7 @@ function test_ws_api_table_flow()
 	pg_assert_same('/workspace/tables/{id}/flow', $route['path']);
 	pg_assert_true(!empty($route['dry_run']), 'it rehearses');
 	pg_assert_true(pg_mcp_route_is_offered($route), 'a draft never runs: a tool');
-	pg_assert_same(array('id', 'step', 'person', 'days', 'after'), array_column($route['params'], 'name'), 'one column id per part');
+	pg_assert_same(array('id', 'step', 'person', 'days', 'after', 'request'), array_column($route['params'], 'name'), 'one column id per part');
 
 	$source = ws_tables_rest_test_source($route['handler']);
 	pg_assert_contains('ws_api_wtable_or_404(', $source, 'a table the caller reaches');
@@ -112,7 +113,7 @@ function test_ws_api_blocks()
 
 	pg_assert_contains('ws_api_block_reachable(', ws_tables_rest_test_source($search['handler']), 'the search keeps an assistant to where it may be asked');
 	pg_assert_contains('ws_api_block_reachable(', ws_tables_rest_test_source($get['handler']), 'and so does the read');
-	pg_assert_contains('ws_claude_channel_allowed(', ws_tables_rest_test_source('ws_api_block_reachable'));
+	pg_assert_contains('ws_api_asked_in_channel(', ws_tables_rest_test_source('ws_api_block_reachable'));
 	pg_assert_contains('ws_api_note_reachable(', ws_tables_rest_test_source('ws_api_block_reachable'));
 }
 

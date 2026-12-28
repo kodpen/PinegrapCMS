@@ -3,11 +3,12 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the box of a flow that reads one record of the site (kind
- * record_get): an order, product, contact, booking, task, submitted form or
- * cart quote named by its id or by one value of the run, read with the flow
+ * record_get): an order, product, contact, booking, task, submitted form,
+ * cart quote or ERP invoice named by its id or by one value of the run, read with the flow
  * owner's rights as they stand when the box runs. The kind is checked as the
  * change box checks it (ws_change_allowed()), a booking by the agenda's own
- * rule, a cart quote by the ecommerce right of its screens; each record
+ * rule, a cart quote by the ecommerce right of its screens, an ERP invoice by
+ * the right to read the ERP, the accountant's read-only one too; each record
  * again as it is read. It gives the boxes after it the record's
  * id, whether it was found (1 or 0) and the record's fields as values. A
  * record that is not there, or one out of the owner's reach, is no failure:
@@ -69,6 +70,10 @@ function ws_flow_record_get_fields()
             'po_number'      => array('text', 'po_number', lang('PO Number')),
             'custom_field_1' => array('text', 'custom_field_1', lang('Custom field 1')),
             'custom_field_2' => array('text', 'custom_field_2', lang('Custom field 2')),
+            'own_sale'             => array('bool', '__own_sale', lang('A sale of its own')),
+            'follows_kind'         => array('text', '__follows_kind', lang('Exchange or sent again')),
+            'follows_order_number' => array('text', '__follows_order_number', lang('Follows order')),
+            'return_paid'          => array('money', '__return_paid', lang('Covered by a return')),
         )),
         'product' => array('label' => lang('Product'), 'fields' => array(
             'name'              => array('text', 'name', lang('Name')),
@@ -105,9 +110,10 @@ function ws_flow_record_get_fields()
             'email'      => array('text', 'email', lang('E-mail')),
             'phone'      => array('text', 'phone', lang('Phone')),
             'status'     => array('text', 'status', lang('Status')),
-            'service'    => array('text', '__service_name', lang('Service')),
-            'service_id' => array('number', 'service_id', lang('Service')),
+            'service'    => array('text', '__service_name', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
+            'service_id' => array('number', 'service_id', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
             'staff_id'   => array('number', 'staff_id', lang('Staff member')),
+            'resources'  => array('text', 'resources', lang('Room or device')),
             'start'      => array('time', 'start_at', lang('Start')),
             'end'        => array('time', 'end_at', lang('End')),
             'source'     => array('text', 'source', lang('Source')),
@@ -147,24 +153,99 @@ function ws_flow_record_get_fields()
             'last_name'   => array('text', '__last_name', lang('Last name')),
             'company'     => array('text', '__company', lang('Company')),
         )),
+        // Sales and purchases, invoices and returns are kept in one table:
+        // which of them it is stands beside the amounts, so a list or a sum
+        // can keep them apart.
+        'erp_invoice' => array('label' => lang('ERP invoice'), 'fields' => array(
+            'number'      => array('text', 'full_number', lang('Invoice number')),
+            'account'     => array('text', 'account_title', lang('Account')),
+            'account_id'  => array('number', 'account_id', lang('Account id')),
+            'direction'   => array('text', 'direction', lang('Direction')),
+            'document'    => array('text', 'doc_type', lang('Document type')),
+            'status'      => array('text', 'status', lang('Status')),
+            'issue_date'  => array('day', 'issue_date', lang('Issue date')),
+            'due_date'    => array('day', 'due_date', lang('Due date')),
+            'total'       => array('money', 'grand_total', lang('Total')),
+            'open_amount' => array('money', '__open', lang('Open amount')),
+            'currency'    => array('text', 'currency', lang('Currency')),
+        )),
     );
 }
 
 /**
+ * The words of an ERP invoice's fixed fields. Pure but for lang().
+ *
+ * @param string $field direction, document or status
+ * @return string[] stored value => label
+ */
+function ws_flow_record_get_invoice_words($field)
+{
+    if ($field === 'direction') {
+        return array('sales' => lang('Sales'), 'purchase' => lang('Purchase'));
+    }
+
+    if ($field === 'document') {
+        return array('invoice' => lang('Invoice'), 'return' => lang('Return'), 'proforma' => lang('Proforma'));
+    }
+
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
+
+    return erp_invoice_status_labels();
+}
+
+/**
+ * What is still open on an ERP invoice (alias i) today, as SQL: its total
+ * less what was paid and what its live returns gave back, each dated up to
+ * today, as the overdue reminder reads it (pg_erp_overdue_where_sql(),
+ * erp_aging_invoices()). A cheque dated ahead leaves it open until its day.
+ * Nothing is open on a draft, a cancelled invoice, a return and a proforma.
+ *
+ * @param string $today Y-m-d
+ * @return string
+ */
+function ws_flow_record_get_invoice_open_sql($today)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
+    $today = pg_erp_overdue_day($today);
+
+    return "(CASE WHEN i.doc_type <> 'invoice' OR i.status IN ('draft', 'cancelled') THEN 0 ELSE GREATEST(0, i.grand_total"
+        . " - " . pg_erp_settled_sql('e.invoice_id = i.id', $today)
+        . " - (SELECT COALESCE(SUM(back.grand_total), 0) FROM erp_invoices AS back WHERE back.parent_invoice_id = i.id"
+        . " AND back.doc_type = 'return' AND back.status <> 'cancelled' AND back.issue_date <= '" . $today . "')) END)";
+}
+
+/**
  * The values one kind of record gives beside record_id and found, as
- * ws_step_outputs() declares them: money and yes/no are numbers. Pure but
- * for lang().
+ * ws_step_outputs() declares them: money and yes/no are numbers, an amount
+ * in the shop's own currency marked money. Pure but for lang().
  *
  * @param string  $kind
  * @param array[] $fields the picked form's, ws_flow_form_answer_fields()
- * @return array[] key, type, label
+ * @return array[] key, type, label, values (a stored code: code => name),
+ *                 money (true, on an amount in the shop's currency only)
  */
 function ws_flow_record_get_outputs($kind, $fields = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_code_names.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    $codes = ws_flow_code_record_fields($kind);
+    $money = ws_change_currency_read_money((string) $kind);
     $out = array();
 
     foreach ((ws_flow_record_get_fields()[(string) $kind]['fields'] ?? array()) as $key => $field) {
-        $out[] = array('key' => $key, 'type' => in_array($field[0], array('number', 'money', 'bool'), true) ? 'number' : 'text', 'label' => $field[2]);
+        $out[] = array('key' => $key, 'type' => in_array($field[0], array('number', 'money', 'bool'), true) ? 'number' : 'text', 'label' => $field[2])
+            + (isset($codes[$key]) ? array('values' => ws_flow_code_names($codes[$key])) : array())
+            + (in_array((string) $key, $money, true) ? array('money' => true) : array());
+
+        // A stored code's name, for a text.
+        if (isset($codes[$key])) {
+            $out[] = array('key' => $key . '_text', 'type' => 'text', 'label' => lang(array('string' => '{var:1}, in words', 'vars' => $field[2])));
+        }
     }
 
     return array_merge($out, ws_flow_form_answer_outputs($fields));
@@ -204,12 +285,15 @@ function ws_step_record_get_data($kind, $row, $fields = array())
 {
     $found = is_array($row);
     $out = array('record_id' => $found ? (int) ($row['id'] ?? 0) : 0, 'found' => $found ? 1 : 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_code_names.php');
+    $codes = ws_flow_code_record_fields($kind);
 
     foreach ((ws_flow_record_get_fields()[(string) $kind]['fields'] ?? array()) as $key => $field) {
         $raw = $found ? ($row[$field[1]] ?? null) : null;
+        $raw = pg_privacy_is_person_token($raw) ? pg_privacy_shown_address($raw) : $raw;
 
         if (!$found || ($raw === null)) {
-            $out[$key] = '';
+            $out += array($key => '') + (isset($codes[$key]) ? array($key . '_text' => '') : array());
             continue;
         }
 
@@ -247,6 +331,10 @@ function ws_step_record_get_data($kind, $row, $fields = array())
 
             default:
                 $out[$key] = trim(str_replace("\r\n", "\n", (string) $raw));
+        }
+
+        if (isset($codes[$key])) {
+            $out[$key . '_text'] = (string) (ws_flow_code_names($codes[$key])[$out[$key]] ?? $out[$key]);
         }
     }
 
@@ -292,6 +380,12 @@ function ws_step_record_get_kind_allowed($viewer, $kind)
     if ($kind === 'cart_quote') {
         return !empty($viewer['ecommerce']) && defined('ECOMMERCE') && (ECOMMERCE === true)
             && function_exists('pg_cart_quotes_ready') && pg_cart_quotes_ready();
+    }
+
+    // Reading, so the accountant's read-only right is enough, as on the
+    // ERP's own screens.
+    if ($kind === 'erp_invoice') {
+        return !empty($viewer['erp']) && defined('ERP_ENABLED') && ERP_ENABLED;
     }
 
     return ws_change_allowed($viewer, $kind);
@@ -360,15 +454,16 @@ function ws_step_record_get_read($owner, $kind, $id)
 
     if ($kind === 'booking') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-        $row = db_item("SELECT b.*, s.name AS __service_name
+        $row = db_item("SELECT b.*, s.name AS __service_name" . pg_booking_row_took_sql('b') . "
             FROM bookings b
             LEFT JOIN booking_services s ON s.id = b.service_id
             WHERE b.id = '" . (int) $id . "' AND b.status <> 'held'
             LIMIT 1");
         $scope = pg_booking_agenda_user_scope(array('id' => (int) $owner['id'], 'role' => (int) $owner['role']));
 
-        return (is_array($row) && pg_booking_agenda_scope_allows($scope, (int) $row['staff_id'])) ? $row : null;
+        return (is_array($row) && pg_booking_agenda_scope_allows($scope, (int) $row['staff_id'])) ? pg_booking_rows_took(array($row))[0] : null;
     }
 
     if ($kind === 'cart_quote') {
@@ -388,13 +483,51 @@ function ws_step_record_get_read($owner, $kind, $id)
         return is_array($row) ? ws_step_record_get_cart_quote_row($row, time()) : null;
     }
 
+    if ($kind === 'erp_invoice') {
+        if (!ws_step_record_get_kind_allowed($owner, $kind)) {
+            return null;
+        }
+
+        $row = db_item("SELECT i.id, i.full_number, i.account_title, i.account_id, i.direction, i.doc_type, i.status, i.issue_date, i.due_date,
+                i.grand_total, i.currency, " . ws_flow_record_get_invoice_open_sql(date('Y-m-d')) . " AS __open
+            FROM erp_invoices AS i
+            WHERE i.id = '" . (int) $id . "'
+            LIMIT 1");
+
+        return is_array($row) ? $row : null;
+    }
+
     if (!ws_change_allowed($owner, $kind, (int) $id)) {
         return null;
     }
 
     $row = ws_change_record($kind, (int) $id);
 
-    return is_array($row) ? $row : null;
+    return is_array($row) ? (($kind === 'order') ? ws_step_record_get_order_row($owner, $row) : $row) : null;
+}
+
+/**
+ * An order's row with what it says of the order it follows: whether it is a
+ * sale of its own, else its kind, the other order's number where the owner
+ * may read that order, and what a return paid of it.
+ *
+ * @param array $owner
+ * @param array $row orders row
+ * @return array
+ */
+function ws_step_record_get_order_row($owner, $row)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    $of = (int) ($row['follows_order_id'] ?? 0);
+
+    return $row + array(
+        '__own_sale'             => pg_order_is_own_sale($row) ? 1 : 0,
+        '__follows_kind'         => (string) ($row['follows_kind'] ?? ''),
+        '__follows_order_number' => (($of > 0) && ws_change_allowed($owner, 'order', $of))
+            ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . $of . "'") : '',
+        '__return_paid'          => max(0, (int) ($row['return_paid'] ?? 0)),
+    );
 }
 
 /**
@@ -784,7 +917,7 @@ function ws_flow_form_answer_forms($viewer, $page_id = 0)
         " . (((int) $page_id > 0) ? "WHERE c.page_id = '" . (int) $page_id . "'" : '') . "
         ORDER BY c.form_name, p.page_name
         LIMIT 300") as $row) {
-        if (pg_folder_edit_access($row['page_folder'], $viewer['id'], $viewer['role'])) {
+        if (pg_page_person_edit_access($row['page_id'], $row['page_folder'], $viewer['id'], $viewer['role'])) {
             $row['own'] = pg_row_own_name((string) $row['page_name'], $row['page_id']);
             $row['name'] = (trim((string) $row['form_name']) !== '') ? trim((string) $row['form_name']) : $row['own'];
             $times[$row['name']] = ($times[$row['name']] ?? 0) + 1;
@@ -993,6 +1126,8 @@ function ws_flow_form_answer_cell($column, $field, $text, $choices = array())
             return $text;
 
         case 'number':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             // A number field stores a plain decimal: 1.250 is no thousand.
             return (($field['kind'] === 'number') && is_numeric($text)) ? $text : ws_wtable_import_cell($column, $text);
 
@@ -1002,6 +1137,8 @@ function ws_flow_form_answer_cell($column, $field, $text, $choices = array())
 
                 return (abs($minor) >= 1e15) ? $text : (int) $minor;
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
             // An amount in another currency would change its worth.
             $money = ws_wtable_import_money($text);
@@ -1023,6 +1160,8 @@ function ws_flow_form_answer_cell($column, $field, $text, $choices = array())
             return empty($options['time']) ? substr($text, 0, 10) : $text;
 
         case 'checkbox':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             $tick = ws_wtable_import_checkbox($text);
 
             return ($tick !== null) ? $tick : (($field['type'] === 'check box') ? true : $text);
@@ -1031,12 +1170,16 @@ function ws_flow_form_answer_cell($column, $field, $text, $choices = array())
             $items = !empty($field['several']) ? ws_flow_form_answer_items($text, $choices)
                 : (($field['type'] === 'text area') ? array_values(array_filter(array_map('trim', explode("\n", $text)), 'strlen')) : array($text));
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             foreach ((ws_wtable_list_of($column) === 'number') ? $items : array() as $place => $item) {
                 $items[$place] = ws_wtable_import_number($item) ?? $item;
             }
 
             return $items;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
     return ws_wtable_import_cell($column, $text);
 }

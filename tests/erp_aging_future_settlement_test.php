@@ -27,7 +27,7 @@ function test_erp_aging_where_keeps_invoice_paid_by_a_later_settlement()
 
 	pg_assert_contains("i.doc_type = 'invoice' AND i.status NOT IN ('draft', 'cancelled') AND i.issue_date <= '2026-12-15'", $sql, 'issued invoices up to the date');
 	pg_assert_contains("i.direction = 'sales'", $sql, 'direction');
-	pg_assert_contains("(i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '2026-12-15')", $sql, 'paid only by a settlement dated later still scanned');
+	pg_assert_contains("(i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements e WHERE e.invoice_id = i.id AND e.doc_date > '2026-12-15')", $sql, 'paid only by a settlement dated later still scanned');
 }
 
 // A future as-of date narrows the same way.
@@ -35,7 +35,7 @@ function test_erp_aging_where_future_date_narrows_the_same_way()
 {
 	$sql = erp_aging_where_sql('', '2027-01-31', 7, '2026-12-15');
 
-	pg_assert_contains("s.doc_date > '2027-01-31'", $sql, 'settlements after the as-of date');
+	pg_assert_contains("e.doc_date > '2027-01-31'", $sql, 'settlements after the as-of date');
 	pg_assert_contains("i.account_id = '7'", $sql, 'account');
 	pg_assert_same(false, strpos($sql, 'i.direction'), 'both directions');
 }

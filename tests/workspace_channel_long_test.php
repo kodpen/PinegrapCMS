@@ -194,7 +194,7 @@ function soundOn() { return false; }
 function summaryLookDue() { return false; }
 var screen = { channel: { id: 1, pin: null }, tab: "files", lastId: 50, messages: [{ id: 50 }], answersShown: [], sideKey: "",
 	typingMark: function () {}, drawTyping: function () {}, drawSide: function () {}, refreshDirectHead: function () {}, openThreadId: function () { return 0; }, afterSync: function () {},
-	questionsAsked: function () {}, questionsLook: function () {},
+	questionsAsked: function () {}, questionsLook: function () {}, memoryTold: function () {},
 	findMessage: function (id) { return this.messages.filter(function (m) { return m.id === id; })[0] || null; } };
 sync.call(screen, false, true);
 settle({ messages: [{ id: 50, file_group: 50 }, { id: 51 }], now: 1, channels: [] });
@@ -237,7 +237,9 @@ echo json_encode(array(ws_channel_new_since(7, 1, 19), strpos($asked, "LIMIT") =
 		return;
 	}
 
-	pg_assert_same(array(array('count' => 1146, 'first' => 20, 'newest' => 2010, 'by' => array(4 => 900, 9 => 236)), true, true), $result, 'the whole count, its first and newest message, and who wrote how many');
+	pg_assert_same(array(array('count' => 1146, 'first' => 20, 'newest' => 2010, 'by' => array(4 => 900, 9 => 236),
+		'rows' => array(array('sender_kind' => 'user', 'sender_id' => '4', 'written' => '900'), array('sender_kind' => 'user', 'sender_id' => '9', 'written' => '236'), array('sender_kind' => 'app', 'sender_id' => '4', 'written' => '10'))), true, true),
+		$result, 'the whole count, its first and newest message, who wrote how many, and every sender for the recap');
 }
 
 // The newest 200 hits may all be in channels the person cannot read: the
@@ -259,10 +261,11 @@ function db_items($sql) {
 		// 501 to 1000 in the private channel 5, but for 700; the rest in 1.
 		$channel = (($id > 500) && ($id !== 700)) ? 5 : 1;
 		if ((isset($before[1]) && ($id >= (int) $before[1])) || (($channel === 5) && (strpos($sql, "NOT IN (5)") !== false))) { continue; }
-		$rows[] = array("id" => $id, "channel_id" => $channel);
+		$rows[] = array("id" => $id, "channel_id" => $channel, "body" => "a");
 	}
 	return $rows;
 }
+function ws_rows_as_read($viewer, $rows) { return $rows; }
 require $pg_dir . "/includes/workspace/messages.php";
 $found = ws_message_readable_rows(array("id" => 7), "body LIKE \'%a%\'", 50);
 echo json_encode(array(count($found), $found[0]["id"], $found[1]["id"], $found[0]["_channel"]["id"], count($asked), strpos($asked[0], "NOT IN") === false));');
@@ -313,7 +316,7 @@ echo json_encode($out);');
 function test_workspace_channel_long_discussion_brings_its_message()
 {
 	pg_assert_contains("'about'      => ws_channel_is_thread(\$channel) ? ws_thread_about(\$viewer, \$channel) : null,", pg_test_function_source('ws_handle_action'), 'sent with the discussion');
-	pg_assert_contains("array('hidden_as_deleted' => true)", pg_test_function_source('ws_thread_about'), 'one deleted for oneself reads as deleted');
+	pg_assert_contains("array('hidden_as_deleted' => true, 'words' => true)", pg_test_function_source('ws_thread_about'), 'one deleted for oneself reads as deleted');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 

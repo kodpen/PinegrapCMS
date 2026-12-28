@@ -302,6 +302,7 @@ function pg_coll_ref_load($page_id, $codes)
                     form_fields.type    AS field_type,
                     form_fields.wysiwyg AS field_wysiwyg,"
                     . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
+                    . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                     . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
                     files.name          AS file_name
                  FROM form_data
@@ -310,7 +311,8 @@ function pg_coll_ref_load($page_id, $codes)
                  WHERE form_data.form_id IN (" . implode(',', $ids) . ")
                    AND form_fields.office_use_only = 0"
             );
-            $have['records'] = pg_sw_index_form_data($data_rows) + $have['records'];
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+            $have['records'] = pg_sw_index_form_data(pg_cf_option_rows_today($data_rows)) + $have['records'];
         }
     }
 
@@ -338,7 +340,7 @@ function pg_coll_ref_product_fields($row, $detail_prefix, $base_path)
     return array(
         'name'  => ($title !== '') ? $title : (string)(isset($row['name']) ? $row['name'] : ''),
         'url'   => ($detail_prefix !== '' && $address !== '') ? $detail_prefix . encode_url_path($address) : '',
-        'price' => ($market !== null) ? pg_shown_money_text($market) : pg_money_text(pg_money_converted(pg_visitor_price($price / 100)), null,
+        'price' => ($market !== null) ? pg_shown_money_text($market) : pg_money_text(pg_money_converted(pg_visitor_price(pg_market_own_minor($price) / 100)), null,
             defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : ''),
         'image' => pg_product_picture_url($image, $base_path),
     );
@@ -375,6 +377,10 @@ function pg_coll_ref_load_products($ids)
     $detail = pg_sw_catalog_detail_page_name(0);
     $prefix = ($detail !== '') ? $base . encode_url_path($detail) . '/' : '';
     $binned = pg_schema_has('products', 'recycled') ? "AND recycled = '0'" : '';
+    // Without what only pages closed to the visitor list.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $ids = array_values(array_diff($ids, array_keys(pg_catalog_closed_products($ids))));
+    if (!$ids) return $out;
     pg_market_prices_read($ids);
     // No picture whose file was deleted, asked once for all of them.
     foreach (pg_shop_rows_pictures(db_items(
@@ -391,7 +397,7 @@ function pg_coll_ref_load_products($ids)
 /**
  * The pages $ids name, in pg_coll_ref_load()'s shape (rows: id =>
  * pg_coll_ref_page_fields()): those the page pick list offers the visitor
- * (folder neither archived nor in the recycle bin, check_view_access()).
+ * (folder neither archived nor in the recycle bin, pg_page_view_access()).
  *
  * @param array $ids
  * @return array
@@ -402,6 +408,7 @@ function pg_coll_ref_load_pages($ids)
     $ids = array_values(array_unique(array_filter(array_map('intval', (array)$ids))));
     if (!$ids) return $out;
 
+    $may_view = pg_page_view_checker();
     $base = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
     foreach ((array)db_items(
         "SELECT page.page_id, page.page_name, page.page_folder
@@ -409,7 +416,7 @@ function pg_coll_ref_load_pages($ids)
          INNER JOIN folder ON folder.folder_id = page.page_folder
          WHERE page.page_id IN (" . implode(',', $ids) . ")
            AND folder.folder_archived = '0'" . pg_designer_not_binned_sql('page.page_folder')) as $row) {
-        if (!check_view_access((int)$row['page_folder'])) continue;
+        if (!$may_view($row['page_id'], $row['page_folder'])) continue;
         $id = (int)$row['page_id'];
         $out['codes'][(string)$id] = $id;
         $out['rows'][$id] = pg_coll_ref_page_fields($row, $base);
@@ -975,7 +982,7 @@ function pg_coll_product_options()
 /**
  * The pages a page field may point at: id => page name, those of folders
  * neither archived nor in the recycle bin that the visitor may see
- * (check_view_access()), at most 500 read, the most recent.
+ * (pg_page_view_access()), at most 500 read, the most recent.
  *
  * @return array
  */
@@ -984,14 +991,16 @@ function pg_coll_page_options()
     static $options = null;
     if ($options !== null) return $options;
 
+    $may_view = pg_page_view_checker();
+
     return $options = pg_coll_pick_options(db_items(
         "SELECT page.page_id AS id, page.page_name AS label, page.page_folder AS folder
          FROM page
          INNER JOIN folder ON folder.folder_id = page.page_folder
          WHERE folder.folder_archived = '0'" . pg_designer_not_binned_sql('page.page_folder') . "
          ORDER BY page.page_id DESC
-         LIMIT 500"), function ($row) {
-        return check_view_access((int)$row['folder']);
+         LIMIT 500"), function ($row) use ($may_view) {
+        return $may_view($row['id'], $row['folder']);
     });
 }
 
@@ -1049,7 +1058,8 @@ function pg_coll_field_kinds($page_id)
  * given another file, a reference to a record the form it points into does
  * not have, a product or a page the visitor may not pick
  * (pg_coll_kind_options()), a rows field naming what is not a record of its
- * child collection (pg_coll_rows_value_ok()). Run after the field's own checks; a field
+ * child collection, or a row another record lists
+ * (pg_coll_rows_outside_refusal()). Run after the field's own checks; a field
  * already marked is left alone. A newly typed number that can be read two
  * ways (pg_submitted_form_number_ways()) is refused: the value the screen
  * opened with ("<field id>_was") and the form's own default pass.
@@ -1061,8 +1071,9 @@ function pg_coll_field_kinds($page_id)
  * @param array     $kinds  pg_coll_field_kinds()
  * @param bool|null $comma  whether the page's decimal mark is a comma, null
  *                          to read it
+ * @param int|string $form_id  the record written, '' or 0 for a new one
  */
-function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
+function pg_coll_check_field($liveform, $field, $kinds, $comma = null, $form_id = 0)
 {
     $id = (int)$field['id'];
     if (!isset($kinds[$id]) || $liveform->check_field_error($field['id'])) return;
@@ -1078,12 +1089,11 @@ function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
     $value = $liveform->get_field_value($field['id']);
 
     // A rows field holds codes of its child collection's records, in order,
-    // at most pg_coll_rows_max(); its rows editor writes them through
-    // pg_coll_rows_write().
+    // each in one record's list only, by the API's rule and in its words;
+    // its rows editor writes them through pg_coll_rows_write().
     if ($kind === 'rows') {
-        if (!pg_coll_rows_value_ok($value, (int)$kinds[$id]['reference_page_id'])) {
-            $liveform->mark_error($field['id'], lang(array('string' => 'Please keep only rows of this record in {var:1}', 'vars' => $label)));
-        }
+        $refusal = pg_coll_rows_outside_refusal($value, (int)$kinds[$id]['reference_page_id'], (int)$form_id, $id, function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']);
+        if ($refusal !== '') $liveform->mark_error($field['id'], h($refusal));
         return;
     }
 
@@ -1289,7 +1299,7 @@ function pg_coll_switch_may_set($user, $page_id)
          WHERE page.page_id = '$page_id' AND " . pg_form_page_sql('page') . "
          LIMIT 1");
     if (!is_array($row)) return false;
-    $edit = ((int)$user['role'] <= 3) && pg_folder_edit_access((int)$row['page_folder'], (int)$user['id'], (int)$user['role']);
+    $edit = ((int)$user['role'] <= 3) && pg_page_person_edit_access($page_id, (int)$row['page_folder'], (int)$user['id'], (int)$user['role']);
     return pg_coll_switch_allowed((int)$user['role'], $edit, true);
 }
 

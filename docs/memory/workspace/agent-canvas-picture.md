@@ -8,7 +8,7 @@ description: How an agent's canvas gets its picture: the server draws it where i
 - The server draws it right after the version is kept, where its Imagick draws every part of the document (`ws_canvas_draw_now()` in `includes/workspace/canvas_draw.php`, renderer `platform/image-server-draw.md`): API create and edit, the assistants' `draw_canvas` and `edit_canvas`. A font file it lacks is fetched first (`platform/image-server-draw-font-fetch.md`). The mark becomes `picture: server` (CV6).
 - A document the server does not draw stays pending. Either way the first browser of a member who may write in the channel (`can_post`) that shows the message draws it with the editor's own renderer (#8254); for a server picture that browser's picture replaces it.
 - The message payload's file carries `canvas_pending` (the version number to draw, 0 otherwise) from `ws_canvas_message_state()`, for pending and server versions: one query on the newest `file_versions` row, only for a PNG picture.
-- `assets/js/workspace_canvas_picture.js` (in `workspace.min.js`), called from `filePreview()`: loads the editor (`pgImageEditor.load()`), asks the document (`action: 'canvas'`), draws it with a painter that opens no dialog (`M.canvasOpenDoc()`, `layersReady()`, `drawArtboard()`) and posts `{action: 'canvas_picture', version, picture}` once per message and version per page. Nothing is shown. Its header comment still says the server never draws (a comment edit changes the bundle).
+- `assets/js/workspace_canvas_picture.js` (in `workspace.min.js`), called from `filePreview()`: loads the editor (`pgImageEditor.load()`), asks the document (`action: 'canvas'`), draws it with a painter that opens no dialog (`M.canvasOpenDoc()`, `layersReady()`, `drawArtboard()`) and posts `{action: 'canvas_picture', version, picture}` once per message and version per page. Its header comment still says the server never draws.
 
 ## How does the server's picture go in?
 - Only while the newest version is an agent's, still pending, and the file still holds that version's pixels. The PNG is made smaller by `pg_process_image_file()` only when that keeps every pixel.
@@ -27,4 +27,4 @@ description: How an agent's canvas gets its picture: the server draws it where i
 - A person who opens a marked canvas in the editor saves the whole document, the mark included; that version (source `new`/`saved`) is drawn by their browser, so `ws_canvas_doc_mark()` needs source `agent`. The read (`ws_canvas_read()`) says pending only for `pending`.
 
 ## Tests?
-- `tests/workspace_canvas_picture_test.php`: the marks, the address, the read; `tests/image_draw_test.php` for the renderer. The take and `ws_canvas_draw_now()` need a database and were not run.
+- `tests/workspace_canvas_picture_test.php`: the marks, the address, the read; `tests/image_draw_test.php` for the renderer. `ws_canvas_draw_now()` ran on a sandbox (PHP 8.3, Imagick, a canvas of words); the browser's take was not run.

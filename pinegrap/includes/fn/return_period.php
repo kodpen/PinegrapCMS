@@ -125,17 +125,18 @@ function pg_return_period_from($own, $legal, $country)
 
 /**
  * The country whose law the shop's returns are under: the organization's,
- * else the one told to Google Merchant.
+ * else the one typed for Google Merchant. A country the software does not
+ * know is passed over for the next one.
  *
  * @return string ISO code, '' when neither is set
  */
 function pg_return_shop_country()
 {
     foreach (array('ORGANIZATION_COUNTRY', 'MERCHANT_COUNTRY') as $constant) {
-        $country = defined($constant) ? trim((string) constant($constant)) : '';
+        $country = pg_shop_country_code(defined($constant) ? constant($constant) : '');
 
         if ($country !== '') {
-            return pg_address_country_code($country);
+            return $country;
         }
     }
 
@@ -538,12 +539,12 @@ function pg_return_period_settings_html()
                     <div class="col-12">
                         <div class="alert theme-warning mb-0 py-3 small">' . h(lang(array('string' => 'The return period below does not count yet: buyers have {var:1} days. Saving this screen puts it to use.', 'vars' => array($period['days'])))) . '</div>
                     </div>') . '
-                    <div class="pg-f-md">
+                    <div class="pg-f-xs">
                         <label for="return_legal_days" class="form-label">' . h(lang('Legal return period (days)')) . '</label>
                         <input type="text" inputmode="numeric" maxlength="4" class="form-control" id="return_legal_days"' . $locked . ' value="' . h($values['legal']) . '" aria-describedby="return_legal_days_help"/>
                         <div class="form-text" id="return_legal_days_help">' . h($legal_help) . '</div>
                     </div>
-                    <div class="pg-f-md">
+                    <div class="pg-f-xs">
                         <label for="return_period_days" class="form-label">' . h(lang('Your own return period (days)')) . '</label>
                         <input type="text" inputmode="numeric" maxlength="4" class="form-control" id="return_period_days" name="return_period_days" value="' . h($values['days']) . '" aria-describedby="return_period_days_help"/>
                         <div class="form-text" id="return_period_days_help">' . h(lang('Buyers can ask until the later of the two days, counted from delivery, and search engines are told the same number. Empty: the legal period alone, and search engines are told nothing.')) . '</div>

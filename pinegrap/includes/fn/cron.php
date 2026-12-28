@@ -467,7 +467,7 @@ function pg_cron_jobs()
             'lane'        => 'heavy',
         ),
         'seo_analyze_job' => array(
-            'label'       => lang('SEO structure'),
+            'label'       => lang('HTML structure'),
             'script'      => 'seo_analyze_job.php',
             'interval'    => 86400,
             'stale_after' => 172800,
@@ -1229,6 +1229,64 @@ function pg_cron_job_renamed()
 function pg_cron_job_is_enabled($name)
 {
     return in_array($name, pg_cron_dispatch_list(), true);
+}
+
+/**
+ * Whether anything runs a dispatchable job, for a setting that states a
+ * schedule the job keeps:
+ *
+ * - 'ok': it runs, or cron_runs is not there to ask.
+ * - 'off': the general job starts the jobs and this one is switched off.
+ * - 'aside': switched off as well, yet it finished within its last two
+ *   intervals: a server task of its own runs it, or it was switched off a
+ *   moment ago. cron_runs does not say which.
+ * - 'general': switched on, and the general job has not run or has stopped.
+ * - 'task': the general job starts no jobs, and no server task of its own has
+ *   run it or the last run is too old.
+ *
+ * Expected and stopped are judged as on the Scheduled Tasks check
+ * (pg_ops_cron_expected(), pg_system_status_cron_state()). Pure.
+ *
+ * @param string                 $name             a key of $jobs
+ * @param array                  $jobs             pg_cron_jobs()
+ * @param array<string,int>|null $runs             pg_cron_health_last_runs()
+ * @param array                  $dispatched       pg_cron_dispatch_list()
+ * @param bool                   $dispatch_enabled JOB_DISPATCH_ENABLED
+ * @param int                    $now
+ * @return array state, last (its last finish, 0 for none)
+ */
+function pg_cron_job_standing($name, array $jobs, $runs, array $dispatched, $dispatch_enabled, $now)
+{
+    if (($runs === null) || !isset($jobs[$name])) {
+        return array('state' => 'ok', 'last' => 0);
+    }
+
+    $last = isset($runs[$name]) ? (int) $runs[$name] : 0;
+    $recent = ($last > 0) && (((int) $now - $last) <= (2 * (int) $jobs[$name]['interval']));
+    $runs_well = function ($job) use ($jobs, $runs, $now) {
+        return pg_system_status_cron_state(isset($runs[$job]) ? (int) $runs[$job] : 0, (int) $jobs[$job]['stale_after'], $now, true) === 'ok';
+    };
+
+    if (!pg_ops_cron_expected($name, $jobs[$name], $dispatched, $dispatch_enabled)) {
+        $state = $recent ? 'aside' : 'off';
+    } elseif ($dispatch_enabled) {
+        $state = ($recent || $runs_well('job')) ? 'ok' : 'general';
+    } else {
+        $state = $runs_well($name) ? 'ok' : 'task';
+    }
+
+    return array('state' => $state, 'last' => $last);
+}
+
+/**
+ * pg_cron_job_standing() of a job as the site stands now.
+ *
+ * @param string $name
+ * @return array state, last
+ */
+function pg_cron_job_standing_now($name)
+{
+    return pg_cron_job_standing($name, pg_cron_jobs(), pg_cron_health_last_runs(), pg_cron_dispatch_list(), defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED, time());
 }
 
 /**
@@ -2050,9 +2108,9 @@ function pg_cron_inactive_jobs()
  * ended cards are still closed), 'access_ending_notice' (the mails before
  * bought access ends, pg_access_ending_mails_run()), 'stock_notify'
  * (back-in-stock notices and the event waiting list,
- * includes/fn/stock_notify.php) and
- * 'volunteer_calls' (shift calls and day-before reminders,
- * pg_volunteer_job_run()).
+ * includes/fn/stock_notify.php), 'volunteer_calls' (shift calls and
+ * day-before reminders, pg_volunteer_job_run()) and 'order_proof_reminder'
+ * (proofs their buyer has not answered, pg_order_proof_reminders_run()).
  *
  * The abandoned-cart e-mails are e-mail campaigns, sent by
  * email_campaign_job. Housekeeping, backups, syncs, order import, İYS,
@@ -2074,6 +2132,7 @@ function pg_cron_maintenance_waiting()
         'access_ending_notice',
         'stock_notify',
         'volunteer_calls',
+        'order_proof_reminder',
     );
 }
 
@@ -2094,7 +2153,8 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
 /**
  * Whether a pass waits because the shop is switched off: the back-in-stock
  * notices, the expiring store credit mails and those before bought access
- * ends call a customer to a product or a checkout that is not there. Passed
+ * ends call a customer to a product or a checkout that is not there, and a
+ * reminder of a proof to a page the shop's switch closes. Passed
  * over as in maintenance, so the first run with the shop on again sends what
  * is still true. Pure.
  *
@@ -2104,7 +2164,7 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
  */
 function pg_cron_waits_for_shop($name, $shop_on)
 {
-    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice', 'access_ending_notice'), true);
+    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice', 'access_ending_notice', 'order_proof_reminder'), true);
 }
 
 /**

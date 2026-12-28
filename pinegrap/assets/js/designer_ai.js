@@ -39,10 +39,9 @@
     // (its request) or a line under a place line; lines asked elsewhere
     // fold, one row a run of one place ("Orders · 4 lines"); a line with no
     // place stays with the run before it. A card no line names (just
-    // asked, or a channel's) comes after the lines. `flat`: no card and no
-    // fold, every line under its place line (a conversation before the
-    // last New conversation). Rows: place, card, line, fold, mark.
-    function listTalk(lines, requests, here, flat) {
+    // asked, or a channel's) comes after the lines. Rows: place, card, line,
+    // fold.
+    function listTalk(lines, requests, here) {
         var all = [];
         var named = {};
         var rows = [];
@@ -55,7 +54,7 @@
             all.push({ order: l.id, sub: 0, line: l });
         });
 
-        (flat ? [] : (requests || [])).forEach(function (r) {
+        (requests || []).forEach(function (r) {
             if (r && !named[r.id]) {
                 var mine = r.talk_id && r.message_id && r.talk_id === talk.id;
 
@@ -69,14 +68,7 @@
         all.forEach(function (item) {
             var l = item.line;
 
-            if (l.mark) {
-                rows.push({ kind: 'mark', at: l.at });
-                last = null;
-                fold = null;
-                return;
-            }
-
-            if (!flat && !l.here && (l.place || fold)) {
+            if (!l.here && (l.place || fold)) {
                 if (fold && (!l.place || fold.place === l.place)) {
                     fold.lines.push(l);
                     return;
@@ -95,7 +87,7 @@
             }
 
             last = l.place || last;
-            rows.push(l.request && !flat ? { kind: 'card', request: l.request } : { kind: 'line', line: l });
+            rows.push(l.request ? { kind: 'card', request: l.request } : { kind: 'line', line: l });
         });
 
         rows.forEach(function (row) {
@@ -123,9 +115,28 @@
         }).sort(function (a, b) { return a.id - b.id; });
     }
 
+    // The marks of the lines written while the assistant works, as the
+    // site says them now; true when one of them lost its mark, being asked
+    // on its own.
+    function listMarks(lines, marks) {
+        var asked = false;
+
+        (marks || []).forEach(function (m) {
+            (lines || []).forEach(function (l) {
+                if (l.id === m.id) {
+                    asked = asked || (!!l.added && !m.mark);
+                    l.added = m.mark || '';
+                    l.short = m.short || l.short || '';
+                }
+            });
+        });
+
+        return asked;
+    }
+
     // The Context row's figures for the next request: Conversation is the
     // talk's (its told tokens against the assistant's window); Pages read,
-    // Recipes and Tools are the newest card's, unless it was asked before
+    // Recipes, Tools and Instructions are the newest card's, unless it was asked before
     // the talk's last New conversation.
     function listContext(req, talk) {
         var fresh = !req || (talk && talk.floor && req.message_id && req.message_id <= talk.floor);
@@ -135,9 +146,10 @@
             conversation: (talk && talk.context) ? told : (Number(own.kinds.conversation) || 0),
             pages: Number(own.kinds.pages) || 0,
             recipes: Number(own.kinds.recipes) || 0,
-            tools: Number(own.kinds.tools) || 0
+            tools: Number(own.kinds.tools) || 0,
+            rules: Number(own.kinds.rules) || 0
         };
-        var sum = kinds.conversation + kinds.pages + kinds.recipes + kinds.tools;
+        var sum = kinds.conversation + kinds.pages + kinds.recipes + kinds.tools + kinds.rules;
 
         return { percent: Math.min(100, sum), kinds: kinds, summarised: !!own.summarised || !!(talk && talk.context && talk.context.shortened), fresh: !!fresh };
     }
@@ -172,9 +184,26 @@
         return before.top;
     }
 
+    // The assistant named in front of the words ("@name ..." or "/name ..."),
+    // '' for none: a listed one by its handle, Claude and Pinegrap AI by
+    // "claude" and "ai". The whole word counts: "@ai-helper" is not "@ai".
+    function namedAgent(text, agents) {
+        var m = /^\s*[@\/]([a-z][a-z0-9_-]*)(?![^\s,:.;!?])/i.exec(String(text || ''));
+        var word = m ? m[1].toLowerCase() : '';
+        var found = '';
+
+        (agents || []).forEach(function (a) {
+            if (word && word === String(a.handle || a.agent).toLowerCase()) {
+                found = a.agent;
+            }
+        });
+
+        return found;
+    }
+
     // The waiting request the next status call is for, and in how many ms:
-    // each at its own pace from its last call (Pinegrap AI's call carries
-    // it on, Claude is only looked in on), the one due first goes first, so
+    // each at its own pace from its last call (Pinegrap AI's and a model
+    // assistant's call carries it on, Claude is only looked in on), the one due first goes first, so
     // an older Claude request never holds a Pinegrap AI one up. `soon` (just
     // asked): in 400 ms, the one not looked in on yet first. `last` is
     // request id => the time of its last call. Null when nothing waits.
@@ -183,7 +212,7 @@
 
         (waiting || []).forEach(function (r) {
             var at = (last && last[r.id]) || 0;
-            var due = soon ? at : (at || now) + (r.agent === 'ai' ? 1500 : 12000);
+            var due = soon ? at : (at || now) + (r.agent === 'claude' ? 12000 : 1500);
 
             if (!best || due < best.due || (due === best.due && r.id < best.req.id)) {
                 best = { req: r, due: due };
@@ -337,7 +366,7 @@
 
     window.PgDesignerAIAttach = { take: attachTake };
 
-    window.PgDesignerAIList = { talk: listTalk, lines: listLines, context: listContext, withEarlier: listWithEarlier, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere };
+    window.PgDesignerAIList = { talk: listTalk, lines: listLines, context: listContext, withEarlier: listWithEarlier, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere, marks: listMarks };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
@@ -350,6 +379,8 @@
     }
 
     var B = null;
+    // "Watch my screen" (designer_ai_watch.js), once the tab is built.
+    var watch = null;
     var TEXT = cfg.text || {};
     var AGENT_KEY = 'pg_sd_ai_agent';
 
@@ -372,6 +403,7 @@
         showAll: {},
         setBusy: {},
         pollTimer: null,
+        lookTimer: null,
         polling: false,
         // Request id => when its last status call came back.
         polled: {},
@@ -397,7 +429,7 @@
         unpicked: {},
         // The person's talk with the chosen assistant (ai_state): its id,
         // the page's place and words, its last New conversation (floor),
-        // the lines before it (previous), Context and the window.
+        // Context and the window.
         talk: null,
         // The talk's lines since its last New conversation, oldest first.
         lines: [],
@@ -405,11 +437,6 @@
         more: false,
         // The folded runs opened: the first line's id => true.
         folds: {},
-        // The conversations before the last New conversation, read when
-        // their row is opened: lines, and whether earlier ones are left.
-        past: null,
-        pastMore: false,
-        pastOpen: false,
         // The next draw of the list goes to its end (a new request, a
         // fresh list); otherwise a reader keeps their place.
         toEnd: true,
@@ -446,6 +473,13 @@
         }
 
         return B;
+    }
+
+    // The letter pressed with Ctrl or Cmd alone, '' for any other key; read
+    // as the editor's own shortcuts are, so on a keyboard without Latin
+    // letters by the key's place.
+    function ctrlLetter(e) {
+        return ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) ? bridge().keyLetter(e) : '';
     }
 
     function storeGet(key) {
@@ -514,8 +548,18 @@
         panel.id = 'sd-ai-panel';
         panel.setAttribute('aria-label', t('title'));
         panel.innerHTML =
-            '<button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
+            // "Conversations" ends the Context row.
+            '<div class="sd-ai-top"><button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
+            // "Watch my screen": the panel column's own button and menu.
+            ((cfg.watch && cfg.watch.html) || '') +
+            '<button type="button" class="sd-ai-past" title="' + esc(t('conversations')) + '" aria-label="' + esc(t('conversations')) + '"><span class="bi bi-clock-history" aria-hidden="true"></span></button></div>' +
             '<div class="sd-ai-ctxo" id="sd-ai-ctxo" hidden></div>' +
+            // "Read my plans" and, while it is on, its sign
+            // (pg_assistant_plans.js).
+            '<div class="sd-ai-plans" hidden></div>' +
+            '<div class="sd-ai-reading" hidden></div>' +
+            // "Watching this screen" with Stop, while the switch is on.
+            '<div class="pg-assistant-context sd-ai-watching" hidden></div>' +
             '<div class="sd-ai-scope" role="radiogroup" aria-label="' + esc(t('scope')) + '">' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="selection"><span class="bi bi-cursor" aria-hidden="true"></span>' + esc(t('scope_selection')) + '</button>' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="page"><span class="bi bi-file-earmark" aria-hidden="true"></span>' + esc(t('scope_page')) + '</button>' +
@@ -553,9 +597,11 @@
                         '<button type="button" class="sd-ai-ring" aria-haspopup="dialog" aria-expanded="false" aria-controls="sd-ai-usg"></button>' +
                         '<div class="sd-ai-usg" id="sd-ai-usg" role="dialog" aria-label="' + esc(t('usage_hint')) + '" hidden></div>' +
                     '</div>' +
-                    '<button type="button" class="sd-ai-send" title="' + esc(t('send')) + ' (Ctrl+Enter)" aria-label="' + esc(t('send')) + '"><span class="bi bi-arrow-up" aria-hidden="true"></span></button>' +
+                    '<button type="button" class="sd-ai-send sd-ai-stop sd-ai-halt" title="' + esc(t('stop')) + '" aria-label="' + esc(t('stop')) + '" hidden><span class="bi bi-stop-fill" aria-hidden="true"></span></button>' +
+                    '<button type="button" class="sd-ai-send sd-ai-go" title="' + esc(t('send')) + ' (Ctrl+Enter)" aria-label="' + esc(t('send')) + '"><span class="bi bi-arrow-up" aria-hidden="true"></span></button>' +
                 '</div>' +
-            '</div>';
+            '</div>' +
+            '<p class="sd-ai-hint" hidden>' + esc(t('hint_working')) + '</p>';
 
         pane.appendChild(panel);
 
@@ -568,15 +614,27 @@
         el.agentBtn = panel.querySelector('.sd-ai-agent-btn');
         el.agentMenu = panel.querySelector('.sd-ai-agent-menu');
         el.input = panel.querySelector('.sd-ai-input');
-        el.send = panel.querySelector('.sd-ai-send');
+        el.send = panel.querySelector('.sd-ai-go');
+        el.halt = panel.querySelector('.sd-ai-halt');
+        el.hint = panel.querySelector('.sd-ai-hint');
         el.ctx = panel.querySelector('.sd-ai-ctx');
         el.ctxOpen = panel.querySelector('.sd-ai-ctxo');
+        el.plans = panel.querySelector('.sd-ai-plans');
+        el.reading = panel.querySelector('.sd-ai-reading');
         el.ring = panel.querySelector('.sd-ai-ring');
         el.usage = panel.querySelector('.sd-ai-usg');
         el.chips = panel.querySelector('.sd-ai-chips');
         el.plus = panel.querySelector('.sd-ai-plus');
         el.plusMenu = panel.querySelector('.sd-ai-plus-menu');
         el.file = panel.querySelector('.sd-ai-file');
+        el.top = panel.querySelector('.sd-ai-top');
+        el.past = panel.querySelector('.sd-ai-past');
+        el.past.addEventListener('click', openConversations);
+        watch = cfg.watch ? window.PgAiWatch.attach({
+            panel: panel, words: cfg.watch.words, bridge: bridge, post: post,
+            sees: function () { return state.agents.some(function (a) { return a.agent === state.agent && a.sees_screen; }); },
+            waits: function () { return state.open && waiting().length > 0; }
+        }) : null;
 
         if (el.plus) {
             el.plus.addEventListener('click', function () { plusMenu(el.plusMenu.hidden); });
@@ -632,7 +690,7 @@
         });
         panel.addEventListener('keydown', function (e) {
             // Ctrl+U: Upload a file, anywhere in the tab.
-            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key || '').toLowerCase() === 'u' && el.file && uploadOffered()) {
+            if (ctrlLetter(e) === 'u' && el.file && uploadOffered()) {
                 e.preventDefault();
                 e.stopPropagation();
                 attach('upload');
@@ -653,10 +711,20 @@
 
             var req = !state.sending && running();
 
-            if (req) {
+            if (req && !takesLines()) {
                 cancel(req);
             } else {
                 send();
+            }
+        });
+
+        el.halt.addEventListener('click', function (e) {
+            e.preventDefault();
+
+            var req = running();
+
+            if (req) {
+                cancel(req);
             }
         });
 
@@ -664,7 +732,7 @@
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
                 send();
-            } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key || '').toLowerCase() === 'j') {
+            } else if (ctrlLetter(e) === 'j') {
                 // Ctrl+J goes back to Options from the box as well; the
                 // editor's own key handler leaves a text field alone.
                 e.preventDefault();
@@ -672,22 +740,19 @@
             }
         });
 
-        // "@claude ..." / "@ai ..." at the start picks who answers.
+        // "@claude ...", "@ai ..." or a model assistant's own name at the
+        // start picks who answers.
         el.input.addEventListener('input', function () {
-            var m = /^\s*[@\/](claude|ai)\b/i.exec(el.input.value);
+            var agent = namedAgent(el.input.value, state.agents);
 
             if (state.found && !el.input.value.trim()) {
                 state.found = false;
                 drawChips();
             }
 
-            if (m) {
-                var agent = m[1].toLowerCase();
-
-                if (agent !== state.agent && agentReady(agent)) {
-                    state.agent = agent;
-                    drawAgents();
-                }
+            if (agent && agent !== state.agent && agentReady(agent)) {
+                state.agent = agent;
+                drawAgents();
             }
 
             el.form.classList.toggle('sd-ai-typed', el.input.value.trim() !== '');
@@ -729,6 +794,28 @@
                 el.agentBtn.focus();
             }
         });
+        // A press on a box's plain text leaves the focus on the page's body,
+        // and the key would close the panel under the open box instead.
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape' || document.activeElement !== document.body || document.querySelector('dialog[open]')) {
+                return;
+            }
+
+            if (!el.agentMenu.hidden) {
+                agentMenu(false);
+                el.agentBtn.focus();
+            } else if (el.plusMenu && !el.plusMenu.hidden) {
+                plusMenu(false);
+                el.plus.focus();
+            } else if (state.ringOpen) {
+                state.ringOpen = false;
+                drawContext();
+                el.ring.focus();
+            } else {
+                return;
+            }
+            e.preventDefault();
+        }, true);
         document.addEventListener('mousedown', function (e) {
             if (!el.agentMenu.hidden && !(e.target.closest && e.target.closest('.sd-ai-agent-wrap'))) {
                 agentMenu(false);
@@ -743,6 +830,9 @@
                 drawContext();
             }
         });
+
+        // The talk may have been read before the tab was built.
+        drawPlans();
 
         return true;
     }
@@ -811,6 +901,11 @@
     }
 
     function attach(how) {
+        // The box takes nothing while the page cannot be asked about.
+        if (state.problem !== '') {
+            return;
+        }
+
         if (!attachRoom()) {
             attachFull();
             return;
@@ -881,7 +976,7 @@
             }
         };
 
-        post('ai_attach_folder', { page_id: state.pageId }).then(function (resp) {
+        post('ai_attach_folder', { page_id: state.pageId, component_id: componentAlone() }).then(function (resp) {
             var chain = Promise.resolve();
 
             files.forEach(function (file, i) {
@@ -1256,6 +1351,14 @@
         return true;
     }
 
+    // The shared component the editor holds on its own, 0 for none: its tab
+    // has no page to ask about (pg_design_ai_alone()).
+    function componentAlone() {
+        var b = bridge();
+
+        return (b && typeof b.component === 'function') ? b.component() : 0;
+    }
+
     function load() {
         var b = bridge();
         var page = b ? b.page() : null;
@@ -1265,11 +1368,12 @@
         state.toEnd = true;
         draw();
 
-        post('ai_state', { page_id: state.pageId, proposal_id: linkedId(), agent: state.agent || storeGet(AGENT_KEY) || '' }).then(function (resp) {
+        post('ai_state', { page_id: state.pageId, component_id: componentAlone(), proposal_id: linkedId(), agent: state.agent || storeGet(AGENT_KEY) || '' }).then(function (resp) {
             state.loaded = true;
             state.loading = false;
             state.agents = resp.agents || [];
             state.problem = resp.page_ok ? '' : (resp.problem || '');
+            state.problemPage = resp.problem_page || null;
             state.usage = resp.usage || null;
             // "May use assistants" switched off for the person: the note
             // stands in place of the writing box.
@@ -1287,21 +1391,104 @@
         }).catch(function (err) {
             state.loading = false;
             state.problem = problem(err);
+            state.problemPage = null;
             draw();
         });
     }
 
+    // The list of the person's conversations, in the tab's place
+    // (pg_assistant_conversations.js, the panel column's too). A link in one
+    // opens a tab of its own: the page being edited stays.
+    var past = null;
+
+    function openConversations() {
+        pastList().open(el.past, state.agent);
+    }
+
+    function pastList() {
+        past = past || window.pgAssistantConversations.attach({
+            holder: el.panel, button: el.past, title: t('conversations'), blank: true, field: el.input,
+            post: window.pgAssistantCards.post,
+            closed: function () { state.toEnd = true; draw(); },
+            gone: function (began) {
+                began.forEach(function (agent) {
+                    if (tabs) {
+                        tabs.postMessage({ began: agent });
+                    }
+                });
+                if (began.indexOf(state.agent) !== -1) {
+                    load();
+                }
+            },
+            went: function (agent) {
+                if (tabs) {
+                    tabs.postMessage({ began: agent });
+                }
+                state.agent = agent;
+                storeSet(AGENT_KEY, agent);
+                state.toEnd = true;
+                drawAgents();
+                load();
+                el.input.focus();
+            }
+        });
+
+        return past;
+    }
+
+    // A New conversation pressed in another window of this browser: the tab
+    // reads its talk again, out of sight when it is next shown. The other
+    // windows are told of one pressed here.
+    var tabs = window.BroadcastChannel ? new window.BroadcastChannel('pg_assistant_talk') : null;
+
+    if (tabs) {
+        tabs.onmessage = function (event) {
+            if (event.data && event.data.began && state.talk && event.data.began === state.talk.agent) {
+                if (state.open) {
+                    load();
+                } else {
+                    state.loaded = false;
+                }
+            }
+        };
+    }
+
     // The talk as ai_state answers it: its head, its newest lines and the
-    // cards of the page; the conversations before it are read again.
+    // cards of the page.
     function keepTalk(resp) {
         state.talk = resp.talk || null;
         state.lines = resp.lines || [];
         state.requests = resp.requests || [];
         state.more = !!resp.more;
         state.folds = {};
-        state.past = null;
-        state.pastMore = false;
-        state.pastOpen = false;
+        drawPlans();
+    }
+
+    // "Read my plans", the talk's own switch: under Context, and its sign in
+    // sight while it is on. Only Pinegrap AI's talk has it. "My memory"
+    // stands before it, with every assistant.
+    function drawPlans() {
+        var plans = window.pgAssistantPlans;
+        var words = state.talk && state.talk.plans;
+
+        if (!plans || !el.panel) {
+            return;
+        }
+
+        plans.detach(el.panel);
+        el.plans.textContent = '';
+        el.plans.hidden = true;
+        el.reading.hidden = true;
+
+        if (state.talk && state.talk.memory && window.pgAssistantMemory) {
+            window.pgAssistantMemory.attach({ menu: el.plans, memory: state.talk.memory });
+            el.plans.hidden = !state.ctxOpen;
+        }
+
+        if (words) {
+            plans.attach({ holder: el.panel, plans: words, menu: el.plans, row: el.reading, field: el.input, post: window.pgAssistantCards.post });
+            el.plans.hidden = !state.ctxOpen;
+        }
     }
 
     function agentReady(agent) {
@@ -1321,7 +1508,14 @@
             }
         }
 
-        return agent === 'claude' ? 'Claude' : 'Pinegrap AI';
+        // One not offered any more: the name its requests carry.
+        for (i = 0; i < state.requests.length; i++) {
+            if (state.requests[i].agent === agent && state.requests[i].agent_label) {
+                return state.requests[i].agent_label;
+            }
+        }
+
+        return agent === 'claude' ? 'Claude' : (agent === 'ai' ? 'Pinegrap AI' : '');
     }
 
     function target() {
@@ -1331,16 +1525,25 @@
         return node ? { id: node._id, label: b.label(node), tag: b.tag(node) } : null;
     }
 
+    // Why the selected element cannot be the target: it stands in a shared
+    // component or a widget. '' when that is not so.
+    function insideWhy() {
+        var b = bridge();
+        var inside = (b && typeof b.selectedInside === 'function') ? b.selectedInside() : null;
+
+        return inside ? t(inside.widget ? 'scope_in_widget' : 'scope_in_component', { name: inside.name }) : '';
+    }
+
     function send() {
         if (state.sending) {
             return;
         }
 
         var prompt = el.input.value.trim();
-        var m = /^\s*[@\/](claude|ai)\b/i.exec(prompt);
+        var named = namedAgent(prompt, state.agents);
 
-        if (m && agentReady(m[1].toLowerCase())) {
-            state.agent = m[1].toLowerCase();
+        if (named && agentReady(named)) {
+            state.agent = named;
         }
 
         if (!prompt || !state.agent) {
@@ -1417,7 +1620,7 @@
         // them with console_read, without asking (the list lives here only).
         var rows = (typeof b.consoleRows === 'function') ? b.consoleRows(60) : [];
 
-        post('ai_ask', Object.assign({ page_id: state.pageId, tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, fields)).then(function (resp) {
+        post('ai_ask', Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, watch ? watch.sent() : {}, fields)).then(function (resp) {
             state.sending = false;
 
             // Only the box asks with the picker's choice; "Go on" keeps the
@@ -1441,13 +1644,23 @@
                 }
             });
             // Asked of the other assistant: the tab shows that talk now.
-            if (!state.talk || resp.request.agent !== state.talk.agent) {
+            // So does a New conversation begun elsewhere since it was read.
+            if (!state.talk || resp.request.agent !== state.talk.agent || (Number(resp.floor) || 0) !== (Number(state.talk.floor) || 0)) {
                 state.agent = resp.request.agent;
                 load();
                 return;
             }
 
-            state.requests.unshift(resp.request);
+            // Taken into the request that runs: a line of the talk, marked.
+            if (resp.added) {
+                replace(resp.request);
+                state.lines = listLines(state.lines, [{ id: resp.added, from: 'me', text: fields.prompt, added: 'waiting',
+                    here: true, place: state.talk.here || '', label: state.talk.here_label || '', request: 0 }]);
+                askShorts([{ id: resp.added, due: 1 }]);
+            } else {
+                state.requests.unshift(resp.request);
+            }
+
             state.toEnd = true;
             draw();
             poll(true);
@@ -1481,6 +1694,10 @@
         clearTimeout(state.pollTimer);
         setBusyDot();
 
+        if (watch) {
+            watch.follow();
+        }
+
         var next = listPollNext(waiting(), state.polled, Date.now(), soon);
 
         if (!next) {
@@ -1492,6 +1709,8 @@
         state.pollTimer = setTimeout(function () {
             state.polling = true;
 
+            watchLines(req);
+
             post('ai_status', { request_id: req.id }).then(function (resp) {
                 state.polling = false;
                 state.polled[req.id] = Date.now();
@@ -1501,13 +1720,23 @@
                     state.usage = resp.usage;
                 }
 
+                var asked = listMarks(state.lines, resp.added);
+                askShorts(resp.added);
+
                 draw();
                 announce(req, resp.request);
+
+                // A line that came too late is a request of its own now.
+                if (asked) {
+                    load();
+                    return;
+                }
 
                 // A request answered while this Studio watched it: its
                 // proposals for the page on the canvas are tried at once.
                 if (req.waiting && !resp.request.waiting) {
                     checkAll(resp.request);
+                    readMade();
                 }
 
                 poll();
@@ -1517,6 +1746,61 @@
                 state.pollTimer = setTimeout(function () { poll(); }, 15000);
             });
         }, next.delay);
+    }
+
+    // The call that carries the request on answers after several steps. While
+    // it is out and a line waits to be taken in, a look that carries nothing
+    // reads the marks and the steps done so far.
+    function watchLines(req) {
+        clearTimeout(state.lookTimer);
+
+        state.lookTimer = setTimeout(function () {
+            if (!state.polling) {
+                return;
+            }
+
+            if (!(state.lines || []).some(function (l) { return l.added === 'waiting'; })) {
+                watchLines(req);
+                return;
+            }
+
+            post('ai_status', { request_id: req.id, look: 1 }).then(function (resp) {
+                // The carrying call says how the request ended.
+                if (state.polling && resp.request.waiting) {
+                    replace(resp.request);
+                    listMarks(state.lines, resp.added);
+                    askShorts(resp.added);
+                    draw();
+                    watchLines(req);
+                }
+            }).catch(function () {});
+        }, 3000);
+    }
+
+    // The short answer under a line written while the assistant works, asked
+    // for once by this tab when the site says it is due.
+    var shortAsked = {};
+
+    function askShorts(marks) {
+        var agent = state.talk ? state.talk.agent : state.agent;
+
+        (marks || []).forEach(function (m) {
+            if (!m.due || shortAsked[m.id]) {
+                return;
+            }
+
+            shortAsked[m.id] = true;
+            post('ai_short', { agent: agent, line: m.id }).then(function (resp) {
+                if (resp.short) {
+                    (state.lines || []).forEach(function (l) {
+                        if (l.id === m.id) {
+                            l.short = resp.short;
+                        }
+                    });
+                    draw();
+                }
+            }).catch(function () {});
+        });
     }
 
     function replace(req) {
@@ -1766,6 +2050,8 @@
             draw();
             return post('ai_status', { request_id: req.id }).then(function (resp) {
                 replace(resp.request);
+                // A line that waited for its next step waits no more.
+                listMarks(state.lines, resp.added);
                 draw();
             });
         }).catch(function (err) {
@@ -1943,6 +2229,7 @@
         drawOff();
         setBusyDot();
         consoleSync();
+        askedChecks();
         picturesSync();
     }
 
@@ -2067,11 +2354,15 @@
 
     // "Draw again" writes the request into the box; nothing runs before Send.
     function pictureAgain() {
+        askAgain(t('picture_again'));
+    }
+
+    function askAgain(text) {
         if (!el.input) {
             return;
         }
 
-        el.input.value = t('picture_again');
+        el.input.value = text;
         el.input.dispatchEvent(new Event('input'));
         el.input.focus();
     }
@@ -2189,8 +2480,70 @@
         consoleRun(req, w);
     }
 
-    // Closing the Studio answers a line still asked: the assistant is told
-    // at once instead of waiting out its time.
+    /* ------------------------------------------------------------------
+       The browser's check an assistant waits for
+       ------------------------------------------------------------------ */
+
+    // Each wait by its id: 'runs' while the browser works, then 'told'.
+    var checkState = {};
+
+    // The check a request of this person's waits for, or null. Another tab
+    // may have the request's page: this one leaves the wait to it.
+    function checkWait(req) {
+        var w = (req && req.waiting && req.wait && req.wait.kind === 'check' && req.wait.id) ? req.wait : null;
+        var page = w && bridge() ? bridge().page() : null;
+
+        return (page && page.page_id === req.page_id) ? w : null;
+    }
+
+    // After every draw: the check runs by itself, in the hidden frame the
+    // one after an answer uses. Nothing is said when it fails: the check
+    // after the answer runs then.
+    function askedChecks() {
+        state.requests.forEach(function (req) {
+            var w = checkWait(req);
+
+            if (w && !checkState[w.id]) {
+                checkState[w.id] = 'runs';
+                askedCheck(req, w);
+            }
+        });
+    }
+
+    function askedCheck(req, w) {
+        var b = bridge();
+        var left = 0;
+
+        post('ai_look_check', { request_id: req.id, call_id: w.id, outcome: 'tree' }).then(function (resp) {
+            if (!resp.waits || !window.PgAiCheck || typeof b.previewDoc !== 'function') {
+                throw failure('', 'server');
+            }
+
+            left = resp.left;
+
+            return b.previewDoc(answerTree(resp));
+        }).then(function (html) {
+            // The last seconds are for sending what was found.
+            return window.PgAiCheck.run({ html: html, ms: Math.max(4000, left * 1000 - 7000) });
+        }).then(function (result) {
+            return { outcome: 'ran', result_json: JSON.stringify(result) };
+        }, function () {
+            return { outcome: 'closed' };
+        }).then(function (said) {
+            if (checkState[w.id] === 'told') {
+                return null;
+            }
+
+            checkState[w.id] = 'told';
+            said.request_id = req.id;
+            said.call_id = w.id;
+
+            return post('ai_look_check', said);
+        }).then(function () { poll(true); }, function () { poll(true); });
+    }
+
+    // Closing the Studio answers a line still asked and a check still
+    // running: the assistant is told at once instead of waiting out its time.
     if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', function () {
         var b = bridge();
 
@@ -2200,6 +2553,13 @@
             if (w && !consoleDone[w.id] && b) {
                 consoleDone[w.id] = true;
                 b.post('ai_console_result', { request_id: req.id, call_id: w.id, outcome: 'closed', rows_json: '[]' }, { keepalive: true });
+            }
+
+            w = checkWait(req);
+
+            if (w && checkState[w.id] !== 'told') {
+                checkState[w.id] = 'told';
+                b.post('ai_look_check', { request_id: req.id, call_id: w.id, outcome: 'closed' }, { keepalive: true });
             }
         });
     });
@@ -2222,8 +2582,31 @@
         return danger ? 'sd-ai-bad-tone' : (pct(percent) >= 80 ? 'sd-ai-warn-tone' : '');
     }
 
-    // The Context row, its four kinds, and the ring beside Send with its
-    // popover: Today, This month (Pinegrap AI's licence) and Context.
+    // The ring: the fullest of Context, Today and This month and which one
+    // that is, as the panel's column has it (pg_assistant_context.js). Pure.
+    function ringOf(percent, usage) {
+        var out = { percent: pct(percent), spent: false, which: 'context' };
+
+        ['today', 'month'].forEach(function (key) {
+            var one = (usage && usage[key]) || {};
+
+            if (out.spent || !((Number(one.limit) || 0) > 0)) {
+                return;
+            }
+
+            if (one.tone === 'danger') {
+                out = { percent: 100, spent: true, which: key };
+            } else if (pct(one.percent) > out.percent) {
+                out = { percent: pct(one.percent), spent: false, which: key };
+            }
+        });
+
+        return out;
+    }
+
+    // The Context row, its five kinds, and the ring beside Send with its
+    // popover: Today, This month (Pinegrap AI's licence), Context and the
+    // conversation against the size at which it is shortened.
     function drawContext() {
         if (!el.ctx) {
             return;
@@ -2233,8 +2616,8 @@
         var ctx = listContext(req, state.talk);
         var fresh = ctx.fresh;
         var kinds = ctx.kinds;
-        var talked = !!(state.talk && state.talk.id) && (state.requests.length > 0 || state.lines.some(function (l) { return !l.mark; }));
-        var claude = (state.agent || (req && req.agent)) === 'claude';
+        var talked = !!(state.talk && state.talk.id) && (state.requests.length > 0 || state.lines.length > 0);
+        var who = state.agent || (req && req.agent) || 'ai';
         var tone = toneOf(ctx.percent, false);
 
         el.ctx.innerHTML = '<b>' + esc(t('context')) + '</b>' + bar(ctx.percent, tone) + '<span>' + pct(ctx.percent) + '%</span>' +
@@ -2244,7 +2627,7 @@
 
         var open = '';
 
-        [['conversation', 'ctx_conversation'], ['pages', 'ctx_pages'], ['recipes', 'ctx_recipes'], ['tools', 'ctx_tools']].forEach(function (k) {
+        [['conversation', 'ctx_conversation'], ['pages', 'ctx_pages'], ['recipes', 'ctx_recipes'], ['tools', 'ctx_tools'], ['rules', 'ctx_rules']].forEach(function (k) {
             open += '<span>' + esc(t(k[1])) + '</span><em>' + pct(kinds[k[0]]) + '%</em>';
         });
 
@@ -2254,23 +2637,20 @@
 
         el.ctxOpen.innerHTML = open;
         el.ctxOpen.hidden = !state.ctxOpen;
+        el.plans.hidden = !state.ctxOpen || !el.plans.firstChild;
 
-        // The ring: Context alone with Claude; with Pinegrap AI the highest
-        // of the three, red once an allowance is used up.
+        // The ring: with Pinegrap AI the highest of the three, red once an
+        // allowance is used up; Context alone with any other, which has no
+        // licence of the site's.
         var rows = [];
-        var u = claude ? null : state.usage;
-        var ringP = pct(ctx.percent);
-        var danger = false;
+        var u = (who === 'ai') ? state.usage : null;
+        var ring = ringOf(ctx.percent, u);
+        var ringText = t('ring_shows', { k: t(ring.which) + ' ' + ring.percent + '%' });
 
         if (u && u.today) {
             [['today', u.today], ['month', u.month]].forEach(function (r) {
                 var limited = (Number(r[1].limit) || 0) > 0;
                 var spent = limited && r[1].tone === 'danger';
-
-                if (limited) {
-                    ringP = Math.max(ringP, pct(r[1].percent));
-                    danger = danger || spent;
-                }
 
                 rows.push(row(t(r[0] === 'today' ? 'today' : 'month'), r[1].restart || '',
                     limited ? pct(r[1].percent) + '%' : t('tokens', { n: r[1].figure }), limited ? bar(r[1].percent, toneOf(r[1].percent, spent)) : ''));
@@ -2279,14 +2659,20 @@
 
         rows.push(row(t('context'), t('ctx_sub'), pct(ctx.percent) + '%', bar(ctx.percent, tone)));
 
-        el.ring.setAttribute('style', '--p:' + (danger ? 100 : ringP));
-        el.ring.className = 'sd-ai-ring' + (danger ? ' sd-ai-bad-tone' : (ringP >= 80 ? ' sd-ai-warn-tone' : ''));
-        el.ring.setAttribute('aria-expanded', state.ringOpen ? 'true' : 'false');
-        el.ring.setAttribute('aria-label', t('usage_hint') + ': ' + (danger ? 100 : ringP) + '%');
-        el.ring.title = t('usage_hint');
+        var told = state.talk && state.talk.context;
 
-        el.usage.innerHTML = '<div class="sd-ai-usg-t">' + esc(claude ? agentLabel('claude') : agentLabel('ai')) +
-            (u ? '<small>' + esc(t('usage_sub')) + '</small>' : '') + '</div>' + rows.join('') +
+        if (told && told.limit) {
+            rows.push(row(t('ctx_conversation'), '', t('tokens', { n: Number(told.kinds.conversation || 0).toLocaleString() + ' / ' + Number(told.limit).toLocaleString() }), bar(told.told, '') + '<small class="sd-ai-usg-n">' + esc(t('ctx_limit')) + '</small>'));
+        }
+
+        el.ring.setAttribute('style', '--p:' + ring.percent);
+        el.ring.className = 'sd-ai-ring' + (ring.spent ? ' sd-ai-bad-tone' : (ring.percent >= 80 ? ' sd-ai-warn-tone' : ''));
+        el.ring.setAttribute('aria-expanded', state.ringOpen ? 'true' : 'false');
+        el.ring.setAttribute('aria-label', t('usage_hint') + ': ' + t(ring.which) + ' ' + ring.percent + '%');
+        el.ring.title = ringText;
+
+        el.usage.innerHTML = '<div class="sd-ai-usg-t">' + esc(agentLabel(who)) +
+            (u ? '<small>' + esc(t('usage_sub')) + '</small>' : '') + '</div><div class="sd-ai-usg-k">' + esc(ringText) + '</div>' + rows.join('') +
             (u && u.today && (Number(u.today.limit) || 0) > 0 ? '<div class="sd-ai-usg-f">' + esc(t('usage_foot')) + '</div>' : '');
         el.usage.hidden = !state.ringOpen;
     }
@@ -2321,13 +2707,18 @@
     }
 
     // "New conversation": the talk's, wherever it is pressed. The next
-    // request is told nothing from before it; the lines stay, folded under
-    // "Previous conversation" above the mark.
+    // request is told nothing from before it; the lines stay, in the list
+    // of conversations.
     function newConversation(btn) {
         btn.disabled = true;
 
         post('ai_new_conversation', { agent: state.agent }).then(function () {
             state.ctxOpen = false;
+
+            if (tabs) {
+                tabs.postMessage({ began: state.agent });
+            }
+
             load();
         }).catch(function (err) {
             btn.disabled = false;
@@ -2335,34 +2726,25 @@
         });
     }
 
-    // "Show earlier": the talk's lines before the list's oldest (with
-    // `past`, before the oldest line of the previous conversations, or its
-    // newest when none is read yet); the reader stays where they were, the
-    // new lines come in above.
-    function showEarlier(btn, past) {
-        var shown = past ? (state.past || []) : state.lines;
-        var before = shown.length ? shown[0].id : 0;
+    // "Show earlier": the talk's lines before the list's oldest; the reader
+    // stays where they were, the new lines come in above.
+    function showEarlier(btn) {
+        var before = state.lines.length ? state.lines[0].id : 0;
 
-        if (state.earlier || (!before && !past)) {
+        if (state.earlier || !before) {
             return;
         }
 
         state.earlier = true;
         btn.disabled = true;
 
-        post('ai_earlier', { page_id: state.pageId, agent: state.agent, before: before, past: past ? 1 : 0 }).then(function (resp) {
+        post('ai_earlier', { page_id: state.pageId, agent: state.agent, before: before }).then(function (resp) {
             var from = el.list.scrollHeight - el.list.scrollTop;
 
             state.earlier = false;
-
-            if (past) {
-                state.past = listLines(state.past || [], resp.lines || []);
-                state.pastMore = !!resp.more;
-            } else {
-                state.lines = listLines(state.lines, resp.lines || []);
-                state.requests = listWithEarlier(state.requests, resp.requests || []);
-                state.more = !!resp.more;
-            }
+            state.lines = listLines(state.lines, resp.lines || []);
+            state.requests = listWithEarlier(state.requests, resp.requests || []);
+            state.more = !!resp.more;
 
             drawList();
             el.list.scrollTop = Math.max(0, el.list.scrollHeight - from);
@@ -2373,14 +2755,9 @@
         });
     }
 
-    function earlierRow(past) {
-        return '<div class="sd-ai-sum sd-ai-earlier"><button type="button" class="sd-ai-link" data-act="' + (past ? 'past-earlier' : 'show-earlier') + '">' +
+    function earlierRow() {
+        return '<div class="sd-ai-sum sd-ai-earlier"><button type="button" class="sd-ai-link" data-act="show-earlier">' +
             '<span class="bi bi-chevron-up" aria-hidden="true"></span>' + esc(t('show_earlier')) + '</button></div>';
-    }
-
-    function separatorRow(m) {
-        return '<div class="sd-ai-sum sd-ai-sep" role="separator"><span class="bi bi-chat-left" aria-hidden="true"></span>' +
-            esc(t('new_conversation_at', { time: day(m.at) })) + '</div>';
     }
 
     var PLACE_ICONS = { studio: 'bi-brush', canvas: 'bi-easel', workspace: 'bi-chat-dots', dashboard: 'bi-speedometer2', panel: 'bi-window' };
@@ -2397,13 +2774,9 @@
     var permissions = {};
 
     // The talk drawn from listTalk()'s rows: a card of the page, a plain
-    // line, a place line, a folded run opened in place, a mark.
+    // line, a place line, a folded run opened in place.
     function talkRows(rows) {
         return rows.map(function (row) {
-            if (row.kind === 'mark') {
-                return separatorRow(row);
-            }
-
             if (row.kind === 'place') {
                 return '<div class="sd-ai-plc">' + placeIcon(row.place) + '<b>' + esc(row.label) + '</b></div>';
             }
@@ -2437,15 +2810,23 @@
         return null;
     }
 
+    // Under a line written while the assistant works: it waits for the next
+    // step, or the work has it.
+    function addedMark(state) {
+        return state ? '<div class="sd-ai-added"><span class="bi ' + (state === 'taken' ? 'bi-check2' : 'bi-hourglass-split') + '" aria-hidden="true"></span>' +
+            esc(t(state === 'taken' ? 'added_taken' : 'added_waiting')) + '</div>' : '';
+    }
+
     // A line asked elsewhere: the person's words a filled bubble at the
     // right, the assistant's plain text with its cards, read only. What
     // waits there or was made there (pictures, results, links) is named
     // under it with a link to the Workspace's talk, where it is finished.
     function lineHtml(l) {
-        var text = esc(l.text).replace(/\n/g, '<br>');
+        var text = words(l.text);
 
         if (l.from === 'me') {
-            return '<div class="sd-ai-me">' + text + '</div>';
+            return '<div class="sd-ai-me">' + text + '</div>' + addedMark(l.added) +
+                ((l.added && l.short) ? '<div class="sd-ai-short"><span class="bi bi-chat-left-text" aria-hidden="true"></span><span>' + esc(l.short) + '</span></div>' : '');
         }
 
         var cards = l.cards || [];
@@ -2483,42 +2864,16 @@
             esc(t('open_workspace')) + '<span class="bi bi-box-arrow-up-right" aria-hidden="true"></span></a></div>';
     }
 
-    // The conversations before the last New conversation: one folded row,
-    // opened in place as plain lines.
-    function pastRows() {
-        var n = state.talk ? Number(state.talk.previous) || 0 : 0;
-
-        if (!n || state.more) {
-            return '';
-        }
-
-        var html = '<button type="button" class="sd-ai-plc sd-ai-fold" data-act="previous" aria-expanded="' + (state.pastOpen ? 'true' : 'false') + '">' +
-            '<span class="bi bi-clock-history" aria-hidden="true"></span><b>' + esc(t('previous_conversation')) + '</b><span>· ' + esc(linesCount(n)) + '</span>' +
-            '<span class="bi bi-chevron-down sd-ai-caret" aria-hidden="true"></span></button>';
-
-        if (state.pastOpen && state.past) {
-            html += '<div class="sd-ai-folded">' + (state.pastMore ? earlierRow(true) : '') + talkRows(listTalk(state.past, [], state.talk, true)) + '</div>';
-        }
-
-        return html;
-    }
-
-    function togglePast(btn) {
-        state.pastOpen = !state.pastOpen;
-
-        if (state.pastOpen && !state.past) {
-            showEarlier(btn, true);
-            return;
-        }
-
-        drawList();
-    }
-
     // The writing box's assistant: its name and a caret, a menu of the
     // assistants this site has.
     function drawAgents() {
         if (!el.agentBtn) {
             return;
+        }
+
+        // Whether the chosen one is shown pictures.
+        if (watch) {
+            watch.draw();
         }
 
         var label = state.agent ? agentLabel(state.agent) : (state.agents.length ? state.agents[0].label : t('title'));
@@ -2536,7 +2891,7 @@
             var why = held ? '<small class="sd-ai-agent-why">' + esc(a.problem) + '</small>' +
                 (state.askAdmin === a.agent ? '<small class="sd-ai-agent-why">' + esc(t('ask_admin')) + '</small>' : '') : '';
 
-            html += '<button type="button" role="menuitemradio" class="sd-ai-agent' + (held ? ' sd-ai-agent-held' : '') + '" data-agent="' + esc(a.agent) + '"' +
+            html += '<button type="button" role="menuitemradio" class="sd-ai-agent" data-agent="' + esc(a.agent) + '"' +
                 ' aria-checked="' + (on ? 'true' : 'false') + '"' +
                 ((a.ready || held) ? '' : ' disabled title="' + esc(t('unavailable', { why: a.problem })) + '"') + '>' +
                 '<span class="bi ' + (a.agent === 'claude' ? 'bi-cloud' : 'bi-cpu') + '" aria-hidden="true"></span>' +
@@ -2545,7 +2900,7 @@
         });
 
         el.agentMenu.innerHTML = html;
-        // The ring shows Context alone with Claude.
+        // The ring shows the licence with Pinegrap AI alone.
         drawContext();
     }
 
@@ -2573,7 +2928,10 @@
         var tgt = target();
         var page = b ? b.page() : null;
         var pageName = page ? page.page_name : '';
-        var key = state.scope + '|' + (tgt ? tgt.id + '|' + tgt.label + '|' + tgt.tag : '') + '|' + pageName;
+        // Selection without a target, or left for Page by itself, says why.
+        var why = (state.scope === 'selection' && !tgt) ? (insideWhy() || t('scope_none'))
+            : ((state.scope === 'page' && state.scopeFell) ? insideWhy() + ' ' + t('scope_fell') : '');
+        var key = state.scope + '|' + (tgt ? tgt.id + '|' + tgt.label + '|' + tgt.tag : '') + '|' + pageName + '|' + why;
 
         if (key === state.lastTarget && el.target.innerHTML !== '') {
             return;
@@ -2581,27 +2939,34 @@
 
         state.lastTarget = key;
         el.target.classList.remove('sd-ai-target-ask');
+        el.target.classList.toggle('sd-ai-target-why', why !== '');
 
         var where = pageName ? '<span class="sd-ai-target-at">· ' + esc(pageName) + '</span>' : '';
 
-        if (state.scope === 'site') {
+        if (why) {
+            el.target.textContent = why.trim();
+        } else if (state.scope === 'site') {
             var design = b && typeof b.design === 'function' ? b.design() : '';
 
             el.target.innerHTML = (design ? '<b>' + esc(design) + '</b>' : '') + '<span class="sd-ai-target-at">' + (design ? '· ' : '') + esc(t('scope_site_line')) + '</span>';
         } else if (state.scope === 'page') {
             el.target.innerHTML = (pageName ? '<b>' + esc(pageName) + '</b>' : '') + '<span class="sd-ai-target-at">' + (pageName ? '· ' : '') + esc(t('scope_page_line')) + '</span>';
-        } else if (tgt) {
-            el.target.innerHTML = (tgt.tag ? '<code>' + esc(tgt.tag) + '</code>' : '') + '<b>' + esc(tgt.label) + '</b>' + where;
         } else {
-            el.target.innerHTML = '<span class="sd-ai-target-at">' + esc(t('scope_none')) + '</span>';
+            el.target.innerHTML = (tgt.tag ? '<code>' + esc(tgt.tag) + '</code>' : '') + '<b>' + esc(tgt.label) + '</b>' + where;
         }
     }
 
-    // The person's own request that runs: Send is its Stop meanwhile.
+    // The person's own request that runs: Stop stands beside Send meanwhile.
     function running() {
         var list = waiting().filter(function (r) { return r.mine; });
 
         return list.length ? list[0] : null;
+    }
+
+    // Whether words sent while a request runs go into its work; those for
+    // the whole design ask on their own, and Send is Stop meanwhile.
+    function takesLines() {
+        return state.scope !== 'site';
     }
 
     function drawSending() {
@@ -2609,11 +2974,27 @@
             return;
         }
 
-        var stop = !state.sending && running();
+        var runs = running();
+        var joins = !!runs && takesLines();
+        var stop = !state.sending && runs && !joins;
+
+        // The focus stays in the box when its button goes.
+        if (!joins && document.activeElement === el.halt) {
+            el.input.focus();
+        }
+
+        el.halt.hidden = !joins;
+        el.hint.hidden = !joins || runs.agent !== state.agent;
+        el.hint.textContent = t((runs && runs.waits) ? 'hint_waiting' : 'hint_working');
         var blocked = !stop && (state.sending || !state.agent || (state.problem !== ''));
 
         el.send.disabled = blocked;
         el.input.disabled = (state.problem !== '');
+
+        if (el.plus) {
+            el.plus.disabled = (state.problem !== '');
+        }
+
         el.send.classList.toggle('sd-ai-sending', state.sending);
         el.send.classList.toggle('sd-ai-stop', !!stop);
         el.send.innerHTML = state.sending
@@ -2626,6 +3007,13 @@
     // A refusal: a sentence on an amber ground, with what to do next.
     function note(text, link) {
         return '<div class="sd-ai-note" role="status"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><span>' + esc(text) + (link ? ' ' + link : '') + '</span></div>';
+    }
+
+    // The page a problem sends to, in a new window: a shared component's
+    // unsaved change stays in this one.
+    function problemLink(page) {
+        return page ? '<a class="sd-ai-link" href="' + esc(page.url) + '" target="_blank" rel="noopener">' + esc(t('open_page') + ' · ' + page.name) +
+            '<span class="bi bi-box-arrow-up-right" aria-hidden="true"></span></a>' : '';
     }
 
     // The start, while nothing was asked on this page: what it can do.
@@ -2698,10 +3086,14 @@
             el.form.hidden = off;
         }
 
+        // A shared component alone is no selection, page or design to ask
+        // about: its tab has no scope either.
+        var alone = componentAlone() > 0;
+
         // Flex boxes: [hidden] alone would not hide them.
-        [el.scope, el.target, el.ctx].forEach(function (part) {
+        [el.scope, el.target, el.top].forEach(function (part) {
             if (part && part.style) {
-                part.style.display = off ? 'none' : '';
+                part.style.display = (off || (alone && part !== el.ctx)) ? 'none' : '';
             }
         });
     }
@@ -2727,19 +3119,19 @@
             }
 
             if (state.lines.length && state.more) {
-                html += earlierRow(false);
+                html += earlierRow();
             }
 
-            html += pastRows() + talkRows(listTalk(state.lines, state.requests, state.talk, false));
+            html += talkRows(listTalk(state.lines, state.requests, state.talk));
 
             // The start, while nothing was asked on this page since the
             // talk's last New conversation: under what was asked elsewhere.
-            if (!state.requests.length && !state.problem && !none) {
+            if (!state.requests.length && !state.problem && !none && !(state.talk && state.talk.continued)) {
                 html += drawStart();
             }
 
             if (state.problem) {
-                html += note(state.problem);
+                html += note(state.problem, problemLink(state.problemPage));
             }
 
             if (none) {
@@ -2747,7 +3139,9 @@
                 var urls = cfg.settingsUrls || {};
                 var url = (whys.length && urls[whys[0].agent]) ? urls[whys[0].agent] : (cfg.settingsUrl || '#');
 
-                html += note([t('none_ready')].concat(whys.map(function (a) { return t('agent_why', { agent: a.label, why: a.problem }); })).join(' '),
+                // A reason that is a label's words, without a full stop, gets
+                // one here, where the next assistant's follows it.
+                html += note([t('none_ready')].concat(whys.map(function (a) { return t('agent_why', { agent: a.label, why: a.problem.replace(/([^.!?…])$/, '$1.') }); })).join(' '),
                     '<a class="sd-ai-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(t('setup')) + '</a>');
             }
 
@@ -2759,7 +3153,13 @@
         var before = el.list.innerHTML === '' ? null : { top: el.list.scrollTop, height: el.list.scrollHeight, client: el.list.clientHeight };
 
         el.list.innerHTML = html;
+        // The conversation the talk goes on from, over its first line.
+        if (state.talk && state.talk.continued && !state.more && !state.loading) {
+            el.list.insertBefore(pastList().above(state.talk.continued, el.list), el.list.firstChild);
+        }
         placePermissions();
+        placeRecords();
+        watchPieces();
         el.list.scrollTop = listScrollAfter(before, el.list.scrollHeight, state.toEnd);
         state.toEnd = false;
     }
@@ -2777,7 +3177,12 @@
     }
 
     function placePermissions() {
-        var look = { card: 'sd-ai-ask', title: '', titleTag: 'b', foot: 'sd-ai-prop-btns', button: 'sd-ai-btn-primary', line: '', lineTag: 'small', error: 'sd-ai-note' };
+        var look = {
+            card: 'sd-ai-ask', decided: 'sd-ai-ask sd-ai-ask-decided', body: 'sd-ai-ask-body',
+            title: '', titleTag: 'b', does: '', why: '', foot: 'sd-ai-prop-btns',
+            yes: 'sd-ai-btn-primary', other: 'sd-ai-btn-ghost', no: 'sd-ai-quiet sd-ai-ask-no',
+            line: '', lineTag: 'small', way: 'sd-ai-quiet', arrow: 'sd-ai-ask-arrow', error: 'sd-ai-note'
+        };
 
         Array.prototype.forEach.call(el.list.querySelectorAll('[data-permission]'), function (place) {
             place.appendChild(window.pgAssistantPermission.card(permissions[place.getAttribute('data-permission')], null, load, look));
@@ -2808,7 +3213,7 @@
         }
 
         if (req.status === 'failed' && req.error) {
-            html += '<div class="sd-ai-answer">' + esc(req.error) + '</div>';
+            html += '<div class="sd-ai-answer">' + words(req.error) + '</div>';
         }
 
         // Only the newest request offers to take it up: one filled button
@@ -2821,7 +3226,7 @@
         }
 
         if (req.answer) {
-            html += '<div class="sd-ai-answer">' + esc(req.answer).replace(/\n/g, '<br>') + '</div>';
+            html += '<div class="sd-ai-answer">' + words(req.answer) + '</div>';
         }
 
         if (req.scope === 'site' && (req.proposals || []).length) {
@@ -2832,18 +3237,185 @@
             });
         }
 
-        if (!req.waiting && req.status === 'answered' && !(req.proposals || []).length) {
+        if (!req.waiting && req.status === 'answered' && !(req.proposals || []).length && !req.records) {
             html += '<div class="sd-ai-muted">' + esc(t('no_proposal')) + '</div>';
         }
 
-        return html + permissionPlace(req.permission) + '</article>';
+        // The cards of the records stand under the request's card, not in
+        // it: the design's Apply and theirs are never one press.
+        return html + permissionPlace(req.permission) + '</article>' +
+            (req.records ? '<div class="sd-ai-records" data-bs-theme="dark" data-records="' + req.id + '"></div>' : '');
+    }
+
+    // An answer's words: the line ends kept, a link to a screen of this
+    // site ("[Orders](address)") as a link that leaves the Studio open.
+    function words(text) {
+        return esc(text).replace(/\[([^\]\n]{1,160}|[^[\]\n]{0,300}(?:\[[^[\]\n]{0,300}(?:\[[^[\]\n]{0,300}\](?!\()[^[\]\n]{0,300}){0,4}\](?!\()[^[\]\n]{0,300}){1,5})\]\((https?:\/\/[^\s()]+|\/[^\s()]+)\)/g, function (all, name, address) {
+            var url;
+
+            try {
+                url = new URL(address.replace(/&amp;/g, '&'), window.location.href);
+            } catch (err) {
+                return all;
+            }
+
+            return url.origin === window.location.origin
+                ? '<a class="sd-ai-link" href="' + esc(url.href) + '" target="_blank" rel="noopener">' + name + '</a>' : all;
+        }).replace(/\n/g, '<br>');
+    }
+
+    // The talk's cards as drawn, by request: what they show and their node.
+    var recordNodes = {};
+
+    // The talk's own cards (pg_assistant_cards.js) are nodes with their
+    // buttons: a place is left for them in the list's markup. The list is
+    // drawn anew at every step of a running request, so cards that did not
+    // change keep their node, with an open menu and a file being drawn.
+    function placeRecords() {
+        var kept = {};
+
+        Array.prototype.forEach.call(el.list.querySelectorAll('[data-records]'), function (place) {
+            var id = Number(place.getAttribute('data-records'));
+            var req = requestById(id);
+            var item = req && req.records;
+
+            if (!item || !window.pgAssistantCards) {
+                return;
+            }
+
+            var shows = JSON.stringify(item);
+
+            if (recordNodes[id] && recordNodes[id].shows === shows) {
+                kept[id] = recordNodes[id];
+                place.parentNode.replaceChild(kept[id].node, place);
+                return;
+            }
+
+            kept[id] = { shows: shows, node: place };
+            place.appendChild(window.pgAssistantCards.under(item, cfg.cardWords || {}, function (changeId, decision) {
+                return decideRecord(requestById(id) || req, { change_id: changeId, decision: decision });
+            }, function (answer, decision) {
+                return decideRecord(requestById(id) || req, { all: 1, decision: decision });
+            }, { post: window.pgAssistantCards.post, again: askAgain, mend: function (answered) {
+                mendFound(requestById(id) || req, answered);
+            } }));
+            // What waits to be drawn, and what was given up.
+            (item.lines || []).forEach(function (line) {
+                var p = document.createElement('p');
+
+                p.className = 'sd-ai-muted';
+                p.textContent = line;
+                place.appendChild(p);
+            });
+            // A record opens beside the Studio, whose page may hold unsaved work.
+            place.addEventListener('click', function (e) {
+                var link = e.target.closest ? e.target.closest('a[href]') : null;
+
+                if (link) {
+                    link.target = '_blank';
+                    link.rel = 'noopener';
+                }
+            }, true);
+        });
+        recordNodes = kept;
+    }
+
+    // A piece of the talk the server leaves to a browser is drawn by this
+    // tab too, and the cards are read again when it is in.
+    function watchPieces() {
+        var cards = window.pgAssistantCards;
+        var waits = state.requests.filter(function (r) { return r.records && r.records.drawing; })[0];
+
+        if (waits && cards && cards.watch) {
+            cards.watch({ channel_id: waits.talk_id }, readMade, readMade);
+        }
+    }
+
+    // The requests whose cards may have changed: one with a piece that
+    // waited, one with a canvas, which a later request may have changed, and
+    // one with a card that waits, whose place a later one may have taken.
+    function readMade() {
+        state.requests.filter(function (r) {
+            return r.records && (r.records.drawing || (r.records.designs || []).length || (r.records.cards || []).some(function (one) { return one.status === 'pending'; }));
+        }).forEach(function (r) {
+            post('ai_status', { request_id: r.id }).then(function (resp) {
+                replace(resp.request);
+                draw();
+            }).catch(function () { /* read with the next opening of the tab */ });
+        });
+    }
+
+    // A press on a card of the talk, decided as in the panel's column. What
+    // stands after is kept on the request, so the next drawing shows it.
+    function decideRecord(req, press) {
+        press.action = 'assistant_talk_decide';
+        press.assistant = req.agent;
+        press.message_id = req.records.id;
+
+        return window.pgAssistantCards.post(press).then(function (data) {
+            // The request may have been read again meanwhile.
+            var item = (requestById(req.id) || req).records || req.records;
+            var after = data.card;
+
+            // A list or form open in another tab shows it as well.
+            window.pgAssistantCards.told(item.cards, data.cards || (after ? [after] : []));
+
+            if (data.cards) {
+                // A page's card is drawn by the request, not here.
+                item.cards = data.cards.filter(function (one) { return String(one.id).indexOf('design:') !== 0; });
+            } else if (after) {
+                item.cards = item.cards.map(function (one) { return one.id === after.id ? after : one; });
+            }
+
+            if ('bulk' in data) {
+                item.bulk = data.bulk || null;
+            }
+
+            // The cards of other requests that would have done the same.
+            var closed = (data.others || []).filter(function (one) {
+                return state.requests.some(function (r) {
+                    if (!r.records || (r.records.id !== one.id)) {
+                        return false;
+                    }
+
+                    r.records.cards = one.cards.filter(function (card) { return String(card.id).indexOf('design:') !== 0; });
+                    r.records.bulk = one.bulk || null;
+
+                    return true;
+                });
+            });
+
+            if (closed.length && !data.cards) {
+                window.setTimeout(drawList, 0);
+            }
+
+            if (press.all) {
+                return { cards: item.cards, bulk: item.bulk, sentence: data.sentence };
+            }
+
+            if (!after) {
+                throw '';
+            }
+
+            // A flow opens beside the Studio, whose page may hold unsaved work.
+            if (data.flow_url) {
+                window.open(data.flow_url, '_blank', 'noopener');
+                after.left = data.left || [];
+            }
+
+            if (data.cards) {
+                window.setTimeout(drawList, 0);
+            }
+
+            return after;
+        });
     }
 
     // The work's list: a line a tool call, a turning mark while it runs, a
     // closed request's end (stopped, not done) last.
     function drawWork(req) {
         var lines = req.work || [];
-        var icons = { done: 'bi-check2', proposed: 'bi-check2', refused: 'bi-x' };
+        var icons = { done: 'bi-check2', proposed: 'bi-check2', refused: 'bi-x', left: 'bi-exclamation-triangle', stopped: 'bi-pause-fill' };
         var html = '';
         var last = '';
 
@@ -2857,7 +3429,7 @@
 
         lines.forEach(function (line) {
             last = line.where || last;
-            html += '<div class="sd-ai-lr' + (line.state === 'refused' ? ' sd-ai-lr-bad' : '') + '"><span class="bi ' + (icons[line.state] || 'bi-check2') + '" aria-hidden="true"></span>' +
+            html += '<div class="sd-ai-lr' + (line.state === 'refused' ? ' sd-ai-lr-bad' : ((line.state === 'left' || line.state === 'stopped') ? ' sd-ai-lr-wr' : '')) + '"><span class="bi ' + (icons[line.state] || 'bi-check2') + '" aria-hidden="true"></span>' +
                 '<span class="sd-ai-lr-what">' + esc(line.what) + '</span>' +
                 ((line.where || line.result) ? '<small>' + esc([line.where, line.result].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>';
         });
@@ -2867,9 +3439,12 @@
         if (asked && !consoleDone[asked.id] && !consoleGrant.session) {
             html += '<div class="sd-ai-lr sd-ai-lr-run"><span class="bi bi-hourglass-split" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
                 esc(t('console_waiting')) + '</span></div>';
+        } else if (req.waiting && req.waits) {
+            html += '<div class="sd-ai-lr sd-ai-lr-wr sd-ai-lr-waits"><span class="bi bi-hourglass-split" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
+                esc(req.waits) + '</span></div>';
         } else if (req.waiting) {
             html += '<div class="sd-ai-lr sd-ai-lr-run"><span class="bi bi-arrow-repeat" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
-                esc(req.status === 'queued' ? t('queued') : t('working')) + '</span></div>';
+                esc(req.status === 'queued' ? t('queued') : ((req.wait && req.wait.kind === 'check') ? t('checking') : t('working'))) + '</span></div>';
         } else if (req.status === 'cancelled') {
             html += '<div class="sd-ai-lr sd-ai-lr-wr"><span class="bi bi-pause-fill" aria-hidden="true"></span><span class="sd-ai-lr-what">' + esc(t('stopped')) + '</span>' +
                 (last ? '<small>' + esc(last) + '</small>' : '') + '</div>';
@@ -2899,6 +3474,21 @@
 
             return '<li>' + pick + '<span>' + esc(d.line) +
                 (vals ? '<span class="sd-ai-card-val">' + esc(vals) + '</span>' : '') + shot + '</span></li>';
+        }).join('');
+    }
+
+    // The rules of the page's own CSS a proposal takes away (warned of, as
+    // the parts it removes) or changes and adds (lines); a long list is
+    // folded until "Show all".
+    function drawCss(p, lost) {
+        return (p.css || []).filter(function (c) { return (c.kind === 'lost') === lost; }).map(function (c) {
+            var shown = (state.showAll[p.id] || c.rules.length <= 6) ? c.rules : c.rules.slice(0, 6);
+            var more = shown.length < c.rules.length ? ' … <button type="button" class="sd-ai-link" data-act="show-all">' + esc(t('show_all')) + '</button>' : '';
+            var rules = esc(shown.join(' · ')) + more;
+
+            return lost
+                ? '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(c.line) + ': ' + rules + '</div>'
+                : '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(c.line) + '<span class="sd-ai-card-val">' + rules + '</span></span></li>';
         }).join('');
     }
 
@@ -3076,7 +3666,7 @@
             html += '<div class="sd-ai-card-sum">' + esc(p.summary) + '</div>';
         }
 
-        var lines = drawDetails(p);
+        var lines = drawDetails(p) + drawCss(p, false);
 
         if (p.whole_page) {
             lines += '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(t('whole')) + '</span></li>';
@@ -3086,7 +3676,7 @@
             html += '<ul class="sd-ai-card-lines">' + lines + '</ul>';
         }
 
-        html += drawWords(p);
+        html += drawWords(p) + drawCss(p, true);
 
         if (p.removed && p.removed.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(t('removes', { list: p.removed.join(', ') })) + '</div>';
@@ -3200,19 +3790,23 @@
             facts.push(p.component_pages === 1 ? t('on_page_one') : t('on_pages', { n: p.component_pages || 0 }));
         }
 
+        if (p.designs_told) {
+            facts.push(p.designs_told);
+        }
+
         facts.push(n === 1 ? t('one_change') : t('changes', { n: n }));
 
         var html = '<div class="sd-ai-prop" data-proposal="' + p.id + '">' +
             '<div class="sd-ai-prop-sum"><strong>' + esc(title) + '</strong> ' +
             '<span class="sd-ai-muted">· ' + esc(facts.join(' · ')) + '</span></div>';
 
-        var details = drawDetails(p);
+        var details = drawDetails(p) + drawCss(p, false);
 
         if (details) {
             html += '<ul class="sd-ai-card-lines sd-ai-set-lines">' + details + '</ul>';
         }
 
-        html += drawWords(p);
+        html += drawWords(p) + drawCss(p, true);
 
         if (p.removed && p.removed.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(t('removes', { list: p.removed.join(', ') })) + '</div>';
@@ -3311,16 +3905,6 @@
 
             state.folds[key] = !state.folds[key];
             drawList();
-            return;
-        }
-
-        if (act === 'previous') {
-            togglePast(btn);
-            return;
-        }
-
-        if (act === 'past-earlier') {
-            showEarlier(btn, true);
             return;
         }
 
@@ -3425,6 +4009,22 @@
             prompt: req.prompt,
             continues: req.id,
             mode: mode
+        }, false);
+    }
+
+    // "Fix what is found" on an applied card: the same assistant is asked,
+    // and the server hands it what was found.
+    function mendFound(req, answered) {
+        if (state.sending) {
+            return;
+        }
+
+        ask({
+            scope: req.scope === 'site' ? 'site' : 'page',
+            node_id: '',
+            agent: req.agent,
+            prompt: cfg.cardWords.found_fix,
+            mends: answered
         }, false);
     }
 
@@ -3563,7 +4163,10 @@
     }
 
     function setScope(scope) {
+        state.scopeFell = false;
+
         if (scope === state.scope) {
+            drawTarget();
             return;
         }
 
@@ -3581,6 +4184,7 @@
 
         drawScope();
         drawTarget();
+        drawSending();
     }
 
     function onScopeClick(e) {
@@ -3701,7 +4305,7 @@
 
     // A new selection on the canvas is a new target: the scope goes to
     // Selection, unless Whole design was chosen; with the selection gone,
-    // Selection goes back to Page.
+    // Selection goes back to Page and the line says so.
     function watchSelection() {
         setInterval(function () {
             if (!state.open) {
@@ -3715,11 +4319,16 @@
 
             if (id && id !== last && state.scope === 'page') {
                 state.scope = 'selection';
+                state.scopeFell = false;
                 drawScope();
                 drawTarget();
             } else if (!id && last && state.scope === 'selection') {
                 state.scope = 'page';
+                state.scopeFell = true;
                 drawScope();
+                drawTarget();
+            } else if (!id) {
+                // Another element of a component may be outlined by now.
                 drawTarget();
             }
 

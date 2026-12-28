@@ -66,7 +66,7 @@ function test_settings_dialog_keep_place_drawer_rule()
 {
 	$cases = array(
 		array('pgset-ws-agent-7', array('name' => 'ws_agent_save', 'value' => '7')),
-		array('pgset-ws-agent-7', array('name' => 'ws_agent_test', 'value' => '7')),
+		array('pgset-ws-agent-7', array('name' => 'ws_agent_request_retry', 'value' => '7')),
 		array('pgset-ws-mcp-3', null),
 		array('pgset-ws-agent-7', array('name' => 'ws_agent_delete', 'value' => '7')),
 		array('pgset-ws-mcp-3', array('name' => 'ws_mcp_delete', 'value' => '3')),

@@ -181,7 +181,7 @@ function pg_drawing_3d_told(array $read, array $context = array())
     if ($state === 'used') {
         $clock = $context['clock'] ?? 'pg_drawing_3d_clock';
 
-        $by = (($body->reason ?? '') === 'daily_site_drawings_used') ? 'site' : 'licence';
+        $by = array('daily_site_drawings_used' => 'site', 'applications_share_used' => 'applications')[$body->reason ?? ''] ?? 'licence';
 
         return array('message' => pg_drawing_3d_used_text($by, (string) call_user_func($clock, (int) ($context['now'] ?? time()) + $told['wait']))) + $told;
     }
@@ -327,6 +327,9 @@ function pg_drawing_3d_settle($doc, $keep, $seconds = 20, array $context = array
 
             if ($file !== null) {
                 $change = $layer->drawing3d->change ?? null;
+                $turn = $layer->drawing3d->turn ?? null;
+                $loop = $layer->drawing3d->loop ?? null;
+                $from = $layer->drawing3d->id ?? '';
                 $layer->src = $file['url'];
                 $layer->fileId = (int) $file['id'];
                 $layer->drawing3d = (object) $told['field'];
@@ -334,6 +337,20 @@ function pg_drawing_3d_settle($doc, $keep, $seconds = 20, array $context = array
                 // Changed by hand and not drawn yet: the canvas orders it.
                 if (is_string($change)) {
                     $layer->drawing3d->change = $change;
+                }
+
+                // The same thing in another size: its turning object stays.
+                if ($turn instanceof stdClass) {
+                    $layer->drawing3d->turn = $turn;
+                }
+
+                // Its movements; a loop of the draft is one of its full size.
+                if ($loop instanceof stdClass) {
+                    if (($loop->of ?? null) === $from) {
+                        $loop->of = $told['id'];
+                    }
+
+                    $layer->drawing3d->loop = $loop;
                 }
 
                 $changed++;

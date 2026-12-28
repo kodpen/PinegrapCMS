@@ -32,6 +32,9 @@
 # names (delete them on the release page, then re-run). The release must
 # accept assets after it is published, so immutable releases stay off.
 #
+# The run's summary reports the update package's size, its growth since the
+# release before and its ten largest entries; it refuses nothing.
+#
 # Only the upload job has contents: write; the build runs with a read-only
 # token. Pull requests that change the workflow or the tool run the build of
 # their own commit (beta channel, no key id) without uploading anything.
@@ -55,6 +58,9 @@ concurrency:
 env:
   TOOL: .github/release/build_packages.php
   TOOL_SHA256: "3ba6a1bf6eabd32792d760c1f6e49fa167ca938061ce57e3f89c277522f9c507"
+  # Bytes the update package should stay under; empty: no limit is set. The
+  # size report only names it, a larger package is still built and published.
+  UPDATE_PACKAGE_LIMIT: ""
 
 jobs:
   build:
@@ -278,6 +284,58 @@ jobs:
             exit 1
           fi
           cat "$out/manifest.json"
+
+      # A report in the run's summary, never a refusal: a fault here leaves
+      # the build as it is. The release before is the newest published one
+      # with an update package, older than the release being built.
+      - name: Report the update package's size
+        if: ${{ steps.check.outputs.upload == 'true' || github.event_name == 'pull_request' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PUBLISHED_AT: ${{ github.event.release.published_at }}
+        run: |
+          set -euo pipefail
+          package="$RUNNER_TEMP/packages/pinegrap_software_update.zip"
+          size="$(stat -c %s "$package")"
+
+          before="$(gh api "repos/$REPOSITORY/releases?per_page=30" | jq -r --arg at "$PUBLISHED_AT" '
+            [.[] | select(.draft | not) | select($at == "" or .published_at < $at)
+              | {tag: .tag_name, at: .published_at, size: (.assets[] | select(.name == "pinegrap_software_update.zip") | .size)}]
+            | sort_by(.at) | last | select(. != null) | "\(.tag) \(.size)"' || true)"
+
+          {
+            echo "### Size of the update package"
+            echo
+            printf -- "- Size: %d bytes\n" "$size"
+            if [ -n "$before" ]; then
+              printf -- "- Since \`%s\` (%d bytes): %+d bytes\n" "${before% *}" "${before##* }" "$((size - ${before##* }))"
+            else
+              echo "- No earlier release with an update package was found."
+            fi
+            if [ -z "$UPDATE_PACKAGE_LIMIT" ]; then
+              echo "- Limit: none set"
+            elif [ "$size" -gt "$UPDATE_PACKAGE_LIMIT" ]; then
+              printf -- "- Over the limit of %d bytes\n" "$UPDATE_PACKAGE_LIMIT"
+            else
+              printf -- "- Under the limit of %d bytes\n" "$UPDATE_PACKAGE_LIMIT"
+            fi
+            echo
+            echo "| Largest entries | Packed | Unpacked |"
+            echo "|---|---:|---:|"
+            # The dollar signs are PHP's.
+            # shellcheck disable=SC2016
+            php -r '
+              $zip = new ZipArchive();
+              if ($zip->open($argv[1]) !== true) { exit(1); }
+              $rows = array();
+              for ($i = 0; $i < $zip->numFiles; $i++) { $rows[] = $zip->statIndex($i); }
+              usort($rows, function ($a, $b) { return $b["comp_size"] <=> $a["comp_size"]; });
+              foreach (array_slice($rows, 0, 10) as $row) {
+                printf("| `%s` | %s | %s |\n", $row["name"], number_format($row["comp_size"]), number_format($row["size"]));
+              }' "$package"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the packages for the upload job
         if: ${{ steps.check.outputs.upload == 'true' }}

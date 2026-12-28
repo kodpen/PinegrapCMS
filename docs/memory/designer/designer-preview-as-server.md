@@ -24,3 +24,6 @@ module: designer_preview_render
 
 ## What do the renderers read?
 - The flags, as [[designer-preview-as-readers]] says; the visitor through `pg_preview_as_viewer()` (`designer-preview-as-viewer.md`).
+
+## Which column orders the events?
+- `calendar_events.start_time`; `start_date_and_time` is a key `get_calendar_event()` makes, no column. Named in the statement, it answered 500 for every page with a Calendar Event widget. `tests/preview_as_record_schema_test.php` runs every statement on the install schema.

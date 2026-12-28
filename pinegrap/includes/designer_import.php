@@ -402,6 +402,7 @@ function pg_designer_import_fragment($html, $user, $opts = array())
     foreach ($doc->childNodes as $cn) {
         if ($cn->nodeType === XML_PI_NODE) { $doc->removeChild($cn); break; }
     }
+    pg_di_settle_voids($doc);
     pg_di_settle_img_sources($doc);
 
     $xp   = new DOMXPath($doc);
@@ -608,6 +609,7 @@ function pg_designer_import_html($html, $html_path, $ctx)
         if ($cn->nodeType === XML_PI_NODE) { $doc->removeChild($cn); break; }
     }
     // A lazily loaded image keeps its picture outside src.
+    pg_di_settle_voids($doc);
     pg_di_settle_img_sources($doc);
 
     $xp = new DOMXPath($doc);
@@ -635,8 +637,9 @@ function pg_designer_import_html($html, $html_path, $ctx)
             pg_di_note_bootstrap_major(pg_di_bootstrap_major($href, ''), $href, $ctx);
             continue;
         }
-        if (pg_di_is_absolute($href)) {
-            $out['css'][] = pg_di_asset_entry('external-css', basename(parse_url($href, PHP_URL_PATH) ?: 'external.css'), $href, false);
+        $kept = pg_di_kept_address($href, $ctx);
+        if ($kept !== null) {
+            $out['css'][] = pg_di_asset_entry('external-css', basename(parse_url($kept, PHP_URL_PATH) ?: 'external.css'), $kept, false);
             continue;
         }
         $url = pg_di_resolve_ref($href, $ctx);
@@ -677,8 +680,9 @@ function pg_designer_import_html($html, $html_path, $ctx)
                 continue;
             }
             $entry = null;
-            if (pg_di_is_absolute($src)) {
-                $entry = pg_di_asset_entry('external-js', basename(parse_url($src, PHP_URL_PATH) ?: 'external.js'), $src, false);
+            $kept = pg_di_kept_address($src, $ctx);
+            if ($kept !== null) {
+                $entry = pg_di_asset_entry('external-js', basename(parse_url($kept, PHP_URL_PATH) ?: 'external.js'), $kept, false);
             } else {
                 $url = pg_di_resolve_ref($src, $ctx);
                 if ($url !== null) $entry = pg_di_asset_entry('external-js', basename($url), $url, true);
@@ -924,8 +928,17 @@ function pg_di_inline_tags()
 function pg_di_node($node, $ctx)
 {
     if ($node->nodeType === XML_TEXT_NODE || $node->nodeType === XML_CDATA_SECTION_NODE) {
-        $txt = preg_replace('/\s+/u', ' ', (string)$node->nodeValue);
-        if (trim($txt) === '') return null;
+        // A no-break space is content (an icon's <i>&nbsp;</i>), not white space.
+        $txt = preg_replace('/[ \t\r\n\f]+/', ' ', (string)$node->nodeValue);
+        if (trim($txt) === '') {
+            // The line break the page writes between two elements is the
+            // space between them, but after a no-break space it writes none
+            // (_pg_inline_joins()): a classic page's own space is kept there.
+            $prev = $node->previousSibling;
+            return ($txt === ' ' && !empty($ctx->bare_img) && $node->nextSibling && $prev && $prev->nodeType === XML_ELEMENT_NODE
+                    && isset(pg_di_inline_tags()[strtolower($prev->nodeName)]) && substr((string)$prev->textContent, -2) === "\u{00A0}")
+                ? pg_di_mk('content', array('contentType' => 'span', 'text' => ' ', 'cssClass' => '')) : null;
+        }
         // Beside an element (an icon before "Devam"), the space between the
         // two is part of the text: trimmed away, the icon ran into the word.
         $text = trim($txt);
@@ -961,8 +974,9 @@ function pg_di_node($node, $ctx)
     }
     // <picture> is its <img>; the <source> variants have no home in a
     // single-src image node. An <img> left with a placeholder has already
-    // taken its picture from them (pg_di_settle_img_sources()).
-    if ($tag === 'picture') {
+    // taken its picture from them (pg_di_settle_img_sources()). A classic
+    // page's <picture> with a file for one screen size is kept as it is.
+    if ($tag === 'picture' && !(!empty($ctx->bare_img) && pg_di_picture_by_media($node))) {
         foreach ($node->getElementsByTagName('img') as $im) return pg_di_node($im, $ctx);
         return null;
     }
@@ -976,6 +990,10 @@ function pg_di_node($node, $ctx)
     $cls   = trim((string)$node->getAttribute('class'));
     $id    = trim((string)$node->getAttribute('id'));
     $attrs = pg_di_attrs($node, $ctx, array('class', 'id'));
+
+    if (!empty($ctx->lifted)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
+    }
 
     // An element holding a lifted block is built from nodes: as rich text
     // the placeholder would stay a bare tag inside the text.
@@ -1025,7 +1043,10 @@ function pg_di_node($node, $ctx)
         ), $alt, array(
             'width' => (string)$node->getAttribute('width'), 'height' => (string)$node->getAttribute('height'),
             'fluid' => false, 'rounded-4' => false, 'objectPosition' => '', 'aspectRatio' => '', 'cssClass' => $cls,
-        ), $id !== '' ? array('id' => $id) : array(), $attrs ? array('_attrs' => $attrs) : array()));
+        ), $id !== '' ? array('id' => $id) : array(), $attrs ? array('_attrs' => $attrs) : array(),
+        // A classic page's image stands without a <picture> around it: its
+        // theme may read or style the direct child ("> img").
+        !empty($ctx->bare_img) ? array('_bare' => 1) : array()));
     }
     // Bootstrap Icons markup (<i class="bi bi-alarm">, the same on a <span>)
     // becomes the icon node the palette makes, whatever framework the design
@@ -1067,7 +1088,7 @@ function pg_di_node($node, $ctx)
 
     $children = array();
     if (pg_di_only_text_children($node)) {
-        $txt = preg_replace('/\s+/u', ' ', (string)$node->textContent);
+        $txt = preg_replace('/[ \t\r\n\f]+/', ' ', (string)$node->textContent);
         if (trim($txt) !== '') $props['text'] = trim($txt);
     } else {
         foreach ($node->childNodes as $cn) {
@@ -1182,7 +1203,7 @@ function pg_di_inner_html($node, $ctx)
                 foreach ($scripts as $sc) $sc->parentNode->removeChild($sc);
             }
         }
-        $html .= pg_dom_html($cn);
+        $html .= pg_di_dom_html($cn);
     }
     // An icon inside a heading or link text stays inline markup; the
     // placeholder gives way to the original <svg>.
@@ -1196,7 +1217,49 @@ function pg_di_inner_html($node, $ctx)
 
 function pg_di_outer_html($node)
 {
-    return pg_dom_html($node);
+    return pg_di_dom_html($node);
+}
+
+/**
+ * pg_dom_html() with every address as the page wrote it. libxml
+ * percent-encodes href, src and action as it writes them: an encoded {path}
+ * is never filled, and the browser asks for "/%7Bpath%7Dvideo.mp4". The
+ * addresses pass the serializer as plain marks. It also closes the void
+ * elements it does not know, which HTML does not.
+ */
+function pg_di_dom_html($node)
+{
+    if ($node->nodeType !== XML_ELEMENT_NODE) return pg_dom_html($node);
+    $copy = $node->cloneNode(true);
+    $elements = array($copy);
+    foreach ($copy->getElementsByTagName('*') as $el) $elements[] = $el;
+    $held = array();
+    foreach ($elements as $el) {
+        foreach (array('href', 'src', 'action') as $name) {
+            if (!$el->hasAttribute($name)) continue;
+            $mark = 'pg-di-address-' . count($held) . '-';
+            $held[$mark] = htmlspecialchars($el->getAttribute($name), ENT_COMPAT, 'UTF-8');
+            $el->setAttribute($name, $mark);
+        }
+    }
+    return preg_replace('~</(?:source|track|wbr)>~i', '', strtr(pg_dom_html($copy), $held));
+}
+
+/**
+ * Stand every <source>, <track> and <wbr> of a parsed document beside what
+ * follows it. They are void elements libxml does not know: written without a
+ * closing tag, each one took the rest of its parent in as its content.
+ */
+function pg_di_settle_voids($doc)
+{
+    foreach (array('source', 'track', 'wbr') as $tag) {
+        $found = array();
+        foreach ($doc->getElementsByTagName($tag) as $el) $found[] = $el;
+        // Innermost first: what an inner one held moves out with it.
+        foreach (array_reverse($found) as $el) {
+            while ($el->lastChild) $el->parentNode->insertBefore($el->lastChild, $el->nextSibling);
+        }
+    }
 }
 
 // ── Image sources ───────────────────────────────────────────────────────────
@@ -1315,6 +1378,15 @@ function pg_di_is_image_ref($v)
     return strpbrk($v, './') !== false;
 }
 
+// Whether a <picture> offers a file for some screen sizes only.
+function pg_di_picture_by_media($picture)
+{
+    foreach ($picture->getElementsByTagName('source') as $s) {
+        if (trim((string)$s->getAttribute('media')) !== '') return true;
+    }
+    return false;
+}
+
 // The nearest ancestor of $node with the tag $tag, or null.
 function pg_di_closest($node, $tag)
 {
@@ -1399,6 +1471,15 @@ function pg_di_tag_attr($tag, $name)
 function pg_di_is_absolute($url)
 {
     return (bool)preg_match('#^(?:[a-z][a-z0-9+.\-]*:|//|\{(?:path|software_directory)\})#i', $url);
+}
+
+// The address a linked stylesheet or script keeps, null when the file has to
+// come from the archive. A classic style has no archive: $ctx->site_address
+// answers for the addresses of its own site.
+function pg_di_kept_address($url, $ctx)
+{
+    if (!empty($ctx->site_address)) return call_user_func($ctx->site_address, $url);
+    return pg_di_is_absolute($url) ? $url : null;
 }
 
 function pg_di_is_google_fonts($url)
@@ -1610,10 +1691,10 @@ function pg_di_rewrite_html_refs($html, $ctx)
 {
     if ($html === '' || strpos($html, '=') === false) return $html;
     $html = preg_replace_callback('/\b(src|href|poster|data-src)\s*=\s*(["\'])(.*?)\2/i', function ($m) use ($ctx) {
-        return $m[1] . '=' . $m[2] . pg_di_rewrite_ref(html_entity_decode($m[3], ENT_QUOTES, 'UTF-8'), $ctx) . $m[2];
+        return $m[1] . '=' . $m[2] . htmlspecialchars(pg_di_rewrite_ref(html_entity_decode($m[3], ENT_QUOTES, 'UTF-8'), $ctx), $m[2] === '"' ? ENT_COMPAT : ENT_QUOTES, 'UTF-8') . $m[2];
     }, $html);
     $html = preg_replace_callback('/\b(srcset)\s*=\s*(["\'])(.*?)\2/i', function ($m) use ($ctx) {
-        return $m[1] . '=' . $m[2] . pg_di_rewrite_srcset(html_entity_decode($m[3], ENT_QUOTES, 'UTF-8'), $ctx) . $m[2];
+        return $m[1] . '=' . $m[2] . htmlspecialchars(pg_di_rewrite_srcset(html_entity_decode($m[3], ENT_QUOTES, 'UTF-8'), $ctx), $m[2] === '"' ? ENT_COMPAT : ENT_QUOTES, 'UTF-8') . $m[2];
     }, $html);
     return $html;
 }

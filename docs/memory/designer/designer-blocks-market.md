@@ -20,7 +20,7 @@ description: Marketplace block family (market-, own group): makers' hero with ta
 - Categories `services-image-cards`; steps `steps-numbered`; promises `services-icon-cards`; reviews `testimonial-ratings`; questions `faq-accordion`; invitation to sell `cta-inline`; Journal `blog-grid`; newsletter `newsletter-inline`. None was extended.
 
 ## What do its texts follow?
-- Sample makers, pieces and prices are the template's own, so their Turkish keys already existed; prices in US dollars.
+- Sample makers, pieces and prices are the template's own, so their Turkish keys already existed; prices in US dollars, in Turkish in lira ([[designer-blocks-turkish-prices]]).
 
 ## How is it tested?
 - `tests/designer_blocks_market_test.php` through `tests/helpers/designer_family_run.php`: own group, one `h2` a block, no fixed colour, status colour, `rounded-pill` or `pmk-`/`mk-` class, `{var}` filled, no year or month, entrances kept; each block's headings, three tags, five category links, three prices, three basket groups, one summary; the stars' name read from the file; the rules through `_pg_designer_block_css_parse()` with theme variables and no hex.

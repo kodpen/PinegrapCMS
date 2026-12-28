@@ -65,6 +65,11 @@ function test_file_usage_bound_items()
 		pg_explorer_file_usage_form_item(array('id' => '1005', 'form_name' => 'Contact Us', 'reference_code' => 'ABC123')),
 		'submitted form');
 
+	pg_assert_same(
+		array('name' => '#1010', 'note' => 'Name plate · ' . lang(array('string' => 'Version {var:1}', 'vars' => array(2))), 'url' => 'view_order.php?id=10#order_proof_101'),
+		pg_explorer_file_usage_proof_item(array('order_id' => '10', 'order_item_id' => '101', 'version' => '2', 'order_number' => '1010', 'product_name' => 'SKU', 'short_description' => 'Name plate')),
+		'a proof by its order, line and version');
+
 	pg_assert_same('#7', pg_explorer_file_usage_form_item(array('id' => 7, 'form_name' => null, 'reference_code' => ''))['name'], 'a form without a name');
 
 	pg_assert_same(
@@ -106,6 +111,8 @@ function test_file_usage_reads_bound_sources()
 	pg_assert_contains('form_data.file_id = ?', $handler, 'form attachments by id');
 	pg_assert_contains('comments.file_id = ?', $handler, 'comment attachments by id');
 	pg_assert_contains('contacts.file_id = ?', $handler, 'contact pictures by id');
+	pg_assert_contains('order_item_proofs.file_id = ?', $handler, 'proofs of order lines by id');
+	pg_assert_contains('if ($usage_commerce && (count($usage_columns(\'order_item_proofs\'', $handler, 'only for who may open the order');
 	pg_assert_contains('check_edit_access(', $handler, 'folder check');
 	pg_assert_contains('validate_contact_access($user, ', $handler, 'contact check');
 	pg_assert_contains('validate_contacts_access($user, true)', $handler, 'contacts area check without an error page');

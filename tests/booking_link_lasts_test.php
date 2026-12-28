@@ -23,12 +23,12 @@ function booking_link_lasts_test_run($steps)
 {
 	$source = '';
 
-	foreach (array('pg_booking_confirm', 'pg_booking_manage_move', 'pg_booking_move_write', 'pg_booking_agenda_status_write', 'pg_booking_manage_find', 'pg_booking_manage_ended') as $name) {
+	foreach (array('pg_booking_confirm', 'pg_booking_manage_move', 'pg_booking_move_write', 'pg_booking_agenda_status_write', 'pg_booking_agenda_write_errno', 'pg_booking_manage_find', 'pg_booking_manage_ended') as $name) {
 		$source .= str_replace('mysqli_affected_rows(db::$con)', '1', str_replace('mysqli_errno(db::$con)', '0', pg_test_function_source($name))) . "\n";
 	}
 
 	foreach (array('pg_booking_manage_origin', 'pg_booking_manage_stored', 'pg_booking_manage_token', 'pg_booking_manage_token_valid', 'pg_booking_manage_token_ended',
-		'pg_booking_manage_give', 'pg_booking_customer_replaced', 'pg_booking_customer', 'pg_booking_insert_answer', 'pg_booking_move_lock_order',
+		'pg_booking_manage_give', 'pg_booking_staff_lock', 'pg_booking_staff_unlock', 'pg_booking_customer_replaced', 'pg_booking_customer', 'pg_booking_insert_answer', 'pg_booking_move_lock_order',
 		'pg_booking_names_differ', 'pg_booking_manage_url', 'pg_booking_end_at', 'pg_booking_agenda_status_sets', 'pg_phone_search_national', 'pg_phone_search_digits', 'pg_sms_number_separators', 'pg_sms_utf8_char', 'pg_email_one_spelling') as $name) {
 		$source .= pg_test_function_source($name) . "\n";
 	}
@@ -36,6 +36,9 @@ function booking_link_lasts_test_run($steps)
 	return pg_test_php_run('
 		define("PG_FUNCTIONS_DIR", $pg_dir);
 		class db { public static $con; }
+		function pg_schema_has() { return false; }
+		function pg_booking_ready() { return true; }
+		function pg_booking_takes_resources() { return false; }
 		$GLOBALS["key"] = "the site key";
 		$GLOBALS["row"] = array("id" => 5, "service_id" => 1, "staff_id" => 3, "user_id" => 9, "name" => "Ann Lee", "email" => "ann@example.com", "phone" => "",
 			"notes" => "", "start_at" => 1800000000, "end_at" => 1800003600, "status" => "held", "hold_until" => 1799990600, "manage_token" => "", "created_at" => 1799990000, "updated_at" => 0);

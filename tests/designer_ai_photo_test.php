@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
 
 define('DESIGNER_AI_PHOTO_TEST_ID', '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0');
 

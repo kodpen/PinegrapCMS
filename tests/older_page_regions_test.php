@@ -80,7 +80,7 @@ function test_older_page_gone_product_offers_no_review_form()
 // A screen reader said "edit" only on the message box and the name field.
 function test_older_page_comment_form_fields_have_names()
 {
-	$form = older_page_regions_part("'<form' . \$enctype . ' action=\"' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php\" method=\"post\" onsubmit=\"this.querySelector(\\'.add_comment_button\\').disabled = true; return true\" class=\"add_comment_form\">", '</form>');
+	$form = older_page_regions_part("'<form' . \$enctype . ' action=\"' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php\" method=\"post\" onsubmit=\"this.querySelector(\\'.add_comment_button\\').disabled = true; return true\" class=\"add_comment_form\"' . \$output_values_mark . '>", '</form>');
 
 	pg_assert_true((bool) preg_match('/<label for="comment_message" style="[^"]+">\' \. \$add_comment_heading \. \'<\/label>/', $form), 'the message box');
 	pg_assert_contains("'name'=>'message', 'id'=>'comment_message',", $form, 'the label finds the box');
@@ -139,7 +139,7 @@ function test_older_page_comments_widget_of_a_product_switched_off()
 	pg_assert_true($from !== false, 'the widget reads the switch');
 	$part = substr($source, (int) $from, 4200);
 
-	pg_assert_contains('$item_off = (pg_comment_catalog_item_state($post_type, $post_id) !== \'\');', $part, 'asks for the item');
+	pg_assert_contains('$item_off = (pg_comment_catalog_item_state($post_type, $post_id, \'db_page_items\') !== \'\');', $part, 'asks for the item');
 	pg_assert_contains('$takes_new = $allow_new && !$item_off;', $part, 'closed for an item that is off');
 	pg_assert_contains('if (!$questions && $takes_new &&', $part, 'no review question for it');
 	pg_assert_contains('$watching_on = ($settings[\'watcher_email_page_id\'] > 0) && !$item_off;', $part, 'nothing to watch');

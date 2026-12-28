@@ -21,7 +21,9 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A function's source without its comment lines.
@@ -319,7 +321,7 @@ function test_workspace_flow_post_box_one_post()
 	$recheck = workspace_flow_post_box_test_source('ws_step_ai_recheck');
 	pg_assert_true(strpos($recheck, 'ws_flow_effect_began(') < strpos($recheck, 'ws_step_ai_queue('), 'a request that died while writing: never again');
 	pg_assert_contains('!ws_step_post_box_claim($step)', $recheck, 'the deadline does not end a box being written');
-	pg_assert_contains("\"' AND effect = '\" . e((\$effect === null)", workspace_flow_post_box_test_source('ws_step_ai_ask_later'), 'a call that failed leaves a box being written alone');
+	pg_assert_contains("status = 'waiting' AND effect = '\" . e((\$effect === null)", workspace_flow_post_box_test_source('ws_step_ai_ask_later'), 'a call that failed leaves a box being written alone');
 
 	pg_assert_contains("(\$done['status'] >= 500)", workspace_flow_post_box_test_source('ws_ai_posts_write'));
 }

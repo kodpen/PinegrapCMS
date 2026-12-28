@@ -140,12 +140,15 @@ function test_refunded_units_both_ways_have_the_same_follow_up()
 	require_once(__DIR__ . '/helpers/source_reader.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 
-	foreach (array('pg_return_refund', 'pg_order_refund_send_locked') as $way) {
+	foreach (array('pg_return_refund_book', 'pg_order_refund_book') as $way) {
 		$source = pg_test_function_source($way);
 		pg_assert_same(1, substr_count($source, 'pg_review_order_refunded('), $way);
 		pg_assert_true(strpos($source, 'INSERT INTO order_refunds') < strpos($source, 'pg_review_order_refunded('), $way . ': after the refund row');
 		pg_assert_false(strpos($source, 'pg_review_request_cancel(') !== false, $way . ': by the one function');
 	}
+
+	pg_assert_contains('return pg_return_refund_book(', pg_test_function_source('pg_return_refund'), 'a return is booked there');
+	pg_assert_contains('pg_order_refund_book(', pg_test_function_source('pg_order_refund_send_locked'), 'a refund of the order too');
 
 	$follow = pg_test_function_source('pg_review_order_refunded');
 	pg_assert_contains('pg_review_refresh_order($order_id);', $follow, 'the ratings');

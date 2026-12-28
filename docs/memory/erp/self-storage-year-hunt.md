@@ -20,7 +20,7 @@ description: Bug hunt of a self-storage firm's year (2026-12-25): 180 units let 
 
 ## What was left, and why?
 - A price rise is a new repeat and the old one stopped; no letter goes out thirty days before. A repeat cannot name its month. Both are known.
-- A deposit posted on the tenant's account counts as held money, so it also lowers the forecast, until the deposits step lands (PR #20387).
+- A deposit posted on the tenant's account counts as held money and lowers the forecast unless its receipt is marked "Deposit, to be given back" (`erp-held-deposit.md`); an older one is marked on its own screen.
 - Read from earlier hunts and not walked again: the site side (units list, request form, signing a quote, a failing card), the access code, the counter sale of boxes.
 
 Related: docs/memory/erp/erp-money-on-account.md, docs/memory/erp/service-contract-year-hunt.md, docs/memory/platform/landlord-rents-flats-hunt.md, docs/memory/workflow/bug-hunt.md

@@ -1432,6 +1432,18 @@ function pg_proto_frame_comment_script()
         . 'function pinOk(p) { return p && NODE.test(String(p.node)) && num(p.x) && num(p.y); }'
         . 'function nodeEl(id) { return document.querySelector("[data-pg-node=\"" + id + "\"]"); }'
         . 'function drawn(el) { if (!el) return null; var r = el.getBoundingClientRect(); return (r.width > 0 || r.height > 0) ? r : null; }'
+        // The drawn node a point is nearest to; of equals the outer one, which
+        // comes first in the document.
+        . 'function nearest(x, y) {'
+        . 'var best = null, least = Infinity;'
+        . 'Array.prototype.forEach.call(document.querySelectorAll("[data-pg-node]"), function (n) {'
+        . 'var r = drawn(n);'
+        . 'if (!r) return;'
+        . 'var dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), d = dx * dx + dy * dy;'
+        . 'if (d < least) { least = d; best = n; }'
+        . '});'
+        . 'return best;'
+        . '}'
         . 'function draw() {'
         . 'tick = 0;'
         . 'if (!document.body) return;'
@@ -1487,6 +1499,9 @@ function pg_proto_frame_comment_script()
         . 'var t = e.target, pin = (t && t.closest) ? t.closest("[data-pg-pin]") : null;'
         . 'if (pin) { var pr = pin.getBoundingClientRect(); window.parent.postMessage({ pgPrototype: "pin", id: parseInt(pin.getAttribute("data-pg-pin"), 10), vx: pr.left, vy: pr.bottom }, "*"); return; }'
         . 'var el = (t && t.closest) ? t.closest("[data-pg-node]") : null, r = drawn(el);'
+        // Beside every node (the empty part under a short page): the nearest
+        // one takes the comment, its pin on the edge the click is closest to.
+        . 'if (!r) { el = nearest(e.clientX, e.clientY); r = drawn(el); }'
         . 'if (!r) return;'
         . 'var x = Math.min(100, Math.max(0, (e.clientX - r.left) / (r.width || 1) * 100)), y = Math.min(100, Math.max(0, (e.clientY - r.top) / (r.height || 1) * 100));'
         . 'window.parent.postMessage({ pgPrototype: "place", node: el.getAttribute("data-pg-node"), x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, vx: e.clientX, vy: e.clientY }, "*");'

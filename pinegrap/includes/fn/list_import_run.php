@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * An import of a list (Import Contacts, Import Users, Import Key Codes,
- * Import Submitted Forms) that can be cut off at any place and goes on from
+ * Import Submitted Forms, Import Products) that can be cut off at any place and goes on from
  * the row it reached, writing no row twice.
  *
  * A run keeps its files in data/list_imports, which the server never hands
@@ -17,14 +17,18 @@
  *         the person has said whether to go on or begin again
  *
  * The log's lines are ["b", line] as a row begins, ["d"] as it is done, and
- * between them what the row changed in the result (pg_list_run_apply()).
+ * between them what the row changed in the result (pg_list_run_apply()). A
+ * row that is written whole or not at all (product_import_run.php) has its
+ * changes in the line that ends it: ["d", [change, …]].
  * Reading it again gives the totals of the whole file; a row begun and not
  * done is the one the run was cut off in, which the screen finishes with
- * what pg_list_run_was(), list_import_run_rows.php (contacts, users) and
- * list_import_run_records.php (the others) tell it.
+ * what pg_list_run_was(), list_import_run_rows.php (contacts, users),
+ * list_import_run_records.php (key codes, submitted forms) and
+ * product_import_run.php tell it.
  *
  * The files go when the run is done or given up, else a week after its last
- * row (pg_list_run_sweep()). An erasure of personal data reaches them
+ * row (pg_list_run_sweep()); an import of products pays what its rows are
+ * owed first. An erasure of personal data reaches them
  * (list_import_run_erase.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -38,6 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
 
 // How long a run that was cut off is kept after its last row.
 define('PG_LIST_RUN_KEEP', 7 * 86400);
@@ -224,6 +229,10 @@ function pg_list_run_read($path, array $totals = array())
             $read['tries'] = ($read['open'] === $entry[1]) ? $read['tries'] + 1 : 1;
             $read['open'] = $entry[1];
         } elseif ($entry[0] === 'd') {
+            foreach ($entry[1] ?? array() as $change) {
+                pg_list_run_apply($read['totals'], $change);
+            }
+
             $read['done']++;
             $read['open'] = 0;
             $read['tries'] = 0;
@@ -318,6 +327,11 @@ function pg_list_run_own($kind, $user_id)
  */
 function pg_list_run_delete($token)
 {
+    if ((pg_list_run_head($token)['kind'] ?? '') === 'products') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php');
+        pg_product_run_forget($token);
+    }
+
     foreach (array('json', 'rows', 'log', 'again', 'rows.new', 'log.new', 'lock') as $part) {
         $path = pg_list_run_path($token, $part);
 
@@ -354,6 +368,13 @@ function pg_list_run_sweep($now = null)
         $lock = pg_list_run_lock($token);
 
         if ($lock) {
+            $head = pg_list_run_head($token);
+
+            // The bundles and marketplaces must not stay behind the products.
+            if ($head && ($head['kind'] === 'products')) {
+                pg_list_run_leave(array('token' => $token, 'lock' => $lock, 'head' => $head));
+            }
+
             pg_list_run_delete($token);
             fclose($lock);
             $removed++;
@@ -421,7 +442,8 @@ function pg_list_run_kept_rows($token)
 }
 
 /**
- * Writes a file's rows, only the cells of the columns that are read.
+ * Writes a file's rows, only the cells of the columns that are read. A row
+ * an erasure marked on the workbook it comes from keeps its place alone.
  *
  * @param resource $handle
  * @param iterable $rows line => cells
@@ -432,9 +454,10 @@ function pg_list_run_keep_rows($handle, $rows, array $keys)
 {
     $keys = array_flip($keys);
     $total = 0;
+    $marks = pg_import_marks_of_workbook();
 
     foreach ($rows as $line => $row) {
-        $text = pg_list_run_line(array($line, (object) array_intersect_key($row, $keys)));
+        $text = pg_list_run_line(array($line, pg_import_marked($marks, $row) ? null : (object) array_intersect_key($row, $keys)));
 
         if ($text === '') {
             // Bytes that are no UTF-8, which JSON does not take.
@@ -459,7 +482,9 @@ function pg_list_run_keep_rows($handle, $rows, array $keys)
  * the person's other tabs are answered and are told of the run.
  *
  * @param array         $run    'token' ('' to keep nothing), 'lock',
- *                              'answer': new, go or again, 'head'
+ *                              'answer': new, go or again, 'head',
+ *                              'erased': pg_list_run_erased_mark() as it was
+ *                              before the lock was taken
  * @param iterable|null $rows   line => cells, for a new run
  * @param array         $keys   the columns that are read
  * @param array         $totals the totals with nothing done
@@ -471,7 +496,7 @@ function pg_list_run_begin(array &$run, $rows, array $keys, array $totals)
     $full = pg_csv_open_message('write');
     $run += array('open' => 0, 'tries' => 0, 'was' => array(), 'left' => array(), 'done' => 0, 'working' => false, 'totals' => $totals, 'log' => null);
     $run['resumed'] = ($run['answer'] === 'go');
-    $run['erased'] = pg_list_run_erased_mark();
+    $run['erased'] = $run['erased'] ?? pg_list_run_erased_mark();
 
     if ($run['answer'] === 'new') {
         $run['rows'] = @fopen(($token === '') ? 'php://temp' : pg_list_run_path($token, 'rows'), 'w+b');
@@ -627,7 +652,14 @@ function pg_list_run_take_again($token)
  */
 function pg_list_run_leave(array $run)
 {
-    // Only the contact and account imports owe their rows anything.
+    if ($run['head']['kind'] === 'products') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php');
+        pg_product_run_leave($run);
+
+        return;
+    }
+
+    // Key codes and submitted forms owe their rows nothing.
     if (!in_array($run['head']['kind'], array('contacts', 'users'), true)) {
         return;
     }
@@ -637,6 +669,7 @@ function pg_list_run_leave(array $run)
     $log = @fopen($path, 'r+b');
 
     if ($log && ftruncate($log, $read['size']) && (fseek($log, 0, SEEK_END) === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_rows.php');
         $left = array('log' => $log, 'resumed' => true, 'left' => array(), 'totals' => $read['totals']) + $run;
         pg_list_run_pay($left);
         fclose($log);
@@ -687,6 +720,7 @@ function pg_list_run_screens()
         'users'           => array('form' => 'import_users.php', 'list' => 'view_users.php', 'liveform' => 'view_users'),
         'key_codes'       => array('form' => 'import_key_codes.php', 'list' => 'view_key_codes.php', 'liveform' => 'view_key_codes'),
         'submitted_forms' => array('form' => 'import_submitted_forms.php', 'list' => 'import_submitted_forms.php', 'liveform' => 'import_submitted_forms'),
+        'products'        => array('form' => 'import_products.php', 'list' => 'view_products.php', 'liveform' => 'view_products'),
     );
 }
 
@@ -792,7 +826,8 @@ function pg_list_run_next(array &$run)
  */
 function pg_list_run_row_done(array &$run)
 {
-    pg_list_run_write($run, pg_list_run_line(array('d')));
+    pg_list_run_write($run, pg_list_run_line(empty($run['row']) ? array('d') : array('d', $run['row'])));
+    $run['row'] = array();
     $run['done']++;
     $run['open'] = 0;
     $run['was'] = array();

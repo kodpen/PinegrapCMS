@@ -16,10 +16,14 @@
  *   ERP return invoice is a CreditMemo.
  * - A cancelled ERP invoice or receipt voids what was sent; a cancelled
  *   return deletes its CreditMemo.
+ * - What a return paid of an exchange order is a RefundReceipt from that
+ *   order's row (includes/fn/accounting_sync_exchange.php).
  *
  * Lines are amounts without tax on an item: the product's own (found by its
  * pairing, else by its name, else made, not tracked as stock) or one item
- * for shipping and other charges. A US company's lines carry TAX or NON and
+ * for shipping and other charges. A line that goes as one instead of its
+ * quantity is on a second item of the product that tracks no stock
+ * (pg_accounting_sync_quickbooks_one_piece()). A US company's lines carry TAX or NON and
  * the site's tax total; elsewhere each line carries the tax code matched on
  * QuickBooks' Connections page and the site's tax is given per rate.
  *
@@ -46,6 +50,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/quickbooks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_xero.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_one_piece.php');
 
 // Calls a run makes in a minute before it holds the rest: QuickBooks allows
 // 500 a minute per company, and the site's own screens read it too.
@@ -197,6 +202,20 @@ function pg_accounting_sync_quickbooks_item_name_again($name, $product_id)
 }
 
 /**
+ * The name of a product's second item, the one of its lines that go as one,
+ * within QuickBooks' 100 characters (pg_accounting_one_piece_names()). Pure.
+ *
+ * @param string $name       pg_accounting_sync_quickbooks_item_name()
+ * @param int    $product_id
+ * @param bool   $again      the first is held by an item that is not to be used
+ * @return string
+ */
+function pg_accounting_sync_quickbooks_one_piece_name($name, $product_id, $again = false)
+{
+    return pg_accounting_one_piece_names($name, $product_id, 100)[$again ? 1 : 0];
+}
+
+/**
  * An item sold and not tracked as stock, its sales booked to the income
  * account. Pure.
  *
@@ -282,6 +301,61 @@ function pg_accounting_sync_quickbooks_quantity($quantity, $amount, $description
 }
 
 /**
+ * What a document's line goes as: its amount without tax and the quantity,
+ * unit price and text that come to it. Pure.
+ *
+ * @param array $line as for pg_accounting_sync_quickbooks_line()
+ * @return array amount, qty, unit_price (minor units), description, and
+ *               one_piece: it goes as one though its quantity is another
+ */
+function pg_accounting_sync_quickbooks_split(array $line)
+{
+    $gross = isset($line['line_total']) ? (int) $line['line_total']
+        : (int) round((float) ($line['quantity'] ?? 1) * (int) ($line['unit_price'] ?? 0));
+    $amount = $gross - (int) ($line['discount_amount'] ?? 0);
+    $description = trim((string) ($line['description'] ?? ''));
+    $quantity = $line['quantity'] ?? 1;
+    $sold = pg_accounting_sync_xero_quantity($quantity);
+
+    // Intuit names no number of decimals for a UnitPrice: a price finer than
+    // a hundredth goes as one at the line's amount, quantity and price named.
+    if (!empty($line['unit_price_fine']) && (erp_price_fine_of($line, 'unit_price') !== array())) {
+        $description = erp_line_sent_text(array('description' => $description, 'one_piece' => array('quantity' => $quantity, 'unit_code' => $line['unit_code'] ?? '',
+            'price' => erp_price_exact($line, 'unit_price'))), 4000);
+        $quantity = 1;
+    }
+
+    $split = pg_accounting_sync_quickbooks_quantity($quantity, $amount, ($description !== '') ? $description : '-');
+
+    return array('amount' => $amount, 'one_piece' => ($split['qty'] === 1) && ($sold !== 1)) + $split;
+}
+
+/**
+ * Whether a line is on its product's second item
+ * (pg_accounting_one_piece_line()). Pure.
+ *
+ * @param array $line product_id, sale_line (the sold line, when known), and
+ *                    as for pg_accounting_sync_quickbooks_line()
+ * @return bool
+ */
+function pg_accounting_sync_quickbooks_one_piece(array $line)
+{
+    return pg_accounting_one_piece_line($line, 'pg_accounting_sync_quickbooks_split');
+}
+
+/**
+ * The line a gift card refund follows (pg_accounting_one_piece_first()). Pure.
+ *
+ * @param array $lines
+ * @param int   $product_id
+ * @return array|null
+ */
+function pg_accounting_sync_quickbooks_sale_line(array $lines, $product_id)
+{
+    return pg_accounting_one_piece_first($lines, $product_id);
+}
+
+/**
  * A document's line as QuickBooks takes it: its amount without tax, the
  * site's tax kept apart. Pure.
  *
@@ -293,15 +367,11 @@ function pg_accounting_sync_quickbooks_quantity($quantity, $amount, $description
  */
 function pg_accounting_sync_quickbooks_line(array $line, $item_id, $tax_code)
 {
-    $gross = isset($line['line_total']) ? (int) $line['line_total']
-        : (int) round((float) ($line['quantity'] ?? 1) * (int) ($line['unit_price'] ?? 0));
-    $amount = $gross - (int) ($line['discount_amount'] ?? 0);
-    $description = trim((string) ($line['description'] ?? ''));
-    $split = pg_accounting_sync_quickbooks_quantity($line['quantity'] ?? 1, $amount, ($description !== '') ? $description : '-');
+    $split = pg_accounting_sync_quickbooks_split($line);
 
     return array(
         'DetailType'          => 'SalesItemLineDetail',
-        'Amount'              => pg_accounting_sync_xero_amount($amount),
+        'Amount'              => pg_accounting_sync_xero_amount($split['amount']),
         'Description'         => mb_substr($split['description'], 0, 4000),
         'SalesItemLineDetail' => array(
             'ItemRef'    => array('value' => (string) $item_id),
@@ -663,7 +733,8 @@ function pg_accounting_sync_quickbooks_void(array $context, $entity, $id, $key)
     }
 
     $body = array('Id' => (string) $id, 'SyncToken' => $read['record']['sync_token']);
-    $operations = array('Invoice' => 'operation=void', 'Payment' => 'operation=update&include=void', 'CreditMemo' => 'operation=delete');
+    $operations = array('Invoice' => 'operation=void', 'Payment' => 'operation=update&include=void', 'CreditMemo' => 'operation=delete',
+        'RefundReceipt' => 'operation=delete');
 
     if ($entity === 'Payment') {
         $body['sparse'] = true;
@@ -741,18 +812,65 @@ function pg_accounting_sync_quickbooks_customer_for(array $context, array $buyer
 }
 
 /**
+ * An item by its name, else made under it.
+ *
+ * @param array  $context
+ * @param string $name
+ * @param string $description
+ * @param string $account   the income account of one made
+ * @param string $key       requestid
+ * @param bool   $untracked one tracked as stock is not taken
+ * @param bool   $look      false: made without looking for it
+ * @return array ok, id, found (it was there), taken (the name is held by an
+ *               item that is not to be used), outcome
+ */
+function pg_accounting_sync_quickbooks_item_named(array $context, $name, $description, $account, $key, $untracked, $look = true)
+{
+    $answer = array('ok' => false, 'id' => '', 'found' => false, 'taken' => false, 'outcome' => array());
+
+    if ($look) {
+        $call = pg_accounting_sync_quickbooks_call($context, 'GET', 'query?query='
+            . rawurlencode('select Id' . ($untracked ? ', Type' : '') . ' from Item where Name = ' . pg_accounting_sync_quickbooks_quoted($name) . ' maxresults 1'));
+
+        if (!$call['ok']) {
+            return array('outcome' => pg_accounting_sync_quickbooks_failure($call)) + $answer;
+        }
+
+        $id = pg_accounting_sync_quickbooks_first_id($call['data'], 'Item');
+
+        if (($id !== '') && $untracked && ((string) (quickbooks_query_rows($call['data'], 'Item')[0]['Type'] ?? '') === 'Inventory')) {
+            return array('taken' => true, 'outcome' => array('ok' => false, 'status' => 400, 'error' => lang(array(
+                'string' => 'QuickBooks tracks the item {var:1} as stock, so a line sent as one cannot go on it.', 'vars' => $name)))) + $answer;
+        }
+
+        if ($id !== '') {
+            return array('ok' => true, 'id' => $id, 'found' => true) + $answer;
+        }
+    }
+
+    $made = pg_accounting_sync_quickbooks_create($context, 'Item', pg_accounting_sync_quickbooks_item($name, $description, $account), $key);
+
+    return array('ok' => $made['ok'], 'id' => $made['id'], 'taken' => !$made['ok'] && pg_accounting_sync_quickbooks_name_taken($made['data']),
+        'outcome' => $made['outcome']) + $answer;
+}
+
+/**
  * One item by its pairing, else by its name, else made, and paired.
  *
  * An item of a gift card product (or the gift card line's) is made on the
  * Gift cards account; one paired or found before is moved to it once, and
  * the move is kept as an item_account pairing naming the account.
  *
+ * A product's second item (PG_ACCOUNTING_ONE_PIECE) is named
+ * after $name. One of that name tracked as stock is not taken: the item is
+ * then looked for and made under its other name.
+ *
  * @param array  $context
  * @param int    $product_id 0 for the charges item (or the gift card line's)
  * @param string $name
  * @param string $description
  * @param string $key
- * @param string $local_table products, or gift_cards for the gift card line's item
+ * @param string $local_table products, its second item's, or gift_cards for the gift card line's item
  * @param bool   $gift_card   the item is booked to the Gift cards account
  * @return array ok, id, outcome
  */
@@ -766,35 +884,27 @@ function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $na
             : array('ok' => true, 'id' => (string) $pair['remote_id'], 'outcome' => array());
     }
 
-    $call = pg_accounting_sync_quickbooks_call($context, 'GET', 'query?query='
-        . rawurlencode('select Id from Item where Name = ' . pg_accounting_sync_quickbooks_quoted($name) . ' maxresults 1'));
+    $one_piece = ($local_table === PG_ACCOUNTING_ONE_PIECE);
+    $second = $one_piece ? pg_accounting_sync_quickbooks_one_piece_name($name, $product_id, true)
+        : pg_accounting_sync_quickbooks_item_name_again($name, $product_id);
+    $name = $one_piece ? pg_accounting_sync_quickbooks_one_piece_name($name, $product_id) : $name;
+    $item = pg_accounting_sync_quickbooks_item_named($context, $name, $description, $account, $key, $one_piece);
 
-    if (!$call['ok']) {
-        return array('ok' => false, 'id' => '', 'outcome' => pg_accounting_sync_quickbooks_failure($call));
+    // The name is held by an item the query did not find (an inactive one),
+    // or by one tracked as stock: the item is made under its second name,
+    // else every sale of the product would fail on the same refusal.
+    if (!$item['ok'] && $item['taken']) {
+        $name = $second;
+        $second_key = substr(hash('sha256', $key . '/name-2'), 0, 50);
+        $item = pg_accounting_sync_quickbooks_item_named($context, $name, $description, $account, $second_key, $one_piece, $one_piece);
     }
 
-    $id = pg_accounting_sync_quickbooks_first_id($call['data'], 'Item');
-    $found = ($id !== '');
-
-    if (!$found) {
-        $made = pg_accounting_sync_quickbooks_create($context, 'Item',
-            pg_accounting_sync_quickbooks_item($name, $description, $account), $key);
-
-        // The name is held by an item the query did not find (an inactive
-        // one): the item is made under its second name, else every sale of
-        // the product would fail on the same refusal.
-        if (!$made['ok'] && pg_accounting_sync_quickbooks_name_taken($made['data'])) {
-            $name = pg_accounting_sync_quickbooks_item_name_again($name, $product_id);
-            $made = pg_accounting_sync_quickbooks_create($context, 'Item',
-                pg_accounting_sync_quickbooks_item($name, $description, $account), substr(hash('sha256', $key . '/name-2'), 0, 50));
-        }
-
-        if (!$made['ok']) {
-            return array('ok' => false, 'id' => '', 'outcome' => $made['outcome']);
-        }
-
-        $id = $made['id'];
+    if (!$item['ok']) {
+        return array('ok' => false, 'id' => '', 'outcome' => $item['outcome']);
     }
+
+    $id = $item['id'];
+    $found = $item['found'];
 
     // The pairing keeps the item's id and, as its token, the name it has.
     pg_accounting_sync_pair_save($context['target'], 'item', $local_table, (int) $product_id, $id, $name);
@@ -818,7 +928,7 @@ function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $na
  * names the account it was moved to.
  *
  * @param array  $context
- * @param string $local_table products or gift_cards
+ * @param string $local_table products, its second item's, or gift_cards
  * @param int    $product_id
  * @param string $item_id
  * @param string $key the item's requestid; the move adds the account to it
@@ -857,10 +967,11 @@ function pg_accounting_sync_quickbooks_item_on_account(array $context, $local_ta
  * The item of each line's product (product id => item id, 0 the charges
  * item for lines without a product or with one deleted since).
  *
- * The gift card line's item is keyed -1.
+ * The gift card line's item is keyed -1, a product's second item
+ * (pg_accounting_sync_quickbooks_one_piece()) "<product id>-sum".
  *
  * @param array $context
- * @param array $lines              product_id, description, gift_cards (the gift card line)
+ * @param array $lines              product_id, description, gift_cards (the gift card line), and the line's figures
  * @param array $row
  * @param array $gift_card_products product ids whose items are on the Gift cards account
  * @return array ok, items, outcome
@@ -888,16 +999,18 @@ function pg_accounting_sync_quickbooks_items_for(array $context, array $lines, a
         $product_id = (int) ($line['product_id'] ?? 0);
         $product = ($product_id > 0) ? db_item("SELECT name, short_description FROM products WHERE id = '" . $product_id . "' LIMIT 1") : null;
         $product_id = is_array($product) ? $product_id : 0;
+        $one_piece = ($product_id > 0) && pg_accounting_sync_quickbooks_one_piece($line);
+        $which = $product_id . ($one_piece ? '-sum' : '');
 
-        if (isset($items[$product_id])) {
+        if (isset($items[$which])) {
             continue;
         }
 
         if ($product_id > 0) {
             $description = (trim((string) $product['short_description']) !== '') ? $product['short_description'] : ($line['description'] ?? '');
             $item = pg_accounting_sync_quickbooks_item_for($context, $product_id,
-                pg_accounting_sync_quickbooks_item_name($product['name'], $product_id), $description, pg_accounting_sync_key($row, 'item-' . $product_id),
-                'products', in_array($product_id, $gift_card_products, true));
+                pg_accounting_sync_quickbooks_item_name($product['name'], $product_id), $description, pg_accounting_sync_key($row, 'item-' . $which),
+                $one_piece ? PG_ACCOUNTING_ONE_PIECE : 'products', in_array($product_id, $gift_card_products, true));
         } else {
             $item = pg_accounting_sync_quickbooks_item_for($context, 0, PG_ACCOUNTING_SYNC_QUICKBOOKS_CHARGES,
                 lang('Shipping and other charges'), pg_accounting_sync_key($row, 'item-0'));
@@ -907,7 +1020,7 @@ function pg_accounting_sync_quickbooks_items_for(array $context, array $lines, a
             return array('ok' => false, 'items' => array(), 'outcome' => $item['outcome']);
         }
 
-        $items[$product_id] = $item['id'];
+        $items[$which] = $item['id'];
     }
 
     return array('ok' => true, 'items' => $items, 'outcome' => array());
@@ -1014,11 +1127,11 @@ function pg_accounting_sync_quickbooks_send_document(array $context, array $row,
     $quickbooks_lines = array();
 
     foreach ($lines as $line) {
-        $product_id = !empty($line['gift_cards']) ? -1 : (int) ($line['product_id'] ?? 0);
+        $which = !empty($line['gift_cards']) ? -1 : (int) ($line['product_id'] ?? 0) . (pg_accounting_sync_quickbooks_one_piece($line) ? '-sum' : '');
         $code = $context['us'] ? (((int) ($line['tax_total'] ?? 0) !== 0) ? 'TAX' : 'NON')
             : $codes[pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0)];
 
-        $quickbooks_lines[] = pg_accounting_sync_quickbooks_line($line, $items['items'][$product_id] ?? $items['items'][0], $code);
+        $quickbooks_lines[] = pg_accounting_sync_quickbooks_line($line, $items['items'][$which] ?? $items['items'][0], $code);
     }
 
     $made = pg_accounting_sync_quickbooks_create($context, $entity, pg_accounting_sync_quickbooks_document($entity, $document + array(
@@ -1026,7 +1139,7 @@ function pg_accounting_sync_quickbooks_send_document(array $context, array $row,
         'lines'       => $quickbooks_lines,
         'tax'         => pg_accounting_sync_quickbooks_tax_detail($taxed_lines, $context['us'], $rates['rates']),
         'us'          => $context['us'],
-    )), pg_accounting_sync_key($row, 'create'));
+    )), pg_accounting_sync_key($row, (string) ($document['operation'] ?? 'create')));
 
     return $made['ok'] ? array('ok' => true, 'remote_id' => $made['id'], 'sync_token' => $made['sync_token']) : $made['outcome'];
 }
@@ -1136,6 +1249,11 @@ function pg_accounting_sync_quickbooks_erp_document(array $context, array $row, 
         return pg_accounting_sync_xero_refused(lang('QuickBooks takes no withheld tax and no second tax on a line, so this invoice was not sent.'));
     }
 
+    // A line given back is on the item it was sold on, whatever its quantity.
+    if ($entity === 'CreditMemo') {
+        $document['lines'] = pg_accounting_one_piece_sold($document['lines']);
+    }
+
     $order_number = ((int) $invoice['order_id'] > 0)
         ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' LIMIT 1") : '';
     $number = (string) $invoice['full_number'];
@@ -1237,6 +1355,12 @@ function pg_accounting_sync_quickbooks_payment_row(array $context, array $row)
  */
 function pg_accounting_sync_quickbooks_refund(array $context, array $row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+
+    if ($row['local_table'] === 'orders') {
+        return pg_accounting_sync_exchange_send($context, $row, 'quickbooks');
+    }
+
     if ($row['local_table'] !== 'order_refunds') {
         return pg_accounting_sync_quickbooks_erp_document($context, $row, 'CreditMemo');
     }
@@ -1272,22 +1396,22 @@ function pg_accounting_sync_quickbooks_refund(array $context, array $row)
     }
 
     $lines = array();
-    $parts = pg_accounting_sync_refund_parts((int) $refund['amount_cents'], $order['lines'], $order['gift_card_products']);
+    $parts = pg_accounting_sync_refund_shares($refund, $order);
 
     if (in_array(true, array_column($parts, 'gift_card'), true) && ($context['accounts']['gift_card']['id'] === '')) {
         return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('QuickBooks'));
     }
 
     foreach ($parts as $part) {
-        $tax = pg_accounting_sync_xero_tax_inside($part['amount'], $part['tax_rate_id']);
         $lines[] = array(
             // A gift card product's part is its item's, on the Gift cards account.
             'product_id'  => $part['gift_card'] ? (int) $order['gift_card_products'][0] : 0,
+            'sale_line'   => $part['gift_card'] ? pg_accounting_sync_quickbooks_sale_line($order['lines'], $order['gift_card_products'][0]) : null,
             'description' => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
             'quantity'    => 1,
-            'line_total'  => $part['amount'] - $tax,
+            'line_total'  => $part['amount'] - $part['tax'],
             'tax_rate'    => $part['tax_rate_id'] / 1000,
-            'tax_total'   => $tax,
+            'tax_total'   => $part['tax'],
         );
     }
 

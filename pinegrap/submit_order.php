@@ -197,9 +197,6 @@ function submit_order($type) {
 
     $user_id = '';
     $contact_id = '';
-    // Whether this submit made the contact (it then starts unsubscribed when
-    // the e-mail box was not drawn).
-    $contact_made_here = false;
 
     // If the user is logged in and not ghosting, then use this user and contact.
     if (USER_LOGGED_IN and !$ghost) {
@@ -221,63 +218,11 @@ function submit_order($type) {
         }
     }
 
-    // If a contact has not been found, then look for one in order.
-    if (!$contact_id) {
-
-        // get contact id for this order
-        $query = "SELECT contact_id FROM orders WHERE id = ?";
-        $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $contact_id = $row['contact_id'];
-        
-        // check to see if this contact is connected to a user
-        $query = "SELECT user_id FROM user WHERE user_contact = ?";
-        $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
-        
-        // if the contact is connected to a user, then the contact should not be used
-        if (mysqli_num_rows($result) > 0) {
-            $contact_id = 0;
-        }
-    }
-
-    // If a contact id has been found, then check to make sure contact still exists.
-    if ($contact_id) {
-        $contact_id = db("SELECT id FROM contacts WHERE id = '" . e($contact_id) . "'");
-    }
-
-    // If we could not find a contact, then create one.
-    if (!$contact_id) {
-        // The contact starts opted out: an answer of the e-mail box is
-        // written below, and only when the buyer lets the contact be updated.
-        $query =
-            "INSERT INTO contacts
-            SET
-                " . pg_contact_opt_in_sql(false, true, 0) . ",
-                user = ?,
-                timestamp = UNIX_TIMESTAMP()";
-        $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
-        $contact_id = mysqli_insert_id(db::$con);
-        $contact_made_here = true;
-        pg_audit_site_record('create', 'contacts', (int) $contact_id);
-
-        // if user is logged in, connect new contact record to user record
-        if ($user_id) {
-            $query = "UPDATE user SET user_contact = ? WHERE user_id = ?";
-            $result = db_q($query, array((string) $contact_id, (string) $user_id)) or output_error('Query failed.');
-        }
-    }
-
-    // add contact to the Orders contact group (unless already in it or the group
-    // is filled by rules) and announce the join
-    pg_audience_door_join($contact_id, pg_audience_orders_group_id());
-    
-    // add user id and contact id to order record in database
-    $query = "UPDATE orders
-             SET
-                user_id = ?,
-                contact_id = ?
-             WHERE id = ?";
-    $result = db_q($query, array((string) $user_id, (string) $contact_id, (string) (int) ($_SESSION['ecommerce']['order_id'] ?? 0))) or output_error('Query failed.');
+    // The contact of the order, taken even when the submit is refused below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_contact.php');
+    // $contact_made_here: this submit made it, so it starts unsubscribed when the e-mail box was not
+    // drawn.
+    list('contact_id' => $contact_id, 'made' => $contact_made_here) = pg_checkout_contact_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $user_id, $contact_id, false);
 
     // A market's order is placed at the rate its lines were priced at; a
     // payment's return keeps the rate written before the buyer left.
@@ -581,7 +526,7 @@ function submit_order($type) {
             $liveform->validate_required_field('billing_first_name', lang('First Name is required.'));
             $liveform->validate_required_field('billing_last_name', lang('Last Name is required.'));
             $liveform->validate_required_field('billing_address_1', lang('Address 1 is required.'));
-            $liveform->validate_required_field('billing_city', lang('City is required.'));
+            $liveform->validate_required_field('billing_city', pg_address_required_error('city', $liveform->get('billing_country')));
             $liveform->validate_required_field('billing_country', lang('Country is required.'));
 
             // If a country has been selected and then determine if state and zip code are required.
@@ -594,7 +539,7 @@ function submit_order($type) {
                     WHERE countries.code = '" . e($liveform->get('billing_country')) . "'
                     LIMIT 1")
                 ) {
-                    $liveform->validate_required_field('billing_state', lang('State/Province is required.'));
+                    $liveform->validate_required_field('billing_state', pg_address_required_error('state', $liveform->get('billing_country')));
                 }
 
                 // If this country requires a zip code, then require it.
@@ -616,6 +561,10 @@ function submit_order($type) {
                     $liveform->mark_error('billing_email_address', lang('Email is invalid.'));
                 }
             }
+
+            // express_order.php asked this already, but a required check above
+            // takes back the error of a field that holds a value.
+            pg_address_liveform_lengths($liveform, 'billing_', array('tax_office', 'po_number'));
 
             // If a custom billing form is enabled, then submit form.
             if ($form == 1) {
@@ -722,107 +671,8 @@ function submit_order($type) {
                 pg_order_note_save($_SESSION['ecommerce']['order_id'] ?? 0, $liveform->get_field_value('notes'));
             }
 
-            // If the user is logged in and not ghosting and the user selected that he/she
-            // does not want his/her contact info updated with billing info,
-            // then remember that in the session, so if the user comes back
-            // to the billing information screen the check box will be unchecked.
-            if (USER_LOGGED_IN and !$ghost and !$liveform->get_field_value('update_contact')) {
-                $_SESSION['software']['update_contact'] = false;
-            } else {
-                unset($_SESSION['software']['update_contact']);
-            }
-
-            // If the user is not logged in or is ghosting or if the user is logged in and wants
-            // his/her contact info updated with billing info, then update contact.
-            if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false)) {
-
-                $sql_fax = '';
-
-                // If a fax field appeared on the form, then update fax number for contact.
-                // We don't want to clear the contact's fax number if there was no fax field.
-                if ($liveform->field_in_session('billing_fax_number')) {
-                    $sql_fax = "business_fax = '" . e($liveform->get('billing_fax_number')) . "',";
-                }
-
-                // Identity / tax number and tax office for the invoice, only
-                // when the form had them: a layout without them must not
-                // clear what the contact already carries.
-                $sql_tax = '';
-                if ($liveform->field_in_session('tax_number') || $liveform->field_in_session('tax_office')) {
-                    $sql_tax = "tax_number = '" . e(trim((string) $liveform->get_field_value('tax_number'))) . "', "
-                             . "tax_office = '" . e(trim((string) $liveform->get_field_value('tax_office'))) . "',";
-                }
-                
-                // The box's answer where the screen drew it; without the box a
-                // contact made above starts at 0 and one found keeps its own opt_in.
-                $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in);
-                $sql_opt_in = ($contact_opt_in !== null) ? (pg_contact_opt_in_sql(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in) . ', ') : '';
-
-                $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
-
-                $audit_before = pg_audit_fetch('contacts', (int) $contact_id);
-                $query =
-                    "UPDATE contacts
-                    SET
-                        salutation = '" . escape($liveform->get_field_value('billing_salutation')) . "',
-                        first_name = '" . escape($liveform->get_field_value('billing_first_name')) . "',
-                        last_name = '" . escape($liveform->get_field_value('billing_last_name')) . "',
-                        company = '" . escape($liveform->get_field_value('billing_company')) . "',
-                        business_address_1 = '" . escape($liveform->get_field_value('billing_address_1')) . "',
-                        business_address_2 = '" . escape($liveform->get_field_value('billing_address_2')) . "',
-                        business_city = '" . escape($liveform->get_field_value('billing_city')) . "',
-                        business_state = '" . escape($liveform->get_field_value('billing_state')) . "',
-                        business_zip_code = '" . escape($liveform->get_field_value('billing_zip_code')) . "',
-                        business_country = '" . escape($liveform->get_field_value('billing_country')) . "',
-                        business_phone = '" . escape($liveform->get_field_value('billing_phone_number')) . "',
-                        $sql_fax
-                        $sql_tax
-                        email_address = '" . escape($liveform->get_field_value('billing_email_address')) . "',
-                        lead_source = '" . escape($liveform->get_field_value('referral_source')) . "',
-                        $sql_opt_in
-                        user = '$user_id',
-                        timestamp = UNIX_TIMESTAMP()
-                    WHERE id = '" . $contact_id . "'";
-                $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-                // An address that had unsubscribed stays so when the contact takes it
-                // and the box was not drawn; an answer given here stands. The contact's
-                // own 0 is a refusal only for a signed-in buyer: one found through the
-                // order started at 0 because nobody was asked.
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
-
-                if (($contact_opt_in === null) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
-                    pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
-                }
-
-                // A no on the drawn box is the address's: its other contacts go off too.
-                if (($contact_opt_in === '0') && ($liveform->get_field_value('opt_in_displayed') === 'true')) {
-                    pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true);
-                }
-
-                pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
-
-                pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);
-
-                // The box's answer goes to the consent log as the contact now
-                // holds it, here where the contact takes it: this runs also
-                // for a submit whose billing or payment is refused, or that a
-                // payment page never brings back, and the contact keeps the
-                // answer then too. A gateway return skips this block.
-                pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
-                    pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
-            } else {
-                if ($liveform->field_in_session('tax_number')) {
-                    // The card is not updated from the billing block, but a card with no
-                    // tax number still takes the one typed here: the order keeps none of
-                    // its own, and the account its invoice goes to is opened from the card.
-                    pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id);
-                }
-
-                // So does a card without a phone, when the form had no "Update my
-                // contact info" box for the buyer to answer.
-                pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id);
-            }
+            $opt_in_written = pg_checkout_contact_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $contact_id, $user_id, $contact_made_here, $opt_in, $ghost, $liveform, true);
+            pg_checkout_contact_announce($contact_id, $contact_made_here, $billing_complete == 1);
         }
         
         // even though we are not done with validating all fields, we have to close out of this condition,
@@ -1076,6 +926,7 @@ function submit_order($type) {
     // is not gift card lines, so no applied card ever buys a new gift card
     // (pg_gift_card_applied_discount()).
     if ($total > 0) {
+        pg_widget_load('cart');
         $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount, $money_step, $include_tax),
             $credit_balance, $gift_card_balance - $credit_balance, $money_step)['discount'];
     }
@@ -1148,6 +999,12 @@ function submit_order($type) {
     $auto_registration = $row['auto_registration'] ?? '';
     $pre_save_hook_code = $row['pre_save_hook_code'] ?? '';
     $post_save_hook_code = $row['post_save_hook_code'] ?? '';
+
+    // Told here, well before either code runs: a name it reads that is no longer there.
+    if ((defined('PHP_REGIONS') and PHP_REGIONS) && (($pre_save_hook_code != '') || ($post_save_hook_code != ''))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_code_names.php');
+        pg_page_code_names_tell($settings_page_id, $pre_save_hook_code, $post_save_hook_code);
+    }
     $order_receipt_email = $row['order_receipt_email'] ?? '';
     $order_receipt_email_subject = $row['order_receipt_email_subject'] ?? '';
     $order_receipt_email_format = $row['order_receipt_email_format'] ?? '';
@@ -1515,147 +1372,18 @@ function submit_order($type) {
         // we are done with the validation of fields now
     }
 
-    // Loop through the order items in order to determine if we need to remove order items
-    // for products that have been deleted or disabled.  We have to have a special area to
-    // do this here because this function does not run the update_order_item_prices() function,
-    // which takes care of removing order items in other areas of the system.  In the future,
-    // we might need to decide if we should just run update_order_item_prices() here also.
-    // Not on a payment's return: the payment may already be taken, and an order whose line went
-    // here was completed neither by the return nor by the payment service's own message, whose
-    // lines have to sum to what was paid. The order is completed as it was submitted.
+    // What is in the order is asked again before the payment: products gone or off, a moved base
+    // currency, quantities, stock, places, forms, required products (includes/fn/order_checks.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
     $payment_returned = pg_payment_is_return_mode($_GET['mode'] ?? '');
-    foreach ($payment_returned ? array() : $products as $product) {
-        // If the product for this order item has been deleted or is disabled
-        // then remove order item and add error.
-        if (
-            ($product['id'] == '')
-            || ($product['enabled'] == 0)
-        ) {
-            remove_order_item($product['order_item_id']);
+    pg_order_lines_check((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $products, $liveform, $payment_returned);
 
-            // prepare product description for notice
-            $product_description = '';
-            
-            // if there is a name, then add it to the description
-            if ($product['product_name'] != '') {
-                $product_description .= $product['product_name'];
-            }
-            
-            // if there is a short description, then add it to the description
-            if ($product['short_description'] != '') {
-                // if the description is not blank, then add separator
-                if ($product_description != '') {
-                    $product_description .= ' - ';
-                }
-                
-                $product_description .= $product['short_description'];
-            }
-            
-            // if the description is blank, then set default description
-            if ($product_description == '') {
-                $product_description = lang('an item');
-            }
-            ;
-
-
-            $liveform->add_notice(lang(array('string'=>'We are sorry, {var:1} has been removed from your order because it is not currently available.','vars'=>array(h($product_description)))));
-        }
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
-
-    // A page left open while the shop moved to another base currency: the cart is priced again
-    // and the customer sees the new amounts before a payment is asked. The server decides, from
-    // the base the cart was last priced in, never from the total the page posts.
-    if (!$payment_returned && pg_base_move_cart_confirm((int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
-        $liveform->add_notice(lang('The shop\'s currency has changed, so the amounts of your order were updated. Please review the new total and submit the order again.'));
-    }
-
-    // Check min and max quantity requirements for products.
+    // A page's own code below reads variables of this function: those the checks work out keep
+    // their names here, and $product is the order's last line.
     if (!$payment_returned) {
-        check_quantity($liveform);
+        $product = $products[count($products) - 1];
     }
 
-    // A gift card line over its unit limit (a cart filled before the limit)
-    // would be charged for cards it never issues: the order waits until the
-    // quantity is lowered.
-    if (pg_order_gift_card_lines_over_limit($_SESSION['ecommerce']['order_id'] ?? '') > 0) {
-        $liveform->mark_error('', pg_gift_card_line_quantity_error());
-    }
-    
-    // Check that every line is still in stock and that the dates of its events still have places.
-    // Not on a payment's return: a line taken off or lowered here would leave the order paid and
-    // never placed. What the stock or a date no longer covers is told to the team when the order
-    // is completed (pg_stock_oversold_warn()).
-    if (!$payment_returned) {
-        check_inventory($liveform);
-        check_reservations($liveform);
-    }
-
-    if (!$payment_returned) {
-        // A cart filled before the limit of one product form a piece: the order waits until the
-        // buyer lowers the quantity, so what was typed for each piece stays. Asked last, as a
-        // smaller maximum or stock has lowered the line above.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
-        foreach (pg_product_form_lines_over_limit($_SESSION['ecommerce']['order_id'] ?? '') as $over_line_id => $over_line_error) {
-            $liveform->mark_error('quantity[' . $over_line_id . ']', h($over_line_error));
-        }
-    }
-    
-    // loop through all order items in order to determine if all required products are in order;
-    // a line the checks above took off requires nothing
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
-    $lines_in_order = array_map('intval', (array) db_values("SELECT id FROM order_items WHERE order_id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'" . pg_order_item_active_sql()));
-    foreach ($payment_returned ? array() : $products as $product) {
-        if (!in_array((int) $product['order_item_id'], $lines_in_order, true)) {
-            continue;
-        }
-        // if product has a required product, then make sure required product is in cart
-        if ($product['required_product']) {
-            // find out if required product is in cart
-            $query =
-                "SELECT id
-                FROM order_items
-                WHERE
-                    (order_id = ?)" . pg_order_item_active_sql() . "
-                    AND (product_id = ?)";
-            $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $product['required_product'])) or output_error('Query failed.');
-
-            // if required product is not in cart, add product to cart and add notice, so user knows that required product was added to cart
-            if (mysqli_num_rows($result) == 0) {
-                // get information about required product
-                $query = "SELECT name, short_description FROM products WHERE id = ?";
-                $result = db_q($query, array((string) $product['required_product'])) or output_error('Query failed.');
-                $required_product = (array) mysqli_fetch_assoc($result);
-
-                // add required product to cart; one that cannot be bought now
-                // holds the order, which was sent back for ever with the
-                // notice that it had been added
-                if (!pg_required_product_add($product['required_product'], $product['order_item_id'])) {
-                    $liveform->mark_error('required_product', pg_required_product_error(($product['short_description'] != '') ? $product['short_description'] : $product['product_name']));
-                    continue;
-                }
-
-                $liveform->add_notice(pg_required_product_notice($product, $required_product));
-            }
-        }
-    }
-    
-    /* begin: check that there are no free order items alone in a ship to */
-    
-    // products.short_description is the name the shopper sees; order_items.product_name
-    // carries the item code, which means nothing to them in a warning.
-    foreach (pg_cart_free_lines_alone($_SESSION['ecommerce']['order_id'] ?? '') as $free_line) {
-        // a recipient that collects the goods has no carriage to pay
-        if (pg_stock_pickup_free_lines_alone($free_line['ship_to_id'])) {
-            continue;
-        }
-        $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name'])))));
-        break;
-    }
-
-    /* end: check that there are no free order items alone in a ship to */
-    
     // If this is not a PayPal return and there is not already an error or notice and the total is
     // greater than the total that was last displayed to the user, then we need to show the correct
     // total to the user before the order is submitted, so add error.  We don't want to charge the
@@ -1712,45 +1440,22 @@ function submit_order($type) {
         }
         log_activity(pg_log_lang(array(
             'string' => 'Order (id: {var:1}, reference code: {var:2}) was not accepted because the new total ({var:3}) was greater than the old total ({var:4}) that the customer saw. The customer was asked to review the new total and submit the order again. This might be normal, if, for example, the customer stayed on the page for a long time before submitting the order, because a cost might have changed during that time period. Or, it might be normal if you are using an express order page with tax enabled, because the customer\'s tax is not known until an address is supplied. However, if this issue happens often, then it might indicate an issue that needs to be addressed.',
-            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), $reference_code, prepare_amount($total / 100), prepare_amount($old_total))
+            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), $reference_code, pg_order_log_money($total), pg_order_log_money((float) str_replace(',', '', (string) $old_total) * 100))
         )));
 
     }
 
-    // A signed-in customer's contact groups may set a minimum order value
-    // (includes/fn/minimum_order.php): the goods in the cart's minor units.
-    // A payment's return is not refused here: the cart was checked when it
-    // was sent to the payment and the payment may already be taken.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
-    $minimum_order = pg_minimum_order_check(pg_minimum_order_customer(), (int) round((float) get_order_subtotal()), 1.0);
-
-    if (!$minimum_order['ok'] && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
-        $liveform->mark_error('minimum_order', $minimum_order['message']);
-        log_activity(pg_log_lang(array(
-            'string' => 'Order (id: {var:1}) was not accepted because it is below the minimum order value of the customer\'s contact group ({var:2}).',
-            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), prepare_amount($minimum_order['minimum'] / 100)),
-        )));
-    }
+    $minimum_order = pg_order_minimum_check((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform, $payment_returned);
 
     // If hooks are enabled and there is pre-save hook code, then run it.
     if ((defined('PHP_REGIONS') and PHP_REGIONS) && ($pre_save_hook_code != '')) {
+        // The site's own code may change anything a page shows.
+        pg_page_cache_mark_dirty();
         eval(prepare_for_eval($pre_save_hook_code));
     }
 
-    // The offers the order uses are asked again before the payment: the cart
-    // worked their discount out earlier, and an offer may have ended or
-    // reached its usage limit since. The limited ones stay locked until the
-    // request ends, so a second checkout using the last use waits for this
-    // one and then finds the limit reached. A payment's return is not asked
-    // again: the payment may already be taken.
-    if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
-        $offer_use = pg_order_offer_use_check((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-
-        if ($offer_use == 'changed') {
-            $liveform->add_notice(lang('An offer on your order has ended or reached its usage limit, so it was removed and the total has changed. Please review the new total and submit the order again.'));
-        } elseif ($offer_use == 'busy') {
-            $liveform->add_notice(lang('Another order is using the same offer right now. Please submit the order again in a moment.'));
-        }
+    if (!$payment_returned) {
+        list($offer_use, $customer_quantity) = pg_order_uses_check((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
     }
 
     // A cash-on-delivery order is placed only with the code texted to its
@@ -1818,27 +1523,14 @@ function submit_order($type) {
     $stock_hold_order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
     if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
-        $stock_hold = pg_stock_hold_place($stock_hold_order_id);
+        $stock_hold = pg_order_stock_hold_check($stock_hold_order_id, $liveform);
 
         if (!$stock_hold['placed']) {
-            check_inventory($liveform);
-            update_order_item_prices();
-            apply_offers_to_cart();
-
             // The order was not placed: a right code it used stays good for
             // the submit after this one.
             if ($sms_code_refusal === '') {
                 $_SESSION['software']['sms_code']['cod'] = $sms_code_kept;
             }
-
-            if ($liveform->check_form_notices() == FALSE) {
-                $liveform->add_notice(lang('We\'re sorry, the availability of an item in your order could not be confirmed. Please review your order and submit it again.'));
-            }
-
-            log_activity(pg_log_lang(array(
-                'string' => 'Order (id: {var:1}) was sent back before payment because the stock of product {var:2} could not be held for it.',
-                'vars' => array($stock_hold_order_id, (int) $stock_hold['product_id']),
-            )));
 
             if ($erp_on_account_requested) {
                 $liveform->assign_field_value('payment_method', 'On Account');
@@ -2399,7 +2091,8 @@ function submit_order($type) {
                             $_SERVER['HTTP_USER_AGENT'] ?? '',
                             time(),
                             pg_tr_active() ? pg_tr_language() : '',
-                            pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),
+                            pg_legal_documents_enabled() || pg_legal_kvkk_enabled(),
+                            pg_legal_acceptance_source()),
                             $_SESSION['ecommerce']['sealed_rate'] ?? null,
                             (int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
                     ),
@@ -2411,6 +2104,8 @@ function submit_order($type) {
                     db_q($payment_started_query['sql'], $payment_started_query['params']) or output_error('Query failed.');
                 }
             }
+
+            pg_order_sent_to_pay_log($reference_code);
 
             if ($payment_answer['html'] !== '') {
                 echo $payment_answer['html'];
@@ -3658,6 +3353,15 @@ function submit_order($type) {
                     $paypal_express_checkout_token = (isset($_GET['token']) && is_string($_GET['token'])) ? $_GET['token'] : '';
                     $paypal_express_checkout_payer_id = (isset($_GET['PayerID']) && is_string($_GET['PayerID'])) ? $_GET['PayerID'] : '';
 
+                    // Asked again on the row read under the payment lock: money is
+                    // taken only for the token the order holds now.
+                    if (!pg_payment_is_current($payment_order, $paypal_express_checkout_token)) {
+                        $liveform->mark_error('paypal_express_checkout', h(pg_payment_not_current_sentence()));
+                        pg_stock_hold_release($stock_hold_order_id);
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
+                        exit();
+                    }
+
                     $post_data =
                         'METHOD=DoExpressCheckoutPayment&' .
                         'VERSION=85.0&' .
@@ -3736,7 +3440,9 @@ function submit_order($type) {
                         $paypal_express_checkout_url = 'https://www.paypal.com/webscr&cmd=_express-checkout&useraction=commit&token=';
                     }
                     
-                    // The visitor's return is known by this token.
+                    // The visitor's return is known by this token, which the order
+                    // holds as its payment.
+                    pg_payment_express_hold($payment_order_id, $response['TOKEN'] ?? '');
                     $_SESSION['ecommerce']['paypal_express_totals'] = pg_payment_express_totals($_SESSION['ecommerce']['paypal_express_totals'] ?? null, $response['TOKEN'] ?? '', $total);
                     $_SESSION['ecommerce']['paypal_express'] = pg_payment_express_kept($_SESSION['ecommerce']['paypal_express'] ?? null, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $response['TOKEN'] ?? '');
 
@@ -3795,7 +3501,16 @@ function submit_order($type) {
     // pg_order_complete_from_payment() does.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
+    // On a site that does not say whether an address has an account, a guest's order leaves the
+    // same note and receipt for every address, and signs nobody in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+
+    $account_one_answer = !USER_LOGGED_IN && !$ghost && empty($return_customer['user_id']) && pg_account_opening_quiet();
+    $account_asked = false;
+
     if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost) and empty($return_customer['user_id'])) {
+
+        $account_asked = true;
 
         // The account with the billing e-mail when its address is proven,
         // or a new one when no account has it (none for a blocked address or
@@ -3805,7 +3520,9 @@ function submit_order($type) {
         $registration = pg_order_auto_register($billing_email_address, $contact_id);
         $user_id = ($registration['user_id'] > 0) ? $registration['user_id'] : '';
 
-        if ($registration['type'] === 'new') {
+        if ($account_one_answer) {
+            $_SESSION['software']['auto_registration'] = pg_account_opening_note();
+        } elseif ($registration['type'] === 'new') {
 
             // Remember the account in the session, so the receipt page can
             // name it and give the customer its set password link. A staff
@@ -3822,18 +3539,18 @@ function submit_order($type) {
             // password link goes by e-mail (pg_form_account_kiosk_mail()).
             if (!$ghost && !$registration['account']['kiosk']) {
 
-                pg_session_sign_in($registration['user_id'], $registration['username']);
+                pg_session_sign_in($registration['user_id'], $registration['username'], 'order');
 
                 // Bind this fresh session to a device token while the device
                 // limit is on, so it counts toward the limit and can be signed
                 // out from another device. No-op when the limit is off.
                 pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
-
-                log_activity(
-                    pg_log_lang(array('string' => 'user was auto-logged in by order auto-registration')),
-                    $_SESSION['sessionusername'] ?? '');
             }
         }
+    }
+
+    if ($account_one_answer) {
+        $registration['account'] = pg_account_opening_order_entry($registration['account'], $account_asked);
     }
 
     // The affiliate's commission is a value of the order; its rows are
@@ -3850,7 +3567,7 @@ function submit_order($type) {
     }
 
     if ($affiliate_rate !== null) {
-        $commission = pg_order_commission(pg_order_mark_donations($nonrecurring_products, (int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge);
+        $commission = pg_order_commission(pg_order_mark_donations($nonrecurring_products, (int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge, $include_tax);
     }
     
     // if Credit/Debit Card payment method was selected, then prepare to update fields in order table for Credit/Debit Card
@@ -4016,7 +3733,7 @@ function submit_order($type) {
     );
 
     // An account opened in kiosk mode is handed over by e-mail alone.
-    if (!empty($_SESSION['software']['auto_registration']['kiosk'])) {
+    if (!$account_one_answer && !empty($_SESSION['software']['auto_registration']['kiosk'])) {
         $_SESSION['software']['auto_registration'] = pg_form_account_kiosk_mail($_SESSION['software']['auto_registration']);
     }
 
@@ -5326,6 +5043,7 @@ function submit_order($type) {
 
     // If hooks are enabled and there is post-save hook code, then run it.
     if ((defined('PHP_REGIONS') and PHP_REGIONS) && ($post_save_hook_code != '')) {
+        pg_page_cache_mark_dirty();
         eval(prepare_for_eval($post_save_hook_code));
     }
     

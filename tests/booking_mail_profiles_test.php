@@ -51,7 +51,7 @@ function booking_mail_profiles_test_run($site, $steps)
 {
 	$source = '';
 
-	foreach (array('pg_booking_mail_actions', 'pg_booking_message_action', 'pg_booking_message_ways', 'pg_booking_message_ways_now', 'pg_email_campaign_profile_delete') as $name) {
+	foreach (array('pg_privacy_is_person_token', 'pg_privacy_shown_address', 'pg_booking_mail_actions', 'pg_booking_message_action', 'pg_booking_message_ways', 'pg_booking_message_ways_now', 'pg_email_campaign_profile_delete') as $name) {
 		$source .= pg_test_function_source($name) . "\n";
 	}
 

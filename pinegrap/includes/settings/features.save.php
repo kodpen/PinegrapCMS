@@ -19,6 +19,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     exit;
 }
 
+pg_picture_load();
+
 // The image boxes are refused when blank or out of range, before anything on
 // this screen is written: an emptied box read as 0 was clamped to the
 // smallest size (every product photo scaled to 200 px) or switched its limit
@@ -267,6 +269,23 @@ if (pg_image_settings_ready()) {
 
             } else {
                 $liveform->add_warning(h(lang('The page cache setting was not saved, because the config.php file could not be written. The other settings were saved.')));
+            }
+        }
+    }
+
+    // Whether pages with a form are kept (config_text, on until turned off).
+    if (function_exists('pg_page_cache_ttl') && pg_schema_has('config_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
+        $page_cache_forms_new = (post_value('page_cache_forms') == 1);
+
+        if ($page_cache_forms_new !== pg_page_cache_forms_chosen()) {
+            if (pg_page_cache_forms_save($page_cache_forms_new)) {
+                log_activity($page_cache_forms_new
+                    ? lang('the page cache was set to keep pages with a form')
+                    : lang('the page cache was set to draw pages with a form at every visit'), $_SESSION['sessionusername']);
+            } else {
+                $liveform->add_warning(h(lang('Keep Pages with a Form was not saved. The other settings were saved.')));
             }
         }
     }

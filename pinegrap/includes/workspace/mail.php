@@ -49,7 +49,11 @@ define('WS_MAIL_TEXT_MAX', 1048576);
  */
 function ws_mail_box($box_id)
 {
-    $row = db_item("SELECT * FROM ws_mail_boxes WHERE id = '" . (int) $box_id . "'");
+    $row = ws_row_ahead('mail_box', $box_id);
+
+    if ($row === false) {
+        $row = db_item("SELECT * FROM ws_mail_boxes WHERE id = '" . (int) $box_id . "'");
+    }
 
     return is_array($row) ? $row : null;
 }
@@ -796,6 +800,8 @@ function ws_mail_eml_sweep($limit = 500)
  */
 function ws_mail_find_conversation($box, $parsed, $from_email)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+
     $hashes = array();
 
     foreach (ws_mail_thread_ids($parsed) as $id) {
@@ -827,7 +833,10 @@ function ws_mail_find_conversation($box, $parsed, $from_email)
             : db_items("SELECT " . $columns . " FROM ws_mail_items WHERE conversation_id = '" . $conversation_id . "'
                 AND " . ws_mail_drafts_excluded_sql() . " ORDER BY id DESC LIMIT 200");
 
-        if (ws_mail_sender_took_part($from_email, (string) $row['customer_email'], (array) $mails)) {
+        // A closed conversation keeps the account's old address until it
+        // opens again: its customer writes from the new one.
+        if (ws_mail_sender_took_part($from_email, (string) $row['customer_email'], (array) $mails)
+            || pg_email_address_matches($from_email, pg_support_request_address_now($row))) {
             return $row;
         }
     }
@@ -836,9 +845,10 @@ function ws_mail_find_conversation($box, $parsed, $from_email)
 
     if ($tag > 0) {
         $row = db_item("SELECT * FROM ws_mail_conversations
-            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "' AND " . pg_email_address_sql('customer_email', $from_email));
+            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "'");
 
-        if (is_array($row) && $row) {
+        if (is_array($row) && $row && (pg_email_address_matches($from_email, (string) $row['customer_email'])
+            || pg_email_address_matches($from_email, pg_support_request_address_now($row)))) {
             return $row;
         }
     }
@@ -1134,6 +1144,8 @@ function ws_mail_ingest($raw, $box, $options = array())
         // A new mail opens a conversation that waited or was closed again.
         db("UPDATE ws_mail_conversations SET last_in_at = '" . $now . "', status = 'open', closed_at = 0, updated_at = '" . $now . "'
             WHERE id = '" . $conversation_id . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+        pg_support_request_address_follow($conversation_id);
 
         if ($parent_id > 0) {
             ws_message_touch($parent_id);
@@ -1180,9 +1192,11 @@ function ws_mail_ingest($raw, $box, $options = array())
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');
+
     // The box's incoming mail rules, for a conversation this mail opened:
     // the first that fits gives it to a person or closes it (mail_rules.php).
-    $ruled = ($opened && function_exists('ws_mail_rules_run'))
+    $ruled = $opened
         ? ws_mail_rules_run($box, $conversation_id, $channel, $message_id, $from_email, $subject, $now)
         : '';
 
@@ -1533,7 +1547,10 @@ function ws_mail_card_answered_html($conversation, $who)
 function ws_mail_card_html($row, $item)
 {
     if (!is_array($item)) {
-        return '<p class="fg-secondary">' . h(lang('This e-mail is no longer available.')) . '</p>';
+        // The card a retention rule left names no mail (privacy_mail_conversations.php).
+        return '<p class="fg-secondary">' . h((isset($row['sender_id']) && ((int) $row['sender_id'] === 0))
+            ? lang('The conversation with this customer was deleted by a retention rule.')
+            : lang('This e-mail is no longer available.')) . '</p>';
     }
 
     if (((int) $row['file_id'] > 0) && (trim((string) $row['body']) === '')) {

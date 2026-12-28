@@ -234,7 +234,7 @@ function ws_ai_made_script()
  * @param array $viewer
  * @param int[] $message_ids the answers
  * @return array message id => id, channel, pictures, videos, documents,
- *               lines, again, watch, member, words
+ *               lines, looks (ws_look_row()), again, watch, member, words
  */
 function ws_ai_made_map($viewer, $message_ids)
 {
@@ -282,7 +282,7 @@ function ws_ai_made_of($viewer, $row)
         return ws_ai_made_given_up($line, $on_task);
     });
 
-    if (empty($file['pictures']) && empty($file['videos']) && empty($file['documents']) && empty($file['designs']) && empty($file['pages']) && empty($file['refused']) && !$pieces && !$given_up) {
+    if (empty($file['pictures']) && empty($file['videos']) && empty($file['documents']) && empty($file['designs']) && empty($file['pages']) && empty($file['refused']) && empty($file['looks']) && !$pieces && !$given_up) {
         return null;
     }
 
@@ -383,7 +383,10 @@ function ws_ai_made_of($viewer, $row)
 
     $documents = ws_talk_result_cards(array(1 => array('documents' => (array) ($file['documents'] ?? array()))))[1]['documents'];
 
-    if (!$pictures && !$videos && !$documents && !$designs && !$pages && !$lines) {
+    // The looks at what is still there for this reader (ai_look_rounds.php).
+    $looks = ($member && !empty($file['looks'])) ? ws_ai_made_looks($file['looks'], (int) $row['channel_id'], $on_task ? array_keys($files) : null, !$on_task || $mine) : array();
+
+    if (!$pictures && !$videos && !$documents && !$designs && !$pages && !$lines && !$looks) {
         return null;
     }
 
@@ -401,6 +404,7 @@ function ws_ai_made_of($viewer, $row)
             'documents' => $documents,
             'pages'     => $pages,
             'lines'     => $lines,
+            'looks'     => $looks,
             'again'     => $again && ws_ai_task_made_again_open($viewer, $row, $task),
             'watch'     => $mine && (count($pieces) > 0),
             'waiting'   => count($pieces) > 0,
@@ -416,12 +420,45 @@ function ws_ai_made_of($viewer, $row)
         'videos'    => $videos,
         'documents' => $documents,
         'lines'     => $lines,
+        'looks'     => $looks,
         'again'     => $again && ws_can_post_channel($viewer, $channel),
         // The asker's screen draws what waits for it.
         'watch'     => $mine && (count($pieces) > 0),
         'member'    => $member,
         'words'     => ws_ai_made_words(),
     );
+}
+
+/**
+ * What the looks of a request came to, of the canvases a reader may still
+ * see: on a task the files they see, in a channel those of its messages.
+ * The pages it proposed to change stand on the answer's own cards in a
+ * channel; on a task only who asked is shown them.
+ *
+ * @param array      $looks
+ * @param int        $channel_id
+ * @param int[]|null $seen  the files a task's reader sees, null in a channel
+ * @param bool       $pages the looks at pages too
+ * @return array[] ws_look_row()'s
+ */
+function ws_ai_made_looks($looks, $channel_id, $seen, $pages)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+
+    $ids = array_filter(array_map(function ($thing) {
+        return (strncmp((string) $thing, 'canvas:', 7) === 0) ? (int) substr((string) $thing, 7) : 0;
+    }, array_keys((array) ($looks['things'] ?? array()))));
+
+    if ($ids && ($seen === null)) {
+        $seen = array_column((array) db_items("SELECT file_id FROM ws_messages WHERE channel_id = '" . (int) $channel_id . "' AND deleted_at = 0 AND file_id IN (" . implode(',', $ids) . ")"), 'file_id');
+    }
+
+    $seen = array_map('intval', (array) $seen);
+    $looks['things'] = array_filter((array) ($looks['things'] ?? array()), function ($thing) use ($seen, $pages) {
+        return (strncmp((string) $thing, 'pages:', 6) === 0) ? $pages : in_array((int) substr((string) $thing, 7), $seen, true);
+    }, ARRAY_FILTER_USE_KEY);
+
+    return ws_look_summary($looks);
 }
 
 /**
@@ -458,8 +495,8 @@ function ws_ai_made_file_ids($file)
 
 /**
  * The files a request made, by id, as a reader may see them: one that was
- * deleted, or moved to a folder the reader may not open, is not there. A
- * video's canvas is told of for its own rights.
+ * deleted, or moved to a place whose files the reader may not open, is not
+ * there. A video's canvas is told of for its own rights.
  *
  * @param array $viewer
  * @param array $file      ws_talk_work_file()
@@ -469,14 +506,22 @@ function ws_ai_made_file_ids($file)
 function ws_ai_made_files($viewer, $file, $folder_id)
 {
     $ids = ws_ai_made_file_ids($file);
-    $person = array('signed_in' => true, 'id' => (int) $viewer['id'], 'role' => (int) $viewer['role'], 'member' => false, 'guest' => false);
     $member = !empty($viewer['member']);
+    $rows = $ids ? (array) db_items("SELECT id, name, folder, attachment FROM files WHERE id IN (" . implode(',', $ids) . ")") : array();
+    $moved = array_filter($member ? $rows : array(), function ($row) use ($folder_id) {
+        return ((int) $row['folder'] !== (int) $folder_id) && !pg_folder_binned((int) $row['folder']);
+    });
     $out = array();
 
-    foreach ($ids ? (array) db_items("SELECT id, name, folder FROM files WHERE id IN (" . implode(',', $ids) . ")") : array() as $row) {
+    if ($moved) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+        $moved = ws_files_opened($viewer, $moved);
+    }
+
+    foreach ($rows as $row) {
         $folder = (int) $row['folder'];
 
-        if (($folder === (int) $folder_id) || ($member && !pg_folder_binned($folder) && pg_folder_view_access($folder, $person))) {
+        if (($folder === (int) $folder_id) || isset($moved[(int) $row['id']])) {
             $out[(int) $row['id']] = array('name' => (string) $row['name'], 'edits' => $member && pg_folder_edit_access($folder, (int) $viewer['id'], (int) $viewer['role']));
         }
     }
@@ -586,7 +631,8 @@ function ws_ai_made_may_keep($user_id, $piece)
  */
 function ws_ai_made_touch($piece)
 {
-    if (((string) $piece['kind'] === 'video') && ((string) ($piece['window'] ?? '') !== 'channel')) {
+    // The loop of a 3D drawing is made in a talk alone.
+    if (((string) $piece['kind'] === 'loop') || (((string) $piece['kind'] === 'video') && ((string) ($piece['window'] ?? '') !== 'channel'))) {
         return;
     }
 

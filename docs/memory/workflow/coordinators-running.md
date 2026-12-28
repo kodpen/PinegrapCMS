@@ -16,7 +16,7 @@ description: Who gives out work: every running coordinator keeps 20 workers, pla
 
 ## What does an open PR hold?
 - Every product file it changes, from its first push, as a draft too, until it lands or closes. Work that changes a held file is not given out: it waits, or is cut to leave the file out.
-- Before a worker is started: the open PRs' files (`gh api repos/kodpen/pinegrapcms/pulls/<n>/files`).
+- Before a worker is started: `php tools/overlap.php --files=<path,path> --issue=<n>` names the open PRs that change these files or work on the issue (`overlap-tool.md`).
 - A script or stylesheet under `assets/` is held by function and rule block, not whole (`held-file-bundled-sources.md`).
 - Not held: the language shards under `includes/local/` (`tr_add.php` writes them, the landing settles them) and what no PR commits.
 - The open version's migration file is held like any file: two schema steps go one after the other.

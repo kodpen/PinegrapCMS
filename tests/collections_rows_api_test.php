@@ -131,6 +131,10 @@ function test_collections_rows_api_held_sql()
 	pg_assert_true(strpos($sql, "NOT (form_data.form_id = '7' AND form_data.form_field_id = '5')") !== false, 'its own list is not another\'s');
 	pg_assert_true(strpos($sql, "FIND_IN_SET('a1'") !== false && strpos($sql, "FIND_IN_SET('b2'") !== false, 'each code');
 	pg_assert_same('', pg_coll_rows_held_sql(array(), 40, 7, 5), 'no code, no read');
+
+	$sql = pg_coll_rows_held_sql(range(1, 21), 40, array(7, 8), 0);
+	pg_assert_true(strpos($sql, 'FIND_IN_SET') === false, 'many codes are compared after the read');
+	pg_assert_true(strpos($sql, 'NOT (form_data.form_id IN (7,8))') !== false, 'the lists of these records are left out');
 }
 
 // (R14) A code another list holds is named, in the order sent.

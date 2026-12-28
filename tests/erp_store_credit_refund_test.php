@@ -92,7 +92,7 @@ function test_erp_store_credit_refund_exchange_difference()
 // and the order's invoicing lock covers all of it.
 function test_erp_store_credit_refund_is_one_transaction()
 {
-	$body = erp_store_credit_refund_body('includes/fn/returns.php', 'pg_return_refund');
+	$body = erp_store_credit_refund_body('includes/fn/returns.php', 'pg_return_refund') . erp_store_credit_refund_body('includes/fn/returns.php', 'pg_return_refund_book');
 	$at = -1;
 
 	foreach (array('erp_order_invoice_lock(', '$moved = pg_return_move(', 'erp_tx_begin()', 'erp_store_credit_given(', 'pg_credit_refund_issue(', 'INSERT INTO order_refunds', 'erp_tx_commit()') as $step) {

@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
@@ -119,6 +120,8 @@ foreach (pg_pick_slip_days($ship_to['arrival_date'], $ship_to['delivery_date']) 
 // note asked there is for the person who packs the parcel.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+$order_forms = pg_order_form_parts($ship_to['order_id']);
 $output_ship_to_answers = pg_recipient_answers_html(pg_pack_rows_shown(pg_recipient_answers_rows($ship_to['id']), $sees_orders));
 
 // The product form's answers as the Pack screen shows them to the "Packing
@@ -178,7 +181,7 @@ $query =
     "SELECT
         order_items.id,
         order_items.product_name AS name,
-        products.short_description,
+        " . pg_order_line_title_sql() . " AS short_description,
         order_items.quantity,
         products.custom_field_1,
         products.custom_field_2,
@@ -218,6 +221,18 @@ if ($slip_units && $slip_units['all_refunded']) {
 
 // A box closed short holds less than the lines below say.
 $slip_missing = pg_pack_slip_missing((int) $ship_to['id']);
+// What is not in the shop is not in the box: each line says so.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+$slip_states = array();
+// An address that leaves in several parcels: the units in this one.
+$slip_parcel = array();
+
+if (pg_pick_waves_ready() && $slip_units && !$slip_units['all_refunded']) {
+    $slip_read = pg_pack_slip_read((int) $ship_to['id']);
+    $slip_parcel = $slip_read['parcel'];
+    $slip_states = $slip_units['done'] ? array() : $slip_read['states'];
+}
+
 $output_slip_missing = ($slip_missing !== '') ? '<div class="slip_missing">' . h($slip_missing) . '</div>' : '';
 
 // Loop through all order items in order to output them.
@@ -225,8 +240,15 @@ foreach ($order_items as $order_item) {
     // The buyer answered a form for each piece ordered.
     $ordered_quantity = $order_item['quantity'];
     $order_item['quantity'] = $slip_units['lines'][(int) $order_item['id']]['want'] ?? $ordered_quantity;
+    $slip_line = $slip_parcel[(int) $order_item['id']] ?? null;
 
-    if ((int) $order_item['quantity'] <= 0) {
+    if ($slip_line) {
+        // What waits for its goods is named, and stands with none in the box.
+        $order_item['quantity'] = (array_sum($slip_line['parts']) > 0 || implode('', $slip_states[(int) $order_item['id']] ?? array()) !== '')
+            ? $slip_line['quantity'] : -1;
+    }
+
+    if ((int) $order_item['quantity'] < ($slip_line ? 0 : 1)) {
         continue;
     }
 
@@ -259,10 +281,23 @@ foreach ($order_items as $order_item) {
     }
 
     $output_contents = '';
+    $output_state = '';
+    $line_contents = pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']);
 
-    foreach (pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']) as $content) {
+    foreach ($slip_line ? array_keys($line_contents) : array() as $content_index) {
+        $line_contents[$content_index]['units'] = $slip_line['parts'][$content_index] ?? 0;
+    }
+    $line_state = array_map(function ($text) {
+        return ($text !== '') ? '<div class="slip_state">' . h($text) . '</div>' : '';
+    }, $slip_states[(int) $order_item['id']] ?? array());
+
+    if (!$line_contents) {
+        $output_state = implode('', $line_state);
+    }
+
+    foreach ($line_contents as $content_index => $content) {
         $output_contents .= '<li>' . pg_format_number($content['units'], 0) . ' × '
-            . pg_rtl_isolate(h(implode(' · ', array_filter(array($content['code'], $content['name']), 'strlen')) ?: lang('A removed product'))) . '</li>';
+            . pg_rtl_isolate(h(implode(' · ', array_filter(array($content['code'], $content['name']), 'strlen')))) . ($line_state[$content_index] ?? '') . '</li>';
     }
 
     if ($output_contents !== '') {
@@ -272,7 +307,7 @@ foreach ($order_items as $order_item) {
     $output_order_item_rows .=
         '<tr>
             <td>' . pg_rtl_isolate(h($order_item['name'])) . '</td>
-            <td>' . pg_rtl_isolate(h($order_item['short_description'])) . $output_contents . '</td>
+            <td>' . pg_rtl_isolate(h($order_item['short_description'])) . $output_state . $output_contents . '</td>
             <td class="item-quantity">' . pg_format_number($order_item['quantity'], 0) . '</td>
             ' . $output_custom_field_1_cell . '
             ' . $output_custom_field_2_cell . '
@@ -285,12 +320,14 @@ foreach ($order_items as $order_item) {
     
     // The product was deleted or its form changed since the order: what the
     // buyer answered is still on the order, for each of its pieces.
-    $number_of_answered = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item['id'] . "'");
+    $number_of_answered = $order_forms[(int) $order_item['id']]['own'] ?? 0;
     $number_of_forms = (($order_item['form'] == 1) || ($number_of_answered > 0))
         ? pg_product_form_pieces($order_item['form_quantity_type'], $ordered_quantity, $number_of_answered)
         : 0;
 
     if ($number_of_forms > 0) {
+        $line_form = ($sees_orders && ($order_item['form'] == 1)) ? pg_product_form_line_read($order_item['id']) : null;
+
         // create loop in order to output all forms
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
             $output_packer_rows = $sees_orders ? '' : pg_pack_slip_form_rows($packer_forms[(int) $order_item['id']]['forms'][$quantity_number] ?? array());
@@ -324,13 +361,32 @@ foreach ($order_items as $order_item) {
                     ' . $output_legend . '
                     <table>
                         ' . (!$sees_orders ? $output_packer_rows : ($order_item['form'] == 1
-                            ? get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number)
+                            ? get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number, 0, $line_form)
                             : get_submitted_product_form_content_without_form_fields($order_item['id'], $quantity_number, 'print'))) . '
                     </table>
                 </fieldset>';
         }
 
         $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $ordered_quantity, $number_of_forms);
+    }
+
+    // The forms of a bundle's products, after the line's own.
+    foreach (pg_order_line_part_forms($order_forms, $order_item['id'], false) as $part_form) {
+        $output_part_rows = $sees_orders
+            ? get_submitted_product_form_content_with_form_fields($order_item['id'], $part_form['piece'], $part_form['part'])
+            : pg_pack_slip_form_rows($packer_forms[(int) $order_item['id']]['parts'][$part_form['part']]['forms'][$part_form['piece']] ?? array());
+
+        if ($sees_orders || ($output_part_rows !== '')) {
+            $output_forms .=
+                '<fieldset class="product_form" style="margin-top: .5em; margin-bottom: .5em">
+                    <legend>' . h($part_form['legend']) . '</legend>
+                    <table>
+                        ' . $output_part_rows . '
+                    </table>
+                </fieldset>';
+        }
+
+        $output_forms .= pg_order_part_without_html($part_form);
     }
     
     // if there is a form to output, then prepare form row
@@ -413,6 +469,11 @@ foreach ($order_items as $order_item) {
             margin-bottom: 1em;
             overflow-wrap: anywhere;
             padding: .3em;
+        }
+
+        .slip_state{
+            font-weight: bold;
+            margin-top: .2em;
         }
 
         .slip_contents{

@@ -102,6 +102,10 @@
            operator meant to reorder the list. */
         $items.find('img').attr('draggable', 'false');
 
+        $items.each(function () {
+            altOpened($(this));
+        });
+
         /* The Add tile stays last: the picker appends after it. Moved only
            when it is not last already, or the container's observer would
            call this again for ever. */
@@ -152,6 +156,47 @@
 
         if (typeof updatePreview === 'function') {
             updatePreview();
+        }
+    }
+
+    /* A picture's alt text (data-pg-alt), where the card has them. A tile
+       brings the one it was printed with; a picture chosen or uploaded here
+       has none, or the one this product already keeps for it. */
+    var storedAlts = {};
+
+    function altOpened($item) {
+
+        if (!$('#pg_pb_image_drop').is('[data-pg-alts]') || ($item.attr('data-pg-alt-was') !== undefined)) {
+            return;
+        }
+
+        var name = tileStoredName($item);
+
+        if ($item.attr('data-pg-alt') === undefined) {
+            $item.attr('data-pg-alt', storedAlts[name] || '');
+        } else {
+            storedAlts[name] = $item.attr('data-pg-alt');
+        }
+
+        $item.attr('data-pg-alt-was', $item.attr('data-pg-alt'));
+    }
+
+    /* The text goes with its tile: moved, taken off and put back with it,
+       and posted only where it was changed on this screen. */
+    function setAlt($item, value) {
+
+        altOpened($item);
+
+        if ($item.attr('data-pg-alt-was') === undefined) {
+            return;
+        }
+
+        var posted = window.pgPicsMenu.pure.altPosted(tileStoredName($item), value, $item.attr('data-pg-alt-was'));
+
+        $item.attr('data-pg-alt', value).find('input[name="picture_alts[]"]').remove();
+
+        if (posted) {
+            $('<input type="hidden" name="picture_alts[]">').val(posted).appendTo($item).trigger('change');
         }
     }
 
@@ -241,11 +286,11 @@
         heldTile = { $item: $item, index: index };
         refreshCoverBadge();
 
-        footSay('removed', label('pics_removed').replace('{file}', name), label('pics_removed_kept'), {
+        footSay('removed', label('pics_removed').replace('{file}', function () { return name; }), label('pics_removed_kept'), {
             label: label('Undo'),
             run: undoRemove
         });
-        announce(label('pics_removed').replace('{file}', name));
+        announce(label('pics_removed').replace('{file}', function () { return name; }));
 
         var $to = ($next.length ? $next : $prev).find(focusClass || '.pg-pic-remove');
 
@@ -274,7 +319,7 @@
 
         footReset();
         refreshCoverBadge();
-        announce(label('pics_put_back').replace('{file}', tileName(held.$item)));
+        announce(label('pics_put_back').replace('{file}', function () { return tileName(held.$item); }));
         held.$item.find('.pg-pb-move').trigger('focus');
     }
 
@@ -366,9 +411,13 @@
             if ($container.children('.item').length > count) {
                 var $new = $container.children('.item').last();
 
+                /* A view's slot bound to the picture follows it
+                   (product_view_pictures.js). */
+                $container.trigger('pg:picture-replaced', [tileStoredName($item), tileStoredName($new)]);
+                setAlt($new, $item.attr('data-pg-alt') || '');
                 $item.replaceWith($new);
                 refreshCoverBadge();
-                footSay('ok', label('pics_replaced').replace('{file}', name), '');
+                footSay('ok', label('pics_replaced').replace('{file}', function () { return name; }), '');
                 $new.find('.pg-pic-menu').trigger('focus');
             }
         });
@@ -443,7 +492,7 @@
 
         if (!quiet) {
             footReset();
-            footSay('busy', label('pics_optimizing').replace('{file}', name), '');
+            footSay('busy', label('pics_optimizing').replace('{file}', function () { return name; }), '');
             $item.attr('aria-busy', 'true');
         }
 
@@ -504,7 +553,7 @@
         var name = tileName($item);
         var ask = window.pgConfirm
             ? window.pgConfirm({
-                title: label('pics_scale_title').replace('{file}', name),
+                title: label('pics_scale_title').replace('{file}', function () { return name; }),
                 message: label('pics_scale_text').replace('{px}', ceiling),
                 confirmText: label('pics_scale_button'),
                 variant: 'primary',
@@ -570,6 +619,19 @@
             return;
         }
 
+        if (key === 'alt') {
+            window.pgPicsMenu.text({
+                opener: opener,
+                tile: tile,
+                name: tileName($item),
+                value: $item.attr('data-pg-alt') || '',
+                max: 255,
+                label: function (key) { return label('pic_menu_' + key); },
+                change: function (value) { setAlt($item, value); }
+            });
+            return;
+        }
+
         if (key === 'optimize' || key === 'rotate_left' || key === 'rotate_right') {
             runFileAction($item, key);
             return;
@@ -591,7 +653,7 @@
 
         if (key === 'cover') {
             $container.prepend($item);
-            announce(label('pics_now_cover').replace('{file}', tileName($item)));
+            announce(label('pics_now_cover').replace('{file}', function () { return tileName($item); }));
         } else if (key === 'earlier') {
             $item.insertBefore($item.prev('.item'));
             sayPosition($item);
@@ -813,7 +875,7 @@
         var name = file.name || '';
         var $tile = $(
             '<div class="pg-pic pg-pic-busy" data-pg-name="' + esc(name) + '">' +
-                '<span class="pg-pic-prog" role="progressbar" aria-label="' + esc(label('pic_uploading').replace('{file}', name)) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
+                '<span class="pg-pic-prog" role="progressbar" aria-label="' + esc(label('pic_uploading').replace('{file}', function () { return name; })) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
                     '<span class="pg-pic-prog-head"><span class="pg-pic-prog-name">' + esc(name) + '</span><span class="pg-pic-prog-num">0%</span></span>' +
                     '<span class="pg-pic-prog-track"><span class="pg-pic-prog-bar"></span></span>' +
                 '</span>' +
@@ -1167,7 +1229,7 @@
                     shrunk++;
                 } else {
                     failTile(entry.$tile, label('pic_too_big')
-                        .replace('{file}', file.name || '')
+                        .replace('{file}', function () { return file.name || ''; })
                         .replace('{limit}', readableBytes(fileMax)), null);
                 }
 
@@ -1411,7 +1473,7 @@
             if (isUploadable(file)) {
                 entries.push({ file: file, $tile: $tile });
             } else {
-                failTile($tile, label('pic_not_picture').replace('{file}', file.name || ''), null);
+                failTile($tile, label('pic_not_picture').replace('{file}', function () { return file.name || ''; }), null);
             }
         }
 
@@ -1787,7 +1849,7 @@
 
     /* The plus at the strip's end opens the sheet "Pictures of <variant>". */
     function imageAddChip(variant) {
-        var title = label('pics_variant_title').replace('{variant}', variant || '');
+        var title = label('pics_variant_title').replace('{variant}', function () { return variant || ''; });
 
         return '<button type="button" class="pg-pics-vt pg-pics-vt-add pg-pb-chip-add" aria-haspopup="dialog" aria-expanded="false"' +
             ' data-pg-variant="' + esc(variant || '') + '" aria-label="' + esc(title) + '" title="' + esc(title) + '">' +
@@ -1929,7 +1991,7 @@
             if (isUploadable(file)) {
                 entries.push({ file: file, $tile: $() });
             } else {
-                refused.push(label('pic_not_picture').replace('{file}', file.name || ''));
+                refused.push(label('pic_not_picture').replace('{file}', function () { return file.name || ''; }));
             }
         });
 
@@ -1942,7 +2004,7 @@
         }
 
         var $busy = $('<span class="pg-pics-vt is-busy" role="status"><span class="pg-pics-vt-prog" aria-hidden="true"><span class="pg-pic-prog-bar"></span></span>' +
-            '<span class="visually-hidden">' + esc(label('pic_uploading').replace('{file}', entries[0].file.name || '')) + '</span></span>');
+            '<span class="visually-hidden">' + esc(label('pic_uploading').replace('{file}', function () { return entries[0].file.name || ''; })) + '</span></span>');
 
         $strip.children('.pg-pb-chip-add').before($busy);
 
@@ -2026,7 +2088,7 @@
 
         menu.sheet({
             opener: opener,
-            title: label('pics_variant_title').replace('{variant}', opener.getAttribute('data-pg-variant') || ''),
+            title: label('pics_variant_title').replace('{variant}', function () { return opener.getAttribute('data-pg-variant') || ''; }),
             sub: product.length ? label('pics_variant_from') : label('pics_variant_none'),
             rows: rows,
             label: label,
@@ -2120,6 +2182,8 @@
                 options.push({
                     attr_id:   String($card.data('attr-id')),
                     attr_name: String($card.data('attr-name')),
+                    // The title shoppers read; attr_name is the panel's.
+                    attr_title: String($card.data('attr-title')),
                     option_id: $(this).val(),
                     label:     $(this).data('label')
                 });
@@ -3522,15 +3586,18 @@
            The first version listed each combination as a chip. Sixteen variants
            produced sixteen chips on one nowrap line, which ran out of the panel
            and across the form — and it was describing a page that never looks
-           like that. */
-        var dimensions = selectedDimensions();
+           like that. A quality of the product is chosen here and by no
+           shopper. */
+        var dimensions = $.grep(selectedDimensions(), function (options) {
+            return !$('.pg-pb-attribute[data-attr-id="' + options[0].attr_id + '"]').is('[data-pg-no-choice]');
+        });
         var picks      = '';
         var shown      = Math.min(dimensions.length, 3);
         var i;
 
         for (i = 0; i < shown; i++) {
             picks += '<div class="pg-pb-wf-select">' +
-                '<span class="text-truncate">' + esc(dimensions[i][0].attr_name) + '</span>' +
+                '<span class="text-truncate">' + esc(dimensions[i][0].attr_title) + '</span>' +
                 '<i class="bi bi-chevron-down"></i></div>';
         }
 
@@ -4036,6 +4103,13 @@
        opened it takes the focus. Not when the operator has moved on while an
        option was being saved. */
     function closeOptionAdd($wrap) {
+
+        /* The number box stays open, empty for the next one. */
+        if ($wrap.is('[data-pg-number]')) {
+            $wrap.find('.pg-pb-option-add-input').val('').removeClass('is-invalid').trigger('focus');
+            return;
+        }
+
         var active = document.activeElement;
         var mine = !active || active === document.body || $wrap[0].contains(active);
 
@@ -4082,15 +4156,27 @@
             label:        value
         }).done(function (option) {
 
-            /* Insert before the add control so the "+" stays at the end. */
-            $wrap.before(option.html);
+            if (!option.found) {
+
+                /* Insert before the add control so the "+" stays at the end. */
+                if ($wrap.is('[data-pg-number]')) {
+                    $card.find('.pg-pb-chiprow').append(option.html);
+                } else {
+                    $wrap.before(option.html);
+                }
+
+                /* The default-option select is a second list of the same options. */
+                $card.find('.pg-pb-attr-default').append(
+                    $('<option>').attr('value', option.id).text(option.text || option.label));
+            }
+
             closeOptionAdd($wrap);
 
-            /* The default-option select is a second list of the same options. */
-            $card.find('.pg-pb-attr-default').append(
-                $('<option>').attr('value', option.id).text(option.label));
-
-            renderMatrix();
+            /* Ticked as a hand would: on Edit Product it takes the place of
+               the option the product had, and the variants are drawn again. */
+            $card.find('.pg-pb-option').filter(function () {
+                return this.value === String(option.id);
+            }).prop('checked', true).trigger('change');
 
         }).fail(function (message) {
             $input.addClass('is-invalid');
@@ -4435,7 +4521,8 @@
             rows:      typedValues,
             recurring: recurring,
             pictures:  keptPictures(),
-            bundle:    window.pgBundleCard ? window.pgBundleCard.rows() : []
+            bundle:    window.pgBundleCard ? window.pgBundleCard.rows() : [],
+            views:     window.pgViewPictures ? window.pgViewPictures.values() : {}
         };
     }
 
@@ -4451,6 +4538,7 @@
                 value: tileStoredName($item),
                 src:   $item.find('.pg-pic-img').attr('data-pg-full') || '',
                 small: $item.find('.pg-pic-mark-warn').length > 0,
+                alt:   $item.attr('data-pg-alt'),
                 facts: {
                     id:        $item.attr('data-pg-id'),
                     folder:    $item.attr('data-pg-folder'),
@@ -4521,8 +4609,13 @@
                 return tileStoredName($(this)) === picture.value;
             }).first();
 
-            $container.append($tile.length ? $tile
-                : window.pgPicsTile(picture.src, 'selected_images[]', picture.value, picture.value, picture.facts));
+            $tile = $tile.length ? $tile
+                : $(window.pgPicsTile(picture.src, 'selected_images[]', picture.value, picture.value, picture.facts));
+            $container.append($tile);
+
+            if (typeof picture.alt === 'string') {
+                setAlt($tile, picture.alt);
+            }
 
             if (picture.small) {
                 markSmall(picture.value);
@@ -4989,6 +5082,15 @@
             return stopSubmit(event, $discount, '');
         }
 
+        /* A number typed and not used yet would be left out without a word. */
+        var $number = $('[data-pg-number] .pg-pb-option-add-input:visible').filter(function () {
+            return this.value.trim() !== '';
+        }).first();
+
+        if ($number.length) {
+            return stopSubmit(event, $number, label('number_not_used'));
+        }
+
         $('#variants_json').val(JSON.stringify(collectVariants()));
         /* Says the ticks above were read: an empty list then means "no
            attribute", which the edit save writes, rather than a post that
@@ -5116,6 +5218,46 @@
         pbSnapshot = pbState();
     });
 
+    /* An assistant changed the product while it is open (pg_record_follow.js):
+       the pictures are this script's own to draw, and the new values are what
+       the screen now stands at. */
+    $form[0].pgRecordOwn = {
+        'selected_images[]': function (fresh) {
+
+            footReset();
+            takeKeptPictures($(fresh).find('#software_image_picker_container').children('.item').map(function () {
+
+                var $item = $(this);
+
+                return {
+                    value: tileStoredName($item),
+                    src:   $item.find('.pg-pic-img').attr('data-pg-full') || '',
+                    small: false,
+                    alt:   $item.attr('data-pg-alt'),
+                    facts: {
+                        id:        $item.attr('data-pg-id'),
+                        folder:    $item.attr('data-pg-folder'),
+                        width:     $item.attr('data-pg-w'),
+                        height:    $item.attr('data-pg-h'),
+                        size:      $item.attr('data-pg-bytes'),
+                        type:      $item.attr('data-pg-type'),
+                        optimized: $item.attr('data-pg-opt'),
+                        edit:      $item.attr('data-pg-edit') === '1'
+                    }
+                };
+            }).get());
+        }
+    };
+
+    $form[0].pgRecordTyped = function () {
+        return (pbSnapshot !== null) && (pbChanged(pbSnapshot) || pbRichDirty());
+    };
+
+    $form.on('pg-record-followed', function () {
+        updatePreview();
+        pbSnapshot = pbState();
+    });
+
     /* The browser fills the fields after the scripts have run, before this
        event. A page it kept whole (persisted) still has its rows; only the
        submit it left with is over, so leaving asks again. */
@@ -5142,6 +5284,10 @@
 
         if (window.pgBundleCard) {
             window.pgBundleCard.put(kept.bundle);
+        }
+
+        if (window.pgViewPictures) {
+            window.pgViewPictures.put(kept.views || {});
         }
 
         /* With the variants switch off no tick may stand behind its closed

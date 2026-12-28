@@ -668,6 +668,56 @@ function ws_folder_revoke($folder_id, $user_ids)
 }
 
 /**
+ * What the deletion of a channel or a note does to the folder it leaves
+ * behind: the folder and those below it are private, and nobody keeps a right
+ * there, an edit right given by hand neither, but a note's author on the
+ * note's folder (ws_note_folder_keep_author()). A folder below it that belongs
+ * to a record that is there keeps its own. Called in the transaction that
+ * deletes the record.
+ *
+ * @param int $folder_id
+ * @param int $author_id the note's author, 0 for a channel or when the author
+ *                       does not keep the files
+ */
+function ws_folder_left_behind($folder_id, $author_id = 0)
+{
+    $folder_id = (int) $folder_id;
+    $author_id = (int) $author_id;
+
+    if (($folder_id <= 0) || (ws_folder_place($folder_id) === 'gone')) {
+        return;
+    }
+
+    $ids = array($folder_id);
+
+    for ($level = $ids; $level;) {
+        $level = array_map('intval', (array) db_values("SELECT folder_id FROM folder WHERE folder_parent IN (" . implode(',', $level) . ")"));
+
+        foreach ($level ? array('ws_channels', 'ws_notes') : array() as $table) {
+            $level = ($level && pg_schema_has($table, 'folder_id'))
+                ? array_diff($level, array_map('intval', (array) db_values("SELECT folder_id FROM " . $table . " WHERE folder_id IN (" . implode(',', $level) . ")")))
+                : $level;
+        }
+
+        $level = array_diff($level, $ids);
+        $ids = array_merge($ids, $level);
+    }
+
+    $in = implode(',', $ids);
+
+    if ($author_id > 0) {
+        ws_note_folder_keep_author($folder_id, $author_id);
+    }
+
+    db("DELETE FROM aclfolder WHERE aclfolder_folder IN (" . $in . ")"
+        . (($author_id > 0) ? " AND NOT (aclfolder_folder = '" . $folder_id . "' AND aclfolder_user = '" . $author_id . "')" : ""));
+
+    pg_cloudflare_note_files(array(), $ids);
+    db("UPDATE folder SET folder_access_control_type = 'private'
+        WHERE folder_id IN (" . $in . ") AND (folder_access_control_type IS NULL OR folder_access_control_type <> 'private')");
+}
+
+/**
  * Keeps a channel's folder rights in step with who is in the channel, and
  * the folders of the notes shared in it (includes/workspace/notes.php). A
  * folder in the Recycle Bin follows too: it comes back with its rights.
@@ -886,6 +936,23 @@ function ws_store_file_bytes($channel, $original_name, $extension, $binary, $use
         return array('ok' => false, 'error' => ws_folder_fault());
     }
 
+    return ws_store_file_in($folder_id, (int) $channel['id'], $original_name, $extension, $binary, $user_id);
+}
+
+/**
+ * Keeps inspected bytes as a new file of one folder, with its row in the
+ * file manager. Who may write in the folder is the caller's to ask.
+ *
+ * @param int    $folder_id     0 for none (the schema not updated yet)
+ * @param int    $channel_id    named in the file's name when there is no folder
+ * @param string $original_name the name as ws_upload_inspect() cleaned it
+ * @param string $extension
+ * @param string $binary
+ * @param int    $user_id       the owner of the file manager row
+ * @return array ok, error, file_id, name (the name the author gave it)
+ */
+function ws_store_file_in($folder_id, $channel_id, $original_name, $extension, $binary, $user_id)
+{
     // In a folder the file keeps a name a person can read; without one (the
     // schema not updated yet) it keeps the old channel-marked name.
     if ($folder_id > 0) {
@@ -895,7 +962,7 @@ function ws_store_file_bytes($channel, $original_name, $extension, $binary, $use
             $stored_name = get_unique_name(array('name' => $stored_name, 'type' => 'file'));
         }
     } else {
-        $stored_name = 'ws-' . (int) $channel['id'] . '-' . time() . '-' . bin2hex(random_bytes(6)) . '.' . $extension;
+        $stored_name = 'ws-' . (int) $channel_id . '-' . time() . '-' . bin2hex(random_bytes(6)) . '.' . $extension;
     }
 
     $stored_path = FILE_DIRECTORY_PATH . '/' . $stored_name;
@@ -1035,7 +1102,8 @@ function ws_message_send_file_bytes($viewer, $channel, $body, $original_name, $b
         // A file joining a group without words of its own asks nobody: the
         // head's request reads every file (ws_file_groups.php), and a
         // discussion's followed agent would drop it for this one.
-        $result['asked'] = (empty($options['app_id']) && empty($options['via_client_id']) && (($result['file_group'] === 0) || (trim((string) $body) !== ''))) ? ws_voice_posted($viewer, $channel, $result['message_id'], $body, $stored['name'], $queued) : array();
+        // One posted by no hand (unattended) asks nobody either.
+        $result['asked'] = (empty($options['app_id']) && empty($options['unattended']) && empty($options['via_client_id']) && (($result['file_group'] === 0) || (trim((string) $body) !== ''))) ? ws_voice_posted($viewer, $channel, $result['message_id'], $body, $stored['name'], $queued) : array();
     }
 
     return $result;
@@ -1318,6 +1386,7 @@ function ws_file_usage($viewer, $file_id, $limit = 40)
         WHERE file_id = '" . $file_id . "' AND deleted_at = 0
         ORDER BY id DESC
         LIMIT 200");
+    $rows = ws_rows_as_read($viewer, $rows);
 
     $senders = ws_record_ref_senders($rows);
 

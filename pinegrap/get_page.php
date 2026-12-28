@@ -177,7 +177,8 @@ if (isset($_GET['page']) && $_GET['page'])
 				$form_list_view = db_item("SELECT
                             form_list_view_pages.custom_form_page_id,
                             form_item_view_page.page_name AS form_item_view_page_name,
-                            form_item_view_page.page_folder AS form_item_view_page_folder
+                            form_item_view_page.page_folder AS form_item_view_page_folder,
+                            form_list_view_pages.form_item_view_page_id
                         FROM form_list_view_pages
                         LEFT JOIN page AS form_item_view_page ON form_list_view_pages.form_item_view_page_id = form_item_view_page.page_id
                         WHERE
@@ -204,7 +205,7 @@ if (isset($_GET['page']) && $_GET['page'])
 					// the page that shows it: never drawn at the old name.
 					if (((string) $_GET['r'] === '') && function_exists('pg_record_old_address_record')) {
 						$pg_old_record = pg_record_old_address_record($form_list_view['custom_form_page_id'], $address_name);
-						if ($pg_old_record && ((string) $page_name !== '') && check_view_access($form_list_view['form_item_view_page_folder'], true)) {
+						if ($pg_old_record && ((string) $page_name !== '') && pg_page_view_access($form_list_view['form_item_view_page_id'], $form_list_view['form_item_view_page_folder'], true)) {
 							// A record without a name today is opened by its
 							// code, on the page that shows it.
 							$pg_old_record_page = ((string) $pg_old_record['address_name'] !== '') ? $page_name_before_slash : $page_name;
@@ -248,7 +249,7 @@ if ((ECOMMERCE == true) && (AFFILIATE_PROGRAM == true) && ((isset($_GET['a']) ==
 
 // An affiliate's or a customer's referral link: the code kept for the visit
 // when visitor tracking is off, and a referral's friend offer in the cart
-// (includes/fn/widgets_affiliate_sign_up.php, includes/fn/referral.php).
+// (includes/fn/widget_helpers.php, includes/fn/referral.php).
 if ((ECOMMERCE == true) && isset($_GET['a']) && ($_GET['a'] != ''))
 {
 	pg_aff_link_arrival($_GET['a']);
@@ -337,7 +338,7 @@ if (function_exists('waf_ai_fetch_page')) {
 }
 // Determine if user has edit access to page.
 // We will use this in several places below.
-if (check_edit_access($folder_id) == true)
+if (pg_page_edit_access($page_id, $folder_id) == true)
 {
 	$edit_access = true;
 }
@@ -382,7 +383,7 @@ case 'login':
 	// If the user is already logged in and the user does not have edit access to this page,
 	// then send user to the login home.  We don't want to send users with edit access to the login home,
 	// because we want to allow them to view this page in order to be able to edit it.
-	if ((pg_session_signed_in() == true) && (check_edit_access($folder_id) == false))
+	if ((pg_session_signed_in() == true) && ($edit_access == false))
 	{
 		send_user_to_login_home();
 	}
@@ -400,7 +401,7 @@ case 'registration entrance':
 	// If the user is already logged in and the user does not have edit access to this page,
 	// then send user to the login home.  We don't want to send users with edit access to the login home,
 	// because we want to allow them to view this page in order to be able to edit it.
-	if ((pg_session_signed_in() == true) && (check_edit_access($folder_id) == false))
+	if ((pg_session_signed_in() == true) && ($edit_access == false))
 	{
 		send_user_to_login_home();
 	}
@@ -410,7 +411,7 @@ case 'membership entrance':
 	// then send user to the login home.  We don't want to send users with edit access to the login home,
 	// because we want to allow them to view this page in order to be able to edit it.
 	// An account without a membership stays: it types its member number here.
-	if ((pg_session_signed_in() == true) && (check_edit_access($folder_id) == false))
+	if ((pg_session_signed_in() == true) && ($edit_access == false))
 	{
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_link.php');
 
@@ -487,7 +488,9 @@ case 'form item view':
 	}
 break;
 }
-$access_control_type = get_access_control_type($folder_id);
+// A draft asks for a sign-in whatever the type of the folder it sits in.
+$pg_page_is_draft = pg_page_is_draft($folder_id);
+$access_control_type = $pg_page_is_draft ? 'private' : get_access_control_type($folder_id);
 // do different things depending on access control type of page. On a page
 // in another language (/en/...) every script it sends the visitor to carries
 // that language (pg_tr_script_url()), and a designed sign-in page is that
@@ -511,6 +514,12 @@ case 'private':
 	else
 	{
 		$access_check = check_private_access($folder_id);
+		// Who views a draft follows the folder it is published to.
+		if ($pg_page_is_draft)
+		{
+			$access_check['access'] = pg_page_view_access($page_id, $folder_id);
+			$access_check['expired'] = $access_check['expired'] && !$access_check['access'];
+		}
 		// If the user's private access to this folder has expired, then log activity and output error.
 		if ($access_check['expired'] == true)
 		{
@@ -559,7 +568,7 @@ case 'membership':
 		exit();
 	}
 	// if user does not have edit rights to this folder, then we need to validate membership
-	if (check_edit_access($folder_id) == false)
+	if ($edit_access == false)
 	{
 		// The signed-in account's own membership, as it was loaded by its
 		// user id (initialize_user()), the way get_file.php reads it. An
@@ -1228,7 +1237,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 									// has edit access to custom form.
 									$custom_form_folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . escape($custom_form_page_id) . "'");
 									// If user has edit access to custom form, then remember that.
-									if (check_edit_access($custom_form_folder_id) == true)
+									if (pg_page_edit_access($custom_form_page_id, $custom_form_folder_id) == true)
 									{
 										$edit_custom_form_access = true;
 									}
@@ -1345,7 +1354,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                             $sql_join
                             WHERE
                                 (forms.page_id = '" . escape($custom_form_page_id) . "')
-                                " . pg_form_list_view_complete_sql(false) . "
+                                " . pg_form_list_view_complete_sql(false) . pg_form_list_view_attendees_sql($custom_form_page_id) . "
                                 $sql_where
                                 $sql_viewer_filter
                                 " . ($rss_extra['where'] ?? '') . "
@@ -1549,7 +1558,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                             WHERE
 
                                 forms.page_id = '" . escape($custom_form_page_id) . "'
-                                " . pg_form_list_view_complete_sql(false) . "
+                                " . pg_form_list_view_complete_sql(false) . pg_form_list_view_attendees_sql($custom_form_page_id) . "
 
                                 $sql_filters
                                 " . ($rss_extra['where'] ?? '') . "
@@ -2192,10 +2201,14 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				}
 				// get all products in the current product group
 				$products = get_products_in_product_group($product_group['id'], $multilevel);
+				// Without what only pages closed to the visitor list.
+				require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+				$products = pg_catalog_open_items((array) $products);
 				// Get prices for products that have been discounted by offers, so we can include sale price in RSS.
 				$discounted_product_prices = get_discounted_product_prices(false);
 				// The products' gallery pictures, read once (empty under the
 				// Structured data switch turned off).
+				pg_widget_load('catalog');
 				$rss_product_galleries = _pg_product_rss_galleries(array_column((array) $products, 'id'));
 				// The products' own pictures and their groups', read once: none whose file was deleted.
 				$rss_product_pictures = pg_shop_product_pictures(array_column((array) $products, 'id'));
@@ -2484,6 +2497,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 			$_pg_rss_parts = pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_description, $_pg_rss_list['feed'] + array('channel_title' => $_pg_rss_list['name']));
 		} else {
 			$output_google_declaration = ' xmlns:g="http://base.google.com/ns/1.0"';
+			pg_widget_load('catalog');
 			$_pg_rss_parts = _pg_build_catalog_listing_rss_parts($page_id, $page_name, $_pg_rss_list['feed']);
 		}
 		$output_channel_title = $_pg_rss_parts['title'];
@@ -2507,6 +2521,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 	elseif ($access_control_type == 'public' && pg_sw_feature_off('catalog_listing') === '' && ($_pg_rss_widget = _pg_find_system_widget_on_page($page_id, 'catalog_listing')))
 	{
 		$output_google_declaration = ' xmlns:g="http://base.google.com/ns/1.0"';
+		pg_widget_load('catalog');
 		$_pg_rss_parts = _pg_build_catalog_listing_rss_parts($page_id, $page_name, $_pg_rss_widget);
 		$output_channel_title = $_pg_rss_parts['title'];
 		$output_channel_link = $_pg_rss_parts['link'];
@@ -2516,6 +2531,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 	elseif ($access_control_type == 'public' && ($_pg_rss_widget = _pg_find_system_widget_on_page($page_id, 'catalog_item_view')))
 	{
 		$output_google_declaration = ' xmlns:g="http://base.google.com/ns/1.0"';
+		pg_widget_load('catalog');
 		$_pg_rss_parts = _pg_build_catalog_item_rss_parts($page_id, $page_name, $_pg_rss_widget);
 		$output_channel_title = $_pg_rss_parts['title'];
 		$output_channel_link = $_pg_rss_parts['link'];
@@ -2707,7 +2723,9 @@ else
 	// cache keeps that copy under the variant.
 	$pg_experiment = function_exists('pg_experiment_serve') ? pg_experiment_serve($page_id, $view_page_mode, $email_mode) : null;
 	$pg_link_session = pg_short_link_answer_waits() ? $_SESSION : null;
-	$content = get_page_content($page_id, '', '', $view_page_mode, $email_mode, array() , $toolbar, $device_type);
+	$content = pg_page_drawing(function () use ($page_id, $view_page_mode, $email_mode, $toolbar, $device_type) {
+		return get_page_content($page_id, '', '', $view_page_mode, $email_mode, array() , $toolbar, $device_type);
+	});
 	$rendered_html_page = true;
 	// The product or record a short link leads to is there. What drawing the
 	// page took from the session (a notice shown once) is given back: this
@@ -2747,6 +2765,22 @@ else
 	// if the toolbar should be outputted, then output it
 	if ($toolbar == true)
 	{
+		// A page without a style is an empty answer: whoever may edit it reads
+		// why, and where the style is chosen. Before the toolbar, which goes
+		// into the document this one brings.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_no_design.php');
+		$content = pg_page_no_design_inject($content, array(
+			'page_id' => (int) $page_id,
+			'page_folder' => (int) $folder_id,
+			'title' => (trim((string) $page_title) !== '') ? $page_title : $page_name,
+		), array(
+			'toolbar' => $toolbar,
+			'edit_access' => $edit_access,
+			'email' => $email_mode,
+			'style_id' => STYLE_ID,
+			'role' => $user['role'],
+		));
+
 		$output_mobile_border_constraint = '';
 		// if the device type is mobile then output mobile border constraint
 		if ($device_type == 'mobile')
@@ -3364,6 +3398,19 @@ if (function_exists('pg_version_assets') && empty($pg_feed_kept)) {
 	$content = pg_version_assets($content);
 }
 
+// A lesson page without a "Mark as done" block and a classroom page without
+// any course block get the standard one, for the member the gate let in
+// (includes/fn/course_blocks.php). Here the whole page is drawn, so a block in
+// a shared region is seen. Not in an e-mail, nor where the page is edited.
+if ($rendered_html_page && empty($email_mode) && ($view_page_mode !== 'edit') && function_exists('pg_course_page_part')) {
+	$pg_course_part = pg_course_page_part($page_id);
+
+	if ($pg_course_part !== null) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php');
+		$content = pg_course_standard_blocks($content, $page_id, $pg_course_part);
+	}
+}
+
 // The notice a closed lesson left for its classroom page, shown once
 // (includes/fn/courses.php); it marks the page as drawn for this member alone.
 if (function_exists('pg_course_notice_inject') && $rendered_html_page) {
@@ -3378,7 +3425,8 @@ if (function_exists('pg_sw_record_staff_preview_inject') && $rendered_html_page)
 }
 
 // The real-user speed beacon (includes/fn/page_vitals.php): only on the page a
-// visitor sees, never to staff, the panel's preview or a background render.
+// visitor sees, never to staff (also while they act as a customer: the beacon
+// itself opens no session), the panel's preview or a background render.
 // Before the page cache, so the stored copy measures its visits too.
 if (function_exists('pg_vitals_beacon_inject')) {
 	$content = pg_vitals_beacon_inject($content, $page_id, array(
@@ -3386,7 +3434,8 @@ if (function_exists('pg_vitals_beacon_inject')) {
 		'toolbar' => $toolbar,
 		'panel_preview' => $pg_panel_preview,
 		'background' => pg_seo_rendering(),
-		'staff' => isset($user) && is_array($user) && ((int) $user['role'] < 3),
+		'staff' => (isset($user) && is_array($user) && ((int) $user['role'] < 3))
+			|| pg_consent_staff_session($_SESSION['software'] ?? null),
 	));
 }
 
@@ -3402,6 +3451,7 @@ if (function_exists('pg_clicks_beacon_inject')) {
 		'staff' => isset($user) && is_array($user) && ((int) $user['role'] < 3),
 		'signed_in' => (bool) USER_LOGGED_IN,
 		'public' => ($access_control_type == 'public'),
+		'page_type' => (string) $page_type,
 	));
 }
 

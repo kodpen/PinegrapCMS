@@ -265,7 +265,7 @@ function ws_wtable_link_readable($viewer, $table_id)
 function ws_wtable_link_table_read($viewer, $table_id)
 {
     static $seen = array();
-    $key = (int) ($viewer['id'] ?? 0) . ':' . (int) $table_id;
+    $key = ws_person_key($viewer['id'] ?? 0) . ':' . (int) $table_id;
 
     if (!array_key_exists($key, $seen)) {
         $table = ((int) $table_id > 0) ? ws_wtable((int) $table_id) : null;
@@ -451,6 +451,8 @@ function ws_wtable_link_choice_now($viewer, $column, $row_id, &$kept = null)
 function ws_wtable_link_import_rows($viewer, $columns)
 {
     $out = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach ((array) $columns as $column_id => $column) {
         $table_id = ws_wtable_link_table($column);

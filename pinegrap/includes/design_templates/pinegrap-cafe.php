@@ -763,7 +763,7 @@ $origin_cards = function () use ($el, $heading, $para, $icon, $span, $col, $attr
                         $span(lang('Roast'), 'text-body-secondary', lang('Label')),
                         $span($o['roast'], 'fw-semibold', lang('Value')),
                     )),
-                    $el('div', 'progress mb-3', lang('Roast Level'), array(
+                    $el('div', 'progress pg-progress-fill mb-3', lang('Roast Level'), array(
                         $el('div', 'progress-bar w-' . (int)$o['level'], lang('Roast Bar')),
                     ), array('_attrs' => array(
                         $attr('role', 'progressbar'),
@@ -5019,7 +5019,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.10',
+    'version'     => '1.5.12',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.
@@ -5127,7 +5127,7 @@ return array(
     // picture) on the contact page, the Cafe family's counter hero (the
     // tall picture, today's board, its figures) and brew guide on the home.
     'assets'      => array(
-        'css' => pg_design_template_user_styles(array('locations-map', 'cafe-counter', 'cafe-brew')),
+        'css' => pg_design_template_user_styles(array('locations-map', 'cafe-counter', 'cafe-brew', 'pg-progress-fill')),
     ),
 
     'shared'      => array(

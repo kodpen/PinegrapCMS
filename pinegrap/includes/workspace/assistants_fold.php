@@ -19,17 +19,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The rows' keys in reading order: Claude, Pinegrap AI, Daily digest,
- * Agents, Use by person, MCP servers, Voice, Canvas templates, Bulk changes, Assistant jobs
- * in flows. A key is
- * its card's id without
- * pgset-.
+ * The rows' keys in reading order: Claude, Pinegrap AI, Site keeper, Daily digest,
+ * Content rules, Agents, Use by person, MCP servers, Voice, Canvas templates, Changes
+ * without asking, Assistant jobs in flows. A key is its card's id without pgset-.
  *
  * @return string[]
  */
 function ws_assistants_fold_order()
 {
-    return array('ws-claude', 'ws-ai', 'ws-digest', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-bulk', 'ws-assist');
+    return array('ws-claude', 'ws-ai', 'ws-keeper', 'ws-digest', 'ws-content-rules', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-standing', 'ws-assist');
 }
 
 /**
@@ -45,8 +43,12 @@ function ws_assistants_fold_face($key)
             return array('name' => lang('Claude'), 'icon' => 'bi-stars', 'tone' => 'pg-tone-violet');
         case 'ws-ai':
             return array('name' => lang('Pinegrap AI'), 'icon' => 'bi-cpu', 'tone' => 'pg-tone-blue');
+        case 'ws-keeper':
+            return array('name' => lang('Site keeper'), 'icon' => 'bi-house-check', 'tone' => 'pg-tone-teal');
         case 'ws-digest':
             return array('name' => lang('Daily digest'), 'icon' => 'bi-journal-text', 'tone' => 'pg-tone-teal');
+        case 'ws-content-rules':
+            return array('name' => lang('Content rules'), 'icon' => 'bi-card-checklist', 'tone' => 'pg-tone-amber');
         case 'ws-agents':
             // "Agents" alone is the real-estate template's estate agents.
             return array('name' => lang('Workspace agents'), 'icon' => 'bi-robot', 'tone' => 'pg-tone-teal');
@@ -58,10 +60,10 @@ function ws_assistants_fold_face($key)
             return array('name' => lang('Canvas templates'), 'icon' => 'bi-easel', 'tone' => '');
         case 'ws-assist':
             return array('name' => lang('Assistant jobs in flows'), 'icon' => 'bi-stars', 'tone' => 'pg-tone-violet');
-        case 'ws-use':
-            return array('name' => lang('Use by person'), 'icon' => 'bi-people', 'tone' => 'pg-tone-blue');
+        case 'ws-standing':
+            return array('name' => lang('Changes without asking'), 'icon' => 'bi-check2-circle', 'tone' => 'pg-tone-teal');
         default:
-            return array('name' => lang('Bulk changes'), 'icon' => 'bi-collection', 'tone' => '');
+            return array('name' => lang('Use by person'), 'icon' => 'bi-people', 'tone' => 'pg-tone-blue');
     }
 }
 
@@ -240,14 +242,21 @@ function ws_assistants_fold_templates($count)
 }
 
 /**
- * The bulk changes' line: what the one switch says.
+ * The line under the rows saying where bulk deletes by the assistants are
+ * allowed. A holder of the Workspace settings right who is no manager may not
+ * open that category: the place is named without a link.
  *
- * @param bool $delete_allowed
- * @return array line, pill, attention
+ * @param bool $link the reader may open Accounts and sign-in
+ * @return string HTML
  */
-function ws_assistants_fold_bulk($delete_allowed)
+function ws_assistants_fold_bulk_line($link)
 {
-    return array('line' => $delete_allowed ? lang('Bulk deletes may be proposed') : lang('Bulk deletes are off'), 'pill' => null, 'attention' => false);
+    $place = h(lang('Accounts and sign-in') . ' › ' . lang('Deleting many at once'));
+
+    return '
+    <p class="pg-field-help pg-text-meta fg-secondary mt-5 mb-0">' . lang(array('string' => 'Whether the assistants may propose deleting records in bulk is set in {var:1}.', 'vars' => array(
+        $link ? '<a class="pg-link-secondary" href="#settings/security/pgset-deletion">' . $place . '</a>' : $place,
+    ))) . '</p>';
 }
 
 /* ---------------------------------------------------------------------------

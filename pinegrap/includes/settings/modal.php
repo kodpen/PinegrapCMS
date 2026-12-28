@@ -38,14 +38,13 @@ function pg_settings_modal_reader($user)
 
     $id = isset($user['id']) ? (int) $user['id'] : 0;
 
+    if (!defined('PG_SETTINGS_MENU')) {
+        define('PG_SETTINGS_MENU', true);
+    }
+
+    include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
     if (!isset($readers[$id])) {
-
-        if (!defined('PG_SETTINGS_MENU')) {
-            define('PG_SETTINGS_MENU', true);
-        }
-
-        include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
-
         $readers[$id] = pg_settings_reader($user);
     }
 
@@ -219,6 +218,8 @@ function pg_settings_modal_markup($user)
     data-pgdiscard="' . h(lang('Close Without Saving')) . '"
     data-pgswitch="' . h(lang('The changes on this screen have not been saved. Leave this section anyway?')) . '"
     data-pgswitchdiscard="' . h(lang('Switch Without Saving')) . '"
+    data-pgpart="' . h(lang('The changes on this screen have not been saved. Leave the settings anyway?')) . '"
+    data-pgpartdiscard="' . h(lang('Leave Without Saving')) . '"
     data-pgstay="' . h(lang('Keep Editing')) . '"
     data-pgclose="' . h(lang('Close')) . '"
     data-pgfailed="' . h(lang('The request could not be completed. Please try again.')) . '"

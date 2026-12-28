@@ -11,7 +11,7 @@ module: application_programs
 ## Which paths enter a completed record?
 - Every staff path that completes a record, and the site form. Architect (2026-12-19, agent channel message 4431): records typed in by staff on Add Submitted Form or imported never reached the review list, so they enter too (#16964).
 - The site form: `custom_form.php`.
-- Edit's "Convert Complete", the list's Status and the designer's Publish: `pg_submitted_form_completed_actions()` (`includes/fn/submitted_form_list_edit.php`).
+- Edit's "Convert Complete", the list's Status, the designer's Publish and an assistant's change that completes the record: `pg_submitted_form_completed_actions()` (`includes/fn/submitted_form_list_edit.php`).
 - Add Submitted Form's "Save and Complete", the Site API's create of a completed submission (`includes/api/resources/forms.php`) and the designer's new record saved complete (`includes/fn/record_new.php`): `pg_submitted_form_create()` (`includes/fn/submitted_form_writes.php`), after every answer and signature is stored.
 - Import Submitted Forms (`import_submitted_forms.php`): a row whose status column reads complete (`pg_submitted_form_import_complete()` is `'1'`, or no status column), after its answers are stored. A row imported incomplete does not enter.
 - A record saved for later ("Save for later", an incomplete import row, an API create with `complete` false) enters only when it is completed later through one of the paths above.
@@ -19,7 +19,7 @@ module: application_programs
 
 ## Does the entry follow an answer changed later?
 - Yes. `pg_application_entry_recheck()` reads the category and the eligibility again from the answers, as the correction link does. `pg_record_revision_after()` calls it, where every save of a record's answers ends: Edit Submitted Form and the site's record page, the list, the API, the Workspace, the designer, Find and Replace, a restored revision.
-- A decided entry stays as it was decided; one let in with a note stays let in and only its category moves. A change is an `audit_log` line `update` on `application_entry`. "Give out entries" then follows the new category.
+- A decided entry stays as it was decided; one let in with a note stays let in and only its category moves. A change is an `audit_log` line `update` on `application_entry`. "Give out applications" then follows the new category.
 - Before (#19084), an entry stayed "Not eligible", or in the pool of a level its answer no longer named, until somebody let it in by hand.
 
 ## Is a record turned back to "Incomplete" an entry?

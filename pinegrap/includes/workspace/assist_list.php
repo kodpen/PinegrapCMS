@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** Records the editor's Preview names. */
 define('WS_ASSIST_PREVIEW_TITLES', 5);
 
@@ -127,7 +129,7 @@ function ws_assist_filters()
 function ws_assist_filter_label($filter)
 {
     if ((string) $filter['kind'] === 'not_looked') {
-        return lang(array('string' => 'Not looked at for {var:1} days', 'vars' => (int) $filter['days']));
+        return lang(array('string' => 'Not looked at for {var:1} day{suffix:1}', 'vars' => (int) $filter['days'], 'suffix' => ((int) $filter['days'] === 1) ? '' : 's'));
     }
 
     if ((string) $filter['kind'] === 'asked') {
@@ -267,9 +269,10 @@ function ws_assist_sources($actor)
         $collection = pg_schema_has('custom_form_pages', 'collection');
         $forms = (array) db_items("SELECT c.page_id, c.form_name, p.page_name, p.page_folder" . ($collection ? ', c.collection' : '') . "
             FROM custom_form_pages c JOIN page p ON p.page_id = c.page_id ORDER BY c.form_name, c.page_id");
+        $judged = pg_page_draft_judged_folders();
 
         foreach ($forms as $form) {
-            if (in_array((int) $form['page_folder'], $bin, true) || !ws_viewer_folder_open($actor, $form['page_folder'])) {
+            if (in_array((int) $form['page_folder'], $bin, true) || !ws_viewer_folder_open($actor, $judged[(int) $form['page_id']] ?? $form['page_folder'])) {
                 continue;
             }
 
@@ -296,7 +299,7 @@ function ws_assist_sources($actor)
     $folders = array();
 
     if (isset($readable['page'])) {
-        foreach ((array) db_values("SELECT DISTINCT page_folder FROM page") as $folder) {
+        foreach ((array) db_values('SELECT folder_id FROM folder') as $folder) {
             if (!in_array((int) $folder, $bin, true) && ws_viewer_folder_open($actor, $folder)) {
                 $folders[] = (int) $folder;
             }
@@ -310,7 +313,7 @@ function ws_assist_sources($actor)
             'review'  => $review ? 'page' : '',
             'table'   => 'page',
             'id'      => 'page.page_id',
-            'where'   => empty($folders) ? '0 = 1' : "page.page_folder IN ('" . implode("', '", $folders) . "')",
+            'where'   => pg_page_judged_folder_sql($folders),
             'changed' => 'page.page_timestamp',
             'translation' => $translates ? 'page' : '',
         ));
@@ -491,7 +494,8 @@ function ws_assist_list_cursor_end($after, $items)
 
 /**
  * A record's readable fields as text, a line each, the way the assistant
- * reads them and its hash is taken. Pure.
+ * reads them and its hash is taken. A yes/no field reads true or false, as a
+ * change of it is written: a false cast to text would be an empty value. Pure.
  *
  * @param array $fields name => value
  * @return string
@@ -501,6 +505,7 @@ function ws_assist_fields_text($fields)
     $lines = array();
 
     foreach ((array) $fields as $name => $value) {
+        $value = is_bool($value) ? ($value ? 'true' : 'false') : $value;
         $value = is_scalar($value) || ($value === null) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
         $lines[] = $name . ': ' . str_replace(array("\r\n", "\r"), "\n", $value);
     }
@@ -671,7 +676,8 @@ function ws_assist_list_take($actor, $config, $flow_id, $node_id, $job_id, $limi
         // The narrowing of the box's areas (translations: its languages).
         'scope'   => (array) ($config['scope'] ?? array()),
     );
-    $after = ws_assist_list_after($config['resume'], ws_assist_list_last_job($flow_id, $node_id, ($job_id > 0) ? $job_id : PHP_INT_MAX));
+    // A box tried again takes the records of its failed job (list_after).
+    $after = isset($config['list_after']) ? (int) $config['list_after'] : ws_assist_list_after($config['resume'], ws_assist_list_last_job($flow_id, $node_id, ($job_id > 0) ? $job_id : PHP_INT_MAX));
     $conditions = ws_assist_filter_conditions($source, $config['filters'], $context);
     $pick = ws_assist_list_pick($source, $conditions, $after, $limit);
 
@@ -802,14 +808,14 @@ function ws_assist_job_advance($job_id)
     $config = is_array($config) ? $config : array();
     $queued = (int) db_value("SELECT COUNT(*) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND status = 'queued'");
     $stopped = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
-    $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
+    $proposed = ws_assist_proposed_count((int) $job['id']);
     $verdict = ws_assist_advance_verdict($queued, $stopped, time() - (int) $job['started_at'], (int) ($config['time'] ?? WS_ASSIST_TIME),
         $proposed, ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed),
         (int) $job['tokens_in'] + (int) $job['tokens_out'], (int) ($config['token_budget'] ?? 0));
 
     // Pinegrap AI's jobs stop between records once the flows used the
     // site's share of its day.
-    if (($verdict === 'next') && ((string) $job['assistant'] === 'ai') && ws_assist_site_ai_spent()) {
+    if (($verdict === 'next') && ((string) $job['assistant'] === 'ai') && !pg_user_id_is_keeper($job['actor_id']) && ws_assist_site_ai_spent()) {
         $verdict = 'tokens';
     }
 

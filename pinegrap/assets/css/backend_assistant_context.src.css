@@ -3,8 +3,8 @@
  *
  * The panel Assistant's Context (assets/js/pg_assistant_context.js): the
  * Context row under the head, the ring beside Send and its popover, the
- * commands typed with "/" above the writing box, a command's figures as a
- * small card and New conversation's mark row. Joined to backend.min.css
+ * commands typed with "/" above the writing box and a command's figures as a
+ * small card. Joined to backend.min.css
  * after backend.src.css (includes/asset_lists/css/backend.txt).
  *
  * @author      Erdal Güral (Kodpen)
@@ -61,6 +61,13 @@
   gap: 8px;
   padding: 2px 0 4px;
 }
+/* A sentence under the pill: a part that is not watched, or why no picture. */
+.pg-assistant-watching {
+  flex-wrap: wrap;
+}
+.pg-assistant-watching > .pg-text-meta {
+  flex: 1 0 100%;
+}
 /* Who looked at this screen last, under "Watching this screen": its place is
    kept while it is empty, and a long name is cut, never the time. */
 .pg-assistant-looked {
@@ -87,6 +94,22 @@
 .pg-assistant-context-open {
   padding: 4px 0 8px;
   box-shadow: inset 0 -1px 0 var(--pg-border-color);
+}
+/* "My memory" in the opened Context of a window without a head menu. */
+.pg-assistant-context-open .pg-assistant-memory {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 24px;
+  margin: 6px 0;
+  padding: 0;
+  color: var(--pg-accent);
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-context-open .pg-assistant-memory:hover {
+  background: none;
+  text-decoration: underline;
 }
 .pg-assistant-bar {
   display: block;
@@ -125,6 +148,30 @@
 }
 .pg-assistant-shortened {
   margin: 6px 0 0;
+}
+.pg-assistant-leaves {
+  margin-top: 8px;
+  padding-top: 8px;
+  box-shadow: inset 0 1px 0 var(--pg-border-color);
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-leaves-title {
+  margin: 0 0 4px;
+  color: var(--pg-fg-2);
+}
+.pg-assistant-leaves-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+.pg-assistant-leaves-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pg-assistant-leaves-row .pg-button {
+  flex: none;
 }
 .pg-assistant-context-actions {
   display: flex;
@@ -221,6 +268,9 @@
 .pg-assistant-pop-foot {
   margin: 10px 0 0;
 }
+.pg-assistant-pop-ring {
+  margin: 0 0 10px;
+}
 /* The commands typed with "/", above the writing box. */
 .pg-assistant-commands {
   margin-bottom: 6px;
@@ -245,14 +295,21 @@
   color: var(--pg-fg-body);
   font-family: var(--pg-font-mono);
 }
-.pg-assistant-command span {
+.pg-assistant-command span:not(.pg-pill) {
   color: var(--pg-fg-2);
+}
+/* The assistants named with "@" that are not set up: the mark at the end. */
+.pg-assistant-names .pg-assistant-command {
+  align-items: center;
+}
+.pg-assistant-names .pg-pill {
+  margin-left: auto;
 }
 .pg-assistant-problem {
   margin: 6px 4px 0;
   color: var(--pg-danger-fg-emphasis);
 }
-/* A command's figures as a small card, and New conversation's mark row. */
+/* A command's figures as a small card. */
 .pg-assistant-figures {
   margin: 6px 0;
   padding: 10px 12px;
@@ -264,21 +321,6 @@
 .pg-assistant-figures > b {
   display: block;
   margin-bottom: 6px;
-}
-.pg-assistant-mark {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 4px;
-  color: var(--pg-fg-3);
-  font-weight: var(--pg-weight-strong);
-}
-.pg-assistant-mark::before,
-.pg-assistant-mark::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--pg-border-color);
 }
 
 /* The about line's words wrap whole instead of ending in an ellipsis: a

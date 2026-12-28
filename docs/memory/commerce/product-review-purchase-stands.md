@@ -21,5 +21,5 @@ module: reviews
 - Before, such an order opened a review that hid at once, and as the newest free order it was taken over an older one whose purchase stands (bug hunt of agent channel message 10333, #10652).
 
 ## When are the ratings worked out again?
-- `process_order_cancellation()` and `pg_order_restore_cancelled()` call `pg_review_refresh_order()` (every product on the order); both refunds, `pg_return_refund()` (also an unclear one) and `pg_order_refund_send()`, call `pg_review_order_refunded()`: the ratings, and for an order with every unit refunded the waiting review request and delivery survey (#20684).
+- `process_order_cancellation()` and `pg_order_restore_cancelled()` call `pg_review_refresh_order()` (every product on the order); both refunds, a return's (`pg_return_refund_book()`) and the order's (`pg_order_refund_book()`), once the money is known to be back, call `pg_review_order_refunded()`: the ratings, and for an order with every unit refunded the waiting review request and delivery survey (#20684).
 - Anything else (an order deleted, sites that cancelled before the change) waits for `pg_review_refresh_daily()`.

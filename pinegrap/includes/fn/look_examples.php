@@ -108,11 +108,12 @@ function pg_look_examples($prefix = 'light')
     $sections[] = array(
         'id'      => 'choice',
         'title'   => lang('Segmented control and status'),
-        'classes' => array('.pg-seg', '.pg-seg-item', '.pg-seg-count', 'aria-pressed', '.pg-pill', '.pg-tone-teal', '.pg-tone-amber', '.pg-tone-blue', '.pg-tone-rose', '.pg-tone-gray', '.pg-code-chip'),
+        'classes' => array('.pg-seg', '.pg-seg-item', '.pg-seg-count', '.pg-seg-count-late', 'spinner-border', 'aria-pressed', '.pg-pill', '.pg-tone-teal', '.pg-tone-amber', '.pg-tone-blue', '.pg-tone-rose', '.pg-tone-gray', '.pg-code-chip'),
         'html'    => '<div class="pg-look-line"><span class="pg-seg" role="group" aria-label="' . h(lang('Filter')) . '">'
             . '<button type="button" class="pg-seg-item" aria-pressed="true">' . h(lang('All')) . '</button>'
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Waiting')) . ' <span class="pg-seg-count">6</span></button>'
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('On the way')) . ' <span class="pg-seg-count">12</span></button>'
+            . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Draft')) . ' <span class="pg-seg-count pg-seg-count-late pg-tabular"><span class="spinner-border" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Loading...')) . '</span></span></button>'
             . '</span></div><div class="pg-look-line">'
             . '<span class="pg-pill pg-tone-teal">' . h(lang('Paid')) . '</span>'
             . '<span class="pg-pill pg-tone-amber">' . h(lang('Waiting')) . '</span>'
@@ -727,6 +728,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_timeline_pattern();
     $patterns[] = pg_look_examples_channel_bar_pattern();
     $patterns[] = pg_look_examples_question_stack_pattern();
+    $patterns[] = pg_look_examples_door_card_pattern();
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
     $patterns[] = pg_look_examples_people_picker_pattern($p);
     $patterns[] = pg_look_examples_reach_pattern($p);
@@ -756,6 +758,8 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_picture_tiles_pattern();
     // The theme picker in its three widths (pg_theme_picker.js).
     $patterns[] = pg_look_examples_theme_picker_pattern($p);
+
+    $patterns = array_merge($patterns, pg_look_examples_attribute_patterns($p));
 
     // The e-mail settings drawing (Site Settings › E-mail, boards A to E):
     // the parts the one E-mail category is built from.
@@ -793,15 +797,38 @@ function pg_look_examples_talk_pattern($p)
     return array(
         'id'      => 'pattern-assistant-talk',
         'title'   => lang('Assistant talk'),
-        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()', 'pgAssistantPermission.card()'),
+        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantAsk.card()', 'pgAssistantChain.card()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()', 'pgAssistantPermission.card()'),
         'html'    => '<div class="pg-look-stack">'
             . $host('rest', lang('At rest: the job\'s cards and Send'))
             . $host('running', lang('While a request runs: a piece drawn in the background and Stop'))
             . '</div>'
-            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send, which is Stop while a request runs.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. Every card that asks for a yes has one frame: the title, what a yes does, the facts, the yes first and the no last; decided, it is one line whose arrow opens it to read. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send. While a request runs Stop stands beside Send, and a line written meanwhile carries its mark: waiting for the next step, then taken into the work. Its first three lines get a short answer at once, under their mark.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('Drawn live by the talk\'s own script with sample answers: a button answers "A sample: nothing is sent." and reaches no talk.'))
-            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
+            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantAsk.card()</code> <code>pgAssistantChain.card()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
     );
+}
+
+/**
+ * A chain of changes as its card shows it (ws_change_chain_talk_card()),
+ * waiting for the yes; a press answers that it is a sample.
+ *
+ * @return array
+ */
+function pg_look_examples_chain_card()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_cards.php');
+
+    $step = array('type' => '', 'type_label' => '', 'action' => '', 'action_label' => '', 'record_html' => '', 'record_label' => '', 'fields' => array(), 'reason' => '', 'warning' => '', 'hidden' => false,
+        'marks' => array(), 'after' => array(), 'after_text' => '', 'state' => 'waiting', 'error' => '', 'already' => false, 'made_html' => '', 'choices' => array(), 'chosen' => array(), 'can_undo' => false, 'found' => null);
+    $steps = array(
+        array('position' => 1, 'change_id' => 1, 'title' => lang('Issue the Invoice'), 'marks' => array(array('key' => 'provider', 'text' => lang('Sent to the provider')), array('key' => 'lasting', 'text' => lang('Cannot be undone')))) + $step,
+        array('position' => 2, 'change_id' => 2, 'title' => lang('Issue the Delivery Note'), 'after' => array(1), 'after_text' => lang(array('string' => 'after step {var:1}', 'vars' => 1))) + $step,
+        array('position' => 3, 'change_id' => 3, 'title' => lang('Mark as shipped') . ' · ' . lang('Order'), 'fields' => array(array('label' => lang('Tracking number'), 'from' => '', 'to' => '1Z999', 'html' => '')), 'marks' => array(array('key' => 'mail', 'text' => lang('E-mails the customer')))) + $step,
+    );
+
+    return array('sample' => lang('A sample: nothing is sent.')) + ws_change_chain_talk_card(array('id' => 1, 'state' => 'waiting', 'total' => 3, 'applied' => 0, 'next' => 1, 'asker' => '', 'proposer' => '',
+        'head' => array('html' => '', 'text' => lang('Order') . ' 1042', 'meta' => 'Ada · 1.250,00'), 'steps' => $steps, 'money' => array(),
+        'files' => array('label' => lang('Put the PDFs in this channel'), 'text' => lang('Every member of the channel will be able to open them.'), 'chosen' => false), 'can_apply' => true, 'can_try' => false, 'can_leave' => true, 'decision_id' => 0, 'decided' => ''));
 }
 
 /**
@@ -810,6 +837,7 @@ function pg_look_examples_talk_pattern($p)
  * ws_talk_line(), ws_talk_work_rows(), ws_talk_leave_state(),
  * ws_talk_picture_card(), ws_talk_design_card(), ws_talk_video_card(),
  * ws_talk_document_card(), ws_talk_change_card(), ws_talk_bulk(),
+ * ws_talk_task_card(), pg_design_ai_talk_card(),
  * ws_talk_piece_rows(), ws_talk_context_view() and, for the card "Permission
  * needed", ws_ai_permission_card(). The pictures and the
  * video are the panel's own images; no file, talk or change is read.
@@ -822,6 +850,7 @@ function pg_look_examples_talk_samples($now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $images = $base . 'assets/images/';
@@ -833,16 +862,21 @@ function pg_look_examples_talk_samples($now)
         return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => pg_short_time_text($now - $ago, 'time'), 'timestamp' => $now - $ago), '', $now, 'panel');
     };
     $change = function ($id, $name, $fields, $more) {
-        return ws_talk_change_card($more + array(
+        // Its whole values on the card: "Compare" asks nobody for a sample's.
+        $card = ws_talk_change_card($more + array(
             'id' => $id, 'type' => 'product', 'action' => 'update', 'status' => 'pending', 'type_label' => lang('Product'),
             'action_label' => lang('Update'), 'record_label' => $name, 'fields' => $fields, 'can_apply' => true, 'can_dismiss' => true,
         ), 'bi-box-seam') + array('asks' => '');
+
+        return $card + array('whole' => array('create' => false, 'rows' => ws_change_compare_rows(array_map(function ($field) {
+            return ($field['whole'] ?? array()) + $field;
+        }, $fields), 'update')));
     };
     $render = function ($text) {
         return nl2br(h($text));
     };
     $context = function ($conversation) {
-        return ws_talk_context_view(array('conversation' => $conversation, 'screen' => 1800, 'tools' => 9200), 100000, 0) + array('usage' => null, 'cache' => null);
+        return ws_talk_context_view(array('conversation' => $conversation, 'screen' => 1800, 'tools' => 9200, 'rules' => 1700), ws_talk_window('ai'), 0, ws_talk_limit_view(0, 'ai')['limit']) + array('usage' => null, 'cache' => null);
     };
     $talk = array(
         'words'      => pg_assistant_panel_words() + pg_assistant_panel_context_words(),
@@ -855,18 +889,28 @@ function pg_look_examples_talk_samples($now)
         'library'    => false,
         'reactions'  => array(),
         'commands'   => pg_assistant_panel_commands(),
-        'previous'   => null,
     );
+
+    // A long text: its row on the card is cut around what changed.
+    $told = ws_change_text_pair(
+        '<p>' . lang('A mug of glazed stoneware, thrown by hand, that keeps the coffee warm through a long morning.') . '</p><p>' . lang('Safe in the dishwasher and in the microwave.') . '</p><p><a href="/delivery">' . lang('Delivery and returns') . '</a></p>',
+        '<p>' . lang('A mug of glazed stoneware, thrown by hand, that keeps the coffee warm through a long morning.') . '</p><p>' . lang('Safe in the dishwasher, the microwave and the oven.') . '</p><p><a href="/winter-delivery">' . lang('Delivery and returns') . '</a></p>'
+    );
+    $about = array('label' => lang('Description'), 'whole' => $told) + ws_change_pair_line($told, 120);
 
     $cards = array(
         $change(1, lang('Ceramic mug'), array(array('label' => lang('Name'), 'from' => lang('Ceramic mug'), 'to' => lang('Ceramic mug · Winter edition'))), array()),
-        $change(2, lang('Ceramic mug'), array(array('label' => lang('Price'), 'from' => '18.00', 'to' => '16.50')), array()),
+        $change(2, lang('Ceramic mug'), array(array('label' => lang('Price'), 'from' => '18.00', 'to' => '16.50'), $about), array()),
     );
     $answer = $line(2, false, lang('The mug is ready for the winter campaign: a picture, a banner, a short video and the plan, and two changes to the product.'), 600);
     $answer['steps'] = ws_talk_work_rows(array(
         array('tool' => 'read_record', 'ok' => true),
         array('tool' => 'draw_picture', 'ok' => true),
         array('tool' => 'draw_canvas', 'ok' => true),
+        array('tool' => 'look', 'ok' => true, 'of' => 'canvas', 'n' => 2, 'tokens' => 4120, 'found' => array(
+            array('kind' => 'wide', 'layer' => 'l1', 'name' => lang('Headline'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 48), array('kind' => 'outside', 'layer' => 'l2', 'name' => lang('Logo'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 0))),
+        array('tool' => 'mend', 'ok' => true, 'n' => 2),
+        array('tool' => 'look', 'ok' => true, 'of' => 'canvas', 'n' => 1, 'over' => true, 'found' => array(array('kind' => 'tall', 'layer' => 'l1', 'name' => lang('Headline'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 12))),
         array('tool' => 'piece_drawn_video', 'ok' => true),
         array('tool' => 'write_document', 'ok' => true),
         array('tool' => 'propose_change', 'ok' => true),
@@ -874,8 +918,14 @@ function pg_look_examples_talk_samples($now)
     $answer['leave'] = array('state' => ws_talk_leave_state(null, count($cards), false, count($cards)), 'request' => 1, 'once' => true);
     $answer['pictures'] = array(ws_talk_picture_card(array('file_id' => 1, 'width' => 1200, 'height' => 1200), 'pinegrap-mascot-still.webp', $base, $images));
     $answer['designs'] = array(ws_talk_design_card(array('file_id' => 2, 'message_id' => 2), 'pinegrap-mascot.svg', array('artboard' => array('width' => 1920, 'height' => 1080), 'scenes' => array(array(), array(), array(), array())), 1, $base, $images));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+    $answer['designs'][0]['left'] = ws_look_said('canvas', array(array('kind' => 'tall', 'layer' => 'l1', 'name' => lang('Headline'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 12)), 1);
     $answer['videos'] = array(ws_talk_video_card(array('file_id' => 3, 'width' => 640, 'height' => 640, 'ms' => 12000, 'size' => 1572864, 'format' => 'mp4', 'source' => 2), 'pinegrap-mascot-loop.mp4', true, $base, $images));
     $answer['documents'] = array(ws_talk_document_card(ws_talk_document_clean(array('title' => lang('Winter campaign plan'), 'text' => '# ' . lang('Winter campaign plan') . "\n\n" . lang('Two weeks from the first of December: the mug at a winter price, the banner on the home page and the video in the newsletter.'))), $render, $base));
+    // Its player without a file: the look alone.
+    $answer['voices'] = array(array('message_id' => 0, 'name' => '', 'url' => '', 'text' => lang('The mug is ready for the winter campaign: a picture, a banner, a short video and the plan, and two changes to the product.')));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     // Two homes for posts: "Save as a draft post" opens a menu of them.
     if (function_exists('ws_ai_posts_document_offer')) {
         $answer['documents'][0]['post'] = ws_ai_posts_document_offer(array(array('id' => 1, 'name' => lang('Blog')), array('id' => 2, 'name' => lang('News'))));
@@ -890,7 +940,36 @@ function pg_look_examples_talk_samples($now)
     $later['steps'] = ws_talk_work_rows(array(array('tool' => 'propose_change', 'ok' => true)));
     $later['leave'] = array('state' => ws_talk_leave_state(array('choice' => 'job', 'back_at' => 0), 1, false, 0), 'request' => 3, 'once' => false);
     $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => pg_short_time_text($now - 120, 'time'), 'can_undo' => true)));
+    // An order's documents: named and linked for who may open them, by their
+    // kind alone for the others.
+    foreach (array(
+        array(10, lang('Issue the Invoice'), array('text' => lang(array('string' => 'Invoice {var:1}', 'vars' => 'SAT2026000000012')), 'url' => '#')),
+        array(11, lang('Issue the Delivery Note'), array('text' => lang('Delivery Note'), 'url' => '')),
+    ) as $made) {
+        $later['cards'][] = $change($made[0], lang(array('string' => 'Order #{var:1}', 'vars' => '1707')), array(), array('type' => 'order', 'type_label' => lang('Order'), 'icon' => 'bi-bag', 'action' => 'invoice', 'action_label' => $made[1], 'status' => 'applied', 'decided' => pg_short_time_text($now - 110, 'time'), 'made' => $made[2]));
+    }
+
     $later['bulk'] = ws_talk_bulk($later['cards']);
+
+    // The other kinds of the frame (pg_assistant_ask.js), waiting and one
+    // of them decided.
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+    $asked = $line(8, false, lang('The home page, one setting, the reminder and the task are ready for your yes.'), 20);
+    $page = array('id' => 1, 'page_name' => lang('Home'), 'summary' => lang('A calmer top: one picture, one sentence and one button.'), 'ops_count' => 3, 'details' => array());
+    $task = array('id' => 1, 'title' => lang('Photograph the winter mugs'), 'description' => '', 'people' => array(), 'due' => '', 'priority' => 'high', 'status' => 'pending', 'can_decide' => true, 'decided_by' => '', 'task_id' => 0, 'task_number' => '');
+    $asked['cards'] = array(
+        pg_design_ai_talk_card($page, false, '', $base . 'design_examples.php') + array('asks' => ''),
+        $change(6, '', array(array('label' => lang('Site name'), 'from' => lang('Mug shop'), 'to' => lang('Winter mug shop'))), array('type' => 'setting', 'type_label' => lang('Site Settings'), 'icon' => 'bi-gear', 'action_label' => '', 'alone' => true)),
+        // Asked every time, and taken back for 7 days.
+        $change(8, lang('Ceramic mug'), array(array('label' => lang('On sale'), 'from' => lang('No'), 'to' => lang('Yes'))), array('alone' => true, 'takes_back' => true, 'words' => ws_change_asks_words(), 'for_good' => array('text' => lang('Allow for good'), 'help' => lang(array('string' => 'Allowed for good, {var:1} puts products on and off sale in your own work without asking.', 'vars' => 'Pinegrap AI'))))),
+        $change(7, lang('Remind late payers'), array(array('label' => lang('Runs'), 'from' => '', 'to' => lang('Every day'))), array('type' => 'flow', 'type_label' => lang('Flow'), 'icon' => 'bi-diagram-3', 'action' => 'draft', 'action_label' => '', 'can_apply' => false, 'draft' => array('can_dismiss' => true))),
+        ws_talk_task_card($task) + array('asks' => ''),
+        pg_look_examples_chain_card(),
+        pg_design_ai_talk_card(array('id' => 2, 'status' => 'applied', 'applied_to' => 'page', 'summary' => lang('The banner links to the winter mugs.'), 'ops_count' => 1) + $page, true, pg_short_time_text($now - 20, 'time'), '', true, 'Pinegrap') + array('asks' => ''),
+    );
+    $asked['bulk'] = null;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
 
     // A message to Kodpen the assistant drafted, for the person to send.
     if (function_exists('ws_ai_feedback_card')) {
@@ -906,11 +985,21 @@ function pg_look_examples_talk_samples($now)
 
     $rest = $talk + array(
         'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later,
-            $line(5, true, lang('How many mugs were ordered today?'), 60), $stopped),
+            $line(5, true, lang('How many mugs were ordered today?'), 60), $stopped,
+            $line(7, true, lang('Prepare the rest of the campaign.'), 25), $asked),
         'running' => false,
         'work'    => array(),
         'context' => $context(17000),
     );
+
+    // Two lines written while the request runs, the first with the
+    // assistant's short answer: one the work took in, one
+    // that waits for its next step.
+    $taken = $line(2, true, lang('Use the blue background.'), 40);
+    $taken['added'] = 'taken';
+    $taken['short'] = lang('The banner gets the blue background; the video is made with it.');
+    $waits = $line(3, true, lang('End it with the logo.'), 5);
+    $waits['added'] = 'waiting';
 
     // A video the server draws and a picture waiting for an open panel tab.
     $pieces = array(
@@ -918,13 +1007,21 @@ function pg_look_examples_talk_samples($now)
         array('id' => 'b2', 'channel' => 1, 'state' => 'waiting', 'kind' => 'picture', 'way' => 'tab', 'made' => $now),
     );
     $running = $talk + array(
-        'lines'   => array($line(1, true, lang('Make a ten second video of the winter banner.'), 60)),
+        'lines'   => array($line(1, true, lang('Make a ten second video of the winter banner.'), 60), $taken, $waits),
         'running' => true,
         'work'    => array_merge(ws_talk_work_rows(array(array('tool' => 'read_canvas', 'ok' => true), array('tool' => 'make_video', 'ok' => true))), ws_talk_piece_rows($pieces, 1, $now)),
         'context' => $context(78000),
     );
 
-    return array('rest' => $rest, 'running' => $running, 'said' => lang('A sample: nothing is sent.'));
+    // The card of an assistant named with "@" that is not set up, above the
+    // writing box of the talk at rest.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+    $setup = array(
+        'row'   => array('label' => 'ChatGPT', 'note' => '', 'item' => array('key' => 'provider-openai', 'icon' => 'bi-stars', 'provider' => 'OpenAI', 'does' => ws_setup_provider_does('openai'), 'missing' => ws_setup_missing_words(array('key', 'model', 'test')), 'href' => '#pattern-assistant-talk')),
+        'words' => ws_setup_words(),
+    );
+
+    return array('rest' => $rest, 'running' => $running, 'setup' => $setup, 'said' => lang('A sample: nothing is sent.'));
 }
 
 /**
@@ -1032,6 +1129,7 @@ function pg_look_examples_picture_tiles_pattern()
         . '<div class="pg-pics-menu-head"><b>desk-lamp-side.jpg</b><small>' . h(str_replace(array('{w}', '{h}'), array('4000', '3000'), lang('{w} × {h} px'))) . ' · 2.8 MB · JPEG</small></div>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-star" aria-hidden="true"></i><span>' . h(lang('Make cover')) . '</span></button>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-eye" aria-hidden="true"></i><span>' . h(lang('View')) . '</span></button>'
+        . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-card-text" aria-hidden="true"></i><span>' . h(lang('Alt text')) . '</span><span class="pg-pics-menu-note">' . h(lang('not yet')) . '</span></button>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-pencil" aria-hidden="true"></i><span>' . h(lang('Edit in Artifact Canvas')) . '</span></button>'
         . '<div class="menu-divider" role="separator"></div>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-lightning-charge" aria-hidden="true"></i><span>' . h(lang('Optimize')) . '</span><span class="pg-pics-menu-note">' . h(lang('not yet')) . '</span></button>'
@@ -1043,6 +1141,13 @@ function pg_look_examples_picture_tiles_pattern()
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-folder2-open" aria-hidden="true"></i><span>' . h(lang('Show in File Manager')) . '</span></button>'
         . '<div class="menu-divider" role="separator"></div>'
         . '<button type="button" class="menu-item fg-emphasis-danger" role="menuitem"><i class="bi bi-x-lg" aria-hidden="true"></i><span>' . h(lang('Remove from product')) . '</span></button>'
+        . '</div>'
+        // The sheet its Alt text opens.
+        . '<div class="menu show pg-pics-menu pg-pics-menu-example pg-pics-vsheet mt-3" role="group" aria-label="' . h(lang('Alt text')) . '">'
+        . '<h5 class="pg-title-status pg-pics-vsheet-title">' . h(lang('Alt text')) . '</h5><p class="pg-pics-vsheet-sub">desk-lamp-side.jpg</p>'
+        . '<textarea class="pg-input" rows="3" maxlength="255" aria-label="' . h(lang('Alt text')) . '"></textarea>'
+        . '<p class="pg-field-help mb-0">' . h(lang('Says what the picture shows to people who cannot see it and to search engines.')) . '</p>'
+        . '<div class="pg-pics-vsheet-foot"><button type="button" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Done')) . '</button></div>'
         . '</div></div>'
         . '<div class="pg-card pg-pics is-empty pg-look-pad mt-3">' . $head(0, '')
         . '<div class="pg-pics-empty"><span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-images"></i></span>'
@@ -1218,6 +1323,44 @@ function pg_look_examples_form_window_pattern($p)
         'html'    => $window
             . '<p class="pg-text-meta">' . h(lang('From Application Access: a form with tabs in a window of 980 px, a full sheet on a phone. A tab with a change that is not saved carries a dot, and closing then asks once. A tab with nothing to save shows Close alone.')) . '</p>',
     );
+}
+
+/**
+ * What a product attribute's screens draw (product_attribute_sample.php): its
+ * options small, and the color field of an option's row.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array list of array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_attribute_patterns($p)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_sample.php');
+
+    $option = function ($label, $color = '', $color2 = '') {
+        return array('label' => $label, 'color' => $color, 'color2' => $color2);
+    };
+
+    $patterns = array();
+
+    $patterns[] = array(
+        'id'      => 'pattern-option-samples',
+        'title'   => lang('Option samples'),
+        'classes' => array('.pg-option-samples', '.pg-option-sample', '.pg-option-sample-color', '.pg-option-sample-button', '.pg-text-meta'),
+        'html'    => '<div class="pg-look-stack">'
+            . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_COLOR, array($option(lang('Red'), 'D32F2F'), $option(lang('White'), 'FFFFFF'), $option(lang('Black'), '101010'), $option(lang('Black and white'), '101010', 'FFFFFF'), $option(lang('No color yet')), $option(lang('Blue'), '1565C0'))) . '</div>'
+            . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_BUTTON, array($option('S'), $option('M'), $option('L'))) . '</div>'
+            . '</div><p class="pg-text-meta">' . h(lang('From All Product Attributes: the first options as the site draws them, then how many more. A swatch is its picture in a 24 px square; an option without its color or picture is a button with its label.')) . '</p>',
+    );
+
+    $patterns[] = array(
+        'id'      => 'pattern-color-field',
+        'title'   => lang('Color field'),
+        'classes' => array('.pg-color-field', '.pg-color-box', '.pg-color-hex', '.pg-input'),
+        'html'    => '<div class="pg-look-line">' . pg_product_attribute_color_field($p . '_look_color', lang('Color'), 'D32F2F') . pg_product_attribute_color_field($p . '_look_color_none', lang('Second color')) . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('The text box is the field and may be empty; the color box beside it only writes into it.')) . '</p>',
+    );
+
+    return $patterns;
 }
 
 /**
@@ -1590,6 +1733,39 @@ function pg_look_examples_channel_bar_pattern()
 }
 
 /**
+ * An asking card with the one field a card may have (pgAssistantAsk's field):
+ * an agent asks for a push door, its address refused the token.
+ *
+ * @return array
+ */
+function pg_look_examples_door_card_pattern()
+{
+    // Drawn once a pane: its ids stay apart.
+    static $drawn = 0;
+    $id = 'pg_look_door_' . (++$drawn);
+    $row = function ($label, $value) {
+        return '<div class="pg-assistant-card-row"><span class="pg-assistant-card-label">' . h($label) . ': </span>' . $value . '</div>';
+    };
+
+    return array(
+        'id'      => 'pattern-door-card',
+        'title'   => lang('Card with a field'),
+        'classes' => array('.pg-assistant-card-field', '.ws-door-asks', '.ws-door-host'),
+        'html'    => '<div class="ws-door-asks"><div class="pg-card-inner pg-assistant-card"><div class="pg-assistant-card-title"><i class="bi bi-door-open" aria-hidden="true"></i><span>'
+            . h(lang(array('string' => '{var:1} asks for a push door', 'vars' => lang('Shipping agent')))) . '</span></div>'
+            . '<p class="pg-assistant-card-does">' . h(lang('It will be woken at this address. The token is your Claude routine\'s own: the agent never sees it.')) . '</p>'
+            . $row(lang('Address'), '<strong class="ws-door-host">agent.example.com</strong><span class="ws-door-path">/fire</span>')
+            . $row(lang('Reason'), '<span>' . h(lang('A parcel that waits for the morning leaves a day late.')) . '</span>')
+            . '<div class="pg-assistant-card-field"><label class="pg-field-label" for="' . $id . '">' . h(lang('Token')) . '</label>'
+            . '<input type="password" class="pg-input" id="' . $id . '" autocomplete="new-password" aria-invalid="true" aria-describedby="' . $id . '_error ' . $id . '_help">'
+            . '<div class="pg-field-help" id="' . $id . '_help">' . h(lang('Saving wakes the routine once to try the address.')) . '</div>'
+            . '<div class="pg-field-help pg-field-error" id="' . $id . '_error">' . h(lang('Enter the routine\'s token.')) . '</div></div>'
+            . '<div class="pg-assistant-card-foot"><button type="button" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-sm pg-button-ghost pg-assistant-card-dismiss">' . h(lang('Dismiss')) . '</button></div></div></div>',
+    );
+}
+
+/**
  * The agent questions that wait for the reader, still: the card in front
  * over the layers of three more, the stack folded to its line, the card as a
  * phone's sheet holds it, and the line an answer leaves in the conversation, closed and opened (drawQuestions()
@@ -1634,16 +1810,16 @@ function pg_look_examples_question_stack_pattern()
         'id'      => 'pattern-question-stack',
         'title'   => lang('Question stack'),
         'classes' => array('.ws-qs', '.ws-qs-layer', '.ws-qs-card', '.ws-qs-pager', '.ws-qs-words', '.ws-qs-row', '.ws-qs-mark', '.ws-qs-send', '.ws-qs-foot', '.ws-qs-fold', '.ws-qs-sheet', '.ws-answered', '.ws-answered-body'),
-        'html'    => '<div class="d-grid gap-5" style="max-width:34rem"><div class="ws-qs" style="--ws-qs-n:4">'
+        'html'    => '<div class="d-grid gap-5"><div class="ws-qs-host"><div class="ws-qs" style="--ws-qs-n:4">'
             . '<div class="ws-qs-layer" style="--ws-qs-k:3"></div><div class="ws-qs-layer" style="--ws-qs-k:2"></div><div class="ws-qs-layer" style="--ws-qs-k:1"></div>'
             . '<div class="ws-qs-card"><div class="ws-card-head">' . $tile . '<div class="ws-card-heading"><div class="ws-card-title">' . h(lang('Agent question')) . $waits(lang('Waiting for you')) . '</div>'
             . '<div class="ws-card-sub"><span>' . h(lang(array('string' => '{var:1} asks you', 'vars' => $agent))) . '</span><span>10:20</span></div></div>'
             . '<div class="ws-qs-pager">' . $tool('bi-chevron-left', lang('Previous question'), true) . '<span class="ws-qs-place">1 / 6</span>' . $tool('bi-chevron-right', lang('Next question')) . '</div>' . $tool('bi-chevron-down', lang('Fold the questions')) . '</div>'
             . '<div class="ws-qs-asks"><div class="ws-qs-words">' . h($question) . '</div></div>'
             . '<div class="ws-poll-options ws-qs-rows">' . $option(1, $answer, $why, true) . $option(2, lang('The one we use on the mainland'), lang('One contract; the islands wait for the weekly ship.')) . '</div>'
-            . '<div class="ws-qs-send"><input type="text" class="pg-input pg-input-sm" placeholder="' . h(lang('Write your own answer')) . '" aria-label="' . h(lang('Write your own answer')) . '"><button type="button" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Send')) . '</button></div>'
-            . '<div class="ws-card-foot ws-qs-foot"><span class="ws-card-count">' . h(lang(array('string' => 'Only {var:1} can answer.', 'vars' => 'Ayşe Demir'))) . '</span><button type="button" class="pg-button pg-button-ghost pg-button-sm ws-card-push">' . h(lang('Open in the conversation')) . '</button></div></div></div>'
-            . '<div class="ws-qs"><button type="button" class="ws-qs-fold" aria-expanded="false" title="' . h(lang('Open the questions')) . '">' . $tile . '<span class="ws-qs-fold-title">' . h(lang('Agent questions')) . '</span>' . $waits(lang(array('string' => '{var:1} questions wait for you', 'vars' => 6))) . $icon('bi-chevron-up') . '</button></div>'
+            . '<div class="ws-qs-send"><textarea class="pg-input pg-input-sm ws-words" rows="1" maxlength="255" placeholder="' . h(lang('Write your own answer')) . '" aria-label="' . h(lang('Write your own answer')) . '"></textarea><button type="button" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Send')) . '</button></div>'
+            . '<div class="ws-card-foot ws-qs-foot"><span class="ws-card-count">' . h(lang(array('string' => 'Only {var:1} can answer.', 'vars' => 'Ayşe Demir'))) . '</span><button type="button" class="pg-button pg-button-ghost pg-button-sm ws-card-push">' . h(lang('Open in the conversation')) . '</button></div></div></div></div>'
+            . '<div class="ws-qs-host"><div class="ws-qs"><button type="button" class="ws-qs-fold" aria-expanded="false" title="' . h(lang('Open the questions')) . '">' . $tile . '<span class="ws-qs-fold-title">' . h(lang('Agent questions')) . '</span>' . $waits(lang(array('string' => '{var:1} questions wait for you', 'vars' => 6))) . $icon('bi-chevron-up') . '</button></div></div>'
             . '<div class="ws-qs-sheet" style="max-width:22rem"><div class="ws-qs" style="--ws-qs-n:2"><div class="ws-qs-layer" style="--ws-qs-k:1"></div>'
             . '<div class="ws-qs-card"><div class="ws-card-head">' . $tile . '<div class="ws-card-heading"><div class="ws-card-title"><span class="visually-hidden">' . h(lang('Agent question')) . '</span>' . $waits(lang('Waiting for you')) . '</div>'
             . '<div class="ws-card-sub"><span>' . h(lang(array('string' => '{var:1} asks you', 'vars' => $agent))) . '</span><span>10:20</span></div></div>'
@@ -2068,8 +2244,9 @@ function pg_look_examples_figure_grid_pattern()
     return array(
         'id'      => 'pattern-figure-grid',
         'title'   => lang('Figure grid'),
-        'classes' => array('.pg-figure-grid', '.pg-figure-grid-cell', '.pg-figure-label', '.pg-figure-value', '.pg-figure-note', '.pg-figure-grid-chart', '.pg-figure-grid-bars', '.pg-figure-grid-axis', '.pg-figure-grid-sub', '.pg-figure-grid-rows', '.pg-figure-grid-row', '.pg-figure-grid-row-link', '.pg-figure-grid-foot'),
+        'classes' => array('.pg-figure-grid', '.pg-figure-grid-cell', '.pg-figure-label', '.pg-figure-value', '.pg-figure-late', '.pg-figure-note', '.pg-figure-grid-chart', '.pg-figure-grid-bars', '.pg-figure-grid-axis', '.pg-figure-grid-sub', '.pg-figure-grid-rows', '.pg-figure-grid-row', '.pg-figure-grid-row-link', '.pg-figure-grid-foot'),
         'html'    => '<div class="card">' . pg_product_insights_card_html($data, 0, '&#8378;', $now) . '</div>'
+            . '<div class="pg-look-line"><div><div class="pg-figure-label">' . h(lang('Orders')) . '</div><div class="pg-figure-value"><span class="pg-figure-late"><span class="spinner-border" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Loading...')) . '</span></span></div></div></div>'
             . '<p class="pg-text-meta">' . h(lang('From Edit Product\'s Performance card: the figures as cells of the card, four across and two on a phone, a change line under the value (up teal, down rose), then a bar chart, rows of icon, text and count, and a foot.')) . '</p>',
     );
 }
@@ -2617,7 +2794,7 @@ function pg_look_examples_assist_card_pattern($p)
                 'decided_by' => 'Ayşe', 'undone_by' => ($status === 'undone') ? 'Erdal' : '', 'undone' => ($status === 'undone') ? '09:41' : ''),
         );
     };
-    $card = function ($row, $statuses, $pairs) use ($items, $now) {
+    $card = function ($row, $statuses, $pairs, $made = array(), $pictures = array()) use ($items, $now) {
         $changes = array();
         $entries = array();
 
@@ -2626,23 +2803,65 @@ function pg_look_examples_assist_card_pattern($p)
             $entries[$pair[0]['id']] = $pair[1];
         }
 
-        $reader = array('sees' => array('page' => true), 'may_stop' => true, 'run_url' => '#', 'actor' => 'Ayşe', 'stopped_by' => '');
+        $reader = array('told' => true, 'sees' => array('page' => true), 'may_stop' => true, 'run_url' => '#', 'actor' => 'Ayşe', 'stopped_by' => '');
 
-        return ws_assist_card_html(ws_assist_card_data($row, $items($statuses), $changes, $entries, $reader, $now));
+        $data = ws_assist_card_data($row, $items($statuses), $changes, $entries, $reader, $now);
+
+        // The first proposal of the waiting card puts pictures on its record.
+        if ($made && $pictures) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+            $data['rows'][0]['pictures_html'] = ws_assist_picture_row_html($pictures);
+        }
+
+        return ws_assist_card_html(array('made' => $made, 'base' => '') + $data);
     };
     $question = json_encode(array('text' => lang('The campaign is over. Take the page out of search?'), 'choices' => array(lang('Take out'), lang('Add a note'))));
     $long = array_fill(0, 12, array('nothing'));
+    // What the run made: a picture, a design with a long name that its reader
+    // may change, and one whose folder is closed to them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+    $thumb = 'data:image/svg+xml,' . rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 40"><path fill="#7c9cbf" d="M0 0h56v40H0z"/><path fill="#dfe8f1" d="m0 40 18-20 12 12 10-8 16 16z"/></svg>');
+    $made = array();
+
+    foreach (array(array('picture', 'winter-garden.png', false), array('design', 'winter-garden-care-guide-cover-for-the-blog-and-the-newsletter.png', true)) as $i => $one) {
+        $made[] = array('thumb' => $thumb, 'url' => '#', 'edit' => $one[2] ? '#' : '')
+            + ws_assist_made_row(array('kind' => $one[0], 'file_id' => $i + 1, 'width' => 1200, 'height' => 675), array('name' => $one[1], 'edit' => $one[2]), '');
+    }
+
+    $made[] = ws_assist_made_row(array('kind' => 'design', 'file_id' => 3), null, 'folder');
+
+    // A proposal that puts one of them and a free photo in place of a picture.
+    $picture = function ($title, $alt, $credit, $new) use ($thumb) {
+        return array('id' => '', 'title' => $title, 'alt' => $alt, 'credit' => $credit, 'thumb' => $thumb, 'note' => '', 'new' => $new);
+    };
+    $pictures = array(array('from' => array($picture('winter.jpg', '', '', false)), 'to' => array(
+        $picture('winter-garden.png', lang('Snow on a garden fence'), '', true),
+        $picture('garden.jpg', lang('A garden in winter'), lang(array('string' => 'Photo by {var:1} via Openverse', 'vars' => 'Ada Example')) . ' · ' . lang('CC0 (no rights reserved)'), true),
+    )));
+
+    // A page design it proposes stands under the card, drawn by designNode().
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    $button = function ($look, $icon, $text) {
+        return '<button type="button" class="pg-button ' . $look . ' pg-button-sm"><i class="bi ' . $icon . '" aria-hidden="true"></i>' . h($text) . '</button>';
+    };
+    $design = $card($job(4, 'waiting', '', array('decide_until' => $now + 20 * 3600)), array(array('proposed')),
+            array(array(ws_assist_design_row(array('id' => 1, 'page_id' => 1, 'status' => 'pending', 'error' => '', 'assist_job_id' => 4)), array())))
+        . '<div class="ws-drafts ws-changes ws-design ws-assist-designs"><div class="ws-drafts-title">' . h(lang('Page change Pinegrap AI proposes')) . '</div>'
+        . '<div class="ws-draft ws-change ws-change-pending pg-card-inner"><div class="ws-draft-head"><i class="bi bi-palette" aria-hidden="true"></i><b class="ws-change-record">' . h($titles[0]) . '</b></div>'
+        . '<div class="ws-draft-text">' . h(lang('A larger heading and a new section on what is on offer.')) . '</div><div class="ws-draft-actions">' . $button('pg-button-ghost', 'bi-eye', lang('Preview in the editor'))
+        . $button('pg-button-fill', 'bi-check2', lang('Apply to the page')) . $button('pg-button-ghost', 'bi-x-lg', lang('Dismiss')) . '</div></div></div>';
 
     return array(
         'id'      => 'pattern-assist-card',
         'title'   => lang('Assistant work card'),
-        'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
+        'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-made-head', '.ws-assist-made-row', '.ws-assist-made-thumb', '.ws-assist-pics', '.ws-assist-pic', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.ws-assist-designs', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
         'html'    => '<div class="d-flex flex-column gap-3">' . $card($job(1, 'running', ''), array(array('applied'), array('proposed'), array('nothing'), array('running'), array('queued'), array('queued')), array($change(1, 'applied', true, 'Erdal'), $change(2, 'pending', true)))
-            . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)))
+            . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)), $made, $pictures)
             . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected'), array('applied'), array('applied')), $long),
-                array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false), $applied(3, 'applied'), $applied(4, 'undone'))) . '</div>'
+                array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false), $applied(3, 'applied'), $applied(4, 'undone'))) . '<div>' . $design . '</div></div>'
             . '<p class="pg-text-meta">' . h(lang('From a flow\'s report channel: the one message of an assistant\'s job, kept up to date while it works. Working shows the bar and the record in hand; Waiting a row a proposal with See the difference, Approve and Dismiss, the questions and Approve all; Done what was applied and the run\'s figures. A reader sees only the buttons of what they may decide.')) . '</p>'
-            . '<p class="pg-text-meta">' . h(lang('A change the job applied itself where its area is at Applies has Undo for 7 days, then reads Undone with who and when; Undo this run puts back every change of the run still open.')) . '</p>',
+            . '<p class="pg-text-meta">' . h(lang('A change the job applied itself where its area is at Applies has Undo for 7 days, then reads Undone with who and when; Undo this run puts back every change of the run still open.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('A page design the job proposes is decided under the card, in the same look: its row in the card only says where it stands.')) . '</p>',
     );
 }
 
@@ -2681,7 +2900,7 @@ function pg_look_examples_assist_record_pattern()
     $job = array('id' => 1, 'mode' => 'list', 'status' => 'done', 'outcome' => 'changed', 'error' => '', 'log' => $log, 'started_at' => $start, 'finished_at' => $start + 252,
         'tokens_in' => 18000, 'tokens_out' => 200);
     $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
-    $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
+    $reader = array('told' => true, 'sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
     $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(pg_short_time_text($start), 4)));
     $never = ws_assist_record_data(array('id' => 2, 'mode' => 'list', 'status' => 'failed', 'outcome' => 'failed', 'error' => lang('The assistant cannot write in the report channel.'), 'log' => '',
         'started_at' => $start, 'finished_at' => $start), array(), array(), array('card_url' => '') + $reader, $start);

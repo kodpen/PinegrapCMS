@@ -145,6 +145,7 @@ function test_number_figure_in_the_feed()
 	$run = pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
 function pg_number_separators() { return array('decimal' => ',', 'thousands' => '.'); }
+function pg_schema_has($table, $column = null) { return true; }
 $text = function ($token) {
 	return array('type' => 'semantic', 'props' => array('_bindings' => array('text' => $token), '_bindFormats' => array('text' => 'figure')));
 };

@@ -42,7 +42,7 @@ function test_short_link_closed_destination_knows_every_page_type_get_page_asks_
 {
 	$source = short_link_closed_destination_test_source('get_page.php');
 	$start = strpos($source, "// do different things depending on page type\nswitch (\$page_type)");
-	$end = strpos($source, '$access_control_type = get_access_control_type($folder_id);');
+	$end = strpos($source, '$pg_page_is_draft = pg_page_is_draft($folder_id);');
 
 	pg_assert_true(($start !== false) && ($end > $start), 'the page type switch is there');
 	preg_match_all("/^case '([^']+)':/m", substr($source, $start, $end - $start), $match);

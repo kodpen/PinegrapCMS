@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 // A code is six digits, kept only as a hash, used once.
 function test_sms_codes_keep_and_check()
 {
@@ -41,7 +43,7 @@ function test_sms_codes_binding()
 	pg_sms_code_keep($store, 'cod', 'order:12', '905321234567', '123456', 1000);
 	pg_assert_same('code_expired', pg_sms_code_check($store, 'signin', 'order:12', '905321234567', '123456', 1001), 'another purpose');
 	pg_assert_same('code_expired', pg_sms_code_check($store, 'cod', 'order:13', '905321234567', '123456', 1001), 'another order');
-	pg_assert_same('code_expired', pg_sms_code_check($store, 'cod', 'order:12', '905329999999', '123456', 1001), 'another number');
+	pg_assert_same('code_expired', pg_sms_code_check($store, 'cod', 'order:12', '905555555555', '123456', 1001), 'another number');
 	pg_assert_same('', pg_sms_code_check($store, 'cod', 'order:12', '905321234567', '123456', 1001), 'the others did not use it up');
 
 	pg_assert_false(pg_sms_code_keep($store, 'other', 'order:12', '905321234567', '123456', 1000), 'unknown purpose');
@@ -298,7 +300,7 @@ function test_sms_codes_queued_with_plus()
 // are asked again, and given back when the units cannot be held.
 function test_sms_codes_cod_checked_after_the_order_checks()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_checkout_source('submit_order.php');
 	$verify = strpos($source, "pg_sms_code_verify('cod'");
 	$offers = strpos($source, 'pg_order_offer_use_check(');
 	$hold = strpos($source, 'pg_stock_hold_place(');
@@ -318,8 +320,8 @@ function test_sms_codes_signin_sent_to_the_number()
 
 	pg_sms_code_keep($_SESSION['software']['sms_code']['signin'], 'signin', 'user:5', '905321234567', '123456', time());
 	pg_assert_true(pg_sms_signin_sent(5, '905321234567'));
-	pg_assert_false(pg_sms_signin_sent(5, '905339999999'), 'the number changed since');
-	pg_assert_same('code_expired', pg_sms_code_verify('signin', 'user:5', '0533 999 99 99', '123456'), 'and the code reads as expired');
+	pg_assert_false(pg_sms_signin_sent(5, '905555555556'), 'the number changed since');
+	pg_assert_same('code_expired', pg_sms_code_verify('signin', 'user:5', '0555 555 55 56', '123456'), 'and the code reads as expired');
 
 	$_SESSION = $saved;
 }

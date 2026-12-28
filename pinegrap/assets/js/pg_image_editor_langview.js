@@ -173,7 +173,7 @@
 
         this.confirmBox = el('div', { class: 'pgie-confirm', role: 'alertdialog', 'aria-modal': 'true', 'aria-describedby': 'pgie-lv-auto' }, [
             el('div', { class: 'pgie-confirm-box' }, [
-                el('p', { id: 'pgie-lv-auto', text: t('langAutoAll').replace('{name}', this.lv.name) }),
+                el('p', { id: 'pgie-lv-auto', text: t('langAutoAll').split('{name}').join(this.lv.name) }),
                 el('div', { class: 'pgie-confirm-actions' }, [keep, go])
             ])
         ]);

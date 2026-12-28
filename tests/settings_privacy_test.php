@@ -120,7 +120,7 @@ function test_settings_privacy_cards_moved_out_of_seo_and_ecommerce()
 
 	$moved = settings_privacy_test_names($privacy);
 
-	foreach (array('visitor_tracking', 'tracking_code_duration', 'pay_per_click_flag', 'visitor_retention_days', 'visitor_ip_days', 'visitor_summary', 'cookie_consent', 'cookie_consent_policy_url', 'ecommerce_legal_documents', 'ecommerce_kvkk_page_id', 'ecommerce_kvkk_consent_text') as $field) {
+	foreach (array('visitor_tracking', 'tracking_code_duration', 'pay_per_click_flag', 'visitor_retention_days', 'visitor_ip_days', 'visitor_summary', 'recycle_retention_days', 'cookie_consent', 'cookie_consent_policy_url', 'ecommerce_legal_documents', 'ecommerce_kvkk_page_id', 'ecommerce_kvkk_consent_text') as $field) {
 		pg_assert_true(in_array($field, $moved, true), $field . ' drawn by Visitors and privacy');
 	}
 
@@ -134,7 +134,7 @@ function test_settings_privacy_save_writes_what_the_cards_post()
 	$commerce = settings_privacy_test_source('includes/settings/commerce.save.php');
 	$privacy = settings_privacy_test_source('includes/settings/privacy.save.php');
 
-	foreach (array('visitor_tracking', 'tracking_code_duration', 'pay_per_click_flag', 'visitor_retention_days', 'visitor_summary', 'visitor_ip_days', 'cookie_consent', 'cookie_consent_policy_url') as $column) {
+	foreach (array('visitor_tracking', 'tracking_code_duration', 'pay_per_click_flag', 'visitor_retention_days', 'visitor_summary', 'visitor_ip_days', 'recycle_retention_days', 'cookie_consent', 'cookie_consent_policy_url') as $column) {
 		pg_assert_contains($column . ' = ', $privacy, $column . ' written by Visitors and privacy');
 		pg_assert_same(false, strpos($seo, $column . ' = '), $column . ' no longer written by SEO');
 	}

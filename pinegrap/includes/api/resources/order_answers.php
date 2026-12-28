@@ -18,6 +18,9 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/forms.php');
+require_once(dirname(__FILE__) . '/orders.php');
+
 // The HTTP answer of a refusal of pg_order_line_answers_refusal() or of the
 // save: array(status, code, message, field). An order never placed and a
 // cancelled one have the codes POST /orders/{id}/shipment gives them. Pure.
@@ -525,22 +528,23 @@ function api_orders_answers_update($params) {
 
 	$answers = api_order_item_answers($id);
 
-	api_ok(api_order_answers_present($id, $item_id, $unit, $saved['changed'], isset($answers[$item_id]) ? $answers[$item_id] : array()));
+	api_ok(api_order_answers_present($id, $item_id, $unit, $saved['changed'], isset($answers[$item_id]) ? $answers[$item_id] : array(), $order['order_number']));
 
 }
 
 // The answer of the correction: how many answers it changed, 0 when they
 // already read as sent, and the piece's answers as GET /orders/{id} gives
-// them. Pure.
-function api_order_answers_present($order_id, $item_id, $unit, $changed, $answers) {
+// them, without those about a bundle's products, whose pieces count apart. Pure.
+function api_order_answers_present($order_id, $item_id, $unit, $changed, $answers, $order_number = '') {
 
 	return array(
 		'order_id'      => (int)$order_id,
+		'order_number'  => ((int)$order_number > 0) ? (string)$order_number : null,
 		'order_item_id' => (int)$item_id,
 		'unit'          => (int)$unit,
 		'changed'       => (int)$changed,
 		'answers'       => array_values(array_filter($answers, function ($answer) use ($unit) {
-			return $answer['unit'] === (int)$unit;
+			return ($answer['unit'] === (int)$unit) && empty($answer['part']);
 		}))
 	);
 
@@ -551,6 +555,7 @@ function api_order_answers_schema() {
 
 	return array(
 		'order_id'      => 'integer',
+		'order_number'  => 'string?',
 		'order_item_id' => 'integer',
 		'unit'          => 'integer',
 		'changed'       => 'integer',

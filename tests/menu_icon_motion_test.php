@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/look_examples.php');
 
 function menu_icon_motion_test_css()
@@ -103,10 +104,12 @@ function test_menu_icon_flows_dot_runs_only_while_a_flow_runs()
 
 function test_menu_icon_calendars_day_keeps_the_site_time()
 {
-	$svg = pg_menu_icon('calendars', '', '');
+	list($day, $svg) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(date('j'), pg_menu_icon('calendars', '', ''));
+	});
 
 	pg_assert_true((bool) preg_match('/ data-pg-day="\d+" data-pg-day-date="\d{4}-\d{2}-\d{2}"/', $svg), 'the time of day and the date');
-	pg_assert_contains('>' . date('j') . '</text>', $svg, 'today\'s day');
+	pg_assert_contains('>' . $day . '</text>', $svg, 'today\'s day');
 	pg_assert_false(strpos(pg_menu_icon('dashboard', '', ''), 'data-pg-') !== false, 'the Dashboard keeps no time');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');

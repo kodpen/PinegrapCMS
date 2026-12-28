@@ -222,13 +222,13 @@ function pg_volunteer_report_sheets(array $report, array $people, array $period,
         $weeks[] = array(array('date' => (string) $monday), $w['needed'], $w['filled'], $w['no_show'], $w['late'], pg_volunteer_report_hours($w['minutes']));
     }
 
-    $roles = array(array(lang('Role'), lang('Approved hours')));
+    $roles = array(array((lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role')), lang('Approved hours')));
 
     foreach ($report['roles'] as $key => $minutes) {
         $roles[] = array(($key === '') ? lang('Outside a shift') : ($names[$key] ?? (string) $key), pg_volunteer_report_hours($minutes));
     }
 
-    $volunteers = array(array(lang('Volunteer'), lang('Approved hours'), lang('Shifts came'), lang('Did not come'), lang('Late cancels')));
+    $volunteers = array(array((lang(array('string' => 'Volunteer (a person)', 'if_known' => true)) ?? lang('Volunteer')), lang('Approved hours'), lang('Shifts came'), lang('Did not come'), lang('Late cancels')));
 
     foreach ($report['volunteers'] as $v) {
         $volunteers[] = array($v['name'], pg_volunteer_report_hours($v['minutes']), $v['came'], $v['no_show'], $v['late']);
@@ -421,7 +421,7 @@ function pg_volunteer_report_html(array $programme, array $report, array $period
             pg_report_view_figure(lang('Active volunteers'), (string) $report['people']['active'], 'bi-person-heart', 'violet', lang(array('string' => '{var:1} left in the period', 'vars' => array($report['people']['left'])))),
         )) . '</div>'
         . $frame('vr_weeks', lang('By week'), $range, array(lang('Week'), lang('Places filled of needed'), lang('Did not come'), lang('Late cancels'), lang('Approved hours')), $week_rows, '')
-        . $frame('vr_roles', lang('Hours by role'), $range, array(lang('Role'), lang('Approved hours')), $role_rows, lang('No hours were approved in this period.'))
-        . $frame('vr_people', lang('By volunteer'), $range, array(lang('Volunteer'), lang('Approved hours'), lang('Shifts came'), lang('Did not come'), lang('Late cancels')), $people_rows, lang('No volunteer had a shift or hours in this period.'))
+        . $frame('vr_roles', lang('Hours by role'), $range, array((lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role')), lang('Approved hours')), $role_rows, lang('No hours were approved in this period.'))
+        . $frame('vr_people', lang('By volunteer'), $range, array((lang(array('string' => 'Volunteer (a person)', 'if_known' => true)) ?? lang('Volunteer')), lang('Approved hours'), lang('Shifts came'), lang('Did not come'), lang('Late cancels')), $people_rows, lang('No volunteer had a shift or hours in this period.'))
         . '<p class="fg-secondary small">' . h(lang('A shift counts in the week it starts; hours count once approved. A late cancel came after the programme\'s cut-off.')) . '</p>';
 }

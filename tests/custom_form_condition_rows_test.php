@@ -179,6 +179,7 @@ function test_custom_form_condition_rows_wiring()
 	pg_assert_contains('_cfMoveRuleAnswers(n, read(), list);', $bind, 'an option\'s new value moves the rule');
 	pg_assert_true(strpos($bind, '_cfMoveRuleAnswers(') < strpos($bind, '_sdWriteChoices(n, list)'), 'read before the write');
 
-	$rename = cf_cond_rows_test_function($source, '_cfRenameField');
+	pg_assert_contains('_cfRulesRename(_cfRuleNodesOf(root), was, name)', cf_cond_rows_test_function($source, '_cfRenameField'));
+	$rename = cf_cond_rows_test_function($source, '_cfRulesRename');
 	pg_assert_contains('_cfRuleRenameField(rules[kind], was, name)', $rename);
 }

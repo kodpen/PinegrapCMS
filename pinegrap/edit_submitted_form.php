@@ -44,6 +44,7 @@ $query =
         forms.page_id,
         forms.form_editor_user_id,
         custom_form_pages.form_name,
+        custom_form_pages.enabled AS form_enabled,
         forms.reference_code,
         forms.complete,
         forms.address_name,
@@ -67,6 +68,7 @@ $custom_form_page_id = $row['page_id'];
 $submitter_id = $row['user_id'];
 $form_editor_user_id = $row['form_editor_user_id'];
 $form_name = $row['form_name'];
+$form_enabled = $row['form_enabled'];
 $reference_code = $row['reference_code'];
 $complete = $row['complete'];
 $old_address_name = $row['address_name'];
@@ -96,7 +98,7 @@ if (!empty($_POST['form_item_view_page_id'])) {
     
     // The page grants its edit only to someone who may open it.
     $form_item_view_page = $row
-        ? $row + array('can_view' => (($row['page_folder'] ?? '') != '') && check_view_access($row['page_folder']))
+        ? $row + array('can_view' => (($row['page_folder'] ?? '') != '') && pg_page_view_access($_POST['form_item_view_page_id'], $row['page_folder']))
         : null;
 
     // A page with submitter security edits only a record it would show.
@@ -110,7 +112,7 @@ if (!empty($_POST['form_item_view_page_id'])) {
                 'user_id'             => $submitter_id,
                 'form_editor_user_id' => $form_editor_user_id,
             ),
-            $folder_id);
+            pg_page_judged_folder($custom_form_page_id, $folder_id));
     }
     $form_item_view_custom_form_page_id = $row['custom_form_page_id'] ?? '';
     $submitted_form_editable_by_registered_user = $row['submitted_form_editable_by_registered_user'] ?? '';
@@ -121,7 +123,7 @@ if (!empty($_POST['form_item_view_page_id'])) {
 // if user is a user level and does not have access to manage forms or the user does not have access to edit the folder the form is in
 if (
     ($user['role'] > 2)
-    && (($user['manage_forms'] == false) || (check_edit_access($folder_id) == false))
+    && (($user['manage_forms'] == false) || (pg_page_edit_access($custom_form_page_id, $folder_id) == false))
 ) {
     // remember that the user is not a submitted forms manager for this form (we will use this later)
     $submitted_forms_manager = FALSE;
@@ -143,13 +145,20 @@ if (
                 'user_id'             => $submitter_id,
                 'complete'            => $complete,
                 'form_editor_user_id' => $form_editor_user_id,
+                'enabled'             => $form_enabled,
             ),
-            $user['id']);
+            $user['id'],
+            isset($_POST['delete_button']));
 
         // If the form_item_view page does not belong to the custom form being submitted, output error
         if ($item_view_refusal === 'mismatch') {
             log_activity(lang('access denied to edit form submission'), $_SESSION['sessionusername']);
             output_error(lang('Access denied. The submitted form item view page does not match the custom form id.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
+        // The form is switched off: its sent answers stay as they are.
+        if ($item_view_refusal === 'closed') {
+            output_error(h(pg_form_answers_closed_sentence()) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
         if ($item_view_refusal !== '') {
@@ -400,7 +409,7 @@ if (!$_POST) {
     // manages forms and may edit the custom form's folder.
     $office_use_only_access = (
         ($user['role'] < 3)
-        || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
+        || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == TRUE))
     );
 
     // Under the e-mail address: whether the account that sent the record
@@ -501,8 +510,9 @@ if (!$_POST) {
             // The payment asked about, which the press records or nothing: the
             // part the gift cards left unpaid comes before the order's own.
             $payment_row = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $payment_order['id'] . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
             $payment_question = (pg_order_gift_card_short_waits($payment_order)
-                ? lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($payment_row, $payment_order['gift_card_short']))))
+                ? pg_order_short_text($payment_row, 'question')
                 : lang('Record that the payment for this order has arrived?'))
                 . pg_order_paid_mail_line($payment_row);
             $output_payment_button = '<button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h($payment_question) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Record an offline payment') . '</button>';
@@ -515,6 +525,31 @@ if (!$_POST) {
         }
     }
 
+    // The Account card of a record without an account, and when one was given
+    // to the account it has (includes/fn/record_sender_give.php).
+    $output_give = array('card' => '', 'form' => '');
+    $given_row = '';
+
+    if ($submitted_forms_manager) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender_give.php');
+        $output_give = pg_record_give_card($id, $user, (string) ($liveform->field_error_texts()['give_to_user'] ?? ''));
+        $given = pg_record_given($id, $submitter_id);
+
+        if ($given !== null) {
+            $given_row = pg_submitted_form_status_row(lang('Given to the Account'), get_relative_time(array('timestamp' => $given['at']))
+                . (($given['by'] !== '') ? ' ' . lang(array('string' => 'by {var:1}', 'vars' => array(h($given['by'])))) : ''));
+        }
+    }
+
+    // The order whose line made the record, for who may open orders.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+    $made_by_order = pg_order_made_forms_order($id, $user);
+
+    // Its order cancelled or its ticket given back, for everybody who reads
+    // the record.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    $ticket_state = pg_order_made_state_pill(pg_order_made_states(array($id))[(int) $id] ?? null);
+
     // The sender's address was over its limit for the day, so the form's
     // e-mails did not go (pg_cf_address_limit_outcome()).
     $address_limit_note = $submitted_forms_manager ? pg_cf_address_limit_note($id, $reference_code) : '';
@@ -522,7 +557,7 @@ if (!$_POST) {
     // The question before the delete, with what goes with the record and its
     // unpaid fee order, whose cancel may e-mail the customer.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
-    $rows_held = (array) pg_coll_rows_held_ids(array($id));
+    $rows_held = (array) pg_coll_rows_held_ids(array($id), true);
     $delete_fee = pg_form_fee_delete_question(pg_form_fee_delete_read(array($id)), false, ($user['role'] < 3) || $user['manage_ecommerce']);
     $delete_confirm = pg_form_fee_delete_confirm(trim(pg_coll_rows_delete_question(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))), count($rows_held), false, pg_coll_reference_named_count(array_merge(array($id), $rows_held)))
         . ' ' . $delete_fee['text']), $delete_fee['check']);
@@ -612,6 +647,10 @@ if (!$_POST) {
         $output_form_editor_field = $liveform->output_field(array('type'=>'text', 'name'=>'form_editor_username', 'id'=>'form_editor_username', 'value'=>$form_editor_username, 'class'=>'form-control', 'maxlength'=>'100'));
     }
 
+    // A record completed or reopened meanwhile has other buttons: a hidden
+    // value of no field makes the open screen offer to be reloaded for them.
+    $output_complete_shown = '<input type="hidden" name="complete_shown" value="' . (int) $complete . '" />';
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('form', $id);
@@ -636,9 +675,10 @@ if (!$_POST) {
         ' . $liveform->output_errors() . '
         ' . $liveform->get_warnings() . '
         ' . $liveform->output_notices() . '
-                    <form' . $form_markup['enctype'] . ' name="form" action="edit_submitted_form.php?id=' . $id . (($send_to !== '') ? '&amp;send_to=' . h(urlencode($send_to)) : '') . '" method="post">
+                    <form' . $form_markup['enctype'] . ' name="form" action="edit_submitted_form.php?id=' . $id . (($send_to !== '') ? '&amp;send_to=' . h(urlencode($send_to)) : '') . '" method="post"' . pg_record_form_attributes('form', $id, !$prefill || $history_revision) . '>
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $id . '" />
+                        ' . $output_complete_shown . '
                         ' . (($send_to !== '') ? '<input type="hidden" name="send_to" value="' . h($send_to) . '" />' : '') . '
                         ' . pg_submitted_form_was_fields($liveform, $was_names) . '
                         ' . ($history_revision ? '<input type="hidden" name="restore_revision" value="' . (int) $history_revision['revision_no'] . '" />' : '') . '
@@ -652,14 +692,18 @@ if (!$_POST) {
                                 . pg_coll_rows_parent_row(pg_coll_rows_parent_of($custom_form_page_id, $reference_code))
                                 . pg_submitted_form_contact_row($contact_id, $contact_name, pg_can_open_contact($user, $contact_id))
                                 . $output_quiz_score_row
+                                . (($made_by_order !== '') ? pg_submitted_form_status_row(lang('Made by order'), $made_by_order) : '')
+                                . (($ticket_state !== '') ? pg_submitted_form_status_row(lang('Ticket'), $ticket_state) : '')
                                 . $output_payment
                                 . (($address_limit_note !== '') ? pg_submitted_form_status_row(lang('Automatic e-mails'), h($address_limit_note)) : '')
                                 . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)
+                                . $given_row
                                 . (($first_saved > 0) ? pg_submitted_form_status_row(lang('First Saved'), get_relative_time(array('timestamp' => $first_saved))) : '')
                                 . pg_submitted_form_status_row(lang('Last Modified Date'), get_relative_time(array('timestamp' => $last_modified_timestamp)) . $last_modified_username) . '
                                         </dl>'
                                 . (($output_summary_buttons !== '') ? '
                                         <div class="mt-4 d-flex flex-wrap gap-2">' . $output_summary_buttons . '</div>' : ''))
+                            . $output_give['card']
                             . $output_seo_card
                             . $output_reply['card']
                             . $output_application['card']
@@ -678,7 +722,7 @@ if (!$_POST) {
                             pg_save_bar_return_button() . '
                                         <button type="submit" name="delete_button" value="Delete" class="btn my-1  btn-solid theme-danger " ' . $delete_confirm . '><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>' . $output_buttons
                         ) . '
-                    </form>' . $output_payment_form . $output_reply['form'] . $output_application['form'] . '
+                    </form>' . $output_payment_form . $output_give['form'] . $output_reply['form'] . $output_application['form'] . '
                     ' . ($history_enabled ? pg_record_revision_history_markup($id, $page_id, (is_scalar($_GET['compare'] ?? null) ? (int) $_GET['compare'] : 0), $send_to) : '') . '
     
     ' . pg_ai_write_assets() . '
@@ -719,6 +763,25 @@ if (!$_POST) {
                 // Its cancel was under way, so nothing was recorded.
                 $liveform->mark_error('_error', lang('This order is not awaiting payment.'));
             }
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?id=' . $id);
+    }
+
+    // A record without an account given to the one that was chosen.
+    if (!empty($_POST['give_record'])) {
+        if (!$submitted_forms_manager) {
+            log_activity(lang('access denied to forms'), $_SESSION['sessionusername']);
+            output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender_give.php');
+        $given = pg_record_give($id, $_POST['give_to_user'] ?? 0, $user, $_SESSION['sessionusername']);
+
+        if ($given['state'] === 'given') {
+            $liveform->add_notice(h(lang(array('string' => 'The record was given to {var:1}.', 'vars' => array($given['name'])))));
+        } else {
+            $liveform->mark_error('give_to_user', h(pg_record_give_refusal($given['state'])));
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?id=' . $id);
@@ -802,7 +865,7 @@ if (!$_POST) {
         // the only type of user that can edit but cannot delete are form editors
         if (
             ($user['role'] < 3)
-            || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == true))
+            || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == true))
             || ((!empty($_POST['form_item_view_page_id'])) && ($submitted_form_editable_by_registered_user == '1'))
             || ((!empty($_POST['form_item_view_page_id'])) && ($user['id'] == $submitter_id) && ($submitted_form_editable_by_submitter == '1'))
         ) {
@@ -1011,7 +1074,7 @@ if (!$_POST) {
         // Who the save loop below lets write an office use only field.
         $office_use_only_access = (
             ($user['role'] < 3)
-            || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
+            || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == TRUE))
             || ($user['id'] == $form_editor_user_id)
         );
 
@@ -1048,6 +1111,30 @@ if (!$_POST) {
             }
         }
 
+        // A visitor's rows are written from the posted list alone: a rows
+        // field drawn as a text box of its codes stays as it is stored.
+        if (!$submitted_forms_manager) {
+            $rows_kinds = pg_coll_field_kinds((int) $page_id);
+
+            foreach ($fields as $field) {
+                if (!pg_coll_is_rows_field($field['id'], $rows_kinds) || in_array($field['id'], $not_offered, true)) {
+                    continue;
+                }
+
+                if (
+                    (($field['office_use_only'] == 0) || $office_use_only_access)
+                    && (pg_coll_rows_posted($liveform->get_field_value('rows_' . $field['id'])) === null)
+                    && pg_submitted_form_sends_change($liveform, $field, $stored_answers[(int) $field['id']] ?? array(), $page_id, $id)
+                ) {
+                    $refused_changes[] = $field;
+                }
+
+                $untouched_answers[] = $field['id'];
+            }
+
+            pg_coll_rows_visitor_values($liveform, $page_id, (string) $id);
+        }
+
         // Before the checks: the address name's reads the slug and the title.
         foreach ($fields as $field) {
             if (in_array($field['id'], $not_offered, true)) {
@@ -1070,15 +1157,25 @@ if (!$_POST) {
         }
 
         // The questions the form's own rules hide for these answers: their
-        // sender never saw them, so none of them is a missing answer.
-        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, $not_offered);
+        // sender never saw them, so none of them is a missing answer. An
+        // answer this save does not write counts as it is stored, whatever
+        // was posted for it.
+        $not_written = array();
+
+        foreach ($fields as $field) {
+            if ((($field['office_use_only'] != 0) && !$office_use_only_access) || !pg_submitted_form_edit_writes_field($field)) {
+                $not_written[] = $field['id'];
+            }
+        }
+
+        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, array_merge($not_offered, $not_written));
         $rule_hidden = pg_submitted_form_rule_hidden($page_id, $id, $posted_answers);
 
         // What the form's visitor rules compare an edit from a record page with.
         $rule_stored = $office_use_only_access ? array() : pg_submitted_form_rule_stored($id, $fields);
 
-        // The fields staff are not asked for, id => whether nobody was ever
-        // asked: the rows fields' own check below reads them.
+        // The fields this save does not ask for, id => whether nobody was
+        // ever asked: the rows fields' own check below reads them.
         $spared_fields = array();
 
         // Loop through fields in order to validate them.
@@ -1103,7 +1200,7 @@ if (!$_POST) {
 
             $spared = isset($rule_hidden[(string) $field['id']]) || ($not_asked && $complete && $submitted_forms_manager);
 
-            if ($spared && $submitted_forms_manager) {
+            if ($spared) {
                 $spared_fields[(int) $field['id']] = $not_asked;
             }
 
@@ -1609,8 +1706,8 @@ if (!$_POST) {
                 }
                 
                 // remove edit submitted form name and value from send to query string, because we don't want to send the user to edit the submitted form
-                $send_to = str_replace('&edit_submitted_form=true', '', $send_to);
-                $send_to = str_replace('?edit_submitted_form=true', '', $send_to);
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_destination.php');
+                $send_to = pg_submitted_form_send_to_without_edit($send_to);
                 
                 header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
                 

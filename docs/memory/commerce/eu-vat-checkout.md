@@ -23,7 +23,7 @@ module: vat_checkout
 ## Where do the order screen, the printout, the API and the invoice show it?
 - `pg_vat_order_note($order)` (pure) gives the line: reverse charge, the id, the check time and the VIES consultation number; '' unless `vat_id` is set, `tax_exempt` is 1 and a line is exempt (`vat_lines`).
 - `view_order.php`: an "EU VAT ID" row under Tax-Exempt with the note; `print_order.php`: the note under the billing block.
-- API `orders` (list and get): `vat_id`, `vat_checked_at` (ISO, null when never), `vat_request_id`, through `api_order_state_columns()` (null without the columns).
+- API `orders` (list and get): `reverse_charge`, `vat_id` (null once erased), `vat_checked_at` (ISO, null when never), `vat_request_id`, through `api_order_state_columns()` (null without the columns).
 - ERP: an order's invoice is issued with the note in `erp_invoices.notes` (`erp_order_invoice_notes()` in `order_bridge.php`); the invoice template prints it.
 
 ## What about the tax number box?

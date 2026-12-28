@@ -80,6 +80,75 @@ function pg_abandoned_order_lines_sql($active_sql, $has_type = null)
 }
 
 /**
+ * A cart staff start or change while they act as the customer ("Log in as
+ * this user", or a ghost session) brings the customer no abandoned-order
+ * e-mail: they never filled it. A reminder that waits for this order is
+ * cancelled; an order without a campaign gets a cancelled one, which the
+ * general job reads as "this order had its reminder" and which, being
+ * cancelled, holds back no other cart of the contact. It is of no profile
+ * (email_campaign_profile_id 0), so no profile counts it as made, and has no
+ * text, so it cannot be released into an empty e-mail.
+ *
+ * Nothing is asked of the database in an ordinary customer's session, nor
+ * while the counter rings up a sale with the same cart functions.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_cart_staff_unreminded($order_id)
+{
+    static $done = array();
+
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || isset($done[$order_id]) || function_exists('local_sale_with_cart')
+        || !pg_consent_staff_session($_SESSION['software'] ?? null)) {
+        return;
+    }
+
+    $done[$order_id] = true;
+
+    db_q(
+        "UPDATE email_campaigns
+        SET status = 'cancelled', last_modified_user_id = 0, last_modified_timestamp = UNIX_TIMESTAMP()
+        WHERE (order_id = ?) AND (action = 'order_abandoned') AND (status IN ('ready', 'paused'))",
+        array($order_id));
+
+    // The subject and the sender are a profile's, one switched off included:
+    // it may be switched on within the week the job looks back. A shop that
+    // has no such profile sends no reminder and gets no row.
+    $written = db_q(
+        "INSERT INTO email_campaigns
+            (type, action, order_id, from_name, from_email_address, reply_email_address, subject, format, body,
+            start_time, status, purpose, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
+        SELECT 'automatic', 'order_abandoned', orders.id, profiles.from_name, profiles.from_email_address, profiles.reply_email_address, profiles.subject, 'plain_text', '',
+            NOW(), 'cancelled', profiles.purpose, profiles.created_user_id, UNIX_TIMESTAMP(), 0, UNIX_TIMESTAMP()
+        FROM orders, email_campaign_profiles AS profiles
+        WHERE
+            (orders.id = ?)
+            AND (orders.status = 'incomplete')" . (pg_schema_has('orders', 'type') ? "
+            AND (orders.type <> 'local')" : '') . "
+            AND (profiles.action = 'order_abandoned')
+            AND NOT EXISTS (SELECT 1 FROM email_campaigns AS made WHERE made.order_id = orders.id)
+        ORDER BY profiles.enabled DESC, profiles.id
+        LIMIT 1",
+        array($order_id));
+
+    if (!$written || (mysqli_affected_rows(db::$con) < 1)) {
+        return;
+    }
+
+    // Whose it was, for Communication › Sends and the campaign's screen.
+    db_q(
+        "INSERT INTO email_recipients (email_campaign_id, type, email_address, contact_id)
+        SELECT ?, 'automatic', contacts.email_address, contacts.id
+        FROM orders
+        INNER JOIN contacts ON contacts.id = orders.contact_id
+        WHERE (orders.id = ?) AND (contacts.email_address <> '')",
+        array((int) mysqli_insert_id(db::$con), $order_id));
+}
+
+/**
  * Whether the table exists. Asked once a request.
  *
  * @return bool

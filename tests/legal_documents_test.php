@@ -82,6 +82,16 @@ function test_legal_documents_lines_table()
 	pg_assert_contains('<thead>', $html, 'header');
 }
 
+// A subscription's line says how often and how much is charged again.
+function test_legal_documents_line_names_the_repeat()
+{
+	$line = array('name' => 'Magazine', 'quantity' => 1, 'unit_price' => 5000, 'line_total' => 5000);
+	$html = pg_legal_document_lines_html(array($line + array('repeat' => 'After today <again> every month.')), 'legal_documents_test_money');
+
+	pg_assert_contains('<td>Magazine<br><small>After today &lt;again&gt; every month.</small></td>', $html, 'the repeat under the name');
+	pg_assert_false(strpos(pg_legal_document_lines_html(array($line + array('repeat' => '')), 'legal_documents_test_money'), '<small>'), 'a line sold once');
+}
+
 // Zero amounts leave their field empty (so [[...]] drops the row), the total
 // and subtotal always print, and both discounts add up.
 function test_legal_documents_values_from_order()
@@ -174,7 +184,7 @@ function test_legal_documents_install_switches_on_after_upgrades()
 
 	$upgrades = strpos($source, 'install_run_upgrades($versions, $installed_version_key');
 	$run = strpos($source, 'pg_install_owed_run($install_restore');
-	$done = strpos($source, "add_install_step(lang('The installation is complete')");
+	$done = strpos($source, "add_install_step(pg_install_end_title(lang('The installation is complete')");
 	$seed = strpos($owed, 'pg_legal_documents_on_for_new_site(pg_install_owed_legal_language($owed))');
 
 	pg_assert_true($upgrades !== false, 'the upgrades of a new site');
@@ -489,7 +499,7 @@ function test_legal_documents_for_order_names_lines_by_short_description()
 {
 	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
 
-	pg_assert_contains('products.short_description', $section, 'the short description is read');
+	pg_assert_contains('pg_order_line_title_sql() . " AS short_description', $section, 'the line\'s own name, else the short description, is read');
 	pg_assert_contains('LEFT JOIN products ON products.id = order_items.product_id', $section, 'a deleted product keeps the line');
 	pg_assert_contains("pg_legal_document_item_name(\$item['short_description'], \$item['product_name'])", $section, 'each line is named by it');
 }
@@ -608,7 +618,7 @@ function test_legal_documents_token_matches()
 function test_legal_documents_payment_methods()
 {
 	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout', 'Offline Payment', 'Pay With Iyzico', 'PayPal Checkout', 'PayTR'), array_keys(pg_legal_document_payment_methods()), 'the built-in values, then the shipped redirect drivers\'');
-	pg_assert_same('Pay With Iyzico', pg_legal_document_payment_label('Pay With Iyzico'), 'a known method by its label');
+	pg_assert_same('Pay with iyzico', pg_legal_document_payment_label('Pay With Iyzico'), 'a known method by its label');
 	pg_assert_same('Something else', pg_legal_document_payment_label('Something else'), 'an unknown one as it is');
 }
 
@@ -900,7 +910,7 @@ function test_legal_documents_kvkk_switch_on()
 	$store = legal_documents_test_function_source($source, 'pg_legal_documents_store');
 	pg_assert_contains('(!$documents_on && !pg_legal_kvkk_enabled())', $store, 'the KVKK copy kept alone');
 	pg_assert_contains("type IN ('preinfo', 'contract', 'kvkk')", $store, 'kept once');
-	pg_assert_contains("pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'a payment service\'s completion keeps the answer');
+	pg_assert_contains("pg_legal_documents_enabled() || pg_legal_kvkk_enabled(),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'a payment service\'s completion keeps the answer');
 }
 
 // The update starts the switch as the documents' switch is, and never

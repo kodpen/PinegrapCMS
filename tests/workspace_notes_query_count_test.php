@@ -51,6 +51,8 @@ $GLOBALS['asked'] = array();
 function lang($text) { return is_array($text) ? str_replace('{var:1}', is_array($text['vars']) ? $text['vars'][0] : $text['vars'], $text['string']) : $text; }
 function pg_row_own_name($name, $id) { return (string) $name; }
 function encode_url_path($path) { return $path; }
+function pg_page_is_draft($folder_id) { return false; }
+function pg_page_draft_judged_folders() { return array(); }
 function pg_schema_has($table, $column = '') { return false; }
 
 // The rows of one id list: page 10n+1 and 10n+2 sit in folders 7 and 9; a
@@ -83,6 +85,7 @@ function db_items($sql)
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $GLOBALS['asked'][] = $sql; return ''; }
 function db_values($sql) { $GLOBALS['asked'][] = $sql; return array(); }
+function pg_folder_hidden($id, $person = null) { return false; }
 // Folder 7 lies under 3, which the reader edits; 9 under 8, which they do not.
 function pg_folder_access_tree()
 {
@@ -93,6 +96,7 @@ function pg_folder_access_tree()
 	return array('rows' => $rows, 'bin' => 0);
 }
 
+require PG_FUNCTIONS_DIR . '/includes/fn/name_search.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php';
 
 $rows = array();

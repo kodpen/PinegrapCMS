@@ -111,14 +111,14 @@ function ws_page_version_doc($agent, $libraries = array())
         'id'     => (int) ($agent['id'] ?? 0),
         'kind'   => (string) ($agent['kind'] ?? ''),
         'handle' => (string) ($agent['handle'] ?? ''),
-    ), 'libraries' => array_values($libraries)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    ) + (((string) ($agent['flow'] ?? '') !== '') ? array('flow' => (string) $agent['flow']) : array()), 'libraries' => array_values($libraries)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
 /**
  * The agent a version's document names, or null. Pure.
  *
  * @param mixed $doc_json
- * @return array|null id, kind, handle
+ * @return array|null id, kind, handle; flow, the name of the flow whose job it was
  */
 function ws_page_version_by($doc_json)
 {
@@ -129,7 +129,8 @@ function ws_page_version_by($doc_json)
         return null;
     }
 
-    return array('id' => (int) ($by['id'] ?? 0), 'kind' => (string) ($by['kind'] ?? ''), 'handle' => $by['handle']);
+    return array('id' => (int) ($by['id'] ?? 0), 'kind' => (string) ($by['kind'] ?? ''), 'handle' => $by['handle'])
+        + ((is_string($by['flow'] ?? null) && ($by['flow'] !== '')) ? array('flow' => $by['flow']) : array());
 }
 
 /**
@@ -165,14 +166,36 @@ function ws_page_versions_pruned($rows)
  */
 function ws_page_versions($file_id)
 {
-    if (((int) $file_id <= 0) || !pg_file_versions_ready()) {
-        return array();
+    return ws_page_versions_map(array($file_id))[(int) $file_id] ?? array();
+}
+
+/**
+ * The versions of several pages, in one query.
+ *
+ * @param int[] $file_ids
+ * @return array file id => rows oldest first; a file that is no page is left out
+ */
+function ws_page_versions_map($file_ids)
+{
+    pg_picture_load();
+
+    $ids = array_unique(array_filter(array_map('intval', (array) $file_ids), function ($id) {
+        return $id > 0;
+    }));
+    $map = array();
+
+    if (!$ids || !pg_file_versions_ready()) {
+        return $map;
     }
 
-    $rows = db_items("SELECT version_id, version_no, doc_json, size, user_id, source, created_at, stored_name
-        FROM file_versions WHERE file_id = '" . (int) $file_id . "' AND format = 'html' ORDER BY version_no");
+    foreach ((array) db_items("SELECT file_id, version_id, version_no, doc_json, size, user_id, source, created_at, stored_name
+        FROM file_versions WHERE file_id IN (" . implode(',', $ids) . ") AND format = 'html' ORDER BY file_id, version_no") as $row) {
+        $file_id = (int) $row['file_id'];
+        unset($row['file_id']);
+        $map[$file_id][] = $row;
+    }
 
-    return is_array($rows) ? $rows : array();
+    return $map;
 }
 
 /**
@@ -183,6 +206,8 @@ function ws_page_versions($file_id)
  */
 function ws_page_is_page($file_id)
 {
+    pg_picture_load();
+
     return ((int) $file_id > 0) && pg_file_versions_ready()
         && ((int) db_value("SELECT COUNT(*) FROM file_versions WHERE file_id = '" . (int) $file_id . "' AND format = 'html'") > 0);
 }
@@ -200,6 +225,8 @@ function ws_page_is_page($file_id)
  */
 function ws_page_version_add($file_id, $html, $agent, $user_id, $libraries = array(), $source = 'agent')
 {
+    pg_picture_load();
+
     $dir = pg_file_versions_dir();
 
     if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
@@ -214,18 +241,20 @@ function ws_page_version_add($file_id, $html, $agent, $user_id, $libraries = arr
         return null;
     }
 
-    $doc = ws_page_version_doc($agent, $libraries);
-    $saved = db_q("INSERT INTO file_versions (file_id, version_no, doc_json, doc_hash, stored_name, format, width, height, size, redacted, user_id, source, created_at)
-        VALUES (?, ?, ?, ?, ?, 'html', 0, 0, ?, 0, ?, ?, UNIX_TIMESTAMP())", array(
-        (int) $file_id, $version_no, $doc, sha1($html), $name, strlen($html), (int) $user_id, ($source === 'restore') ? 'restore' : 'agent'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_version_rows.php');
 
-    if (!$saved) {
+    $version_id = pg_file_version_insert(array(
+        'file_id' => (int) $file_id, 'version_no' => $version_no, 'doc_json' => ws_page_version_doc($agent, $libraries), 'doc_hash' => sha1($html),
+        'stored_name' => $name, 'format' => 'html', 'width' => 0, 'height' => 0, 'size' => strlen($html),
+        'redacted' => 0, 'user_id' => (int) $user_id, 'source' => ($source === 'restore') ? 'restore' : 'agent'));
+
+    if (!$version_id) {
         @unlink($path);
 
         return null;
     }
 
-    return pg_file_versions_row($file_id, mysqli_insert_id(db::$con));
+    return pg_file_versions_row($file_id, $version_id);
 }
 
 /**
@@ -237,6 +266,8 @@ function ws_page_versions_prune($file_id)
 {
     $rows = ws_page_versions($file_id);
     $ids = ws_page_versions_pruned($rows);
+
+    pg_picture_load();
 
     foreach ($rows as $row) {
         if (in_array((int) $row['version_id'], $ids, true)) {

@@ -18,6 +18,10 @@
 
 function get_calendar_event_view_screen_content($properties)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
+
     global $user;
 
     // A calendar event view page draws nothing while Calendars is switched
@@ -168,17 +172,26 @@ function get_calendar_event_view_screen_content($properties)
             && !pg_shop_off()
             && (strtotime($calendar_event['end_date_and_time']) >= time())
         ) {
+            // A date whose sale closed before its start is closed, never full.
+            if (!empty($calendar_event['sale_closed'])) {
+                $output_no_remaining_spots_message = '<p>' . h(pg_event_sale_closed_text()) . '</p>';
+
             // if reservations are not limited
-            // or the number of remaining spots is greater than 0
+            // or enough spots are left for one ticket
             // and inventory is disabled for product
             // or the inventory quantity is greater than 0
             // or the product is allowed to be backordered
             // then output reserve form
-            if (
-                (
-                    ($calendar_event['limit_reservations'] == 0)
-                    || ($calendar_event['number_of_remaining_spots'] > 0)
-                )
+            } elseif (($kinds_form = pg_event_ticket_form($calendar_event, $recurrence_number, (int) $current_page_id, get_request_uri(), true)) !== '') {
+                // Several kinds of ticket: the form lists them, also on a full date.
+                $output_reserve_form = $kinds_form;
+
+                if (pg_event_date_full($calendar_event)) {
+                    $output_no_remaining_spots_message = $calendar_event['no_remaining_spots_message'];
+                }
+
+            } elseif (
+                !pg_event_date_full($calendar_event)
                 &&
                 (
                     ($calendar_event['inventory'] == 0)
@@ -187,7 +200,7 @@ function get_calendar_event_view_screen_content($properties)
                 )
             ) {
                 $output_reserve_form =
-                    '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php" method="post" style="margin: 0em; display: inline">
+                    '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php" method="post" style="margin: 0em; display: inline"' . pg_form_values_mark('cart') . '>
                         ' . get_token_field() . '
                         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>get_request_uri())) . '
                         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'page_id', 'value'=>$current_page_id)) . '
@@ -199,11 +212,8 @@ function get_calendar_event_view_screen_content($properties)
             
             // else reservation is not available, so output message(s)
             } else {
-                // if reservations are limited and the number of remaining spots is 0, then output no remaining spots message
-                if (
-                    ($calendar_event['limit_reservations'] == 1)
-                    && ($calendar_event['number_of_remaining_spots'] == 0)
-                ) {
+                // if no spot is left for a ticket, then output no remaining spots message
+                if (pg_event_date_full($calendar_event)) {
                     $output_no_remaining_spots_message = $calendar_event['no_remaining_spots_message']
                         . pg_stock_notify_event_line($calendar_event, (int) $recurrence_number, (int) $current_page_id, get_request_uri());
                 }
@@ -231,8 +241,16 @@ function get_calendar_event_view_screen_content($properties)
         // empty link would only reload this page, so the button is left out.
         $last_calendar_view_url = $_SESSION['software']['last_calendar_view_url'] ?? '';
 
+        // A kept page has the button too, hidden, and its script finds the
+        // way back in the browser (includes/fn/page_cache_event.php).
+        $back_kept = pg_page_cache_event_shown($calendar_event, (int) $recurrence_number);
+
+        if (!$back_kept) {
+            pg_page_cache_personal('calendar_back');
+        }
+
         // if back button label is not blank, then prepare to output back button
-        if (($back_button_label != '') && ($last_calendar_view_url != '')) {
+        if (($back_button_label != '') && (($last_calendar_view_url != '') || $back_kept)) {
             // if there is a reserve form, then add separation and set class
             if ($output_reserve_form != '') {
                 $output_back_button .= '&nbsp;&nbsp;';
@@ -243,7 +261,15 @@ function get_calendar_event_view_screen_content($properties)
                 $output_class = 'software_button_primary';
             }
             
-            $output_back_button .= '<a href="' . h($last_calendar_view_url) . '" class="' . $output_class . '">' . h($back_button_label) . '</a>';
+            $output_back_button .= '<a href="' . h($last_calendar_view_url) . '" class="' . $output_class . '"' . ($back_kept ? ' data-pg-calendar-back="link"' : '') . '>' . h($back_button_label) . '</a>';
+
+            if ($back_kept) {
+                if ($last_calendar_view_url == '') {
+                    $output_back_button = pg_event_back_taken($output_back_button);
+                }
+
+                $output_back_button .= pg_event_back_script();
+            }
         }
         
         $output_reserve_form_and_or_back_button = '';

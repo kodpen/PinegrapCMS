@@ -28,15 +28,22 @@ function get_express_order($properties) {
         return $completed_order_line;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_form_reads.php');
+
     // A cart in a market prints its amounts as they are, in its currency.
     $display = pg_market_cart_display_begin();
-    $output = get_express_order_content($properties);
+    $output = pg_db_keeping(function () use ($properties) {
+        return get_express_order_content($properties);
+    });
     pg_order_display_end($display);
 
     return $completed_order_line . $output;
 }
 
 function get_express_order_content($properties) {
+    pg_widget_load('cart');
+    pg_widget_load('express_order');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
 
     $page_id = $properties['page_id'];
     $editable = $properties['editable'];
@@ -587,6 +594,9 @@ function get_express_order_content($properties) {
 
         // Set when a product form in the cart holds a File Upload field.
         $pg_form_has_file = false;
+        // The forms the parts of the sets ask, for all lines at once.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        $pg_part_forms = pg_bundle_order_part_forms($_SESSION['ecommerce']['order_id'] ?? 0);
     
         $grand_shipping = 0;
         $grand_shipping_drawn = 0;
@@ -1223,6 +1233,17 @@ function get_express_order_content($properties) {
                     $order_items[] = $row;
                 }
 
+                // The saved gift card details and product form answers of all
+                // these lines are read once; just after a submit the posted
+                // values stand and nothing is read.
+                $pg_gift_cards = array();
+                $pg_form_answers = array();
+
+                if (!$form->field_in_session('submit_update') && !$form->field_in_session('submit_purchase_now')) {
+                    $pg_gift_cards = pg_cart_form_gift_cards($order_items);
+                    $pg_form_answers = pg_bundle_part_form_answers(pg_cart_form_answers(pg_cart_form_item_ids($order_items, 'id')), array_intersect_key($pg_part_forms, array_flip(array_column($order_items, 'id'))));
+                }
+
                 $output_products = '';
                 $output_recurring_products = '';
                 
@@ -1236,6 +1257,8 @@ function get_express_order_content($properties) {
 
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $order_items = pg_preorder_label_rows($order_items, 'product_id');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+                $customer_quantity_labels = $customer_quantity_labels ?? pg_customer_quantity_line_labels($_SESSION['ecommerce']['order_id'] ?? 0);
 
                 // foreach order item in cart
                 foreach ($order_items as $order_item) {
@@ -1306,6 +1329,7 @@ function get_express_order_content($properties) {
                     }
                     
                     $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+                    $output_description .= pg_customer_quantity_note_html($customer_quantity_labels[(int) $order_item['id']] ?? '');
 
                     // if mode is edit and full description is being shown, add edit button for images
                     if (($editable == TRUE) && ($product_description_type == 'full_description')) {
@@ -1362,7 +1386,8 @@ function get_express_order_content($properties) {
                         }
                         
                         $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html')
-                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_item_id, $product_id);
+                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_item_id, $product_id)
+                            . pg_withdrawal_exempt_cart_note_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $product_id);
                     }
                     
                     $total_price = $product_price * $quantity;
@@ -1494,17 +1519,7 @@ function get_express_order_content($properties) {
                             // If screen was not just submitted, then prefill fields for this gift card.
                             if (($form->field_in_session('submit_update') == false) && ($form->field_in_session('submit_purchase_now') == false)) {
                                 // Get saved gift card data from database.
-                                $order_item_gift_card = db_item(
-                                    "SELECT
-                                        id,
-                                        from_name,
-                                        recipient_email_address,
-                                        message,
-                                        delivery_date
-                                    FROM order_item_gift_cards
-                                    WHERE
-                                        (order_item_id = '$order_item_id')
-                                        AND (quantity_number = '$quantity_number')");
+                                $order_item_gift_card = $pg_gift_cards[$order_item_id][$quantity_number] ?? array();
 
                                 // If gift card data was found in database, then prefill fields with data.
                                 if (!empty($order_item_gift_card['id'])) {
@@ -1577,13 +1592,13 @@ function get_express_order_content($properties) {
                     // assume that there is not a form to output until we find out otherwse
                     $output_forms = '';
                     
-                    // if there is a form for this product, then prepare to output form
-                    if ($form_enabled == 1) {
+                    // Output the form of this product, then those of the parts of a set.
+                    foreach (pg_bundle_line_forms($order_item, $pg_part_forms[$order_item_id] ?? array()) as $pg_line_form) {
                         // if there should be one form per quantity, then set the number of forms to the quantity of this order item
-                        if ($form_quantity_type == 'One Form per Quantity') {
+                        if ($pg_line_form['form_quantity_type'] == 'One Form per Quantity') {
                             // if the quantity is 100 or less, then set the number of forms to the quantity
-                            if ($quantity <= 100) {
-                                $number_of_forms = $quantity;
+                            if ($pg_line_form['quantity'] <= 100) {
+                                $number_of_forms = $pg_line_form['quantity'];
                                 
                             // else the quantity is greater than 100, so set the number of forms to 100
                             } else {
@@ -1591,7 +1606,7 @@ function get_express_order_content($properties) {
                             }
                             
                         // else there should be one form per product, so set the number of forms to 1
-                        } elseif ($form_quantity_type == 'One Form per Product') {
+                        } elseif ($pg_line_form['form_quantity_type'] == 'One Form per Product') {
                             $number_of_forms = 1;
                         }
                         
@@ -1599,47 +1614,8 @@ function get_express_order_content($properties) {
                         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
                             // if screen was not just submitted, then prefill fields for this product form
                             if (($form->field_in_session('submit_update') == false) && ($form->field_in_session('submit_purchase_now') == false)) {
-                                $query =
-                                    "SELECT
-                                        form_data.form_field_id,
-                                        form_data.data,
-                                        count(*) as number_of_values,
-                                        form_fields.type
-                                    FROM form_data
-                                    LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                    WHERE
-                                        (form_data.order_item_id = ?)
-                                        AND (form_data.quantity_number = ?)
-                                    GROUP BY form_data.form_field_id";
-                                $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error('Query failed.');
-                                
-                                $fields = array();
-                                
-                                while ($row = mysqli_fetch_assoc($result)) {
-                                    $fields[] = $row;
-                                }
-                                
                                 // loop through all field data in order to prefill fields
-                                foreach ($fields as $field) {
-                                    // if there is more than one value, get all values
-                                    if ($field['number_of_values'] > 1) {
-                                        $query =
-                                            "SELECT data
-                                            FROM form_data
-                                            WHERE
-                                                (order_item_id = ?)
-                                                AND (quantity_number = ?)
-                                                AND (form_field_id = ?)
-                                            ORDER BY id";
-                                        $result = db_q($query, array((string) $order_item_id, (string) $quantity_number, (string) $field['form_field_id'])) or output_error('Query failed.');
-                                        
-                                        $field['data'] = array();
-                                        
-                                        while ($row = mysqli_fetch_assoc($result)) {
-                                            $field['data'][] = $row['data'];
-                                        }
-                                    }
-                                    
+                                foreach (($pg_form_answers[$order_item_id][$quantity_number] ?? array()) as $field) {
                                     $html_field_name = 'order_item_' . $order_item_id . '_quantity_number_' . $quantity_number . '_form_field_' . $field['form_field_id'];
                                     
                                     $form->assign_field_value($html_field_name, prepare_form_data_for_output($field['data'], $field['type'], $prepare_for_html = false));
@@ -1649,8 +1625,8 @@ function get_express_order_content($properties) {
                             $output_legend_content = '';
                             
                             // if there is a form name, then add form name to legend
-                            if ($form_name != '') {
-                                $output_legend_content .= h($form_name);
+                            if ($pg_line_form['form_name'] != '') {
+                                $output_legend_content .= h($pg_line_form['form_name']);
                             }
                             
                             // if number of forms is greater than 1, then add quantity number to legend
@@ -1672,29 +1648,29 @@ function get_express_order_content($properties) {
                             $reference_code_field_id = 0;
 
                             if (
-                                ($order_item['submit_form'])
-                                && ($order_item['submit_form_custom_form_page_id'])
-                                && ($order_item['submit_form_update'])
-                                && ($order_item['submit_form_update_where_field'] == 'reference_code')
-                                && (($quantity_number == 1) or ($order_item['submit_form_quantity_type'] == 'One Form per Quantity'))
+                                ($pg_line_form['submit_form'])
+                                && ($pg_line_form['submit_form_custom_form_page_id'])
+                                && ($pg_line_form['submit_form_update'])
+                                && ($pg_line_form['submit_form_update_where_field'] == 'reference_code')
+                                && (($quantity_number == 1) or ($pg_line_form['submit_form_quantity_type'] == 'One Form per Quantity'))
                             ) {
                                 // Remove carets from where value, in order to determine
                                 // if a product form field exists for the where value.
-                                $field_name = str_replace('^^', '', $order_item['submit_form_update_where_value']);
+                                $field_name = str_replace('^^', '', $pg_line_form['submit_form_update_where_value']);
 
                                 if ($field_name != '') {
                                     $reference_code_field_id = db_value(
                                         "SELECT id
                                         FROM form_fields
                                         WHERE
-                                            (product_id = '" . e($product_id) . "')
+                                            (product_id = '" . e($pg_line_form['product_id']) . "')
                                             AND (form_type = 'product')
                                             AND (name = '" . e($field_name) . "')");
                                 }
                             }
                             
                             // get form info (form content, wysiwyg fields, file upload)
-                            $form_info = get_form_info(0, $product_id, $order_item_id, $quantity_number, $form_label_column_width, false, $form, 'frontend', false, $device_type, $folder_id_for_default_value, $reference_code_field_id);
+                            $form_info = get_form_info(0, $pg_line_form['product_id'], $order_item_id, $quantity_number, $pg_line_form['form_label_column_width'], false, $form, 'frontend', false, $device_type, $folder_id_for_default_value, $reference_code_field_id);
 
                             // A File Upload field makes the form post multipart.
                             if (!empty($form_info['file_upload_exists'])) {
@@ -2400,12 +2376,20 @@ function get_express_order_content($properties) {
                 
                 $grand_total = $grand_total + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $grand_tax);
                 
-                $output_grand_tax =
-                    '<tr class="order_totals data">
-                        <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100)) . '</td>
-                        <td class="mobile_hide">&nbsp;</td>
-                    </tr>';
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+                $money = function ($cents) {
+                    return pg_order_tax_words_html(pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $cents, prepare_price_for_output($cents, false, '', 'html'));
+                };
+                $output_grand_tax = '';
+
+                foreach (pg_tax_rows(pg_order_tax_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) round($grand_tax * 100), (int) round($order_discount * 100)), lang('Tax'), pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100), true, array()), $money) as $tax_row) {
+                    $output_grand_tax .=
+                        '<tr class="order_totals data">
+                            <td class="mobile_left" colspan="4" style="text-align: right">' . $tax_row['label_html'] . ':</td>
+                            <td class="mobile_right" style="text-align: right">' . $tax_row['amount'] . '</td>
+                            <td class="mobile_hide">&nbsp;</td>
+                        </tr>';
+                }
             } else {
                 $output_grand_tax = '';
             }
@@ -2489,11 +2473,15 @@ function get_express_order_content($properties) {
                     // update the grand total
                     $grand_total = $grand_total - $gift_card_discount;
                     
-                    $output_gift_card_discount =
-                        '<tr class="gift_card_discount">
-                            <td class="mobile_left" colspan="4" style="text-align: right">' . h((count($applied_gift_cards) > 1) ? lang('Gift Cards') : lang('Gift Card')) . ':</td>
-                            <td class="mobile_right" style="text-align: right">-' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'html') . '</td>
-                        </tr>';
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+                    foreach (pg_credit_order_totals_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $gift_card_discount * 100) as $totals_line) {
+                        $output_gift_card_discount .=
+                            '<tr class="gift_card_discount">
+                                <td class="mobile_left" colspan="4" style="text-align: right">' . h($totals_line['label']) . ':</td>
+                                <td class="mobile_right" style="text-align: right">-' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'html') . '</td>
+                            </tr>';
+                    }
                 }
             }
             
@@ -2830,14 +2818,11 @@ function get_express_order_content($properties) {
                     $form->assign_field_value('referral_source', $contact['lead_source']);
                 }
 
-                if ($order['opt_in'] == 1) {
-                    $form->assign_field_value('opt_in', '1');
-                } else {
-                    $form->assign_field_value('opt_in', '');
-                }
-
-                // The SMS box starts ticked, as the e-mail box of a new order does.
-                $form->assign_field_value('opt_in_sms', '1');
+                // Both start ticked on a new order, empty over the buyer's refusal.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+                $box_contact = array('id' => $contact_id, 'email_address' => $contact['email_address']);
+                $form->assign_field_value('opt_in', pg_marketing_box_value('email', $box_contact, $order['opt_in']));
+                $form->assign_field_value('opt_in_sms', pg_marketing_box_value('sms', $box_contact, '1'));
 
                 // If the visitor is logged in and not ghosting and the visitor has selected
                 // that he/she does not want his/her contact info updated with the billing info
@@ -3085,9 +3070,10 @@ function get_express_order_content($properties) {
             
             // If gift cards are enabled and there is at least one applied gift card, then output them.
             if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
                 $output_applied_gift_cards =
                     '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                        <div class="heading">' . h(lang('Applied Gift Cards')) . '</div>
+                        <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))) . '</div>
                         <div class="data">
                         <ul style="margin-top: 0em">';
                 
@@ -3125,7 +3111,7 @@ function get_express_order_content($properties) {
             }
             
             // if PayPal Express Checkout payment method is active, then prepare PayPal Express Checkout purchase now button label
-            if (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == true) {
+            if (pg_payment_builtin_offered('PayPal Express Checkout')) {
                 $paypal_express_checkout_purchase_now_button_label = lang('Continue to PayPal');
             }
             
@@ -3147,8 +3133,11 @@ function get_express_order_content($properties) {
             // assume that the paypal express checkout payment method will not be shown until we find out otherwise
             $show_paypal_express_checkout_payment_method = FALSE;
 
+            // assume that the pay with iyzico payment method will not be shown until we find out otherwise
+            $show_pay_with_iyzico_payment_method = FALSE;
+
             // The redirect drivers' methods this order is offered (pg_payment_checkout_methods()),
-            // each drawn as a radio after PayPal Express Checkout.
+            // each drawn as a radio after Pay With Iyzico.
             $payment_driver_methods = pg_payment_checkout_driver_methods($recurring_transaction == TRUE);
 
             $output_surcharge_rows = '';
@@ -3160,6 +3149,7 @@ function get_express_order_content($properties) {
             // credit limit; submit_order.php weighs the order against it and refuses it
             // for a recurring line.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
             $on_account_option = pg_checkout_on_account_choice(pg_erp_open_account_option(), $recurring_transaction == TRUE, null);
 
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
@@ -3172,7 +3162,7 @@ function get_express_order_content($properties) {
                 &&
                 (
                     ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                    || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
+                    || pg_checkout_preview_redirect_open($recurring_transaction == TRUE, true)
                     || ($payment_driver_methods !== array())
                     ||
                     $offline_payment_offered
@@ -3186,8 +3176,13 @@ function get_express_order_content($properties) {
                 }
                 
                 // if the PayPal Express Checkout payment method is on and a recurring transaction is not required, then remember that the payment method should be shown
-                if ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('PayPal Express Checkout')) {
+                if (pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('PayPal Express Checkout')) {
                     $show_paypal_express_checkout_payment_method = TRUE;
+                }
+
+                // if Pay with Iyzico is on and a recurring transaction is not required, then remember that the payment method should be shown
+                if (pg_payment_builtin_offered('Pay With Iyzico') && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('Pay With Iyzico')) {
+                    $show_pay_with_iyzico_payment_method = TRUE;
                 }
 
                 $output_payment_methods = '';
@@ -3204,6 +3199,7 @@ function get_express_order_content($properties) {
                     // if the Credit/Debit Card payment method is the only payment method, then select radio button by default
                     if (
                         ($show_paypal_express_checkout_payment_method == FALSE)
+                        && ($show_pay_with_iyzico_payment_method == FALSE)
                         && ($payment_driver_methods === array())
                         &&
                         !$offline_payment_offered
@@ -3305,6 +3301,7 @@ function get_express_order_content($properties) {
                         // above until the customer selected the credit card payment method.
                         if (
                             ($show_paypal_express_checkout_payment_method)
+                            || ($show_pay_with_iyzico_payment_method)
                             || ($payment_driver_methods !== array())
                             ||
                             $offline_payment_offered
@@ -3407,6 +3404,7 @@ function get_express_order_content($properties) {
                     // if the PayPal Express Checkout payment method is the only payment method, then select radio button by default
                     if (
                         ($show_credit_debit_card_payment_method == FALSE)
+                        && ($show_pay_with_iyzico_payment_method == FALSE)
                         && ($payment_driver_methods === array())
                         &&
                         !$offline_payment_offered
@@ -3420,6 +3418,25 @@ function get_express_order_content($properties) {
                     $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_paypal_express_checkout', 'value'=>'PayPal Express Checkout', 'checked'=>$paypal_express_checkout_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_paypal_express_checkout"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/paypal.png" width="40" height="26" border="0" alt="PayPal" onclick="document.getElementById(\'payment_method_paypal_express_checkout\').checked = true;"></label></div>';
                 }
                 
+                // if the pay with iyzico payment method should be shown, then prepare to output it
+                if ($show_pay_with_iyzico_payment_method == TRUE) {
+                    // if the Pay with Iyzico payment method is the only payment method, then select radio button by default
+                    if (
+                        ($show_credit_debit_card_payment_method == FALSE)
+                        && ($show_paypal_express_checkout_payment_method == FALSE)
+                        && ($payment_driver_methods === array())
+                        &&
+                        !$offline_payment_offered
+                    ) {
+                        $pay_with_iyzico_checked = 'checked';
+
+                    } else {
+                        $pay_with_iyzico_checked = '';
+                    }
+
+                    $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="176" height="26" border="0" alt="' . h(lang('Pay with iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
+                }
+
                 // A redirect driver's method: its own radio, selected when it is the only method.
                 foreach ($payment_driver_methods as $payment_driver_method => $payment_driver_label) {
                     $payment_driver_method_id = 'payment_method_' . preg_replace('/[^a-z0-9]+/', '_', strtolower($payment_driver_method));
@@ -3427,6 +3444,7 @@ function get_express_order_content($properties) {
                     $payment_driver_method_checked = (
                         ($show_credit_debit_card_payment_method == FALSE)
                         && ($show_paypal_express_checkout_payment_method == FALSE)
+                        && ($show_pay_with_iyzico_payment_method == FALSE)
                         && (count($payment_driver_methods) == 1)
                         &&
                         !$offline_payment_offered
@@ -3439,14 +3457,14 @@ function get_express_order_content($properties) {
                 if ($offline_payment_offered) {
                     // if the offline payment label is blank, then set it to the default label
                     if ($offline_payment_label == '') {
-                        $offline_payment_label = lang('Offline Payment');
+                        $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
                     }
                     
                     // set the offline payment label in the session so that it can be used on the order receipt screen
                     $_SESSION['ecommerce']['offline_payment_label'] = $offline_payment_label;
                     
                     // if the offline payment method is the only payment method, then select radio button by default
-                    if (($show_credit_debit_card_payment_method == FALSE) && ($show_paypal_express_checkout_payment_method == FALSE) && ($payment_driver_methods === array())) {
+                    if (($show_credit_debit_card_payment_method == FALSE) && ($show_paypal_express_checkout_payment_method == FALSE) && ($show_pay_with_iyzico_payment_method == FALSE) && ($payment_driver_methods === array())) {
                         $offline_payment_checked = 'checked';
                         
                     } else {
@@ -3455,6 +3473,9 @@ function get_express_order_content($properties) {
                     
                     // output the radio button for the payment method
                     $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_offline_payment', 'value'=>'Offline Payment', 'checked'=>$offline_payment_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_offline_payment"> ' . h($offline_payment_label) . '</label></div>';
+
+                    // The shop's bank account, shown while the method is chosen.
+                    $output_payment_methods .= pg_transfer_checkout_html();
                 }
                 
                 if ($on_account_option !== null) {
@@ -3517,33 +3538,16 @@ function get_express_order_content($properties) {
                 $output_terms = '<div class="order_terms" style="margin-bottom: 15px">' . $form->output_field(array('type'=>'checkbox', 'id'=>'terms', 'name'=>'terms', 'class'=>'software_input_checkbox', 'required' => 'true')) . '<label for="terms"> ' . lang(array('string' => 'I agree to the {var:1}.', 'vars' => '<a href="' . OUTPUT_PATH . h($terms_page_name) . '" target="_blank">' . h(lang('terms and conditions')) . '</a>')) . '</label></div>';
             }
             
-            // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-            if (
-                ($grand_total > 0)
-                &&
-                (
-                    (ECOMMERCE_GIFT_CARD == FALSE)
-                    && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                    && ($payment_driver_methods === array())
-                    && ($on_account_option === null)
-                    &&
-                    (
-                        (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
-                        ||
-                        (
-                            (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE)
-                            && ($recurring_transaction == TRUE)
-                        )
-                    )
-                    &&
-                    !$offline_payment_offered
-                )
-            ) {
+            // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+            if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+                $show_credit_debit_card_payment_method, $show_paypal_express_checkout_payment_method, $show_pay_with_iyzico_payment_method,
+                $payment_driver_methods, $offline_payment_offered, $on_account_option,
+            ))) {
                 $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
                 
                 $output_purchase_now_button = '';
                 
-            // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+            // else no method is asked or there is one, so prepare to output purchase now button
             } else {
 
                 $paypal_label = '';
@@ -3554,7 +3558,14 @@ function get_express_order_content($properties) {
                     $paypal_label = ' data-paypal-label="' . h(lang('Continue to PayPal')) . '"';
                 }
 
-                $output_purchase_now_button = '<input type="submit" name="submit_purchase_now" id="submit_purchase_now" value="' .  h($standard_purchase_now_button_label) . '" class="software_input_submit_primary purchase_button" style="margin: 0 0 .5em .5em"' . $paypal_label . '>';
+                $iyzico_label = '';
+
+                // If Pay with Iyzico method is shown, then store label in purchase now button.
+                if ($show_pay_with_iyzico_payment_method) {
+                    $iyzico_label = ' data-iyzico-label="' . h(lang('Continue to iyzico')) . '"';
+                }
+
+                $output_purchase_now_button = '<input type="submit" name="submit_purchase_now" id="submit_purchase_now" value="' .  h($standard_purchase_now_button_label) . '" class="software_input_submit_primary purchase_button" style="margin: 0 0 .5em .5em"' . $paypal_label . $iyzico_label . '>';
             }
 
             // If there is at least one rich-text editor field, then output JS for them.
@@ -3877,6 +3888,9 @@ function get_express_order_content($properties) {
 
         // Set when a product form in the cart holds a File Upload field.
         $pg_form_has_file = false;
+        // The forms the parts of the sets ask, for all lines at once.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        $pg_part_forms = pg_bundle_order_part_forms($_SESSION['ecommerce']['order_id'] ?? 0);
 
         $number_of_pending_offer_actions = 0;
         $pending_system = '';
@@ -4232,6 +4246,8 @@ function get_express_order_content($properties) {
         $card_verification_number_url = '';
         $paypal_express_checkout = false;
         $paypal_express_checkout_image_url = '';
+        $pay_with_iyzico = false;
+        $pay_with_iyzico_image_url = '';
         $offline_payment = false;
         $on_account = null;
         $payment_driver_methods = array();
@@ -4436,8 +4452,27 @@ function get_express_order_content($properties) {
 
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+                $customer_quantity_labels = $customer_quantity_labels ?? pg_customer_quantity_line_labels($_SESSION['ecommerce']['order_id'] ?? 0);
+
+                // The product forms of all these lines are read once: their
+                // fields, the choices of the fields, and the saved answers and
+                // gift card details. Just after a submit the posted values
+                // stand and the saved ones are not read.
+                $pg_recipient_part_forms = array_intersect_key($pg_part_forms, array_flip(array_column($recipient['items'], 'id')));
+                $pg_form_fields = pg_cart_form_fields(array_merge(pg_cart_form_item_ids($recipient['items'], 'product_id'), pg_bundle_part_form_products($pg_recipient_part_forms)));
+                $pg_form_options = pg_cart_form_options($pg_form_fields);
+                $pg_gift_cards = array();
+                $pg_form_answers = array();
+
+                if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_purchase_now')) {
+                    $pg_gift_cards = pg_cart_form_gift_cards($recipient['items']);
+                    $pg_form_answers = pg_bundle_part_form_answers(pg_cart_form_answers(pg_cart_form_item_ids($recipient['items'], 'id')), $pg_recipient_part_forms);
+                }
 
                 foreach ($recipient['items'] as $item_key => $item) {
+
+                    $item['customer_quantity_label'] = $customer_quantity_labels[(int) $item['id']] ?? '';
 
                     $item['amount'] = $item['price'] * $item['quantity'];
 
@@ -4632,17 +4667,7 @@ function get_express_order_content($properties) {
                             // fields for this gift card.
                             if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_purchase_now')) {
                                 // Get saved gift card data from database.
-                                $order_item_gift_card = db_item(
-                                    "SELECT
-                                        id,
-                                        from_name,
-                                        recipient_email_address,
-                                        message,
-                                        delivery_date
-                                    FROM order_item_gift_cards
-                                    WHERE
-                                        (order_item_id = '" . $item['id'] . "')
-                                        AND (quantity_number = '$quantity_number')");
+                                $order_item_gift_card = $pg_gift_cards[$item['id']][$quantity_number] ?? array();
 
                                 // If gift card data was found in database, then prefill fields with data.
                                 if (!empty($order_item_gift_card['id'])) {
@@ -4688,8 +4713,12 @@ function get_express_order_content($properties) {
 
                     }
 
-                    // If this item has a product form, then prepare info.
-                    if ($item['form']) {
+                    // Prepare the product form of this item, then those of the
+                    // parts of a set, each as an item of the part.
+                    $pg_line = $item;
+                    $pg_line_forms = array();
+
+                    foreach (pg_bundle_line_forms($item, $pg_part_forms[$item['id']] ?? array()) as $item) {
                         // If there should be one form per quantity,
                         // then set the number of forms to the quantity of this order item.
                         if ($item['form_quantity_type'] == 'One Form per Quantity') {
@@ -4710,26 +4739,7 @@ function get_express_order_content($properties) {
                             $item['number_of_forms'] = 1;
                         }
 
-                        $item['fields'] = db_items(
-                            "SELECT
-                                id,
-                                name,
-                                label,
-                                type,
-                                default_value,
-                                use_folder_name_for_default_value,
-                                multiple,
-                                required,
-                                size,
-                                maxlength,
-                                wysiwyg,
-                                `rows`, # Backticks for reserved word.
-                                cols,
-                                information,
-                                " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . "
-                            FROM form_fields
-                            WHERE (product_id = '" . e($item['product_id']) . "') AND (form_type = 'product')
-                            ORDER BY sort_order");
+                        $item['fields'] = $pg_form_fields[$item['product_id']] ?? array();
 
                         // Loop through all fields to get options.
                         foreach ($item['fields'] as $field_key => $field) {
@@ -4742,14 +4752,7 @@ function get_express_order_content($properties) {
                                 || ($field['type'] == 'pick list')
                             ) {
 
-                                $field['options'] = db_items(
-                                    "SELECT
-                                        label,
-                                        value,
-                                        default_selected
-                                    FROM form_field_options
-                                    WHERE form_field_id = '" . $field['id'] . "'
-                                    ORDER BY sort_order");
+                                $field['options'] = $pg_form_options[$field['id']] ?? array();
 
                                 if ($field['type'] == 'pick list') {
 
@@ -4804,33 +4807,8 @@ function get_express_order_content($properties) {
                             // If the form was not just submitted, then prefill fields from db.
                             if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_purchase_now')) {
 
-                                $fields = db_items(
-                                    "SELECT
-                                        form_data.form_field_id,
-                                        form_data.data,
-                                        count(*) as number_of_values,
-                                        form_fields.type
-                                    FROM form_data
-                                    LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                    WHERE
-                                        (form_data.order_item_id = '" . e($item['id']) . "')
-                                        AND (form_data.quantity_number = '$quantity_number')
-                                    GROUP BY form_data.form_field_id");
-                                
                                 // Loop through all field data in order to prefill fields.
-                                foreach ($fields as $field) {
-
-                                    // If there is more than one value, get all values.
-                                    if ($field['number_of_values'] > 1) {
-                                        $field['data'] = db_values(
-                                            "SELECT data
-                                            FROM form_data
-                                            WHERE
-                                                (order_item_id = '" . e($item['id']) . "')
-                                                AND (quantity_number = '$quantity_number')
-                                                AND (form_field_id = '" . $field['form_field_id'] . "')
-                                            ORDER BY id");
-                                    }
+                                foreach (($pg_form_answers[$item['id']][$quantity_number] ?? array()) as $field) {
 
                                     $html_name = 'order_item_' . $item['id'] . '_quantity_number_' . $quantity_number . '_form_field_' . $field['form_field_id'];
 
@@ -5006,7 +4984,11 @@ function get_express_order_content($properties) {
                             }
                             
                         }
+
+                        $pg_line_forms[] = $item;
                     }
+
+                    $item = pg_bundle_line_forms_joined($pg_line, $pg_line_forms);
 
                     if (
                         ($item['selection_type'] != 'donation')
@@ -5025,7 +5007,8 @@ function get_express_order_content($properties) {
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
                         $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html')
-                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['id'], $item['product_id']);
+                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['id'], $item['product_id'])
+                            . pg_withdrawal_exempt_cart_note_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['product_id']);
                     }
 
                     // If this item is a donation, then prepare donation amount field.
@@ -5555,14 +5538,10 @@ function get_express_order_content($properties) {
                     $form->set('referral_source', $contact['lead_source']);
                 }
 
-                if ($order['opt_in'] == 1) {
-                    $form->set('opt_in', '1');
-                } else {
-                    $form->set('opt_in', '');
-                }
-
-                // The SMS box starts ticked, as the e-mail box of a new order does.
-                $form->set('opt_in_sms', '1');
+                // Both start ticked on a new order, empty over the buyer's refusal.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+                $form->set('opt_in', pg_marketing_box_value('email', $contact, $order['opt_in']));
+                $form->set('opt_in_sms', pg_marketing_box_value('sms', $contact, '1'));
 
                 // If the visitor is logged in and the visitor has selected
                 // that he/she does not want his/her contact info updated with the billing info
@@ -5717,7 +5696,12 @@ function get_express_order_content($properties) {
 
             // "Put it on my account" (ERP), when the layout that draws the page prints it.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
             $on_account = pg_checkout_on_account_for_layout($page_id, $recurring_transaction == TRUE);
+
+            // Pay with iyzico, when it is on, a recurring transaction is not required
+            // and the layout that draws the page has a place for it.
+            $iyzico_offered = !$recurring_transaction && pg_checkout_page_draws_iyzico($page_id);
 
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
@@ -5729,7 +5713,8 @@ function get_express_order_content($properties) {
                 &&
                 (
                     ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                    || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
+                    || (pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE))
+                    || $iyzico_offered
                     || (pg_payment_checkout_driver_methods($recurring_transaction == TRUE) !== array())
                     ||
                     $offline_payment_offered
@@ -5752,8 +5737,13 @@ function get_express_order_content($properties) {
                 // If the PayPal Express Checkout payment method is on
                 // and a recurring transaction is not required,
                 // then remember that the payment method should be shown
-                if (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
+                if (pg_payment_builtin_offered('PayPal Express Checkout') and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
                     $paypal_express_checkout = true;
+                    $number_of_payment_methods++;
+                }
+
+                if ($iyzico_offered and pg_payment_method_takes_order('Pay With Iyzico')) {
+                    $pay_with_iyzico = true;
                     $number_of_payment_methods++;
                 }
 
@@ -5784,7 +5774,7 @@ function get_express_order_content($properties) {
 
                     // If credit/debit card is the only payment method, then select that method by
                     // default.
-                    if (!$paypal_express_checkout and !$payment_driver_methods and !$offline_payment) {
+                    if (!$paypal_express_checkout and !$pay_with_iyzico and !$payment_driver_methods and !$offline_payment) {
                         $form->set('payment_method', 'Credit/Debit Card');
                     }
 
@@ -5899,7 +5889,7 @@ function get_express_order_content($properties) {
                         // If there are multiple payment methods, then output surcharge warning,
                         // because the surcharge might not have been included in the totals
                         // above until the customer selected the credit card payment method.
-                        if ($paypal_express_checkout or $payment_driver_methods or $offline_payment or ($on_account !== null)) {
+                        if ($paypal_express_checkout or $pay_with_iyzico or $payment_driver_methods or $offline_payment or ($on_account !== null)) {
                             $surcharge_message = true;
                         }
 
@@ -5965,6 +5955,7 @@ function get_express_order_content($properties) {
                     // then select it by default.
                     if (
                         !$credit_debit_card
+                        and !$pay_with_iyzico
                         and !$payment_driver_methods
                         and !$offline_payment
                     ) {
@@ -5974,10 +5965,28 @@ function get_express_order_content($properties) {
                     $paypal_express_checkout_image_url = PATH . SOFTWARE_DIRECTORY . '/assets/images/paypal.png';
                 }
 
+                // If Pay with Iyzico payment method should be shown, then prepare.
+                if ($pay_with_iyzico) {
+
+                    // If Pay with Iyzico is the only payment method,
+                    // then select it by default.
+                    if (
+                        !$credit_debit_card
+                        and !$paypal_express_checkout
+                        and !$payment_driver_methods
+                        and !$offline_payment
+                    ) {
+                        $form->set('payment_method', 'Pay With Iyzico');
+                    }
+
+                    $pay_with_iyzico_image_url = PATH . SOFTWARE_DIRECTORY . '/assets/images/iyzico.png';
+                }
+
                 // A redirect driver's method that is the only payment method is selected by default.
                 if (
                     !$credit_debit_card
                     and !$paypal_express_checkout
+                    and !$pay_with_iyzico
                     and !$offline_payment
                     and (count($payment_driver_methods) == 1)
                 ) {
@@ -5992,6 +6001,7 @@ function get_express_order_content($properties) {
                     if (
                         !$credit_debit_card
                         and !$paypal_express_checkout
+                        and !$pay_with_iyzico
                         and !$payment_driver_methods
                     ) {
                         $form->set('payment_method', 'Offline Payment');
@@ -5999,7 +6009,7 @@ function get_express_order_content($properties) {
 
                     // if the offline payment label is blank, then set it to the default label
                     if ($offline_payment_label == '') {
-                        $offline_payment_label = lang('Offline Payment');
+                        $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
                     }
 
                     // set the offline payment label in the session so that it can be used on the order receipt screen
@@ -6030,6 +6040,9 @@ function get_express_order_content($properties) {
                 // cash-on-delivery code's field: it comes with the system
                 // part every layout prints.
                 $system .= pg_sms_cod_field_html();
+
+                // So does the shop's bank account.
+                $system .= $offline_payment ? pg_transfer_checkout_html(true) : '';
             }
 
             if (
@@ -6056,31 +6069,13 @@ function get_express_order_content($properties) {
                 $form->set('terms', 'required', true);
             }
 
-            // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-            if (
-                ($total > 0)
-                &&
-                (
-                    (ECOMMERCE_GIFT_CARD == FALSE)
-                    && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                    && ($payment_driver_methods === array())
-                    && ($on_account === null)
-                    &&
-                    (
-                        (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
-                        ||
-                        (
-                            (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE)
-                            && ($recurring_transaction == TRUE)
-                        )
-                    )
-                    &&
-                    !$offline_payment_offered
-                )
-            ) {
+            // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+            if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+                $credit_debit_card, $paypal_express_checkout, $pay_with_iyzico, $payment_driver_methods, $offline_payment, $on_account,
+            ))) {
                 $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
                 
-            // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+            // else no method is asked or there is one, so prepare to output purchase now button
             } else {
                 $purchase_now_button = true;
             }
@@ -6182,6 +6177,10 @@ function get_express_order_content($properties) {
         // the order.
         $card_saved_message = ($card_saved_text !== '') ? pg_subscription_card_saved_page_message($card_saved_text, $page_id, $number_of_payment_methods > 1) : '';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+        $gift_card_fields = pg_credit_layout_fields((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (float) $gift_card_discount * 100,
+            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); });
+
         $content = render_layout(array(
             'page_id' => $page_id,
             'messages' => $form->get_messages() . $access_account_line . $card_saved_message,
@@ -6215,6 +6214,11 @@ function get_express_order_content($properties) {
             'number_of_applied_gift_cards' => count($applied_gift_cards),
             'gift_card_discount' => $gift_card_discount,
             'gift_card_discount_info' => $gift_card_discount_info,
+            // Its two parts by name: the customer's store credit and the plain cards.
+            'store_credit_info' => $gift_card_fields['store_credit_info'],
+            'plain_gift_card_info' => $gift_card_fields['plain_gift_card_info'],
+            'gift_card_label' => $gift_card_fields['gift_card_label'],
+            'applied_gift_cards_label' => $gift_card_fields['applied_gift_cards_label'],
             'show_surcharge' => $show_surcharge,
             'surcharge' => $surcharge,
             'surcharge_info' => $surcharge_info,
@@ -6276,6 +6280,8 @@ function get_express_order_content($properties) {
             'card_verification_number_url' => $card_verification_number_url,
             'paypal_express_checkout' => $paypal_express_checkout,
             'paypal_express_checkout_image_url' => $paypal_express_checkout_image_url,
+            'pay_with_iyzico' => $pay_with_iyzico,
+            'pay_with_iyzico_image_url' => $pay_with_iyzico_image_url,
             'offline_payment' => $offline_payment,
             'on_account' => $on_account,
             'payment_driver_methods' => $payment_driver_methods,

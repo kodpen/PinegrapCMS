@@ -10,13 +10,14 @@ module: calendar_event_back
 - The location check comes before the question: a date whose room was taken is refused without asking.
 
 ## Who gets it?
-- Those who held a place when the date was cancelled. Remove keeps their order lines in `config_text`, row `event_date_gone_<event>_<date number>` (line ids and the time, no personal data), as `calendar_event_exceptions` holds only the event and the date number. Whoever gave the place back before the cancellation is not in it.
+- Those who held a place when the date was cancelled. Remove, and "Close this day" for each of its dates, keeps their order lines in `config_text`, row `event_date_gone_<event>_<date number>` (line ids and the time, no personal data), as `calendar_event_exceptions` holds only the event and the date number. Whoever gave the place back before the cancellation is not in it.
 - A date removed before this, or in a way that kept no row: those who hold a place now.
 - One message an address, in the language of the newest order; by text where the order has no address (`event-changed-notice-sms.md`). Nothing for a date already over.
 
 ## What does it say of the reservation?
 - It gives nobody a place back. Each line has one state: still reserved; refunded; cancelled (an order cancelled with no refund made).
-- A place on other dates of the same event is named beside it: the reservation was moved there by a new order, as no screen moves an order line to another date.
+- A place on other dates of the same event is named beside it.
+- A reservation staff moved to another date since (`event-ticket-move.md`) is left out: its buyer was told then, and it is no place of this date (`pg_calendar_event_back_stayed()`).
 
 ## Why does nobody get it twice?
 - Only the request whose DELETE took the removed date away sends, and it deletes the kept row. A reload or a second click finds no removed date and mails nobody.

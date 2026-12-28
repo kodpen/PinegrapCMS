@@ -80,6 +80,19 @@ if ($document === null) {
     output_error(lang('The document could not be found.'), 404);
 }
 
+// The list of hours that goes with the invoice (includes/erp/hours_list.php).
+if (!empty($_GET['hours'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+
+    $hours = erp_hours_list_file((int) $document['id']);
+
+    if ($hours['file'] === null) {
+        output_error(lang('The document could not be found.'), 404);
+    }
+
+    erp_archive_send($hours['file'], erp_hours_list_name((string) $document['full_number'], (int) $document['id']), $download);
+}
+
 // The copy kept at issue is the document. One from before copies were kept
 // is rendered and kept now, as the panel does; where nothing can be kept
 // (the files table without its ERP columns) it is rendered for this request.

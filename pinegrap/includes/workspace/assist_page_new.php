@@ -28,6 +28,9 @@ define('WS_ASSIST_PN_TEMPLATES_MAX', 200);
 /** Texts of the page's content the drawer shows before "and N more". */
 define('WS_ASSIST_PN_SHOWN', 6);
 
+/** Pictures a proposal puts into a new page at most. */
+define('WS_ASSIST_PN_PICTURES_MAX', 12);
+
 /**
  * Loads the designer's functions this module calls.
  */
@@ -198,6 +201,41 @@ function ws_assist_pn_publishes($type)
 }
 
 /**
+ * Whether a job made this page itself, by its own applied new page. The
+ * draft just made, whose change is not marked applied yet, comes with the
+ * job as made_page (ws_assist_pn_publish_after()).
+ *
+ * @param array $job     ws_assist_jobs
+ * @param int   $page_id
+ * @return bool
+ */
+function ws_assist_pn_own_draft($job, $page_id)
+{
+    return ((int) $page_id > 0) && (((int) ($job['made_page'] ?? 0) === (int) $page_id)
+        || ((int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) ($job['id'] ?? 0) . "' AND record_type = 'page_new' AND action = 'create'
+            AND status = 'applied' AND record_id = '" . (int) $page_id . "'") > 0));
+}
+
+/**
+ * Why a publication waits for a person though "May publish" is on, for the
+ * job's journal. '' for another change, or where nothing of this holds it.
+ *
+ * @param array $job    ws_assist_jobs
+ * @param array $change ws_ai_changes, pending
+ * @return string not_own | outside_words | ''
+ */
+function ws_assist_pn_held_why($job, $change)
+{
+    if (!ws_assist_pn_publishes((string) $change['record_type']) || empty(ws_assist_job_settings($job)['publish'])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    return !ws_assist_pn_own_draft($job, (int) $change['record_id']) ? 'not_own' : (ws_outside_words_read($job) ? 'outside_words' : '');
+}
+
+/**
  * The kinds of this area: a new page, made as a draft from the template,
  * and the draft put on the site. Neither field of a new page is read back
  * from the page (it is edited as any page once made); undo takes a draft
@@ -213,6 +251,7 @@ function ws_assist_pn_kinds()
     return array(
         'page_new' => array(
             'label'    => lang('New page'),
+            'area'     => 'pages',
             'right'    => '',
             'tag'      => 'page',
             'table'    => 'page',
@@ -230,11 +269,16 @@ function ws_assist_pn_kinds()
                 'words'       => array('words', array(WS_ASSIST_PT_TEXTS_MAX, WS_ASSIST_PT_TEXT_MAX), lang('The page\'s content'), ''),
                 'publish'     => array('bool', 0, lang('Publish after the draft'), ''),
             ),
+            // Pictures of the job in the template's places (assist_picture.php).
+            'job'      => array(
+                'pictures' => array('page_pictures', WS_ASSIST_PN_PICTURES_MAX, lang('Pictures'), ''),
+            ),
             // The page goes to the Recycle Bin like any page.
             'create_reversible' => true,
         ),
         'page_publish' => array(
             'label'   => lang('Publish a draft'),
+            'area'    => 'pages', 'hint' => 'its draft',
             'right'   => '',
             'tag'     => 'page',
             'table'   => 'page',
@@ -385,6 +429,8 @@ function ws_assist_pn_form_name($page_id)
  */
 function ws_assist_pn_check($viewer, $type, $action, $record, $values)
 {
+    ws_assist_pn_load();
+
     // A page a person sent to the Recycle Bin is restored there, not
     // published or binned again from a proposal.
     if ((($type === 'page_publish') || ($action === 'delete')) && !empty($record['__pn_binned'])) {
@@ -422,6 +468,14 @@ function ws_assist_pn_check($viewer, $type, $action, $record, $values)
 
     if (is_string($texts)) {
         return lang('A text of this change is no longer on the template page. Ask the assistant again.');
+    }
+
+    if (!empty($values['pictures'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+        if (array_diff_key((array) $values['pictures'], ws_assist_picture_places(pg_design_ai_tree($template['tree_json'])))) {
+            return lang('A picture of this change has no place on the template page any more. Ask the assistant again.');
+        }
     }
 
     if (!pg_folder_edit_access((int) ($values['folder'] ?? 0), $viewer['id'], $viewer['role'])) {
@@ -487,6 +541,8 @@ function ws_assist_pn_form_block($form_page, $user_id)
  */
 function ws_change_write_page_new($viewer, $action, $record, $values)
 {
+    ws_assist_pn_load();
+
     $fail = function ($error) use ($record) {
         return array('ok' => false, 'error' => $error, 'id' => is_array($record) ? (int) $record['id'] : 0);
     };
@@ -495,7 +551,7 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
         $refusal = ws_assist_pn_check($viewer, 'page_new', 'delete', $record, array());
 
         if (($refusal === '') && !ws_change_recycle_ready()) {
-            $refusal = lang('This site has no recycle bin, so a page is not deleted from here.');
+            $refusal = lang('This site has no Recycle Bin, so a page is not deleted from here.');
         }
 
         $binned = ($refusal === '') ? pg_recycle_page((int) $record['id'], $viewer) : array('status' => 'error', 'message' => $refusal);
@@ -530,6 +586,15 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
         $slot = &_pg_dai_at($tree, $index[$node]);
         pg_tr_field_set($slot['props'], $name, (string) $text);
         unset($slot);
+    }
+
+    if (!empty($values['pictures'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $tree = ws_assist_picture_placed($tree, $values['pictures'], (array) ($values['words'] ?? array()));
+
+        if ($tree === null) {
+            return $fail(lang('A picture of this change has no place on the template page any more. Ask the assistant again.'));
+        }
     }
 
     $block = null;
@@ -578,7 +643,7 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     $lent = !isset($_SESSION['sessionusername']);
 
     if ($lent) {
-        $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'");
+        $_SESSION['sessionusername'] = ws_account_username($viewer['id']);
     }
 
     $saved = pg_designer_save_page((int) $template['style_id'], ws_assist_pn_draft_fields(array('name' => $address) + $values, pg_design_ai_tree($clean)), $viewer);
@@ -635,9 +700,55 @@ function ws_assist_pn_publish_after($page_id)
 
     if (is_array($row)) {
         $was = ws_assist_applying();
-        ws_assist_apply_at_once($job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
+        ws_assist_apply_at_once(array('made_page' => (int) $page_id) + $job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
         ws_assist_applying($was);
     }
+}
+
+/**
+ * Takes a new page off the site before its creation is undone, where the
+ * same proposal or job put it there at once: each such publishing is undone
+ * as its own card's Undo does. A page a person published stays on the site,
+ * and ws_assist_pn_check() then refuses the undo. A page the Recycle Bin
+ * would not take is left as it is, so no half of the undo is done.
+ *
+ * @param array $viewer
+ * @param array $change the page_new row of ws_ai_changes
+ * @return string why the page cannot be taken back, '' when it can go on
+ */
+function ws_assist_pn_undo_publishing($viewer, $change)
+{
+    $page_id = (int) $change['record_id'];
+    $job_id = (int) ($change['assist_job_id'] ?? 0);
+    $rows = (array) db_items("SELECT id FROM ws_ai_changes WHERE (request_id = '" . (int) $change['request_id'] . "'" . (($job_id > 0) ? " OR assist_job_id = '" . $job_id . "'" : '') . ")
+        AND record_type = 'page_publish' AND record_id = '" . $page_id . "' AND status = 'applied'
+        AND applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "') ORDER BY decided_at DESC, id DESC");
+
+    if (empty($rows)) {
+        return '';
+    }
+
+    ws_assist_pn_load();
+
+    if (!ws_change_recycle_ready()) {
+        return lang('This site has no Recycle Bin, so a page is not deleted from here.');
+    }
+
+    $held = pg_experiment_variant_hold_message($page_id, (string) db_value("SELECT page_name FROM page WHERE page_id = '" . $page_id . "'"));
+
+    if ($held !== '') {
+        return $held;
+    }
+
+    foreach ($rows as $row) {
+        $undone = ws_agent_change_undo($viewer, (int) $row['id']);
+
+        if (!$undone['ok']) {
+            return (string) $undone['error'];
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -722,7 +833,7 @@ function ws_assist_pn_offer($viewer)
             'template_none' => lang('Choose a page'),
             'template_help' => lang('The new page is a copy of this page; the assistant writes only its words.'),
             'publish'       => lang('May publish'),
-            'publish_help'  => lang('puts the draft on the site'),
+            'publish_help'  => lang('puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search'),
         ),
     );
 }
@@ -736,6 +847,7 @@ function ws_assist_pn_offer($viewer)
  */
 function ws_assist_pn_tool($changes)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
     if (!in_array('create', (array) ($changes['page_new'] ?? array()), true)) {
         return null;
     }
@@ -749,10 +861,11 @@ function ws_assist_pn_tool($changes)
             'description' => array('type' => 'string', 'description' => 'The meta description, at most 160 characters.'),
             'folder'      => array('type' => 'integer', 'description' => 'The folder id the page is published to; the template\'s when left out.'),
             'texts'       => array('type' => 'object', 'description' => 'Text place key => the words for it. A place left out keeps the template\'s words.'),
+            'pictures'    => array('type' => 'object', 'description' => 'Picture place key => a picture made in this job (m1) or a photo {source, id}. A place left out keeps the template\'s.'),
             'form'        => array('type' => 'integer', 'description' => 'The page id of a form the page shows, such as one proposed with propose_form and made.'),
             'publish'     => array('type' => 'boolean', 'description' => 'Publish the page after the draft, only where the job may publish.'),
-            'reason'      => array('type' => 'string', 'description' => 'One line on why.'),
-            'rule'        => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
+            'reason'      => array('type' => 'string', 'description' => ws_ai_reason_told()),
+            'rule'        => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('title')),
     ));
 }
@@ -820,6 +933,10 @@ function ws_assist_pn_tool_args($args, $config, $places, $folder, $reach)
 
     $values += array('folder' => $folder, 'template' => (int) $config['template'], 'words' => $texts);
 
+    if (!empty($args['pictures'])) {
+        $values['pictures'] = $args['pictures'];
+    }
+
     if ((int) ($args['form'] ?? 0) > 0) {
         $values['form'] = (int) $args['form'];
     }
@@ -851,6 +968,8 @@ function ws_assist_pn_tool_args($args, $config, $places, $folder, $reach)
  */
 function ws_assist_pn_tool_run($row, &$state, $args)
 {
+    ws_assist_pn_load();
+
     $job = ws_assist_job((int) $row['assist_job_id']);
 
     if (!$job) {
@@ -870,7 +989,22 @@ function ws_assist_pn_tool_run($row, &$state, $args)
     $calls = ws_assist_pn_tool_args((array) $args, $config, ws_assist_pn_places(pg_design_ai_tree($template['tree_json'])), $start, $reach);
 
     if (isset($calls['error']) || isset($calls['places'])) {
-        return $calls;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $places = isset($calls['places']) ? ws_assist_picture_places(pg_design_ai_tree($template['tree_json'])) : array();
+
+        // Its pictures, by what they show now.
+        return $calls + ($places ? array('picture_places' => $places) : array());
+    }
+
+    // A key that is no picture place is told before anything is proposed.
+    if (!empty($args['pictures'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $given = ws_assist_picture_parts($args['pictures'], 'places');
+        $places = ws_assist_picture_places(pg_design_ai_tree($template['tree_json']));
+
+        if (($given === null) || array_diff_key($given, $places)) {
+            return array('error' => 'pictures: give an object of picture place => picture. ' . ($places ? 'The template\'s picture places are: ' . implode(', ', array_keys($places)) . '.' : 'The template has no picture place.') . ' Nothing was proposed.');
+        }
     }
 
     $form = (int) ($args['form'] ?? 0);
@@ -952,7 +1086,7 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
         . '<div class="ws-diff-head-side"><span class="pg-pill pg-tone-violet">' . h(lang('New')) . '</span></div></div>';
 
     if (!empty($data['hidden'])) {
-        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read this record, so the values are not shown.')) . '</p>';
     } else {
         $texts = array_values(array_filter(array_map(function ($text) {
             return trim(html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8'));
@@ -964,16 +1098,22 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
         }
 
         if (count($texts) > WS_ASSIST_PN_SHOWN) {
-            $content .= '<p class="ws-diff-line pg-text-meta">' . h(lang(array('string' => 'and {var:1} more texts', 'vars' => count($texts) - WS_ASSIST_PN_SHOWN))) . '</p>';
+            $content .= '<p class="ws-diff-line pg-text-meta">' . h(lang(array('string' => 'and {var:1} more text{suffix:1}', 'vars' => count($texts) - WS_ASSIST_PN_SHOWN, 'suffix' => ((int) (count($texts) - WS_ASSIST_PN_SHOWN) === 1) ? '' : 's'))) . '</p>';
         }
 
         if ((string) ($names['form'] ?? '') !== '') {
             $content .= '<p class="ws-diff-line">' . h(lang('Form') . ' · ' . $names['form']) . '</p>';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+
+        foreach ((array) ($data['pictures'] ?? array()) as $sides) {
+            $content .= ws_assist_picture_list_html($sides['to']);
+        }
+
         $info = '<p class="ws-diff-line">' . h(lang('Template:')) . ' <strong>' . h((string) ($names['template'] ?? '')) . '</strong> <span class="pg-text-meta">' . h(lang('(copied from the chosen template)')) . '</span></p>'
             . '<p class="ws-diff-line">' . h(lang('Title:') . ' ' . $title) . '</p>'
-            . '<div class="ws-diff-pane" data-field="description"><p class="ws-diff-line" data-ws-diff-shown>' . h(lang('Meta description:') . ' ' . (($description === '') ? lang('(empty)') : lang(array('string' => '{var:1} characters', 'vars' => mb_strlen($description))))) . '</p>'
+            . '<div class="ws-diff-pane" data-field="description"><p class="ws-diff-line" data-ws-diff-shown>' . h(lang('Meta description:') . ' ' . (($description === '') ? lang('(empty)') : lang(array('string' => '{var:1} character{suffix:1}', 'vars' => mb_strlen($description), 'suffix' => (mb_strlen($description) === 1) ? '' : 's')))) . '</p>'
             . $box(lang('Meta description'), $description, true) . '</div>'
             . '<p class="ws-diff-line">' . h(lang('In search: off (draft)')) . '</p>';
 
@@ -1067,4 +1207,67 @@ function ws_assist_pn_diff($data)
     $url = is_array($page) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_page_edit_url($page) : '';
 
     return ws_assist_pn_diff_html($data, $change, $names, $url);
+}
+
+/**
+ * The picture places of a template: its pictures by their node, each with
+ * its alternative text. One that shows a record's own picture is none. Pure.
+ *
+ * @param array $tree pg_design_ai_tree()
+ * @return array node id => alternative text
+ */
+function ws_assist_picture_places($tree)
+{
+    ws_assist_pn_load();
+    $nodes = array();
+    $out = array();
+    _pg_dai_collect($tree, $nodes);
+
+    foreach ($nodes as $id => $node) {
+        if (_pg_dai_owns_attr($node, 'src') && empty($node['props']['_bindings']['src'])) {
+            $alt = $node['props']['alt'] ?? '';
+            $out[(string) $id] = is_scalar($alt) ? trim((string) $alt) : '';
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The tree of a new page with its pictures in their places: the address, the
+ * alternative text and, where the place names a size, the picture's own.
+ * Pure but for the designer's tree functions.
+ *
+ * @param array $tree
+ * @param array $pictures node id => url, alt, width, height
+ * @param array $words    "<node id>:<field>" => the words the change gives
+ * @return array|null null when a place is no longer on the template
+ */
+function ws_assist_picture_placed($tree, $pictures, $words = array())
+{
+    ws_assist_pn_load();
+    $index = pg_design_ai_index($tree);
+    $places = ws_assist_picture_places($tree);
+
+    foreach ((array) $pictures as $id => $picture) {
+        if (!isset($index[$id], $places[$id]) || !is_array($picture) || ((string) ($picture['url'] ?? '') === '')) {
+            return null;
+        }
+
+        $slot = &_pg_dai_at($tree, $index[$id]);
+        $slot['props']['src'] = (string) $picture['url'];
+        // Words the change gives for the place stay.
+        $slot['props']['alt'] = isset($words[$id . ':alt']) ? (string) $words[$id . ':alt'] : (string) ($picture['alt'] ?? '');
+        unset($slot['props']['srcset'], $slot['props']['sizes']);
+
+        foreach (array('width', 'height') as $side) {
+            if (is_numeric($slot['props'][$side] ?? null) && ((int) ($picture[$side] ?? 0) > 0)) {
+                $slot['props'][$side] = (string) (int) $picture[$side];
+            }
+        }
+
+        unset($slot);
+    }
+
+    return $tree;
 }

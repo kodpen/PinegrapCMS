@@ -42,7 +42,7 @@ function test_erp_quote_link_state_of_the_link()
 	pg_assert_same('used', erp_quote_link_state(erp_quote_links_test_link(array('used_at' => $now - 5)), erp_quote_links_test_quote(array('status' => 'accepted')), $now), 'used');
 	pg_assert_same('revoked', erp_quote_link_state(erp_quote_links_test_link(array('revoked_at' => $now - 5)), $quote, $now), 'revoked');
 	pg_assert_same('revoked', erp_quote_link_state(erp_quote_links_test_link(array('revoked_at' => 1, 'used_at' => 1)), $quote, $now), 'revoked wins');
-	pg_assert_same('expired', erp_quote_link_state(erp_quote_links_test_link(array('expires_at' => $now - 1)), erp_quote_links_test_quote(array('valid_until' => date('Y-m-d', strtotime('-1 day')))), $now), 'expired by date');
+	pg_assert_same('expired', erp_quote_link_state(erp_quote_links_test_link(array('expires_at' => $now - 1)), erp_quote_links_test_quote(array('valid_until' => date('Y-m-d', strtotime('-1 day', $now)))), $now), 'expired by date');
 }
 
 // The link runs to the end of the quote's valid until day as it stands now:
@@ -54,7 +54,7 @@ function test_erp_quote_link_follows_the_quote_date()
 	$issued_for = erp_quote_links_test_link(array('expires_at' => $now - 60));
 
 	pg_assert_same('open', erp_quote_link_state($issued_for, erp_quote_links_test_quote(), $now), 'valid until moved on after the link was made');
-	pg_assert_same('expired', erp_quote_link_state(erp_quote_links_test_link(array('expires_at' => $now + 86400)), erp_quote_links_test_quote(array('valid_until' => date('Y-m-d', strtotime('-1 day')))), $now), 'valid until moved back');
+	pg_assert_same('expired', erp_quote_link_state(erp_quote_links_test_link(array('expires_at' => $now + 86400)), erp_quote_links_test_quote(array('valid_until' => date('Y-m-d', strtotime('-1 day', $now)))), $now), 'valid until moved back');
 	pg_assert_same('open', erp_quote_link_state($issued_for, erp_quote_links_test_quote(array('valid_until' => '0000-00-00')), $now), 'a quote without a date');
 	pg_assert_same((int) mktime(23, 59, 59, 12, 31, 2026), erp_quote_link_runs_until(erp_quote_links_test_quote(array('valid_until' => '2026-12-31'))), 'what the card prints');
 }
@@ -195,9 +195,13 @@ function test_erp_quote_link_mail_rotates_after_the_send()
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
 	$start = strpos($page, "if (\$action === 'mail') {");
 	$branch = substr($page, $start, strpos($page, "go(\$self_url);", $start) - $start);
+	pg_assert_contains('erp_quote_mail_send_linked(', $branch, 'the screen sends as the Workspace does');
+	pg_assert_false(strpos($branch, 'erp_quote_link_issue('));
+
+	$branch = pg_test_function_source('erp_quote_mail_send_linked');
 	$send = strpos($branch, 'erp_quote_mail_send(');
 
-	pg_assert_contains('erp_quote_link_issue($quote_id, (int) $user[\'id\'], false)', $branch, 'issued without revoking');
+	pg_assert_contains('erp_quote_link_issue($quote_id, $user_id, false)', $branch, 'issued without revoking');
 	pg_assert_false(strpos($branch, 'erp_quote_link_revoke(') < $send, 'nothing revoked before the send');
 	pg_assert_true(strpos($branch, 'erp_quote_link_drop($quote_id, $link_id)') > $send, 'a failed send drops the new link');
 	pg_assert_true(strpos($branch, 'erp_quote_link_revoke($quote_id, $link_id)') > strpos($branch, 'erp_quote_link_drop('), 'the old link goes after a sent e-mail');

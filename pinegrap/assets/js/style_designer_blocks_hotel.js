@@ -83,7 +83,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         ]);
     };
     var buildRoom = function () {
-        var view = kit.div('badge rounded-pill text-bg-primary d-inline-flex align-items-center gap-1 position-absolute top-0 start-0 m-3', _sdT('View'), [
+        var view = kit.div('badge rounded-pill text-bg-primary d-inline-flex align-items-center gap-1 position-absolute top-0 start-0 m-3', _sdT('View (from a room)', null, 'View'), [
             kit.icon('bi-water'),
             kit.h('span', _sdT('Sea view'))
         ]);
@@ -98,7 +98,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.h('span', _sdT('$240'), 'pg-hotel-figure fs-2 fw-bold'),
             kit.h('span', _sdT('/ night'), 'text-body-secondary')
         ]);
-        var words = kit.col(_sdT('Room'), [
+        var words = kit.col(_sdT('Room (to stay in)', null, 'Room'), [
             eyebrow(_sdT('Suites')),
             kit.h('h2', _sdT('Junior Suite'), 'h2 fw-bold mb-3'),
             kit.p(_sdT('A large room with a sitting corner, a terrace for breakfast outside and a bath with a view.'), 'lead text-body-secondary mb-3'),

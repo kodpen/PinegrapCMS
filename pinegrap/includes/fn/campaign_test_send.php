@@ -217,6 +217,8 @@ function pg_campaign_test_body(array $campaign, array $fields, $address, $base =
  */
 function pg_campaign_test_send(array $campaign, array $addresses, $user_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
+
     $merge = pg_campaign_test_fields($user_id);
     $subject = pg_campaign_test_subject(replace_variables(array('content' => (string) $campaign['subject'], 'fields' => $merge['fields'], 'format' => 'plain_text')));
     unset($campaign['id'], $campaign['email_campaign_id'], $campaign['bcc_email_address']);

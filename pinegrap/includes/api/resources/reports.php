@@ -108,17 +108,34 @@ function api_reports_sales($params) {
 
 	$cards = array();
 
+	$back = array();
+
 	if (count($rows) <= $max) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
 
 		$sales = pg_gift_card_sales("SELECT orders.id FROM orders " . $where);
 
+		// The goods exchanges of the window took back.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_exchange_lines.php');
+
+		foreach (pg_order_exchange_lines("orders.id IN (SELECT picked.id FROM (SELECT orders.id FROM orders " . $where . ") AS picked)") as $line) {
+
+			$sales[$line['order_id']] = ($sales[$line['order_id']] ?? array('order_date' => $line['order_date'], 'sold' => 0, 'sold_charged' => 0)) + array('back' => 0, 'back_charged' => 0);
+
+			$sales[$line['order_id']]['back'] += $line['net'];
+
+			$sales[$line['order_id']]['back_charged'] += $line['net_charged'];
+
+		}
+
 		$cards = ($group_by !== '') ? array('' => array_sum(array_column($sales, 'sold'))) : api_reports_sales_cards($sales, $interval);
+
+		$back = ($group_by !== '') ? array('' => array_sum(array_column($sales, 'back'))) : api_reports_sales_cards($sales, $interval, 'back');
 
 	}
 
-	$tally = api_reports_sales_tally($rows, $max, $cards);
+	$tally = api_reports_sales_tally($rows, $max, $cards, $back);
 
 	// Cut at the limit, the answer gave the requested window back with only
 	// its first periods in it and totals added up from those alone: a chart of
@@ -145,7 +162,7 @@ function api_reports_sales($params) {
 
 	if ($group_by !== '') {
 
-		$grouped = api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, isset($params['limit']) ? (int)$params['limit'] : 50);
+		$grouped = api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, isset($params['limit']) ? (int)$params['limit'] : 50, isset($params['sort']) ? (string)$params['sort'] : 'total');
 
 	}
 
@@ -224,12 +241,14 @@ function api_reports_sales_levels() {
 //
 // A row holds one currency, the one its orders were charged in, so a group
 // sold in two is two rows; base_total and base_net_sales read each order at
-// its own rate. $limit counts the groups that have a value, the largest first;
-// what is past it comes as a rest row for each currency.
+// its own rate. $limit counts the groups that have a value, the largest first
+// by base_total, or by orders with $sort 'orders'; what is past it comes as a
+// rest row for each currency.
 //
 // $where and $joins pick and read the orders as api_reports_sales() does,
-// $sales is pg_gift_card_sales() of the same orders.
-function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $limit) {
+// $sales is pg_gift_card_sales() of the same orders, with the goods an
+// exchange took back (back, back_charged).
+function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $limit, $sort = 'total') {
 
 	$levels = api_reports_sales_levels()[$group_by];
 
@@ -341,7 +360,8 @@ function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $l
 
 			$sale = $sales[(int)$row['id']];
 
-			api_reports_sales_group_add($groups[$key]['rows'], array('charged' => $row['charged'], 'gift_cards_sold' => $sale['sold_charged'], 'base_gift_cards_sold' => $sale['sold']));
+			api_reports_sales_group_add($groups[$key]['rows'], array('charged' => $row['charged'], 'gift_cards_sold' => $sale['sold_charged'], 'base_gift_cards_sold' => $sale['sold'],
+				'returned_goods' => $sale['back_charged'] ?? 0, 'base_returned_goods' => $sale['back'] ?? 0));
 
 			$card_groups[(int)$row['id']][$key] = (string)$row['charged'];
 
@@ -351,7 +371,7 @@ function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $l
 
 	$groups = api_reports_sales_group_names($group_by, $groups);
 
-	uasort($groups, function($a, $b) {
+	uasort($groups, function($a, $b) use ($sort) {
 
 		if ($a['known'] !== $b['known']) {
 
@@ -359,7 +379,9 @@ function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $l
 
 		}
 
-		return ($b['base_total'] <=> $a['base_total']) ?: strnatcasecmp($a['name'], $b['name']);
+		$orders = ($sort === 'orders') ? (array_sum(array_column($b['rows'], 'orders')) <=> array_sum(array_column($a['rows'], 'orders'))) : 0;
+
+		return $orders ?: (($b['base_total'] <=> $a['base_total']) ?: strnatcasecmp($a['name'], $b['name']));
 
 	});
 
@@ -413,7 +435,8 @@ function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $l
 
 				if (array_intersect_key($keys, $left)) {
 
-					api_reports_sales_group_add($rest, array('charged' => reset($keys), 'gift_cards_sold' => $sales[$id]['sold_charged'], 'base_gift_cards_sold' => $sales[$id]['sold']));
+					api_reports_sales_group_add($rest, array('charged' => reset($keys), 'gift_cards_sold' => $sales[$id]['sold_charged'], 'base_gift_cards_sold' => $sales[$id]['sold'],
+						'returned_goods' => $sales[$id]['back_charged'] ?? 0, 'base_returned_goods' => $sales[$id]['back'] ?? 0));
 
 				}
 
@@ -452,7 +475,7 @@ function api_reports_sales_group_add(&$rows, $sums) {
 	if (!isset($rows[$currency])) {
 
 		$rows[$currency] = array_fill_keys(array_merge(array('orders'), array_keys(api_reports_sales_figures(false)),
-			array('gift_cards_sold', 'base_total', 'base_subtotal', 'base_discount', 'base_gift_cards_sold')), 0);
+			array('gift_cards_sold', 'returned_goods', 'base_total', 'base_subtotal', 'base_discount', 'base_gift_cards_sold', 'base_returned_goods')), 0);
 
 	}
 
@@ -559,11 +582,13 @@ function api_reports_sales_group_rows($group, $rest) {
 
 		$row['gift_cards_sold'] = api_money($figures['gift_cards_sold']);
 
-		$row['net_sales'] = $row['subtotal'] - $row['discount'] - $row['gift_cards_sold'];
+		$row['returned_goods'] = api_money($figures['returned_goods']);
+
+		$row['net_sales'] = $row['subtotal'] - $row['discount'] - $row['gift_cards_sold'] - $row['returned_goods'];
 
 		$row['base_total'] = api_money($figures['base_total']);
 
-		$row['base_net_sales'] = api_money($figures['base_subtotal'] - $figures['base_discount'] - $figures['base_gift_cards_sold']);
+		$row['base_net_sales'] = api_money($figures['base_subtotal'] - $figures['base_discount'] - $figures['base_gift_cards_sold'] - $figures['base_returned_goods']);
 
 		$rows[] = $row;
 
@@ -582,25 +607,34 @@ function api_reports_sales_group_rows($group, $rest) {
 // The money figures of the sales report, each an SQL expression over one
 // order, in base currency before pg_order_base_sql(). A placed order's
 // orders.total is subtotal - discount + tax + shipping - gift card + card
-// surcharge + installment charge, so every figure of it is here and a
-// period's figures make its total. A cart's figures are not written until
+// surcharge + installment charge, so every figure of it is here and, with
+// return_paid taken off (what a return paid of an exchange, which the first
+// order counts already), a period's figures make its total. A cart's figures are not written until
 // it is placed: its subtotal and tax come from its active lines, its
 // shipping from its recipients (api_reports_sales_cart_joins()), its
 // discount when it was sent to pay; gift card and charges are settled at
 // placing. The subtotal is without tax: where an order's prices hold it, the
 // tax comes off, by the order's own mark ($marked: orders.prices_include_tax
-// exists). Pure when $marked is given.
-function api_reports_sales_figures($carts, $marked = null) {
+// exists, $paid: orders.return_paid does). Pure when both are given.
+function api_reports_sales_figures($carts, $marked = null, $paid = null) {
 
 	if (!$carts) {
 
 		$figures = array();
 
-		foreach (array('subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'installment_charges', 'total') as $name) {
+		foreach (array('subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'installment_charges', 'return_paid', 'total') as $name) {
 
 			$figures[$name] = 'orders.' . $name;
 
 		}
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+		$paid = ($paid === null) ? pg_order_return_paid_ready() : $paid;
+
+		$figures['return_paid'] = $paid ? "(CASE WHEN orders.follows_kind = 'exchange' THEN orders.return_paid ELSE 0 END)" : '0';
+
+		$figures['total'] = pg_order_revenue_sql('orders', $paid);
 
 		$figures['subtotal'] = pg_line_amount_without_tax_sql($figures['subtotal'], $figures['tax'], 'orders', $marked);
 
@@ -622,6 +656,7 @@ function api_reports_sales_figures($carts, $marked = null) {
 		'gift_card_discount'  => '0',
 		'surcharge'           => '0',
 		'installment_charges' => '0',
+		'return_paid'         => '0',
 		'total'               => '(' . $subtotal . ' - orders.discount + ' . $tax . ' + ' . $shipping . ')'
 	);
 
@@ -743,8 +778,9 @@ function api_reports_sales_period_sql($stretches, $interval) {
 
 // What was sold in gift cards in each period: the orders' own figures
 // (pg_gift_card_sales()) added up by the day or the month of their order date
-// on the site's clock, the names api_reports_sales_period_sql() gives.
-function api_reports_sales_cards($sales, $interval) {
+// on the site's clock, the names api_reports_sales_period_sql() gives. With
+// $figure 'back', the goods their exchanges took back.
+function api_reports_sales_cards($sales, $interval, $figure = 'sold') {
 
 	$cards = array();
 
@@ -752,7 +788,7 @@ function api_reports_sales_cards($sales, $interval) {
 
 		$period = date(($interval === 'month') ? 'Y-m' : 'Y-m-d', $sale['order_date']);
 
-		$cards[$period] = ($cards[$period] ?? 0) + $sale['sold'];
+		$cards[$period] = ($cards[$period] ?? 0) + ($sale[$figure] ?? 0);
 
 	}
 
@@ -763,10 +799,11 @@ function api_reports_sales_cards($sales, $interval) {
 // The periods of a sales report and the totals of the whole window, out of the
 // grouped rows and what each period sold in gift cards
 // (api_reports_sales_cards()). Net sales is the subtotal less the discount and
-// the gift cards sold: a gift card's money counts when the card is spent. Null
+// the gift cards sold, whose money counts when the card is spent, and the goods
+// exchanges took back ($back, by period). Null
 // when there are more rows than one answer carries: the totals would then
 // cover part of the window only.
-function api_reports_sales_tally($rows, $max, $cards = array()) {
+function api_reports_sales_tally($rows, $max, $cards = array(), $back = array()) {
 
 	if (count($rows) > $max) {
 
@@ -778,7 +815,7 @@ function api_reports_sales_tally($rows, $max, $cards = array()) {
 
 	$totals = array('orders' => 0, 'subtotal' => 0, 'discount' => 0, 'tax' => 0,
 		'shipping' => 0, 'gift_card_discount' => 0, 'surcharge' => 0,
-		'installment_charges' => 0, 'total' => 0, 'gift_cards_sold' => 0, 'net_sales' => 0);
+		'installment_charges' => 0, 'return_paid' => 0, 'total' => 0, 'gift_cards_sold' => 0, 'returned_goods' => 0, 'net_sales' => 0);
 
 	foreach ($rows as $row) {
 
@@ -792,11 +829,13 @@ function api_reports_sales_tally($rows, $max, $cards = array()) {
 			'gift_card_discount' => api_money($row['gift_card_discount'] ?? 0),
 			'surcharge' => api_money($row['surcharge']),
 			'installment_charges' => api_money($row['installment_charges'] ?? 0),
+			'return_paid' => api_money($row['return_paid'] ?? 0),
 			'total'     => api_money($row['total']),
-			'gift_cards_sold' => api_money($cards[(string)$row['period']] ?? 0)
+			'gift_cards_sold' => api_money($cards[(string)$row['period']] ?? 0),
+			'returned_goods' => api_money($back[(string)$row['period']] ?? 0)
 		);
 
-		$period['net_sales'] = $period['subtotal'] - $period['discount'] - $period['gift_cards_sold'];
+		$period['net_sales'] = $period['subtotal'] - $period['discount'] - $period['gift_cards_sold'] - $period['returned_goods'];
 
 		foreach ($totals as $key => $value) {
 
@@ -824,8 +863,10 @@ function api_sales_report_schema() {
 		'gift_card_discount' => 'integer',
 		'surcharge' => 'integer',
 		'installment_charges' => 'integer',
+		'return_paid' => 'integer',
 		'total'     => 'integer',
 		'gift_cards_sold' => 'integer',
+		'returned_goods' => 'integer',
 		'net_sales' => 'integer'
 	);
 
@@ -857,6 +898,8 @@ function api_sales_report_schema() {
 // rollup.
 function api_reports_vitals($params) {
 
+	require_once(dirname(__FILE__) . '/visitors.php');
+
 	if (!pg_vitals_ready()) {
 
 		api_fail(503, 'service_unavailable', lang('The database has not been upgraded yet. Run the software update first.'));
@@ -873,7 +916,9 @@ function api_reports_vitals($params) {
 
 	$days = array();
 
-	foreach (pg_vitals_trend($window['first'], $window['last'], $device) as $day) {
+	$figures = pg_vitals_site_and_days($window['first'], $window['last'], $device);
+
+	foreach ($figures['days'] as $day) {
 
 		$days[] = array('day' => $day['day']) + api_vitals_figures_present($day);
 
@@ -895,7 +940,7 @@ function api_reports_vitals($params) {
 		'to'     => $window['last'],
 		'device' => ($device !== '') ? $device : null,
 		'order'  => $order,
-		'site'   => api_vitals_figures_present(pg_vitals_site($window['first'], $window['last'], $device)),
+		'site'   => api_vitals_figures_present($figures['site']),
 		'days'   => $days,
 		'pages'  => $pages
 	));
@@ -961,6 +1006,8 @@ function api_vitals_report_schema() {
 // a window of whole site days, the touched ones, those that came back and
 // those a touch recovered, in all, by channel and by message.
 function api_reports_cart_recovery($params) {
+
+	require_once(dirname(__FILE__) . '/visitors.php');
 
 	if (!function_exists('pg_cart_recovery_ready') || !pg_cart_recovery_ready()) {
 
@@ -1063,10 +1110,7 @@ function api_reports_customer_value($params) {
 
 	if (($summary !== null) && $names_shown) {
 
-		$names = pg_customer_value_order_names(array_merge(
-			array_column((array)$summary['top']['all'], 0),
-			array_column((array)$summary['top']['year'], 0)
-		));
+		$names = pg_customer_value_top_names($summary);
 
 	}
 
@@ -1416,7 +1460,7 @@ function api_customer_rhythm_stage_filter($stage) {
 }
 
 // One page of customer_rhythm rows, most expected value first, with the
-// number of the last order; names joined only when they are shown.
+// numbers of the last order and of the one that came back; names joined only when they are shown.
 // name_rule is '' when every name may be read, else the condition a row's
 // contact must meet for its name: it marks names, it never narrows the rows,
 // as the figures are order data. Never the customer key. Pure.
@@ -1425,9 +1469,9 @@ function api_customer_rhythm_stage_filter($stage) {
 // name_rule.
 function api_customer_rhythm_page_query($query) {
 
-	$select = 'customer_rhythm.id, customer_rhythm.contact_id, customer_rhythm.orders, customer_rhythm.first_order_at, customer_rhythm.last_order_at, customer_rhythm.last_order_id, customer_rhythm.interval_days, customer_rhythm.avg_order, customer_rhythm.stage, customer_rhythm.stage_before, customer_rhythm.stage_at, customer_rhythm.chance, customer_rhythm.expected_value, customer_rhythm.next_due_at, customer_rhythm.reminded_at, customer_rhythm.held_back, customer_rhythm.came_back_order_id, orders.order_number';
+	$select = 'customer_rhythm.id, customer_rhythm.contact_id, customer_rhythm.orders, customer_rhythm.first_order_at, customer_rhythm.last_order_at, customer_rhythm.last_order_id, customer_rhythm.interval_days, customer_rhythm.avg_order, customer_rhythm.stage, customer_rhythm.stage_before, customer_rhythm.stage_at, customer_rhythm.chance, customer_rhythm.expected_value, customer_rhythm.next_due_at, customer_rhythm.reminded_at, customer_rhythm.held_back, customer_rhythm.came_back_order_id, orders.order_number, came_back.order_number AS came_back_order_number';
 
-	$from = 'customer_rhythm LEFT JOIN orders ON orders.id = customer_rhythm.last_order_id';
+	$from = 'customer_rhythm LEFT JOIN orders ON orders.id = customer_rhythm.last_order_id LEFT JOIN orders AS came_back ON came_back.id = customer_rhythm.came_back_order_id';
 
 	if (!empty($query['names'])) {
 
@@ -1545,7 +1589,8 @@ function api_customer_rhythm_customer_present($row, $names_shown, $now, $closed 
 		'next_due_at'           => api_time($row['next_due_at']),
 		'reminded_at'           => api_time($row['reminded_at']),
 		'held_back'             => ((int)$row['held_back'] === 1),
-		'came_back_order_id'    => ((int)$row['came_back_order_id'] > 0) ? (int)$row['came_back_order_id'] : null
+		'came_back_order_id'    => ((int)$row['came_back_order_id'] > 0) ? (int)$row['came_back_order_id'] : null,
+		'came_back_order_number' => ((int)($row['came_back_order_number'] ?? 0) > 0) ? (int)$row['came_back_order_number'] : null
 	);
 
 }
@@ -1638,7 +1683,8 @@ function api_customer_rhythm_customer_schema() {
 		'next_due_at'           => 'datetime?',
 		'reminded_at'           => 'datetime?',
 		'held_back'             => 'boolean',
-		'came_back_order_id'    => 'integer?'
+		'came_back_order_id'    => 'integer?',
+		'came_back_order_number' => 'integer?'
 	);
 
 }

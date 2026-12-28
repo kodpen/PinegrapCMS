@@ -65,6 +65,7 @@ function ws_ai_cards_load()
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_cards.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_task_cards.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_note_cards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_page_proposals.php');
 }
 
 /**
@@ -106,7 +107,11 @@ function ws_talk_picture_tool($tool, $window = 'talk')
     );
     $where = $places[$window] ?? 'in the person\'s own files of this talk';
 
-    return $tool('draw_picture', 'Draw a picture in the Artifact Canvas: a file (attached or chosen) or a background colour, with text and shapes over it. It is saved ' . $where . ' and shown under your answer, where they open, send or draw it again. To give it to a record, name the file in the record\'s pictures (images) when you propose the change; it is copied to a public folder only when the change is applied.',
+    // A job has no answer a person sits before (assist_making.php).
+    $kept = ($window === 'job') ? 'It is saved as a file under this job\'s card; its id (m1, m2) names it afterwards. file also takes the id of a picture made in this job.'
+        : 'It is saved ' . $where . ' and shown under your answer, where they open, send or draw it again. To give it to a record, name the file in the record\'s pictures (images) when you propose the change; it is copied to a public folder only when the change is applied.';
+
+    return $tool('draw_picture', 'Draw a picture in the Artifact Canvas: a file (attached or chosen) or a background colour, with text and shapes over it. ' . $kept,
         ws_talk_picture_properties($studio['function']['parameters']['properties']), array());
 }
 
@@ -125,6 +130,62 @@ function ws_talk_picture_refusal($role, $may_edit)
 }
 
 /**
+ * A picture drawn from draw_picture's arguments and kept nowhere yet: the
+ * document of its layers and its PNG, or a blank marked pending where this
+ * server cannot draw every part.
+ *
+ * @param array      $user pg_load_user_row() of who it is drawn for
+ * @param array      $args file, background, width, height, layers, name
+ * @param array|null $base the picture under the layers when the caller has
+ *                         found it (pg_design_ai_picture_base()); null to
+ *                         look for file with $user's rights
+ * @return array error; or name, doc, png, pending, width, height, texts
+ */
+function ws_talk_picture_made($user, $args, $base = null)
+{
+    $args = is_array($args) ? $args : array();
+    $bw = pg_design_ai_picture_side($args['width'] ?? null, null, WS_TALK_PICTURE_SIDE);
+    $bh = pg_design_ai_picture_side($args['height'] ?? null, null, WS_TALK_PICTURE_SIDE);
+
+    if (($bw === null) || ($bh === null)) {
+        return array('error' => 'width and height are ' . PG_DESIGN_AI_PICTURE_SIDE_MIN . ' to ' . PG_DESIGN_AI_PICTURE_SIDE_MAX . ' pixels. Nothing was drawn.');
+    }
+
+    if (($base === null) && (trim((string) ($args['file'] ?? '')) !== '')) {
+        $base = pg_design_ai_picture_base($user, $args['file']);
+
+        if (!$base) {
+            return array('error' => 'file is not a picture of the site that can be used here; give the id or address of an attached or chosen picture. Nothing was drawn.');
+        }
+    }
+
+    $background = trim((string) ($args['background'] ?? ''));
+    $made = pg_design_ai_picture_doc($bw, $bh, ($background !== '') ? $background : '#ffffff', $base, $args['layers'] ?? null, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
+
+    if ($made['error'] !== '') {
+        return array('error' => $made['error']);
+    }
+
+    // Drawn here where this server draws every part, a font file its words
+    // lack fetched first; else a blank of its size, marked pending for a
+    // browser to draw.
+    $drawn = pg_picture_drawing_canvas(json_decode(json_encode($made['doc'])), function ($src) use ($base) {
+        return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
+    });
+    $doc = $drawn['doc'];
+    $png = $drawn['data'];
+    $pending = $drawn['pending'];
+
+    if ($pending) {
+        $doc->picture = 'pending';
+    }
+
+    $name = pg_image_editor_canvas_file_name(mb_substr(trim((string) ($args['name'] ?? '')), 0, 80), 'png', lang('Picture'));
+
+    return array('name' => $name, 'doc' => $doc, 'png' => $png, 'pending' => $pending, 'width' => $bw, 'height' => $bh, 'texts' => (int) $made['texts']);
+}
+
+/**
  * Draws a picture for a request of a talk and keeps it in the talk's
  * folder, the request's work file naming it for the answer's card.
  *
@@ -136,6 +197,7 @@ function ws_talk_picture_refusal($role, $may_edit)
 function ws_talk_picture_draw($asker, $row, $args)
 {
     ws_ai_cards_load();
+    pg_picture_load();
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
     $window = ws_ai_made_window($row, $channel);
 
@@ -168,46 +230,18 @@ function ws_talk_picture_draw($asker, $row, $args)
         return array('error' => $refused . ' Tell the person so in your answer.');
     }
 
-    $args = is_array($args) ? $args : array();
-    $bw = pg_design_ai_picture_side($args['width'] ?? null, null, WS_TALK_PICTURE_SIDE);
-    $bh = pg_design_ai_picture_side($args['height'] ?? null, null, WS_TALK_PICTURE_SIDE);
+    $made = ws_talk_picture_made($user, $args);
 
-    if (($bw === null) || ($bh === null)) {
-        return array('error' => 'width and height are ' . PG_DESIGN_AI_PICTURE_SIDE_MIN . ' to ' . PG_DESIGN_AI_PICTURE_SIDE_MAX . ' pixels. Nothing was drawn.');
+    if (isset($made['error'])) {
+        return $made;
     }
 
-    $base = null;
-
-    if (trim((string) ($args['file'] ?? '')) !== '') {
-        $base = pg_design_ai_picture_base($user, $args['file']);
-
-        if (!$base) {
-            return array('error' => 'file is not a picture of the site that can be used here; give the id or address of an attached or chosen picture. Nothing was drawn.');
-        }
-    }
-
-    $background = trim((string) ($args['background'] ?? ''));
-    $made = pg_design_ai_picture_doc($bw, $bh, ($background !== '') ? $background : '#ffffff', $base, $args['layers'] ?? null, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
-
-    if ($made['error'] !== '') {
-        return array('error' => $made['error']);
-    }
-
-    // Drawn here where this server draws every part, a font file its words
-    // lack fetched first; else a blank of its size, marked pending for a
-    // browser to draw.
-    $drawn = pg_picture_drawing_canvas(json_decode(json_encode($made['doc'])), function ($src) use ($base) {
-        return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
-    });
-    $doc = $drawn['doc'];
-    $png = $drawn['data'];
-    $pending = $drawn['pending'];
-
-    if ($pending) {
-        $doc->picture = 'pending';
-    }
-
-    $name = pg_image_editor_canvas_file_name(mb_substr(trim((string) ($args['name'] ?? '')), 0, 80), 'png', lang('Picture'));
+    $name = $made['name'];
+    $doc = $made['doc'];
+    $png = $made['png'];
+    $pending = $made['pending'];
+    $bw = $made['width'];
+    $bh = $made['height'];
 
     if ($window === 'task') {
         return ws_ai_task_picture_keep($asker, $row, array('name' => $name, 'doc' => $doc, 'png' => $png, 'pending' => $pending,
@@ -262,6 +296,7 @@ function ws_talk_picture_draw($asker, $row, $args)
         'height'  => $bh,
         'pending' => $pending,
         'note'    => 'Shown under your answer.' . (($window === 'channel') ? ws_ai_made_told($channel) : '') . ' For a record, give ' . $file . ' in its pictures (images).'
+            . ($layers ? ' For a post\'s cover: draft_post with ' . $file_id . ' in its picture field, or for a post or draft that is there propose_change type form, field files, value {"<its picture field>": ' . $file_id . '}.' : '')
             . ($layers ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'),
     );
 }
@@ -444,7 +479,7 @@ function ws_talk_picture_folder($user)
     $name = (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . $id . "'");
 
     if (!pg_folder_edit_access($id, (int) $user['id'], (int) $user['role'])) {
-        return array('ok' => false, 'error' => lang(array('string' => 'You may not add files to the folder “{var:1}”, so the picture was not added.', 'vars' => $name)), 'folder' => $id, 'name' => $name);
+        return array('ok' => false, 'error' => lang(array('string' => 'You may not add files to the folder “{var:1}”, so the picture was not added.', 'vars' => pg_folder_shown_name($id))), 'folder' => $id, 'name' => $name);
     }
 
     return array('ok' => true, 'error' => '', 'folder' => $id, 'name' => $name);
@@ -534,38 +569,61 @@ function ws_talk_picture_copy($file, $folder, $user)
         }
     }
 
-    // Through the local copy: a file kept in object storage is fetched.
-    $source = function_exists('pg_file_local_copy') ? pg_file_local_copy((int) $file['id']) : '';
-    $bytes = (($source !== '') && is_file($source)) ? @file_get_contents($source) : false;
+    $made = ws_talk_picture_copied($file, $folder, $user);
 
-    if (($bytes === false) || !function_exists('pg_image_editor_canvas_file_add')) {
+    if (isset($made['error'])) {
         return '';
-    }
-
-    $extension = strtolower((string) pathinfo((string) $file['name'], PATHINFO_EXTENSION));
-    $added = pg_image_editor_canvas_file_add($bytes, (string) $file['name'], (int) $folder, ($extension === 'jpg') ? 'jpeg' : $extension, (int) $user['id']);
-
-    if (!$added['ok']) {
-        return '';
-    }
-
-    $id = (int) $added['id'];
-    $name = (string) $added['name'];
-
-    // The layers go with it: the copy opens in the Artifact Canvas as the
-    // original does.
-    $doc = function_exists('pg_image_editor_canvas_open_doc') ? pg_image_editor_canvas_open_doc((int) $file['id']) : null;
-
-    if ($doc && function_exists('pg_image_editor_canvas_keep')) {
-        pg_image_editor_canvas_keep($id, $doc, (int) $user['id'], 'agent', true);
     }
 
     if (!is_dir(dirname($memo))) {
         @mkdir(dirname($memo), 0755, true);
     }
 
-    @file_put_contents($memo, json_encode(array('id' => $id)));
-    log_activity(lang(array('string' => 'file ({var:1}) was copied from the assistant\'s talk', 'vars' => array($name))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+    @file_put_contents($memo, json_encode(array('id' => $made['id'])));
+    log_activity(lang(array('string' => 'file ({var:1}) was copied from the assistant\'s talk', 'vars' => array($made['name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
 
-    return $name;
+    return $made['name'];
+}
+
+/**
+ * A new file of a folder with the bytes and the layers of a private picture:
+ * a talk's, or one a flow's assistant made (assist_picture.php).
+ *
+ * @param array $file   id, name
+ * @param int   $folder
+ * @param array $user
+ * @return array error, or id, name
+ */
+function ws_talk_picture_copied($file, $folder, $user)
+{
+    $refused = array('error' => lang('The picture could not be added.'));
+
+    // Through the local copy: a file kept in object storage is fetched.
+    $source = function_exists('pg_file_local_copy') ? pg_file_local_copy((int) $file['id']) : '';
+    $bytes = (($source !== '') && is_file($source)) ? @file_get_contents($source) : false;
+
+    pg_picture_load();
+
+    if ($bytes === false) {
+        return $refused;
+    }
+
+    $extension = strtolower((string) pathinfo((string) $file['name'], PATHINFO_EXTENSION));
+    $added = pg_image_editor_canvas_file_add($bytes, (string) $file['name'], (int) $folder, ($extension === 'jpg') ? 'jpeg' : $extension, (int) $user['id']);
+
+    if (!$added['ok']) {
+        return $refused;
+    }
+
+    $id = (int) $added['id'];
+
+    // The layers go with it: the copy opens in the Artifact Canvas as the
+    // original does.
+    $doc = pg_image_editor_canvas_open_doc((int) $file['id']);
+
+    if ($doc) {
+        pg_image_editor_canvas_keep($id, $doc, (int) $user['id'], 'agent', true);
+    }
+
+    return array('id' => $id, 'name' => (string) $added['name']);
 }

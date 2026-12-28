@@ -8,10 +8,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: the order view's forms drawn as default parts
+// The order view's forms drawn as default parts
 // (widgets_parts.php): the cancel form and the return request form.
 //
-// Loaded by functions.php through require_once, never on its own.
+// Loaded by pg_widget_load('part_forms') (includes/fn/widget_load.php).
 //
 // Every element of these forms is the designer's; what a control sends and
 // whether it is required are the system's. A form element bound to the
@@ -364,15 +364,6 @@ function pg_sw_part_order_return_submit()
     ));
 }
 
-// A sentence with one value (W26): $text holds {var:1} where the span
-// bound to $token stands.
-function pg_sw_part_sentence($tag, $class, $name, $text, $token, $props = array())
-{
-    return pg_sw_part_el($tag, $class, $name, array_merge(array('text' => $text, '_sentence' => true), $props), array(
-        pg_sw_part_el('span', '', 'Value', array('_bindings' => array('text' => $token))),
-    ));
-}
-
 // The return request form (the old __return_form): a form per delivery a
 // return may still be asked for (order.return_deliveries), the recipient
 // when the order has several, the last day, who pays for sending the goods
@@ -479,6 +470,29 @@ function pg_sw_order_return_pieces_wire(&$node)
     return false;
 }
 
+// Beside the words saying the rest is already in a return, the row's own
+// reason (__return_item_none: not sent yet, refunded) in the same look, one
+// of the two shown. The system's, so a design saved before says it too.
+function pg_sw_order_return_none_wire(&$node)
+{
+    if (!isset($node['children']) || !is_array($node['children'])) return;
+    foreach ($node['children'] as $at => &$child) {
+        if (!is_array($child)) continue;
+        $b = (isset($child['props']['_bindings']) && is_array($child['props']['_bindings'])) ? $child['props']['_bindings'] : array();
+        if (!isset($b['show_if'], $b['show_if_2']) || $b['show_if'] !== '__return_item_left' || $b['show_if_2'] !== '__return_item_gift_card') {
+            pg_sw_order_return_none_wire($child);
+            continue;
+        }
+        if (isset($b['show_if_3'])) continue;
+        $child['props']['_bindings']['show_if_3'] = '__return_item_none';
+        $child['props']['_bindParams']['show_if_3'] = array('op' => 'empty');
+        array_splice($node['children'], $at + 1, 0, array(pg_sw_part_el('span', isset($child['props']['cssClass']) ? (string)$child['props']['cssClass'] : '', 'Reason',
+            pg_sw_part_value('__return_item_none', '', 'not_empty'))));
+        return;
+    }
+    unset($child);
+}
+
 // Wires the return request forms under $node: a form bound to
 // order_return_form posts a request to order_return.php with the CSRF
 // token, the order, its delivery (the order.return_deliveries row) and the
@@ -543,6 +557,7 @@ function pg_sw_order_return_form_wire(&$node, $ctx)
                 $node['children'][0]['children'][] = pg_sw_part_order_return_qty_cell();
             }
         }
+        if (!pg_sw_form_has_binding($node, 'text', '__return_item_none')) pg_sw_order_return_none_wire($node);
     } elseif ($sem && $tag === 'input' && $value === 'return_qty') {
         $add = array('type' => 'text', 'name' => 'qty[^^__return_item_id^^]', 'value' => '^^__return_item_qty^^',
                      'inputmode' => 'numeric', 'autocomplete' => 'off');

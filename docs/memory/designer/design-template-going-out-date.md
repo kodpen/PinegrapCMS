@@ -15,4 +15,7 @@ description: What a list keeps back until its date, its own page keeps back too 
 ## Which test holds the rule?
 - `tests/design_template_going_out_date_test.php`, over every shipped template: a public record view whose form has a public list up to today or now carries that list's date filter. A new template with such a date is walked without being named.
 
+## Who tells a site whose own widget lacks the filter?
+- Site health: `detail-date-filter.md`.
+
 Related: docs/memory/designer/design-template-over-events.md, docs/memory/designer/record-view-filters.md, docs/memory/designer/design-template-podcast.md

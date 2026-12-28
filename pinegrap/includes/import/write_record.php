@@ -482,7 +482,7 @@ function pg_import_record_column_rows($cell, $field, $prepared)
 
         if ($value !== '') {
             $add($value, $type);
-        } else {
+        } elseif (!pg_date_input_zero($cell)) {
             $notes[] = lang(array('string' => '{var:1} is not a date: {var:2}', 'vars' => array($name, $cell)));
         }
     } elseif ($type === 'file upload') {
@@ -520,7 +520,8 @@ function pg_import_record_column_rows($cell, $field, $prepared)
 
 /**
  * The fields of a form as the row builder reads them, with the choices of
- * an option field (value => label) or a reference field (code => label).
+ * an option field (value => label) or a reference field (code => label). A
+ * rows field is left out: its codes name rows another record may keep.
  *
  * @param int $page_id
  * @return array field id => row
@@ -535,6 +536,10 @@ function pg_import_record_form_fields($page_id)
         $id = (int) $row['id'];
         $kind = $kinds[$id] ?? array('kind' => '', 'reference_page_id' => 0);
         $options = null;
+
+        if ($kind['kind'] === 'rows') {
+            continue;
+        }
 
         if ($kind['kind'] !== '') {
             $options = pg_coll_kind_options(array('kind' => $kind['kind'], 'reference_page_id' => $kind['reference_page_id']));
@@ -587,25 +592,40 @@ function pg_import_record_author_id($item, $related)
 }
 
 /**
+ * Why a post is not made a record, asked by the check and by the writer
+ * (pg_import_refusal()). The form is chosen after the check, which so says
+ * nothing of a form that is gone by the time of the run.
+ *
+ * @param array $item
+ * @param array $import pg_import_get()
+ * @return array{result:string,reason:string}
+ */
+function pg_import_precheck_record($item, $import = array())
+{
+    $page_id = (int) ($import['mapping']['form'] ?? 0);
+
+    if (!isset($import['check']) && (($page_id <= 0) || ((int) db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '" . $page_id . "'") === 0))) {
+        return array('result' => 'failed', 'reason' => lang('The form chosen for the posts is not there.'));
+    }
+
+    return array('result' => 'skipped', 'reason' => pg_import_record_withheld($item));
+}
+
+/**
  * @param array $item
  * @param array $import pg_import_get()
  * @return array{result:string,id:int,reason:string}
  */
 function pg_import_write_record($item, $import)
 {
+    $refusal = pg_import_precheck_record($item, $import);
+
+    if ($refusal['reason'] !== '') {
+        return array('id' => 0) + $refusal;
+    }
+
     $mapping = (array) ($import['mapping'] ?? array());
     $page_id = (int) ($mapping['form'] ?? 0);
-
-    if (($page_id <= 0) || ((int) db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '" . $page_id . "'") === 0)) {
-        return array('result' => 'failed', 'id' => 0, 'reason' => lang('The form chosen for the posts is not there.'));
-    }
-
-    $withheld = pg_import_record_withheld($item);
-
-    if ($withheld !== '') {
-        return array('result' => 'skipped', 'id' => 0, 'reason' => $withheld);
-    }
-
     $data = (array) ($item['data'] ?? array());
     $related = pg_import_related_ids($import);
     $fields = pg_import_record_form_fields($page_id);
@@ -667,6 +687,13 @@ function pg_import_write_record($item, $import)
     }
 
     $context['picture_note'] = pg_import_media_notes_line($media_notes);
+
+    // It still waits: a later import of the same file that takes the files
+    // gives the record its picture.
+    if ($picture_wait && pg_import_left_out($import, 'file_folder')) {
+        $context['picture_note'] = trim($context['picture_note'] . ' ' . lang('The featured image was not taken: the files are left out of this import.'));
+    }
+
     $built = pg_import_record_rows($item, $mapping, $fields, $context);
     $time = (int) ($data['time'] ?? 0);
     $editor_id = (int) ($import['user_id'] ?? 0);

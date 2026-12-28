@@ -70,6 +70,8 @@ function test_shop_owed_each_part_opens_by_what_it_holds()
 		pg_assert_false(in_array($part, $said['refused'], true), $part . ' is not refused');
 	}
 
+	pg_assert_same(array('returns'), shop_owed_test_open(shop_owed_test_run(array('order_withdrawals' => array('received')))), 'a buyer\'s online withdrawal opens the returns');
+
 	foreach (array('exported', 'cancelled') as $status) {
 		pg_assert_same(array('orders'), shop_owed_test_open(shop_owed_test_run(array('orders' => array($status)))), $status);
 	}
@@ -170,8 +172,8 @@ function test_shop_owed_api_writes_are_all_known()
 	}
 
 	sort($sells);
-	pg_assert_same(array('cart_quotes.cancel', 'cart_quotes.create', 'cart_quotes.link', 'orders.create'), $sells);
-	pg_assert_true(count($ids) === 13, 'a new route is sorted here: ' . implode(', ', $ids));
+	pg_assert_same(array('cart_quotes.cancel', 'cart_quotes.create', 'cart_quotes.link', 'orders.create', 'returns.exchange_order'), $sells);
+	pg_assert_true(count($ids) === 22, 'a new route is sorted here: ' . implode(', ', $ids));
 
 	foreach (array('/includes/api/bootstrap.php', '/includes/mcp/tools.php') as $file) {
 		pg_assert_contains('api_require_route($route);', pg_test_read_source(PG_FUNCTIONS_DIR . $file), $file);

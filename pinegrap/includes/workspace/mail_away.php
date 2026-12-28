@@ -269,7 +269,9 @@ function ws_mail_away($user_id)
         return null;
     }
 
-    return ws_mail_away_decode(db_value("SELECT mail_away FROM ws_profiles WHERE user_id = '" . (int) $user_id . "'"));
+    $row = ws_row_ahead('mail_away', $user_id);
+
+    return ws_mail_away_decode(($row !== false) ? ($row['mail_away'] ?? '') : db_value("SELECT mail_away FROM ws_profiles WHERE user_id = '" . (int) $user_id . "'"));
 }
 
 /**

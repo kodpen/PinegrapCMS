@@ -1955,6 +1955,10 @@
         mono: 'ui-monospace, Menlo, Consolas, "Liberation Mono", monospace'
     };
 
+    // The system families above that have one weight, and which. Asked for a
+    // bold, a browser thickens such a face by itself till its letters touch.
+    var TEXT_ONE_WEIGHT = { 'Impact': 400, 'Haettenschweiler': 400, 'Arial Narrow Bold': 400, 'Franklin Gothic Bold': 400 };
+
     // The server's twin: pg_image_text_weights() (image_text_weights.php).
     var TEXT_WEIGHTS = [300, 400, 500, 600, 700, 800, 900];
 
@@ -1985,9 +1989,78 @@
         return TEXT_FONTS[f] || TEXT_FONTS.sans;
     }
 
+    // The weights a system stack is drawn in: { min, max } when the first
+    // of its families this computer has (has(name)) has one weight, null
+    // when that family has a bold of its own or none is there.
+    function textStackRange(font, has) {
+        var names = String(TEXT_FONTS[font] || '').split(',').map(function (n) { return n.replace(/"/g, '').trim(); }), i, w;
+
+        if (!names.some(function (n) { return TEXT_ONE_WEIGHT.hasOwnProperty(n); })) {
+            return null;
+        }
+
+        for (i = 0; i < names.length; i += 1) {
+            if (has(names[i])) {
+                w = TEXT_ONE_WEIGHT.hasOwnProperty(names[i]) ? TEXT_ONE_WEIGHT[names[i]] : 0;
+
+                return w ? { min: w, max: w } : null;
+            }
+        }
+
+        return null;
+    }
+
+    // The weights a web font has: { min, max } over its faces (document.fonts:
+    // { family, weight, style, status }) in the slant asked, over all when it
+    // lacks that slant; null while none is linked. A face that failed to
+    // load is not one: the next family draws in its place.
+    function textFaceRange(faces, family, italic) {
+        var own = [], slant, out = null;
+
+        faces.forEach(function (f) {
+            if ((f.status !== 'error') && (String(f.family).replace(/["']/g, '').toLowerCase() === String(family).toLowerCase())) {
+                own.push(f);
+            }
+        });
+        slant = own.filter(function (f) { return /^(italic|oblique)/.test(String(f.style || '')) === !!italic; });
+        (slant.length ? slant : own).forEach(function (f) {
+            // One weight, a variable face's two, or their names.
+            String(f.weight || 'normal').split(/\s+/).forEach(function (s) {
+                var w = (s === 'normal') ? 400 : ((s === 'bold') ? 700 : Number(s));
+
+                if (w > 0) {
+                    out = out ? { min: Math.min(out.min, w), max: Math.max(out.max, w) } : { min: w, max: w };
+                }
+            });
+        });
+
+        return out;
+    }
+
+    // What the page knows of a font's weights: function (font, italic) =>
+    // { min, max } or null when it cannot tell (pg_image_editor_text.js).
+    var textRanger = null;
+
+    function textRangeFrom(fn) {
+        textRanger = fn;
+    }
+
+    function textRange(l) {
+        return textRanger ? textRanger(String(l.font || ''), !!l.italic) : null;
+    }
+
+    // The weight a text is drawn and measured in: its own, but the font's
+    // heaviest where a browser would make a bold up (600 or more asked of a
+    // font whose faces all are lighter). The layer keeps the weight chosen.
+    function textWeightDrawn(l) {
+        var w = Number(l.weight) || 400, range = (w >= 600) ? textRange(l) : null;
+
+        return (range && (range.max < 600)) ? range.max : w;
+    }
+
     // The canvas font string of a layer (also what document.fonts loads).
     function textFont(l) {
-        var w = Number(l.weight) || 400;
+        var w = textWeightDrawn(l);
 
         return (l.italic ? 'italic ' : '') + w + ' ' + textRound(Math.max(0.5, Number(l.size) || 1)) + 'px ' + textFamily(l.font);
     }
@@ -2838,7 +2911,8 @@
     }
 
     var TEXT = {
-        TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textDefaults: textDefaults, textFamilyName: textFamilyName,
+        TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textStackRange: textStackRange, textFaceRange: textFaceRange, textRangeFrom: textRangeFrom,
+        textRange: textRange, textWeightDrawn: textWeightDrawn, textDefaults: textDefaults, textFamilyName: textFamilyName,
         textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textTyped: textTyped, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
         textEffects: textEffects, textArc: textArc, textCurve: textCurve, textPic: textPic, textFill: textFill, textPicCover: textPicCover,
         TEXT_ECHO_MAX: TEXT_ECHO_MAX, TEXT_EFFECT_REACH: TEXT_EFFECT_REACH, TEXT_EFFECT_READY: TEXT_EFFECT_READY, textEcho: textEcho, textSplice: textSplice,
@@ -9322,7 +9396,144 @@
         return ((st.next >= 0) && (st.next < n)) ? 'feed' : 'flush';
     }
 
+    // An animated picture's own reader: a GIF, an APNG (acTL before its
+    // first IDAT) or a WebP with the animation flag as { kind, type, width,
+    // height, duration (ms), frames, samples: [{ ts, dur, key, frame }] },
+    // the samples as a video track's (microseconds, videoSeek()); null for
+    // any other file and for one with a single picture. A file cut short
+    // gives the pictures it holds whole. A picture of 10 ms or less lasts
+    // 100, as browsers show it. The shortest timeline is MOTION_MIN: a file
+    // that plays faster runs again, whole, until it fills it.
+    function picAnim(b) {
+        var r = null, ms = 0, rounds, samples = [], ts = 0, n, i;
+
+        try {
+            r = picGif(b) || picPng(b) || picWebp(b);
+        } catch (e) {
+            r = null;
+        }
+
+        if (!r || (r.times.length < 2) || !r.width || !r.height) {
+            return null;
+        }
+
+        r.times = r.times.map(function (d) { return (d > 10) ? d : 100; });
+        ms = r.times.reduce(function (sum, d) { return sum + d; }, 0);
+        rounds = Math.max(1, Math.ceil(MOTION_MIN / ms));
+
+        for (n = 0; n < rounds; n++) {
+            for (i = 0; i < r.times.length; i++) {
+                samples.push({ ts: Math.round(ts * 1000), dur: Math.round(r.times[i] * 1000), key: true, frame: i });
+                ts += r.times[i];
+            }
+        }
+
+        return { kind: r.kind, type: 'image/' + r.kind, width: r.width, height: r.height, duration: Math.round(ts), frames: r.times.length, samples: samples };
+    }
+
+    // A GIF's pictures: each image descriptor with the delay (1/100 s) of
+    // the graphic control extension before it.
+    function picGif(b) {
+        var at, delay = 0, times = [], flags;
+
+        if ((b.length < 13) || !/^GIF8[79]a$/.test(vText(b, 0, 6))) {
+            return null;
+        }
+
+        // Past the blocks that follow: a length byte each, 0 at the end; -1
+        // when the file ends before.
+        function skip(i) {
+            while ((i < b.length) && b[i]) {
+                i += b[i] + 1;
+            }
+
+            return (i < b.length) ? i + 1 : -1;
+        }
+
+        at = 13 + ((b[10] & 0x80) ? 3 * (2 << (b[10] & 7)) : 0);
+
+        while ((at > 0) && (at + 1 < b.length) && (b[at] !== 0x3B)) {
+            if (b[at] === 0x21) {
+                if (b[at + 1] === 0xF9) {
+                    delay = (b[at + 4] | (b[at + 5] << 8)) * 10;
+                }
+
+                at = skip(at + 2);
+            } else if (b[at] === 0x2C) {
+                flags = b[at + 9];
+                at = skip(at + 11 + ((flags & 0x80) ? 3 * (2 << (flags & 7)) : 0));
+
+                if (at > 0) {
+                    times.push(delay);
+                }
+
+                delay = 0;
+            } else {
+                break;
+            }
+        }
+
+        return { kind: 'gif', width: b[6] | (b[7] << 8), height: b[8] | (b[9] << 8), times: times };
+    }
+
+    // An APNG's pictures: a delay in each fcTL, a fraction of a second (a
+    // denominator of 0 is 100).
+    function picPng(b) {
+        var at = 8, size, type, moves = false, times = [];
+
+        if ((b.length < 33) || (vU32(b, 0) !== 0x89504E47) || (vU32(b, 4) !== 0x0D0A1A0A)) {
+            return null;
+        }
+
+        while (at + 12 <= b.length) {
+            size = vU32(b, at);
+            type = vText(b, at + 4, 4);
+
+            if ((type === 'IEND') || (at + 12 + size > b.length) || ((type === 'IDAT') && !moves)) {
+                break;
+            }
+
+            if (type === 'acTL') {
+                moves = true;
+            } else if ((type === 'fcTL') && moves) {
+                times.push(1000 * vU16(b, at + 28) / (vU16(b, at + 30) || 100));
+            }
+
+            at += 12 + size;
+        }
+
+        return { kind: 'png', width: vU32(b, 16), height: vU32(b, 20), times: times };
+    }
+
+    // An animated WebP's pictures: a delay in each ANMF, the canvas's size
+    // in VP8X.
+    function picWebp(b) {
+        var at = 12, size, times = [];
+        var u24 = function (i) { return b[i] | (b[i + 1] << 8) | (b[i + 2] << 16); };
+
+        if ((b.length < 30) || (vText(b, 0, 4) !== 'RIFF') || (vText(b, 8, 8) !== 'WEBPVP8X') || !(b[20] & 2)) {
+            return null;
+        }
+
+        while (at + 8 <= b.length) {
+            size = u24(at + 4) + b[at + 7] * 16777216;
+
+            if (at + 8 + size > b.length) {
+                break;
+            }
+
+            if ((vText(b, at, 4) === 'ANMF') && (size >= 16)) {
+                times.push(u24(at + 20));
+            }
+
+            at += 8 + size + (size & 1);
+        }
+
+        return { kind: 'webp', width: u24(24) + 1, height: u24(27) + 1, times: times };
+    }
+
     var VIDEO = {
+        picAnim: picAnim,
         videoKind: videoKind, videoDemux: videoDemux, videoTrack: videoTrack, videoConfig: videoConfig, videoCodecName: videoCodecName,
         videoSeek: videoSeek, videoCacheSize: videoCacheSize, videoCache: videoCache,
         videoFeedAhead: videoFeedAhead, videoFeedPlan: videoFeedPlan, videoOnWait: videoOnWait
@@ -10376,6 +10587,29 @@
         return (c.presentation || ((Number(c.scenes) || 0) > 1)) ? 'pptx' : 'png';
     }
 
+    // What a save of a document nothing was changed in does (c: { mode,
+    // blank, reopened, doc }): over its file the canvas stays as it is
+    // (stay); one opened for another place (url) closes (close), but a new
+    // canvas is sent when it opened with something on it (save) and says
+    // that it is empty when not (empty).
+    function saveUnchanged(c) {
+        c = c || {};
+
+        if (c.mode === 'replace') {
+            return 'stay';
+        }
+
+        if (c.mode !== 'url') {
+            return 'save';
+        }
+
+        if (!c.blank || c.reopened) {
+            return 'close';
+        }
+
+        return (((c.doc || {}).layers || []).length || (sceneCount(c.doc) > 1)) ? 'save' : 'empty';
+    }
+
     // Whether a canvas kept as a .png that gained a second scene is told,
     // once an editor (c.said), it can be saved as a presentation.
     function pptxNoticeDue(c) {
@@ -10465,7 +10699,7 @@
             }
 
             return Object.assign(box, {
-                kind: 'text', text: l.text, font: font, size: l.size, bold: (Number(l.weight) || 400) >= 600, italic: !!l.italic,
+                kind: 'text', text: l.text, font: font, size: l.size, bold: !TEXT_ONE_WEIGHT.hasOwnProperty(font) && (textWeightDrawn(l) >= 600), italic: !!l.italic,
                 align: (['center', 'right'].indexOf(l.align) >= 0) ? l.align : 'left', lineHeight: slideNumber(l.lineHeight) ? l.lineHeight : 1.2,
                 spacing: slideNumber(l.spacing) ? l.spacing : 0, color: l.color.toLowerCase()
             });
@@ -10533,7 +10767,7 @@
 
     var SCENES = {
         sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, sceneStripScroll: sceneStripScroll, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
-        canvasSaveKind: canvasSaveKind, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
+        canvasSaveKind: canvasSaveKind, saveUnchanged: saveUnchanged, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,
@@ -13367,7 +13601,8 @@
     // source in and out, start places the clip on the document's own
     // timeline; speed plays the cut faster or slower, so the clip lasts
     // (to - from) / speed. width and height are the source's pixels, sound
-    // whether it has a sound track.
+    // whether it has a sound track. picture: true when the file is an
+    // animated picture (GIF, APNG, WebP) and not a video.
     var CLIP_SPEEDS = [0.25, 0.5, 1, 1.5, 2, 4];
     var CLIP_TYPES = ['mp4', 'm4v', 'webm'];
     var CLIP_MIN = 100;
@@ -13409,6 +13644,11 @@
 
         end = c.start + (c.to - c.from) / c.speed;
 
+        // A 3D drawing's loop starts again until the timeline ends.
+        if (l && l.loop3d && (t >= end) && (end > c.start)) {
+            t = c.start + (t - c.start) % (end - c.start);
+        }
+
         if ((t < c.start) || (t >= end)) {
             return null;
         }
@@ -13441,16 +13681,17 @@
 
     // A video from Files (or uploaded) as a new layer filling the box, from
     // start on the timeline; meta is what the source read: length, width,
-    // height, sound. Its id is the caller's (M.newId()).
+    // height, sound, picture (an animated picture, picAnim(): the layer's
+    // picture). Its id is the caller's (M.newId()).
     function clipNew(file, meta, box, start) {
         var place = clipFit(meta.width, meta.height, box), length = Math.max(0, Math.round(Number(meta.length) || 0));
 
-        return {
+        return Object.assign({
             type: 'video', fileId: Number(file.id) || 0, name: String(file.name || ''), src: String(file.url || ''),
             length: length, width: Math.round(Number(meta.width) || 0), height: Math.round(Number(meta.height) || 0), sound: !!meta.sound,
             from: 0, to: length, start: Math.max(0, Math.round(Number(start) || 0)), speed: 1, volume: 1, muted: false,
             x: place.x, y: place.y, w: place.w, h: place.h, rot: 0, opacity: 1
-        };
+        }, meta.picture ? { picture: true } : {});
     }
 
     // The fields a new source changes on the layer: its file, length and
@@ -13965,9 +14206,11 @@
     // The document's length that follows its clips: the last clip's end,
     // never before the motion of a shown layer that is not a clip (an end
     // card after the video), a tenth of a second up, inside
-    // MOTION_MIN-MOTION_MAX; null with no clip.
+    // MOTION_MIN-MOTION_MAX; null with no clip. An animated picture that
+    // ends last sets its own end, or the canvas would be blank between its
+    // last picture and its first when it starts again.
     function clipLength(doc) {
-        var layers = (doc && Array.isArray(doc.layers)) ? doc.layers : [], end;
+        var layers = (doc && Array.isArray(doc.layers)) ? doc.layers : [], end, pics;
 
         if (!layers.some(function (l) { return l && (l.type === 'video'); })) {
             return null;
@@ -13976,8 +14219,19 @@
         end = layers.reduce(function (n, l) {
             return (l && (l.type !== 'video') && !l.hidden) ? Math.max(n, clipMotionNeed(l)) : n;
         }, clipEnd(doc));
+        pics = clipEnd({ layers: layers.filter(function (l) { return l && l.picture; }) });
 
-        return clamp(Math.ceil(end / 100) * 100, MOTION_MIN, MOTION_MAX);
+        return clamp((pics >= end) ? Math.round(end) : Math.ceil(end / 100) * 100, MOTION_MIN, MOTION_MAX);
+    }
+
+    // The length of doc once the animated picture l is put on it: l's end
+    // where nothing else moves on a canvas of one scene and nothing sounds,
+    // else no shorter than it is.
+    function clipPictureLength(doc, l) {
+        var end = clamp(Math.round(clipSpan(l).to), MOTION_MIN, MOTION_MAX), dm = docMotion(doc);
+        var others = ((doc && doc.layers) || []).some(function (o) { return o && (o.id !== l.id) && (o.type === 'video'); });
+
+        return (others || hasMotion(doc) || (dm.base !== 'none') || (sceneCount(doc) > 1) || ((doc && doc.sounds) || []).length) ? Math.max(dm.duration, end) : end;
     }
 
     // The source times of a clip bar's n frames: the middles of n equal
@@ -14183,6 +14437,12 @@
     function clipShowAt(layers, l, t) {
         var at = clipAt(l, t), other, ms, p, states, idx;
 
+        // The loop of a 3D drawing shows nothing over the drawing at rest,
+        // nor over a hidden one.
+        if (l.loop3d && (layers || []).some(function (o) { return o && (o.id === l.loop3d) && ((t === null) || (t === undefined) || !!o.hidden); })) {
+            return { at: null, state: null };
+        }
+
         if ((t === null) || (t === undefined)) {
             return { at: at, state: null };
         }
@@ -14237,7 +14497,7 @@
     var CLIP = {
         CLIP_SPEEDS: CLIP_SPEEDS, CLIP_TYPES: CLIP_TYPES, CLIP_MIN: CLIP_MIN, clipLayer: clipLayer, clipSpan: clipSpan, clipAt: clipAt,
         clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetached: clipDetached, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice, dropTakes: dropTakes, dropPlace: dropPlace, dropAddress: dropAddress,
-        clipRowKey: clipRowKey, clipRow: clipRow, clipRipple: clipRipple, clipTrim: clipTrim, clipMove: clipMove, clipSplit: clipSplit, clipSplitPick: clipSplitPick, clipLength: clipLength,
+        clipRowKey: clipRowKey, clipRow: clipRow, clipRipple: clipRipple, clipTrim: clipTrim, clipMove: clipMove, clipSplit: clipSplit, clipSplitPick: clipSplitPick, clipLength: clipLength, clipPictureLength: clipPictureLength,
         clipApply: clipApply, clipPart: clipPart, clipJoins: clipJoins, clipMotionNeed: clipMotionNeed, CLIP_STRIP_MAX: CLIP_STRIP_MAX, clipStripTimes: clipStripTimes,
         clipFramesAt: clipFramesAt, CLIP_FX: CLIP_FX, clipFx: clipFx, clipFxOn: clipFxOn, clipFxColor: clipFxColor, clipFxBlur: clipFxBlur,
         clipFxVignette: clipFxVignette, clipTransition: clipTransition, clipTouching: clipTouching, clipTransitionMs: clipTransitionMs,
@@ -18705,7 +18965,70 @@
         return colorMatrix(colorValues({ adjust: l.adjust || {}, filter: l.filter || 'none', duo: l.duo }));
     }
 
-    var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
+    // Whether a frame comes out empty: no photo in it, not hidden, and some
+    // of its turned box on the board (board: { x, y, w, h }).
+    function frameEmptyOn(l, board) {
+        var b;
+
+        if (!l || (l.type !== 'frame') || l.hidden || frameFit(l)) {
+            return false;
+        }
+
+        b = bounds([l]);
+
+        return (b.x < board.x + board.w) && (b.x + b.w > board.x) && (b.y < board.y + board.h) && (b.y + b.h > board.y);
+    }
+
+    // The empty frames a document would be drawn with, by scene in playing
+    // order: [{ index, id, name, ids }], only the scenes that have one (id ''
+    // without scenes); openOnly looks at the open scene alone.
+    function framesEmpty(doc, openOnly) {
+        var size, crop, board;
+
+        if (!doc) {
+            return [];
+        }
+
+        size = docSize(doc);
+        crop = (!doc.artboard && doc.geometry && doc.geometry.crop) || { x: 0, y: 0 };
+        board = { x: crop.x || 0, y: crop.y || 0, w: size.w, h: size.h };
+
+        return sceneList(doc).map(function (s, i) {
+            return { index: i, id: s.id, name: s.name, open: s.open, ids: s.layers.filter(function (l) { return frameEmptyOn(l, board); }).map(function (l) { return l.id; }) };
+        }).filter(function (s) {
+            return (s.ids.length > 0) && (!openOnly || s.open);
+        });
+    }
+
+    // Those frames (framesEmpty()'s answer) taken out of their scenes; a
+    // layer attached to one lets go where it stands. doc changed in place,
+    // returned.
+    function framesDrop(doc, found) {
+        var drop = function (layers, ids) {
+            return groupTidy(layers.filter(function (l) { return ids.indexOf(l.id) < 0; }));
+        };
+
+        found.forEach(function (f) {
+            var kept;
+
+            if (f.open) {
+                doc.layers = drop(doc.layers || [], f.ids);
+
+                return;
+            }
+
+            doc.scenes.forEach(function (s) {
+                if (s.id === f.id) {
+                    kept = { scene: s.id, layers: drop(s.layers || [], f.ids) };
+                    s.layers = attachKeep({ scene: s.id, layers: s.layers }, kept).layers;
+                }
+            });
+        });
+
+        return doc;
+    }
+
+    var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, framesEmpty: framesEmpty, framesDrop: framesDrop, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
         frameFit: frameFit, frameMove: frameMove, frameZoom: frameZoom,
         cropRefusal: cropRefusal, cropPhoto: cropPhoto, cropPoint: cropPoint, cropPlace: cropPlace, cropHeld: cropHeld, cropLayer: cropLayer,
         layerAdjustable: layerAdjustable, layerColor: layerColor,

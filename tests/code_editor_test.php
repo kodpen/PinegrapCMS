@@ -825,3 +825,26 @@ function test_code_editor_attach_tells_how_to_leave_the_field()
 	pg_assert_contains('"Shift+Alt+M" : "Ctrl+M"', $css, 'naming the key of the platform');
 	pg_assert_false(strpos($ro, 'describedBy') !== false, 'a read-only field has no line');
 }
+
+// Ctrl+F opens the facade's own find bar: the engine's covered a low editor
+// (five lines, raised buttons, native tick boxes).
+function test_code_editor_find_bar_is_the_facade_s_own()
+{
+	$facade = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_code_editor.js');
+	$from = strpos($facade, '    function _searchPanel(');
+	$panel = ($from !== false) ? substr($facade, $from, strpos($facade, "\n    }\n", $from) - $from) : '';
+
+	pg_assert_contains("createPanel: _searchPanel(cm, opts.searchPanel !== 'bottom')", $facade, 'the engine is given the bar');
+	pg_assert_contains("search.setAttribute('main-field', 'true');", $panel, 'the engine finds the field to focus');
+	pg_assert_contains("runScopeHandlers(view, e, 'search-panel')", $panel, 'the keymap\'s search keys work in the bar');
+	pg_assert_contains('change.hidden = update.state.readOnly;', $panel, 'Replace only where the text may change');
+
+	// Every phrase the bar asks for is one the site translates.
+	$phrases = pg_code_editor_phrases();
+	preg_match_all("/phrase\('([^']+)'\)/", $panel, $m);
+	pg_assert_same(11, count(array_unique($m[1])), 'the bar names its fields and buttons');
+
+	foreach (array_unique($m[1]) as $phrase) {
+		pg_assert_true(isset($phrases[$phrase]), $phrase . ' has its translation');
+	}
+}

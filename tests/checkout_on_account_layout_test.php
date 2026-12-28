@@ -19,9 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
 
-if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php')) {
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
 
 function _test_coal_option()
 {
@@ -155,15 +154,17 @@ function _test_coal_conditions($file, $comment, $account)
 
 	while (($at = strpos($source, $comment, $at)) !== false) {
 		$start = strpos($source, 'if (', $at) + 2;
-		preg_match('/\n *\) \{/', $source, $end, PREG_OFFSET_CAPTURE, $start);
-		$condition = preg_replace('/\bECOMMERCE_[A-Z_]+/', 'false', substr($source, $start, $end[0][1] - $start) . ')');
+		preg_match('/\n *(\)+) \{/', $source, $end, PREG_OFFSET_CAPTURE, $start);
+		$condition = preg_replace('/\bECOMMERCE_[A-Z_]+/', 'false', substr($source, $start, $end[0][1] - $start) . $end[1][0]);
 		$at = $end[0][1];
 
 		$nonrecurring_transaction = true;
 		$recurring_transaction = false;
 		$total = $grand_total = 1000;
 		$payment_driver_methods = array();
-		$offline_payment_offered = false;
+		$offline_payment_offered = $offline_payment = false;
+		$show_credit_debit_card_payment_method = $show_paypal_express_checkout_payment_method = $show_pay_with_iyzico_payment_method = false;
+		$credit_debit_card = $paypal_express_checkout = $pay_with_iyzico = $iyzico_drawn = $iyzico_offered = false;
 		$on_account = $on_account_option = $account;
 		$condition = str_replace('pg_payment_checkout_driver_methods($recurring_transaction == TRUE)', 'array()', $condition);
 
@@ -176,7 +177,7 @@ function _test_coal_conditions($file, $comment, $account)
 function test_coal_the_account_alone_is_a_payment_method()
 {
 	$opens = 'if a non-recurring or recurring transaction is required and at least one payment method will be outputted';
-	$refuses = 'if the total is greater than 0 and there is not an active payment method, then prepare error';
+	$refuses = 'if the order asks for a payment method and none is left, then prepare error';
 
 	foreach (array('get_express_order.php', 'get_order_preview.php') as $file) {
 		pg_assert_same(array(true, true), _test_coal_conditions($file, $opens, _test_coal_option()), $file . ': the section opens');

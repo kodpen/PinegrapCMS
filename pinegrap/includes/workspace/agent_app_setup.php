@@ -91,8 +91,10 @@ function ws_agent_app_setup_refusal_text($code)
  *
  * @param array $source agent_handle, agent_name, agent_role, agent_door_kind,
  *                      agent_door_url, agent_channels[] and agent_channels_sent
- *                      (the list was drawn, so an empty one unticks every row)
- * @return array handle, name, role, door_kind, door_url, channels (int[]), channels_sent (bool)
+ *                      (the list was drawn, so an empty one unticks every row),
+ *                      agent_asked and agent_asked_sent (the switch was drawn)
+ * @return array handle, name, role, door_kind, door_url, channels (int[]), channels_sent (bool),
+ *               asked (bool, null when its switch was not drawn)
  */
 function ws_agent_app_setup_posted($source)
 {
@@ -120,6 +122,7 @@ function ws_agent_app_setup_posted($source)
         'door_url'      => $text('agent_door_url'),
         'channels'      => array_values($channels),
         'channels_sent' => ($text('agent_channels_sent') !== ''),
+        'asked'         => ($text('agent_asked_sent') !== '') ? ($text('agent_asked') === '1') : null,
     );
 }
 
@@ -161,6 +164,8 @@ function ws_agent_app_setup_fields($app_id, $current, $posted)
         'token_limit'       => '',
         // The context window's size is the Agents card's; this tab keeps it.
         'context_size'      => ($current && ((int) ($current['context_size'] ?? 0) > 0)) ? (string) (int) $current['context_size'] : '',
+        // So is how often it may be woken in an hour: not sent, it stays.
+        'hourly_max'        => null,
     );
 }
 
@@ -272,7 +277,7 @@ function ws_agent_app_setup_channels($viewer)
 
     $out = array();
 
-    foreach (ws_channels_for($viewer) as $brief) {
+    foreach (ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP) as $brief) {
         $channel = ws_channel((int) $brief['id']);
 
         if ($channel && ws_can_manage_channel($viewer, $channel)) {
@@ -318,6 +323,8 @@ function ws_agent_app_setup_check($viewer, $app, $posted)
     }
 
     $current = ws_agent_app_setup_agent((int) $app['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
     $checked = ws_agents_settings_check($viewer, $current ? (int) $current['id'] : 0, ws_agent_app_setup_fields((int) $app['id'], $current, $posted));
 
     if (!$checked['ok']) {
@@ -344,7 +351,7 @@ function ws_agent_app_setup_check($viewer, $app, $posted)
  * @param array $viewer
  * @param array $ok ws_agent_app_setup_check(), ok
  * @return array agent_id, agent_written (bool), added (int[]), removed (int[]),
- *               refused (array[]: channel_id, name, error)
+ *               refused (array[]: channel_id, name, error), asked_error
  */
 function ws_agent_app_setup_write($viewer, $ok)
 {
@@ -352,12 +359,23 @@ function ws_agent_app_setup_write($viewer, $ok)
     $written = false;
 
     if (!$ok['same']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
         $agent_id = (int) ws_agents_settings_write($viewer, $ok['checked']);
         $written = true;
     }
 
-    $out = array('agent_id' => $agent_id, 'agent_written' => $written, 'added' => array(), 'removed' => array(), 'refused' => array());
+    $out = array('agent_id' => $agent_id, 'agent_written' => $written, 'added' => array(), 'removed' => array(), 'refused' => array(), 'asked_error' => '');
     $agent = ws_agent($agent_id);
+
+    if ($agent && isset($ok['posted']['asked'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
+        if ($ok['posted']['asked'] !== ws_agent_asked_only($agent_id)) {
+            $out['asked_error'] = ws_agent_asked_only_set($agent, $ok['posted']['asked']);
+            $out['agent_written'] = $written || ($out['asked_error'] === '');
+        }
+    }
 
     if (!$agent || !$ok['posted']['channels_sent']) {
         return $out;
@@ -413,6 +431,10 @@ function ws_agent_app_setup_messages($result, $handle)
 
     if ($result['added'] || $result['removed']) {
         $notices[] = lang(array('string' => 'Channels: {var:1} added, {var:2} taken out.', 'vars' => array(count($result['added']), count($result['removed']))));
+    }
+
+    if (($result['asked_error'] ?? '') !== '') {
+        $errors[] = h($result['asked_error']);
     }
 
     foreach ($result['refused'] as $refused) {

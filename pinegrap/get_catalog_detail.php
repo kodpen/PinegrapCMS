@@ -16,15 +16,24 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// Include-only: opened by its address, nothing has defined the constant.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choices_classic.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
 
 function get_catalog_detail($properties) {
-
     // Nothing of the shop is drawn while it is switched off.
     if (pg_shop_off()) {
         return '';
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_catalog.php');
 
     $page_id = $properties['page_id'];
     $editable = $properties['editable'];
@@ -127,6 +136,12 @@ function get_catalog_detail($properties) {
     $item_pictures = pg_shop_item_pictures($row['image_name'], pg_shop_gallery($item['id'], $item_is_product), $item_is_product);
     $item['image_name'] = $row['image_name'] = $item_pictures['image_name'];
 
+    if ($item_is_product) {
+        pg_shop_pictures_note(array($item['id']), $row);
+    }
+
+    $item_picture_texts = $item_is_product ? pg_shop_picture_texts(array($item['id'])) : array();
+
     // The code with its picture loop (^^image_loop_start^^ ... ^^image_url^^
     // ... ^^image_loop_end^^), once for each picture, or as it is without one.
     $item_picture_addresses = array();
@@ -135,7 +150,7 @@ function get_catalog_detail($properties) {
         $item_picture_addresses[] = pg_product_picture_url($item_picture, PATH);
     }
 
-    $item['code'] = pg_shop_code_with_pictures($row['code'], $item_picture_addresses, $item['short_description']);
+    $item['code'] = pg_shop_code_with_pictures($row['code'], $item_picture_addresses, $item['short_description'], $item_picture_texts[(int) $item['id']] ?? array());
 
 
 
@@ -145,6 +160,9 @@ function get_catalog_detail($properties) {
     
     // if item is a product, then set product properties
     if ($item['type'] == 'product') {
+        // A ticket of an event has no add button but the link to its dates.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+        $row = pg_event_ticket_only_rows(array(array('id' => $item['id']) + $row))[0];
         $item['price'] = $row['price'];
         $item['selection_type'] = $row['selection_type'];
         $item['inventory'] = $row['inventory'];
@@ -212,7 +230,7 @@ function get_catalog_detail($properties) {
         if ($keywords) {
             if ($catalog_page['id']) {
                 $url_start = PATH . encode_url_path($catalog_page['name']) . '?' . $catalog_page['id'] . '_query=';
-                $url_end = '&previous_url_id=' . urlencode(generate_url_id());
+                $url_end = '&previous_url_id=' . urlencode(pg_catalog_back_id());
             }
 
             foreach ($keywords as $key => $value) {
@@ -319,10 +337,19 @@ function get_catalog_detail($properties) {
     $products = pg_preorder_label_rows($products);
     $preorder_label = ($item['type'] == 'product') ? $products[0]['preorder_label'] : '';
 
+    // customer_quantity_label: the most one customer can buy over all of
+    // their orders, or ''. A group's is its products', as above.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+    $products = pg_customer_quantity_label_rows($products, pg_customer_quantity_labels(array_column($products, 'id')));
+    $customer_quantity_label = ($item['type'] == 'product') ? $products[0]['customer_quantity_label'] : '';
+
     // Get the price or price range for output.
     $price_info = get_price_info(array(
         'item' => $item,
         'discounted_product_prices' => $discounted_product_prices));
+
+    // "No right of withdrawal", of a group while it holds for every product.
+    $price_info .= pg_withdrawal_exempt_note_html(array_column($products, 'id'));
 
     // The price before the discount of the product shown, as the Catalog page
     // prints it beside an offer's price ('' when there is none). A product
@@ -431,6 +458,7 @@ function get_catalog_detail($properties) {
         }
 
         $output_price .= pg_preorder_note_html($preorder_label, !empty($item['attributes']));
+        $output_price .= pg_customer_quantity_note_html($customer_quantity_label, !empty($item['attributes']));
         
         $output_form = '';
         $output_init_product_attributes = '';
@@ -449,7 +477,7 @@ function get_catalog_detail($properties) {
             // if there are available products, then prepare various data
             if ($available_products_exist == TRUE) {
                 $output_form_start =
-                    '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/catalog_detail.php" method="post" style="margin: 0em">
+                    '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/catalog_detail.php" method="post" style="margin: 0em"' . pg_form_values_mark('cart') . '>
                         ' . get_token_field();
                 $output_form_end = '</form>';
                 $output_hidden_page_id_field = $form->output_field(array('type'=>'hidden', 'name'=>'page_id', 'value'=>$page_id));
@@ -523,7 +551,9 @@ function get_catalog_detail($properties) {
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
                             $product_for_js['preorder_label'] = $product['preorder_label'];
+                            $product_for_js['customer_quantity_label'] = $product['customer_quantity_label'];
                             $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
+                            $product_for_js += pg_shop_picture_text_field($product['id'], $product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
                             $product_for_js['attributes'] = array();
@@ -674,6 +704,7 @@ function get_catalog_detail($properties) {
                         }
 
                         sort($attributes);
+                        $attributes = pg_product_choices_drawn($attributes);
 
                         $output_attribute_rows = '';
 
@@ -728,8 +759,8 @@ function get_catalog_detail($properties) {
                         // because it is easier to deal with as an array in js.
                         $js_products = pg_market_js_products($products_for_js, (array) $discounted_product_prices);
                         $output_init_product_attributes =
-                            '<script>
-                                software.init_product_attributes({
+                            pg_product_choices_script($attributes) . '<script>
+                                software.init_product_attributes(' . pg_product_choices_call($attributes, '{
                                     attributes: ' . encode_json($attributes) . ',
                                     products: ' . encode_json(array_values($js_products['products'])) . ',
                                     default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
@@ -741,7 +772,7 @@ function get_catalog_detail($properties) {
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
                                     visitor_currency_code_for_output: \'' . escape_javascript(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '\'
-                                });
+                                }') . ');
                             </script>';
                     }
                 }
@@ -894,8 +925,7 @@ function get_catalog_detail($properties) {
             $output_back_button = '';
             
             // if there is a previous url set, then add back button.
-            // An id sent as an array (?previous_url_id[]=x) is ignored: it is not a valid array key.
-            if ((isset($_GET['previous_url_id']) == true) && is_string($_GET['previous_url_id']) && (isset($_SESSION['software']['urls'][$_GET['previous_url_id']]) == true)) {
+            if (pg_catalog_back_url() !== '') {
                 $output_spacing = '';
                 
                 // if there is an add button, then output spacing
@@ -908,7 +938,7 @@ function get_catalog_detail($properties) {
                     $back_button_label = lang('Back');
                 }
                 
-                $output_back_button = $output_spacing . '<a href="' . h($_SESSION['software']['urls'][$_GET['previous_url_id']]) . '" class="software_button_secondary back_button">' . h($back_button_label) . '</a>';
+                $output_back_button = $output_spacing . '<a href="' . h(pg_catalog_back_url()) . '" class="software_button_secondary back_button">' . h($back_button_label) . '</a>';
             }
             
             $output_button_container_start = '';
@@ -954,14 +984,13 @@ function get_catalog_detail($properties) {
         $output_back_button = '';
         
         // if there is no form and there is a previous url set, then the back button will not be outputted in the form, so prepare to output back button.
-        // An id sent as an array (?previous_url_id[]=x) is ignored: it is not a valid array key.
-        if (($output_form == '') && (isset($_GET['previous_url_id']) == true) && is_string($_GET['previous_url_id']) && (isset($_SESSION['software']['urls'][$_GET['previous_url_id']]) == true)) {
+        if (($output_form == '') && pg_catalog_back_url() !== '') {
             // if back button label is blank, then set to "Back"
             if ($back_button_label == '') {
                 $back_button_label = lang('Back');
             }
             
-            $output_back_button = '<div style="margin-top: 1em"><a href="' . h($_SESSION['software']['urls'][$_GET['previous_url_id']]) . '" class="software_button_secondary back_button">' . h($back_button_label) . '</a></div>';
+            $output_back_button = '<div style="margin-top: 1em"><a href="' . h(pg_catalog_back_url()) . '" class="software_button_secondary back_button">' . h($back_button_label) . '</a></div>';
         }
 
         // It is important that init product attributes be outputted after the details below
@@ -987,7 +1016,14 @@ function get_catalog_detail($properties) {
             ' . get_update_currency_form();
         
         $form->remove();
+
+        $output = pg_shop_html_with_texts($output, $item_is_product ? array($item['id']) : null);
         
+        if (pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
+            $output = pg_product_view_page($output, array_column($products, 'id'), $item_is_product ? $item['id'] : 0, PATH, PG_PRODUCT_VIEW_CLASSIC);
+        }
+
         return
             '<div class="software_catalog_detail">
                 ' . $output . '
@@ -1018,7 +1054,7 @@ function get_catalog_detail($properties) {
             if ($available_products_exist) {
                 $form_attributes =
                     'action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/catalog_detail.php" ' .
-                    'method="post"';
+                    'method="post"' . pg_form_values_mark('cart');
 
                 $system =
                     get_token_field() . '
@@ -1092,7 +1128,9 @@ function get_catalog_detail($properties) {
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
                             $product_for_js['preorder_label'] = $product['preorder_label'];
+                            $product_for_js['customer_quantity_label'] = $product['customer_quantity_label'];
                             $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
+                            $product_for_js += pg_shop_picture_text_field($product['id'], $product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
                             $product_for_js['attributes'] = array();
@@ -1243,6 +1281,7 @@ function get_catalog_detail($properties) {
                         }
 
                         sort($attributes);
+                        $attributes = pg_product_choices_drawn($attributes);
 
                         $output_attribute_rows = '';
 
@@ -1277,8 +1316,8 @@ function get_catalog_detail($properties) {
                         // because it is easier to deal with as an array in js.
                         $js_products = pg_market_js_products($products_for_js, (array) $discounted_product_prices);
                         $footer_system .=
-                            '<script>
-                                software.init_product_attributes({
+                            pg_product_choices_script($attributes) . '<script>
+                                software.init_product_attributes(' . pg_product_choices_call($attributes, '{
                                     attributes: ' . encode_json($attributes) . ',
                                     products: ' . encode_json(array_values($js_products['products'])) . ',
                                     default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
@@ -1290,7 +1329,7 @@ function get_catalog_detail($properties) {
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
                                     visitor_currency_code_for_output: \'' . escape_javascript(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '\'
-                                });
+                                }') . ');
                             </script>';
                     }
                 }
@@ -1390,9 +1429,8 @@ function get_catalog_detail($properties) {
         $back_button_url = '';
 
         // if there is a previous url set, then add back button.
-        // An id sent as an array (?previous_url_id[]=x) is ignored: it is not a valid array key.
-        if ((isset($_GET['previous_url_id']) == true) && is_string($_GET['previous_url_id']) && (isset($_SESSION['software']['urls'][$_GET['previous_url_id']]) == true)) {
-            $back_button_url = $_SESSION['software']['urls'][$_GET['previous_url_id']];
+        if (pg_catalog_back_url() !== '') {
+            $back_button_url = pg_catalog_back_url();
 
             // If a back button label was not entered for the page, then set default label.
             if ($back_button_label == '') {
@@ -1418,10 +1456,11 @@ function get_catalog_detail($properties) {
             $product_groups = get_product_groups(array(
                 'id' => $catalog_page['product_group_id'],
                 'display_type' => 'browse',
-                'status' => 'enabled'));
+                'status' => 'enabled',
+                'address' => true));
 
             $catalog_url = PATH . encode_url_path($catalog_page['name']) . '/';
-            $query_string = '?previous_url_id=' . urlencode(generate_url_id());
+            $query_string = '?previous_url_id=' . urlencode(pg_catalog_back_id());
 
             $current_found = false;
 
@@ -1431,7 +1470,8 @@ function get_catalog_detail($properties) {
                 // The layout templates always read this key, so it has to exist on every group.
                 $product_group['current'] = false;
 
-                $product_group['url'] = $catalog_url . encode_url_path(get_catalog_item_address_name_from_id($product_group['id'], 'product group')) . $query_string;
+                $product_group['url'] = $catalog_url . encode_url_path($product_group['address_name'] ?? '') . $query_string;
+                unset($product_group['address_name']);
 
                 // If the product group that should be marked as current
                 // has not been found yet, then check if this product group is current.
@@ -1496,7 +1536,7 @@ function get_catalog_detail($properties) {
 
                 $currency_attributes =
                     'action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" ' .
-                    'method="post"';
+                    'method="post"' . pg_form_values_mark('cart');
 
                 $currency_options = array();
 
@@ -1566,6 +1606,7 @@ function get_catalog_detail($properties) {
             'reference_price' => $reference_price,
             'reference_price_info' => $reference_price_info,
             'preorder_label' => $preorder_label,
+            'customer_quantity_label' => $customer_quantity_label,
             'price' => $price,
             'price_range' => $price_range,
             'products' => $products,
@@ -1595,6 +1636,15 @@ function get_catalog_detail($properties) {
         $content = $form->prepare($content);
 
         $form->remove();
+
+        if ($item_picture_texts) {
+            $content = pg_shop_html_with_texts($content, array($item['id']));
+        }
+
+        if (pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
+            $content = pg_product_view_page($content, array_column($products, 'id'), $item_is_product ? $item['id'] : 0, PATH, PG_PRODUCT_VIEW_CLASSIC);
+        }
 
         return
             '<div class="software_catalog_detail">

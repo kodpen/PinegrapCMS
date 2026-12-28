@@ -8,7 +8,7 @@ module: order_proof_panel, order_proof_ship
 - Under each line of a placed order the block "Proof" (`pg_order_proof_block()`): folded, "Not asked for", while the line has neither mark nor version; else open, a row a version, newest first. A cancelled order shows only the versions it has, with no buttons.
 - "Send a proof" and "Approve for the buyer" open windows outside the screen's form; both post to `order_proof.php` (commerce right, token, the order's ship mark lock). The form names the newest version the person saw: a newer one refuses the press.
 - The file: an upload (any type the upload blocklist lets through, the server's limit) or a copy of a file of Files the person may open. It lies in the private folder "Order proofs" (`pg_cf_private_folder()`).
-- `pg_order_proof_tell_buyer()` is the one place for the mail of a version sent or approved by staff. It answers false until a mail goes out, and the screen then says "No e-mail went to the buyer: tell them yourself."
+- `pg_order_proof_tell_buyer()` is the one place for the mail of a version sent or approved by staff; `order_proof.php` and the API ([[order-line-proofs-api]]) call it. It answers '' when a mail went, else why not, as the screen warns: no e-mail address, no way to the page (no key of the site's own and no account), or only that none went.
 
 ## When does a line stop waiting?
 - Approved, or nothing of it is left to send: `pg_order_proof_line_done_sql()`. Sent in full (a typed quantity, or a parcel that left), or refunded or returned whole.
@@ -26,14 +26,14 @@ module: order_proof_panel, order_proof_ship
 
 ## How is it shipped all the same?
 - The shipment card's "Ship it all the same" takes a reason for Save, "Mark as shipped" and Create Label of that address, in that request only (`pg_order_proof_ship_release()`); the activity log gets it. With a reason the "pack is checked" switch does not hold the label, as Pack does not open the address.
-- Bulk runs, files, Pack, ShipWorks and the API take no reason.
+- The API takes one too (`proof_reason`). Bulk runs, files, Pack and ShipWorks take none.
 
 ## The orders list and the bell?
 - Pill "Waiting for proof approval" beside the status, also on a contact's orders and View Order's head. The quick filter of that name (`?quick=proof`) has a count and narrows the exports; it is drawn only while an order waits or it is on.
 - Bell `order_proof`, "Proof to send #…", once an order as it completes (`pg_order_proof_notify_staff()`), marketplace imports too; no device banner.
 
 ## What is open?
-- "To ship" and the menu's count still hold orders that wait. The API's reason for shipping all the same comes with the API step.
+- "To ship" and the menu's count still hold orders that wait.
 
 Tests: `tests/order_proof_ship_test.php`, `tests/order_proofs_test.php`.
 

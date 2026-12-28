@@ -199,7 +199,7 @@ function pg_lead_alert_send($now)
 
     $names = array();
 
-    foreach ((array) db_items("SELECT c.first_name, c.last_name, c.company, c.email_address FROM contact_scores s
+    foreach ((array) db_items("SELECT c.first_name, c.last_name, c.company, c.email_address, c.business_country FROM contact_scores s
         INNER JOIN contacts c ON c.id = s.contact_id
         WHERE s.hot = 1 AND s.hot_at > '" . $since . "'
         ORDER BY s.interest DESC, s.contact_id LIMIT " . PG_LEAD_ALERT_NAMED) as $contact) {

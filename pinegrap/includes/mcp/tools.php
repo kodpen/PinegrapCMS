@@ -26,6 +26,12 @@ if (!defined('PG_MCP_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/missing_permission.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
+
+// The most bytes of a picture in a tool's answer.
+if (!defined('PG_MCP_PICTURE_BYTES')) {
+	define('PG_MCP_PICTURE_BYTES', 262144);
+}
 
 // Whether a route is offered as a tool at all, whoever asks.
 //
@@ -43,7 +49,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/missing_permission.php');
 // instructions, its request queue, its report and its wakes): a tool only
 // when $agent says the caller is an active application agent's own key
 // (pg_mcp_agent_routes_open()). A person's OAuth connection or devices
-// session must never answer, claim or report as the agent.
+// session must never answer, claim or report as the agent. 'mcp' => 'claude'
+// is the same for the key of the application chosen for Claude: $agent is
+// then 'claude', or 'both' where that application has an agent of its own
+// (pg_mcp_caller_kind()).
 function pg_mcp_route_is_offered($route, $agent = false) {
 
 	$id = isset($route['id']) ? (string)$route['id'] : '';
@@ -66,7 +75,13 @@ function pg_mcp_route_is_offered($route, $agent = false) {
 
 	}
 
-	if (isset($route['mcp']) && ($route['mcp'] === 'agent') && ($agent !== true)) {
+	if (isset($route['mcp']) && ($route['mcp'] === 'agent') && !in_array($agent, array(true, 'both'), true)) {
+
+		return false;
+
+	}
+
+	if (isset($route['mcp']) && ($route['mcp'] === 'claude') && !in_array($agent, array('claude', 'both'), true)) {
 
 		return false;
 
@@ -237,6 +252,14 @@ function pg_mcp_tool_from_route($route) {
 	$required = array();
 
 	foreach ((isset($route['params']) ? $route['params'] : array()) as $param) {
+
+		// A field only the API takes: what it names is had by routes that are
+		// no tools.
+		if (isset($param['mcp']) && ($param['mcp'] === false)) {
+
+			continue;
+
+		}
 
 		$properties[$param['name']] = pg_mcp_param_schema($param);
 
@@ -459,6 +482,16 @@ function pg_mcp_arguments($route, $arguments) {
 
 		}
 
+		// Claude's own key and an agent's that works only on what it is asked name the request it reads the site's records for
+		// (ws_api_claude_asker_reads()); no tool lists it.
+		if (($name === 'request') && !isset($where['request']) && function_exists('ws_api_asked_key') && (ws_api_asked_key() !== '')) {
+
+			$split['input']['request'] = $value;
+
+			continue;
+
+		}
+
 		$in = isset($where[$name]) ? $where[$name] : 'body';
 
 		if ($in === 'path') {
@@ -501,26 +534,90 @@ function pg_mcp_route_path($route, $path_values) {
 
 }
 
+// A route as the tool of a site that runs $modules (pg_agent_guide_modules_on()):
+// null for one that 'needs' a module that is off, else without the parameters
+// that need one, and with the words 'mcp_with' has for a module that is on
+// (module => 'description' or a parameter => text) at the end of those. The
+// OpenAPI document says of 'needs' and 'mcp_with' nothing. Pure.
+function pg_mcp_route_on_site($route, $modules) {
+
+	if (isset($route['needs']) && !in_array($route['needs'], $modules, true)) {
+
+		return null;
+
+	}
+
+	$more = array();
+
+	foreach (isset($route['mcp_with']) ? $route['mcp_with'] : array() as $module => $words) {
+
+		$more += in_array($module, $modules, true) ? $words : array();
+
+	}
+
+	if (isset($more['description'])) {
+
+		$route['description'] .= ' ' . $more['description'];
+
+	}
+
+	$params = array();
+
+	foreach (isset($route['params']) ? $route['params'] : array() as $param) {
+
+		if (isset($param['needs']) && !in_array($param['needs'], $modules, true)) {
+
+			continue;
+
+		}
+
+		if (isset($more[$param['name']])) {
+
+			$param['description'] = (isset($param['description']) ? $param['description'] . ' ' : '') . $more[$param['name']];
+
+		}
+
+		$params[] = $param;
+
+	}
+
+	return array('params' => $params) + $route;
+
+}
+
 // The routes of $schema a caller holding $scopes may use, by tool name. The
 // resources and prompts (resources.php, prompts.php) are offered from the
 // same list, so a route that is no tool for the caller is no resource either.
 // $agent is true only for an active application agent's own key
-// (pg_mcp_agent_routes_open()): its own routes join the list then. $money
+// (pg_mcp_agent_routes_open()), 'claude' for Claude's and 'both' for a key that
+// is both: its own routes join the list then. $money
 // false leaves out every route closed to an app connected by sign-in, marked
-// 'moves_money' or 'makes_media' (pg_mcp_money_open()).
-function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true) {
+// 'moves_money' or 'makes_media' (pg_mcp_money_open()). $modules: the modules
+// the site runs, read here when left out; a route is given as
+// pg_mcp_route_on_site() has it.
+function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true, $modules = null) {
 
 	$routes = array();
 
+	$modules = ($modules === null) ? pg_agent_guide_modules_on() : $modules;
+
 	foreach ($schema as $route) {
 
-		if (!pg_mcp_route_is_offered($route, $agent) || !api_has_scope($scopes, $route['scope'])) {
+		if (!pg_mcp_route_is_offered($route, $agent) || !api_has_scope($scopes, api_route_scope($route, $scopes))) {
 
 			continue;
 
 		}
 
 		if ((!$money && pg_mcp_route_closed_to_sign_in($route)) || api_route_shop_shut($route)) {
+
+			continue;
+
+		}
+
+		$route = pg_mcp_route_on_site($route, $modules);
+
+		if ($route === null) {
 
 			continue;
 
@@ -568,7 +665,7 @@ function pg_mcp_routes() {
 
 	if ($routes === null) {
 
-		$routes = pg_mcp_routes_for(api_schema(), api_current_scopes(), pg_mcp_caller_is_agent(), pg_mcp_caller_money_open());
+		$routes = pg_mcp_routes_for(api_schema(), api_current_scopes(), pg_mcp_caller_kind(), pg_mcp_caller_money_open());
 
 	}
 
@@ -685,9 +782,11 @@ function pg_mcp_missing_tools($schema, $map) {
 
 	$tools = array();
 
+	$modules = pg_agent_guide_modules_on();
+
 	foreach ((array)$schema as $route) {
 
-		if (!isset($route['id'], $map[(string)$route['id']]) || !pg_mcp_route_is_offered($route)) {
+		if (!isset($route['id'], $map[(string)$route['id']]) || !pg_mcp_route_is_offered($route) || (pg_mcp_route_on_site($route, $modules) === null)) {
 
 			continue;
 
@@ -798,7 +897,7 @@ function pg_mcp_caller_closed_tool_refusal($name, $field = null) {
 
 	}
 
-	return pg_mcp_closed_tool_refusal(api_schema(), api_current_scopes(), pg_mcp_caller_is_agent(), $name, $field);
+	return pg_mcp_closed_tool_refusal(api_schema(), api_current_scopes(), pg_mcp_caller_kind(), $name, $field);
 
 }
 
@@ -833,6 +932,37 @@ function pg_mcp_caller_is_agent() {
 	}
 
 	return $is;
+
+}
+
+// What pg_mcp_route_is_offered() is told of a caller: true for an active
+// application agent's own key, 'claude' for the key of the application chosen
+// for Claude, 'both' for a key that is both, false for any other. Pure.
+function pg_mcp_caller_kind_of($agent, $claude) {
+
+	if ($claude) {
+
+		return $agent ? 'both' : 'claude';
+
+	}
+
+	return (bool)$agent;
+
+}
+
+// pg_mcp_caller_kind_of() for this request's caller. ws_api_is_claude() is
+// false for an OAuth connection and a devices session of that application.
+function pg_mcp_caller_kind() {
+
+	static $kind = null;
+
+	if ($kind === null) {
+
+		$kind = pg_mcp_caller_kind_of(pg_mcp_caller_is_agent(), function_exists('ws_api_is_claude') && ws_api_is_claude());
+
+	}
+
+	return $kind;
 
 }
 
@@ -877,9 +1007,9 @@ function pg_mcp_tool_call($id, $params, $modern) {
 
 	}
 
-	pg_mcp_route_run($routes[$name], $arguments, function ($status_code, $body) use ($id, $modern) {
+	pg_mcp_route_run($routes[$name], $arguments, function ($status_code, $body, $picture = null) use ($id, $modern) {
 
-		pg_mcp_tool_result($id, $status_code, $body, $modern);
+		pg_mcp_tool_result($id, $status_code, $body, $modern, $picture);
 
 	});
 
@@ -890,6 +1020,8 @@ function pg_mcp_tool_call($id, $params, $modern) {
 // Whatever the route answers with, success or refusal, comes back through
 // api_send() into the hook and is handed to $answer($status_code, $body),
 // which writes the JSON-RPC answer and leaves; this function never returns.
+// A route with 'mcp_look' has a function that names the picture of its answer
+// (a file's path, '' for none): $answer gets it as a third value.
 function pg_mcp_route_run($route, $arguments, $answer) {
 
 	$split = pg_mcp_arguments($route, $arguments);
@@ -925,7 +1057,9 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 
 		}
 
-		call_user_func($answer, $status_code, $body);
+		$look = (isset($route['mcp_look']) && ($status_code >= 200) && ($status_code < 300)) ? (string)call_user_func($route['mcp_look'], $body) : '';
+
+		call_user_func($answer, $status_code, $body, ($look !== '') ? pg_mcp_picture_block($look) : null);
 
 	});
 
@@ -952,6 +1086,15 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 
 	api_job_scope($route, $values);
 
+	api_route_load($route);
+
+	// As the router: a write of Claude's needs the asker's right as well.
+	if (function_exists('ws_api_claude_asker_stop')) {
+
+		ws_api_claude_asker_stop($route, $values);
+
+	}
+
 	call_user_func($route['handler'], $values);
 
 	api_fail_server();
@@ -963,8 +1106,9 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 // written as U+FFFD), which every client shows to its model, and as
 // structuredContent for the clients that read it. A body that cannot be JSON
 // at all is an internal error, as the REST answer turns it into a 500, never
-// a result whose text is empty.
-function pg_mcp_tool_answer($status_code, $body) {
+// a result whose text is empty. $picture, a pg_mcp_picture_block(), stands
+// after the text, for the model to look at.
+function pg_mcp_tool_answer($status_code, $body, $picture = null) {
 
 	$text = pg_mcp_json_encode($body);
 
@@ -987,13 +1131,42 @@ function pg_mcp_tool_answer($status_code, $body) {
 
 	}
 
+	if ($picture !== null) {
+
+		$result['content'][] = $picture;
+
+	}
+
 	return array('result' => $result);
 
 }
 
-function pg_mcp_tool_result($id, $status_code, $body, $modern) {
+// A picture as a tool's answer carries it, or null for a file that is no
+// JPEG, PNG or WebP or is past PG_MCP_PICTURE_BYTES: an answer stays small
+// enough for a client to read it whole.
+function pg_mcp_picture_block($path) {
 
-	pg_mcp_answer($id, pg_mcp_tool_answer($status_code, $body), $modern);
+	// The file may have been written again in this request; PHP keeps the size
+	// it read first.
+	clearstatcache(true, $path);
+
+	$size = is_file($path) ? (int)filesize($path) : 0;
+
+	$type = (($size > 0) && ($size <= PG_MCP_PICTURE_BYTES)) ? (string)(@getimagesize($path)['mime'] ?? '') : '';
+
+	if (!in_array($type, array('image/jpeg', 'image/png', 'image/webp'), true)) {
+
+		return null;
+
+	}
+
+	return array('type' => 'image', 'data' => base64_encode((string)file_get_contents($path)), 'mimeType' => $type);
+
+}
+
+function pg_mcp_tool_result($id, $status_code, $body, $modern, $picture = null) {
+
+	pg_mcp_answer($id, pg_mcp_tool_answer($status_code, $body, $picture), $modern);
 
 }
 
@@ -1593,9 +1766,9 @@ function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null, $miss
 // writes any refusal of a route, and logged as one.
 function pg_mcp_compact_call($id, $tool, $arguments, $modern) {
 
-	$writer = function ($status_code, $body) use ($id, $modern) {
+	$writer = function ($status_code, $body, $picture = null) use ($id, $modern) {
 
-		pg_mcp_tool_result($id, $status_code, $body, $modern);
+		pg_mcp_tool_result($id, $status_code, $body, $modern, $picture);
 
 	};
 

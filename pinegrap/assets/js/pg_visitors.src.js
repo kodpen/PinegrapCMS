@@ -5,7 +5,9 @@
  * choice is made, and every [data-pg-chart] canvas is drawn with Chart.js
  * from the JSON next to it (pg_visitors_chart(), includes/visitors/shell.php),
  * again when the theme changes. Colours are the theme's ink tokens, resolved
- * through a probe element: Chart.js cannot read light-dark() text.
+ * through a probe element: Chart.js cannot read light-dark() text. The parts
+ * a long period leaves for later ([data-pg-visitors-later],
+ * includes/visitors/later.php) are asked for one after another.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -266,11 +268,196 @@
         }
     }
 
+    // ── Parts that come after the page ────────────────────────────────────
+
+    // The "Most viewed" lines of a chart, into its data and its hidden table.
+    function placeNotes(box, answer) {
+        var chart = box.parentNode.querySelector('canvas[data-pg-chart]');
+        var source = chart ? document.getElementById(chart.getAttribute('data-pg-chart')) : null;
+        var data = source ? JSON.parse(source.textContent) : null;
+        var table = box.parentNode.querySelector('.visually-hidden table');
+
+        // Another number of points: the day changed since the page was drawn.
+        if (!data || (answer.notes.length && (answer.notes.length !== data.labels.length))) {
+            return false;
+        }
+
+        data.notes = answer.notes;
+        source.textContent = JSON.stringify(data);
+
+        if (table && answer.notes.some(Boolean)) {
+            table.querySelectorAll('tr').forEach(function (row, index) {
+                var cell = document.createElement(index ? 'td' : 'th');
+
+                if (!index) {
+                    cell.setAttribute('scope', 'col');
+                }
+
+                cell.textContent = index ? String(answer.notes[index - 1]).split('\n').join('; ') : answer.heading;
+                row.appendChild(cell);
+            });
+        }
+
+        box.remove();
+        draw();
+
+        return true;
+    }
+
+    function placeSection(box, html) {
+        var holder = document.createElement('div');
+        var section = box.closest('.pg-visitors-section');
+
+        holder.innerHTML = html;
+
+        var arrived = holder.firstElementChild;
+
+        if (!arrived) {
+            section.remove();
+            return;
+        }
+
+        section.replaceWith(arrived);
+
+        if (window.pgInitInjected) {
+            window.pgInitInjected(arrived);
+        }
+
+        if (arrived.querySelector('canvas[data-pg-chart]')) {
+            draw();
+        }
+    }
+
+    // One request at a time: each reads many rows. The section the address
+    // names is asked for first. A page that is left stops asking; shown again
+    // from the browser's memory, it goes on.
+    function laterParts() {
+        var waiting = [];
+        var asking = null;
+
+        var state = function (box, busy) {
+            var line = box.querySelector('[data-pg-visitors-wait]');
+            var refusal = box.querySelector('[data-pg-visitors-refusal]');
+
+            line.hidden = !busy;
+
+            if (busy) {
+                box.setAttribute('aria-busy', 'true');
+            } else {
+                box.removeAttribute('aria-busy');
+            }
+
+            if (refusal) {
+                refusal.remove();
+            }
+        };
+
+        var failed = function (box, message) {
+            var line = document.createElement('p');
+            var again = document.createElement('button');
+
+            state(box, false);
+            line.className = 'pg-visitors-later-line';
+            line.setAttribute('data-pg-visitors-refusal', '');
+            line.setAttribute('role', 'status');
+            line.textContent = (message || box.getAttribute('data-failed')) + ' ';
+            again.type = 'button';
+            again.className = 'pg-button pg-button-quiet pg-button-sm';
+            again.textContent = box.getAttribute('data-again');
+            again.addEventListener('click', function () {
+                state(box, true);
+                waiting.push(box);
+                next();
+            });
+            line.appendChild(again);
+            box.appendChild(line);
+        };
+
+        var place = function (box, answer) {
+            if (!answer || (answer.status !== 'success')) {
+                failed(box, answer && (typeof answer.message === 'string') ? answer.message : '');
+            } else if (Array.isArray(answer.notes)) {
+                if (!placeNotes(box, answer)) {
+                    failed(box);
+                }
+            } else {
+                placeSection(box, String(answer.html));
+            }
+        };
+
+        var next = function () {
+            if (asking || !waiting.length) {
+                return;
+            }
+
+            var box = waiting.shift();
+            var own = asking = { box: box, abort: window.AbortController ? new AbortController() : null };
+            var done = function (work) {
+                if (asking === own) {
+                    asking = null;
+
+                    // The others are asked for whatever became of this one.
+                    try {
+                        work();
+                    } finally {
+                        next();
+                    }
+                }
+            };
+
+            fetch(box.getAttribute('data-pg-visitors-later'), {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' },
+                signal: own.abort ? own.abort.signal : undefined
+            }).then(function (response) {
+                return response.json();
+            }).then(function (answer) {
+                done(function () { place(box, answer); });
+            }).catch(function () {
+                done(function () { failed(box); });
+            });
+        };
+
+        var boxes = Array.prototype.slice.call(document.querySelectorAll('[data-pg-visitors-later]'));
+        var order = ['content', 'pages', 'speed', 'traffic'];
+        var rank = function (box) {
+            var section = box.closest('.pg-visitors-section');
+
+            return (section && (window.location.hash === '#' + section.id)) ? -1 : order.indexOf(box.getAttribute('data-part'));
+        };
+
+        waiting = boxes.sort(function (a, b) { return rank(a) - rank(b); });
+        waiting.forEach(function (box) { state(box, true); });
+
+        window.addEventListener('pagehide', function () {
+            var left = asking;
+
+            asking = null;
+
+            if (left) {
+                waiting.unshift(left.box);
+
+                if (left.abort) {
+                    left.abort.abort();
+                }
+            }
+        });
+
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) {
+                next();
+            }
+        });
+
+        next();
+    }
+
     function start() {
         periodBar();
         moreButtons();
+        laterParts();
 
-        if (document.querySelector('canvas[data-pg-chart]')) {
+        if (document.querySelector('canvas[data-pg-chart], [data-pg-visitors-later]')) {
             draw();
             watchTheme();
         }

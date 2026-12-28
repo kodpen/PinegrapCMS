@@ -10,7 +10,7 @@ description: Notes lock beyond the notes screen: API and MCP (locked, 423 note_l
 - A lock change reaches `GET /workspace/notes?updated_since=`, and its `search` finds a locked note by its title only: `workspace-note-lock-changes.md`.
 
 ## Which other readers are gated, and how?
-- Assistants: `ws_note_claude_ask()` refuses a note behind its owner's lock, open or not (`ws_note_locked_by_owner()`); Pinegrap AI (`ai.php`) fails a request whose note was locked since, and Claude's request (`api_claude.php`) gets neither the note nor the line.
+- Assistants: `ws_note_claude_ask()` refuses a note behind its owner's lock, open or not (`ws_note_locked_by_owner()`); a request whose note was locked since ends, and neither the note nor the line is given (`request-place-by-access.md`).
 - `get_file.php`: a file in a note's folder is served 404 when the note is behind the reader's closed lock (`ws_note_lock_folder_closed()`); the workspace bootstrap loads only when the folder is a note's and some person has a PIN.
 - Export: one note or its print page needs the lock open (403 otherwise, `workspace_notes_export.php`); Export all leaves every note behind the person's lock out, open or not (`ws_note_lock_leave_out()`), and the zip carries `Locked notes.txt` with the count.
 - Block pull and block search (`blocks.php`), a note's table into a workflow table (`wtable_import.php`), record history of a note (`ws_ref_notes_open()` in `refs.php`: body emptied, `lock_closed`), Pinegrap AI's note kind (`ws_record_ai_note_read()` in `record_ai.php`: title only), a canvas saved into a note (`workspace_file_save.php`) and `ws_meeting_transfer` close behind a closed lock.

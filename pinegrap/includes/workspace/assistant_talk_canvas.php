@@ -33,13 +33,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// Free photos added by source and id (canvas_ai_photos.php).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
-
-// The modern looks a layer and the ground may take (canvas_look_fields.php).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
-
 // The notes pinned on the canvas (assistant_talk_canvas_notes.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_canvas_notes.php');
 
@@ -294,6 +287,11 @@ function ws_talk_canvas_check($raw)
         'left_out' => max(0, (int) $left),
         'photo'    => isset($raw['photo']) ? $raw['photo'] : null,
     );
+
+    // Whether the canvas lies in Files, where a 3D drawing's loop is kept.
+    if (($raw['files'] ?? null) === true) {
+        $outline['files'] = true;
+    }
 
     if ($origin !== array(0, 0)) {
         $outline['origin'] = $origin;
@@ -624,14 +622,14 @@ function ws_talk_canvas_text($outline)
     $lines[] = ($outline['scope'] === 'selection')
         ? 'Scope: the ' . $outline['chosen'] . ' chosen layer' . (($outline['chosen'] === 1) ? '' : 's') . '; change only these.'
         : 'Scope: the whole canvas; any layer may be changed.';
-    $lines[] = 'Layers, bottom first (id · kind · name · x, y, width x height · [locked], [hidden], [3D drawing] · fill · text):';
+    $lines[] = 'Layers, bottom first (id · kind · name · x, y, width x height · [locked], [hidden]' . (array_filter(array_column($outline['layers'], 'drawing3d')) ? ', [3D drawing]' : '') . ' · fill · text):';
 
     foreach ($outline['layers'] as $layer) {
         $line = '- ' . $layer['id'] . ' · ' . $layer['kind'] . ' · "' . $layer['name'] . '" · '
             . $layer['box'][0] . ', ' . $layer['box'][1] . ', ' . $layer['box'][2] . ' x ' . $layer['box'][3];
         $line .= empty($layer['locked']) ? '' : ' · [locked]';
         $line .= empty($layer['hidden']) ? '' : ' · [hidden]';
-        $line .= empty($layer['drawing3d']) ? '' : ' · [3D drawing]';
+        $line .= empty($layer['drawing3d']) ? '' : ' · [3D drawing]' . ws_talk_canvas_drawing_line($outline['drawings'][$layer['id']] ?? null);
         $line .= ($layer['fill'] !== '') ? ' · ' . $layer['fill'] : '';
         $line .= ($layer['text'] !== '') ? ' · "' . $layer['text'] . '"' : '';
         $lines[] = $line;
@@ -646,6 +644,25 @@ function ws_talk_canvas_text($outline)
     }
 
     return implode("\n", array_merge($lines, ws_talk_canvas_notes_places($outline)));
+}
+
+/**
+ * A 3D drawing's things and free sides beside its layer in the outline; ''
+ * where they are not known.
+ *
+ * @param array|null $drawing the work file's: scene, items, free, beside
+ * @return string
+ */
+function ws_talk_canvas_drawing_line($drawing)
+{
+    if (!is_array($drawing)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+    $line = ws_canvas_design3d_line($drawing);
+
+    return ($line !== '') ? ' (its things in percent of it: ' . $line . ')' : '';
 }
 
 /**
@@ -665,10 +682,15 @@ function ws_talk_canvas_text($outline)
 function ws_talk_canvas_parts($row, $claude = false)
 {
     $outline = ws_talk_canvas_told_of($row);
+
+    if (is_array($outline)) {
+        $outline += array('drawings' => (array) (ws_talk_canvas_asked((int) ($row['id'] ?? 0))['drawings'] ?? array()));
+    }
+
     $text = ws_talk_canvas_text($outline);
 
     if ($text === '') {
-        return array();
+        return $claude ? ws_talk_canvas_design_parts($row) : array();
     }
 
     // Pinegrap AI is shown the line's picture with its first turn
@@ -685,13 +707,70 @@ function ws_talk_canvas_parts($row, $claude = false)
         pg_ai_data_block('canvas', $text),
     ), (($outline['photo'] ?? null) === true) ? array('This canvas is a photo: ' . ws_talk_canvas_photo_note()) : array(), array(
         $claude
-            ? 'To change this canvas, send its operations with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-steps (at most ' . WS_TALK_CANVAS_OPS_CALL . ' a call, ' . WS_TALK_CANVAS_OPS . ' an answer): they are applied to the open canvas when your answer arrives, each one step the person can undo, and nothing is saved until they press Save. ' . ws_talk_canvas_ops_text() . ' A free photo is found with GET /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-photos (source, q, page) and added by its source and id. A new design for this talk is drawn with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas ; POST /workspace/channels/{id}/canvases is for channels, not this talk.'
+            ? 'To change this canvas, send its operations with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-steps (at most ' . WS_TALK_CANVAS_OPS_CALL . ' a call, ' . WS_TALK_CANVAS_OPS . ' an answer): they are applied to the open canvas while you work, each one step the person can undo, and nothing is saved until they press Save. The answer comes after a few seconds and says which the canvas refused and why (refused), what the check of the drawing finds (warnings) and what to do then (look); where the canvas does not answer in time they are applied when your answer arrives. ' . ws_talk_canvas_ops_text() . ' A free photo is found with GET /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-photos (source, q, page) and added by its source and id. A drawing asked for goes on this canvas too (an add of type svg); only when the person asks for a new file or picture beside it, draw it with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas and new_file true. POST /workspace/channels/{id}/canvases is for channels, not this talk.'
             : 'To change this canvas, call change_canvas with its operations; they are applied to the open canvas, not to a file. A free photo is found with find_photos and added by its source and id.',
-    ), $picture, ws_talk_canvas_notes_parts($outline));
+    ), $claude ? ws_talk_canvas_drawing_parts($row) : array(), $picture, ws_talk_canvas_notes_parts($outline));
 }
 
 /**
- * Why no 3D drawing can be made, for a request from an open canvas that
+ * How Claude draws in 3D for the canvas a request was asked from
+ * (canvas_ai_drawing3d.php); nothing while 3D is not offered.
+ *
+ * @param array $row the request
+ * @return string[]
+ */
+function ws_talk_canvas_drawing_parts($row)
+{
+    if (!ws_talk_canvas_asked((int) ($row['id'] ?? 0))) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+
+    return ws_canvas_ai_drawing_brief((int) $row['id']);
+}
+
+/**
+ * What Claude is told of 3D drawings for a design of its talk
+ * (canvas_ai_design3d.php) or, asked in the Studio, for a picture of the page
+ * (picture_drawing_3d.php); nothing while 3D is not offered.
+ *
+ * @param array $row the request
+ * @return string[]
+ */
+function ws_talk_canvas_design_parts($row)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
+    if (!pg_drawing_3d_offered()) {
+        return array();
+    }
+
+    if (((int) ($row['page_id'] ?? 0) > 0) && ((int) ($row['note_id'] ?? 0) === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+
+        return pg_picture_drawing_3d_brief((int) $row['id']);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+
+    return ws_canvas_design3d_brief((int) ($row['id'] ?? 0));
+}
+
+/**
+ * Whether words name a 3D drawing itself, in Turkish, English or German: only
+ * then is the reason above told. Pure.
+ *
+ * @param string $words
+ * @return bool
+ */
+function ws_canvas_ai_drawing_named($words)
+{
+    return preg_match('/3[ -]?(?:d|boyut)|(?:uc|üç)[ -]?boyut|three[ -]?dimension|dreidimension|render/iu', (string) $words) === 1;
+}
+
+/**
+ * Why no 3D drawing can be made, for a request of a talk or a channel that
  * names one (canvas_ai_drawing3d.php).
  *
  * @param array  $row   the request
@@ -700,13 +779,37 @@ function ws_talk_canvas_parts($row, $claude = false)
  */
 function ws_talk_canvas_no_drawing($row, $words)
 {
-    if (!ws_talk_canvas_asked((int) ($row['id'] ?? 0))) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+
+    // The site's content rules may ask for one where the request does not.
+    $rules = !ws_canvas_ai_drawing_named($words) && ws_canvas_ai_drawing_by_rules($words);
+
+    if ((!$rules && !ws_canvas_ai_drawing_named($words)) || !in_array(ws_assistant_window_of($row), array('talk', 'canvas', 'channel'), true)) {
         return array();
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
 
-    return ws_canvas_ai_drawing_named($words) ? ws_canvas_ai_drawing_closed_told($words, ws_canvas_ai_drawing_closed()) : array();
+    return ws_canvas_ai_drawing_closed_told($words, ws_canvas_ai_drawing_closed(), $rules);
+}
+
+/**
+ * Whether the site's content rules name 3D drawings for what a request is
+ * about: a post, a cover or a picture. The text is read only for such words.
+ *
+ * @param string        $words the request's
+ * @param callable|null $read  the rules' text, for a test
+ * @return bool
+ */
+function ws_canvas_ai_drawing_by_rules($words, $read = null)
+{
+    if (preg_match('/blog|makale|yaz[ıi]|haber|kapa[kğ]|g[öo]rsel|res[i]?m|foto|\b(?:post|article|cover|picture|image|photo)/iu', (string) $words) !== 1) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
+
+    return ws_canvas_ai_drawing_named($read ? $read() : pg_config_text('ws_content_rules'));
 }
 
 /**
@@ -805,7 +908,8 @@ if (!defined('WS_TALK_CANVAS_OPS_CALL')) {
  * @param array $outline ws_talk_canvas_check()'s outline
  * @return array scope, chosen (ids), layers (id => name), kinds (id => kind),
  *               locked (ids; none when the outline did not say), photo (true, false, or null when the outline did not say),
- *               size (x, y, w, h: the board among the layers' places), drawings (layer id => a 3D drawing's recipe and places)
+ *               size (x, y, w, h: the board among the layers' places), drawings (layer id => a 3D drawing's recipe and places),
+ *               files (whether it lies in Files), live (true when the canvas takes operations while the assistant works)
  */
 function ws_talk_canvas_asked_of($outline)
 {
@@ -830,7 +934,7 @@ function ws_talk_canvas_asked_of($outline)
         'locked' => $locked,
         'photo'  => is_bool($outline['photo'] ?? null) ? $outline['photo'] : null,
     ) + (isset($outline['size']) ? array('size' => array('x' => $outline['origin'][0] ?? 0, 'y' => $outline['origin'][1] ?? 0) + $outline['size']) : array())
-        + (empty($outline['drawings']) ? array() : array('drawings' => $outline['drawings']));
+        + (empty($outline['drawings']) ? array() : array('drawings' => $outline['drawings'])) + array('files' => !empty($outline['files'])) + (empty($outline['live']) ? array() : array('live' => true));
 }
 
 /**
@@ -857,6 +961,7 @@ function ws_talk_canvas_asked($request_id)
  */
 function ws_talk_canvas_op_fields()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
     $looks = ws_canvas_look_keys();
 
     return array(
@@ -886,6 +991,7 @@ function ws_talk_canvas_op_fields()
  */
 function ws_talk_canvas_style_fields($kind)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
     $looks = ws_canvas_look_kind_keys($kind);
 
     if ($kind === 'text') {
@@ -935,6 +1041,10 @@ function ws_talk_canvas_add_kind($op)
  */
 function ws_talk_canvas_ops_text()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
+
     return 'Operations, in order: add (type text with text, x, y, w: the text\'s box width, its lines wrapped to it and align working inside it (without w the text is as wide as its longest line), size, font (' . implode(', ', ws_canvas_write_stacks()) . '), weight, color, align (left, center or right), name; '
         . 'type shape with shape rectangle, ellipse or line, x, y, w, h, color (a shape with a color comes filled), fill (#rrggbb, or "none" for an outline only), stroke (the outline\'s width), radius (a rectangle\'s corners), name; a line takes x, y, x2, y2 for its two ends, color and stroke; '
         . 'type svg with svg (a whole <svg> element with the SVG namespace, cleaned as the canvas\'s Import cleans a file), x, y, w, name; '
@@ -1047,6 +1157,7 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
         return array('ok' => false, 'operations' => array(), 'error' => 'change_canvas works only on a request asked from an open Artifact Canvas. Nothing was changed.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
     $ops = function_exists('ws_canvas_ai_operations') ? ws_canvas_ai_operations($value) : null;
 
     if ($ops === null) {
@@ -1085,6 +1196,8 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
         }
 
         $clean = array('op' => $name);
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
 
         foreach ($op as $key => $value) {
             if ($key === 'op') {
@@ -1136,6 +1249,8 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
             } elseif (!is_string($value) || (mb_strlen($value) > (($key === 'text') ? 2000 : (($key === 'address') ? 120 : 80)))) {
                 return $refuse('"' . $key . '" must be a short text.');
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
 
             // The canvas passes over a font or an alignment it does not have.
             if (($key === 'font') && !in_array($value, ws_canvas_write_stacks(), true)) {
@@ -1391,6 +1506,8 @@ function ws_talk_canvas_add_fault($op)
         return 'address is a browser window\'s line.';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
+
     if (($type === 'layout') && (ws_canvas_look_layout($op['grid'] ?? null) === null)) {
         return 'type layout takes grid, one of ' . implode(', ', ws_canvas_look_layout_ids()) . '.';
     }
@@ -1408,6 +1525,7 @@ function ws_talk_canvas_add_fault($op)
     }
 
     if ($type === 'photo') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
         $why = ws_canvas_ai_photo_fault($op);
 
         if ($why !== '') {
@@ -1480,6 +1598,7 @@ function ws_talk_canvas_ground_check($op)
 
     foreach (array('gradient', 'texture') as $key) {
         if (array_key_exists($key, $op)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
             $got = ws_canvas_look_value($key, $op[$key], true);
 
             if (!$got['ok']) {
@@ -1531,9 +1650,7 @@ function ws_talk_canvas_file_reader($user)
     }
 
     return function ($id) use ($user) {
-        if (!function_exists('pg_image_editor_sticker_where')) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
-        }
+        pg_picture_load();
 
         $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to((int) $user['id']) : null;
         $where = pg_image_editor_sticker_where('', $folders, pg_image_editor_closed_folder_ids());
@@ -1623,7 +1740,7 @@ function ws_talk_canvas_design_files($reader, $by_name)
  */
 function ws_talk_canvas_tool($tool)
 {
-    return $tool('change_canvas', 'Change the Artifact Canvas the person has open, the one in the canvas block: the operations are applied to it at once when your answer arrives, each one step the person can undo; nothing is saved until they press Save. Use it instead of draw_canvas or edit_canvas here. ' . ws_talk_canvas_ops_text() . ' With the scope of chosen layers, change only those (adding is allowed). At most ' . WS_TALK_CANVAS_OPS . ' operations an answer. Then say in one short sentence what you changed.', array(
+    return $tool('change_canvas', 'Change the Artifact Canvas the person has open, the one in the canvas block: the operations are applied to it while you work, each one step the person can undo; nothing is saved until they press Save. The call answers which of them the canvas refused and why, and what a look at the canvas after them finds; where the canvas does not answer in time they are applied when your answer arrives. A drawing asked for here goes on it too, as an add of type svg; a file of its own is made only when the person asks for one beside it. ' . ws_talk_canvas_ops_text() . ' With the scope of chosen layers, change only those (adding is allowed). At most ' . WS_TALK_CANVAS_OPS . ' operations an answer. At the end say in one short sentence what you changed.', array(
         'operations' => array('type' => 'string', 'description' => 'A JSON list of operations, each an object with "op", at most ' . WS_TALK_CANVAS_OPS_CALL . '.'),
     ), array('operations'));
 }
@@ -1636,22 +1753,42 @@ function ws_talk_canvas_tool($tool)
  * @param int     $request_id
  * @param array[] $operations
  * @param int     $photos the free photos among them
+ * @param int     $live   the line they were asked with, when the open canvas
+ *                        takes them now (canvas_live.php); 0 to keep them
+ *                        for the answer
  * @return string
  */
-function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
+function ws_talk_canvas_ops_keep($request_id, $operations, $photos, $live = 0)
 {
     $refused = '';
 
-    $written = ws_talk_work_file_change((int) $request_id, function ($file) use ($operations, $photos, &$refused) {
+    $written = ws_talk_work_file_change((int) $request_id, function ($file) use ($request_id, $operations, $photos, $live, &$refused) {
         $ops = array_values((array) ($file['canvas'] ?? array()));
-        $refused = ws_talk_canvas_room(count($ops), count($operations));
+        $ran = (array) ($file['canvas_ran'] ?? array());
+        $refused = ws_talk_canvas_room(count($ops) + (int) ($ran['n'] ?? 0), count($operations));
 
-        if ($refused === '') {
-            $refused = ws_canvas_ai_photo_room((int) ($file['photos'] ?? 0), $photos);
+        // One call at a time is on the canvas.
+        if (($refused === '') && ($live > 0) && ws_canvas_live_open($file)) {
+            $refused = 'The canvas still works on another call of this request: send this one once that call has answered. Nothing was changed.';
         }
 
         if ($refused === '') {
-            $file['canvas'] = array_merge($ops, $operations);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
+            $refused = ws_canvas_ai_photo_room((int) ($file['photos'] ?? 0), $photos);
+        }
+
+        if (in_array('drawing3d', array_column($operations, 'type'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+        }
+
+        // Calls sent at once are each checked against the file before the other.
+        if (($refused === '') && in_array('drawing3d', array_column($operations, 'type'), true)
+            && (count(array_keys(array_column(array_merge($ops, $operations), 'type'), 'drawing3d', true)) + (int) ($ran['drawings'] ?? 0) > WS_CANVAS_AI_DRAWINGS)) {
+            $refused = 'An answer places at most ' . WS_CANVAS_AI_DRAWINGS . ' 3D drawings. Nothing was changed.';
+        }
+
+        if ($refused === '') {
+            $file = ($live > 0) ? ws_canvas_live_asked($file, (int) $request_id, $live, $operations, microtime(true)) : array('canvas' => array_merge($ops, $operations)) + $file;
             $file['photos'] = (int) ($file['photos'] ?? 0) + $photos;
         }
 
@@ -1666,17 +1803,20 @@ function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
 }
 
 /**
- * Runs change_canvas: the operations checked, kept in the request's work
- * file for its answer's line (at most WS_TALK_CANVAS_OPS an answer; a call
- * past it is refused whole).
+ * Runs change_canvas: the operations checked, then run by the open canvas
+ * while the call waits (canvas_live.php), or, where that canvas does not
+ * take them now, kept in the request's work file for its answer's line. At
+ * most WS_TALK_CANVAS_OPS a request; a call past it is refused whole.
  *
- * @param array $row   the request
- * @param array $state the conversation, by reference: canvas_done
- * @param array $args  operations
+ * @param array $row    the request
+ * @param array $state  the conversation, by reference: canvas_done
+ * @param array $args   operations
+ * @param bool  $claude Claude's call over the API
  * @return array what the model is told
  */
-function ws_talk_canvas_tool_run($row, &$state, $args)
+function ws_talk_canvas_tool_run($row, &$state, $args, $claude = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_live.php');
     $asker = function_exists('ws_ai_viewer') ? ws_ai_viewer((int) ($row['requested_by'] ?? 0)) : null;
     $file = ws_talk_work_file((int) $row['id']);
     $before = (array) ($file['canvas'] ?? array());
@@ -1700,8 +1840,16 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
         return array('error' => $steps['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
     $photos = ws_canvas_ai_photo_count($checked['operations']);
-    $refused = ws_talk_canvas_ops_keep((int) $row['id'], $steps['operations'], $photos);
+
+    // Closed since the line was sent: told before anything more is made.
+    if (ws_canvas_live_shut((int) $row['id'])) {
+        return array('error' => ws_canvas_live_unheard('shut'));
+    }
+
+    $live = ws_canvas_live_on($file) ? (int) ($row['message_id'] ?? 0) : 0;
+    $refused = ws_talk_canvas_ops_keep((int) $row['id'], $steps['operations'], $photos, $live);
 
     if ($refused !== '') {
         return array('error' => $refused);
@@ -1711,6 +1859,7 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
     // panel's dialog counts it.
     foreach ($steps['found'] as $photo) {
         if ($photo['source'] === 'unsplash') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
             ws_canvas_photo_unsplash_track($photo['record'], $photo['key']);
         }
     }
@@ -1720,7 +1869,15 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
 
     $placed = count(array_keys(array_column($checked['operations'], 'type'), 'drawing3d', true));
 
-    return array('ok' => true, 'operations' => count($checked['operations'])) + ($placed ? array('placed' => $placed) : array()) + array('note' => 'They are applied to the person\'s open canvas when your answer arrives; an operation the canvas refuses is listed to them with its reason.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_empty_frames.php');
+
+    $told = ($placed ? array('placed' => $placed) : array()) + ws_canvas_empty_frames_told(ws_canvas_empty_frames_laid($checked['operations']));
+
+    if ($live > 0) {
+        return ws_canvas_live_run($row, $state, count($checked['operations']), $claude || !function_exists('ws_ai_vision') || ws_ai_vision(), $claude) + $told;
+    }
+
+    return array('ok' => true, 'operations' => count($checked['operations'])) + $told + array('note' => 'They are applied to the person\'s open canvas when your answer arrives; an operation the canvas refuses is listed to them with its reason.');
 }
 
 /**
@@ -1734,7 +1891,10 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
  */
 function ws_talk_canvas_photo_step($op, $source, $record)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
     $step = ws_canvas_ai_photo_step($op, $source, $record);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
 
     // The looks, and the thing of a 3D drawing it is laid on.
     foreach (array_merge(ws_canvas_look_keys(), array('on')) as $key) {
@@ -1759,6 +1919,7 @@ function ws_talk_canvas_photo_step($op, $source, $record)
  */
 function ws_talk_canvas_photo_steps($row, $state, $ops)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
     $count = ws_canvas_ai_photo_count($ops);
 
     if ($count === 0) {
@@ -1786,12 +1947,21 @@ function ws_talk_canvas_photo_steps($row, $state, $ops)
 
 /**
  * The operations an answer's line carries to the open canvas, from its
- * request's work file. Pure.
+ * request's work file: those kept for it, and those of a call whose wait was
+ * cut off (canvas_live.php). Pure.
  *
  * @param array $file ws_talk_work_file()
  * @return array[]
  */
 function ws_talk_canvas_line_ops($file)
 {
-    return array_values(array_filter((array) ($file['canvas'] ?? array()), 'is_array'));
+    $ops = array_values(array_filter((array) ($file['canvas'] ?? array()), 'is_array'));
+
+    if (empty($file['canvas_ask'])) {
+        return $ops;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_live.php');
+
+    return array_merge($ops, ws_canvas_live_open($file) ? ws_canvas_live_unrun($file) : array());
 }

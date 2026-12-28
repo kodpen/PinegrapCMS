@@ -84,10 +84,10 @@ function test_returns_send_address_on_the_order_page()
 {
 	$return = array('carrier' => '', 'carrier_code' => '', 'send_to' => 'Warehouse, Dock Road 5');
 
-	pg_assert_same(array('text' => 'Your return was approved. You can send the goods back now. Send it to: Warehouse, Dock Road 5', 'code' => ''), pg_return_how($return));
+	pg_assert_same(array('text' => 'Your return was approved. You can send the goods back now. Send it to: Warehouse, Dock Road 5.', 'code' => ''), pg_return_how($return));
 	pg_assert_same(array('text' => 'Your return was approved. You can send the goods back now.', 'code' => ''), pg_return_how(array('send_to' => '') + $return), 'no address');
 	pg_assert_same(array('text' => 'Your return was approved. You can send the goods back now.', 'code' => ''), pg_return_how(array('carrier' => '', 'carrier_code' => '')), 'a row without the address');
-	pg_assert_same(array('text' => 'Send the parcel with Aras Kargo. Send it to: Warehouse, Dock Road 5', 'code' => ''), pg_return_how(array('carrier' => 'Aras Kargo') + $return));
+	pg_assert_same(array('text' => 'Send the parcel with Aras Kargo. Send it to: Warehouse, Dock Road 5.', 'code' => ''), pg_return_how(array('carrier' => 'Aras Kargo') + $return));
 	pg_assert_same(array('text' => 'Give the carrier this return code:', 'code' => 'A1'), pg_return_how(array('carrier_code' => 'A1') + $return));
 
 	pg_assert_contains("\$shown['send_to'] = ", pg_test_function_source('pg_return_customer_view'), 'the order page is given the address');
@@ -134,4 +134,16 @@ function test_returns_send_address_api()
 
 	$checked = api_return_action_check($row, array('action' => 'approve'), array('suggested' => array('carrier' => 'aras', 'carrier_code' => '')) + $context);
 	pg_assert_true($checked['ok'], 'the suggested carrier');
+}
+
+// Who pays for the way back stands right after the address: the address closes
+// its sentence, once.
+function test_returns_send_address_ends_its_sentence()
+{
+	pg_assert_same(' Send it to: Main warehouse, 12 Harbour road.', pg_return_address_text('', 'Main warehouse, 12 Harbour road'));
+	pg_assert_same(' Send it to: Depo, Liman Cad.', pg_return_address_text('', 'Depo, Liman Cad.'), 'its own full stop is not doubled');
+
+	$return = array('carrier' => '', 'carrier_code' => '', 'send_to' => 'Main warehouse, 12 Harbour road', 'shipping' => 'You pay nothing for sending the goods back.');
+
+	pg_assert_contains('12 Harbour road. You pay nothing', pg_return_how($return)['text']);
 }

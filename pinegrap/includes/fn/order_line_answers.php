@@ -31,7 +31,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
@@ -117,7 +120,7 @@ function pg_order_line_answers_line($order_id, $order_item_id, $units = null)
 {
     $row = db_item(
         "SELECT order_items.id, order_items.order_id, order_items.ship_to_id, order_items.quantity, order_items.product_name,
-            orders.order_number, orders.status, products.short_description, products.form_quantity_type
+            orders.order_number, orders.status, " . pg_order_line_title_sql() . " AS short_description, products.form_quantity_type
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN products ON products.id = order_items.product_id
@@ -299,7 +302,8 @@ function pg_order_line_answers_fields($order_item_id, $piece)
 
 /**
  * The stored answers of product forms, read in two queries however many
- * lines and pieces they are of.
+ * lines and pieces they are of. The lines' own: an answer about a product
+ * inside a bundle is not corrected here.
  *
  * @param string $where SQL on form_data
  * @return array order item id => piece => pg_order_line_answers_from_rows(),
@@ -318,7 +322,7 @@ function pg_order_line_answers_read($where)
             form_fields.maxlength, form_fields.size, form_fields.rows, form_fields.cols
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
-        WHERE " . $where . " AND (form_data.form_id = '0')
+        WHERE " . $where . " AND (form_data.form_id = '0')" . pg_form_data_part_sql(0) . "
         ORDER BY IFNULL(form_fields.sort_order, 65536), form_data.id");
 
     $options = array();

@@ -175,6 +175,8 @@ function pg_site_held($tabs, $read)
  */
 function pg_site_held_widgets($ids, $rows, $src)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_site.php');
+
     $out = array('widgets' => array(), 'named' => array());
     $seen = array();
 

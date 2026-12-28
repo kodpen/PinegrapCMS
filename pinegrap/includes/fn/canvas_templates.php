@@ -160,9 +160,11 @@ function pg_canvas_templates_rows()
     $ids = pg_canvas_templates_ids();
     $rows = array();
 
-    if (empty($ids) || !function_exists('pg_image_editor_canvas_open_doc')) {
+    if (empty($ids)) {
         return $rows;
     }
+
+    pg_picture_load();
 
     $names = array();
 

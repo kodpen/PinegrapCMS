@@ -15,6 +15,7 @@ description: Decisions made, product part 370 (2026-12-25, architect): a bought 
 ## Which orders get their stock back by default when staff cancel them? (architect, 2026-12-25, #20664)
 - Those whose parcel has not left: the default asks `pg_shipment_left_shop()`, as every other reader does. A label's number before the parcel moved is not a shipped order.
 - This reads the owner's rule of 2026-12-02 (`decisions-made-product-141.md`: on with no tracking number, off for a shipped one) by its purpose, goods that left; the switch and who may change it stay.
+- Of an order sent in part (architect, 2026-12-25, #21063): the units that have not left go back by default on every path, counted by `pg_units_to_send()`, a set's components too. Where something has left, the box shows a second switch for the sent units, off, with their number. A restore takes again what was put back.
 - The sentences that said "no tracking number" say "whose parcel has not left". The cancel box names a bought label that has not moved and links to it; nothing cancels a label by itself.
 
 ## Does View Order's refund by lines follow a return's steps? (architect, 2026-12-25)

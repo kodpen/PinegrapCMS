@@ -28,7 +28,7 @@ module: sales_watch, report_view, product_list, reviews
 - No opening hours are written anywhere in the structured data.
 
 ## What was left?
-- Issues that need a decision: #20703 (customers of a closed shop all become Lost), #20704 (Stock Planning just after the opening).
+- Issue that needs a decision: #20703 (customers of a closed shop all become Lost). Stock Planning just after the opening (#20704): `erp/erp-stock-plan-season-opening.md`.
 - Offers run by whole days: no offer starts at 10:00. No price has a day it starts to hold.
 - Not walked: a payment, a real mail, a marketplace, gift card orders in winter (`ski-resort-winter-hunt.md`), ERP documents, a new size, the newsletter, accounts switched off and on in the browser.
 

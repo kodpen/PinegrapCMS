@@ -32,7 +32,7 @@
 - assistant-draw-picture.md: The Assistant's draw_picture (SA10, #15240): a canvas picture for a picture place, drawn by the server or the browser, saved in the design's folder; its card (Place it, Edit, Draw again)
 - assistant-fix-found.md: The Assistant's "Fix what is found" (SA13): the Studio's findings and the site's own as one request, numbered F1…, each change naming its finding, the card's lines, a request for one screen size
 - assistant-move-to-variables.md: "Move values to variables" in the Studio's Assistant (#15764): the move_to_variables operation, which values it reads, the card's checkboxes, how the Studio writes variables and places at Apply
-- assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation [decision: decisions-made-product-215.md, decisions-made-product-233.md]
+- assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation, the list Conversations [decision: decisions-made-product-215.md, decisions-made-product-233.md]
 - assistant-page-photo-new-place.md: The Studio Assistant adds a picture where the page has none: where on place_photo and draw_illustration, new_pictures, a sample picture alone refused, an image not asked for (#18937)
 - assistant-page-photo.md: The Studio Assistant's pictures for a page (SC8b, #17420): find_photos and place_photo (free photos), draw_illustration (an SVG Pinegrap AI draws), kept in the Photos folder only at Apply
 - assistant-photo-shape.md: A photo or drawing the Studio Assistant puts into an image keeps its shape (#18985): no width and height are written, an unsized image gets img-fluid; what the author gave stays
@@ -43,12 +43,13 @@
 - assistant-tab-elsewhere-links.md: The Studio's Assistant tab, under a line asked elsewhere: "Decide it in the Workspace." for a waiting card, the pieces it does not draw by kind, and "Open in Workspace"
 - assistant-tab-hunt.md: Bug hunt of the Studio's Assistant tab (2026-12-12): reader's place, every waiting request carried on, the saved assistant, page switch, Apply all; what read clean and was left
 - assistant-tab-show-earlier.md: "Show earlier" in the Studio's Assistant tab: the quiet row above the oldest line of the talk, ai_earlier reads the 20 lines before it with their cards, the row stays while more are left [decision: decisions-made-product-215.md]
-- assistant-talk-page-design.md: A page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card there with Apply, Open in the Studio, Dismiss, Take back
+- assistant-talk-page-design.md: A page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card there with Apply, Open in the Studio, Dismiss, Undo
 - attrs-panel-undo.md: Undo steps of the designer's Attributes panel text fields (id, prop-bound attributes, custom attribute name and value) and when its style row is written
 - audience-conditions-hunt.md: Bug hunt of the audience conditions on page elements (2026-12-19, #16959): what was fixed, what read clean (tokens, cache copies, editor list), what was left
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
 - bg-layers-corner-gradient.md: Background layers: a linear gradient toward a corner (to top right) is read with its nearest angle but written back as the corner until the angle is typed
 - billing-information-widget.md: The Billing Information widget (third classic checkout step): handler and page row, prefill from order and contact, parts the page turns off, helpers shared with step 1.
+- block-bars-theme-height.md: Bars of ready blocks on a site whose theme file sets .progress to height auto (the older starter themes): why they vanished, the min-height on the fill, pg-progress-fill, a height given in the Studio
 - block-rule-fixes-earlier.md: Upgrade step 11.0.343 runs the block rule list again for eight rules corrected before it existed (Campsite marker first); the 'with' and 'without' keys; how the rules' history is scanned
 - block-rule-fixes.md: Saved designs get a corrected designer block rule through pg_designer_block_rule_fixes(), the list of old rule texts, and an upgrade step; a PR that changes a block's rule adds its old text there
 - booking-templates.md: The online booking page of the Salon, Clinic and Law templates (BK10): book_online with the booking widget's starter layout beside the request form, the links between them, new installs only
@@ -64,6 +65,7 @@
 - bug-hunt-sketch-drawing.md: The Sketch tool's drawing hunt (2026-12-17): Alt+arrow sizing that never ran, a second tab writing its older sketch over the newer one, two faults fixed after it
 - bug-hunt-sketch.md: The Sketch tool's bug hunt (2026-11-26): the eight faults fixed in "Build again", "Write the texts", "Describe the page", the picture proposal and "Page details", and what was read clean
 - bug-hunt-style-guide-theme.md: The bug hunt of the Style guide and the Themes panel (2026-11-26, PR #12009): the four faults fixed, what was read clean (renamed or deleted names, dark, print)
+- calendar-day-with-times.md: The Calendar View widget's "Day with times" view (default_view daily): seven days to pick from and one day's entries with the places left; how the day is read, what an entry says, the ready layout
 - calendar-widgets-open-slots.md: Calendar widgets' closed sections opened (CB9): the month grid converts to the grid lists, the picker and the Reserve button drawn true from twins of pure builders (settings only)
 - campaign-email-body-mail-pass.md: The mail pass for designed campaign bodies and the outgoing mode of mail_html.php for pasted HTML (MA5a #9413): what each keeps, takes out and reports
 - campaign-email-body-mail-programs.md: MA4 (2026-11-13): what an HTML e-mail body must be for Gmail, Outlook and Apple Mail: width, tables, inline styles, head style, pictures, the 102 KB clip, the parts it keeps
@@ -106,11 +108,14 @@
 - catalog-filter-group-cards.md: Which group cards a Catalog List keeps while the price, stock or attribute filter is on: only a group with a matching product in its tree; the card's range and count, search and filter together
 - catalog-filter-into-groups.md: The filter a visitor chose in a Catalog List (price, stock, attributes, sort) goes along in its links to groups; what stays behind, the stock box, the chip of an attribute the group lacks
 - catalog-item-checkout-options-tab.md: The product page starter's Checkout Options tab (catalog_item_view) is bound to the store's switched-on payment methods, with real fees, or not drawn (#4556); saved trees untouched
+- catalog-list-choice-by-kind.md: The designed Catalog List draws a variant set's colour or swatch as dots on its card and in the filter, and a card follows the chosen colour: its member's picture, price and link (#21319)
+- catalog-list-number-yesno-filter.md: The designed Catalog List filters by a number attribute's range (two boxes and a slider, with the unit) and by one tick for a yes or no attribute; the address, the unit's one writer, the import
 - catalog-listing-open-blocks.md: Catalog listing blocks opened (CB6b): the category tree and the filters offcanvas drawn on the canvas from twins of pure PHP builders, settings only
 - catalog-listing-subtree-sort.md: Catalog listing widget's catalog-order sort while a search or filter spans the group subtree: the product's lowest sort order, not an arbitrary group row.
 - catalog-listing-system-widget.md: catalog_listing system widget defaults (PHP and designer JS), a card's own flags, group cards (browse/select), group scope rules, the subtree helper (no recursive SQL) and group price range rules.
 - catalog-rating-tokens.md: Product rating in the catalog widgets: __rating_avg / __rating_count tokens, has_rating / no_rating flags per card and on the product page, columns before 11.0.14, variant payload and switch
 - catalog-rss-structured-data.md: RSS feeds and JSON-LD for system widget pages: _pg_ bridge functions, integration points in get_page.php/get_page_content.php, channel/entity/review rules, full text. [decision: decisions-made-product-138.md]
+- catalog-select-group-settings.md: Why the Catalog widget has no settings of its own for select-type groups (variant look, Add to Cart, sold-out variants), and the test that finds a widget panel control nobody listens to
 - catalog-starter-reference-price.md: The reference price line in the catalog listing's three gallery starters (Card grid, List with the picture beside, Picture tiles): the box with the price, level buttons, the colour on a picture
 - catalog-starter-stretched-link.md: How the catalog card starters' product name link covers the whole card, and the picture tiles fix (#13819): the label inside a covering overlay
 - catalog-stock-notify-form.md: The back-in-stock form of the catalog item view: stock_notify_email and stock_notify bindings, the can_notify flag and its variant switch, the hidden form after the widget, the starter block
@@ -147,10 +152,11 @@
 - collection-rows-delete-history.md: Collection "Rows" field on delete and in History: a deleted record's rows go with it, the delete confirmations count them, a loaded revision keeps only rows that exist [decision: here]
 - collection-rows-editor.md: The rows editor of a collection's Record rows field on Add and Edit Submitted Form: the table, the one JSON field rows_<id>, check before save, write after, Open the row and the Row of link back
 - collection-rows-list.md: A record's rows listed on its record page: the dynamic value "Rows of the shown record" (shown record rows) and the record view's "Rows of this record" button
+- collection-rows-one-record.md: A row stands in one record's Record rows list: which saves refuse a row another record lists, what a record whose stored list shares a row does, rows without a parent [decision: here]
 - collection-rows-outside.md: Collection "Rows" field outside its editor: the API read (codes, rows, kind), the check of an API or Workspace write, the import leaving the column out
 - collection-rows-site-form.md: The rows editor on a designed site form: Bootstrap 5.3.8 look, the list checked before the record is written and written after it, the 256 KB bound
 - collection-rows-writer.md: Collection "Rows" field kind: rows as child collection records, codes in order on the parent, the spec, the writer and its order of writes, the 100-row limit
-- collection-rows.md: Start file of the collection "Record rows" field (Kind "Rows"): rows of a record as child records, decisions, file map, R1 to R19 with PRs, open items [decision: here]
+- collection-rows.md: Start file of the collection "Record rows" field (Kind "Rows"): rows of a record as child records, decisions, file map, R1 to R19 with PRs, open items [decision: decisions-made-product-377.md]
 - collection-switch.md: Where a form's "Use as a collection" switch is drawn (Custom Form, Form List View and Form Item View widgets, System Region, legacy page), who may turn it, the convert fix
 - collection-template-refs.md: A template's reference into another tab's form (_cf.ref tab:<key>): Publish, forms target first, sample references by label, blog categories, export (C6b1, C6b2)
 - collection-with-pages-folder.md: Where "New collection with pages" (DO23) puts what it makes: the collection's page in its collections' private folder ("Content collections"), the two pages as drafts, the upload folder [decision: here]
@@ -160,7 +166,7 @@
 - comment-announced-once.md: A comment is announced to its topic's author and followers once: comments.announced_timestamp, pg_comment_announce() that every publishing path calls, what a cut run leaves, what stamps without a mail [decision: here]
 - comment-anonymous-name.md: The stored literal 'Anonymous' of a nameless comment and every reader that shows it in the site or panel language through pg_comment_display_name()
 - comment-author-follows.md: The author of a public thread is an ordinary follower and can stop its e-mails; the submitter e-mail is for private conversations; how older topics were moved over, one mail for one answer (#19362) [decision: here]
-- comment-counters-recount.md: Upgrade step 11.0.33 (data only) counts the comments of form records on designed pages again: two walks, a time pause, a per-database data/temp progress file with a done marker
+- comment-counters-recount.md: Upgrade step 11.0.33 (data only) counts the comments of form records on designed pages again: two walks that read from the database which records are still wrong, a time pause, no marker file
 - comment-email-pages-system-region.md: Comment e-mail pages: what their System region prints, the canvas note saying so on a page that keeps it, why the design templates keep it, the fixed markup kept [decision: here]
 - comment-email-subject-names-record.md: The e-mail about a new answer or comment names its record in the subject and the text, in every shipped design template; what a member's title may hold and where it is cut (#19364)
 - comment-label-stored-and-mail-line.md: Empty or old default 'Comment' comment label shows the site's word; admin e-mail line starts with a capital; member's pending line in Turkish (#4791, #4872, #4877)
@@ -171,9 +177,12 @@
 - comment-notice-enabled-accounts.md: The moderators' e-mail about a new comment goes to a record's form editor only while the editor's account is enabled; where the condition sits and what tests it
 - comment-one-mail-per-address.md: One comment puts one e-mail to an address, whatever roles it has: administrator before asker, submitter and follower; what approval and a scheduled publish still send, and to whom (#19483)
 - comment-own-edit.md: The comment writer's own Edit and Delete on the server (CTL5, #15903): who may, the comment_own.php door, what an edit writes, what a delete takes, held edits
+- comment-record-threads.md: An article that moves to another record page keeps its comments, watchers and views: which pages' threads a record page shows beside its own, to whom, replies, mails, counts, doors (#19424)
 - comment-replies.md: Which comment a reply may answer (pg_comment_parent_ok()): same thread, visible to the writer, else refused with the text kept; ?reply_to=, staff mails, API parent_id, deleted parents, page copies
-- comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept [decision: here]
+- comment-star-required.md: The star input of a comment or review form starts empty and a star is required (#21541): who is asked, what each door does without a star, the mark of a form that draws no stars [decision: here]
+- comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte up to 200 comments, its quirks kept [decision: here]
 - comment-thread-verify.md: Which thread a posted comment joins (pg_comment_thread_verify()): a record view page only its record, a classic catalog or event page only an item it shows; refusals after the page gates
+- comments-block-pages.md: The classic comments block above 200 comments (#21490): the newest 200 first, page links to the rest, which page a comment's link opens; up to 200 the page stays byte for byte; figures
 - comments-block-product-page.md: The classic comments block on a designed product page (#3546): the product's reviews with the review gate, and its Reviews tab or section left out when it draws nothing; canvas twin
 - comments-moderation-counters.md: Comment moderation on designed record pages: the stored row decides, edit_comment.php and the API rebuild submitted_form_info and mail the record's submitter unless they wrote it
 - comments-reviews-hunt.md: Bug hunt 23, page comments and product reviews (2026-11-24): links in a comment's text, a deleted page's comment notifications, the deleted product finding, what read clean
@@ -240,6 +249,7 @@
 - content-proposals-workspace.md: Waiting content changes asked in the Workspace: when and as whom, who is asked, what a yes or no does, a withdrawn or replaced change taking its request back [decision: here]
 - content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows [decision: here]
 - copied-pages-links.md: Pages copied together (Duplicate Folder, a File Manager paste, a design's Duplicate) lead to one another: which settings move to the copies, what still names the original, the record comments left out
+- course-plain-pages.md: Where the standard "Mark as done" button of a lesson page without a course block comes from, and the standard lesson list and progress of a plain classroom; who gets them, what they cost [decision: here]
 - course-progress.md: Start file of courses: ordered and timed lessons on a private folder's pages, progress, quiz lessons, the learner's blocks, the certificate, the Courses screen; decisions, PRs, files, left out [decision: decisions-made-product-34.md]
 - custom-form-answered-once.md: "If User has already submitted form in the past, then show" (custom_form_pages.return_type) on the classic page, a designed form and the post: when it counts, drafts, staff, what the second post gets
 - custom-form-awaits-reply.md: custom_form_pages.awaits_reply (11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (a text area decides); carried by a copied or template form; the rule pg_form_awaits_reply() [decision: decisions-made-product-160.md]
@@ -250,7 +260,9 @@
 - custom-form-contact-width.md: A custom form answer connected to a contact field is refused when it is longer than the contacts column: where the width is read, the box's maxlength, which answers are not held to it
 - custom-form-email-and-confirmation-fallbacks.md: Custom form submit fallbacks (empty plain text body -> field list without hidden fields for the submitter; missing or binned next page -> message) and what the legacy page screen refuses (#1209).
 - custom-form-fee-ended.md: A form fee that went back (refunded or cancelled order): what Edit Submitted Form, the Paid field of the form views and the submissions API (paid, fee_ended) say; part refund, restore
+- custom-form-fee-gives.md: What a form with a fee gives (membership, group, folder, key code, volunteer application), it gives when the payment is recorded: where it waits, to whom and how it is given once [decision: here]
 - custom-form-fee-record-deleted.md: Deleting a submitted form whose fee order is unpaid: the order goes with it, what stays, the question and its e-mail switch, what each door does, a payment that comes for a deleted record [decision: here]
+- custom-form-fee-taken-back.md: A form fee whose order had Take Back Payment Received reads Unpaid on every screen, filter and in the API; what a record reads once its fee order is deleted (form_fee_ended_<order id>)
 - custom-form-field-name-fold.md: The designer's Field name box refuses a name another field of the form has as the database compares it (no case, no diacritics), through _cfNameFold() (#11453)
 - custom-form-field-rules.md: Visitor rules of a designed form field (form_fields.rules, step 11.0.135, PR #3737): "Not before today" and "Required when", where they are written and checked, the staff exemption, Cafe and Clinic. [decision: decisions-made-product-9.md]
 - custom-form-finished-later.md: A site form saved for later and finished by its sender gives and charges what one sent in one go does, once; what "once" is read from, the fee, staff's finish, what is left out [decision: decisions-made-product-344.md]
@@ -262,6 +274,7 @@
 - custom-form-max-length.md: A custom form field's maximum length (form_fields.maxlength) is checked by custom_form.php as well as the browser: which types, how it is counted, the message
 - custom-form-model.md: custom_form widget model: controls are the fields (no field list), column sources, props._cf record, form_source page vs existing. [decision: decisions-made-product-283.md]
 - custom-form-not-before-field.md: Visitor rule "Not before this field" of a designed form's date field (rules.not_before): one date may not come before another of the same form, "The same day is allowed", circles, copies, browser min
+- custom-form-number-box.md: A field drawn as a number box keeps the kind "number" in form_fields.rules; the Summary adds up such a field alone; how an answer is read as a number; the upgrade step
 - custom-form-open-slots.md: Custom form slots opened (CB4, #9806): the step buttons a designer builds (form_step_nav), the steps and CAPTCHA drawn on the canvas as the site prints them
 - custom-form-options-and-rules.md: custom_form options live on the element, page_type is not the form marker (pg_form_page_sql), validation, confirmation, email body, CAPTCHA, migration, legacy field screens read-only.
 - custom-form-other-reworded.md: The "Other" option of a designed form given another text: its earlier answers stay its own (rules.other.earlier), who reads them, a site reworded before that, where an ordinary option is told
@@ -270,7 +283,7 @@
 - custom-form-page-copy.md: What Duplicate Page copies of a form: every column of the fields, choices and pick list targets, a field once, a designed form's settings and its field-id settings moved to the copy (#11453, #16276)
 - custom-form-payment-staff.md: Paid state of a designed form's record for staff and integrations: the badge, the order link, Record an offline payment, the API fields, form.paid
 - custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry [decision: here]
-- custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md, decisions-made-product-368.md, decisions-made-schema-118.md]
+- custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md, decisions-made-product-368.md, decisions-made-product-401.md, decisions-made-schema-118.md]
 - custom-form-picture.md: The "Picture choice" form field (kind picture, board N5): tiles of a picture and a text, One or Several, the Options panel's "Picture" cell, the option's text as the stored answer
 - custom-form-quiz-gives.md: What a quiz form gives (membership, private access, contact group, offer) goes only to a submission that passed; the one pass rule, failing first, ways that never give [decision: decisions-made-product-283.md]
 - custom-form-quiz-panel-import.md: Quiz Score of a record added with Add Submitted Form or brought in by Import Submitted Forms: when it is scored, the file's quiz_score column, an incomplete row, a second import, what it costs a row
@@ -289,6 +302,7 @@
 - custom-form-shown-when.md: "Shown when" rule of a designed form field (rules.shown_when): hidden row and disabled controls in the browser, value dropped and checks skipped on the server, cascade, designer row. [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-steps.md: Steps of a designed form (FL2, FL3): the Step break (section form_step), pg_cf_apply_steps() fieldsets, Back/Next, progress, pg_cf_steps_script(), the sessionStorage draft and Start over
 - custom-form-summary-read.md: The read behind a form's answers summary (pg_form_summary()): shapes by kind, a form name on several pages, the list's filters, the queries and their time
+- custom-form-summary-weighted.md: A choice's card in the Summary of submitted forms counts answers or the sum of a number box of the form ("people, not answers"), picked on the card and kept in the address [decision: here]
 - custom-form-surveys.md: What binds the designed forms' survey parts (conditions, Try the form, Star rating, Scale, Table question, Ranking, Picture choice, "Other", the Summary tab) and what was left out [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-sync.md: custom_form field derivation on the server, per-page ids map and its PHP round-trip trap, name/group rules (_cfEnsureNames), RSS roles per widget. [decision: decisions-made-product-160.md]
 - custom-form-table.md: The "Table question" form field (kind table, board N3): each row a radio field of its own listed as "Table · Row", the markup, the Rows and Columns panel lists, the phone cards, what is stored
@@ -319,15 +333,18 @@
 - describe-widget-placement.md: Where "Describe it" and "Describe the page" place the catalog, blog and booking system widgets: the kind each drawn box carries, the noun-alone rule, and the run's one page per widget (#17165)
 - design-asset-path-placeholders.md: {path} and {software_directory} in a design: filled in a linked CSS/JS row before the page's address check and on the canvas; what is saved keeps them
 - design-asset-records.md: The design's CSS/JS asset rows (style_custom_css / style_custom_js JSON): module scripts, the per-page `pages` list and its tab:/key: references, where they are resolved, the Bootstrap Icons sheet.
+- design-base-version.md: Publish in the Page Design Studio keeps design settings (stylesheets, scripts, fonts, theme) and shared components another window saved meanwhile: the base, what merges, the question (#21263)
 - design-cleanup-finder.md: The clean-up finder (includes/fn/design_cleanup.php): how the classes a design uses are gathered, how a stylesheet's rules are matched, every case it cannot tell and so never lists
 - design-cleanup-hunt.md: Bug hunt of the designer's Clean up window (2026-12-18): six ways something in use was listed as unused, fixed; what read clean, what was left
 - design-colour-mode.md: A design's colour mode (style.style_color_mode, 11.0.186): light, dark or the system on <html>, the early script's order (a visitor's stored choice wins), canvas and Preview [decision: decisions-made-product-44.md, decisions-made-schema-15.md]
 - design-dark-text-without-palette.md: Coloured words and outline buttons of the site on a dark page without a palette: the inks of dark_text.css and bridge.css, when each is linked, why an owner's colour wins
 - design-delete-template-parts.md: What a deleted design takes to the Recycle Bin besides its pages (TF7): its template's components and folders left empty, how they are told apart, how a restore brings them back [decision: decisions-made-product-157.md]
 - design-framework.md: A design's framework (style.style_framework: bootstrap5, custom, legacy): the pg_design_frameworks() registry and flags, written once at creation, what custom does without, the new-design question. [decision: decisions-made-product-216.md]
+- design-front-page.md: Which page stands for a design on its Page Design Studio card and when the editor opens without a page: home page, else a public standard page, else one that shows itself; styles counted as moved
 - design-leftovers-hunt.md: Bug hunt of what a deleted design takes to the Recycle Bin besides its pages (2026-12-06): a pop-up's component, the designs home reading every tree per design; what read clean
 - design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame): the box, the frame queue (two at a time), the template still's browser cache, the preview address [decision: decisions-made-product-198.md, decisions-made-product-35.md]
 - design-preview-address.md: design_preview.php, the panel's preview address: a template page, its tour, or a visual design page as a first-time visitor sees it; who may open it, what is left out, caching [decision: decisions-made-product-35.md]
+- design-preview-forms.md: The forms of a template's preview and tour: Send, or Enter in a field, says that nothing is sent; office use only fields are left out as on the site; what is still drawn otherwise
 - design-style-guide-model.md: The style guide sheet's model (SG1, 2026.11.0): variables, the stylesheet's text styles and shared components in, the six blocks out; the contrast pairs; what it leaves to the drawing
 - design-template-account-bookings.md: My Account of every shipped template with the booking widget lists the visitor's online bookings (section `bookings`), apart from the template's own requests; the test that asks it of a new template
 - design-template-account-words.md: Shipped design templates name signing in and signing up with the account widgets' own words (Log In, Sign Up) in the account bar and the page titles; the test over all templates
@@ -411,7 +428,8 @@
 - design-template-coworking-calendar-renewal.md: Coworking: the event calendar with a page per date and sample events, the Open Membership renewed monthly as a subscription, My Subscriptions on My Account, features
 - design-template-coworking-pages.md: Coworking template's pages: home, plans and amenities on the palette blocks, the plans and guest tickets listed from the shop, the map on Getting Here, builders, motion, tests
 - design-template-coworking-theme.md: Coworking template 2.1.1: its fonts only under its own look (modern-sharp) and with no look, no pill buttons or badges; what keeps a fixed colour and why
-- design-template-coworking.md: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, meeting rooms booked online, memberships in the shop, pcw- look, tests.
+- design-template-coworking.md: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, rooms and desks booked online, memberships in the shop, pcw- look, tests.
+- design-template-dark-screenshot.md: Menu links and the search icon black on a dark header in a screenshot: taken inside Bootstrap's 0.15 s colour transition, not a fault of the template
 - design-template-day.md: The shipped templates and their tests count sample dates from one moment per request (pg_design_template_now(), pg_design_template_today()), so a run across midnight agrees with itself
 - design-template-dealership-booking-map.md: Car Dealership 2.1.0 (TR17, #13468): test drives and service visits booked at a free time on book_online, the Map of places over Showroom Places, features, sample services
 - design-template-dealership-pages.md: Car Dealership 2.2.0 (dealership-2, #13939): stock lists, vehicle, service and finance pages on the Dealership and general blocks with motion; theme check; test
@@ -586,6 +604,7 @@
 - design-template-restaurant-pages.md: Restaurant template 2.0.0: home, tasting menus, chef's table and reservation on the Restaurant blocks, motion on the menu, events, wine and private dining; builders, limits, test
 - design-template-restaurant-theme.md: Restaurant template 2.0.2: fonts only under its own look (elegant), no pill buttons or badges, diet tags on the palette, aligned wine prices, footer hours, card edges
 - design-template-restaurant.md: Restaurant template (pinegrap-restaurant): menu and events as collections, reservation requests, chef's table, private dining enquiries, gift cards and vouchers in the shop, the map, prt- look, tests.
+- design-template-return-words.md: The design templates name no fixed number of return days: what their texts say instead, which numbers stay, the test that reads every template [decision: decisions-made-product-374.md]
 - design-template-salon-pages.md: Beauty Salon template 1.4.0 (salon-2): the home on the In Today Hero and Treatment Timeline, aftercare on the services page, motion on the signature pages, what stayed, the theme check, the test
 - design-template-salon-shop-map.md: Salon template 1.3.0 (TR1): gift cards sold with the shop on the services page, the Map of places block over the Salon Places list on the contact page, its features, why the walk-in queue is left out
 - design-template-salon-theme.md: Beauty Salon template 1.3.1, 1.4.0 and 1.4.2 (fonts under its own look only, no pill buttons or badges): what follows the palette and the look, fixed colours, what was opened
@@ -639,6 +658,7 @@
 - design-template-veterinary-shop.md: Veterinary shop: health plans that renew every month beside the year paid at once, where their cards stand, favourites, the parcel link, what a site without the shop shows.
 - design-template-veterinary-theme.md: Veterinary template 1.2.0 and 1.3.1: what was fixed so its pages follow the palette and the look (fonts only under playful, no pill corner), what keeps Bootstrap's red and yellow and why, the test
 - design-template-veterinary.md: Veterinary template (pinegrap-veterinary): services, pets, emergencies, vets as a collection, online booking, appointment and health plan requests, plans in the shop, pvt- look, tests.
+- design-template-way-back.md: "Back to my account" and "Back to the staff page" on the pages of a shipped design template: which pages get one, where it stands, who sees it, how it is put in
 - design-template-wedding-pages.md: Wedding template 2.0.0: home, timeline, packages and venue on the Wedding blocks: the builders, each page's composition, motion, what left, the test
 - design-template-wedding-reviews.md: Wedding template 2.1.0 (TR45): reviews with stars under every deposit and gift card, the footer's shop link with the shop on, its features
 - design-template-wedding-theme.md: Wedding template 2.1.1: fonts and corners from the look, the invitation card over the photo again, card edges, dark theme lines; what keeps a fixed colour; what was opened
@@ -703,7 +723,9 @@
 - designer-aspect-ratio-object-fit.md: Aspect Ratio as CSS aspect-ratio on any element (DO9): the prop, presets, per size, today's ratio box kept until changed; Object Fit and Focus on a video
 - designer-assistant-apply-answers.md: Assistant Apply's "Unexpected token '<'" (#8970): its cause, class names sent as lists (#9093), what an operation's fields accept, how the Assistant actions keep their answer JSON (#9093)
 - designer-assistant-apply-preview.md: A proposal's After tree without writing (#15369): pg_design_ai_apply_plan() behind Apply, ai_preview / ai_preview_page and the API dry run; answer, refusal codes
-- designer-assistant-context.md: The Studio Assistant tab's Context row (four kinds, Compress, the fold at 90 %) and the ring beside Send (Today, This month, Context), where each figure comes from (SA3) [decision: decisions-made-product-215.md]
+- designer-assistant-component-tree.md: Shared component trees in the assistant: read inside a root that is never stored, one element, byte for byte on Take back; "The page could not be read." for headers and footers
+- designer-assistant-context.md: The Studio Assistant tab's Context row (five kinds, Compress, the fold at 90 %) and the ring beside Send (Today, This month, Context), where each figure comes from (SA3) [decision: decisions-made-product-215.md]
+- designer-assistant-open-design.md: "Whole design" on a site with several designs: the open design told, places by design, a change outside it refused unless the person named the design or component, the card's line (#22227)
 - designer-assistant-overview.md: The Page Design Studio's Assistant as a whole (start file): the tab, the rules every part keeps, the owner's decisions, which file holds each part, what was left out [decision: decisions-made-product-204.md, decisions-made-product-225.md]
 - designer-assistant-site-api.md: A request for the whole site over the API and MCP (SW5): GET /design/search as find_text, set on the page proposal route, Claude's routine and design block, the guide's line, the limits
 - designer-assistant-site-component.md: A shared component as a place of its own in a site request to the designer Assistant (SW4): component_id, the proposal with node_id *component:ID, its card, apply and take back
@@ -718,7 +740,8 @@
 - designer-audit-form-action.md: Designer audit hint form_no_action: a form outside every system widget with no action is sent nowhere; what counts as wired, why it is a hint and not a ban, and the test.
 - designer-audit-targets-entry.md: Designer audit's target size (WCAG 2.5.8, 24px with the spacing exception) and redundant entry (3.3.7) hints: measured on the canvas, exemptions
 - designer-audit-tree-rules.md: Designer audit's tree rules for empty links/buttons, image alt, form submit and empty headings: what counts as a name, an alt decision, a submit and a heading, and the test
-- designer-autosave.md: Page Design Studio autosave: one browser entry per design and page, kept until the server has it, swept on start, oldest removed for room, one notice when a write fails.
+- designer-autosave.md: Page Design Studio autosave: one browser entry per design, page and window, kept until the server has it, five a page, oldest removed for room, one notice when a write fails (#21264).
+- designer-big-page-draw.md: How the designer draws a big page without freezing: lists read a depth at a time, one parent index a draw, widgets' records drawn together; the figures (#20960)
 - designer-block-family-files.md: Block families in their own files (style_designer_blocks_<family>.js): the registration call, the kit, how the palette, drop, block rules and PHP readers take them, the checks (B0)
 - designer-block-forms.md: How a ready-made designer block writes a form that can be sent and read aloud: a label for every field, a real submit button, POST unless search, and what the audit and the block test check.
 - designer-block-full-bleed-giant-type.md: Block rules pg-display-xl / pg-display-xxl (giant type), pg-bleed (edge to edge), pg-screen (one screen tall), pg-shade-tint, and the Hero: Full-Screen Media block (spotlight-media) in Marketing
@@ -797,6 +820,7 @@
 - designer-blocks-store.md: Online Store block family (store-, own group): campaign hero with two offers, shop the look with numbered pins, bought together set; blocks placed instead; test
 - designer-blocks-theatre.md: The Theatre block family (theatre- prefix): curtain up with tonight's running order, season playbill, seat plan in price bands, cast and creatives; blocks placed instead; tests
 - designer-blocks-travel.md: The Travel block family (travel- prefix, own palette group): day-by-day itinerary, destination guide; general blocks placed instead; rules, test
+- designer-blocks-turkish-prices.md: Prices of the ready blocks in Turkish: the marketplace basket and spotlight in lira, sums that must add up, which price keys several blocks share
 - designer-blocks-veterinary.md: The Veterinary block family (veterinary- prefix): pet picker hero, pet health passport, pet age chart with life stages; general blocks placed instead; rules, test
 - designer-blocks-wedding.md: The Wedding block family (wedding- prefix, its own palette group): invitation hero, real wedding story, planning checklist; the general blocks a wedding site places instead; rules and test
 - designer-blocks-zoo.md: The Zoo block family (zoo- prefix, its own palette group): the four blocks, what each draws, the blocks reused instead, its pg-zoo-* rules, motion and test
@@ -814,6 +838,7 @@
 - designer-canvas-console-capture.md: Measured 2026-12-05 on the real editor: how the canvas page's console calls and errors are caught apart from the editor's, what no page is told, how a line runs on the canvas [decision: decisions-made-product-166.md]
 - designer-canvas-controls.md: Which canvas controls run as on the page (_SD_CANVAS_CONTROLS) and why a click on their icon or label reaches them; the theme toggle's icon beside the editor toolbar.
 - designer-canvas-design-assets.md: How a design's scripts and stylesheets reach the designer canvas: scripts once per canvas document, realm reset, links synced by difference, file stamps, frame scheduling, motion pause, state classes.
+- designer-canvas-fluid-picture.md: Why a picture in text-center stood left on the canvas and centred on the page: an img-fluid picture is on the text line there too, its wrapper see-through; where a picture stays a block
 - designer-canvas-guides-bands.md: The spacing bands and handles over the designer canvas (CG3 #11568, part bands), in every design: when they show, what a change writes, the core's host, the first-use line, the figures
 - designer-canvas-guides-columns.md: Column handles and equal gaps on the designer canvas (CG4 #11603, part bands): the end-edge handle and twelve-column grid, what it writes, equal gaps, why two parts, the numbers
 - designer-canvas-guides-drawing.md: The drawing of the canvas guides (DD8 #11550): where the sheet is, which board belongs to which step (CG2 to CG5), what is drawn over the canvas and in which colour, the readings it settles
@@ -826,11 +851,14 @@
 - designer-canvas-mirror.md: The canvas mirror, designer part 'mirror' (SS1 #11535): a frame filled from the canvas's markup without the editor, redrawn when the hand rests; its pure module PGMirrorSchedule
 - designer-canvas-open-state.md: A modal, offcanvas or dropdown menu open on the canvas is canvas state only: renderCanvas() keeps it through a redraw, the tree never holds it, preview and code view show it closed.
 - designer-canvas-overview.md: Start file for the designer-canvas-* files: the canvas, its width buttons, Dark, Animations, context bar and element toolbar, the rules that bind it, which file holds what
+- designer-canvas-page-names.md: The names a published page gives a design's scripts and the one the designer canvas and the Preview window give: software_$ alone; why frontend.js is not loaded there, which names stay unknown
 - designer-canvas-page-parity.md: Canvas vs published page of a Bootstrap design: width buttons give the canvas their width, Bootstrap rules rebuilt across wrappers, sd-fx-fit, what still differs on purpose.
 - designer-canvas-redraw-paths.md: Which designer path redraws what: render() for tree changes, _sdSelectRender() for a selection, the overview marked in place, the scroll pass, toolbars filled on first need, writes by difference.
+- designer-canvas-script-start.md: How the designer canvas starts a design's own scripts as the published page does: linked, then inline, then modules; readyState, DOMContentLoaded and load held until all have run; what is left out
 - designer-canvas-selector-bridge.md: Canvas selector bridge for designs on their own framework: rules rewritten across .sd-wrap, only rules whose classes are on the page, flat selector lists instead of :is(), one place that rewrites.
 - designer-canvas-style-designer.md: style_designer.js canvas rules: widget tree root, lockstep cfg, table loop areas, the two wrapper models (IFRAME_CSS, measuring, chrome, column padding, margins), express order frame, cycle guard.
-- designer-canvas-theme-view.md: The editor's Dark/Light canvas view and the theme switchers on the canvas are one state on the canvas <html>, never stored: applyCanvasTheme(), pgThemeNoStore, why not <body>.
+- designer-canvas-theme-order.md: Where the canvas puts the design's theme file (#sd-custom-theme) among the stylesheets, as the live page does, and what keeps it there when the design opens or its assets change
+- designer-canvas-theme-view.md: The Dark/Light canvas view and the canvas switchers are one state on the canvas <html>, never stored (applyCanvasTheme(), pgThemeNoStore); where the colour list reads its colours
 - designer-canvas-toolbar-in-cards.md: The selected element's toolbar in a card (#9217, #9246): the ratio rule skips chrome, room counts inside the clip, it shows in see-through wrappers [decision: here]
 - designer-check-for-issues-inline-move.md: Check for issues, Inline styles: which declarations "Move into a class" moves and which stay in style so the look never changes (#15897), the specificity reader, no !important [decision: here]
 - designer-check-for-issues-own.md: Check for issues, its own checks (#15659): Classes defined nowhere with Remove the class, Inline styles with Move into a class and Move all, what is never listed, undo
@@ -853,6 +881,7 @@
 - designer-collab-base-version.md: Page Design Studio save refuses a page written by somebody else since the tab loaded it (lapsed lock, #11430): the tree base hash, notes left out, what the tab sends and gets back
 - designer-collab-locking.md: Two people in the visual designer: designer_presence / designer_page_lock tables, atomic lock claim, staleness, same-user takeover, and why the lock is enforced on the save path.
 - designer-collab-notes-sync.md: How a note left in the designer reaches the other editor without a reload: presence notes map, page_notes_at counter, notes_fetch, merge rules.
+- designer-collab-page-freed.md: A page that becomes free in the Page Design Studio is read again before it opens for editing, unsaved work goes to History; a refused Publish leaves the page unsaved (#21189)
 - designer-collab-view-mode.md: Designer view mode when another person holds the lock: _sdMayEdit, _sdGuardItem, hidden panels, one-item context menu, the avatars' chat door and the narrow note_save exception.
 - designer-collapse-open-state.md: Open state an accordion item (.collapse) saves and publishes: the one its toggle is written with, not the item last clicked on the canvas; modal, offcanvas, dropdown-menu always close.
 - designer-compare-changes.md: Compare's change reader (pg_compare_changes.js, PgCompareChanges): two designer trees in, plain-words changes with their place out; matching, kinds, order, rows, texts
@@ -863,6 +892,7 @@
 - designer-compare-live-list-drawing.md: The drawing of Compare's "What changed" list joined to the two pictures, the window's states and its narrow form: boards L4, L5 and L6 of the compare-live sheet
 - designer-compare-look-tab.md: Compare's Look tab (part compare, CL2): its sides, what Load this revision loads, the pictures drawn by compare_render, the slider, Side by side, the width, the states, History's choosers [decision: decisions-made-product-108.md, decisions-made-product-225.md]
 - designer-compare-overview.md: Start file for the designer-compare-* files: what the Compare window is, what opens it, its parts by their labels, which file holds what, how a part is added
+- designer-compare-placed-components.md: Compare reads the components a page places: stored tree against the editor's, rows under the component's name, both pictures, the Code tab, a page whose settings alone changed
 - designer-compare-reader-skips.md: What Compare's change reader (pg_compare_changes.js) does not count as a change, how it reads a text's words under Before and Now, and why the window says "Page header"
 - designer-compare-row-focus.md: Compare's "What changed" rows by keyboard and mouse: the focus after a row is chosen, the open row that closes, and the outline's tag at the picture's top
 - designer-compare-what-changed.md: Compare's "What changed" column joined to the pictures (CL3, #11707), and the three rows that open Compare with the live page: tab menu, command palette, Publish sheet icon
@@ -875,6 +905,7 @@
 - designer-console-count.md: Page Design Studio bottom panel (BP4): the canvas page's errors counted outside the Console tab, on the shut strip and as "2 errors" in the status bar [decision: decisions-made-product-166.md]
 - designer-console-line.md: Page Design Studio bottom panel, the Console's line (BP3): JavaScript run on the canvas page, the result rows, the history, the first paste's question, who has it [decision: decisions-made-product-166.md]
 - designer-console-list.md: Page Design Studio bottom panel, the Console tab's list (BP2): the hook in the canvas document, the rows, the filter, Clear, the empty line, the count on the tab, "Page loaded again" [decision: decisions-made-product-166.md]
+- designer-content-roles-component-read.md: What a content role reads in the Page Design Studio: what belongs to the pages it may open and the components opened to it; the two functions every call asks, what it costs
 - designer-content-roles-panels.md: The Attributes and Styles panels at content level: read-only outside a marked area, User Styles always, _sdPanelLockReason / _sdPanelLock, the refused commit points
 - designer-content-roles-save-gate.md: Designer content roles (manager/user): what they may edit, how pg_designer_merge_restricted_tree() merges a save, note stamping, body classes, locked vs hidden.
 - designer-content-roles-text-nodes.md: Which designer nodes a manager or user may edit as text outside a marked area (_sdIsTextNode()): content, semantic, the btn and badge components; why not an old card.
@@ -883,9 +914,12 @@
 - designer-content-translation.md: Which texts of a designer node enter the site translation (pg_tr_node_fields()), visible text kept in an underscore prop such as _labelDetail, and form records translated through translate_records.
 - designer-corner-box.md: Style › Border and corner's corners as one drawing (DP7b, #10633): sides, all corners, each corner as the browser rounds it, Shift and Alt, what it writes (today's radius classes) and reads
 - designer-custom-spacing-hunt.md: Bug hunt of the designer's spacing in a design without Bootstrap (Spacing box, canvas bands, layout lines, Measure): what was fixed, what read clean, what was left
+- designer-dark-windows.md: How a dark window of the Page Design Studio gets its look (sd-settings-modal-dark with sd-modal-content, or sd-chrome-dialog), why the header was white with pale text (#21250), the test
 - designer-dialog-opener.md: A Modal or Offcanvas from the Components tab comes with the button that opens it (_sdPlaceDialogOpener); copy, paste and delete of the pair; issue #15350 [decision: here]
 - designer-document-to-page-drawing.md: The drawing of the "From a document" start (`document-to-page.md`): boards F1 what opens it, F2 the form, F3 the sections as rows
 - designer-document-to-page-rows-drawing.md: The "From a document" drawing, boards F4 to F6: a row's kind list, opened words, left out, moved; "Sort it for me" proposals (FD4); busy, refusals, cut short, 390 px
+- designer-empty-page-main.md: A Studio page with the design's header and footer around an empty main - when it counts as empty (the "This page is empty" box), a system widget as content, where a drop beside the main goes
+- designer-files-speed-census.md: Speed census of the visual designer and Files (2026-12-25): queries, CPU, time and bytes of each screen with 1 row and with 40 or more, what grows with the rows and the cut for each
 - designer-find-node-for-el.md: Resolve a canvas element to a node with _sdFindNodeForEl(id, el) and _sdAnyParent(node), not findNodeById, because shared component trees are separate.
 - designer-find-replace-scopes.md: The designer's Find and Replace window (DO25): This page, All pages and Code files, the list per page before Replace All, one undo step a page, pages left out and named, the matcher PGFindReplace
 - designer-first-tour-card.md: The designer's first card "New here? A one-minute tour" and its tour (FT2): the part 'tour', when the card shows, the ring and the bubble, the keys, the phone's sheet, "Take the tour" [decision: decisions-made-product-108.md]
@@ -898,6 +932,7 @@
 - designer-fonts-part.md: The Google Fonts browser of the designer as the part 'fonts' (D5 part 6): what moved, what the core keeps, the host it works through
 - designer-form-palette-and-fields.md: Designer form controls: label[for] protection, fieldset radio/checkbox groups, CF_PALETTE rules, overview-tree option folding.
 - designer-form-uploads-for-readers.md: Designed-form uploads open for visitors when a public designed record view or list shows the record and prints the field, and for the sender of the record (get_file.php, includes/record_files.php) [decision: decisions-made-product-281.md]
+- designer-frame-stacking-and-tabs.md: The Page Design Studio's frame at 1440 px: which layer the page strip's menus, the splitters and the size badge stand in, how a column's tabs keep their words, the code editor's find bar
 - designer-frame-tidy-drawing.md: Drawing of the Page Design Studio editor's frame (2026-11-26): the one bar, the left column's heads, the bottom panel, the status bar; which board is which step of designer-frame-tidy [decision: here]
 - designer-google-font-links.md: How a design's Google font is linked on the site, the canvas, Preview and code view: the regular face beside the weighted request, pg_google_font_hrefs() and its JS twin _sdGfHrefs() (#12243)
 - designer-grid-areas.md: Advanced › Layout's "Areas" on a grid box and "Area" on its child (DO6): the small grid, what each change writes, the lines, per screen size, the canvas tint, the part 'grid'
@@ -1055,7 +1090,9 @@
 - designer-preview-overview.md: Start file for the designer-preview-* files: what the designer's Preview is, which file holds the menu, links, page scripts and each part of "Preview as"
 - designer-preview-page-scripts.md: Platform scripts a designer page gets from its markup (theme switcher, tooltips/popovers, scroller buttons) on the page and in the Preview; one Bootstrap bundle; Preview link guard and dark view.
 - designer-preview-play.md: Links in the designer's Preview (#1867): a page link plays the open tab of that name, unsaved too; others open the site in a new tab; the Hotspots toggle
+- designer-preview-root-and-path.md: The Studio's Preview draws a shared component whose tree starts with a root node, and fills {path} and {software_directory} where the page does; who else reads that markup
 - designer-preview-stored-widget-for-content-roles.md: What the Preview endpoints (preview_widgets, preview_records, preview_record_open, widget_ghosts) take from a widget row by the caller's level; content roles draw the stored widget
+- designer-preview-theme-file.md: The theme file (Settings → Theme file) in the Studio's Preview window and in what is drawn from the same document: where _sdPreviewDocHtml() writes it, and which callers carry it
 - designer-proposal-compare-card.md: Compare on an Assistant proposal card (#15380): which cards have it, which preview it asks, Now and After, the window's Apply, the details rows, the refused and unchanged states
 - designer-proposal-compare-channel.md: "Compare in the designer" on a proposal line in a Workspace channel (#15387): the link, the Studio opening on the card with Compare open, a page somebody else has open
 - designer-proposal-compare.md: An Assistant proposal compared in the Compare window as Now against After before Apply (start file): the parts and their PRs, the rules, the owner's decision, which file holds what, what was left out [decision: decisions-made-product-225.md]
@@ -1076,6 +1113,8 @@
 - designer-publish-content.md: The Publish check's Content group (pg_publish_content.js): starters' sample words and pictures left, a link to the page itself, the audit's empty heading moved in
 - designer-publish-findings.md: The Publish check's finding shape (pg_publish_findings.js): what the four checks become, one concept kept once, the blocking table, a failed check, a page's summary
 - designer-publish-overview.md: Start file of the visual designer's Publish sheet and its Publish check: what they are, the decisions that bind them (made easier 2026-12-12), their parts by label, which file holds each part [decision: decisions-made-product-106.md, decisions-made-product-110.md, decisions-made-product-219.md]
+- designer-publish-page-settings-findings.md: The Publish check's findings about the page itself: how an empty browser title is judged before the first save, and the Page Settings tab and field "Show me" opens
+- designer-publish-sheet-coming-back.md: What the Publish sheet keeps after "Show me" and "Back to Publish": ticks, unticks, "Publish anyway" and its reason, and when a new blocking finding takes "Publish anyway" away
 - designer-publish-sheet-held-row.md: The Publish sheet's held row: where the hold comes from (an open experiment's variant, a release bundle's draft, a draft waiting for a prototype link's approval), the labels and texts, Publish anyway [decision: decisions-made-product-252.md]
 - designer-publish-sheet-hunt.md: Bug hunt of the designer's Publish sheet after PE1-PE4 (#15299): what was fixed, what read clean on the sandbox, what was left
 - designer-publish-sheet-name-field.md: The Publish sheet asks a page without a name for its name on the page's own card: when the field shows, what Publish does while one is empty, which pages count
@@ -1113,6 +1152,7 @@
 - designer-settings-modal-sizing.md: Designer settings modal size and closing: dialog-xl from 1024px, full screen below, one height capped at 56rem, static backdrop, sizes in style_designer.css, rail becomes a strip under 1024px.
 - designer-shapes-backgrounds-fixes.md: Mask, Clip shape, background layers and easing curve since the #12494 hunt: mask shorthand, emptied number fields, stop Position slider, eight layers and a colour, Esc
 - designer-shared-marks-drawing.md: The drawing of shared components and system widgets on the canvas, boards Q1 to Q4: nothing at rest, the frame and tag under the pointer and when chosen, the View switch "Shared parts" [decision: decisions-made-product-111.md]
+- designer-shortcut-letter.md: Page Design Studio shortcuts with Shift, Caps Lock and non-Latin keyboards: _sdKeyLetter() reads the key, _sdCtrlShortcut() runs the Ctrl shortcuts for the canvas and the editor alike
 - designer-side-by-side.md: "Side by side" in the designer's View menu (SS2, SS3): the switch, the row of canvas and two mirrors, its room, the heads, the chosen element followed, a click choosing, Edit at this size [decision: decisions-made-product-108.md]
 - designer-side-panel-drag-width.md: Dragging the Page Design Studio's left or right panel edge writes the panel's own width once a frame and the root --sd-left-width / --sd-right-width once on release (#11949, fixes #11945)
 - designer-size-per-screen.md: A length per screen size (DO2): the size chooser on Size and display and Text, @media rules on the pgs- class, what moves to the base rule, the canvas at the size, the dot [decision: decisions-made-product-216.md]
@@ -1164,6 +1204,7 @@
 - designer-video-item.md: Palette > Content > Video: a <video> with controls, no autoplay; its panel (file, poster, "Use a frame of the video", switches), "Fill its box", what a player holds
 - designer-widget-ghosts-and-edit-chips.md: Canvas ghost records of listing widgets (designer/widget_ghosts); the edit pencil on records (pg_sw_add_edit_chip()): who sees it, inline !important look, its page stylesheet.
 - designs-list-held-drafts.md: "Put on the site" on the designs list leaves a draft that a release bundle, an experiment or a prototype link's approval holds, and its notice names what holds it (#18887)
+- detail-date-filter.md: A detail widget keeps back what its list keeps back: the Site health hint "Detail Date Filters" and the upgrade step that adds the date filter of the list; what counts, what it costs
 - display-conditions-hunt.md: Bug hunt of the display conditions outside widgets (visit facts, audience, page record) (2026-12-17): two faults fixed, what read clean, what was left
 - document-paragraphs.md: A .docx, .md or .txt turned into the paragraphs the designer's document reader takes (includes/fn/document_paragraphs.php): styles, bold leads, pictures taken out, limits, how much was read
 - document-reader.md: The designer's document reader (assets/js/pg_document_reader.js): paragraphs with their styles in, sections with kinds, items and unsure marks out; pasted text to paragraphs; rules, test
@@ -1171,6 +1212,7 @@
 - document-start-hunt.md: Bug hunt of the designer's "From a document" start (2026-12-18, 2026-12-22): what was fixed, what read clean, what was left
 - document-start.md: The "From a document" start as built (FD3): where it opens, the form, the rows and their kind list, Build the page, designer_document.php, the pictures, the tests
 - document-to-page.md: A page from a document ("From a document" start, "Page from a document"): what it is, what binds it (words never changed, nothing sent before "Sort it for me"), its parts and which file holds each [decision: decisions-made-product-108.md]
+- draft-view-access.md: Who views a draft and the records of a draft's form: the folder the draft is published to decides; the functions a page gate, a list, a named person and a picker ask.
 - dynamic-region-in-designer.md: A dynamic region placed in the visual designer: the region node's attribute ($dregion_attribute), its PHP code as a code-view tab for administrators, the dynamic_region_code endpoint
 - editor-a11y-measurements.md: Contrast and target size measured on the editor's canvas are kept with the accessibility report: seo_issue rows with source editor:<time>, replaced on each save, left alone by the nightly pass
 - editor-audit-panel.md: Editor audit panel Accessibility section: rows per registry concept, the rendered draft's a11y findings, canvas checks under them, badges via data-pg-node
@@ -1190,6 +1232,7 @@
 - express-order-legal-documents.md: Checkout document boxes and KVKK lines in the designer's express order tree: legal_* field bindings, has_legal_documents / has_legal_kvkk* flags, __legal_* tokens, sentence split of the label
 - express-order-store-credit-box.md: The "Use my store credit" box of the designed Express Order page (#19697): the built-in box, the eo_store_credit place, saved pages without it, when it is drawn, two quick clicks and a lost connection
 - feature-off-widget-badge.md: The designer badges every system widget of a switched-off site feature (shop, Calendars, Ads, ERP, affiliate program) and its panel says so in one amber line with a link to the switch
+- fee-form-campaign-at-payment.md: A form with a fee starts its "custom form submitted" e-mail campaigns at the payment, once; the delay counts from it; what a flow made of such a profile starts on [decision: here]
 - feed-conditional-answer.md: A ?rss=true answer's ETag, Last-Modified and 304: only a matching If-None-Match (compressed tag too) answers 304, never If-Modified-Since alone, never for a signed-in reader
 - feed-full-text.md: A form feed item's full text (2026.11.0, 11.0.300): the RSS role Content, content:encoded under the Structured data switch, cleaned as the page prints it, absolute addresses
 - feed-pictures.md: Feed pictures (2026.11.0): every media field of a record as enclosure plus Media RSS, the product gallery as g:additional_image_link, one media field list
@@ -1203,10 +1246,12 @@
 - folder-view-hunt.md: Bug hunt of the Folder View widget and the classic folder view page: chat attachments listed, settings lost on conversion; what read clean
 - folder-view-widget.md: The Folder View widget (classic "folder view" page type): settings and their fallback, the folder tree as a main loop plus nested folder_view.children lists, row tokens, flags, what is left out.
 - form-awaits-reply-switch.md: The "Waits for a reply" switch of a form, in the designer's form settings and on the panel's custom form settings; shows the rule's answer until changed; not on a content form; what a save stores [decision: decisions-made-product-160.md]
+- form-box-own-name.md: A Switch or Checkbox added to a designed form, or a copied field, takes a field name and an element id of its own when they are taken (#21569); which boxes go on sharing one name on purpose
 - form-conditions-drawing.md: Drawing of a designed form's wider conditions in words, boards C1 to C3: the condition rows of the Form Field panel, the rule on a field group and a step, the canvas switch "Try the form" [decision: decisions-made-product-161.md]
 - form-feed-detail-access.md: A form list's ?rss=true item whose detail page is not public is a teaser (title, link, guid, pubDate, category; no description, no media), whoever asks; both feeds (#11462, bug #11440) [decision: decisions-made-product-109.md]
 - form-feed-item-dates.md: The date and order of a form list's RSS items, designed or classic: the moment the list first shows a post planned ahead, else the day it was sent; how the 50 are picked and what it costs
 - form-feed-item-guid-enclosure.md: A form feed item's guid is unique per record (permalink with a detail page, page#code without one); a typed media address gets length 0 and a type from its extension, or no enclosure [decision: decisions-made-schema-61.md]
+- form-field-added-after-field.md: A Form palette item added by double-click lands after the selected field, never inside it (#21510); which box counts as one field, what still takes it inside, whose legend names a check box
 - form-field-errors-before-sending.md: A designed form field the browser refuses says what is wrong in text beside it, linked by aria-describedby: pg_cf_validation_script() (#9054)
 - form-field-errors.md: Which controls a refused server submission marks (is-invalid, aria-invalid, linked invalid-feedback) on designed forms, member widgets and classic liveform fields (#4458).
 - form-item-ai-summary.md: AI on a designed form item view (2026.4.8): four assistant links and when they fill, the prompt setting, the in-browser summary wired by bindings, why the box is an aside, the translator bridge.
@@ -1227,8 +1272,10 @@
 - form-list-url-filters.md: form_list_view filters valued from the page address: reserved names, value rules, who passes the address, canonical/title/noindex, token, flags, feed
 - form-list-viewer-filter.md: A form list's viewer filter (submitter, editor, watcher, ORed): who counts as which; watchers of the detail page, classic or designed with a record view of the list's form
 - form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
+- form-mail-option-text.md: The e-mails of a form made in the designer print a choice's text ("Istanbul"), not its stored value ("34"); a classic form prints the stored value as before, and what stays the value everywhere [decision: here]
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
 - form-one-answer.md: A form that takes one answer of each member keeps that promise when two devices post at once and when a saved form is sent later; what refuses a draft (#20724)
+- form-option-renamed-lists.md: A designed list, record page and feed after a choice is renamed: address and fixed filters, order, search, conditions, files, what is left [decision: decisions-made-product-374.md]
 - form-option-renamed.md: An option of a form field given another value keeps its earlier answers (rules.earlier): the writers, a rename told from a new option, a swap, the readers, what the save says
 - form-payment-step-hunt.md: Bug hunt of a form's payment step (2026-12-18): designer fee bounds, fee order billing address, held mail confirmation link; what read clean, what was left
 - form-payments-hunt.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
@@ -1284,6 +1331,7 @@
 - layout-type-converter-order-preview.md: Order preview layout files into the order preview widget (LE9d, #11667): its map, the new flags and tokens, the converter rules it added, differences, starting sites
 - layout-type-converter-photo-gallery.md: A photo gallery page's layout file into the Photo Gallery widget's design elements (LE8a): the two loops as one list by row flags, what each piece becomes, the new flags, the starting-site texts
 - layout-type-converter-search-results.md: A search results page's layout file into the Search Results widget (LE10d, #11764): the three lists as places of one list, row and layout flags, the search box, starting sites
+- layout-type-converter-shared-tags.md: An if/else of a layout file whose branches open a wrapper and share the closing tag after it (the shop pages' first column): how the converter draws both cases, and what it reports instead
 - layout-type-converter-view-order.md: View order layout files into the order view widget (LE9e, #11688): its map, the widget's new flags and tokens, what is reported, the known differences
 - layout-type-converter.md: A page type's layout file into its widget's design elements (LE6): pg_layout_convert(), the piece map, form list and item view pieces, the dropped list, the run; other types in their own files
 - layout-type-overview.md: Start file for a page type's layout file turned into its widget's design elements (LE6-LE10d): what the converter is, the rules kept, which file holds each type's map [decision: here]
@@ -1320,8 +1368,10 @@
 - legacy-layouts-output-pass.md: Where a Bootstrap 5.3.8 design's page prints its page type's 5.3.8 names (LL3, #9143): the gate, the part mapped, the code tab's line, the sandbox pictures
 - legacy-layouts-shapes.md: The names a page type's markup took from its tag or parent in Bootstrap 3 and the layout pass writes on a bootstrap5 design (LL4, #9170): rules, what stays by hand
 - legacy-materialize-trial.md: The LB1b hand trial: a Legacy design whose theme loads Materialize, Bootstrap 5.3.8 beside it as a trial design loads it; names both own, what each sheet does to the other [decision: decisions-made-product-48.md]
+- legacy-moved-look.md: A classic page keeps its look after the bulk move: menu, login and cart widgets draw the classic region's markup, photos stay bare, videos keep {path}; what a site moved earlier does
 - legacy-one-door.md: One door for a classic style (LE3): every open lands on the move screen ticked, dry run in three groups, Convert, "Open the design" [decision: decisions-made-product-174.md]
-- legacy-overview.md: Start file for moving classic styles to the visual designer: owner decisions, the Legacy design of a set, which file holds each step (LD, LG1-LG7, LE1-LE12), the rules kept, what is open [decision: decisions-made-product-21.md, decisions-made-product-23.md, decisions-made-product-43.md]
+- legacy-overview.md: Start file for moving classic styles to the visual designer: owner decisions, the Legacy design of a set, which file holds each step (LD, LG1-LG7, LE1-LE12), the rules kept, what is open [decision: decisions-made-product-21.md, decisions-made-product-23.md, decisions-made-product-407.md, decisions-made-product-43.md]
+- legacy-own-files.md: A classic style's own stylesheets and scripts move with it to the Page Design Studio, smart_cache() addresses included; the dry run's band names a file the design will not load
 - legacy-page-parts.md: The move run's page_parts step (LE2, #11159): region nodes in moved pages and in the components the run made become components and widgets; Login, Cart, Comments Block in frame and page_parts
 - legacy-region-preview.md: The canvas's true picture of every region node (LE4): markers around each region tag, designer/legacy_region_preview, the band and pill, the match, who may ask
 - legacy-run-starters.md: Where the legacy-editable run gets a widget's starter layout for a stock-layout page (step LE5b): built in the browser at Convert and posted, never a PHP twin or an empty tree [decision: here]
@@ -1336,7 +1386,8 @@
 - legacy-to-designer-report.md: The "Move to the Page Design Studio" readiness report (LD1, #6219): what it lists per classic style, its sets (LG4), its state, the "What stays classic" card (#6488), the rules the whole move keeps [decision: decisions-made-product-21.md, decisions-made-product-3.md]
 - legacy-to-designer-run-loading.md: Each step of the move to the Page Design Studio loads the converter file it calls; the regions step stopped on a fatal before it did (problem report, PR #17231)
 - legacy-to-designer-run.md: The run of the bulk move to the visual designer (LD2b, #6421): Convert under a dry run, the steps per style, cursor, lock, screen requests, job tick, kept reports, what a resume skips
-- legacy-types-step.md: The move run's types step (LE5b): a moved page's own System region becomes its page type's widget from a starter built in the browser at Convert; the "Page types" dry run row
+- legacy-types-measured.md: Which page types the bulk move converts (none in 2026.11.0): the architect's rule, the list of measured kinds, what the dry run says, and the figures measured on the home-1 set [decision: here]
+- legacy-types-step.md: The move run's types step (LE5b): it converts no page type in 2026.11.0, the list of kinds measured to look the same is empty; the dry run row that says so; how the step works for a listed kind
 - link-button-inline-children.md: Spans and icons inside a link or button: two ways to hold them, why an inline edit keeps a link's markup, which drops a button accepts, where the label prints beside children.
 - link-target-in-attrs.md: A link's window and rel: props first, _attrs when the prop is empty (link and button link, server and canvas alike), the selection-time fold, starter trees and templates, page bodies drawn before
 - list-editor-twin-values.md: How the editor's _swListOffset() and _swUrlParamName() read a stored value that is not a plain number or name, alike with pg_sw_list_offset() and pg_sw_url_param_name() on the page
@@ -1351,6 +1402,7 @@
 - magazine-for-subscribers-hunt.md: Bug hunt of a magazine that sells its articles to subscribers (2026-12-24, #19396): what a visitor, a reader and an editor meet around a paid article; what was fixed, what read clean, what was left
 - magazine-month-hunt.md: Bug hunt that follows a small magazine's month (2026-12-23), from a draft to an old article put back live; what was fixed, what held, what was left
 - markdown-component.md: The Markdown palette component (DO26): the reader pg_markdown_html() and its twin PGMarkdown, what it draws, the safe addresses, the part 'markdown', where the text is edited and translated
+- markdown-link-words.md: Which words a link or a picture of the Markdown component may hold: paired square brackets, an inner link wins; the one-pass reader, its cost on a hostile line, long addresses
 - markdown-tree-search-hunt.md: Bug hunt of the designer Markdown reader and its twin, and of the search over designer trees (2026-12-18, PR #16221): seven faults fixed, what read clean, what was left
 - member-email-asked-once.md: Registration and membership activation ask for the email once: email_verify optional, a typed copy must match; starter layouts, templates, classic screens and the starter site changed
 - member-widgets-handlers-and-forms.md: Membership widgets (login/forgot/registration/membership): legacy handlers, pg_member_register/activate, control naming, form wrap, validation script.
@@ -1374,6 +1426,7 @@
 - multi-page-designer-editor.md: Editor screen code, save flow, JSON api.php body, the dirty check and unchanged pages, tab switching/menu/rename DOM rules, toolbar overflow, palette order and designer texts.
 - my-library-hunt.md: Bug hunt of the designer's My library (2026-11-26): an item saved, inserted as a copy, managed, exported and imported as a file; what was fixed, what read clean, what was left [decision: here]
 - new-design-feature-pages.md: The feature pages (sign-in, account, password, search; cart, checkout, order with the shop) a new design's first save writes from hello-pinegrap when the site has none; my_account.php without the page
+- new-design-in-site-search.md: The site search finds a published design template's pages and articles within seconds: pages without an index line are noted, the editor or the installer asks for a run for them alone (#21017)
 - new-design-template-tab-hunt.md: Bug hunt of New design › Template (2026-12-10): live picture queue, the still's cache and its address stamp, design_preview.php; one fix, what read clean, what is left
 - new-design-window.md: The New design window (#sdStartModal): the grouped rail of starts, one icon a start, each pane and its head, the foot's button, ?start=, how a later start is added [decision: decisions-made-product-151.md]
 - no-form-in-form.md: No form inside a form in the designer: semantic forms at any depth, widgets the server wraps in a form (_SD_FORM_WIDGET_TYPES), blocks, widgets and components that bring one.
@@ -1387,6 +1440,7 @@
 - options-panel-census.md: Start file of the Options panel census (DO1, 2026-11-24) and what was built from it (DO2 to DO26, done 2026-11-26): which file holds each row or component now [decision: decisions-made-product-105.md, decisions-made-product-110.md]
 - options-panel-states-hunt.md: Bug hunt of the Options panel states model and the census's other pure parts (2026-12-08): one fault fixed, one issue opened, what read clean
 - options-panel-style-labels.md: Labels of the options panel selects built from utility classes (selStyleGroup) and of the colour pickers: how options and placeholders are translated, the Text/Background Color row keys (#2046)
+- options-text-without-codes.md: Options "Text" of a content editor: shown without codes, typed words stored as text (_sdWordsOpen()); one icon per element (_sdIdIcon()); Compare's sentences (#21685)
 - order-form-schedule-open.md: Order Form's recurring_schedule opened into elements: heading, labels, hint and the three controls named by the server per product; what it does with a control taken away
 - order-form-widget.md: The Order Form widget (classic "order form" page type): handler and page row, list and drop-down layouts, row controls by name, flags, schedule section, what is left out.
 - order-preview-widget.md: The Order Preview widget (last classic checkout step): values from get_order_preview()'s custom-layout branch, page row, controls by name, sections, what is left out. [decision: here]
@@ -1460,6 +1514,7 @@
 - podcast-season-hunt.md: Bug hunt that follows a podcast's first season (2026-12-24): show and episode pages, a planned episode, the feed in a podcast app, a 90 MB sound file, alerts, a members' bonus episode, the numbers
 - preview-as-bar.md: The "Preview as" bar in the Preview window (PW3): the part previewas, the core hooks, the choice kept per page, what each chooser sends, the lines under the bar, the narrow sheet
 - preview-as-check.md: "Check all cases" of the Preview as built (PW4): where it starts, which cases it draws, how each is measured in the Preview's own window, the list, a row opening its case, the core hooks
+- product-choice-by-kind.md: The designed product page draws a choice by its attribute's kind (colour dot, swatch picture, buttons) and strikes an option no variant has; the function both product pages share (#21111)
 - product-name-sku-and-canvas-placeholders.md: Which product token is the SKU and which the store name, their Bind Data labels and canvas samples; the placeholder of a value with no sample; a bound section's canvas name (#4200)
 - product-option-names.md: Product page options for a screen reader (#18300): names of the attribute controls and the recipient list, the variant picked said in a status region, the no-match notice
 - product-page-empty-tabs.md: Designed product page: tabs without content are not shown (pages saved earlier, a variant without details, a tab set with nothing left); the link to the shop when the product is gone
@@ -1505,6 +1560,7 @@
 - prototype-page-whole.md: The Prototype view's selected page opened whole (PL3): the foot as a button, Show the whole page and Show less, the 6400 px limit, pinned viewport heights, the frames below moved, one open at a time [decision: decisions-made-product-78.md]
 - prototype-picture-check-numbers.md: The prototype canvas page picture check's measurements (PV7): both ways on a 41-page design, how and where each number was taken
 - prototype-picture-check.md: The prototype canvas page picture (PV7, architect 2026-11-16): the Preview document in a script-free readable frame, its sandbox and CSP, the link marker, the cap on live pictures [decision: here]
+- prototype-picture-key.md: The key of a Prototype view page picture (_sdProtoPicInput(), _sdProtoPicLook()): the page's markup and its look, so a palette, look, font or stylesheet change draws it again
 - prototype-picture-opening.md: The Prototype view opening a large design (#15660): the pictures' markup built in idle slices, their widgets asked for in batches of twelve, what is kept while the design is open
 - prototype-pictures-alive.md: How many page pictures the Prototype view keeps alive: a cap that follows the zoom (fewer when each is large, none below 15 %, at most 48), applied when a move ends; #15688's figures
 - prototype-places.md: Where the Prototype view keeps a moved frame or chip: frames shared on the design in the tab layout's proto (#6232), the rest per browser; the twin normalisers; what Tidy up clears
@@ -1543,6 +1599,7 @@
 - record-edit-in-place-canvas-row.md: The canvas row "Edit this record's content" / "Open the record" (RE4, #11690): where it shows, preview_record_open, a click, the bar's link for a product or an event
 - record-edit-in-place-overview.md: Start file of record edit in place: "Edit content here" in the Preview, "Edit this record's content" / "Open the record" on the canvas; why, what binds it, which file holds what [decision: decisions-made-product-108.md, decisions-made-product-159.md]
 - record-edit-in-place-preview.md: "Edit content here" in the designer's Preview (RE3, #11677): the part recordedit, the switch, how frames find elements, the controls in place, the foot bar, a field changed meanwhile
+- record-edit-in-place-rich-as-text.md: "Edit content here" on a formatted text: edited in its formatted form in the element that holds it, else in the panel; what a click, a letter and a click without a change do for every kind of field
 - record-edit-in-place-server.md: Server of a collection item's fields corrected in place from the designer's Preview (RE1, #11551): controls, rights, approval, changed-meanwhile check, write order, panel actions
 - record-edit-in-place-spots.md: Which bound elements of a page the Preview lets a person correct in place for one collection item, and with which control (RE2, #11583): PGRecordEditSpots, scopes, tokens, properties
 - record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names [decision: here]
@@ -1594,6 +1651,7 @@
 - rich-text-profiles.md: pg_sanitize_rich_text() profiles: visitor (default, site output), staff (the shared allow-list), editor (staff with marks as typed); what each drops and who passes which. [decision: decisions-made-product-39.md]
 - rss-feeds-hunt.md: Bug hunt of the site's RSS feeds (2026-12-19): a catalog list feed with the shop off, a product page feed link escaped twice; what read clean, what was left
 - school-trip-form-hunt.md: Bug hunt of a school trip (a designed form with a signature and a fee, from the parents' phones to the refund): what was fixed, what read clean, what was left
+- search-file-readers.md: Which person a file found by the site search is listed for, where that is asked (the file gate), what the counts are made of, which readers of search_items list files
 - search-index-item-parts.md: Parts inside a search index item (page render, events, classic records, a host's records): budget after each part, pause and resume, the part marker, what a tick that died keeps
 - search-index-panel-request.md: How update_search_index.php tells a background run from a web request, guards a web request (POST with the form token, #5819) and closes the session before drawing pages (#5817)
 - search-index-resumable-pass.md: update_search_index.php as a resumable pass (stages, cursor file, skip rule, run budgets, panel window requests, sweep against the pass start) and the hourly delta run between full passes
@@ -1660,6 +1718,7 @@
 - site-search-hunt.md: Bug hunt of the site's own search for visitors (2026-12-11): promoted and section results listed twice, the legacy page's untranslated prompt; what read clean and what was left
 - site-search-index-text.md: What text the site search index stores for a drawn page: main content only, no cookie window, shared header/menu/footer or link addresses (#4096)
 - site-search-query-and-freshness.md: Site search: the query text in MATCH, the binned and archived page filter (advanced and simple), record and file labels, the index made due after a template install (#3550, #3551, #3552)
+- site-search-record-rows.md: Site search finds a record by the Record rows its page shows (#20706): what the entry holds, what is left out, when a changed or deleted row renews it, other languages, cost [decision: here]
 - site-search-skipped-pages.md: Visual-editor pages site search never lists as items (bare product, record, error, checkout and order pages): pg_search_index_skipped_widget_types() (#9053)
 - site-search-translated.md: What the site search reads on a page served in another language (pages, products and groups, form records, a list's own search box), the words and ı/i, the order, the fences, and what it leaves out [decision: decisions-made-product-50.md]
 - site-search-turkish-i.md: Advanced site search finds "kahvaltı" for KAHVALTI and kahvalti: each word with i, I, ı or İ is searched in its i/ı readings (#4352); the simple LIKE search in the source language does not fold yet [decision: decisions-made-product-10.md]
@@ -1685,20 +1744,29 @@
 - start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids [decision: here]
 - store-template-front-end.md: Store template front-end fixes (#3621): footer contact column, no card hint at checkout, product tabs on one line, the product page's edit pencil on the widget and clear of headings.
 - stored-picture-stamp-output.md: A ?v= stamp stored in a region is written afresh at output by pg_version_assets(), so a picture changed by any door (Rotate, Optimize, delete and upload again, FTP) shows at once
+- studio-assistant-3d-drawings.md: 3D drawings in the Page Design Studio's Assistant tab, by Pinegrap AI and by Claude: guide, draft, its picture, placing it in a picture element, limits, rights, the draft's row on the work list
 - studio-assistant-attachment-refused.md: What the Studio's Assistant tab says when an attached file or folder cannot be used any more: Send from the box, "Go on" / "Start again" of a stopped request, a file just chosen (#17401)
 - studio-assistant-attachments.md: The Assistant tab's "+" menu (SA4, #14966): Upload a file into the design's folder, Choose a file, Choose a folder (the picker's folder mode), chips, what a request keeps and tells of each
 - studio-assistant-browser-check.md: The browser check of an Assistant proposal (SA8): the runner in the Studio's hidden Preview frame, what it tries, what never leaves the page
 - studio-assistant-browser-result.md: The browser check's result (SA8): kept on the proposal, the tool result an assistant reads, the card's line and "Check it now", when it runs by itself, what is left
+- studio-assistant-calls.md: The calls of the Studio's Assistant tab (ai_*): who may read a request and who may act on its proposal, the one list with the ids each call takes, how a new call is added [decision: here]
 - studio-assistant-check-hunt.md: Bug hunt of the Studio Assistant's server check after a proposal, the fixes it offers and the browser result read back (#16974): what was fixed, what read clean, what was left
-- studio-assistant-check.md: The server's check after every Assistant proposal (SA7): links, files, bound data, unfinished components; only new problems; answered once, then the card's line
+- studio-assistant-check-in-request.md: The browser check of a page an assistant changes runs before its answer when the Studio is open on that page: the wait, its ends, what the assistant is told, what counts as its fault (PR #21833)
+- studio-assistant-check-unchanged-page.md: "Check this page's design" on a page the request has not changed: what the Studio Assistant's check reads, what it says without the browser, and why a question no longer closes as "did not finish"
+- studio-assistant-check.md: The server's check after every Assistant proposal (SA7): links, files, bound data, unfinished components; only new problems; mended within two rounds, then the card's line
+- studio-assistant-component-alone.md: The Studio's Assistant tab on a shared component opened on its own (?component=): the sentence, the page it links, each state's sentence with no saved page, what asking there would take
 - studio-assistant-design-routes.md: The check of the Site API design routes against the Studio assistant's tools (PP4e): which tool or change kind covers each route, which are no tool on purpose, what is still owed
 - studio-assistant-details.md: Page details and design details as Assistant proposals (SA5): the operations page_details and design_details, their fields, how the Studio and the saved page apply them, the start rows, the B3 card
 - studio-assistant-drawing.md: Drawing of the Studio's Assistant tab (2026-12-11, in git at 52b0856fee): which board belongs to which step SA1 to SA13, what it fixes for the tab, the writing box, proposals, checks, the Console [decision: decisions-made-product-204.md]
+- studio-assistant-looks-back.md: An assistant reads the page with its own changes (read_page), runs check_design and mends what is found within two rounds; the list's lines; Claude's look and replaces (PR #21578)
 - studio-assistant-overview.md: Start file of the studio-assistant-* cluster: which file holds which part of the Studio Assistant's proposals, checks and permission; the whole Assistant is designer-assistant-overview.md
+- studio-assistant-page-css-cascade.md: Where css_add writes a changed value of a page's own CSS: unchanged values left out, when a later rule outweighs it, never past the selector's own @media rule, the card's line (#21790)
+- studio-assistant-page-css.md: An assistant's change of a page's own CSS: css_add adds rules, css replaces all only with the css_hash of what stands, what counts as read, the card's lost rules, Apply after a change (PR #21686)
 - studio-assistant-permission.md: An assistant whose application lacks Page design: the picker's line and "Give the permission", the settings rows' warning, who may give it, the Site Log line (SA7b) [decision: decisions-made-product-207.md]
 - studio-assistant-replace-place.md: Find and replace and "Place a component" as Assistant operations (SA6): replace_text_many and its hits, place_component (block, shared component, My library entry), find_components
 - studio-assistant-site-fault.md: A fault of the site while Pinegrap AI's Studio request is carried on ends it with "A system error occurred." and the error record's id, never "could not be reached" (SA7b, after #14983)
 - studio-button-busy.md: Page Design Studio buttons that wait for their own request keep the keyboard focus: _sdButtonBusy() instead of disabled, the guard against a second press, where the focus goes when the button is gone
+- studio-fixed-parts-layers.md: What stands over what in the Page Design Studio and its Preview window: the fixed bars, buttons and sheets, what gives way on a phone width, menus in a low window, how it was looked at
 - style-complete.md: pg_style_complete.js: smart completion in the designer code editors (attributes, CSS values, var(--…) tokens, Bootstrap JS API), no duplicate options, tests
 - style-copy-delete-binned-pages.md: Pages in the Recycle Bin and a style: a design's copy leaves them out, and they do not keep a classic style from going to the bin once the bin holds styles
 - style-fields.md: Smart completion in the designer's panel inputs: pg_style_fields.js (caret part, pick splice), the Attributes rows and Styles panel fields wired to it, when a list opens, how a pick is written
@@ -1737,6 +1805,7 @@
 - token-dictionary.md: System widget token namespaces (bare vs __ prefix), shared cart vocabulary, where token names may appear, old names kept as aliases, raw-HTML key escaping, row id uniquify, check_bindings.php.
 - town-hall-winter-hunt.md: Bug hunt of a small town hall's winter on the City Hall template in Spanish and Catalan (2026-12-25, #20476): reports, permits with a fee, dated notices, the year's figures; fixed, clean, left
 - town-library-hunt.md: A town library's autumn walked step by step (catalogue, search, reservations, loans in a Data table, reminders, a withdrawn title): what was fixed, read clean, not walked
+- translate-section-without-codes.md: The Translate section of Options for a content editor: source and translation as people read them, typed words stored as text, formatting kept (_sdTrWords() over _sdWordsOpen(), #21711)
 - tree-list-records-found.md: Records only a tree list ("Records that point at the record") leads to: how sitemap.xml and the site search find them, what is left out, the quick index update, what it costs (#18970)
 - tree-search-find-replace.md: Find & Replace over designer trees: the Designer Pages, Visual Designs and Shared Components scopes, how each writer saves a tree, pages held in the designer
 - tree-search-text-pieces.md: How Find & Replace and site search read one designer text in pieces: inline words and worded attributes, entities as shown, a sentence around its places (PR #16221)
@@ -1752,6 +1821,7 @@
 - variant-switch-page-parity.md: A picked variant shows what its page shows - an offer's strike-through price block (get_product price_block_html), the short description as photo alt, a rich text's value inside its markup [decision: decisions-made-product-40.md]
 - variant-switch-text-values.md: The variant chooser (pg_civ_variants.js) writes a bound value as text unless its key holds markup (HTML_FIELDS), as the server escapes the token; why the script decides, tests
 - veterinary-clinic-hunt.md: Bug hunt of a veterinary clinic (2026-12-25): own fields in the booking form, a record per animal, the yearly reminder, a no-show and a walk-in; fixed, clean, left
+- visit-conditions-panel.md: "Show by the visit" (Options › Advanced) on an element outside a widget: wired without a binding list in the card (#20955), its undo steps, what the trial walk saw
 - welcome-page-confirm-link.md: The designer's line on a welcome e-mail page without the "Confirm my address" link, its "Add the link" button, and the one rule for "the layout carries the link" (#20667)
 - widget-accessible-names.md: Names and keyboard use in system widget output: CAPTCHA answer id and label, no empty liveform ids, product carousel link names, the login region's account toggle as a button.
 - widget-address-params.md: How the system widgets read a value from the address (?r=, ?cancelled=, ?query=): one value only, an array is no value; the warnings #5173 fixed
@@ -1809,6 +1879,7 @@
 - widget-lists-product.md: Product lists in the catalog detail and listing widgets (W9): images, attributes, products bought together and bundle contents; where rows are read, group cards, the cross-sell block, what is left
 - widget-lists.md: Lists inside a widget record (#1680): loop_area + props.source, sources and tokens, span and published rows, pass stage 2, empty lists, escaping, nesting, edit pencil, get_file
 - widget-loop-position.md: Row position tokens of widget lists (#1597; __loop_index, __loop_count, first/last/odd/even): row marks only when used, filled by the finish pass per printed page, what counts as a row.
+- widget-loop-tail-table-row.md: A block added at the end of a widget's loop (form answers, gift card, payment schedule) stands in a table row of its own when the loop repeats table rows (#21994)
 - widget-own-boxes-once.md: Offers and messages the cart and Express Order widgets add by themselves stand once, where the design shows none; a bound box or list of the cart and product page keeps its classes and conditions
 - widget-parts-anywhere-editor.md: W17b (#3111): the designer copies or moves a read-only element of a detail widget out as a part (partOf), refuses what the server would not draw, previews it
 - widget-parts-anywhere.md: W17 parts anywhere (#3074, #3085, #3111): a read-only part of the page's record placed outside its detail widget, drawn by that widget's renderer in the same request
@@ -1817,6 +1888,8 @@
 - widget-placement-settings.md: W21 per-placement content of a system widget (#2326 #2345): what a placement may narrow, props.placement, the pg-placement marker, narrowing rules, the panel section, records filter.
 - widget-repeat-placement-ids.md: A system widget drawn twice on one page (header and offcanvas): the per-placement id suffix of its static part and of its main loop's rows, which renderers use it, the fault it fixed.
 - widget-search-like-pattern.md: How the form data list search and the simple site search of the system widgets build their LIKE pattern, and the backslash fault #5160 fixed
+- widget-settings-two-windows.md: A system widget's settings changed in two Page Design Studio windows: every row reads the stored settings, changes its own value or list entry and writes; what the form binding clears (#21581)
+- widget-shows-other-page.md: A widget whose settings choose another page: who sees that content on an open page when the chosen page is private, and the line in the settings that says it
 - widget-starters-detail.md: W20b-2 whole-layout starters of the detail widgets (#3234): the starterKeep markers that put the Default tree's parts in place, what each kind keeps, one main loop
 - widget-starters.md: W20b layout starters (#3179): style-neutral layouts per widget kind shipped as files, the gallery's fourth source, how the editor builds one, the kinds, the binding test [decision: decisions-made-product-4.md]
 - widget-switch-hunt.md: The widget switch of the designer's Options panel read in the running designer: two faults opened as issues, what read clean, what was left

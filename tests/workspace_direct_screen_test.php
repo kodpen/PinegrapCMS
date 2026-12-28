@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/command_registry.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The body of one method of the channel screen in workspace.js, or ''.
@@ -154,6 +155,14 @@ function test_workspace_direct_head_parts()
 
 // The composer: "Message {name}", @ names nobody, the empty talk's line and
 // the line of a talk whose other person left the team.
+function test_workspace_direct_phone_way_back_is_the_arrow()
+{
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
+
+	pg_assert_true((bool) preg_match('/@media \(max-width: 767\.98px\) \{\s*\.ws-head-direct > \.ws-channels-toggle \{[^}]*width: 2rem;[^}]*\}\s*\.ws-head-direct > \.ws-channels-toggle > \.ws-channels-toggle-label \{\s*display: none;\s*\}/', $css), 'on a phone the word gives its room to the name');
+	pg_assert_contains("toggle.setAttribute('aria-label', toggle.title);", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the arrow keeps its accessible name');
+}
+
 function test_workspace_direct_composer_and_lines()
 {
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');

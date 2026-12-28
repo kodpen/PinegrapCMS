@@ -52,6 +52,7 @@ function ws_flow_versions_test_routes()
 function test_workspace_flow_resume_refusal()
 {
 	pg_assert_same('', ws_flow_resume_refusal('paused', 4));
+	pg_assert_same('not_own', ws_flow_resume_refusal('paused', 4, 7, 9), 'a version an earlier owner published');
 	pg_assert_same('no_version', ws_flow_resume_refusal('paused', 0));
 
 	foreach (array('draft', 'live', 'binned', '') as $status) {
@@ -67,7 +68,7 @@ function test_workspace_flow_resume_writes_once()
 	$check = ws_flow_versions_test_source('ws_flow_resume_check');
 
 	pg_assert_contains('ws_flow_share_manager($viewer, $flow)', $check);
-	pg_assert_contains("ws_flow_publish_check(\$viewer, array('draft' => (string) \$version['graph']) + \$flow)", $check);
+	pg_assert_contains("ws_flow_publish_check(\$viewer, array('draft' => (string) \$version['graph']) + \$flow, ", $check);
 
 	$resume = ws_flow_versions_test_source('ws_flow_resume');
 

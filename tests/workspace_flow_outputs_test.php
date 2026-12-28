@@ -164,6 +164,7 @@ function test_workspace_flow_outputs_answered()
 		'row_get'     => array('ws_step_row_get_data'),
 		'rows_get'    => array('ws_step_rows_get_data'),
 		'record_get'  => array('ws_step_record_get_data'),
+		'records_find' => array('ws_step_records_find_do', 'ws_step_records_find_sums_said'),
 		'contact_group' => array('ws_step_contact_group_do'),
 		'list_records' => array('ws_flow_records_data'),
 		'ai'          => array('ws_step_ai_parse'),

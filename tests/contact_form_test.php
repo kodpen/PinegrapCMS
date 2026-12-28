@@ -327,7 +327,7 @@ function test_contact_form_keeps_a_group()
 
 	$root = dirname(__DIR__) . '/pinegrap/';
 	pg_assert_contains('pg_contact_form_problem($user, $contact_groups, $_POST, 0)', file_get_contents($root . 'add_contact.php'), 'create checks');
-	pg_assert_contains('pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id)', file_get_contents($root . 'edit_contact.php'), 'edit checks');
+	pg_assert_contains('pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id, $untouched)', file_get_contents($root . 'edit_contact.php'), 'edit checks');
 }
 
 function test_contact_form_markup_fixes()
@@ -376,7 +376,7 @@ function test_contact_form_affiliate_code_taken_is_a_refusal()
 	pg_assert_same(array('TAKEN', 5), end($seen), 'the trimmed code, the contact itself left out');
 
 	$form = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/forms/contact_form.php');
-	pg_assert_contains('pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true)', $form, 'the save check asks it');
+	pg_assert_contains('pg_contact_form_affiliate_code_refusal($post, $contact_id, $check_code)', $form, 'the save check asks it');
 }
 
 // A User (role 3) who reaches a contact only through a group filled by
@@ -446,7 +446,7 @@ function test_contact_form_affiliate_code_with_commissions_stays()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 	$problem = substr($source, (int) strpos($source, 'function pg_contact_form_problem('), 2500);
-	pg_assert_contains('pg_contact_form_affiliate_code_change_refusal($post, $contact_id, AFFILIATE_PROGRAM == true)', $problem, 'the save asks it');
+	pg_assert_contains('pg_contact_form_affiliate_code_change_refusal($post, $contact_id, $check_code)', $problem, 'the save asks it');
 }
 
 // The code of an approved affiliate changed on Edit Contact got no key code:

@@ -35,7 +35,7 @@ function pg_page_put_away($folder_id, $folder_archived)
 /**
  * The page a request names by its number, when it is of the type the script
  * serves and this visitor may open it (pg_page_put_away(),
- * check_view_access(): the readers the page itself is held to).
+ * pg_page_view_access(): the readers the page itself is held to).
  *
  * @param mixed  $page_id    as it came with the request
  * @param string $page_type  the type the script serves, '' for any page; a
@@ -83,7 +83,7 @@ function pg_page_for_visitor($page_id, $page_type, $signing_up = false)
 
     if (!$page
         || pg_page_put_away($page['page_folder'], $page['folder_archived'])
-        || !check_view_access($page['page_folder'], $signing_up)
+        || !pg_page_view_access($page['page_id'], $page['page_folder'], $signing_up)
     ) {
         return null;
     }
@@ -93,6 +93,26 @@ function pg_page_for_visitor($page_id, $page_type, $signing_up = false)
         'page_name'   => (string) $page['page_name'],
         'page_folder' => (int) $page['page_folder'],
     );
+}
+
+/**
+ * Whether this visitor may see another page inside the page that is drawn: a
+ * classic System region that names a page asks that page's right to view. The
+ * page a region draws for itself is not asked, its address was. An e-mail
+ * being sent goes to its recipient, not to whoever makes the request, so it is
+ * not asked either. The folder's access type decides, archived or not.
+ *
+ * @param int  $page_id   the named page
+ * @param int  $folder_id its folder
+ * @param bool $sent      true while an e-mail is drawn to be sent: its sender
+ *                        gives get_page_content() the dynamic property
+ *                        'email_sent', never anything of the request. The
+ *                        body of a campaign somebody makes asks its maker
+ * @return bool
+ */
+function pg_region_page_shown($page_id, $folder_id, $sent = false)
+{
+    return $sent || pg_page_view_access($page_id, $folder_id);
 }
 
 /**

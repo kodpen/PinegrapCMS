@@ -23,6 +23,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/offers.php');
+
 // The API's condition and result type names and the editor's stored ones.
 function api_offer_condition_type_map() {
 
@@ -851,6 +853,8 @@ function api_offers_create($params) {
 
 	}
 
+	api_sale_flag_stop($payload['offer'], true);
+
 	$clean = api_offer_create_checked($payload);
 
 	$code = $clean['offer']['code'];
@@ -889,6 +893,8 @@ function api_offers_duplicate($params) {
 		api_fail_validation($error, $field);
 
 	}
+
+	api_sale_flag_stop($payload['offer'], true);
 
 	$clean = api_offer_create_checked($payload);
 

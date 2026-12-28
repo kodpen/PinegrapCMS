@@ -1,0 +1,34 @@
+---
+name: workspace-flows-assist-memory
+description: Which memory a flow's assistant job and a scheduled job read: the box's Memory choice, a channel shared with a guest, read_memory in a job, what a job may not write
+---
+
+## What does each choice of Memory on the box give a job?
+- One function, `ws_assist_memory_given()` (`includes/workspace/assistant_memory.php`, #21878), for Pinegrap AI, a model assistant, Claude, an application and an MCP agent.
+- No memory: none.
+- General (a new box's choice where the person may read the general memory): the general memory and the report channel's, from the one builder `ws_memory_brief()`: every text that fits 8,000 characters (`WS_ASSIST_MEMORY_MAX`) whole, the general ones first, the rest as an index. Before, the general memory alone, and what did not fit was not named.
+- Chosen, One, Tag: those records, whole, cut at 8,000 characters.
+- Of every choice only what everybody may open who reads what the job writes: `workspace-flows-assist-readers.md` (#22006). The working notes too.
+- The box's own working notes come last with every choice while "Keep working notes" is on (`workspace-flows-assist-notes.md`).
+- Never a person's own memory: others read what a job writes.
+- The box says under the choice which memory the job reads.
+
+## What does a job in a channel shared with a guest read?
+- That channel's own records alone, whatever the box says, and nothing where the flow writes the answer into another channel too.
+- Decided as each request of the job starts and again at each read, so a share made after the flow, or taken back, counts.
+
+## How does a job read one more record?
+- With General only: Pinegrap AI and a model assistant by `read_memory`, Claude by `GET /workspace/claude/requests/{id}/memory`; no other channel's record opens. The job record lists it as memory read.
+- An application and an MCP agent have no way to read one in a job, so they get no index, only the sentence that some entries were left out.
+- A model assistant whose test does not hold gets nothing of General. The second pair of eyes reads no memory.
+
+## Which scheduled jobs read the memory?
+- A flow on a schedule as any flow. "Ask an agent" and an agent woken by its schedule ask in a channel, so they read as that channel's request (`assistant-memory-digest.md`). So does the daily digest, Pinegrap AI's or a model assistant's as well as Claude's.
+- "Ask Pinegrap AI" (kind `ai`) is handed its prompt and text alone.
+
+## May a job write the general memory?
+- No: it has no tool for it, its working notes go to its report channel, and its token reaches no memory route.
+
+Tests: `tests/assistant_memory_job_test.php`.
+
+Related: workspace-flows-assist-readers.md, assistant-memory-digest.md, channel-memory-kinds.md, workspace-flows-assist-jobs.md

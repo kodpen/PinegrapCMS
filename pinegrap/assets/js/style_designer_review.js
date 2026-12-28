@@ -31,7 +31,7 @@ StyleDesigner.definePart('review', function (K) {
     function _rvValue(e) {
         if (e.kind === 'mixed') return '<span class="sd-review-v sd-review-word">' + esc(_sdT('— Multiple —')) + '</span>';
         if (e.kind === 'none') return '<span class="sd-review-v sd-review-word">' + esc(_sdT('none')) + '</span>';
-        return (e.kind === 'color' ? '<span class="sd-color-preview ' + esc(e.swatch) + '" aria-hidden="true"></span>' : '') +
+        return (e.kind === 'color' ? K._sdDotHtml(e.swatch) : '') +
             '<span class="sd-review-v" title="' + esc(e.value) + '">' + esc(e.value) + '</span>';
     }
 

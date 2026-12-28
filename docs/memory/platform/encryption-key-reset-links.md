@@ -13,6 +13,7 @@ module: encryption_key, booking_link_again
 
 ## In which order are the key and the hashes written?
 - `pg_encryption_key_reset_write()` keeps the order (#20124). On a site with its own key a reset holds the hashes and the key's line together: the hashes are made in one transaction, `config.php` is written inside it, and it is committed only when the file was written. A reset that stops half way leaves no hash made with a key that was never written, and one whose hashes cannot be made writes no key.
+- Before either, the old key is kept for the marks made with it (`core/person-marks-outlive-key-reset.md`).
 - A site without its own key makes the hashes first: no link is accepted there until the key is written, and one made before must not open after it.
 
 ## How do staff give a new link?

@@ -59,6 +59,7 @@ $direction_titles = array(
 );
 
 $output_rows = '';
+$output_deposits = '';
 $base_currency = erp_base_currency();
 
 foreach ($folded['accounts'] as $account) {
@@ -84,12 +85,18 @@ foreach ($folded['accounts'] as $account) {
         }
     }
 
+    // A deposit to be given back is named under the table, in no column.
+    foreach (erp_held_deposit_staff_texts($account['held_deposit_in'], $direction) as $deposit_text) {
+        $output_deposits .= '<li>' . h($account['label'] . ': ' . $deposit_text) . '</li>';
+    }
+
     $output_rows .=
         '<tr>
-            <th scope="row" class="text-wrap" data-sort="' . h($account['title']) . '"><a href="edit_erp_account.php?id=' . $account_id . '" class="pg-link-body-emphasis">' . h($account['title']) . '</a>'
+            <th scope="row" class="text-wrap" data-sort="' . h($account['label']) . '"><a href="edit_erp_account.php?id=' . $account_id . '" class="pg-link-body-emphasis">' . h($account['label']) . '</a>'
                 . '<div class="pg-text-meta fg-secondary">' . h(lang(array('string' => '{var:1} document(s)', 'vars' => (int) $account['count']))) . '</div></th>
             ' . $output_cells . '
-            <td class="text-end fw-bold" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?' . h($account_query . '&filter=open') . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a></td>
+            <td class="text-end fw-bold" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?' . h($account_query . '&filter=open') . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a>'
+                . (($account['own_debt'] > 0) ? '<div class="pg-text-meta fg-secondary fw-normal">' . h(lang(array('string' => 'We owe, due: {var:1}', 'vars' => erp_money_out((int) $account['own_debt'])))) . '</div>' : '') . '</td>
             <td class="text-end' . (($account['unallocated'] > 0) ? '' : ' fg-secondary') . '" data-sort="' . (int) $account['unallocated'] . '">' . h(erp_money_out((int) $account['unallocated'])) . $output_unallocated_in . '</td>
         </tr>';
 }
@@ -119,6 +126,15 @@ $output_fx_note = erp_fx_enabled()
 // table was lowered by it.
 $output_unallocated_note = ($folded['totals']['unallocated'] > 0)
     ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . lang('Unallocated is the money on the account that is not matched to a document yet. It is not taken off the total.') . '</p>'
+    : '';
+
+// The firm's own due debt stands under an account's total for the same reason.
+$output_own_debt_note = ($folded['totals']['own_debt'] > 0)
+    ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . lang('"We owe, due" is what you owe the account on its own invoices that are due. While it covers what is overdue no reminder goes out; it is not taken off the total.') . '</p>'
+    : '';
+
+$output_deposit_note = ($output_deposits !== '')
+    ? '<ul class="pg-report-frame-note list-unstyled px-7 py-5 mb-0" id="erp_aging_deposits">' . $output_deposits . '</ul>'
     : '';
 
 $openings = erp_openings_side_total($direction, $as_of);
@@ -198,7 +214,7 @@ pg_page_shell(array(
                     <span class="pg-report-frame-note">' . h(prepare_form_data_for_output($as_of, 'date', false)) . '</span>
                 </div>
                 <div class="pg-report-frame-body">' . $output_table . '</div>
-                ' . erp_on_road_line_html(($is_today && ($direction === 'sales')) ? $folded['totals']['on_road'] : 0) . $output_unallocated_note . $output_openings_note . $output_fx_note . '
+                ' . erp_on_road_line_html(($is_today && ($direction === 'sales')) ? $folded['totals']['on_road'] : 0) . $output_unallocated_note . $output_own_debt_note . $output_deposit_note . $output_openings_note . $output_fx_note . '
             </section>
         </div>
     </div>

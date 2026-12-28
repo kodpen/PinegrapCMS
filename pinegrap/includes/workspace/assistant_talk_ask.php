@@ -37,13 +37,32 @@ if (!defined('WS_TALK_PLACE_MAX')) {
 }
 
 /**
+ * Whether a talk draws the questions its assistant asks before a job
+ * (assistant_talk_questions.php). Defined false before this file is
+ * read, the tool is not offered, no round is read and nothing is sent.
+ */
+if (!defined('WS_TALK_QUESTIONS')) {
+    define('WS_TALK_QUESTIONS', true);
+}
+
+/**
+ * May an assistant ask its person before a job? (WS_TALK_QUESTIONS)
+ *
+ * @return bool
+ */
+function ws_talk_questions_on()
+{
+    return (bool) WS_TALK_QUESTIONS;
+}
+
+/**
  * Which assistant a line of a talk asks: the talk's own, unless the same
  * save asked it already. The line's words are not read: a name of another
  * assistant written in it asks nobody, the talk says who it goes to. Pure.
  *
  * @param string $assistant the talk's assistant (ws_channels.assistant)
  * @param array  $skip      ws_message_ask_skip()
- * @return string ai | claude | '' for nobody
+ * @return string ai | claude | model:<id> | '' for nobody
  */
 function ws_talk_ask_plan($assistant, $skip = array())
 {
@@ -62,13 +81,20 @@ function ws_talk_ask_plan($assistant, $skip = array())
  * has used the licence's tokens for the day. '' when it may ask. Pure but
  * for lang().
  *
- * @param string $assistant ai | claude
+ * @param string $assistant ai | claude | model:<id>
  * @param int    $waiting   the person's open requests to it
  * @param bool   $spent     Pinegrap AI's day of tokens is used up
+ * @param string $name      a model assistant's name
  * @return string
  */
-function ws_talk_ask_refusal($assistant, $waiting, $spent)
+function ws_talk_ask_refusal($assistant, $waiting, $spent, $name = '')
 {
+    if (ws_talk_model_id($assistant) > 0) {
+        return ((int) $waiting >= WS_AI_PER_PERSON)
+            ? lang(array('string' => '{var:1} already has {var:2} requests of yours waiting. Please wait for those to be answered.', 'vars' => array((string) $name, WS_AI_PER_PERSON)))
+            : '';
+    }
+
     if ($assistant === 'claude') {
         return ((int) $waiting >= WS_CLAUDE_PER_PERSON)
             ? lang(array('string' => 'Claude already has {var:1} requests of yours waiting. Please wait for those to be answered.', 'vars' => WS_CLAUDE_PER_PERSON))
@@ -84,23 +110,35 @@ function ws_talk_ask_refusal($assistant, $waiting, $spent)
 
 /**
  * Has Pinegrap AI used the licence's tokens for today, as the site last
- * learned it (pg_ai_quota_view())?
+ * learned it (pg_ai_quota_view())? A count at its limit is read again
+ * first, once in a few minutes (ws_ai_allowance_ask()): the allowance may
+ * have been raised.
  *
  * @return bool
  */
 function ws_talk_ai_spent()
 {
-    $view = function_exists('pg_ai_quota') ? pg_ai_quota_view(pg_ai_quota(), time()) : null;
+    if (!function_exists('pg_ai_quota')) {
+        return false;
+    }
 
-    return is_array($view) && ((int) $view['limit'] > 0) && ((int) $view['used'] >= (int) $view['limit']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+
+    if (ws_ai_allowance_room(pg_ai_quota(), time()) !== 0) {
+        return false;
+    }
+
+    ws_ai_allowance_ask();
+
+    return ws_ai_allowance_room(pg_ai_quota(), time()) === 0;
 }
 
 /**
  * After a person's line was written in their talk: the talk's assistant is
  * asked, as a discussion that follows an assistant asks it
  * (ws_thread_follow_ask()), but every line asks and a refusal is said. A
- * request while one of the talk is open waits behind it
- * (ws_talk_queue_free_sql()).
+ * line written while the assistant works is given to its open request
+ * (ws_talk_added_join()).
  *
  * @param array  $viewer
  * @param array  $channel    the talk
@@ -115,6 +153,29 @@ function ws_talk_ask($viewer, $channel, $message_id, $body, $skip = array())
     $assistant = ws_talk_ask_plan((string) ($channel['assistant'] ?? ''), $skip);
 
     if ($assistant === '') {
+        return $asked;
+    }
+
+    $model = (ws_talk_model_id($assistant) > 0);
+
+    // Written while the assistant works: the open request takes the line in
+    // (assistant_talk_added.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+
+    if (ws_talk_added_join($viewer, $channel, $message_id, $assistant) > 0) {
+        return $model ? array('agents' => array($assistant), 'models' => true) + $asked : array($assistant => true) + $asked;
+    }
+
+    if ($model) {
+        $made = ws_talk_ask_model($viewer, $channel, $message_id, $assistant);
+
+        if ($made !== '') {
+            ws_message_system($channel['id'], $made);
+        } else {
+            $asked['agents'][] = $assistant;
+            $asked['models'] = true;
+        }
+
         return $asked;
     }
 
@@ -142,6 +203,53 @@ function ws_talk_ask($viewer, $channel, $message_id, $body, $skip = array())
         : ws_ai_after_send($viewer, $channel, $message_id, $body, true);
 
     return $asked;
+}
+
+/**
+ * Asks a model assistant from a line of its talk: the request it makes
+ * waits for ws_model_kick(), as one asked in a channel does.
+ *
+ * @param array  $viewer
+ * @param array  $channel    the talk
+ * @param int    $message_id
+ * @param string $assistant  model:<id>
+ * @return string '' once asked, else the quiet line that says why not
+ */
+function ws_talk_ask_model($viewer, $channel, $message_id, $assistant)
+{
+    $agent = ws_talk_assistant_on($assistant) ? ws_model_agent_row(ws_talk_model_id($assistant)) : null;
+
+    if (!$agent) {
+        return ws_talk_closed_reason($assistant);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+    $missing = ws_setup_sentence($agent);
+
+    if ($missing !== '') {
+        return $missing;
+    }
+
+    $waiting = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests
+        WHERE requested_by = '" . (int) $viewer['id'] . "' AND status IN ('queued', 'sent', 'running') AND agent = '" . e($assistant) . "'");
+    $refused = ws_talk_ask_refusal($assistant, $waiting, false, (string) $agent['name']);
+
+    if ($refused !== '') {
+        return $refused;
+    }
+
+    list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
+
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, created_at" . $pv_column . ")
+        VALUES ('" . (int) $channel['id'] . "', '" . (int) $message_id . "', '" . (int) $viewer['id'] . "', 'queued', '" . e($assistant) . "', '" . time() . "'" . $pv_value . ")");
+
+    if ((int) mysqli_insert_id(db::$con) <= 0) {
+        return lang('The request could not be saved.');
+    }
+
+    ws_message_touch((int) $message_id);
+
+    return '';
 }
 
 /**

@@ -651,6 +651,9 @@ function pg_picture_tr_picture_delete($picture_id)
 
     pg_cloudflare_note_files(array($picture_id));
     db("DELETE FROM files WHERE id = '" . (int) $picture_id . "'");
+
+    pg_picture_load();
+
     pg_file_versions_delete_file($picture_id);
     @unlink(FILE_DIRECTORY_PATH . '/' . basename($name));
 }
@@ -743,6 +746,8 @@ function pg_picture_tr_holds_version($newest, $path, $stored, $matches)
  */
 function pg_picture_tr_live($file_id, $name)
 {
+    pg_picture_load();
+
     $newest = pg_file_versions_ready() ? pg_file_versions_newest($file_id) : null;
     $path = FILE_DIRECTORY_PATH . '/' . basename((string) $name);
     $stored = null;
@@ -842,6 +847,8 @@ function pg_picture_tr_prune($deadline)
     // The mark as the queue finds the rows now: a mark lost with a swept
     // data/temp is set again, one left by rows the prune dropped clears.
     pg_picture_tr_mark_check();
+
+    pg_picture_load();
 
     // The mark of the drawings that wait for a panel page, the same way.
     pg_picture_drawing_waiting();
@@ -1490,22 +1497,33 @@ function pg_picture_tr_save_rows($html, $languages, $base, $hosts, $query, $binn
         }
     }
 
-    if (!$saved['files']) {
-        return $saved;
+    if ($saved['files']) {
+        $saved['inserted'] = (int) $query(pg_picture_tr_wait_sql($saved['files'], $languages));
     }
 
+    return $saved;
+}
+
+/**
+ * The insert of a waiting row per picture and language; a row already there
+ * stays as it is. Pure but for the clock.
+ *
+ * @param int[]    $file_ids  one at least
+ * @param string[] $languages one at least
+ * @return string SQL
+ */
+function pg_picture_tr_wait_sql($file_ids, $languages)
+{
     $now = time();
     $values = array();
 
-    foreach ($saved['files'] as $file_id) {
+    foreach ($file_ids as $file_id) {
         foreach ($languages as $language) {
             $values[] = "('" . (int) $file_id . "', '" . e((string) $language) . "', 0, '$now')";
         }
     }
 
-    $saved['inserted'] = (int) $query("INSERT IGNORE INTO file_translation (file_id, language, state, created_at) VALUES " . implode(', ', $values));
-
-    return $saved;
+    return "INSERT IGNORE INTO file_translation (file_id, language, state, created_at) VALUES " . implode(', ', $values);
 }
 
 /**
@@ -1641,6 +1659,49 @@ function pg_picture_tr_texts_saved($texts, $user_id)
     if (((int) $user_id > 0) && ($html !== '')) {
         pg_picture_tr_page_saved(pg_designer_resolve_output_placeholders($html, (string) PATH), (int) $user_id);
     }
+}
+
+/**
+ * The read of which of some files are pictures with words. Pure.
+ *
+ * @param int[] $file_ids one at least
+ * @return string SQL
+ */
+function pg_picture_tr_record_files_sql($file_ids)
+{
+    return "SELECT f.id, f.folder FROM files f
+            WHERE f.id IN (" . implode(', ', array_map('intval', $file_ids)) . ")
+              AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.owner_type = 'file' AND u.owner_id = f.id)";
+}
+
+/**
+ * After a record was saved: the pictures with words in its upload fields, a
+ * post's cover among them, wait to be drawn as those of its texts do
+ * (pg_picture_tr_page_saved()).
+ *
+ * @param array $file_ids pg_tr_records_saved_sql()'s, null for a text's row
+ * @param int   $user_id  who saved it; pg_picture_tr_item_ready() was asked
+ */
+function pg_picture_tr_record_files_saved($file_ids, $user_id)
+{
+    $file_ids = array_unique(array_filter(array_map('intval', (array) $file_ids)));
+    $files = array();
+
+    foreach ($file_ids ? (array) db_items(pg_picture_tr_record_files_sql($file_ids)) : array() as $row) {
+        if (is_array($row) && !pg_folder_binned((int) $row['folder'])) {
+            $files[] = (int) $row['id'];
+        }
+    }
+
+    if (!$files) {
+        return;
+    }
+
+    if (db(pg_picture_tr_wait_sql($files, pg_picture_tr_languages())) && ((int) mysqli_affected_rows(db::$con) > 0)) {
+        pg_picture_tr_mark_set();
+    }
+
+    pg_picture_tr_texts_jobs($files, $user_id);
 }
 
 /**
@@ -2050,6 +2111,8 @@ function pg_picture_tr_doc_kind($doc)
     $board = !empty($doc['artboard']);
     $source = isset($doc['source']) && is_array($doc['source']) && $doc['source'];
 
+    pg_picture_load();
+
     if ($board && !$source) {
         return pg_image_editor_canvas_is_doc($doc) ? 'canvas' : '';
     }
@@ -2072,6 +2135,8 @@ function pg_picture_tr_doc_kind($doc)
 function pg_picture_tr_version_kind($row, $doc)
 {
     $source = (is_array($row) && isset($row['source'])) ? (string) $row['source'] : '';
+
+    pg_picture_load();
 
     if ($source === pg_image_editor_animation_source()) {
         $animation = pg_image_editor_animation_of(isset($row['doc_json']) ? (string) $row['doc_json'] : '');
@@ -2096,6 +2161,8 @@ function pg_picture_tr_version_kind($row, $doc)
  */
 function pg_picture_tr_live_doc($file_id, $name)
 {
+    pg_picture_load();
+
     $newest = pg_file_versions_ready() ? pg_file_versions_newest((int) $file_id) : null;
     $json = $newest ? (string) $newest['doc_json'] : '';
     $path = FILE_DIRECTORY_PATH . '/' . basename((string) $name);
@@ -2649,6 +2716,8 @@ function pg_picture_tr_keep($source, $language, $drawn, $fit, $doc_hash, $user_i
     $lock = pg_picture_tr_keep_lock_sql((int) $source['id'], (string) $language);
     $got = db_value("SELECT GET_LOCK(" . $lock . ", 10)");
 
+    pg_picture_load();
+
     if (($got !== null) && ((int) $got !== 1)) {
         @unlink($drawn['path']);
         return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
@@ -2699,6 +2768,8 @@ function pg_picture_tr_keep_write($source, $language, $drawn, $fit, $doc_hash, $
     $folder = $old ? (int) $old['folder'] : (int) $source['folder'];
     $name = $old ? (string) $old['name']
         : get_unique_name(array('name' => prepare_file_name(pg_picture_tr_picture_name($source['name'], $language, $drawn['extension'])), 'type' => 'file'));
+
+    pg_picture_load();
 
     if (pg_upload_name_blocked($name)) {
         @unlink($drawn['path']);
@@ -2859,6 +2930,8 @@ function pg_picture_tr_queue_sql($languages, $limit, $animations = true)
         return '';
     }
 
+    pg_picture_load();
+
     return "SELECT ft.file_id, ft.language, ft.state, f.name, f.folder
         FROM file_translation ft
         INNER JOIN files f ON f.id = ft.file_id
@@ -2900,6 +2973,9 @@ function pg_picture_tr_queue($limit = 200, $animations = true)
     pg_tr_load();
 
     $seen = pg_picture_tr_mark_token();
+
+    pg_picture_load();
+
     $animations = $animations || !pg_file_versions_ready();
     $sql = pg_picture_tr_queue_sql(pg_picture_tr_languages(), $limit, $animations);
     $rows = ($sql !== '') ? db_items($sql) : array();
@@ -2963,6 +3039,8 @@ function pg_picture_tr_queue_kinds_sql($file_ids)
         return '';
     }
 
+    pg_picture_load();
+
     return "SELECT v.file_id, v.doc_hash, v.doc_json
         FROM file_versions v
         WHERE v.file_id IN (" . implode(', ', $ids) . ") AND v.source = '" . pg_image_editor_animation_source() . "'
@@ -2983,6 +3061,8 @@ function pg_picture_tr_queue_kinds_sql($file_ids)
  */
 function pg_picture_tr_queue_kind($json, $hash = '')
 {
+    pg_picture_load();
+
     $animation = pg_image_editor_animation_of((string) $json);
 
     if (!$animation || !pg_image_editor_animation_copied($animation['format'])) {
@@ -3042,6 +3122,9 @@ function pg_picture_tr_queue_with_kinds($items, $versions, $large)
 function pg_picture_tr_queue_kinds($limit = 200)
 {
     $items = pg_picture_tr_queue($limit);
+
+    pg_picture_load();
+
     $sql = ($items && pg_file_versions_ready()) ? pg_picture_tr_queue_kinds_sql(array_column($items, 'file_id')) : '';
     $versions = ($sql !== '') ? db_items($sql) : array();
 

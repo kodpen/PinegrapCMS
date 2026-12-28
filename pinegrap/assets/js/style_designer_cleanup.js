@@ -99,7 +99,7 @@ StyleDesigner.definePart('cleanup', function (K) {
         if (kind === 'files') return '<div class="sd-cu-show"><img src="' + esc(r.url) + '" alt="' + esc(r.name) + '"></div>';
         var html = r.tree ? state.host.draw(r.tree) : '';
         if (!html) return '<p class="sd-cu-show sd-cu-muted">' + esc(_sdT('This component cannot be drawn here.')) + '</p>';
-        var doc = '<!doctype html><html><head><meta charset="utf-8">' + state.host.styles() + '</head><body>' + html + '</body></html>';
+        var doc = '<!doctype html><html data-pg-still><head><meta charset="utf-8">' + state.host.styles() + '</head><body>' + html + '</body></html>';
         return '<div class="sd-cu-show"><iframe class="sd-cu-frame" sandbox="" title="' + esc(r.name) + '" srcdoc="' + esc(doc) + '"></iframe></div>';
     }
 

@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A start box of its own: no arrow into it, it leaves on next, it is a start
@@ -211,7 +212,7 @@ function test_workspace_flow_web_start_sealed()
 	}
 
 	pg_assert_true($found, 'in the reseal registry');
-	pg_assert_contains('encrypt_string_with_iv(', pg_test_function_source('ws_flow_web_renew'));
+	pg_assert_contains('encrypt_string_with_iv(', pg_test_function_source('ws_flow_web_renew_write'));
 }
 
 // A JSON decimal reaches the run written out as a person writes it: 1500.0

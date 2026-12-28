@@ -35,6 +35,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_own_files.php');
 
 /**
  * The tree of a shared component drawing a designer region's content.
@@ -43,7 +44,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
  * @param callable $lookup   function ($name) for a <cregion> tag: array('sharedId' => int, 'sharedName' => string)
  *                           for a designer region placed as its component, array('regionType' => 'designer'|'common')
  *                           for a tag that stays a region node, null for an unknown name (stays a common region node)
- * @param array    $opts     'php' => true when PHP in the region runs today (PHP_REGIONS on)
+ * @param array    $opts     'php' => true when PHP in the region runs today (PHP_REGIONS on);
+ *                           'lifted' => 'region:<n>' => a node standing at <pg-region data-i="<n>">
  * @return array  'tree' (root node), 'php' ('none', 'blocks', 'whole' or 'text'), 'warnings'
  */
 function pg_di_designer_region_tree($content, $lookup, $opts = array())
@@ -51,6 +53,10 @@ function pg_di_designer_region_tree($content, $lookup, $opts = array())
     $content = (string)$content;
     $out = array('tree' => pg_di_root(array()), 'php' => 'none', 'warnings' => array());
     if (trim($content) === '') return $out;
+
+    // A file loaded through the cache helper needs no PHP: the page versions
+    // its plain address.
+    if (!empty($opts['php'])) $content = pg_legacy_own_files_code($content, true);
 
     $parts = pg_di_php_parts($content);
     $has_php = ($parts === null);
@@ -75,7 +81,8 @@ function pg_di_designer_region_tree($content, $lookup, $opts = array())
     $ctx->base_dir  = '';
     $ctx->page_slug = 'region';
     $ctx->fragment  = true;
-    $ctx->lifted    = array();
+    $ctx->bare_img  = true;
+    $ctx->lifted    = isset($opts['lifted']) ? $opts['lifted'] : array();
     $ctx->consumed  = array();
     $ctx->svg_raw   = array();
 
@@ -106,6 +113,7 @@ function pg_di_designer_region_tree($content, $lookup, $opts = array())
     $loaded = $doc->loadHTML('<?xml encoding="UTF-8">' . '<body>' . $html . '</body>', LIBXML_NONET);
     libxml_clear_errors();
     if (!$loaded) return pg_di_region_whole($content, $has_php, $out);
+    pg_di_settle_voids($doc);
 
     $children = array();
     $body = (new DOMXPath($doc))->query('//body')->item(0);

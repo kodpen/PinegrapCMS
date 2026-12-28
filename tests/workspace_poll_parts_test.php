@@ -83,7 +83,7 @@ function test_ws_poll_input_keeps_labels_and_parts()
 // The voter's words: required on the Other row only.
 function test_ws_poll_other_check()
 {
-	pg_assert_same('Kendi fikrim', ws_poll_other_text("  Kendi \n fikrim "));
+	pg_assert_same('Kendi fikrim', ws_poll_other_text("  Kendi \t  fikrim "));
 	pg_assert_same('', ws_poll_other_text(array('x')), 'a list is no text');
 	pg_assert_same(255, mb_strlen(ws_poll_other_text(str_repeat('b', 300))));
 
@@ -94,6 +94,26 @@ function test_ws_poll_other_check()
 	$refused = ws_poll_other_check(array(3, 9), 9, '');
 	pg_assert_false($refused['ok']);
 	pg_assert_same('other_text', $refused['field']);
+}
+
+// The words keep their lines, however the sender's machine ends a line, and a
+// break is one character of the 255, as the field's maxlength counts it.
+function test_ws_poll_other_text_keeps_its_lines()
+{
+	pg_assert_same("Monday\nFriday", ws_poll_other_text(" Monday \r\n  Friday\r\n"), 'spaces around a break go');
+	pg_assert_same("a\nb\nc", ws_poll_other_text("a\rb\u{2028}c"), 'other line ends');
+	pg_assert_same("a\nb", ws_poll_other_text("a\nb"));
+	pg_assert_same("a\n\nb", ws_poll_other_text("a\n\nb"), 'one empty line stays');
+	pg_assert_same("a\n\nb", ws_poll_other_text("a\n \n\t\n\r\nb"), 'several fold into one');
+	pg_assert_same('', ws_poll_other_text(" \r\n \n"), 'breaks alone are no answer');
+
+	$full = str_repeat("ş\n", 127) . 'ş';
+	pg_assert_same(255, mb_strlen($full));
+	pg_assert_same($full, ws_poll_other_text(str_replace("\n", "\r\n", $full)), 'a break counts once');
+
+	foreach (array("a \n\n\n b", str_repeat('ab ', 100), str_repeat("a\n", 200)) as $text) {
+		pg_assert_same(ws_poll_other_text($text), ws_poll_other_text(ws_poll_other_text($text)), 'cleaned twice (API, then the vote) is the same');
+	}
 }
 
 // A row made before the upgrade reads as a plain option.

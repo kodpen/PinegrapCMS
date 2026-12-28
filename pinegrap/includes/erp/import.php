@@ -1036,15 +1036,25 @@ function erp_import_claim_existing($existing_id, $line, &$claimed)
  * @param array $rows      From erp_import_read()
  * @param array $mapping
  * @param array $defaults
- * @return array  One entry per row: line, account, errors, existing_id, match_by, duplicate_of (line or 0)
+ * @param array $marks     What an erasure of personal data marked on the file (pg_import_marks_read())
+ * @return array  One entry per row: line, account, errors, existing_id, match_by, duplicate_of (line or 0), digests (the addresses in any cell), erased
  */
-function erp_import_plan($rows, $mapping, $defaults)
+function erp_import_plan($rows, $mapping, $defaults, $marks = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
     $plan = array();
     $seen = array();
     $claimed = array();
 
     foreach ($rows as $row) {
+        $digests = pg_import_mark_digests($row['cells']);
+
+        // An erased person's row takes no part: no other row repeats it.
+        if (array_intersect($digests, $marks)) {
+            $plan[] = array('line' => (int) $row['line'], 'account' => array(), 'errors' => array(), 'existing_id' => 0, 'match_by' => '', 'duplicate_of' => 0, 'digests' => $digests, 'erased' => true);
+            continue;
+        }
+
         $account = erp_import_normalize_row($row['cells'], $mapping, $defaults);
         $named = ($account['account_id'] > 0) ? erp_account($account['account_id']) : null;
         $by_id = is_array($named) && erp_import_id_match_usable($account, $named);
@@ -1098,6 +1108,8 @@ function erp_import_plan($rows, $mapping, $defaults)
             'existing_id' => 0,
             'match_by' => '',
             'duplicate_of' => 0,
+            'digests' => $digests,
+            'erased' => false,
         );
 
         if (empty($errors)) {
@@ -1218,19 +1230,26 @@ function erp_import_changes_nothing($existing, $data)
  * @param array  $plan     From erp_import_plan()
  * @param string $mode     'update' or 'skip' for rows that match an account
  * @param int    $user_id
- * @return array  counts (created, updated, unchanged, skipped, failed) and results (line => ['status' => string, 'reason' => string, 'id' => int])
+ * @param string $mark     The file's mark of erased addresses: their rows are left out
+ * @return array  counts (created, updated, unchanged, skipped, failed), results (line => ['status' => string, 'reason' => string, 'id' => int]) and erased (rows left out)
  */
-function erp_import_run($plan, $mode, $user_id)
+function erp_import_run($plan, $mode, $user_id, $mark = '')
 {
     $counts = array('created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'failed' => 0);
     $results = array();
     $update = ($mode === 'update');
+    $erased = 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
 
     $batches = array_chunk($plan, ERP_IMPORT_BATCH_SIZE);
 
     foreach ($batches as $batch) {
         $batch_results = array();
         $failed_message = '';
+        // Held until the batch is on file: an erasure finds its rows whole or
+        // they are not written.
+        $held = ($mark !== '') ? pg_import_mark_hold($mark) : false;
+        $marks = ($mark !== '') ? pg_import_marks_read($mark) : array();
 
         if (!erp_tx_begin()) {
             $failed_message = erp_tx_error();
@@ -1239,6 +1258,11 @@ function erp_import_run($plan, $mode, $user_id)
         if ($failed_message === '') {
             foreach ($batch as $entry) {
                 $line = $entry['line'];
+
+                if (!empty($entry['erased']) || array_intersect($entry['digests'] ?? array(), $marks)) {
+                    $batch_results[$line] = array('status' => 'skipped', 'reason' => pg_import_erased_reason(), 'id' => 0, 'erased' => true);
+                    continue;
+                }
 
                 if (!empty($entry['errors'])) {
                     $batch_results[$line] = array('status' => 'failed', 'reason' => implode(' ', $entry['errors']), 'id' => 0);
@@ -1317,13 +1341,19 @@ function erp_import_run($plan, $mode, $user_id)
             }
         }
 
+        if ($held) {
+            fclose($held);
+        }
+
         foreach ($batch_results as $line => $result) {
             $counts[$result['status']]++;
+            $erased += empty($result['erased']) ? 0 : 1;
+            unset($result['erased']);
             $results[$line] = $result;
         }
     }
 
-    return array('counts' => $counts, 'results' => $results);
+    return array('counts' => $counts, 'results' => $results, 'erased' => $erased);
 }
 
 /**
@@ -1395,6 +1425,7 @@ function erp_import_sweep($max_age = 86400)
     foreach ((array) $files as $file) {
         if (is_file($file) && ((time() - (int) @filemtime($file)) > $max_age)) {
             if (@unlink($file)) {
+                @unlink($file . '.erased');
                 $removed++;
             }
         }

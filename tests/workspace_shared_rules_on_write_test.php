@@ -58,7 +58,7 @@ PHP
 // was laid against $shown, with $stored there once the write is done.
 function workspace_shared_rules_on_write_order($shown, $asked, $stored)
 {
-	return workspace_shared_rules_on_write_run(array('ws_change_write_order', 'ws_change_order_tracking_kept'),
+	return workspace_shared_rules_on_write_run(array('ws_change_write_order', 'ws_order_document_is', 'ws_order_document_actions', 'ws_change_order_tracking_kept'),
 		'$stored = ' . var_export($stored, true) . ";\n" . <<<'PHP'
 function db_value($sql) { return 31; }
 function pg_order_status_move($from, $to) { return 'none'; }
@@ -158,6 +158,7 @@ function ws_change_calendar_event_dates_words($count) { return ''; }
 function pg_calendar_event_messages_waiting($id) { return array(); }
 function pg_calendar_event_messages_follow($id, $waiting) {}
 function pg_stock_notify_forget_event($id) {}
+function pg_event_ticket_kinds_forget_event($id) {}
 function pg_tr_owner_auto_saved($type, $id, $user) {}
 function pg_calendar_event_orders_reserved($id) { return array(); }
 function pg_calendar_event_orders_kept($name, array $numbers, $user) { return ''; }

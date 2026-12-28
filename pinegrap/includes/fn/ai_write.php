@@ -933,7 +933,7 @@ function pg_ai_write_form_rules($spec, $form)
  *                    language (a name: Turkish), translated_to (the language
  *                    the draft is machine-translated into afterwards, when
  *                    the model does not write the site's own), style_note,
- *                    site; for a form record also spec
+ *                    content_rules (ws_content_rules_writer()), site; for a form record also spec
  *                    (pg_ai_write_form_spec()), form (its name) and labels
  *                    (context key => label)
  * @return array messages for pg_ai_chat()
@@ -1019,6 +1019,11 @@ function pg_ai_write_messages($args)
 
     if ($note !== '') {
         $lines[] = 'Style note from the site\'s owner: ' . mb_substr($note, 0, 2000);
+    }
+
+    // The site's content rules, for a text its visitors read.
+    if ((string) ($args['content_rules'] ?? '') !== '') {
+        $lines[] = trim((string) $args['content_rules']);
     }
 
     // The rules every prompt ends with (includes/fn/ai_prompts.php), before
@@ -1469,7 +1474,7 @@ function pg_ai_write_user_may($user, $record, $record_id = 0)
 
         $folder_id = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $record_id . "' LIMIT 1");
 
-        return ($folder_id > 0) && pg_folder_edit_access($folder_id, (int) $user['id'], (int) $user['role']);
+        return ($folder_id > 0) && pg_page_person_edit_access($record_id, $folder_id, (int) $user['id'], (int) $user['role']);
     }
 
     // A page: only one that exists, in a folder the person may edit (a draft
@@ -2565,6 +2570,7 @@ function pg_ai_write_prepare($field, $args, $language, $translated = '')
         return array('ok' => false, 'error' => lang('Fill in a few fields first, so there is something to write about.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $messages = pg_ai_write_messages(array(
         'target'        => $field['target'],
         'record'        => $record,
@@ -2574,6 +2580,7 @@ function pg_ai_write_prepare($field, $args, $language, $translated = '')
         'language'      => $language,
         'translated_to' => $translated,
         'style_note'    => defined('TRANSLATION_STYLE_NOTE') ? TRANSLATION_STYLE_NOTE : '',
+        'content_rules' => ($record === 'message') ? '' : ws_content_rules_writer(),
         'site'          => defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
         'spec'          => $field['spec'],
         'form'          => $form_name,
@@ -2647,6 +2654,7 @@ function pg_ai_write($user, $args)
         return $fail($problem);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
     $state = pg_ai_state();
 
     if (!$state['ready']) {

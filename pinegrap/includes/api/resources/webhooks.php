@@ -39,16 +39,17 @@ function api_webhook_present($row) {
 	// pending counts rows that are waiting or scheduled for a retry, and the
 	// ones held for a failing subscription (attempts 0, next_attempt_at 0,
 	// api_webhook_queue_hold()) until it is retried; a row that has used up
-	// its attempts has next_attempt_at = 0 and is not pending.
+	// its attempts has next_attempt_at = 0 and is not pending. A row on its
+	// first attempt right now has counted it and has no error yet.
 	$id = (int)$row['id'];
 
 	$queue = api_row("SELECT
 			(SELECT COUNT(*) FROM api_webhook_queue
 				WHERE webhook_id = '" . $id . "' AND (next_attempt_at > 0 OR attempts = 0)) AS pending,
 			(SELECT last_error FROM api_webhook_queue
-				WHERE webhook_id = '" . $id . "' AND attempts > 0 ORDER BY id DESC LIMIT 1) AS last_error,
+				WHERE webhook_id = '" . $id . "' AND attempts > 0 AND last_error <> '' ORDER BY id DESC LIMIT 1) AS last_error,
 			(SELECT last_status_code FROM api_webhook_queue
-				WHERE webhook_id = '" . $id . "' AND attempts > 0 ORDER BY id DESC LIMIT 1) AS last_status_code");
+				WHERE webhook_id = '" . $id . "' AND attempts > 0 AND last_error <> '' ORDER BY id DESC LIMIT 1) AS last_status_code");
 
 	$attempted = ($queue !== null && $queue['last_error'] !== null);
 

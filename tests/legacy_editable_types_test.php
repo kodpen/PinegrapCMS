@@ -175,3 +175,76 @@ function test_let_type_widget_found_again_by_its_layout()
 	$region = pg_ltd_widget_row_where($cfg, 'home-menu-widget', 100, null);
 	pg_assert_same(false, strpos($region, 'tree_json'), 'a region widget is found by name and settings, its starter is the same for every region');
 }
+
+// No kind has been measured to look the same: whatever a page type's facts
+// are, the run converts none.
+function test_let_no_page_type_converts()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+	pg_assert_same(array(), pg_ltd_type_kinds_measured());
+	foreach (array('catalog_listing', 'login', 'form_item_view', 'order_preview', '') as $kind) {
+		$stock = pg_ltd_type_target('Page', array('kind' => $kind, 'held' => array()), false);
+		$file = pg_ltd_type_target('Page', array('kind' => $kind, 'held' => array(), 'modified' => true, 'dropped' => array()), false);
+		pg_assert_same(array('look', 'look'), array($stock['state'], $file['state']), $kind);
+		pg_assert_same(array(false, true), array(isset($stock['file']), $file['file'] ?? false), $kind);
+	}
+	pg_assert_same('convert', pg_ltd_type_target('Page', array('kind' => 'login', 'held' => array()), false, array('login'))['state'], 'a measured kind');
+	pg_assert_same('held', pg_ltd_type_target('Page', array('kind' => 'login', 'held' => array('header')), false, array('login'))['state'], 'a held setting still keeps it');
+}
+
+function _let_code_rows($groups)
+{
+	$out = array();
+	foreach ($groups['code'] as $r) $out[$r['label']] = $r;
+	return $out;
+}
+
+function test_let_dry_run_lists_the_page_types_that_stay()
+{
+	$g = pg_ltd_plan_groups(array('kind' => 'set', 'skip' => '', 'styles' => array(
+		_let_style(array(_let_type('Shop', 'catalog_listing', 'look'), _let_type('Login', 'login', 'look') + array('file' => true))),
+		_let_style(array(_let_type('Shop', 'catalog_listing', 'look'), _let_type('Item', 'form_item_view', 'look'))),
+	)));
+	pg_assert_same(array(), $g['editable'], 'nothing becomes editable by it');
+	$row = _let_code_rows($g)[lang('Page types')] ?? null;
+	pg_assert_same(array(3, array('Shop', 'Login', 'Item')), array($row['count'] ?? null, $row['names'] ?? null), 'each page once');
+	pg_assert_same(true, $g['by_hand']);
+	$html = pg_ltd_plan_groups_html($g);
+	pg_assert_same(1, substr_count($html, h(lang('To convert a page type by hand, open the page in the Page Design Studio, select its System region and press "Convert to design elements". You see the page before you save it.'))), 'the way by hand, once');
+	pg_assert_same(false, pg_ltd_plan_groups(_let_style(array()))['by_hand'], 'not said with no page type');
+	pg_assert_same(array(), pg_ltd_plan_type_kinds(array(_let_style(array(_let_type('Shop', 'catalog_listing', 'look'))))), 'the browser builds no starter for them');
+}
+
+// The dry run's row and the run's report line count the same pages the same
+// way: pages of several styles, one of them read twice by a resumed step.
+function test_let_dry_run_and_run_count_the_same()
+{
+	$a = array(_let_type('Shop', 'catalog_listing', 'look'), _let_type('Held', 'form_list_view', 'held', array('sort_3')), _let_type('Item', 'form_item_view', 'look'));
+	$b = array(_let_type('Login', 'login', 'look') + array('file' => true), _let_type('Cart', 'shopping_cart', 'file'));
+	$row = _let_code_rows(pg_ltd_plan_groups(array('kind' => 'set', 'skip' => '', 'styles' => array(_let_style($a), _let_style($b)))))[lang('Page types')];
+
+	$state = pg_ltd_state_new(array(3, 4), array('id' => 2, 'username' => 'erdal'), 1764000000);
+	$state['index'] = 2;
+	$state['type_targets'] = array_merge($a, $b, $a);
+	$state = pg_ltd_types_left_line($state);
+	pg_assert_same(1, count($state['lines']), 'one line for the run');
+	pg_assert_same(3, $row['count']);
+	pg_assert_same(lang(array('string' => '{var:1} pages keep their System region: their widget would change how they look.', 'vars' => array((string)$row['count']))), $state['lines'][0]['text']);
+	pg_assert_same(array('note', 0), array($state['lines'][0]['kind'], $state['lines'][0]['style']), 'said of the whole run');
+	pg_assert_same(0, $state['counts']['skipped'], 'a page that stays by the rule is not a skipped one');
+	pg_assert_same(false, isset($state['type_targets']), 'not kept in the report');
+	pg_assert_same(array(), pg_ltd_types_left_line(pg_ltd_state_new(array(3), array(), 1))['lines'], 'no line with none');
+}
+
+// A starter layout the editor's tree check refuses has a line of its own.
+function test_let_refused_starter_has_its_line()
+{
+	$check = _validate_and_clean_tree_json(json_encode(_let_starter()));
+	pg_assert_same(false, $check['ok'], 'the check takes a widget\'s own list for one outside a widget');
+	$state = pg_ltd_starters_refused_lines(pg_ltd_state_new(array(3), array(), 1), array('catalog_listing' => $check['error']));
+	pg_assert_same(1, count($state['lines']));
+	pg_assert_same(array('skipped', 0), array($state['lines'][0]['kind'], $state['lines'][0]['style']));
+	pg_assert_same(true, strpos($state['lines'][0]['text'], '"catalog_listing"') !== false && strpos($state['lines'][0]['text'], $check['error']) !== false, 'the kind and the reason');
+	$run = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php') . (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_earlier_designs.php');
+	pg_assert_same(2, substr_count($run, '$state = pg_ltd_starters_refused_lines($state, pg_ltd_starters_keep($starters));'), 'both runs say it');
+}

@@ -255,6 +255,7 @@ function pg_install_samples_poster_write($kind, $language, $folder_id, $photo, $
     }
 
     $fonts = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
     $measure = function ($text, $size, $weight) use (&$fonts) {
         if (!isset($fonts[$weight])) {
             $file = pg_image_draw_font_file('g:Roboto', $weight, false);
@@ -299,6 +300,8 @@ function pg_install_samples_poster_write($kind, $language, $folder_id, $photo, $
         @unlink(FILE_DIRECTORY_PATH . '/' . $name);
         return false;
     }
+
+    pg_picture_load();
 
     // Kept as the file's first version, so the Artifact Canvas opens the
     // poster with its layers and its words enter the translation store.

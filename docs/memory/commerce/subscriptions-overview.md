@@ -25,4 +25,7 @@ module: subscriptions, subscription_renewal, subscription_card_saved
 ## What did the hunts find?
 - `subscriptions-hunt.md`, `subscriber-card-expires-hunt.md`.
 
+## Where does the buyer read the renewal before buying?
+- `subscriptions-said-before-buying.md`.
+
 Related: docs/memory/commerce/payment-drivers.md

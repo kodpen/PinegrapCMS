@@ -52,11 +52,13 @@ function pg_order_mail_button_drawn($order_id)
  *
  * @param string $html
  * @param int    $order_id
+ * @param bool   $same     the e-mail reads the same for every address, so it
+ *                         has no button either
  * @return string
  */
-function pg_order_mail_button_fitted($html, $order_id)
+function pg_order_mail_button_fitted($html, $order_id, $same = false)
 {
-    if (pg_order_mail_button_drawn($order_id)) {
+    if (!$same && pg_order_mail_button_drawn($order_id)) {
         return (string) $html;
     }
 

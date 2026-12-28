@@ -243,7 +243,7 @@ function ws_flow_no_order_outputs()
  */
 function ws_flow_no_order_said($config)
 {
-    return lang(array('string' => 'A customer has not ordered for {var:1} days', 'vars' => (int) ($config['days'] ?? WS_FLOW_NO_ORDER_DAYS)));
+    return lang(array('string' => 'A customer has not ordered for {var:1} day{suffix:1}', 'vars' => (int) ($config['days'] ?? WS_FLOW_NO_ORDER_DAYS), 'suffix' => ((int) ($config['days'] ?? WS_FLOW_NO_ORDER_DAYS) === 1) ? '' : 's'));
 }
 
 /**
@@ -272,7 +272,8 @@ function ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill)
     $now = time();
     $cut = $now - $days * 86400;
     $from = $cut - WS_FLOW_NO_ORDER_WINDOW;
-    $placed = "contact_id > 0 AND status IN ('complete', 'exported')";
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $placed = "contact_id > 0 AND status IN ('complete', 'exported')" . pg_order_own_sale_sql();
 
     $open = (int) db_value("SELECT COUNT(*) FROM ws_flow_runs WHERE flow_id = '" . $flow_id . "' AND status IN ('running', 'waiting')");
     $recent = (int) db_value("SELECT COUNT(*) FROM ws_flow_runs WHERE flow_id = '" . $flow_id . "' AND started_at > '" . ($now - 3600) . "'");
@@ -316,7 +317,7 @@ function ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill)
         }
     }
 
-    return array('ok' => true, 'text' => lang(array('string' => 'flow “{var:1}” started for {var:2} customers', 'vars' => array($flow['name'], $started))), 'message_id' => 0, 'run_id' => 0);
+    return array('ok' => true, 'text' => lang(array('string' => 'flow “{var:1}” started for {var:2} customer{suffix:2}', 'vars' => array($flow['name'], $started), 'suffix' => array('', ((int) $started === 1) ? '' : 's'))), 'message_id' => 0, 'run_id' => 0);
 }
 
 /**
@@ -334,7 +335,7 @@ function ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill)
  */
 function ws_flow_no_order_start($flow, $version, $trigger, $fill, $pick)
 {
-    $row = db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . (int) $pick['contact_id'] . "'");
+    $row = db_item("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id = '" . (int) $pick['contact_id'] . "'");
 
     if (!$row) {
         return 0;

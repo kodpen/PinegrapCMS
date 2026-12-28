@@ -272,34 +272,15 @@ function pg_consent_answer_throttled()
  * Whether a post comes from a page of this site. The answer endpoint is
  * anonymous and a cached page carries no form token, so this stands in for
  * the CSRF check: Sec-Fetch-Site when the browser sends it, otherwise the
- * Origin's host (and port) against the Host header. A post with neither is
- * refused; every browser that runs the notice sends Origin on a POST.
+ * Origin's host (pg_request_same_origin()). A post with neither is refused;
+ * every browser that runs the notice sends Origin on a POST.
  *
  * @param array $server $_SERVER
  * @return bool
  */
 function pg_consent_answer_same_origin(array $server)
 {
-    if (isset($server['HTTP_SEC_FETCH_SITE']) && is_string($server['HTTP_SEC_FETCH_SITE'])) {
-        return ($server['HTTP_SEC_FETCH_SITE'] === 'same-origin');
-    }
-
-    $origin = isset($server['HTTP_ORIGIN']) && is_string($server['HTTP_ORIGIN']) ? $server['HTTP_ORIGIN'] : '';
-    $host = isset($server['HTTP_HOST']) && is_string($server['HTTP_HOST']) ? strtolower(trim($server['HTTP_HOST'])) : '';
-
-    if (($origin === '') || ($host === '')) {
-        return false;
-    }
-
-    $parts = parse_url($origin);
-
-    if (!is_array($parts) || empty($parts['host'])) {
-        return false;
-    }
-
-    $from = strtolower($parts['host']) . (isset($parts['port']) ? ':' . $parts['port'] : '');
-
-    return hash_equals($host, $from);
+    return pg_request_same_origin($server);
 }
 
 /**
@@ -331,6 +312,44 @@ function pg_consent_allows($category)
     $choices = pg_consent_choices();
 
     return !empty($choices[$category]);
+}
+
+/**
+ * Whether pages are drawn the same for every answer to the notice: while the
+ * page cache is on. One copy then serves them all; the line in the page's
+ * <head> (pg_consent_mode_script()) and pg_consent.js read the answer.
+ *
+ * @return bool
+ */
+function pg_consent_drawn_for_all()
+{
+    return function_exists('pg_page_cache_ttl') && (pg_page_cache_ttl() > 0);
+}
+
+/**
+ * The answers a page is drawn by: none while the page is drawn for all, else
+ * the visitor's. Only for what is printed into the page. What the server
+ * itself decides (a cookie, a count, the visit) asks pg_consent_choices().
+ *
+ * @param bool|null $for_all pg_consent_drawn_for_all() when null
+ * @return array category => bool
+ */
+function pg_consent_drawn_choices($for_all = null)
+{
+    return (($for_all === null) ? pg_consent_drawn_for_all() : $for_all) ? array() : pg_consent_choices();
+}
+
+/**
+ * pg_consent_allows() for what is printed into the page: a tag that waits for
+ * a category is held while the page is drawn for all, and pg_consent.js
+ * starts it.
+ *
+ * @param string $category analytics | marketing
+ * @return bool
+ */
+function pg_consent_drawn_allows($category)
+{
+    return !pg_consent_enabled() || !empty(pg_consent_drawn_choices()[$category]);
 }
 
 /**
@@ -391,11 +410,36 @@ function pg_consent_mode_states($choices)
  * window.gtag alone: a page without Google tags gets nothing else from it,
  * and gtag.js or Tag Manager reads the queue in order when it loads.
  *
- * @param array $choices category => bool (pg_consent_parse())
+ * In a page drawn for all the line reads the visitor's answer from the
+ * pg_consent cookie, by the rules of pg_consent_parse(): the update of
+ * pg_consent.js comes too late for a tag of the page that runs at once, which
+ * would hear a refusal from a visitor who said yes.
+ *
+ * @param array $choices     category => bool (pg_consent_parse())
+ * @param bool  $from_cookie the browser reads the answer, $choices is not used
  * @return string
  */
-function pg_consent_mode_script($choices)
+function pg_consent_mode_script($choices, $from_cookie = false)
 {
+    if ($from_cookie) {
+        // Which letter grants each state, asked of the one map.
+        $states = pg_consent_mode_states(array());
+
+        foreach (pg_consent_category_letters() as $category => $letter) {
+            foreach (array_keys(pg_consent_mode_states(array($category => true)), 'granted', true) as $state) {
+                $states[$state] = $letter;
+            }
+        }
+
+        return '<script data-pg-consent-mode>window.dataLayer=window.dataLayer||[];'
+            . '(function(){function gtag(){dataLayer.push(arguments);}'
+            . 'var s=' . json_encode($states) . ',c={},p=[],k;'
+            . 'try{p=((document.cookie.match(/(?:^|;\\s*)pg_consent=([^;]*)/)||[])[1]||"").split(".");}catch(e){}'
+            . 'if(p.shift()==="1"){p.forEach(function(a){if(/^[a-z][01]$/.test(a)){c[a.charAt(0)]=a.charAt(1);}});}'
+            . 'for(k in s){s[k]=c[s[k]]==="1"?"granted":"denied";}'
+            . 'gtag("consent","default",s);})();</script>';
+    }
+
     return '<script data-pg-consent-mode>window.dataLayer=window.dataLayer||[];'
         . '(function(){function gtag(){dataLayer.push(arguments);}'
         . 'gtag("consent","default",' . json_encode(pg_consent_mode_states($choices)) . ');})();</script>';
@@ -1059,9 +1103,13 @@ function pg_consent_markup($content)
         ? ' data-log="' . h((defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/consent_answer.php') . '"'
         : '';
 
+    // pg_consent.js tells the page's Google tags "denied" while staff act as
+    // the customer; the browser's stored answer stays as it is.
+    $output_staff = pg_consent_staff_session($_SESSION['software'] ?? null) ? ' data-staff="1"' : '';
+
     return '
 <link rel="stylesheet" href="' . $assets . '/css/pg_consent.css?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css') . '">
-<div id="pg-cc" class="pg-cc" data-path="' . h($path) . '" data-categories="' . h(implode(',', $optional)) . '"' . $output_log . '>
+<div id="pg-cc" class="pg-cc" data-path="' . h($path) . '" data-categories="' . h(implode(',', $optional)) . '"' . $output_log . $output_staff . '>
     <button type="button" class="pg-cc-fab" hidden aria-label="' . h(lang('Cookie settings')) . '" title="' . h(lang('Cookie settings')) . '" aria-controls="pg-cc-card" aria-expanded="false">' . pg_consent_icon() . '</button>
     <div class="pg-cc-card" id="pg-cc-card" role="dialog" aria-modal="false" aria-labelledby="pg-cc-title" hidden>
         <div class="pg-cc-head">
@@ -1181,16 +1229,25 @@ function pg_consent_without_notice($build = null)
 
 /**
  * The notice's place and the Consent Mode default added to a visitor page
- * (pg_consent_place()); pg_consent_finish() draws the notice there. Nothing for a crawler, nor for a page built for an
- * e-mail (pg_consent_without_notice()).
+ * (pg_consent_place()); pg_consent_finish() draws the notice there. Nothing
+ * for a crawler, nor for a page built for an e-mail
+ * (pg_consent_without_notice()).
  *
  * @param string $content
  * @return string
  */
 function pg_consent_inject($content)
 {
-    if (pg_consent_without_notice() || !pg_consent_enabled()) {
+    if (pg_consent_without_notice()) {
         return $content;
+    }
+
+    $staff = pg_consent_staff_session($_SESSION['software'] ?? null);
+
+    // No notice to place; the mark alone has pg_consent_finish() stop the
+    // marked scripts.
+    if (!pg_consent_enabled()) {
+        return $staff ? $content . pg_consent_marker() : $content;
     }
 
     if (defined('IS_BOT') && IS_BOT) {
@@ -1202,7 +1259,9 @@ function pg_consent_inject($content)
         return $content;
     }
 
-    return pg_consent_place($content, pg_consent_choices());
+    // The answer in a staff member's browser is not the customer's: Google
+    // tags of the page start as denied.
+    return pg_consent_place($content, $staff ? array() : pg_consent_drawn_choices(), !$staff && pg_consent_drawn_for_all());
 }
 
 /**
@@ -1226,10 +1285,13 @@ function pg_consent_marker()
  * The notice put in its place, and what waits for an answer held, on the
  * finished page: page regions, common regions, ads and System regions are
  * filled in after pg_consent_inject(), so what stands in them is seen only
- * here. A page without the marker (no notice) comes out as it is.
+ * here. A page without the marker (no notice) comes out as it is. While staff
+ * act as the customer the scripts marked for a category are listed as ever
+ * and never start.
  *
  * @param string     $content
- * @param array|null $choices the stored answers; null reads the visitor's
+ * @param array|null $choices the stored answers; null for those the page is
+ *                            drawn by (pg_consent_drawn_choices())
  * @return string
  */
 function pg_consent_finish($content, $choices = null)
@@ -1240,14 +1302,41 @@ function pg_consent_finish($content, $choices = null)
         return $content;
     }
 
-    // A tag marked for a category but written to run waits like the others.
-    $content = pg_consent_hold_marked($content);
+    $staff = pg_consent_staff_session($_SESSION['software'] ?? null);
+    $notice = '';
 
-    if (pg_consent_players_on()) {
-        $content = pg_consent_hold_players($content, ($choices === null) ? pg_consent_choices() : $choices);
+    // With the notice off only a staff session has the mark.
+    if (!$staff || pg_consent_enabled()) {
+        // A tag marked for a category but written to run waits like the others.
+        $content = pg_consent_hold_marked($content);
+
+        if (pg_consent_players_on()) {
+            $content = pg_consent_hold_players($content, ($choices === null) ? pg_consent_drawn_choices() : $choices);
+        }
+
+        $notice = pg_consent_markup($content);
     }
 
-    return str_replace(pg_consent_marker(), pg_consent_markup($content), $content);
+    if ($staff) {
+        $content = pg_consent_stop_marked($content);
+    }
+
+    return str_replace(pg_consent_marker(), $notice, $content);
+}
+
+/**
+ * Makes every script marked for a category inert for good: without its mark
+ * and its address pg_consent.js does not start it, whatever the stored
+ * answer. A script nobody marked and a marked player stay as written.
+ *
+ * @param string $content the page
+ * @return string
+ */
+function pg_consent_stop_marked($content)
+{
+    return pg_consent_walk($content, function ($kind, $tag, $attributes) {
+        return (($kind === 'script') && preg_match('/\sdata-pg-consent\s*=/i', $attributes)) ? '<script type="text/plain">' : $tag;
+    });
 }
 
 /**
@@ -1259,9 +1348,10 @@ function pg_consent_finish($content, $choices = null)
  *
  * @param string $content the page
  * @param array $choices category => bool, the stored answers (pg_consent_choices())
+ * @param bool  $from_cookie the browser reads the answer (pg_consent_mode_script())
  * @return string
  */
-function pg_consent_place($content, $choices)
+function pg_consent_place($content, $choices, $from_cookie = false)
 {
     $content = (string) $content;
     $body = strripos($content, '</body>');
@@ -1276,7 +1366,7 @@ function pg_consent_place($content, $choices)
     $content = substr_replace($content, pg_consent_marker(), $body, 0);
 
     if (($head !== false) && ($head <= $body)) {
-        $content = substr_replace($content, pg_consent_mode_script($choices), $head, 0);
+        $content = substr_replace($content, pg_consent_mode_script($choices, $from_cookie), $head, 0);
     }
 
     return $content;

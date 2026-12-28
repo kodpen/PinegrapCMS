@@ -87,6 +87,10 @@ function pg_assistant_permission_scopes_given($stored, $scopes)
  */
 function pg_assistant_permission_offered($scope, $facts)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('missing_permission');
+    pg_api_panel_require('scopes');
+
     return (api_missing_label($facts['groups'], (string) $scope) !== null)
         && !in_array((string) $scope, (array) $facts['never'], true)
         && (api_scope_module_off((string) $scope, !empty($facts['shop_on']), !empty($facts['calendars_on'])) === '');
@@ -127,6 +131,9 @@ function pg_assistant_permission_may_give($giver_role, $owner_role, $scopes, $gi
  */
 function pg_assistant_permission_labels($scopes, $groups, $part = 'label')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('missing_permission');
+
     $labels = array();
 
     foreach ((array) $scopes as $scope) {
@@ -152,19 +159,19 @@ function pg_assistant_permission_load()
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     }
 
-    if (!function_exists('api_load_owner') || !function_exists('api_missing_label') || !function_exists('api_row')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
 
-        // Two of them open only behind the entry gate, as in
-        // ws_report_ai_api_load(); without it the request ends unanswered.
-        if (!defined('PG_API_ENTRY')) {
-            define('PG_API_ENTRY', true);
-        }
-
-        foreach (array('db', 'scopes', 'auth', 'missing_permission') as $file) {
-            pg_api_panel_require($file);
-        }
+    // Some of them open only behind the entry gate, as in
+    // ws_report_ai_api_load(); without it the request ends unanswered.
+    if (!defined('PG_API_ENTRY')) {
+        define('PG_API_ENTRY', true);
     }
+
+    pg_api_panel_require('db');
+    pg_api_panel_require('scopes');
+    pg_api_panel_require('owner');
+    pg_api_panel_require('auth');
+    pg_api_panel_require('missing_permission');
 }
 
 /**
@@ -185,20 +192,79 @@ function pg_assistant_permission_facts()
 }
 
 /**
- * The application an assistant works through.
+ * The row of the model assistant a tag names, null for any other tag and
+ * for one that is no more.
  *
- * @param string $agent claude | ai
+ * @param string $agent
+ * @return array|null ws_agents
+ */
+function pg_assistant_permission_model($agent)
+{
+    if (!preg_match('/^model:([1-9][0-9]{0,9})$/', (string) $agent, $match)) {
+        return null;
+    }
+
+    pg_assistant_permission_load();
+
+    if (!function_exists('ws_agents_ready')) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');
+
+    return ws_model_agent_row((int) $match[1]);
+}
+
+/**
+ * The application an assistant works through. A model assistant's is the
+ * one on its own row; one without an application has none, never another
+ * assistant's.
+ *
+ * @param string $agent claude | ai | model:<id>
  * @return array|null ws_claude_app()
  */
 function pg_assistant_permission_app($agent)
 {
     pg_assistant_permission_load();
 
+    if (strpos((string) $agent, 'model:') === 0) {
+        $model = pg_assistant_permission_model($agent);
+
+        return ($model && ((int) $model['app_id'] > 0) && function_exists('ws_claude_app')) ? ws_claude_app((int) $model['app_id']) : null;
+    }
+
     if ($agent === 'claude') {
         return function_exists('ws_claude_app') ? ws_claude_app() : null;
     }
 
-    return (($agent === 'ai') && function_exists('ws_ai_app')) ? ws_ai_app() : null;
+    if (($agent !== 'ai') || !function_exists('ws_ai_app')) {
+        return null;
+    }
+
+    // Pinegrap AI's own, also while a model assistant's request runs, whose
+    // application ws_ai_app() gives then.
+    if (function_exists('ws_model_running') && ws_model_running()) {
+        return ws_model_run_as(null, function () {
+            return ws_ai_app();
+        });
+    }
+
+    return ws_ai_app();
+}
+
+/**
+ * An assistant's name as a refusal and the Site Log write it.
+ *
+ * @param string $agent claude | ai | model:<id>
+ * @return string '' for a model assistant that is no more
+ */
+function pg_assistant_permission_name($agent)
+{
+    if (strpos((string) $agent, 'model:') === 0) {
+        return (string) (pg_assistant_permission_model($agent)['name'] ?? '');
+    }
+
+    return ($agent === 'claude') ? 'Claude' : 'Pinegrap AI';
 }
 
 /**
@@ -245,7 +311,7 @@ function pg_assistant_permission_can($user, $app, $scopes)
  * person's right and the application are read again here.
  *
  * @param array    $user   validate_user()
- * @param string   $agent  claude | ai
+ * @param string   $agent  claude | ai | model:<id>
  * @param string[] $scopes
  * @param int      $app_id the application the person was shown, 0 where the
  *                         assistant's own row names it
@@ -258,11 +324,18 @@ function pg_assistant_permission_give($user, $agent, $scopes, $app_id = 0)
         return array('ok' => false, 'error' => $error, 'app_name' => '', 'given' => array());
     };
 
-    if (!in_array($agent, array('claude', 'ai'), true) || empty($scopes)) {
+    $model = (strpos((string) $agent, 'model:') === 0);
+    $name = pg_assistant_permission_name($agent);
+
+    if ((!$model && !in_array($agent, array('claude', 'ai'), true)) || ($name === '') || empty($scopes)) {
         return $fail(lang('Sorry, we could not accept your request.'));
     }
 
     $app = pg_assistant_permission_app($agent);
+
+    if (!$app && $model) {
+        return $fail(lang(array('string' => 'No application is chosen for {var:1}.', 'vars' => $name)));
+    }
 
     if (!$app) {
         return $fail(($agent === 'claude') ? lang('No application is chosen for Claude.') : lang('No application is chosen for Pinegrap AI.'));
@@ -319,7 +392,7 @@ function pg_assistant_permission_give($user, $agent, $scopes, $app_id = 0)
 
     log_activity(lang(array(
         'string' => 'API application ({var:1}) was given the permission {var:2} for {var:3}.',
-        'vars'   => array((string) $app['name'], implode(', ', pg_assistant_permission_labels($lacking, $facts['groups'])), ($agent === 'claude') ? 'Claude' : 'Pinegrap AI'),
+        'vars'   => array((string) $app['name'], implode(', ', pg_assistant_permission_labels($lacking, $facts['groups'])), $name),
     )), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return array('ok' => true, 'error' => '', 'app_name' => (string) $app['name'], 'given' => $lacking);

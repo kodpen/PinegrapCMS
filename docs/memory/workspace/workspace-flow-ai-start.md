@@ -11,7 +11,7 @@ description: New flow with an assistant: the gallery's card "Describe it to the 
 ## What does the talk show then?
 - `pgAssistantPanel.guide(guide, from)` draws "Describe your flow: what starts it, what should happen and who should hear of it" and three examples above the field, for Pinegrap AI and Claude alike. An example fills the field and sends nothing.
 - `ws_flow_ai_start_examples()` picks the three from what the site has (a form, an invoice, an order; else a time or a start by hand); each can be drawn with the boxes there are.
-- The Workspace screen has no column: the card closes the flow layer over a channel and opens the person's talk with the same guide (`app.showAssistant(key, ref, guide)`).
+- In the flow layer over a channel the same column opens and the layer stays: the column stands in the layer (`ui/assistant-panel-over-window.md`). Before #21209 the card closed the layer for a talk in the Workspace's centre.
 
 ## When does the drafted flow open by itself?
 - On the Flows screen, when the answer that just came holds one waiting draft: the canvas opens it under the strip "check every box before you publish". Under 1200 px the column gives way to it.

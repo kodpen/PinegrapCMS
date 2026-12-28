@@ -1227,6 +1227,16 @@ function api_validate_value($param, $raw) {
 
 			}
 
+			// A moment that is written, not a bound of a search.
+			if (!empty($param['real_clock']) && api_time_skipped($raw)) {
+
+				api_field_refuse($param, 'time_skipped', lang(array(
+					'string' => '{var:1} is a time the clocks skip that day in the site\'s time zone ({var:2}). Send another time, or one with its offset.',
+					'vars'   => array($name, date_default_timezone_get())
+				)));
+
+			}
+
 			return $parsed;
 
 		case 'object':

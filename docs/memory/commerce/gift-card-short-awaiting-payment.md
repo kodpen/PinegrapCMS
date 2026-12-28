@@ -15,7 +15,7 @@ module: ecommerce, order_completion
 - Readers: the orders list (filters, menu count, pills), the contact's orders, the order screen and print, the customer's order widget, the API's `awaiting_payment`, the ERP invoice picker.
 
 ## What waits like a bank transfer?
-- Picking (`pg_pick_waiting_addresses()`), packing and its held units (`pg_pack_held_rows()`), the automatic label (`pg_shipment_label_auto_candidates()`), review requests and verified purchases (`pg_review_bought_sql()`), the automatic ERP invoice (`erp_auto_invoice_decision()` answers `unpaid`).
+- Picking (`pg_pick_waiting_addresses()`), packing, the automatic label (`pg_shipment_label_auto_candidates()`), review requests and verified purchases (`pg_review_bought_sql()`), the automatic ERP invoice (`erp_auto_invoice_decision()` answers `unpaid`).
 - The form record's fee and the booking deposit (`pg_form_payment_mark_paid_query()`, `pg_booking_deposit_mark_paid_query()`) and the accounting sync: `pg_order_complete()` runs them after the gift cards, only when paid in full; their SQL also refuses a shortfall.
 - The ERP invoice's payment date still follows `paid_at` (`pg_invoice_order_form_created_notice()` reads `pg_order_payment_not_arrived()`).
 

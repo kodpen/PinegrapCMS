@@ -6,10 +6,10 @@
  * connection, its key, the connection test, the latest requests and the
  * setup steps), Pinegrap AI in the channels (its switch, application, key,
  * connection test and the latest requests), the daily digest (who writes it,
- * when, where and on what), the Workspace agents (each edited in a drawer with
+ * when, where and on what), the site's content rules, the Workspace agents (each edited in a drawer with
  * its waiting and failed requests), the MCP servers, the voice message
  * transcripts and spoken answers (the services' addresses, models and keys),
- * the canvas templates, the assistants' bulk changes, the assistant jobs
+ * the canvas templates, the assistant jobs
  * of flows (includes/workspace/assist_site_card.php) and each person's use
  * of the assistants (includes/workspace/assistant_use.php).
  *
@@ -37,6 +37,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_help.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site_card.php');
@@ -88,11 +89,29 @@ if (ws_claude_schema_ready()) {
     $ws_parts['ws-digest'] = array('html' => ws_digest_settings_card_html($ws_digest, (int) $ws_viewer['role'] === 0)) + $ws_digest['fold'];
 }
 
+// ── Content rules ──
+// The site's own text an assistant reads before it writes what visitors read.
+if (pg_schema_has('config_text')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $ws_rules = ws_content_rules();
+    $ws_parts['ws-content-rules'] = array('html' => ws_content_rules_card_html($ws_rules, (int) $ws_viewer['role'] === 0)) + ws_content_rules_fold($ws_rules);
+}
+
 // ── Workspace agents ──
 // Each agent's activity and form, and Add an agent, open in drawers whose
 // fields and buttons join the settings form by its id.
 $ws_all = '';
-$ws_card = ws_agents_settings_card($ws_viewer, $ws_form, $ws_all);
+// The assistant the save before this draw added: read once, and never by the
+// dialog's search index, which draws every category.
+$ws_added = 0;
+
+if (isset($_SESSION['software']['ws_assistant_added']) && !isset($_GET['search'])) {
+    $ws_added = (int) $_SESSION['software']['ws_assistant_added'];
+    unset($_SESSION['software']['ws_assistant_added']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
+}
+
+$ws_card = ws_agents_settings_card($ws_viewer, $ws_form, $ws_all, $ws_added);
 
 if ($ws_card !== '') {
     $ws_apps = ws_agents_settings_apps();
@@ -102,11 +121,25 @@ if ($ws_card !== '') {
     $ws_requests = ws_agent_request_counts($ws_agents, $ws_now);
     $ws_parts['ws-agents'] = array('html' => $ws_card . pg_settings_later_script()) + ws_assistants_fold_agents(ws_assistants_fold_facts_agents($ws_agents, $ws_requests, $ws_now));
 
+    // The model assistants' limits and tokens of the month, read once too.
+    $ws_months = array();
+
+    if (in_array('model', array_column($ws_agents, 'kind'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+        $ws_months = ws_model_test_months($ws_agents);
+    }
+
     // Each drawer's Requests (its figures and its waiting and failed
-    // requests, read a row at a time) come when the drawer first opens.
+    // requests, read a row at a time) come when the drawer first opens; so
+    // does an application agent's Security test.
     foreach ($ws_agents as $ws_agent) {
+        if (isset($ws_months[(int) $ws_agent['id']])) {
+            $ws_agent['month'] = $ws_months[(int) $ws_agent['id']];
+        }
+
         $pg_settings_modals[] = ws_settings_agent_drawer($ws_agent, $ws_viewer, $ws_apps, array(), $ws_form, !empty($pg_settings_in_dialog), $ws_requests,
-            pg_settings_later_url('workspace_assistants', 'agent-requests-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)));
+            pg_settings_later_url('workspace_assistants', 'agent-requests-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)),
+            pg_settings_later_url('workspace_assistants', 'agent-test-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)));
     }
 
     if ((int) $ws_viewer['role'] === 0) {
@@ -130,6 +163,15 @@ if ($ws_card !== '') {
     $ws_parts['ws-ai'] = array('html' => $ws_card) + ws_assistants_fold_ai(ws_assistants_fold_facts_ai());
     // The newest requests, opened from the row.
     $pg_settings_modals[] = ws_settings_ai_requests_drawer($ws_viewer, !empty($pg_settings_in_dialog));
+}
+
+// ── Site keeper ──
+// Nothing before the keeper is open (WS_SITE_KEEPER_OPEN).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_card.php');
+$ws_keeper = ws_site_keeper_part($ws_viewer);
+
+if ($ws_keeper !== null) {
+    $ws_parts['ws-keeper'] = $ws_keeper;
 }
 
 // ── Voice message transcripts ──
@@ -186,13 +228,6 @@ if ($ws_card !== '') {
     }
 }
 
-// ── Bulk changes by the assistants ──
-$ws_card = ws_bulk_settings_card('', $ws_viewer, $ws_form);
-
-if ($ws_card !== '') {
-    $ws_parts['ws-bulk'] = array('html' => $ws_card) + ws_assistants_fold_bulk(ws_bulk_delete_allowed());
-}
-
 // ── Assistant jobs in flows ──
 // The site's settings for the flow box "Complete with an assistant", its
 // "Do not touch" drawer and "Stop all".
@@ -205,6 +240,16 @@ if ($ws_assist !== null) {
     if ($ws_assist['admin']) {
         $pg_settings_modals[] = ws_settings_assist_never_drawer($ws_assist, !empty($pg_settings_in_dialog));
     }
+}
+
+// ── Changes without asking ──
+// What each assistant may do for the whole site without asking; drawn for
+// roles 0 to 2 alone.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+$ws_standing = ws_standing_site_card_values($ws_viewer);
+
+if ($ws_standing !== null) {
+    $ws_parts['ws-standing'] = array('html' => ws_standing_site_card_html($ws_standing)) + ws_assistants_fold_standing($ws_standing);
 }
 
 // ── Canvas templates ──
@@ -246,6 +291,8 @@ foreach (ws_assistants_fold_order() as $ws_key) {
 
 $ws_card = pg_settings_fold($ws_rows);
 
+// Whether the assistants may propose bulk deletes is set beside the panel's
+// own deletion switch; the line under the rows leads there.
 if ($ws_card !== '') {
-    $pg_settings_cards[] = $ws_card;
+    $pg_settings_cards[] = $ws_card . (ws_bulk_ready() ? ws_assistants_fold_bulk_line(pg_settings_may_open('security', $user)) : '');
 }

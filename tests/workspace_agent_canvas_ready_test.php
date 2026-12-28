@@ -26,6 +26,7 @@ if (!defined('PG_API_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_design.php');
 
 // A blank 600 x 300 canvas with one svg layer l0.
 function workspace_canvas_ready_doc()

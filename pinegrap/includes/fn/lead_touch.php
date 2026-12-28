@@ -176,7 +176,9 @@ function pg_lead_touch_earlier($kind, $contact_id, $act, $ref_id)
                 AND source IN ('" . implode("', '", pg_lead_touch_booking_sources()) . "')" . $not('booking')) > 0);
     }
 
-    if ((int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported')" . $not('order')) > 0) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    if ((int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported')" . pg_order_own_sale_sql() . $not('order')) > 0) {
         return true;
     }
 
@@ -406,6 +408,8 @@ function pg_lead_repair_slice($act, $from, $to)
  */
 function pg_lead_repair_rows(array $contact_ids)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $contact_ids = array_values(array_filter(array_map('intval', $contact_ids)));
     $out = array();
 
@@ -444,8 +448,8 @@ function pg_lead_repair_rows(array $contact_ids)
         $settled = array();
 
         if ($invoices && pg_schema_has('erp_settlements', 'created_at')) {
-            foreach ((array) db_items("SELECT invoice_id, MAX(created_at) AS settled_at FROM erp_settlements
-                WHERE invoice_id IN (" . implode(',', array_map('intval', array_column($invoices, 'id'))) . ") GROUP BY invoice_id") as $row) {
+            foreach ((array) db_items("SELECT s.invoice_id, MAX(s.created_at) AS settled_at FROM "
+                . pg_erp_settlements_sql("e.invoice_id IN (" . implode(',', array_map('intval', array_column($invoices, 'id'))) . ")") . " s GROUP BY s.invoice_id") as $row) {
                 $settled[(int) $row['invoice_id']] = (int) $row['settled_at'];
             }
         }
@@ -720,6 +724,7 @@ function pg_lead_customer_orders(array $rows)
     $columns = 'id, contact_id, status, total, order_date, '
         . (pg_schema_has('orders', 'cancelled_at') ? 'cancelled_at' : '0 AS cancelled_at') . ', '
         . (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ', '
+        . (pg_schema_has('orders', 'return_paid') ? 'follows_kind, return_paid' : "'' AS follows_kind, 0 AS return_paid") . ', '
         . (pg_order_charged_ready() ? 'charged_currency, charged_rate' : "'' AS charged_currency, 0 AS charged_rate");
     $contacts = array();
 
@@ -733,8 +738,10 @@ function pg_lead_customer_orders(array $rows)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     foreach (array_chunk(array_keys($contacts), 500) as $chunk) {
-        foreach ((array) db_items("SELECT " . $columns . " FROM orders WHERE contact_id IN (" . implode(',', $chunk) . ") AND status IN ('complete', 'exported')") as $order) {
+        foreach ((array) db_items("SELECT " . $columns . " FROM orders WHERE contact_id IN (" . implode(',', $chunk) . ") AND status IN ('complete', 'exported')" . pg_order_own_sale_sql()) as $order) {
             $out['others'][(int) $order['contact_id']][] = $order;
         }
     }
@@ -773,10 +780,11 @@ function pg_lead_sources_read($from, $to, $touch)
 
     if ($commerce) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
         $counted = pg_product_insights_counted_sql(pg_schema_has('orders', 'cancelled_at'), pg_schema_has('orders', 'refunded_amount'));
         $earlier = " OR (j.kind = " . $customer . " AND j.detail = 'order' AND j.at < '" . $from . "'
                 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = j.ref_id AND NOT (" . $counted . "))
-                AND EXISTS (SELECT 1 FROM orders WHERE orders.contact_id = j.contact_id AND orders.id <> j.ref_id AND " . $counted . "
+                AND EXISTS (SELECT 1 FROM orders WHERE orders.contact_id = j.contact_id AND orders.id <> j.ref_id AND " . $counted . pg_order_own_sale_sql() . "
                     AND orders.order_date >= '" . $from . "' AND orders.order_date < '" . $to . "'))";
     }
 

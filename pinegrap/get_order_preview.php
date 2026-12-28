@@ -42,6 +42,9 @@ function get_order_preview($properties) {
 }
 
 function get_order_preview_content($properties) {
+    pg_widget_load('cart');
+    pg_widget_load('express_order');
+    pg_widget_load('order_preview');
     
     $page_id = $properties['page_id'];
     $device_type = $properties['device_type'];
@@ -104,6 +107,10 @@ function get_order_preview_content($properties) {
     if ($order_id == '') {
         $order_id = 0;
     }
+
+    // What the parts of the sets answered, for all lines at once.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+    $order_forms = pg_order_form_parts($order_id);
     
     // if tax is on, apply taxes to order
     if (ECOMMERCE_TAX == true) {
@@ -320,6 +327,8 @@ function get_order_preview_content($properties) {
 
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $order_items = pg_preorder_label_rows($order_items, 'product_id');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+                $customer_quantity_labels = $customer_quantity_labels ?? pg_customer_quantity_line_labels($order_id);
 
                 // loop through order items
                 foreach ($order_items as $order_item) {
@@ -384,6 +393,7 @@ function get_order_preview_content($properties) {
                     }
                     
                     $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+                    $output_description .= pg_customer_quantity_note_html($customer_quantity_labels[(int) $order_item['id']] ?? '');
 
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
@@ -593,6 +603,17 @@ function get_order_preview_content($properties) {
                                         </table>
                                 </fieldset>';
                         }
+                    }
+
+                    // The forms of a bundle's products, after the line's own.
+                    foreach (pg_order_line_part_forms($order_forms, $order_item_id, false) as $part_form) {
+                        $output_forms .=
+                            '<fieldset class="software_fieldset" style="margin-bottom: 1em">
+                                <legend class="software_legend">' . h($part_form['legend']) . '</legend>
+                                    <table>
+                                        ' . get_submitted_product_form_content_with_form_fields($order_item_id, $part_form['piece'], $part_form['part']) . '
+                                    </table>
+                            </fieldset>' . pg_order_part_without_html($part_form);
                     }
 
                     // if product is not a recurring product or if start date is less than or equal to today and payment gateway is not ClearCommerce, then it is in the non-recurring order
@@ -987,11 +1008,19 @@ function get_order_preview_content($properties) {
 
             $grand_total = $grand_total + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $grand_tax);
 
-            $output_grand_tax =
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $money = function ($cents) {
+                return pg_order_tax_words_html(pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $cents, prepare_price_for_output($cents, false, '', 'html'));
+            };
+            $output_grand_tax = '';
+
+            foreach (pg_tax_rows(pg_order_tax_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) round($grand_tax * 100), (int) round($order_discount * 100)), lang('Tax'), pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100), true, array()), $money) as $tax_row) {
+                $output_grand_tax .=
                     '<tr class="order_totals data">
-                        <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100)) . '</td>
+                        <td class="mobile_left" colspan="4" style="text-align: right">' . $tax_row['label_html'] . ':</td>
+                        <td class="mobile_right" style="text-align: right">' . $tax_row['amount'] . '</td>
                     </tr>';
+            }
         }
 
         // if there was at least one shipping recipient for this order, output grand shipping total
@@ -1047,13 +1076,6 @@ function get_order_preview_content($properties) {
             
             // if the total is greater than 0 and there is at least 1 applied gift card, then prepare to output gift card discount
             if (($grand_total > 0) && (count($applied_gift_cards) > 0)) {
-                $output_gift_card_label_plural_suffix = '';
-                
-                // if there is more than 1 applied gift card, then prepare to output gift card label plural suffix
-                if (count($applied_gift_cards) > 1) {
-                    $output_gift_card_label_plural_suffix = 's';
-                }
-                
                 // Store credit and plain cards together pay at most the part of the
                 // total that is not gift card lines, as submit_order.php charges it
                 // (pg_gift_card_applied_discount()).
@@ -1065,11 +1087,15 @@ function get_order_preview_content($properties) {
                 // update the grand total
                 $grand_total = $grand_total - $gift_card_discount;
                 
-                $output_gift_card_discount =
-                    '<tr class="gift_card_discount">
-                        <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang($output_gift_card_label_plural_suffix !== '' ? 'Gift Cards' : 'Gift Card')) . ':</td>
-                        <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'html') . '</td>
-                    </tr>';
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+                foreach (pg_credit_order_totals_lines((int) $order_id, $gift_card_discount * 100) as $totals_line) {
+                    $output_gift_card_discount .=
+                        '<tr class="gift_card_discount">
+                            <td class="mobile_left" colspan="4" style="text-align: right">' . h($totals_line['label']) . ':</td>
+                            <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'html') . '</td>
+                        </tr>';
+                }
             }
         }
 
@@ -1309,9 +1335,10 @@ function get_order_preview_content($properties) {
         
         // If gift cards are enabled and there is at least one applied gift card, then output them.
         if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h((count($applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card')) . '</div>
+                    <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) $order_id))) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
@@ -1349,7 +1376,7 @@ function get_order_preview_content($properties) {
         }
         
         // if PayPal Express Checkout payment method is active, then prepare PayPal Express Checkout submit button label
-        if (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == true) {
+        if (pg_payment_builtin_offered('PayPal Express Checkout')) {
             $paypal_express_checkout_submit_button_label = lang('Continue to PayPal');
         }
         
@@ -1384,6 +1411,7 @@ function get_order_preview_content($properties) {
         // credit limit; submit_order.php weighs the order against it and refuses it
         // for a recurring line.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
         $on_account_option = pg_checkout_on_account_choice(pg_erp_open_account_option(), $recurring_transaction == TRUE, null);
 
         // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
@@ -1396,7 +1424,7 @@ function get_order_preview_content($properties) {
             &&
             (
                 ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
+                || pg_checkout_preview_redirect_open($recurring_transaction == TRUE, true)
                 || ($payment_driver_methods !== array())
                 ||
                 $offline_payment_offered
@@ -1410,12 +1438,12 @@ function get_order_preview_content($properties) {
             }
             
             // if the PayPal Express Checkout payment method is on and a recurring transaction is not required, then remember that the payment method should be shown
-            if ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('PayPal Express Checkout')) {
+            if (pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('PayPal Express Checkout')) {
                 $show_paypal_express_checkout_payment_method = TRUE;
             }
 
             // if Pay with Iyzico is on and a recurring transaction is not required, then remember that the payment method should be shown
-            if ((ECOMMERCE_PAY_WITH_IYZICO == TRUE) && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('Pay With Iyzico')) {
+            if (pg_payment_builtin_offered('Pay With Iyzico') && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('Pay With Iyzico')) {
                 $show_pay_with_iyzico_payment_method = TRUE;
             }
             
@@ -1680,7 +1708,7 @@ function get_order_preview_content($properties) {
                     $pay_with_iyzico_checked = '';
                 }
 
-                $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="80" height="26" border="0" alt="' . h(lang('Pay with Iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
+                $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="176" height="26" border="0" alt="' . h(lang('Pay with iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
             }
 
             // A redirect driver's method: its own radio, selected when it is the only method.
@@ -1759,33 +1787,16 @@ function get_order_preview_content($properties) {
             $output_multicurrency_disclaimer = '<div style="margin-bottom: 15px">' . lang(array('string' => '*This amount is based on our current currency exchange rate to {var:1} and may differ from the exact charges (displayed above in {var:1}).', 'vars' => h($base_currency_name))) . '</div>';
         }
         
-        // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-        if (
-            ($grand_total > 0)
-            &&
-            (
-                (ECOMMERCE_GIFT_CARD == FALSE)
-                && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                && ($payment_driver_methods === array())
-                && ($on_account_option === null)
-                &&
-                (
-                    (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
-                    ||
-                    (
-                        (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE)
-                        && ($recurring_transaction == TRUE)
-                    )
-                )
-                &&
-                !$offline_payment_offered
-            )
-        ) {
+        // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+        if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+            $show_credit_debit_card_payment_method, $show_paypal_express_checkout_payment_method, $show_pay_with_iyzico_payment_method,
+            $payment_driver_methods, $offline_payment_offered, $on_account_option,
+        ))) {
             $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
             
             $output_purchase_now_button = '';
             
-        // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+        // else no method is asked or there is one, so prepare to output purchase now button
         } else {
 
             $paypal_label = '';
@@ -1800,7 +1811,7 @@ function get_order_preview_content($properties) {
 
             // If Pay with Iyzico method is shown, then store label in purchase now button.
             if ($show_pay_with_iyzico_payment_method) {
-                $iyzico_label = ' data-iyzico-label="' . h(lang('Continue to Iyzico')) . '"';
+                $iyzico_label = ' data-iyzico-label="' . h(lang('Continue to iyzico')) . '"';
             }
             
             $output_purchase_now_button =
@@ -2204,8 +2215,12 @@ function get_order_preview_content($properties) {
 
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+                $customer_quantity_labels = $customer_quantity_labels ?? pg_customer_quantity_line_labels($order_id);
 
                 foreach ($recipient['items'] as $item_key => $item) {
+
+                    $item['customer_quantity_label'] = $customer_quantity_labels[(int) $item['id']] ?? '';
 
                     $item['amount'] = $item['price'] * $item['quantity'];
 
@@ -2376,6 +2391,9 @@ function get_order_preview_content($properties) {
                         }
 
                     }
+
+                    // The forms of a bundle's products, after the line's own.
+                    $item = pg_order_line_with_part_reviews($item, $order_forms);
 
                     $item['discounted'] = false;
 
@@ -2760,7 +2778,11 @@ function get_order_preview_content($properties) {
             // "Put it on my account" (ERP), when the layout that draws the page prints it.
             // The order preview widget, which reads these values, adds it itself.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
             $on_account = $layout_data_only ? null : pg_checkout_on_account_for_layout($page_id, $recurring_transaction == TRUE);
+
+            // The Order Preview widget draws the method itself.
+            $iyzico_drawn = $layout_data_only || pg_checkout_page_draws_iyzico($page_id);
 
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
@@ -2772,7 +2794,7 @@ function get_order_preview_content($properties) {
                 &&
                 (
                     ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                    || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
+                    || pg_checkout_preview_redirect_open($recurring_transaction == TRUE, $iyzico_drawn)
                     || (pg_payment_checkout_driver_methods($recurring_transaction == TRUE) !== array())
                     ||
                     $offline_payment_offered
@@ -2795,14 +2817,14 @@ function get_order_preview_content($properties) {
                 // If the PayPal Express Checkout payment method is on
                 // and a recurring transaction is not required,
                 // then remember that the payment method should be shown
-                if (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
+                if (pg_payment_builtin_offered('PayPal Express Checkout') and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
                     $paypal_express_checkout = true;
                     $number_of_payment_methods++;
                 }
 
                 // If Pay with Iyzico is on and a recurring transaction is not required,
                 // then remember that the payment method should be shown
-                if (ECOMMERCE_PAY_WITH_IYZICO and !$recurring_transaction and pg_payment_method_takes_order('Pay With Iyzico')) {
+                if (pg_payment_builtin_offered('Pay With Iyzico') and !$recurring_transaction and pg_payment_method_takes_order('Pay With Iyzico')) {
                     $pay_with_iyzico = true;
                     $number_of_payment_methods++;
                 }
@@ -3104,31 +3126,13 @@ function get_order_preview_content($properties) {
                 $form->set('terms', 'required', true);
             }
 
-            // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-            if (
-                ($total > 0)
-                &&
-                (
-                    (ECOMMERCE_GIFT_CARD == FALSE)
-                    && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                    && ($payment_driver_methods === array())
-                    && ($on_account === null)
-                    &&
-                    (
-                        (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
-                        ||
-                        (
-                            (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE)
-                            && ($recurring_transaction == TRUE)
-                        )
-                    )
-                    &&
-                    !$offline_payment_offered
-                )
-            ) {
+            // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+            if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+                $credit_debit_card, $paypal_express_checkout, $pay_with_iyzico, $payment_driver_methods, $offline_payment, $on_account,
+            ))) {
                 $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
                 
-            // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+            // else no method is asked or there is one, so prepare to output purchase now button
             } else {
                 $purchase_now_button = true;
             }
@@ -3196,6 +3200,10 @@ function get_order_preview_content($properties) {
         // the order.
         $card_saved_message = ($card_saved_text !== '') ? pg_subscription_card_saved_page_message($card_saved_text, $page_id, $number_of_payment_methods > 1) : '';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+        $gift_card_fields = pg_credit_layout_fields((int) $order_id, (float) $gift_card_discount * 100,
+            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); });
+
         $layout_data = array(
             'page_id' => $page_id,
             'messages' => $form->get_messages() . $access_account_line . $card_saved_message,
@@ -3217,6 +3225,11 @@ function get_order_preview_content($properties) {
             'number_of_applied_gift_cards' => count($applied_gift_cards),
             'gift_card_discount' => $gift_card_discount,
             'gift_card_discount_info' => $gift_card_discount_info,
+            // Its two parts by name: the customer's store credit and the plain cards.
+            'store_credit_info' => $gift_card_fields['store_credit_info'],
+            'plain_gift_card_info' => $gift_card_fields['plain_gift_card_info'],
+            'gift_card_label' => $gift_card_fields['gift_card_label'],
+            'applied_gift_cards_label' => $gift_card_fields['applied_gift_cards_label'],
             'show_surcharge' => $show_surcharge,
             'surcharge' => $surcharge,
             'surcharge_info' => $surcharge_info,

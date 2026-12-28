@@ -16,7 +16,7 @@ module: product_own_picture
 - The tiles are a subquery too, `pg_product_placeholder_names_sql()`.
 
 ## What does it cost?
-- `products_images_xref` and `files.folder` have no index. The subqueries name nothing of the outer row, so each table is read once and hashed; a correlated EXISTS would read the gallery again for every product. Do not rewrite it as one.
+- The subqueries name nothing of the outer row, so each table is read once and hashed; a correlated EXISTS would read the gallery again for every product. Do not rewrite it as one.
 - The files are joined by their indexed name; `IN (every file's name)` took three times as long.
 - Measured on MariaDB 10.11 (50,000 products, 90,000 gallery rows, 65,000 files): 0.5 s for the count, 0.2 s for a page of 100, 0.5 s for 500 products by id, 1.5 s for the nightly SEO look. The condition before it, which did not look at the files, took 0.7 to 0.9 s on the same machine.
 

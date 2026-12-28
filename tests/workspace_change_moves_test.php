@@ -21,6 +21,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A move alone is a change; a field that goes with one is not.
@@ -76,6 +77,18 @@ function test_workspace_change_moves_wait()
 	pg_assert_same(array(), ws_change_waits_for('message_file', array('version', 'cells', 'replace')));
 	pg_assert_same(array(), ws_change_waits_for('message_file', array('content')), 'a text stands alone');
 	pg_assert_same(array(), ws_change_waits_for('product', array('price')), 'any other kind waits for nothing');
+
+	// Beside a field that rules its pair out, a field waits for nothing.
+	foreach (array(
+		array('booking', 'notify', 'status'), array('booking', 'notify', 'reason'), array('task_handover', 'instruction', 'stop'),
+		array('group_members', 'opt_in', 'remove'), array('note_keep', 'can_edit', 'group_id'), array('note_keep', 'share_channel_id', 'channel_id'),
+		array('message_file', 'version', 'copy'), array('message_file', 'replace', 'copy'), array('message_file', 'cells', 'content'),
+		array('message_file', 'paragraphs', 'cells'), array('variant_set', 'weight', 'remove'),
+	) as $pair) {
+		pg_assert_true(ws_change_waits_for($pair[0], array($pair[1])) !== array(), $pair[0] . ' ' . $pair[1] . ' alone waits');
+		pg_assert_same(array(), ws_change_waits_for($pair[0], array($pair[1], $pair[2])), $pair[0] . ' ' . $pair[1] . ' beside ' . $pair[2]);
+	}
+
 	pg_assert_contains('ws_change_waits_for($type, array_keys($change[\'fields\']))', pg_test_function_source('ws_ai_propose_change'), 'Pinegrap AI keeps the first');
 }
 
@@ -117,8 +130,10 @@ function test_workspace_change_moves_item_words()
 	$decision = ws_change_decision_text(ws_change_types(), 'task', 'update', array($tick), array('item_checked' => 1), array('title' => 'Trip'), 4, array('ok' => true));
 	pg_assert_contains('Buy the tickets', $decision['body']);
 
-	foreach (array('ws_changes_map', 'ws_api_change_field_present', 'ws_assist_diff_tabs') as $function) {
-		pg_assert_contains('ws_change_item_show(', pg_test_function_source($function), $function);
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+
+	foreach (array('ws_changes_map' => 'pair_show', 'ws_api_change_field_present' => 'pair_show', 'ws_change_pair_whole' => 'item_show', 'ws_assist_diff_tabs' => 'item_show') as $function => $shows) {
+		pg_assert_contains('ws_change_' . $shows . '(', pg_test_function_source($function), $function);
 	}
 
 	$tab = ws_assist_diff_tabs('task', 'update', array($tick), null)[0];

@@ -15,12 +15,12 @@ module: lead_touch
 
 ## How is it safe on a large site?
 - Wanted contacts in batches of 1000 by contact id: `lead_visits` (`idx_contact_started`), then `contact_journey` (`idx_contact_at`).
-- `forms` and `orders` have no index on `contact_id`; adding one is a schema change, not made. Each table is walked once by primary key in windows of 20,000 ids (`pg_lead_repair_slice()`), keeping each wanted contact's first form or order.
+- `forms` and `orders` have no index on `contact_id`; adding one is a schema change, not made. Each table is read once a pass by primary key in windows of 20,000 ids (`pg_lead_repair_slice()`), keeping each wanted contact's first form or order.
 - Bookings and invoices per batch of 200 contacts by index (`pg_lead_repair_rows()`): `user.user_contact`, `bookings.idx_user`, `erp_accounts.idx_contact`, `erp_invoices.idx_account`, `erp_settlements.idx_invoice`.
-- Past the 30 s budget it pauses (`install_pause()`); its place (walk cursors, first acts found, last contact written, counts) is in a static and in `data/temp/upgrade_lead_repair_<db hash>.json`, read while under 10 minutes old and deleted at the end (`release/migration-long-steps.md`).
+- The contacts are judged in id order. Past the 30 s budget it pauses (`install_pause()`) after a batch; the `config_text` row `lead_repair` holds the last contact and the rows written, then `done` (`release/long-steps-place-in-database.md`). A contact another request held (`busy`) leaves no `done`: the next run judges again.
 
 ## Is it safe to run twice?
-- Yes: a contact with the row gets `already`; a second run writes nothing and says every contact with a tied visit before its first act already has its row. Rows only, no schema change.
+- Yes: a contact with the row gets `already`; a second run reads `done`, writes nothing and says every contact with a tied visit before its first act already has its row. Rows only, no schema change.
 - Checked on a sandbox (2026-12-19): a form refused after a panel booking, a deposit booking, a counter sale, a marketplace order, a paid invoice, one contact without a tied visit; run 1 wrote the rows at the acts' moments, run 2 nothing, and a run paused after every window gave the same rows.
 
 Related: docs/memory/visitors/lead-earlier-act-own.md, docs/memory/visitors/lead-customer-order-paths.md, docs/memory/visitors/lead-touch-save-paths.md

@@ -240,7 +240,7 @@ function pg_booking_month_days($service, $staff, $month, $busy, $now, $policy)
         $zone = new DateTimeZone(!empty($policy['zone']) ? (string) $policy['zone'] : date_default_timezone_get());
         $today = (new DateTime('@' . (int) $now))->setTimezone($zone)->format('Y-m-d');
         $last = !empty($policy['horizon_days'])
-            ? (new DateTime('@' . ((int) $now + ((int) $policy['horizon_days'] * 86400))))->setTimezone($zone)->format('Y-m-d')
+            ? (new DateTime('@' . (int) $now))->setTimezone($zone)->modify('+' . (int) $policy['horizon_days'] . ' days')->format('Y-m-d')
             : null;
     } catch (Exception $exception) {
         return array();
@@ -273,7 +273,8 @@ function pg_booking_month_days($service, $staff, $month, $busy, $now, $policy)
  *                          department_id, people (user ids), skipped
  * @param array $staff      rows with id, user_id, exceptions
  * @param array $departments user id => department ids
- * @return array staff id => list of pg_booking_ws_ranges() ranges
+ * @return array staff id => list of pg_booking_ws_ranges() ranges; 0, no
+ *               staff member, has the company's holidays alone
  */
 function pg_booking_ws_busy($events, $staff, $departments)
 {
@@ -288,6 +289,10 @@ function pg_booking_ws_busy($events, $staff, $departments)
         foreach ((array) $events as $event) {
             $scope = isset($event['scope']) ? (string) $event['scope'] : 'people';
             $people = isset($event['people']) ? array_map('intval', (array) $event['people']) : array();
+
+            if (((int) $row['id'] === 0) && (($scope !== 'company') || (($event['kind'] ?? '') !== 'holiday'))) {
+                continue;
+            }
 
             if (($scope === 'company')
                 || (($scope === 'department') && in_array((int) $event['department_id'], $own, true))
@@ -362,7 +367,10 @@ function pg_booking_ws_yearly($rows, $from, $until, $zone)
  * => list of array(id, name), and whether "anyone" is offered (more than
  * one staff member).
  *
- * @param array $services rows with id
+ * A service no staff member takes has the one entry 0 without a name, so the
+ * script asks for none.
+ *
+ * @param array $services rows with id, own_hours
  * @param array $staff    rows with id, name, service_ids, enabled
  * @return array
  */
@@ -373,7 +381,7 @@ function pg_booking_widget_staff_map($services, $staff)
     foreach ((array) $services as $service) {
         $list = array();
 
-        foreach (pg_booking_staff_for($staff, (int) $service['id']) as $row) {
+        foreach (pg_booking_service_staff($service, $staff) as $row) {
             $list[] = array('id' => (int) $row['id'], 'name' => (string) $row['name']);
         }
 
@@ -661,7 +669,7 @@ function pg_booking_widget_manage($id, $now)
 
 /**
  * The services a visitor may book: switched on, with a length and at least
- * one staff member who takes them.
+ * one staff member who takes them, or with hours of their own.
  *
  * @return array list of array(services rows, staff rows with name)
  */
@@ -685,10 +693,11 @@ function pg_booking_widget_data()
         $staff[$index]['name'] = ($name !== '') ? $name : lang('Staff member');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
     $services = array();
 
-    foreach ((array) db_items("SELECT * FROM booking_services WHERE enabled = 1 AND length_minutes > 0 ORDER BY sort_order, name, id") as $service) {
-        if (pg_booking_staff_for($staff, (int) $service['id'])) {
+    foreach ((array) db_items("SELECT booking_services.*" . pg_booking_service_needs_sql() . " FROM booking_services WHERE enabled = 1 AND length_minutes > 0 ORDER BY sort_order, name, id") as $service) {
+        if (pg_booking_service_staff($service, $staff)) {
             $services[] = $service;
         }
     }
@@ -699,7 +708,8 @@ function pg_booking_widget_data()
 /**
  * The busy ranges of staff members between two times: their bookings (a
  * hold past its time and a cancelled booking take none) and the events of
- * their Workspace calendars, synced ones included.
+ * their Workspace calendars, synced ones included. The stand-in of a service
+ * no staff member takes (id 0) has the company's holidays alone.
  *
  * @param array $staff rows with id, user_id, exceptions
  * @param int   $from
@@ -722,14 +732,15 @@ function pg_booking_busy_between($staff, $from, $until, $now)
     }
 
     $busy = array();
+    $members = array_filter($ids);
 
-    foreach ((array) db_items(
+    foreach (!$members ? array() : (array) db_items(
         "SELECT bookings.staff_id, bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until,
             COALESCE(booking_services.buffer_before, 0) AS buffer_before,
             COALESCE(booking_services.buffer_after, 0) AS buffer_after
         FROM bookings
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
-        WHERE bookings.staff_id IN (" . implode(',', $ids) . ")
+        WHERE bookings.staff_id IN (" . implode(',', $members) . ")
             AND bookings.start_at < '" . (int) $until . "' AND bookings.end_at > '" . (int) $from . "'
             AND bookings.status <> 'cancelled'") as $row) {
         foreach (pg_booking_busy_from_rows(array($row), $now) as $range) {
@@ -1131,11 +1142,13 @@ function pg_booking_release_session_hold($now)
         pg_booking_pay_pending_forget();
     }
 
-    db_q("DELETE FROM bookings WHERE id = ? AND status = 'held'", array($id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+    db_q(pg_booking_delete_sql("id = ? AND status = 'held'"), array($id));
 }
 
 /**
- * A time as the site's clock writes it, in the site's zone.
+ * A time as the site's clock writes it, in the site's zone; one in the hour
+ * the clocks repeat names which of the two it is (2:00 AM CEST).
  *
  * @param int    $time
  * @param string $zone
@@ -1150,14 +1163,13 @@ function pg_booking_time_label($time, $zone)
         return '';
     }
 
-    return $moment->format(function_exists('pg_time_format_code') ? pg_time_format_code() : 'H:i');
+    $repeated = pg_booking_repeated_zone($time, $zone);
+
+    return $moment->format(function_exists('pg_time_format_code') ? pg_time_format_code() : 'H:i') . (($repeated !== '') ? ' ' . $repeated : '');
 }
 
 /**
- * The labels of a day's times, start => label: pg_booking_time_label(),
- * with the zone's name for the hour (EDT, EST, +03) added to the times of
- * a label that comes more than once. On the night the clock goes back an
- * hour comes twice, and its two times would read the same. Pure.
+ * The labels of a day's times, start => label (pg_booking_time_label()). Pure.
  *
  * @param int[]  $starts
  * @param string $zone
@@ -1169,14 +1181,6 @@ function pg_booking_time_labels($starts, $zone)
 
     foreach ((array) $starts as $start) {
         $labels[(int) $start] = pg_booking_time_label((int) $start, $zone);
-    }
-
-    $counts = array_count_values($labels);
-
-    foreach ($labels as $start => $label) {
-        if (($counts[$label] > 1) && ($label !== '')) {
-            $labels[$start] = $label . ' ' . (new DateTime('@' . $start))->setTimezone(new DateTimeZone($zone))->format('T');
-        }
     }
 
     return $labels;
@@ -1206,7 +1210,7 @@ function pg_booking_slots_request($request, $now)
         return null;
     }
 
-    $staff = pg_booking_staff_for($staff, $service_id);
+    $staff = pg_booking_service_staff($service, $staff);
     $staff_id = isset($request['staff']) ? (int) $request['staff'] : 0;
 
     if ($staff_id > 0) {
@@ -1234,7 +1238,7 @@ function pg_booking_slots_request($request, $now)
         $from = $first->getTimestamp() - 86400;
         $until = $first->modify('+1 month')->getTimestamp() + 86400;
 
-        return array('ok' => true, 'days' => pg_booking_month_days($service, $staff, $month, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy));
+        return array('ok' => true, 'days' => pg_booking_month_days(pg_booking_service_at($service, $from, $until, $now), $staff, $month, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy));
     }
 
     $day = ($action === 'day') ? (isset($request['day']) ? $request['day'] : '') : '';
@@ -1242,7 +1246,7 @@ function pg_booking_slots_request($request, $now)
     if ($action === 'hold') {
         $start = isset($request['start']) ? (int) $request['start'] : 0;
 
-        if (($staff_id <= 0) || ($start <= 0)) {
+        if ((pg_booking_unstaffed($service) ? ($staff_id !== 0) : ($staff_id <= 0)) || ($start <= 0)) {
             return null;
         }
 
@@ -1259,7 +1263,7 @@ function pg_booking_slots_request($request, $now)
     $midnight = new DateTime($day . ' 00:00:00', $zone);
     $from = $midnight->getTimestamp() - 86400;
     $until = $midnight->modify('+1 day')->getTimestamp() + 86400;
-    $times = pg_booking_day_times($service, $staff, $day, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy);
+    $times = pg_booking_day_times(pg_booking_service_at($service, $from, $until, $now), $staff, $day, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy);
 
     if ($action === 'day') {
         $list = array();
@@ -1324,7 +1328,7 @@ function pg_booking_widget_offered($service, $staff, $start, $now, $policy)
     $from = $midnight->getTimestamp() - 86400;
     $until = $midnight->modify('+1 day')->getTimestamp() + 86400;
 
-    foreach (pg_booking_day_times($service, $staff, $day, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy) as $time) {
+    foreach (pg_booking_day_times(pg_booking_service_at($service, $from, $until, $now), $staff, $day, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy) as $time) {
         if ($time['start'] === (int) $start) {
             return true;
         }
@@ -1355,11 +1359,11 @@ function pg_booking_widget_still_offered($service_id, $staff_id, $start, $now, $
         }
     }
 
-    $staff = array_values(array_filter(pg_booking_staff_for($staff, (int) $service_id), function ($row) use ($staff_id) {
+    $staff = array_values(array_filter(($service !== null) ? pg_booking_service_staff($service, $staff) : array(), function ($row) use ($staff_id) {
         return (int) $row['id'] === (int) $staff_id;
     }));
 
-    return ($service !== null) && $staff && pg_booking_widget_offered($service, $staff, $start, $now, $policy);
+    return $staff && pg_booking_widget_offered($service, $staff, $start, $now, $policy);
 }
 
 /**
@@ -1496,11 +1500,11 @@ function pg_booking_confirm_request($request, $now)
         }
     }
 
-    $staff = array_values(array_filter(pg_booking_staff_for($staff, $service_id), function ($row) use ($staff_id) {
+    $staff = array_values(array_filter(($service !== null) ? pg_booking_service_staff($service, $staff) : array(), function ($row) use ($staff_id) {
         return (int) $row['id'] === $staff_id;
     }));
 
-    if (($service === null) || !$staff) {
+    if (!$staff) {
         return $expired;
     }
 

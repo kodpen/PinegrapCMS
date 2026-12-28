@@ -28,6 +28,7 @@ initialize_order();
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+pg_widget_load('order_form');
 $liveform = new liveform('order_form');
 $liveform->add_fields_to_session();
 
@@ -70,9 +71,17 @@ $page_name = $row['page_name'];
 $folder_id = $row['folder_id'];
 
 // If visitor does not have view access to the order that he/she claimed they submitted, log and output error.
-if (check_view_access($folder_id) == false) {
+if (pg_page_view_access($liveform->get_field_value('page_id'), $folder_id) == false) {
     log_activity(pg_log_lang(array('string' => 'access denied to submit order form ({var:1}) because visitor does not have access to view order form', 'vars' => array($page_name))), $_SESSION['sessionusername'] ?? '');
     output_error(lang('You do not have access to submit this order form.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+}
+
+// The widget's box that takes the order as a pasted list posts here too.
+if (isset($_POST['order_list'])) {
+    $order_list_page_id = (int) $liveform->get_field_value('page_id');
+    $liveform->remove_form('order_form');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_order_site.php');
+    pg_pasted_site_post($order_list_page_id, $add_button_next_page_id);
 }
 
 // if the add button was clicked or the enter key was pressed, then proceed with adding products to order
@@ -158,11 +167,11 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                             // A check box adds the default quantity: refused, as on the product
                             // page, when the product tracks stock with fewer left and no back orders.
                             if (($available == TRUE) && (pg_cart_add_stock_refusal($product, pg_product_default_quantity($product['default_quantity'])) === 'short')) {
-                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+                                $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity'])))));
 
                             // A pre-order takes no more than its limit.
                             } elseif (($available == TRUE) && (($preorder_refusal = pg_preorder_add_refusal($product['id'], pg_product_default_quantity($product['default_quantity']))) !== '')) {
-                                $liveform->mark_error('product_' . $product['id'], $preorder_refusal);
+                                $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, $preorder_refusal));
 
                             // if the product is available, then add product
                             } elseif ($available == TRUE) {
@@ -205,14 +214,14 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                             $form_refusal = ($available == TRUE) ? pg_product_form_add_refusal($product['id'], $liveform->get_field_value('product_' . $product['id'])) : '';
 
                             if ($form_refusal !== '') {
-                                $liveform->mark_error('product_' . $product['id'], h($form_refusal));
+                                $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, h($form_refusal)));
 
                             } elseif (($available == TRUE) && (pg_cart_add_stock_refusal($product, (int) $liveform->get_field_value('product_' . $product['id'])) === 'short')) {
-                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+                                $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity'])))));
 
                             // A pre-order takes no more than its limit.
                             } elseif (($available == TRUE) && (($preorder_refusal = pg_preorder_add_refusal($product['id'], (int) $liveform->get_field_value('product_' . $product['id']))) !== '')) {
-                                $liveform->mark_error('product_' . $product['id'], $preorder_refusal);
+                                $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, $preorder_refusal));
 
                             // if the product is available, then add quantity
                             } elseif ($available == TRUE) {
@@ -239,7 +248,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         // A box the shopper filled with no whole number ("2,5", "-1")
                         // says so instead of leaving the product out in silence.
                         } elseif (($posted_quantity === null) && (trim((string) $liveform->get_field_value('product_' . $product['id'])) !== '')) {
-                            $liveform->mark_error('product_' . $product['id'], lang('Please enter a valid quantity.'));
+                            $liveform->mark_error('product_' . $product['id'], pg_of_refusal_named($product, lang('Please enter a valid quantity.')));
                         }
                         break;
                         
@@ -261,7 +270,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         $donation_refusal = pg_donation_amount_refusal($typed_donation, $donation_amount, pg_donation_amount_in_cart($product['id']));
 
                         if ($donation_refusal !== '') {
-                            $liveform->mark_error('donation_' . $product['id'], $donation_refusal);
+                            $liveform->mark_error('donation_' . $product['id'], pg_of_refusal_named($product, $donation_refusal));
                         } else {
                             // if the product is available, then add donation
                             if ($available == TRUE) {
@@ -459,6 +468,12 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                 }
             }
             
+            // A ticket of an event is refused before any product of the form is added.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+            foreach (array_keys(pg_event_ticket_only(array_column($selected_products, 'id'))) as $product_id) {
+                $liveform->mark_error('product_' . $product_id, pg_event_ticket_only_html(pg_event_ticket_only_refusal($product_id)));
+            }
+
             // if there is an error, then forward user back to previous screen
             if ($liveform->check_form_errors() == true) {
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
@@ -473,7 +488,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                 // A line over its quantity limit was refused by add_order_item().
                 $quantity_refusal = pg_line_quantity_refusal_take();
                 if ($quantity_refusal !== '') {
-                    $liveform->mark_error('', h($quantity_refusal));
+                    $liveform->mark_error('', pg_line_quantity_refusal_html($quantity_refusal));
                     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                     exit();
                 }
@@ -661,7 +676,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                 // A line over its quantity limit was refused by add_order_item().
                 $quantity_refusal = pg_line_quantity_refusal_take();
                 if ($quantity_refusal !== '') {
-                    $liveform->mark_error('quantity', h($quantity_refusal));
+                    $liveform->mark_error('quantity', pg_line_quantity_refusal_html($quantity_refusal));
                     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                     exit();
                 }

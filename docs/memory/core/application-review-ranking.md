@@ -1,19 +1,19 @@
 ---
 name: application-review-ranking
-description: A programme's Entries tab (AR5): combined scores of the current round, the consensus flag and Settle, ranking per category, the shortlist cut
+description: A programme's Applications tab (AR5): combined scores of the current round, the consensus flag and Settle, ranking per category, the shortlist cut
 module: application_ranking
 ---
 
 ## Where is it?
-- The programme's screen, tab "Entries" (`edit_application_program.php?id=…&view=entries&category=…`), same gate as Set-up. Code: `includes/fn/application_ranking.php`, loaded with `require_once` by the screen and by `application_my_reviews.php`; pure parts tested in `tests/application_ranking_test.php`.
+- The programme's screen, tab "Applications" (`edit_application_program.php?id=…&view=entries&category=…`), same gate as Set-up. Code: `includes/fn/application_ranking.php`, loaded with `require_once` by the screen and by `application_my_reviews.php`; pure parts tested in `tests/application_ranking_test.php`.
 
 ## How are the scores combined?
 - `pg_application_combine()`: the sent reviews (status 2) of the current round; each entry's mean of the weighted totals and its corrected mean (`pg_application_leniency_correct()` over all of the round's sent reviews, from a reviewer's fifth). Both are shown; only the round's "Rank by" decides which ranks.
 - The spread and the "Needs consensus" flag are taken on the score that ranks, so with the corrected mean a strict and a generous reviewer who agree on the order do not flag an entry.
-- `pg_application_scores_refresh()` writes `score_raw`, `score_adjusted`, `spread` (times 100) and `consensus` where they changed: on every sent review (`pg_application_review_save()`) and when the Entries tab opens. A settled entry (2) stays settled; a flag that no longer holds goes back to 0.
+- `pg_application_scores_refresh()` writes `score_raw`, `score_adjusted`, `spread` (times 100) and `consensus` where they changed: on every sent review (`pg_application_review_save()`) and when the Applications tab opens. A settled entry (2) stays settled; a flag that no longer holds goes back to 0.
 
 ## Where are a round's ranking settings?
-- In the round's item of the `rounds` JSON, no column: `spread` (the bound, 0 to 9 or null for never), `rank_by` (`raw` or `corrected`), set in Set-up's round card as "Needs consensus above" and "Rank by"; `cut` (`{mode: cutoff|top, value}`), set on the Entries tab. A Set-up save keeps each round's `cut` by its index (`pg_application_rounds_keep_cut()`).
+- In the round's item of the `rounds` JSON, no column: `spread` (the bound, 0 to 9 or null for never), `rank_by` (`raw` or `corrected`), set in Set-up's round card as "Needs consensus above" and "Rank by"; `cut` (`{mode: cutoff|top, value}`), set on the Applications tab. A Set-up save keeps each round's `cut` by its index (`pg_application_rounds_keep_cut()`).
 
 ## How is the list drawn?
 - A plain table, not the list table driver: the rank order is the list's meaning and the cut-off is a row across it (`ui/list-and-table-screens.md`). Categories are a segmented choice of links, in name order; no tabs without categories. One page of 100 entries at a time, with a search: `application-lists-paged.md`.

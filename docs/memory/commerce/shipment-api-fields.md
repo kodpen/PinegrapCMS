@@ -8,6 +8,8 @@ description: The address (district) and parcels blocks of GET /orders/{id} shipm
 - Built by `pg_shipment_api_parcel($row, $method, $default)` (pure, `tests/shipping_test.php`) over `pg_shipment_view()`, so the carrier and link are the ones the order screen and the e-mails show (row's own, else the shipping method's (`shipment-method-carrier.md`), default, number shape). `pg_shipment_api_parcels($ship_to_id, $method = null, $number = null)` reads the address's numbered rows.
 - Declared in `api_order_schema()` (`includes/api/resources/orders.php`); the `orders.get` description in `includes/api/schema.php` explains the fields.
 
+- `shipments[].delivered_at`: when the address's last goods arrived and `order.delivered` was announced (`pg_delivery_told()`), null while a part is to come.
+
 ## What does the address carry? (#3917)
 - `line_1`, `line_2`, `district`, `city`, `state`, `zip`, `country` (`api_order_shipment_address()`). `district` is `ship_tos.district`, '' when none was given or before step 11.0.134, never null; `api_order_shipment_columns()` names the column only when `pg_ship_to_district_ready()`. `POST /orders/{id}/shipment` answers with the same. No API path writes a district.
 

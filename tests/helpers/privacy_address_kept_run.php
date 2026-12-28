@@ -50,6 +50,7 @@ $wanted = array(
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users',
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'privacy_people.php' => null,
+	'person_marks.php' => null,
 	'audit.php' => null,
 );
 
@@ -73,9 +74,9 @@ foreach ($wanted as $file => $names) {
 
 // --- the tables --------------------------------------------------------------
 
-state::$pdo = new \PDO('sqlite::memory:');
-state::$pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-state::$pdo->sqliteCreateFunction('CONCAT_WS', function () {
+require_once(__DIR__ . '/sqlite.php');
+state::$pdo = pg_test_sqlite();
+pg_test_sqlite_function(state::$pdo, 'CONCAT_WS', function () {
 	$parts = func_get_args();
 	return implode((string) array_shift($parts), $parts);
 });

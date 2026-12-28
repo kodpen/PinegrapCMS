@@ -150,7 +150,7 @@ function test_ws_file_group_api_routes_and_payloads()
 	pg_assert_true(preg_match("/'name' => 'group', 'in' => 'body'/", $api) === 1, 'files.create takes group');
 	pg_assert_true(preg_match("/'name' => 'follow', 'in' => 'body'/", $api) === 1, 'files.create takes follow');
 	pg_assert_true(strpos($resources, 'ws_file_group_follow_after($sender') !== false, 'files.create holds and releases');
-	pg_assert_true(strpos($claude, "'files'               => ws_api_request_files(\$message)") !== false, 'a request lists its files');
+	pg_assert_true(strpos($claude, "'files'               => ws_api_request_files(\$message, ") !== false, 'a request lists its files');
 	pg_assert_true(strpos($hooks, "'file_group' => array('integer'") !== false, 'the webhook field');
 	pg_assert_true(strpos($messages, "'file_group'  => \$group,") !== false, 'the webhook payload');
 }

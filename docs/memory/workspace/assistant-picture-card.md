@@ -16,7 +16,7 @@ description: A picture an assistant draws in a talk (AC3): the talk's private fo
 - A picture the server cannot draw is a blank marked pending and waits for an open panel tab of the person (`assistant-background-pieces.md`); the card shows "Drawing the picture…" until then.
 
 ## What is its card?
-- `ws_talk_extras()` gives each answer `pictures` (`ws_talk_picture_cards()`); `pictures()` in `pg_assistant_cards.js` draws them above the cards, in the panel and the Workspace's talk alike.
+- `ws_talk_extras()` gives each answer `pictures` (`ws_talk_picture_cards()`); `pictures()` in `pg_assistant_cards.js` draws them above the cards, in the column on every screen.
 - The picture, its name, "1200 × 800, saved to Files" ("Drawing the picture…" while pending), then "Edit in Artifact Canvas" (filled), "Send to channel" (quiet), "Draw again" (ghost, puts "Draw the picture again in another way." in the box).
 - Edit opens `view_folders.php?file=N&canvas=1`, Send `?file=N&send=1`: the File Manager's own send dialog with the file chosen; nothing is posted before Send. `ws_library_file()` lets a person send from their own talk's folder.
 

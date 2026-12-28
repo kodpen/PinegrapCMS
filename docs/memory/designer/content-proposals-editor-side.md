@@ -24,5 +24,9 @@ module: content_proposals
 - The note's Close: `content_change_seen` → `pg_content_proposals_answer_seen()` sets `steps.seen` on the editor's own closed row; no column; the mark goes.
 - The words are the bell line's sentence (`pg_content_proposals_answer_text()` → `pg_content_proposals_bell_words()`), the dismissal's reason whole. Role 3 has no bell, so this is where it is told (architect, agent channel message 6485).
 
+## What of a record changed from the Preview?
+- With Content Approval on, a role 2 or 3 person's save or publish of a record from the Preview, and a new record from the Studio, is refused with status `approval`; nothing is queued. The record's own screen is not held (content-proposals-overview.md, 2026-11-25).
+- `pg_rec_edit_rights()` and `pg_rec_new_io()` load `content_proposals.php` and ask it without a guard. `tests/content_proposals_preview_save_test.php` runs them with what `functions.php` loads (PR #21272).
+
 ## Which test guards it?
 - `tests/content_proposals_editor_test.php`: the own waiting change, nobody else's, the count by role, each answer and its reason, closed and old answers, withdraw's check, the wiring, the strip's and lists' hooks, and the climbing rule (in Node).

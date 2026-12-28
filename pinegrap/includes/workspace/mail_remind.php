@@ -207,6 +207,8 @@ function ws_mail_remind_check($viewer, $conversation_id, $choice, $value, $timez
         return $fail('ready', lang('The database has not been upgraded yet.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
+
     $pane = !empty($viewer['member']) ? ws_mail_pane($viewer, (int) $conversation_id) : null;
 
     if (!$pane) {
@@ -341,7 +343,9 @@ function ws_mail_reminders_waiting()
  */
 function ws_mail_reminders_run($limit = WS_MAIL_REMIND_BATCH)
 {
-    if (!ws_mail_remind_ready() || !function_exists('ws_mail_pane')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
+
+    if (!ws_mail_remind_ready()) {
         return 0;
     }
 
@@ -598,9 +602,10 @@ function ws_mail_remind_line($conversation)
 function ws_mail_remind_describe($row, $base)
 {
     // Every column: customer_phone is there only from step 11.0.199 on.
-    $conversation = ((int) $row['message_id'] > 0)
+    $conversation = ((int) $row['message_id'] > 0) ? ws_row_ahead('mail_card', $row['message_id']) : null;
+    $conversation = ($conversation === false)
         ? db_item("SELECT * FROM ws_mail_conversations WHERE message_id = '" . (int) $row['message_id'] . "' LIMIT 1")
-        : null;
+        : $conversation;
     $conversation = is_array($conversation) && $conversation ? $conversation : null;
     $line = ws_mail_remind_line($conversation);
     $subject = $line['subject'];

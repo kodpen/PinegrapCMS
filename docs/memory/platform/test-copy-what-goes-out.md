@@ -6,7 +6,7 @@ module: site_outside
 
 ## Which copy is meant?
 
-- A backup holds the files and the database, not `data/config.php`. The installer keeps the target's `ENCRYPTION_KEY` or makes a new one (`pg_install_encryption_key()`), so values the live site sealed cannot be read: "new key".
+- A backup holds the files and the database, not `data/config.php`. The installer keeps the target's `ENCRYPTION_KEY`, takes the one typed (`restore-site-key.md`) or makes a new one; without the old key, values the live site sealed cannot be read: "new key".
 - "Same key" is a copy whose `config.php` was copied too.
 - In both the scheduled task has to run on the copy.
 

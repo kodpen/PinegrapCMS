@@ -153,7 +153,7 @@ function test_api_doors_ask_whether_the_connection_was_lost()
 	}
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/db.php');
-	pg_assert_true((bool) preg_match('/api_fail_if_database_lost\(\);.*?api_fail_server\(\$message\);/s', $source), 'a query of a route');
+	pg_assert_true((bool) preg_match('/api_fail_if_database_lost\(\);.*?api_query_stop\(\$message\);/s', $source), 'a query of a route');
 }
 
 function test_api_answers_database_unavailable_only_for_a_lost_connection()

@@ -4,7 +4,8 @@
  *
  * Workspace - work given out, or changed, as one bulk card (bulk.php): many
  * new tasks or plan items with a row each, or one change of the tasks a
- * filter names.
+ * filter names; and one job for many orders or accounts, whose own parts are
+ * in bulk_orders.php and bulk_reminders.php.
  *
  * Every row is checked, twice, and written by the functions a card of its own
  * goes through; nothing here decides who may do what. What each row came to is
@@ -19,6 +20,10 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+// The seconds after which a run stops between two rows of a card each of whose
+// rows is an action of its own: a carrier or a mail server may be slow.
+define('WS_BULK_PRESSED_SECONDS', 15);
 
 /**
  * The kinds of record that are work given out. Pure.
@@ -37,7 +42,40 @@ function ws_bulk_work_types()
  */
 function ws_bulk_work_is($spec)
 {
-    return is_array($spec) && in_array((string) ($spec['type'] ?? ''), ws_bulk_work_types(), true);
+    return is_array($spec) && (in_array((string) ($spec['type'] ?? ''), ws_bulk_work_types(), true) || ws_bulk_pressed_is($spec));
+}
+
+/**
+ * Whether it is one job for many orders (bulk_orders.php), whose rows each
+ * have an action of their own. Pure.
+ *
+ * @return bool
+ */
+function ws_bulk_orders_is($spec)
+{
+    return is_array($spec) && ((string) ($spec['type'] ?? '') === 'order');
+}
+
+/**
+ * Whether it is a payment reminder to many ERP accounts (bulk_reminders.php),
+ * not a change of their fields. Pure.
+ *
+ * @return bool
+ */
+function ws_bulk_reminders_is($spec)
+{
+    return is_array($spec) && ((string) ($spec['type'] ?? '') === 'erp_account') && ((string) ($spec['operation'] ?? '') === 'run');
+}
+
+/**
+ * Whether its rows each have an action of their own, which only a person's
+ * press runs and no Undo takes back. Pure.
+ *
+ * @return bool
+ */
+function ws_bulk_pressed_is($spec)
+{
+    return ws_bulk_orders_is($spec) || ws_bulk_reminders_is($spec);
 }
 
 /**
@@ -47,7 +85,11 @@ function ws_bulk_work_is($spec)
  */
 function ws_bulk_work_row_is($row)
 {
-    return ((string) ($row['action'] ?? '') === 'bulk') && in_array((string) ($row['record_type'] ?? ''), ws_bulk_work_types(), true);
+    $type = (string) ($row['record_type'] ?? '');
+
+    // An account's fields are changed in bulk too: its rule tells which.
+    return ((string) ($row['action'] ?? '') === 'bulk')
+        && ws_bulk_work_is(($type === 'erp_account') ? json_decode((string) ($row['fields'] ?? ''), true) : array('type' => $type));
 }
 
 /* ---------------------------------------------------------------------------
@@ -68,6 +110,18 @@ function ws_bulk_work_input($asker, $bulk, $for_proposal = false)
     $type = (string) $bulk['type'];
     $action = (string) ($bulk['action'] ?? 'update');
 
+    if (ws_bulk_orders_is($bulk)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+
+        return ws_bulk_orders_input($asker, $bulk, $for_proposal);
+    }
+
+    if (ws_bulk_reminders_is($bulk)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_bulk_reminders_input($asker, $bulk, $for_proposal);
+    }
+
     if (!in_array($action, array('create', 'update'), true)) {
         return $fail(lang('Tasks and plan items are made or changed in bulk; delete one with a change of its own.'));
     }
@@ -84,8 +138,9 @@ function ws_bulk_work_input($asker, $bulk, $for_proposal = false)
 
     foreach ($asked['rows'] as $index => $one) {
         $id = (int) ($one['id'] ?? 0);
-        $label = ws_bulk_work_label($type, $id, $one['fields']);
+        // Asked first: a record out of reach is named by its number alone.
         $why = ($id > 0) ? ws_bulk_work_reach($asker, $type, $id) : '';
+        $label = ($why === '') ? ws_bulk_work_label($type, $id, $one['fields']) : ws_bulk_work_unreached($type, $id);
 
         if ($why === '') {
             $checked = ws_changes_input(array(array('type' => $type, 'action' => $action, 'id' => $id, 'fields' => $one['fields'])), (int) $asker['id'], 0, 0, $for_proposal);
@@ -102,7 +157,7 @@ function ws_bulk_work_input($asker, $bulk, $for_proposal = false)
         }
 
         if ($why !== '') {
-            $refused[] = array('label' => $label, 'from' => '', 'to' => $why, 'row' => 0, 'state' => 'refused');
+            $refused[] = array('label' => $label, 'from' => '', 'to' => $why, 'row' => 0, 'state' => 'refused', 'about' => $id);
             continue;
         }
 
@@ -257,6 +312,12 @@ function ws_bulk_work_changes($asker, $type, $bulk)
         }
 
         foreach ($ids as $id) {
+            // One out of reach is a refused row.
+            if (ws_bulk_work_reach($asker, $type, $id) !== '') {
+                $out['rows'][] = array('id' => $id, 'fields' => array());
+                continue;
+            }
+
             $has = array_map('intval', (array) ws_task_assignee_ids($id));
 
             // Whoever else is on the task stays on it.
@@ -271,7 +332,12 @@ function ws_bulk_work_changes($asker, $type, $bulk)
     $fields = $list($bulk['fields'] ?? null);
 
     if ($field !== '') {
-        $fields[$field] = $bulk['value'] ?? '';
+        // Left out it is a slip; sent empty, it empties the field.
+        if (!array_key_exists('value', $bulk)) {
+            return $fail(lang('value is the new value; an empty text empties the field.'));
+        }
+
+        $fields[$field] = $bulk['value'];
     }
 
     if (empty($fields)) {
@@ -432,6 +498,10 @@ function ws_bulk_work_find($asker, $filter)
  */
 function ws_bulk_work_reach($viewer, $type, $id)
 {
+    if (in_array($type, array('order', 'erp_account'), true)) {
+        return ws_change_allowed($viewer, $type, $id) ? '' : lang('You may not change a record of this kind.');
+    }
+
     if ($type === 'task') {
         $task = ws_task($id);
 
@@ -471,6 +541,57 @@ function ws_bulk_work_label($type, $id, $fields)
     $title = (mb_strlen($title) > 120) ? rtrim(mb_substr($title, 0, 119)) . '…' : $title;
 
     return ($task || (($type === 'task') && ($id > 0))) ? trim(ws_task_number($id) . ' ' . $title) : $title;
+}
+
+/**
+ * What a row is called whose record the person does not reach: a task by its
+ * number, a plan item by its kind of record; nothing of the record is read.
+ *
+ * @return string
+ */
+function ws_bulk_work_unreached($type, $id)
+{
+    return (($type === 'task') && ((int) $id > 0)) ? ws_task_number($id) : (string) (ws_change_types()[$type]['label'] ?? '');
+}
+
+/**
+ * The refused rows of a card as its asker reads them now: a record out of
+ * reach by its number, one kept without its record by the number it was
+ * given. A new record's row is the asker's own words.
+ *
+ * @param array $viewer the person who asked
+ * @param array $spec
+ * @param array $rows   ws_bulk_work_present(): rows
+ * @return array rows
+ */
+function ws_bulk_work_refused_for($viewer, $spec, $rows)
+{
+    $type = (string) $spec['type'];
+    $out = array();
+
+    foreach ($rows as $shown) {
+        if ((string) ($shown['state'] ?? '') !== 'refused') {
+            continue;
+        }
+
+        $id = (int) ($shown['about'] ?? 0);
+
+        if (((string) ($spec['action'] ?? '') !== 'create') && ($id <= 0)) {
+            $id = (($type === 'task') && preg_match('/^\p{L}+-(\d+)(?=\s|$)/u', (string) $shown['label'], $found)) ? (int) $found[1] : 0;
+            $shown['label'] = ws_bulk_work_unreached($type, $id);
+        } elseif ($id > 0) {
+            $why = ws_bulk_work_reach($viewer, $type, $id);
+
+            if ($why !== '') {
+                $shown['label'] = ws_bulk_work_unreached($type, $id);
+                $shown['to'] = $shown['why'] = $why;
+            }
+        }
+
+        $out[] = $shown;
+    }
+
+    return $out;
 }
 
 /**
@@ -589,10 +710,10 @@ function ws_bulk_work_count($what, $count)
         'task:update' => $one ? lang('Change 1 task') : lang(array('string' => 'Change {var:1} tasks', 'vars' => $count)),
         'plan_item:create' => $one ? lang('Add 1 item to the plan') : lang(array('string' => 'Add {var:1} items to the plan', 'vars' => $count)),
         'plan_item:update' => $one ? lang('Change 1 plan item') : lang(array('string' => 'Change {var:1} plan items', 'vars' => $count)),
-        'task:create:ask' => lang(array('string' => 'This opens {var:1} tasks at once. Go on?', 'vars' => $count)),
-        'task:update:ask' => lang(array('string' => 'This changes {var:1} tasks at once. Go on?', 'vars' => $count)),
-        'plan_item:create:ask' => lang(array('string' => 'This adds {var:1} items to the plan at once. Go on?', 'vars' => $count)),
-        'plan_item:update:ask' => lang(array('string' => 'This changes {var:1} plan items at once. Go on?', 'vars' => $count)),
+        'task:create:ask' => lang(array('string' => 'This opens {var:1} task{suffix:1} at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
+        'task:update:ask' => lang(array('string' => 'This changes {var:1} task{suffix:1} at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
+        'plan_item:create:ask' => lang(array('string' => 'This adds {var:1} item{suffix:1} to the plan at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
+        'plan_item:update:ask' => lang(array('string' => 'This changes {var:1} plan item{suffix:1} at once. Go on?', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's')),
         'task:create:done' => $one ? lang('1 task was opened.') : lang(array('string' => '{var:1} tasks were opened.', 'vars' => $count)),
         'task:update:done' => $one ? lang('1 task was changed.') : lang(array('string' => '{var:1} tasks were changed.', 'vars' => $count)),
         'plan_item:create:done' => $one ? lang('1 item was added to the plan.') : lang(array('string' => '{var:1} items were added to the plan.', 'vars' => $count)),
@@ -605,6 +726,18 @@ function ws_bulk_work_count($what, $count)
         'plan_item:update:undone' => $one ? lang('1 plan item is back as it was.') : lang(array('string' => '{var:1} plan items are back as they were.', 'vars' => $count)),
         'kept' => $one ? lang('1 record was changed since or cannot be put back, and stays as it is.') : lang(array('string' => '{var:1} records were changed since or cannot be put back, and stay as they are.', 'vars' => $count)),
     );
+
+    if (strpos((string) $what, 'order:') === 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+
+        return ws_bulk_orders_count($what, $count);
+    }
+
+    if (strpos((string) $what, 'erp_account:') === 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_bulk_reminders_count($what, $count);
+    }
 
     return $texts[(string) $what] ?? '';
 }
@@ -622,6 +755,19 @@ function ws_bulk_work_count($what, $count)
 function ws_bulk_work_summary($spec, $count, $values = true)
 {
     $type = (string) $spec['type'];
+
+    if (ws_bulk_orders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+
+        return ws_bulk_orders_summary($spec, $values);
+    }
+
+    if (ws_bulk_reminders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_bulk_reminders_summary($spec, $values);
+    }
+
     $text = ws_bulk_work_count($type . ':' . $spec['action'], $count);
 
     if ($spec['action'] === 'create') {
@@ -727,6 +873,13 @@ function ws_bulk_work_present($spec, $state)
         $rows[] = array('state' => (string) $went[0], 'why' => (string) $went[1], 'mark' => (string) ($marks[$went[0]] ?? '')) + $row;
     }
 
+    $confirm = ($open > 1) ? ws_bulk_work_count($spec['type'] . ':' . $spec['action'] . ':ask', $open) : '';
+
+    if (ws_bulk_reminders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+        $confirm = ws_bulk_reminders_confirm($state, $open);
+    }
+
     return array(
         'summary'  => isset($spec['type']) ? ws_bulk_work_summary($spec, $total) : '',
         'total'    => $total,
@@ -735,19 +888,31 @@ function ws_bulk_work_present($spec, $state)
         'progress' => isset($state['ids']) ? ws_bulk_work_tally($state) + array('total' => $total, 'errors' => array()) : null,
         'undone'   => is_array($state['undone'] ?? null) ? ws_bulk_work_said($spec, $state) : '',
         'said'     => (($open === 0) || is_array($state['undone'] ?? null)) ? ws_bulk_work_said($spec, $state) : '',
-        'confirm'  => ($open > 1) ? ws_bulk_work_count($spec['type'] . ':' . $spec['action'] . ':ask', $open) : '',
+        'confirm'  => $confirm,
         'open'     => $open,
     );
 }
 
 /**
- * The rows one reader sees: the asker all, anybody else those of the first few
- * they could read on a card of its own.
+ * The rows one reader sees: those they could read on a card of its own, the
+ * asker of them all and the refused ones, anybody else of the first few.
  *
  * @return array rows
  */
 function ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker)
 {
+    if (ws_bulk_orders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+
+        return ws_bulk_orders_rows_for($viewer, $row, $spec, $bulk['rows'], $asker);
+    }
+
+    if (ws_bulk_reminders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_bulk_reminders_rows_for($viewer, $row, $spec, $bulk['rows'], $asker);
+    }
+
     // The channel a new task stands in, where it is not the card's own.
     foreach ($bulk['rows'] as $at => $shown) {
         $given = array_column((array) ($spec['rows'][(int) $shown['row']]['fields'] ?? array()), 'to', 'name')['channel_id'][0] ?? 0;
@@ -758,17 +923,39 @@ function ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker)
         }
     }
 
-    if ($asker) {
-        return $bulk['rows'];
-    }
-
     $right = (string) (ws_change_types()[(string) $spec['type']]['right'] ?? '');
 
-    return array_values(array_filter(array_slice($bulk['rows'], 0, WS_BULK_SAMPLE), function ($shown) use ($viewer, $row, $spec, $right) {
+    $seen = array_values(array_filter($asker ? $bulk['rows'] : array_slice($bulk['rows'], 0, WS_BULK_SAMPLE), function ($shown) use ($viewer, $row, $spec, $right) {
         $one = $spec['rows'][(int) $shown['row']] ?? null;
 
         return is_array($one) && ws_change_sees($viewer, (string) $spec['type'], $right, ws_bulk_work_single($row, $spec, $one));
     }));
+
+    // What was not proposed is said to the asker, never without the change.
+    return ($asker && $seen) ? array_merge($seen, ws_bulk_work_refused_for($viewer, $spec, $bulk['rows'])) : $seen;
+}
+
+/**
+ * What the card says of its waiting rows before the press, '' for work given
+ * out, which can be undone.
+ *
+ * @return string
+ */
+function ws_bulk_work_warning($spec, $state)
+{
+    if (ws_bulk_reminders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_erp_reminder_warning();
+    }
+
+    if (!ws_bulk_orders_is($spec)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+
+    return ws_bulk_orders_warning($spec, $state);
 }
 
 /**
@@ -814,7 +1001,7 @@ function ws_bulk_work_only($key = null)
  */
 function ws_bulk_work_single($change, $spec, $row)
 {
-    return array_merge($change, array('action' => (string) $spec['action'], 'record_id' => (int) $row['id'],
+    return array_merge($change, array('action' => (string) ($row['action'] ?? $spec['action']), 'record_id' => (int) $row['id'],
         'fields' => (string) json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
 }
 
@@ -875,23 +1062,32 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
 {
     $row = $spec['rows'][$key] ?? null;
     $type = (string) $spec['type'];
-    $action = (string) $spec['action'];
+    $action = (string) ($row['action'] ?? $spec['action']);
+    $orders = ws_bulk_orders_is($spec);
+    $pressed = ws_bulk_pressed_is($spec);
 
     if (!is_array($row) || isset($state['rows'][$key])) {
         return;
     }
 
-    $say = function ($what, $why = '') use (&$state, $key) {
+    $say = function ($what, $why = '') use (&$state, $key, $orders, $row) {
         $state['rows'][$key] = array($what, (string) $why);
         $state = ws_bulk_work_tally($state) + $state;
+        $why = ($orders && ((string) $why !== '')) ? '#' . $row['number'] . ': ' . $why : $why;
 
         if (($what === 'failed') && !in_array((string) $why, $state['errors'], true)) {
             $state['errors'][] = (string) $why;
         }
     };
 
-    $why = ($action === 'update') ? ws_bulk_work_reach($viewer, $type, (int) $row['id'])
+    $why = (($action === 'update') || $pressed) ? ws_bulk_work_reach($viewer, $type, (int) $row['id'])
         : (ws_change_allowed($viewer, $type, 0) ? '' : lang('You may not change a record of this kind.'));
+
+    if ($orders && ($why === '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+        $why = ws_bulk_orders_refused($action, $row['fields']);
+    }
+
     $laid = ($why === '') ? ws_change_apply_record_check($viewer, ws_bulk_work_single($change, $spec, $row)) : array('ok' => false, 'error' => $why, 'stale' => false);
 
     if (!$laid['ok']) {
@@ -909,7 +1105,8 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
 
     // Whoever is taken off their tasks is told once, at the end.
     ws_task_taken_hold(true);
-    $done = ws_change_write($viewer, $type, $action, $laid['record'], $laid['values'], true);
+    // Such a card runs by a person's press alone (ws_change_apply()).
+    $done = ws_change_write($viewer, $type, $action, $laid['record'], $laid['values'], !$pressed);
     $state['taken'] = ws_task_taken_merge($state['taken'] ?? array(), ws_task_taken_hold(false));
 
     if (empty($done['ok'])) {
@@ -919,6 +1116,15 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
     }
 
     $id = ($action === 'create') ? (int) $done['id'] : (int) $row['id'];
+
+    // It has no Undo; what it made is said on its row.
+    if ($pressed) {
+        $say('done', implode(' ', (array) ($done['told'] ?? array())));
+        $state['lines'] = array_slice(array_values(array_unique(array_merge($state['lines'], array('<#' . $type . ':' . $id . '>')))), 0, 30);
+
+        return;
+    }
+
     $undo = $done['undo'] ?? ws_bulk_work_changed($before, ws_bulk_work_state($type, $id));
     $state['undo'][$key] = array('id' => $id) + $undo;
     $say('done');
@@ -1018,7 +1224,7 @@ function ws_bulk_work_leave_may($row, $types = null)
 {
     $spec = json_decode((string) ($row['fields'] ?? ''), true);
 
-    if (!ws_bulk_work_is($spec) || empty($spec['rows'])) {
+    if (!ws_bulk_work_is($spec) || ws_bulk_pressed_is($spec) || empty($spec['rows'])) {
         return false;
     }
 
@@ -1225,6 +1431,20 @@ function ws_bulk_work_sent($row, $bulk)
 function ws_bulk_work_refusal($bulk, $seen, $scopes)
 {
     $type = (string) $bulk['type'];
+
+    if (ws_bulk_orders_is($bulk)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+
+        return ws_bulk_orders_refusal($bulk, $seen, $scopes);
+    }
+
+    if (ws_bulk_reminders_is($bulk)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_bulk_reminders_refusal($bulk, $seen, $scopes);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $refused = ($type === 'task') ? ws_ai_ws_writes_scope_refusal($type, $scopes) : ws_ai_wk_scope_refusal($type, '', '', $scopes);
     $values = is_string($bulk['values'] ?? null) ? json_decode($bulk['values'], true) : ($bulk['values'] ?? array());
     $ids = is_array($bulk['ids'] ?? null) ? $bulk['ids'] : preg_split('/[\s,;]+/', (string) ($bulk['ids'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
@@ -1236,27 +1456,4 @@ function ws_bulk_work_refusal($bulk, $seen, $scopes)
     }
 
     return $refused;
-}
-
-/**
- * What a call proposed, as the model is told.
- *
- * @return array
- */
-function ws_bulk_work_told($checked)
-{
-    $left = array();
-
-    foreach ($checked['sample'] as $row) {
-        if (($row['state'] ?? '') === 'refused') {
-            $left[] = array('row' => $row['label'], 'why' => $row['to']);
-        }
-    }
-
-    return array(
-        'ok'      => true,
-        'matched' => $checked['matched'],
-        'note'    => 'Proposed, not done: one card with ' . $checked['matched'] . ' rows, which the person who asked applies together or row by row. Propose none of them again one at a time. Then call answer, saying what you propose and how many.'
-            . (!empty($left) ? ' The rows of left_out are not proposed: say each with its reason.' : ''),
-    ) + (!empty($left) ? array('left_out' => $left) : array());
 }

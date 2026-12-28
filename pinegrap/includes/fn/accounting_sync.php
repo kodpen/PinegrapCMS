@@ -15,7 +15,8 @@
  * so another company starts with rows of its own.
  *
  * The source: without the ERP module the paid order (a sale and its payment)
- * and its order_refunds rows; with it the ERP's sales invoices, return
+ * and its order_refunds rows, and what a return paid of an exchange order
+ * (includes/fn/accounting_sync_exchange.php); with it the ERP's sales invoices, return
  * invoices and receipts, and their cancellations.
  *
  * A service's driver is includes/fn/accounting_sync_<service>.php with
@@ -789,15 +790,20 @@ function pg_accounting_sync_order_line_rates(array $items)
  */
 function pg_accounting_sync_waiting_tax_rates(array $target)
 {
-    $result = db_q("SELECT local_table, local_id FROM accounting_sync
+    $result = db_q("SELECT kind, local_table, local_id FROM accounting_sync
         WHERE service = ? AND company = ? AND status = 'waiting' AND kind IN ('sale', 'refund')
         ORDER BY id DESC LIMIT 500", array((string) $target['service'], (string) $target['company']));
 
     $ids = array('erp_invoices' => array(), 'orders' => array(), 'order_refunds' => array());
+    $exchanges = array();
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         if (isset($ids[$row['local_table']])) {
             $ids[$row['local_table']][(int) $row['local_id']] = (int) $row['local_id'];
+        }
+
+        if (($row['kind'] === 'refund') && ($row['local_table'] === 'orders')) {
+            $exchanges[] = (int) $row['local_id'];
         }
     }
 
@@ -812,6 +818,15 @@ function pg_accounting_sync_waiting_tax_rates(array $target)
     }
 
     $orders = $ids['orders'];
+
+    // The returned goods go back at the rates of the order they were sold on.
+    if ($exchanges) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+
+        foreach (pg_accounting_sync_exchange_first_ids($exchanges) as $first_id) {
+            $orders[$first_id] = $first_id;
+        }
+    }
 
     if ($ids['order_refunds']) {
         $refunds = db_q("SELECT DISTINCT order_id FROM order_refunds WHERE id IN (" . implode(',', $ids['order_refunds']) . ")");
@@ -924,8 +939,11 @@ function pg_accounting_sync_order_paid($order_id)
         return 0;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+
     return pg_accounting_sync_write($target, 'sale', 'orders', $order_id)
-        + pg_accounting_sync_write($target, 'payment', 'orders', $order_id);
+        + pg_accounting_sync_write($target, 'payment', 'orders', $order_id)
+        + pg_accounting_sync_exchange_paid($target, $order_id);
 }
 
 /**
@@ -1107,10 +1125,21 @@ function pg_accounting_sync_dispatch($budget)
             break;
         }
 
-        // The claim: a row another pass took is left to it.
+        // The claims alone have used up the attempts: the answer to the last
+        // one was never written. Failed without a call.
+        if ((int) $row['attempts'] >= api_webhook_max_attempts()) {
+            db_q("UPDATE accounting_sync SET status = 'failed', last_error = ?, updated_at = ? WHERE id = ? AND status = 'waiting' AND next_try_at = ?",
+                array(((string) $row['last_error'] !== '') ? (string) $row['last_error'] : lang('The outcome of the last attempt was not recorded.'),
+                    $now, (int) $row['id'], (int) $row['next_try_at']));
+            continue;
+        }
+
+        // The claim: a row another pass took is left to it. The attempt is
+        // counted here, before the call, so the limit holds when the answer
+        // cannot be written.
         $claim = $now + PG_ACCOUNTING_SYNC_CLAIM;
-        $claimed = db_q("UPDATE accounting_sync SET next_try_at = ? WHERE id = ? AND status = 'waiting' AND next_try_at = ?",
-            array($claim, (int) $row['id'], (int) $row['next_try_at']));
+        $claimed = db_q("UPDATE accounting_sync SET next_try_at = ?, attempts = attempts + 1 WHERE id = ? AND status = 'waiting' AND next_try_at = ? AND attempts = ?",
+            array($claim, (int) $row['id'], (int) $row['next_try_at'], (int) $row['attempts']));
 
         if (!$claimed || (mysqli_affected_rows(db::$con) < 1)) {
             continue;
@@ -1120,7 +1149,9 @@ function pg_accounting_sync_dispatch($budget)
 
         // The answer is written while the claim holds. A row an ERP
         // cancellation put back during the call stays due, keeping the record
-        // the service made, which its driver then voids.
+        // the service made, which its driver then voids. An answer that is
+        // no attempt (not ready, 429, 401) gives back the one claimed.
+        $attempt['values'] += array('attempts' => (int) $row['attempts']);
         $written = db_q(pg_accounting_sync_claimed_update_sql($attempt['values']),
             array_merge(array_values($attempt['values']), array((int) $row['id'], $claim)));
 

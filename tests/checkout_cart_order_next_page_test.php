@@ -44,7 +44,7 @@ function get_page_name($page_id) { return $GLOBALS['pages'][(int) $page_id][0] ?
 function pg_recycle_page_binned($page_id) { return ($GLOBALS['pages'][(int) $page_id][2] ?? 0) === 9; }
 function pg_recycle_bin_folder_ids() { return array(9); }
 function pg_designer_not_binned_sql_for($ids, $column) { return ' AND ' . $column . ' NOT IN (' . implode(',', $ids) . ')'; }
-function pg_preview_as_view_access($folder_id) { return (int) $folder_id !== 3; }
+function pg_preview_as_page_view_access($page_id, $folder_id) { return (int) $folder_id !== 3; }
 function pg_multi_page_design_ready() { return true; }
 function _pg_sw_open_widget_page_name($type, $style_ids = 0) { return $GLOBALS['designed'][$type] ?? ''; }
 function db_value($sql)

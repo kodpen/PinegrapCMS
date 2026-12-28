@@ -394,7 +394,43 @@ function pg_gal_row_html($nodes, $row)
     _eo_apply_visibility_bindings($holder, $gal_row_flags);
     $html = '';
     foreach ($holder['children'] as $child) $html .= _render_tree_node($child, 0, 0);
+    $mark = empty($row['__gallery_item_is_photo']) ? '' : pg_gal_photo_alt_mark($row['__gallery_item_description'] ?? '');
+    if ($mark !== '') $html = preg_replace('~<img(?=\s[^>]*\^\^__gallery_item_alt\^\^)~i', '<img' . $mark, $html);
     return pg_sw_sweep_tokens(_pg_sw_fill_tokens(trim($html), pg_sw_escape_token_values($row)));
+}
+
+/**
+ * Rows of albums or photos with one field in the language of the page: an
+ * album's name or a photo's description, never a photo's name, which is its
+ * file's. The language's translations are read once for all of them.
+ *
+ * @param array  $rows
+ * @param string $field name | description
+ * @return array
+ */
+function pg_gal_rows_in_language($rows, $field)
+{
+    $rows = (array)$rows;
+    if (!$rows || !pg_tr_active()) return $rows;
+    pg_tr_load();
+    pg_tr_map_load(pg_tr_language());
+    foreach ($rows as $key => $row) {
+        $rows[$key][$field] = pg_tr_data_text((string)($row[$field] ?? ''));
+    }
+    return $rows;
+}
+
+/**
+ * The mark of a photo's picture whose alt is its file's name: the pass that
+ * translates a page's texts leaves the tag as it is. '' for a described
+ * photo and in the site's own language.
+ *
+ * @param string $description
+ * @return string an attribute with a space before it
+ */
+function pg_gal_photo_alt_mark($description)
+{
+    return ((trim((string)$description) === '') && (pg_tr_language() !== '')) ? ' translate="no"' : '';
 }
 
 // A folder's parent id, null when the folder does not exist: the
@@ -502,7 +538,7 @@ function _render_system_widget_photo_gallery($tree_json, $widget_id, $cfg = arra
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
     // The albums a visitor sees depend on the folders they may view.
-    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('access');
+    pg_page_cache_personal('access');
 
     $page_id = _pg_sa_page_id();
     $page_folder = ($page_id > 0) ? (int)db_value("SELECT page_folder FROM page WHERE page_id = '" . $page_id . "'") : 0;
@@ -522,7 +558,7 @@ function _render_system_widget_photo_gallery($tree_json, $widget_id, $cfg = arra
     $rows = array();
     if ($folder_id > 0) {
         list($albums, $photos) = _pg_gal_read($folder_id);
-        $rows = pg_gal_rows($albums, $photos, $page_url, defined('OUTPUT_PATH') ? OUTPUT_PATH : '/');
+        $rows = pg_gal_rows(pg_gal_rows_in_language($albums, 'name'), pg_gal_rows_in_language($photos, 'description'), $page_url, defined('OUTPUT_PATH') ? OUTPUT_PATH : '/');
     }
     // The Preview's cases "Empty" and "Long".
     $rows = pg_preview_as_rows($rows);
@@ -550,7 +586,7 @@ function _render_system_widget_photo_gallery($tree_json, $widget_id, $cfg = arra
         }
     }
     $static_values = pg_sw_escape_token_values(array(
-        '__album_name' => $folder_id > 0 ? (string)db_value("SELECT folder_name FROM folder WHERE folder_id = '" . $folder_id . "'") : '',
+        '__album_name' => $folder_id > 0 ? (string)pg_tr_data_text((string)db_value("SELECT folder_name FROM folder WHERE folder_id = '" . $folder_id . "'")) : '',
         '__back_url'   => $back_url,
     ));
     $static_html = pg_sw_sweep_tokens(_pg_sw_fill_tokens($static_html, $static_values));

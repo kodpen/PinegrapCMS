@@ -203,6 +203,12 @@ software.cross_sell.init = function(request) {
                     }
 
                     software_$('img.image', item_element).prop('src', item.image_url);
+
+                    // The picture's own alt text, where the shop typed one.
+                    if (item.image_alt) {
+                        software_$('img.image', item_element).prop('alt', item.image_alt);
+                    }
+
                     software_$('.description', item_element).html(software.h(item.short_description));
                     software_$('.price', item_element).html(item.price_info);
 

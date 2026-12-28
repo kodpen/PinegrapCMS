@@ -20,7 +20,7 @@ description: The flows' layout, variables and return arrows over the Site API, M
 - `ws_flow_ai_edge()` keeps `back` (0 or none: an arrow that leads on; a count that is no number as 0, for the check to name).
 
 ## What does Pinegrap AI's propose_flow take?
-- Arrows with `back`; a new flow's `variables` (`ws_flow_ai_graph()`); a change `declare` with `variable`. The tool's text names `{{var.NAME}}`. Layout is not offered: it is the person's choice on the canvas; a patch is placed by the flow's own layout.
+- Arrows with `back`; a new flow's `variables` (`ws_flow_ai_graph()`); a change `declare` with `variable`. The tool's text names `{{var.NAME}}`. `template`, a template's key in place of boxes ([[workspace-flows-ready-list]]). Layout is not offered: it is the person's choice on the canvas; a patch is placed by the flow's own layout.
 - A flow proposed through `workspace.changes.propose` keeps `variables` and `layout` (`ws_flow_draft_proposal_input()`).
 
 ## Which routes are MCP tools?

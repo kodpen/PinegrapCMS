@@ -310,7 +310,7 @@ function pg_volunteer_account_part()
         pg_sw_part_el('span', '', lang('Heading'), array(), array(
             $bound('span', 'fw-semibold', lang('Date, time and place'), '__volunteer_shift_when'),
             pg_sw_part_el('span', 'd-block ' . $meta, lang('Details'), array(),
-                array_merge(array($bound('span', '', lang('Role'), '__volunteer_shift_role'), pg_sw_part_el('span', '', lang('Separator'), array('text' => ' '))), $badges)),
+                array_merge(array($bound('span', '', (lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role')), '__volunteer_shift_role'), pg_sw_part_el('span', '', lang('Separator'), array('text' => ' '))), $badges)),
             $bound('span', 'd-block ' . $meta, lang('Note'), '__volunteer_shift_note', $yes('__volunteer_shift_note')),
         )),
         $bound('div', 'd-flex flex-wrap gap-2', lang('Buttons'), '__volunteer_shift_actions_html', $yes('__volunteer_shift_has_actions')),

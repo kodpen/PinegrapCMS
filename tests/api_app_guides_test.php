@@ -209,3 +209,53 @@ function test_api_app_drawer_overview_parts()
 	pg_assert_contains('class="pg-button pg-button-danger pg-button-sm" id="d_delete_ask"', $overview, 'Delete under Danger');
 	pg_assert_same(0, substr_count($overview, 'pg-button-fill'), 'the one filled button is the foot\'s Save');
 }
+
+function test_api_app_mcp_clients_rows()
+{
+	$mcp = 'https://example.com/pinegrap/mcp.php';
+	$clients = api_app_mcp_clients($mcp);
+	$assistants = array('chatgpt', 'claude', 'gemini_app', 'grok', 'mistral', 'perplexity');
+
+	pg_assert_same(
+		array_merge($assistants, array('claude_code', 'codex', 'cursor', 'gemini', 'vscode', 'windsurf', 'other')),
+		array_keys($clients), 'assistant apps, then developer tools, other applications last'
+	);
+
+	$names = array_column($clients, 'name');
+
+	foreach (array(array_slice($names, 0, 6), array_slice($names, 6, 6)) as $group) {
+		$sorted = $group;
+		natcasesort($sorted);
+		pg_assert_same($group, array_values($sorted), 'each group is in the order of its names');
+	}
+
+	foreach ($clients as $id => $client) {
+		pg_assert_same(array('who', 'steps', 'snippet', 'help', 'name'), array_keys($client), $id . ' has every field');
+		pg_assert_true(!empty($client['steps']) && !in_array('', $client['steps'], true), $id . ' has its steps');
+		pg_assert_same(in_array($id, $assistants, true), ($client['who'] !== '') && ($client['help'] !== ''), $id . ': an assistant app says who can add it and names its help page');
+		pg_assert_true(($client['help'] === '') || (strpos($client['help'], 'https://') === 0), $id . ': the help page is on https');
+		pg_assert_true(in_array($id, $assistants, true) || (strpos(str_replace('\\/', '/', $client['snippet']), $mcp) !== false), $id . ': the text to paste holds the site\'s address');
+	}
+}
+
+function test_api_app_mcp_clients_drawn()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/app_drawer_view.php');
+
+	$guides = api_app_guides(api_app_guides_test_at());
+	$guide = $guides['mcp_signin'];
+	$guide['steps'] = array();
+	$guide['clients'] = array(
+		'many' => array('name' => 'A & B', 'who' => 'Only <admins>', 'steps' => array('One <b>', 'Two'), 'snippet' => '', 'help' => 'https://example.com/a?b=1&c=2'),
+		'one'  => array('name' => 'C', 'who' => '', 'steps' => array('Alone'), 'snippet' => '', 'help' => '')
+	);
+
+	$html = api_app_guide_body_html($guide, 'x');
+
+	pg_assert_contains('<ol class="mb-1"><li>One &lt;b&gt;</li><li>Two</li></ol>', $html, 'several steps are a numbered list');
+	pg_assert_contains('<p class="mb-1">Alone</p>', $html, 'one step is a line');
+	pg_assert_contains('Only &lt;admins&gt;', $html, 'who can add it, escaped');
+	pg_assert_same(1, substr_count($html, 'Who can add it:'), 'no such line without a condition');
+	pg_assert_contains('href="https://example.com/a?b=1&amp;c=2" target="_blank" rel="noopener"', $html, 'the help page opens in a new tab');
+	pg_assert_same(1, substr_count($html, 'own help page</a>'), 'no link without a page');
+}

@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai_site.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The two kinds as ws_ai_store_kinds() makes them, without the tables'
@@ -88,7 +89,7 @@ function test_ws_ai_store_return_refusal_moves()
 	pg_assert_true(ws_ai_store_return_refusal('closed', array('status' => 'approved'), pg_return_staff_actions('closed')) !== '', 'a closed return is not approved');
 }
 
-// A refund: a received return, a method of the two, an amount above 0 for
+// A refund: a received return, a method of the three, an amount above 0 for
 // the payment service (a recorded refund may give back nothing more).
 function test_ws_ai_store_return_refusal_refund()
 {
@@ -96,7 +97,7 @@ function test_ws_ai_store_return_refusal_refund()
 
 	pg_assert_same('', ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 2500, 'method' => 'driver'), $moves), 'a received return refunded through the payment service');
 	pg_assert_same('', ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 0, 'method' => 'manual', 'reference' => 'Bank 12'), $moves), 'a recorded refund of 0');
-	pg_assert_same(lang('Choose how the money goes back: driver or manual.'), ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 100), $moves), 'a refund needs its method');
+	pg_assert_same(lang('Choose how the money goes back: driver, credit or manual.'), ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 100), $moves), 'a refund needs its method');
 	pg_assert_same(lang('The refund amount must be greater than 0.'), ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 0, 'method' => 'driver'), $moves), 'the payment service refunds more than 0');
 	pg_assert_same(lang('The refund amount must be greater than 0.'), ws_ai_store_return_refusal('received', array('status' => 'refunded', 'method' => 'manual'), $moves), 'a refund needs its amount');
 	pg_assert_contains('reference', ws_ai_store_return_refusal('received', array('status' => 'closed', 'reference' => 'x'), $moves), 'a refund\'s field on a close is refused');
@@ -143,7 +144,9 @@ function test_ws_ai_store_kinds_are_wired()
 {
 	pg_assert_contains('ws_ai_store_kinds()', pg_test_function_source('ws_change_types'), 'ws_change_types() adds the kinds');
 	pg_assert_contains('ws_ai_store_check(', pg_test_function_source('ws_change_check'), 'ws_change_check() checks them');
-	pg_assert_contains('ws_ai_store_scope_refusal(', pg_test_function_source('ws_ai_propose_change'), 'propose_change asks the application\'s permission');
+	pg_assert_contains('ws_ai_store_scope_refusal(', pg_test_function_source('ws_ai_propose_refusal'), 'propose_change asks the application\'s permission');
+	pg_assert_contains('ws_ai_propose_refusal(', pg_test_function_source('ws_ai_propose_change'), 'for a change');
+	pg_assert_contains('ws_ai_propose_refusal(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php'), 'and for each step of a chain');
 	pg_assert_true(function_exists('ws_change_write_return') && function_exists('ws_change_write_gift_card'), 'each kind has its writer');
 }
 
@@ -304,9 +307,10 @@ function test_ws_ai_store_refund_is_shown_in_its_orders_currency()
 // record it is of, or the refund loses its currency there.
 function test_ws_ai_store_refund_record_reaches_each_place()
 {
-	pg_assert_contains('ws_change_item_show($type, $item, 300, (int) $row[\'record_id\'])', pg_test_function_source('ws_changes_map'), 'the card');
+	pg_assert_contains('ws_change_pair_show($type, $field, $item, ($uncut > 0) ? 0 : 300, (int) $row[\'record_id\'],', pg_test_function_source('ws_changes_map'), 'the card');
+	pg_assert_contains('ws_change_item_show($type, $item, WS_CHANGE_WHOLE_MAX, $record_id)', pg_test_function_source('ws_change_pair_whole'), 'its values');
 	pg_assert_contains('ws_change_item_show($type, $item, 120, $record_id)', pg_test_function_source('ws_change_decision_text'), 'the decision');
-	pg_assert_contains('ws_change_item_show($type, $item, 300, $record_id)', pg_test_function_source('ws_api_change_field_present'), 'the API\'s answer');
+	pg_assert_contains('ws_change_pair_show($type, $field, $item, 300, $record_id,', pg_test_function_source('ws_api_change_field_present'), 'the API\'s answer');
 	pg_assert_contains('(int) $row[\'record_id\'])', pg_test_function_source('ws_api_change_fields_present'));
 	pg_assert_contains('ws_change_show($type, $name, $value, 60000, $record_id)', pg_test_function_source('ws_assist_diff_text'), 'the drawer');
 	pg_assert_contains('ws_ai_setting_show($type, $name, $value, $record_id)', pg_test_function_source('ws_change_show'));
@@ -354,7 +358,7 @@ function test_ws_ai_store_unclear_refund_is_told()
 
 	pg_assert_same(array('ok' => false, 'error' => 'No clear answer came from Stripe', 'id' => 5), ws_ai_store_refund_answer($unclear, 5));
 	pg_assert_same(array('ok' => true, 'error' => '', 'id' => 5), ws_ai_store_refund_answer(array('ok' => true, 'error' => '', 'code' => ''), 5));
-	pg_assert_contains('return ws_ai_store_refund_answer($done, $id);', pg_test_function_source('ws_change_write_return'));
+	pg_assert_contains('return ws_ai_store_refund_answer($done, $id)', pg_test_function_source('ws_change_write_return'));
 	pg_assert_false(strpos(pg_test_function_source('ws_change_write_return'), "'unclear'") !== false, 'no exception made for it');
 }
 
@@ -411,4 +415,29 @@ function test_ws_ai_store_refund_reads_the_figure_kept()
 
 	pg_assert_contains("'refunded_was' => ws_ai_store_refunded_was(ws_assist_up_in_hand(), \$id)", pg_test_function_source('ws_change_write_return'));
 	pg_assert_contains('__order_refunded', pg_test_function_source('ws_ai_store_record_of'), 'the figure is read with the record');
+}
+
+// The card says a move writes to the customer: a mail that did not go is
+// told to who applied it, a move that writes to nobody is not.
+function test_ws_ai_store_return_unmailed()
+{
+	$failed = array('ok' => true, 'mailed' => false, 'mail_error' => 'Relay denied');
+	$told = ws_ai_store_return_unmailed('approved', $failed)['told'] ?? array('');
+
+	pg_assert_contains(lang('The customer could not be told by e-mail.'), $told[0]);
+	pg_assert_contains('Relay denied', $told[0], 'the reason with it');
+
+	foreach (array(array('received', $failed), array('', $failed), array('refunded', array('mailed' => true) + $failed), array('refunded', array('mailed' => null) + $failed), array('approved', array('ok' => false) + $failed)) as $case) {
+		pg_assert_same(array(), ws_ai_store_return_unmailed($case[0], $case[1]));
+	}
+}
+
+// The card names a return's carrier as the return's own screen does.
+function test_ws_ai_store_return_carrier_by_its_name()
+{
+	$carriers = pg_shipping_carriers();
+
+	pg_assert_true(isset($carriers['yurtici']['name']));
+	pg_assert_same($carriers['yurtici']['name'], ws_change_show('return', 'carrier', 'yurtici'));
+	pg_assert_same('own courier', ws_change_show('return', 'carrier', 'own courier'));
 }

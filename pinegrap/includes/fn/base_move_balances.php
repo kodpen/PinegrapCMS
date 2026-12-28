@@ -508,48 +508,50 @@ function pg_base_move_applied_refresh($order_id = 0)
  */
 function pg_base_move_order_cards_rate(array $order, $rate)
 {
-    $placed = ((string) $order['status'] !== 'incomplete');
-    $order_id = (int) $order['id'];
+    return pg_db_not_keeping(function () use ($order, $rate) {
+        $placed = ((string) $order['status'] !== 'incomplete');
+        $order_id = (int) $order['id'];
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
 
-    // A request of the old base that completed a market's order rebased its
-    // rate; the cards are used at the rate the checkout worked them out at.
-    $completed = pg_base_move_completed($order_id);
+        // A request of the old base that completed a market's order rebased its
+        // rate; the cards are used at the rate the checkout worked them out at.
+        $completed = pg_base_move_completed($order_id);
 
-    if (($completed !== null) && (pg_base_move_old_request() !== null)) {
-        $rate = ($completed['rate'] > 0) ? $completed['rate'] : null;
-    }
-
-    $cards = db_values("SELECT gift_card_id FROM applied_gift_cards WHERE order_id = '" . $order_id . "' AND givex = '0' AND amount = 0 AND new_balance = 0");
-    $cards = is_array($cards) ? array_map('intval', $cards) : array();
-
-    if ($cards !== array()) {
-        // A checkout that began before the change and holds its cards ends in
-        // the base it began in; the cards are converted after it.
-        if ((pg_base_move_old_request() !== null) && pg_base_move_cards_held($cards)) {
-            return $rate;
+        if (($completed !== null) && (pg_base_move_old_request() !== null)) {
+            $rate = ($completed['rate'] > 0) ? $completed['rate'] : null;
         }
 
-        // Asked again when the base is found changed after the first answer,
-        // which may have been given a moment before the change.
-        if (!pg_base_move_settle('gift_cards', $cards, true)
-            || ((pg_base_move_old_request() !== null) && !pg_base_move_settle('gift_cards', $cards, true))) {
-            return $placed ? null : $rate;
+        $cards = db_values("SELECT gift_card_id FROM applied_gift_cards WHERE order_id = '" . $order_id . "' AND givex = '0' AND amount = 0 AND new_balance = 0");
+        $cards = is_array($cards) ? array_map('intval', $cards) : array();
+
+        if ($cards !== array()) {
+            // A checkout that began before the change and holds its cards ends in
+            // the base it began in; the cards are converted after it.
+            if ((pg_base_move_old_request() !== null) && pg_base_move_cards_held($cards)) {
+                return $rate;
+            }
+
+            // Asked again when the base is found changed after the first answer,
+            // which may have been given a moment before the change.
+            if (!pg_base_move_settle('gift_cards', $cards, true)
+                || ((pg_base_move_old_request() !== null) && !pg_base_move_settle('gift_cards', $cards, true))) {
+                return $placed ? null : $rate;
+            }
+
+            pg_base_move_applied_refresh($order_id);
+
+            if (!$placed && ($rate !== null)) {
+                $rate = pg_base_move_market_cart_rate($order_id, $rate);
+            }
         }
 
-        pg_base_move_applied_refresh($order_id);
+        // The request counts the order in the old base and its cards are in the
+        // new one.
+        $old = pg_base_move_old_request($cards === array());
 
-        if (!$placed && ($rate !== null)) {
-            $rate = pg_base_move_market_cart_rate($order_id, $rate);
-        }
-    }
-
-    // The request counts the order in the old base and its cards are in the
-    // new one.
-    $old = pg_base_move_old_request($cards === array());
-
-    return (($old === null) || ($rate === null)) ? $rate : pg_base_move_handed((float) $rate * (float) $old['rate']);
+        return (($old === null) || ($rate === null)) ? $rate : pg_base_move_handed((float) $rate * (float) $old['rate']);
+    });
 }
 
 /**

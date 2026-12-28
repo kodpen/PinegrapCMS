@@ -157,6 +157,22 @@ function pg_stock_notify_email($value)
 }
 
 /**
+ * The address typed into the back-in-stock form, or an event's waiting line,
+ * before its page was drawn afresh (pg_form_values_again()). Never a text the
+ * design would take for a value of its own (^^name^^).
+ *
+ * @param string $form  liveform name
+ * @param int    $index liveform index
+ * @return string '' when none waits
+ */
+function pg_stock_notify_typed_email($form = 'catalog_detail', $index = 0)
+{
+    $typed = $_SESSION['software']['liveforms'][$form][$index]['email_address']['value'] ?? '';
+
+    return (is_string($typed) && (strpos($typed, '^^') === false)) ? pg_stock_notify_email($typed) : '';
+}
+
+/**
  * The mobile number a request keeps for the text message: the international
  * form in digits (pg_sms_number()), '' when none was typed or it is no
  * number the SMS provider can text (pg_sms_reachable(): Netgsm texts Turkish
@@ -347,6 +363,40 @@ function pg_stock_notify_status_message($status, $by_sms = false)
 }
 
 /**
+ * The page a request is sent back to, on the variant it was made for: the
+ * page of a variant set was drawn at the address of the set or of another
+ * variant, and its form's send_to names that one. Pure.
+ *
+ * @param string $send_to the address the form was drawn at
+ * @param string $drawn   the product's or the set's part of it, decoded; ''
+ *                        leaves the address as it is
+ * @param string $address products.address_name of the product asked for
+ * @return string
+ */
+function pg_stock_notify_return_to($send_to, $drawn, $address)
+{
+    $send_to = (string) $send_to;
+
+    if (((string) $drawn === '') || ((string) $address === '')) {
+        return $send_to;
+    }
+
+    $path = substr($send_to, 0, strcspn($send_to, '?#'));
+    $parts = explode('/', $path);
+
+    // The first part is the empty one before the leading slash.
+    for ($at = count($parts) - 1; $at > 0; $at--) {
+        if (urldecode($parts[$at]) === (string) $drawn) {
+            $parts[$at] = encode_url_path((string) $address);
+
+            return implode('/', $parts) . substr($send_to, strlen($path));
+        }
+    }
+
+    return $send_to;
+}
+
+/**
  * Keeps a request to be told when a product is back.
  *
  * @param int    $product_id
@@ -384,12 +434,18 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
 
     if (($email !== '') && ($product_id > 0)) {
         $product = db_item("SELECT enabled, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // What only pages closed to the visitor list is not there.
+        if ($product && pg_catalog_product_closed($product_id)) {
+            $product = null;
+        }
 
         // The address typed, or the account's own requests whatever address
         // it typed then.
         $already_id = (int) db_value(
             "SELECT id FROM stock_notify
-            WHERE (product_id = '" . $product_id . "') AND (sent_at = 0)
+            WHERE " . pg_stock_notify_waiting_where('product', $product_id) . "
             AND ((" . pg_email_address_sql('email_address', $email) . ")" . (($user_id > 0) ? " OR (user_id = '" . $user_id . "')" : '') . ")
             LIMIT 1");
         $already = ($already_id > 0);
@@ -402,7 +458,7 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
         if ($phone !== '') {
             $number_id = (int) db_value(
                 "SELECT id FROM stock_notify
-                WHERE (product_id = '" . $product_id . "') AND (sent_at = 0) AND (phone = '" . e($phone) . "')
+                WHERE " . pg_stock_notify_waiting_where('product', $product_id) . " AND (phone = '" . e($phone) . "')
                 LIMIT 1");
             $number['already'] = ($number_id > 0);
 
@@ -925,7 +981,7 @@ function pg_stock_notify_send_rows($product_id, array $product, $queued, $limit)
  * The products the general job's pass sends for: those with waiting rows
  * that the catalog shows and that are in stock now, or untracked
  * (pg_stock_notify_product_back()), the oldest request first. An event's
- * waiting list (product_id 0) is never read. Pure.
+ * waiting list is never read. Pure.
  *
  * @param int $limit products at most
  * @return string
@@ -935,7 +991,7 @@ function pg_stock_notify_pass_products_sql($limit)
     return "SELECT stock_notify.product_id
         FROM stock_notify
         INNER JOIN products ON products.id = stock_notify.product_id
-        WHERE (stock_notify.product_id > 0) AND (stock_notify.sent_at = 0)
+        WHERE (stock_notify.product_id > 0) AND (stock_notify.sent_at = 0)" . pg_stock_notify_product_only_sql() . "
             AND (products.enabled = '1')
             AND ((products.inventory <> '1') OR (" . pg_stock_web_sql('products', 'public') . " > 0))
         GROUP BY stock_notify.product_id
@@ -1129,7 +1185,8 @@ function pg_stock_notify_event_held_run()
 
 /**
  * The statement that removes the requests of a deleted account, product or
- * calendar event. An event's are its waiting list rows (product_id 0).
+ * calendar event. A product's take the waiting list requests for it as a
+ * kind of an event's ticket with them.
  *
  * @param string $column user_id, product_id or calendar_event_id
  * @param mixed  $id
@@ -1144,8 +1201,7 @@ function pg_stock_notify_forget_sql($column, $id)
         return '';
     }
 
-    return "DELETE FROM stock_notify WHERE " . $column . " = '" . $id . "'"
-        . (($column === 'calendar_event_id') ? " AND product_id = 0" : '');
+    return "DELETE FROM stock_notify WHERE " . $column . " = '" . $id . "'";
 }
 
 /**
@@ -1294,10 +1350,23 @@ function pg_stock_notify_trim_daily()
 }
 
 /**
+ * The condition that keeps an event's waiting list out of a read by product:
+ * a request for one kind of ticket names the kind's product. '' before the
+ * columns of 11.0.248 are there.
+ *
+ * @return string
+ */
+function pg_stock_notify_product_only_sql()
+{
+    return pg_stock_notify_event_ready() ? " AND (stock_notify.calendar_event_id = 0)" : '';
+}
+
+/**
  * The waiting rows of one product, or of one event's date, as a WHERE
- * clause on stock_notify. A product's rows are those of its own id, which is
- * never 0; an event's are pinned to product_id 0, so a product's notice never
- * reads an event's requests and an event's never reads a product's. Pure.
+ * clause on stock_notify. A product's rows name no event; an event's name it
+ * and, on an event with several kinds of ticket, the kind asked for in
+ * product_id (0 for any). So a product's notice never reads an event's
+ * requests and an event's never reads a product's.
  *
  * @param string $kind       product or event
  * @param int    $id         the product's or the event's id
@@ -1313,11 +1382,11 @@ function pg_stock_notify_waiting_where($kind, $id, $recurrence = 0)
     }
 
     if ($kind === 'product') {
-        return "(stock_notify.product_id = '" . $id . "') AND (stock_notify.sent_at = 0)";
+        return "(stock_notify.product_id = '" . $id . "') AND (stock_notify.sent_at = 0)" . pg_stock_notify_product_only_sql();
     }
 
     if ($kind === 'event') {
-        return "(stock_notify.product_id = 0) AND (stock_notify.calendar_event_id = '" . $id . "')"
+        return "(stock_notify.calendar_event_id = '" . $id . "')"
             . " AND (stock_notify.recurrence_number = '" . max(0, (int) $recurrence) . "') AND (stock_notify.sent_at = 0)";
     }
 
@@ -1409,17 +1478,20 @@ function pg_stock_notify_event_read_occurrence(array $event, $date)
 
 /**
  * What an event's date is for the waiting list: none (it takes no
- * reservations, its product is gone or off, it has ended), full (its places
- * are limited and none is left, while its product could be sold) or open
+ * reservations, its product is gone or off, it has ended), closed (its sale
+ * ended before its start), full (no place is left for a ticket of the kind
+ * offered, pg_event_date_full(), while its product could be sold) or open
  * (a reservation can be made). A product out of stock is the product's own
  * notice, not a place: such a date is none. Pure.
  *
  * @param array|null $event get_calendar_event()'s row
  * @param int        $now
- * @return string none, full or open
+ * @return string none, closed, full or open
  */
 function pg_stock_notify_event_state($event, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     if (!is_array($event) || ((int) ($event['reservations'] ?? 0) !== 1)
         || ((string) ($event['product_id'] ?? '') === '') || ((int) ($event['product_enabled'] ?? 0) !== 1)
         || ((int) ($event['published'] ?? 1) !== 1)) {
@@ -1436,7 +1508,11 @@ function pg_stock_notify_event_state($event, $now)
         return 'none';
     }
 
-    if (((int) ($event['limit_reservations'] ?? 0) === 1) && ((int) ($event['number_of_remaining_spots'] ?? 0) <= 0)) {
+    if (pg_event_sale_closed($event['start_date_and_time'] ?? '', $event['reservations_close_minutes'] ?? 0, $now)) {
+        return 'closed';
+    }
+
+    if (pg_event_date_full($event)) {
         return 'full';
     }
 
@@ -1451,7 +1527,7 @@ function pg_stock_notify_event_state($event, $now)
  * @param string $state   pg_stock_notify_event_state()
  * @param bool   $already the address, or the account, waits for this date
  * @param int    $waiting the requests the address waits on
- * @return string added, already, limit, open, event, email, unavailable
+ * @return string added, already, limit, open, closed, event, email, unavailable
  */
 function pg_stock_notify_event_request_status($ready, $email, $state, $already, $waiting)
 {
@@ -1463,8 +1539,8 @@ function pg_stock_notify_event_request_status($ready, $email, $state, $already, 
         return 'email';
     }
 
-    if ($state === 'open') {
-        return 'open';
+    if (($state === 'open') || ($state === 'closed')) {
+        return $state;
     }
 
     if ($state !== 'full') {
@@ -1497,6 +1573,10 @@ function pg_stock_notify_event_status_message($status)
             return lang('You are already on the waiting list for this date.');
         case 'open':
             return lang('There are places left on this date, so you can reserve now.');
+        case 'closed':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
+            return pg_event_sale_closed_text();
         case 'event':
             return lang('Sorry, this date cannot be reserved.');
         case 'email':
@@ -1521,11 +1601,14 @@ function pg_stock_notify_event_status_message($status)
  * @param string $email      the address typed; '' takes the signed-in
  *                           account's
  * @param int    $user_id    the signed-in account, 0 for a guest
+ * @param int    $kind       the product of the kind of ticket waited for on
+ *                           an event that sells several, 0 for any
  * @return string pg_stock_notify_event_request_status()
  */
-function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id)
+function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id, $kind = 0)
 {
     $event_id = (int) $event_id;
+    $kind = max(0, (int) $kind);
     $user_id = max(0, (int) $user_id);
 
     if (!pg_stock_notify_event_on()) {
@@ -1547,10 +1630,17 @@ function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id)
         $state = pg_stock_notify_event_state($event ? $event : null, time());
         $date = is_array($event) ? pg_stock_notify_event_date($event, $recurrence) : 0;
 
+        if (($kind > 0) && in_array($state, array('open', 'full'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
+            $rows = pg_event_ticket_form_on($event_id) ? pg_event_ticket_form_read($event, $recurrence) : array();
+            $state = $rows ? ($rows[$kind]['state'] ?? 'none') : $state;
+            $kind = $rows ? $kind : 0;
+        }
+
         if ($state === 'full') {
             $already = db_value(
                 "SELECT id FROM stock_notify
-                WHERE " . pg_stock_notify_waiting_where('event', $event_id, $date) . "
+                WHERE " . pg_stock_notify_waiting_where('event', $event_id, $date) . " AND (product_id = '" . $kind . "')
                 AND ((" . pg_email_address_sql('email_address', $email) . ")" . (($user_id > 0) ? " OR (user_id = '" . $user_id . "')" : '') . ")
                 LIMIT 1") !== null;
 
@@ -1562,7 +1652,7 @@ function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id)
 
     if ($status === 'added') {
         db("INSERT INTO stock_notify (product_id, calendar_event_id, recurrence_number, email_address, user_id, phone, created_at, sent_at)
-            VALUES (0, '" . $event_id . "', '" . $date . "', '" . e($email) . "', '" . $user_id . "', '', UNIX_TIMESTAMP(), 0)");
+            VALUES ('" . $kind . "', '" . $event_id . "', '" . $date . "', '" . e($email) . "', '" . $user_id . "', '', UNIX_TIMESTAMP(), 0)");
     }
 
     return $status;
@@ -1617,7 +1707,7 @@ function pg_stock_notify_event_page_name($event_id)
 {
     $event_id = (int) $event_id;
     $open = function ($folder_id) {
-        return in_array(get_access_control_type($folder_id), array('public', 'guest', 'registration'), true);
+        return !pg_page_is_draft($folder_id) && in_array(get_access_control_type($folder_id), array('public', 'guest', 'registration'), true);
     };
 
     foreach (pg_sw_widget_pages('calendar_event_view') as $page) {
@@ -1711,17 +1801,26 @@ function pg_stock_notify_event_send($event_id, $date)
 
     $queued = function_exists('pg_mail_job_alive') && pg_mail_job_alive();
 
+    // On an event with several kinds of ticket, those who wait for a kind
+    // that is still full wait on: four places for a family, not one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
+    $kinds = pg_event_ticket_form_on($event_id) ? pg_event_ticket_form_read($event, $date) : array();
+    $full = array_filter($kinds, function ($kind) {
+        return $kind['state'] !== 'open';
+    });
+
     $rows = db_items(
-        "SELECT stock_notify.id, stock_notify.email_address, user.user_email
+        "SELECT stock_notify.id, stock_notify.email_address, stock_notify.product_id, user.user_email
         FROM stock_notify
         LEFT JOIN user ON (stock_notify.user_id > 0) AND (user.user_id = stock_notify.user_id)
-        WHERE " . pg_stock_notify_waiting_where('event', $event_id, $date) . "
+        WHERE " . pg_stock_notify_waiting_where('event', $event_id, $date) . ($full ? " AND (stock_notify.product_id NOT IN (" . implode(',', array_keys($full)) . "))" : '') . "
         ORDER BY stock_notify.id
         LIMIT " . ($queued ? PG_STOCK_NOTIFY_SEND_QUEUED : PG_STOCK_NOTIFY_SEND_INLINE));
 
     // The words and the date in the source language, whatever language the
     // request that freed the place speaks: the event is read again for it.
-    $mail = pg_stock_notify_in_source_language(function () use ($event_id, $date, $shared, $event) {
+    $waited = array_unique(array_map('intval', array_column((array) $rows, 'product_id')));
+    $mails = pg_stock_notify_in_source_language(function () use ($event_id, $date, $shared, $event, $kinds, $waited) {
         $named = $shared ? $event : get_calendar_event($event_id, $date);
 
         $site = URL_SCHEME . HOSTNAME_SETTING . PATH;
@@ -1729,7 +1828,14 @@ function pg_stock_notify_event_send($event_id, $date)
         $occurrence = pg_stock_notify_event_read_occurrence((array) $event, $date);
         $url = ($shared && pg_calendar_event_date_gone_now($event_id, $occurrence)) ? '' : pg_stock_notify_event_url($site, pg_stock_notify_event_page_name($event_id), $event_id, $occurrence);
 
-        return pg_stock_notify_event_mail((string) $event['name'], pg_stock_notify_event_when((array) $named, $shared), ($url !== '') ? $url : $site, $url !== '');
+        $mails = array();
+
+        foreach ($waited as $kind) {
+            $mails[$kind] = pg_stock_notify_event_mail((isset($kinds[$kind]) ? $kinds[$kind]['title'] . ': ' : '') . $event['name'],
+                pg_stock_notify_event_when((array) $named, $shared), ($url !== '') ? $url : $site, $url !== '');
+        }
+
+        return $mails;
     });
     $mailed = array();
     $sent = 0;
@@ -1740,6 +1846,7 @@ function pg_stock_notify_event_send($event_id, $date)
         }
 
         $row_id = (int) $row['id'];
+        $mail = $mails[(int) $row['product_id']];
 
         // A failure past the claim (the mail queue) puts the row back to
         // waiting; the failure goes on to the caller.
@@ -1913,13 +2020,27 @@ function pg_stock_notify_event_freed(array $dates)
  * @param int    $event_id
  * @param int    $recurrence
  * @param string $email    the address to fill in, '' for none
+ * @param array  $kinds    the kinds of ticket that are full on an event that
+ *                         sells several: product id => name
+ * @param int    $chosen   the kind chosen before the page was drawn afresh
  * @return string
  */
-function pg_stock_notify_event_form_html($action, $token, $send_to, $page_id, $event_id, $recurrence, $email)
+function pg_stock_notify_event_form_html($action, $token, $send_to, $page_id, $event_id, $recurrence, $email, array $kinds = array(), $chosen = 0)
 {
-    $field = 'pg-waiting-email-' . (int) $event_id . '-' . (int) $recurrence;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
 
-    return '<form action="' . h($action) . '" method="post" class="pg-waiting-list d-flex flex-wrap align-items-center gap-2 mt-2">'
+    $field = 'pg-waiting-email-' . (int) $event_id . '-' . (int) $recurrence;
+    $kind_html = '';
+
+    foreach ($kinds as $kind => $title) {
+        $kind_html .= '<option value="' . (int) $kind . '"' . (((int) $kind === (int) $chosen) ? ' selected' : '') . '>' . h($title) . '</option>';
+    }
+
+    if ($kinds) {
+        $kind_html = '<select name="waiting_kind" aria-label="' . h(lang('Ticket')) . '" class="form-select w-auto" style="max-width:100%;min-width:0">' . $kind_html . '</select>';
+    }
+
+    return '<form action="' . h($action) . '" method="post"' . ($kinds ? ' id="pg-waiting-' . (int) $event_id . '"' : '') . ' class="pg-waiting-list d-flex flex-wrap align-items-center gap-2 mt-2"' . pg_form_values_mark('cart') . '>'
         . $token
         . '<input type="hidden" name="send_to" value="' . h($send_to) . '">'
         . '<input type="hidden" name="page_id" value="' . (int) $page_id . '">'
@@ -1928,6 +2049,7 @@ function pg_stock_notify_event_form_html($action, $token, $send_to, $page_id, $e
         . '<input type="hidden" name="waiting_list" value="1">'
         . '<input type="hidden" name="require_cookies" value="true">'
         . '<label for="' . $field . '" class="w-100">' . h(lang('Tell me when a place frees')) . '</label>'
+        . $kind_html
         . '<input type="email" id="' . $field . '" name="email_address" value="' . h($email) . '" maxlength="100" required autocomplete="email" class="form-control w-auto">'
         . '<button type="submit" class="btn btn-outline-primary">' . h(lang('Tell me')) . '</button>'
         . '</form>';
@@ -1935,18 +2057,29 @@ function pg_stock_notify_event_form_html($action, $token, $send_to, $page_id, $e
 
 /**
  * The waiting line for an event's date as a page draws it: '' unless the
- * shop and the waiting list are on and the date is full.
+ * shop and the waiting list are on and the date, or one of its kinds of
+ * ticket, is full.
  *
  * @param array  $event      get_calendar_event()'s row
  * @param int    $recurrence the occurrence shown
  * @param int    $page_id    the page drawn
  * @param string $send_to    the page to come back to
+ * @param array  $kinds      the kinds that are full: product id => name
  * @return string
  */
-function pg_stock_notify_event_line(array $event, $recurrence, $page_id, $send_to)
+function pg_stock_notify_event_line(array $event, $recurrence, $page_id, $send_to, array $kinds = array())
 {
-    if (pg_shop_off() || (pg_stock_notify_event_state($event, time()) !== 'full') || !pg_stock_notify_event_on()) {
+    if (pg_shop_off() || !in_array(pg_stock_notify_event_state($event, time()), $kinds ? array('open', 'full') : array('full'), true) || !pg_stock_notify_event_on()) {
         return '';
+    }
+
+    // Beside a signed-in person's own address, what was typed on a kept page
+    // that was sent before it had its values.
+    $typed = array('email' => defined('USER_EMAIL_ADDRESS') ? (string) USER_EMAIL_ADDRESS : '', 'kind' => 0);
+    $before = $_SESSION['software']['liveforms']['reserve_calendar_event'][(int) $event['id']] ?? null;
+
+    if (isset($before['pg_again']['value'])) {
+        $typed = array('email' => pg_stock_notify_typed_email('reserve_calendar_event', (int) $event['id']), 'kind' => (int) ($before['waiting_kind']['value'] ?? 0));
     }
 
     // The hidden form of the notice's "Stop waiting" button.
@@ -1954,7 +2087,7 @@ function pg_stock_notify_event_line(array $event, $recurrence, $page_id, $send_t
 
     return pg_stock_notify_event_form_html(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php',
         get_token_field(), $send_to, $page_id, (int) $event['id'], $recurrence,
-        defined('USER_EMAIL_ADDRESS') ? (string) USER_EMAIL_ADDRESS : '')
+        $typed['email'], $kinds, $typed['kind'])
         . $stop;
 }
 
@@ -2056,10 +2189,9 @@ function pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $use
         }
 
         if ($kind === 'product') {
-            $same = ((int) ($row['product_id'] ?? 0) === $id);
+            $same = ((int) ($row['product_id'] ?? 0) === $id) && ((int) ($row['calendar_event_id'] ?? 0) === 0);
         } elseif ($kind === 'event') {
-            $same = ((int) ($row['product_id'] ?? 0) === 0)
-                && ((int) ($row['calendar_event_id'] ?? 0) === $id)
+            $same = ((int) ($row['calendar_event_id'] ?? 0) === $id)
                 && ((int) ($row['recurrence_number'] ?? 0) === max(0, (int) $date));
         } else {
             $same = false;

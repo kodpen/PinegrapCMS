@@ -37,7 +37,7 @@ function db_value($sql)
 {
 	if (strpos($sql, 'SELECT exchange_rate') === 0) { return '1.10000000'; }
 	if (strpos($sql, 'SELECT status') === 0) { return 'paid'; }
-	if (strpos($sql, 'SELECT COUNT(*) FROM erp_settlements') === 0) { return 0; }
+	if (strpos($sql, 'SELECT COUNT(*) FROM (SELECT') === 0) { return 0; }
 	if (strpos($sql, "d.kind = 'fx_diff'") !== false) { return $GLOBALS['standing'] ? 1 : 0; }
 	throw new Exception('unexpected db_value: ' . $sql);
 }

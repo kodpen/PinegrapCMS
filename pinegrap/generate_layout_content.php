@@ -213,7 +213,7 @@ function generate_form_layout_content($properties) {
 
         // The SMS question is left out of $field when the visitor cannot be
         // asked it (pg_cf_drop_sms_question()), so the layout checks for it.
-        $sms_question = ($page_type == 'custom form') && ($field['contact_field'] != '') && !pg_cf_contact_column($field['contact_field']);
+        $sms_question = ($page_type == 'custom form') && pg_cf_contact_sms($field['contact_field']);
 
         if ($field['office_use_only']) {
             $content .= $indent . '<?php if ($office_use_only): ?>' . "\n";

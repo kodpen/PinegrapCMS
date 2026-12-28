@@ -21,7 +21,9 @@ module: confirm_address
 - My Account: the widget puts it after the element that shows `email_address` (`pg_confirm_address_place()`), on an account page only, not in a greeting of a header; the classic templates print `$confirm_address`, a saved layout without it gets it on top; the built-in screen too.
 - Under the sentence over the support requests, in a page opened into elements as well.
 - `privacy_request.php`, the form and the page after the send. Confirming the address does not send a request that already waits for its own link.
+- E-mail Preferences, above the boxes that wait for it ([[email-answers-unproven]]).
 - Not in My Account Profile.
+- On a classic page its class is `software_input_submit_small_secondary`: the shipped themes draw `…_tiny_secondary` as a 16 px square for an icon.
 
 ## Who never sees it?
 - `pg_confirm_address_account()`: a proven account, one counted at the upgrade (1), a site without the column, and an operator signed in as the member.

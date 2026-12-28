@@ -155,12 +155,12 @@ function test_reader_language_application_links()
 {
 	$juror = 'pg_application_juror_send';
 	reader_language_test_inside($juror, '= pg_site_lang(function () use (', "'Hello {var:1},'", 'the juror\'s body');
-	reader_language_test_inside($juror, '= pg_site_lang(function () use (', "'{var:1}: your link to review entries'", 'the juror\'s subject');
+	reader_language_test_inside($juror, '= pg_site_lang(function () use (', "'{var:1}: your link to review applications'", 'the juror\'s subject');
 
 	$fix = 'pg_application_fix_send';
 	reader_language_test_inside($fix, "lang('The correction link could not be made.')", '= pg_site_lang(function () use (', 'the refusals stay in the panel\'s language');
 	reader_language_test_inside($fix, '= pg_site_lang(function () use (', 'get_absolute_time(', 'the last day');
-	reader_language_test_inside($fix, '= pg_site_lang(function () use (', "'{var:1}: please correct your entry'", 'the correction\'s subject');
+	reader_language_test_inside($fix, '= pg_site_lang(function () use (', "'{var:1}: please correct your application'", 'the correction\'s subject');
 	reader_language_test_inside($fix, '= pg_site_lang(function () use (', 'does not meet the programme', 'the correction\'s body');
 
 	foreach (array($juror, $fix) as $function) {

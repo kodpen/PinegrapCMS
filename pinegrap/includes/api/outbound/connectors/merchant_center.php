@@ -160,6 +160,10 @@ function mp_merchant_center_push($account, $rows) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
+
+	$meanings = pg_products_meanings_google($ids);
+
 	$language = defined('TRANSLATION_SOURCE_LANGUAGE') ? TRANSLATION_SOURCE_LANGUAGE : 'en';
 
 	$path = '/products/v1/accounts/' . $target['account'] . '/productInputs:insert?dataSource=' . rawurlencode($state['supplement']);
@@ -199,6 +203,8 @@ function mp_merchant_center_push($account, $rows) {
 			$offers[$product_id] ?? array());
 
 		$item['preorder_date'] = pg_product_feed_preorder_date($products[$product_id], pg_preorder_today());
+
+		$item['meanings'] = $meanings[$product_id] ?? array();
 
 		$input = pg_merchant_push_input($item, $language, $target['country'], $with_price, $with_stock);
 

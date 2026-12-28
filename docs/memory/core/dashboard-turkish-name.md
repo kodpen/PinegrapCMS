@@ -19,4 +19,4 @@ description: The Turkish for the Dashboard screen is "Pano"; "Panel" names only 
 
 ## How is a Turkish value changed?
 - Only with `php tools/tr_add.php --replace "English" "Türkçe"`, never by hand (`core/` language rules).
-- The `Welcome` key is also a mail greeting in some flows (`flow_quick.php`, `volunteer_programme_setup.php`); its Turkish is the screen title.
+- The `Welcome` key is the screen title alone. A greeting takes `lang(array('string' => 'Welcome (a greeting)', 'if_known' => true)) ?? lang('Welcome')` ("Hoş geldiniz"): the recipe `welcome_contact`, the welcome message of a volunteer programme. With the bare key a new customer got an e-mail with the subject "Pano" (#21205).

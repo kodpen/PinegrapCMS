@@ -6,7 +6,7 @@ module: subscription_renewal
 
 ## Which tax rate does a renewal take?
 - Today's: the rate the cart would take today for the product and the first order's address (the line's recipient, else billing). A changed rate changes the amount, so the price notice tells it 14 days ahead (`subscriptions-price-notice.md`), a rise and a fall alike; a price and a rate changed together are one notice (PR #18680). Before, a renewal kept the first order's rate for ever.
-- `pg_subscription_tax_rate_today()` calls the functions of `update_order_item_taxes()`: tax zone or EU list, the product's own rate and class, the Tax switch, the first order's tax exemption and the reverse charge while its VAT id holds (`subscriptions-renewal-vat-id.md`). A buyer with the tax-exempt box stays at 0.
+- `pg_subscription_tax_rate_today()` calls the functions of `update_order_item_taxes()`: tax zone or EU list, the product's own rate and class, the Tax switch, the first order's tax exemption and the reverse charge while its VAT id holds (`subscriptions-renewal-vat-id.md`). A buyer with the tax-exempt box stays at 0 while the exemption holds (`subscriptions-renewal-certificate.md`).
 - `pg_subscription_price_today()` reads the product's price, that rate and the money's smallest unit; null (amount and tax stay as they were) when the first order, its recipient or the product is gone. In another currency than the base the subscription's own net price stands for the product's (`subscriptions-own-currency-tax.md`).
 
 ## Whose address, when another one was chosen since?

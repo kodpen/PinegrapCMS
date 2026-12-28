@@ -12,7 +12,7 @@ module: form_finish, form_gives
 
 ## And the fee?
 - Architect (2026-12-25): its sender's finish works the fee out from the answers as they stand, at today's price, refuses an amount as Submit does, writes the one order and leads to the payment alone on the form's page (`pg_form_finish_pay()`), which the classic page draws too. A second press finds the same order.
-- Contact, group, membership, folder and key code are given at once, the e-mails wait, as after Submit.
+- The contact is written at once; what the form gives and the e-mails wait for the payment, as after Submit (`custom-form-fee-gives.md`).
 - Staff's finish (Edit, the list, Publish) writes an unpaid offline order, as Add Submitted Form (`typed-submission-fee.md`). The API's `complete` writes none.
 - Records finished before this have no order and show no Payment: nothing tells them from ones sent before the form had a fee.
 

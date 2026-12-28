@@ -206,6 +206,8 @@ function api_store_country_load_or_fail($id) {
 
 function api_store_country_answer($id, $status_code = 200) {
 
+	require_once(dirname(__FILE__) . '/store.php');
+
 	$row = api_store_country_load_or_fail($id);
 
 	$states = array();

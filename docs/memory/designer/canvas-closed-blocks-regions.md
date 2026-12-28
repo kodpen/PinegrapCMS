@@ -13,7 +13,7 @@ description: Region nodes and classic page types on the canvas today: the System
 - Every page type a widget stands in for (CB10, #10060), custom layout or not: "Convert to design elements" on the page's own System region puts that widget in the region's place, after a confirm, one undo step (`_sdClassicConvert()`).
 - Offers: `_design.classicWidgets` from `pg_classic_widget_offers()` (`includes/fn/layouts.php`) for every tab's page, roles 0-1; kinds `pg_classic_widget_kinds()` = the layout kinds plus `pg_sw_page_type_widgets()` (calendar view and event view, folder view, logout, affiliate sign up form added). Settings carried as the layout offer's (`pg_layout_widget_seed()`).
 - 24 layout page types keep "Put a "{kind}" widget beside it", then "Remove the classic region" (`layout-widget-offer.md`), under the converter.
-- A page with its own layout file: Convert builds the widget from the file, theme markup kept, dropped pieces listed first (LE6-LE10d, `layout-type-overview.md`); the move run too when nothing drops.
+- A page with its own layout file: Convert builds the widget from the file, theme markup kept, dropped pieces listed first (LE6-LE10d, `layout-type-overview.md`).
 - Custom form: "Convert to design elements" of the layout tab (`layout-form-converter-editor.md`).
 
 ## Which page types have no widget, and why do they stay closed?

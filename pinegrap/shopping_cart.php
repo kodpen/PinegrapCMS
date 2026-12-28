@@ -120,8 +120,10 @@ if (!empty($_POST['quick_add'])) {
             WHERE id = ?";
         $result = db_q($query, array((string) ($_POST['quick_add_product_id'] ?? ''))) or output_error('Query failed.');
         
-        // if quick add product was found, continue
-        if (mysqli_num_rows($result) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // if quick add product was found and the visitor may open it, continue
+        if ((mysqli_num_rows($result) > 0) && !pg_catalog_product_closed($_POST['quick_add_product_id'])) {
             $row = mysqli_fetch_assoc($result);
             
             $name = $row['name'];
@@ -199,7 +201,7 @@ if (!empty($_POST['quick_add'])) {
                     $quantity_refusal = pg_line_quantity_refusal_take();
                     if ($quantity_refusal !== '') {
                         $order_item_added = false;
-                        $liveform->mark_error('quick_add_quantity', h($quantity_refusal));
+                        $liveform->mark_error('quick_add_quantity', pg_line_quantity_refusal_html($quantity_refusal));
                     }
 
                     // If a quick add order item was added, then offers for this order need to be refreshed,
@@ -291,7 +293,14 @@ foreach (array('quantity', 'donations') as $pg_post_field) {
 }
 
 // The product form fields of all lines, read once.
-$pg_form_fields = pg_cart_form_fields(pg_cart_form_item_ids($order_items, 'product_id'));
+// With them those of the parts of the sets, whose forms the cart asks too.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+$pg_part_forms = pg_bundle_order_part_forms($_SESSION['ecommerce']['order_id'] ?? 0);
+pg_bundle_part_answers_gone_drop($_SESSION['ecommerce']['order_id'] ?? 0);
+$pg_form_fields = pg_cart_form_fields(array_merge(pg_cart_form_item_ids($order_items, 'product_id'), pg_bundle_part_form_products($pg_part_forms)));
+
+// The recipients whose shipping changes with a quantity.
+$pg_shipping_due = array();
 
 // loop through all order items in order
 foreach ($order_items as $order_item) {
@@ -392,10 +401,9 @@ foreach ($order_items as $order_item) {
             $ship_to_id = $row['ship_to_id'];
             $complete = $row['complete'];
                 
-            // if there is a ship to and ship to is complete, then update shipping cost for ship to
+            // if there is a ship to and ship to is complete, then its shipping cost is updated after the last line
             if ($ship_to_id && ($complete == 1)) {
-                require_once(dirname(__FILE__) . '/shipping.php');
-                update_shipping_cost_for_ship_to($ship_to_id);
+                $pg_shipping_due[] = $ship_to_id;
             }
         }
     }
@@ -436,6 +444,7 @@ foreach ($order_items as $order_item) {
                 
                 // A whole number (blank is no limit) in the gateway's range. What cannot
                 // be read is refused and the line keeps the number it had.
+                pg_widget_load('order_form');
                 $payments_check = pg_of_payments_check($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']), ECOMMERCE_CREDIT_DEBIT_CARD == true, (string) ECOMMERCE_PAYMENT_GATEWAY);
                 if (($payments_check[1] !== '') && ($liveform->check_field_error('recurring_number_of_payments_' . $order_item['id']) == false)) {
                     $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], $payments_check[1]);
@@ -590,22 +599,25 @@ foreach ($order_items as $order_item) {
             }
         }
         
-        // if the order item has a form, then save form data
-        if ($order_item['form'] == 1) {
+        // Save the form data of the order item: its own form, then those of the
+        // parts of a set, each as an order item of the part.
+        foreach (pg_bundle_line_forms(array('quantity' => $new_quantity) + $order_item, $pg_part_forms[$order_item['id']] ?? array()) as $order_item) {
+            $pg_part = (int) ($order_item['part_product_id'] ?? 0);
+
             // get the fields of this product form that take an answer
             $form_fields = array();
             
             foreach (($pg_form_fields[$order_item['product_id']] ?? array()) as $form_field) {
                 if ($form_field['type'] != 'information') {
-                    $form_fields[] = $form_field;
+                    $form_fields[] = pg_bundle_form_field($form_field, $order_item);
                 }
             }
             
             // if there should be one form per quantity, then set the number of forms to the quantity of this order item
             if ($order_item['form_quantity_type'] == 'One Form per Quantity') {
                 // if the quantity is 100 or less, then set the number of forms to the quantity
-                if ($new_quantity <= 100) {
-                    $number_of_forms = $new_quantity;
+                if ($order_item['quantity'] <= 100) {
+                    $number_of_forms = $order_item['quantity'];
                     
                 // else the quantity is greater than 100, so set the number of forms to 100
                 } else {
@@ -632,7 +644,7 @@ foreach ($order_items as $order_item) {
             // for the pieces above it until the quantity is lowered.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
             pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms,
-                pg_product_form_pieces_without($order_item['form_quantity_type'], $new_quantity, $number_of_forms) > 0);
+                pg_product_form_pieces_without($order_item['form_quantity_type'], $order_item['quantity'], $number_of_forms) > 0, $pg_part);
 
             // The line's answers, stored together below.
             $pg_form_answers = array();
@@ -766,9 +778,14 @@ foreach ($order_items as $order_item) {
                 }
             }
 
-            pg_cart_form_answers_store($_SESSION['ecommerce']['order_id'] ?? '', $order_item['id'], $pg_form_answers) or output_error('Query failed.');
+            pg_cart_form_answers_store($_SESSION['ecommerce']['order_id'] ?? '', $order_item['id'], $pg_form_answers, $pg_part) or output_error('Query failed.');
         }
     }
+}
+
+if ($pg_shipping_due) {
+    require_once(dirname(__FILE__) . '/shipping.php');
+    pg_shipping_costs_update($pg_shipping_due);
 }
 
 // if a special offer code field existed

@@ -686,6 +686,20 @@ function pg_event_tickets_order_cancelled($order_id, $query = null)
 }
 
 /**
+ * The condition that a ticket's unit is still on its order line. A line made
+ * smaller (event_ticket_fewer.php) leaves the void tickets of the units it
+ * lost, which no restore and no return may give back and no count of the
+ * line's tickets holds. A unit a refunded return took is still on its line.
+ *
+ * @param string $tickets the name event_tickets has in the statement
+ * @return string SQL over event_tickets
+ */
+function pg_event_ticket_unit_stands_sql($tickets = 'event_tickets')
+{
+    return '(' . $tickets . '.unit <= COALESCE((SELECT order_items.quantity FROM order_items WHERE order_items.id = ' . $tickets . '.order_item_id), ' . $tickets . '.unit))';
+}
+
+/**
  * A restored order's void tickets come back: used when they had been
  * checked in before the cancel, valid otherwise, by one conditional UPDATE;
  * then the units refunded returns took are voided again.
@@ -703,7 +717,7 @@ function pg_event_tickets_order_restored($order_id, $query = null)
     $changed = call_user_func(($query === null) ? 'pg_event_tickets_query' : $query,
         "UPDATE event_tickets
         SET state = IF(used_at > 0, 'used', 'valid'), voided_at = 0
-        WHERE (order_id = ?) AND (state = 'void')",
+        WHERE (order_id = ?) AND (state = 'void') AND " . pg_event_ticket_unit_stands_sql(),
         array((int) $order_id));
 
     // A unit a refunded return took back stays void: the cancel voided it
@@ -969,7 +983,7 @@ function pg_event_tickets_line_read($order_id, $order_item_id)
 {
     return (array) db_items(
         "SELECT id, unit, state, used_at FROM event_tickets
-        WHERE (order_id = '" . (int) $order_id . "') AND (order_item_id = '" . (int) $order_item_id . "')
+        WHERE (order_id = '" . (int) $order_id . "') AND (order_item_id = '" . (int) $order_item_id . "') AND " . pg_event_ticket_unit_stands_sql() . "
         ORDER BY unit ASC");
 }
 
@@ -1069,7 +1083,7 @@ function pg_event_tickets_return_swapped($order_id, array $named)
  * (pg_reservation_places_to_open()), never more than the line got. Pure.
  *
  * @param array $lines      rows as pg_order_event_places() reads them, with
- *                          order_item_id and places_taken
+ *                          order_item_id, places_taken and piece_places
  * @param array $quantities order item id => units returned
  * @param array $before     order item id => units refunded before this return
  * @return array the returned lines
@@ -1086,7 +1100,7 @@ function pg_event_tickets_return_place_lines(array $lines, array $quantities, ar
             continue;
         }
 
-        $line['quantity'] = pg_reservation_places_to_open($line['places_taken'] ?? null, $line['quantity'] ?? 0, $before[$id] ?? 0, $units);
+        $line['quantity'] = pg_reservation_places_to_open($line['places_taken'] ?? null, $line['quantity'] ?? 0, $before[$id] ?? 0, $units, $line['piece_places'] ?? 1);
         $returned[] = $line;
     }
 
@@ -1123,7 +1137,7 @@ function pg_event_tickets_units_counted(array $lines, array $counts)
 
 /**
  * The units a refund gives back that no refund gave back before, and the
- * units refunded before it. Pure.
+ * units refunded before it.
  *
  * @param array      $lines      order_item_id, quantity
  * @param array      $counts     order item id => screen, paid, recorded: a
@@ -1137,7 +1151,8 @@ function pg_event_tickets_units_counted(array $lines, array $counts)
  */
 function pg_event_tickets_refund_units(array $lines, array $counts, array $quantities, $return = null)
 {
-    $kind = !is_array($return) ? 'screen' : (((int) ($return['amount'] ?? 0) > 0) ? 'paid' : 'recorded');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $kind = pg_return_refund_kind($return);
     $add = array();
 
     foreach ($quantities as $order_item_id => $quantity) {
@@ -1183,6 +1198,7 @@ function pg_event_tickets_return_places($order_id, array $quantities, array $bef
         "SELECT
             order_items.id AS order_item_id,
             order_items.calendar_event_id,
+            order_items.product_id,
             order_items.recurrence_number,
             order_items.quantity,
             " . pg_order_places_taken_column() . ",
@@ -1195,16 +1211,23 @@ function pg_event_tickets_return_places($order_id, array $quantities, array $bef
         WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0)
             AND (order_items.id IN (" . implode(', ', $ids) . "))");
 
-    $freed = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    $lines = pg_reservation_lines_with_places((array) $lines);
+    $freed = pg_event_kind_dates_freed($lines);
 
-    foreach (pg_order_event_places(pg_event_tickets_return_place_lines((array) $lines, $quantities, $before), true) as $place) {
-        if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2])) {
+    foreach (pg_order_event_places(pg_event_tickets_return_place_lines($lines, $quantities, $before), true) as $place) {
+        if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2]) && !in_array(array($place[0], $place[1]), $freed, true)) {
             $freed[] = array($place[0], $place[1]);
         }
     }
 
-    if ($freed && function_exists('pg_stock_notify_event_freed')) {
-        pg_stock_notify_event_freed($freed);
+    if ($freed) {
+        // A kind with a most per date opens without a write of the places.
+        pg_page_cache_mark_dirty();
+
+        if (function_exists('pg_stock_notify_event_freed')) {
+            pg_stock_notify_event_freed($freed);
+        }
     }
 
     return count($freed);
@@ -1322,9 +1345,12 @@ function pg_event_tickets_returns_reapply($order_id)
  *
  * @param int    $order_id
  * @param string $key
+ * @param bool   $erased  the order is an erased person's
+ *                        (pg_privacy_order_erased()): the link made before
+ *                        opens it no more
  * @return string 64 hex characters, '' without an order or a key
  */
-function pg_event_tickets_link_token($order_id, $key)
+function pg_event_tickets_link_token($order_id, $key, $erased = false)
 {
     $order_id = (int) $order_id;
     $key = (string) $key;
@@ -1333,7 +1359,7 @@ function pg_event_tickets_link_token($order_id, $key)
         return '';
     }
 
-    return hash_hmac('sha256', 'event-tickets:' . $order_id, $key);
+    return hash_hmac('sha256', 'event-tickets:' . $order_id . ($erased ? ':erased' : ''), $key);
 }
 
 /**
@@ -1342,11 +1368,12 @@ function pg_event_tickets_link_token($order_id, $key)
  * @param int    $order_id
  * @param string $token
  * @param string $key
+ * @param bool   $erased  see pg_event_tickets_link_token()
  * @return bool
  */
-function pg_event_tickets_link_token_valid($order_id, $token, $key)
+function pg_event_tickets_link_token_valid($order_id, $token, $key, $erased = false)
 {
-    $expected = pg_event_tickets_link_token($order_id, $key);
+    $expected = pg_event_tickets_link_token($order_id, $key, $erased);
 
     return ($expected !== '') && is_string($token) && hash_equals($expected, $token);
 }
@@ -1359,7 +1386,8 @@ function pg_event_tickets_link_token_valid($order_id, $token, $key)
  */
 function pg_event_tickets_url($order_id)
 {
-    $token = pg_event_tickets_link_token($order_id, pg_event_tickets_key());
+    $order = db_item("SELECT billing_email_address, billing_first_name FROM orders WHERE id = '" . (int) $order_id . "'");
+    $token = pg_event_tickets_link_token($order_id, pg_event_tickets_key(), is_array($order) && pg_privacy_order_erased($order));
 
     if ($token === '') {
         return '';
@@ -1376,7 +1404,8 @@ function pg_event_tickets_url($order_id)
  * The tickets mail's body: how many tickets the order holds and one link
  * to them. No QR picture: a ticket's QR is drawn only on its page. Pure.
  *
- * @param array $values name, order_number, count, url
+ * @param array $values name, order_number, count, url, lines (the tickets by
+ *                      kind, pg_event_ticket_order_lines())
  * @return string HTML
  */
 function pg_event_tickets_mail_body(array $values)
@@ -1393,6 +1422,10 @@ function pg_event_tickets_mail_body(array $values)
         'string' => 'Your order #{var:1} holds {var:2} ticket{suffix:1}.',
         'vars'   => array((string) ($values['order_number'] ?? ''), $count),
         'suffix' => ($count === 1) ? '' : 's'))) . '</p>';
+
+    if (!empty($values['lines'])) {
+        $html .= '<p>' . implode('<br>', array_map('h', $values['lines'])) . '</p>';
+    }
 
     $html .= '<p><a href="' . h((string) ($values['url'] ?? '')) . '">' . h(lang('Open your tickets')) . '</a></p>';
 
@@ -1424,6 +1457,7 @@ function pg_event_tickets_order_mail($order_id, $order_number, $email_address, $
     // page, else in the site's own, never in the panel's.
     $mail = pg_site_lang(function () use ($order_id, $order_number, $name, $count) {
         $url = pg_event_tickets_url($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
 
         return ($url === '') ? null : array(
             'subject' => lang(array('string' => 'Your tickets for order #{var:1}', 'vars' => array((string) $order_number))),
@@ -1432,6 +1466,7 @@ function pg_event_tickets_order_mail($order_id, $order_number, $email_address, $
                 'order_number' => $order_number,
                 'count'        => (int) $count,
                 'url'          => $url,
+                'lines'        => pg_event_ticket_order_lines($order_id),
             )),
         );
     }, true);

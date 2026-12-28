@@ -86,6 +86,18 @@ function test_calendar_upcoming_event_without_an_end()
 	}
 }
 
+// The end was counted to the day of the question: an event of years ago with
+// no end ran until today, and its window grew every day.
+function test_calendar_upcoming_event_without_an_end_does_not_run_until_today()
+{
+	$start = strtotime('2020-03-05 19:00:00');
+
+	foreach (array('', '0000-00-00 00:00:00') as $end) {
+		pg_assert_same(array($start, $start), pg_calendar_occurrence_window('2020-03-05', '2020-03-05 19:00:00', $end), 'ends as it starts: "' . $end . '"');
+		pg_assert_true(calendar_upcoming_running_test_ended('2020-03-05', '2020-03-05 19:00:00', $end, '2020-03-05 19:00:01'), 'over: "' . $end . '"');
+	}
+}
+
 // "Now" and the stored times are both read in the site's time zone.
 function test_calendar_upcoming_is_measured_in_the_site_time_zone()
 {

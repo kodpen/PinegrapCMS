@@ -110,6 +110,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // The days after which a visit's IP address goes (2026.4.10, 10.8).
     $visitor_ip_available = $visitor_retention_available && isset($row['visitor_ip_days']);
     $visitor_ip_days = $visitor_ip_available ? (int) $row['visitor_ip_days'] : 0;
+    // The Recycle Bin's days (2026.4.4); 0 is read as the default 30.
+    $recycle_days_available = isset($row['recycle_retention_days']);
+    $recycle_days = $recycle_days_available ? (int) $row['recycle_retention_days'] : 0;
     $allowed_bots = isset($row['allowed_bots']) ? $row['allowed_bots'] : '';
     $block_unknown_bots = isset($row['block_unknown_bots']) ? (int)$row['block_unknown_bots'] : 1;
 
@@ -401,6 +404,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // The connection itself (application, grant, token) is set on Paraşüt's
     // page of Connections; the card shows whether one is kept, read from
     // the sealed token alone (nothing is asked of Paraşüt while it is drawn).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
     $parasut_connection = parasut_connection_status();
     $parasut_card_connection = pg_edoc_card_connection_html('parasut', 'Paraşüt', !empty($parasut_connection['connected']) || !empty($parasut_connection['renewable']));
 
@@ -839,7 +843,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                             <div class="row gy-5">
                                                 <div class="col-12 md:col-6"><div>
                                                     <label for="merchant_country" class="form-label">' . lang('Merchant Country (2-letter code)') . '</label>
-                                                    <input type="text" name="merchant_country" id="merchant_country" maxlength="2" class="form-control text-uppercase" value="' . h($merchant_country) . '" placeholder="TR"/>
+                                                    <input type="text" name="merchant_country" id="merchant_country" maxlength="2" class="form-control text-uppercase" value="' . h($merchant_country) . '" placeholder="' . h(pg_shop_country_code($organization_country)) . '" aria-describedby="merchant_country_help"/>
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="merchant_country_help">' . pg_merchant_country_help($organization_country) . '</p>
                                                 </div></div>
                                                 <div class="col-12 md:col-6"><div>
                                                     <label for="merchant_shipping_rate" class="form-label">' . lang('Standard Shipping Rate') . '</label>
@@ -854,6 +859,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                                     <label for="merchant_transit_days_max" class="form-label">' . lang('Transit Time Max (days)') . '</label>
                                                     <input type="number" name="merchant_transit_days_max" id="merchant_transit_days_max" min="0" max="60" class="form-control" value="' . (int) $merchant_transit_days_max . '"/>
                                                 </div></div>
+                                                <div class="col-12">
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('Google is told this rate and time; the checkout charges by the shipping methods. Keep the two alike.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></p>
+                                                </div>
                                                 <div class="col-12">
                                                     <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('The return period and who pays the return shipping are set beside the return switches.') . ' <a href="' . h(pg_settings_link('commerce', 'pgset-store')) . '">' . lang('Returns and cancellation') . '</a></p>
                                                 </div>
@@ -882,7 +890,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         '<option value="do not use" ' . $parasut_tc_in_field_option_1_selected . '>' . lang('Do Not Use') . '</option>' .
         '<option value="custom_field_1" '  . $parasut_tc_in_field_option_2_selected . '>custom_field_1</option>' .
         '<option value="custom_field_2" '  . $parasut_tc_in_field_option_3_selected . '>custom_field_2</option>' .
-        '<option value="tax_number" '       . $parasut_tc_in_field_option_4_selected . '>contacts.tax_number (' . lang('VKN / TCKN') . ')</option>';
+        '<option value="tax_number" '       . $parasut_tc_in_field_option_4_selected . '>' . lang('Tax number of the order') . ' (' . lang('VKN / TCKN') . ')</option>';
 
 
 

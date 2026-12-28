@@ -41,8 +41,10 @@ function pg_dashboard_widget_3($request, $user)
         $from_month = pg_dashboard_days_back($midnight, 29);
 
         // An order kept in another currency counts in base units at its
-        // rate (includes/fn/order_currency.php).
-        $base_total = pg_order_base_sql('orders.total');
+        // rate (includes/fn/order_currency.php), an exchange only what came
+        // in for it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+        $base_total = pg_order_revenue_base_sql();
 
         $order_summary = db_item(
             "SELECT
@@ -301,6 +303,7 @@ function pg_dashboard_widget_3($request, $user)
 
 /**
  * The products that sold the most units since a moment, with what they took.
+ * What an exchange took back is off both (pg_order_exchange_lines()).
  * Gift cards are not ranked among them (pg_dashboard_best_sellers_gift_cards()).
  *
  * @param int $since a timestamp, or 0 for all time
@@ -310,11 +313,16 @@ function pg_dashboard_widget_3($request, $user)
 function pg_dashboard_best_sellers($since, $limit)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_exchange_lines.php');
 
     $out = array();
+    $back = pg_order_exchange_lines('orders.order_date >= ' . (int) $since);
+    $more = count(array_unique(array_column($back, 'product_id')));
 
-    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql(pg_order_line_charged_sql(pg_line_amount_without_tax_sql('(oi.price * oi.quantity)', 'oi.tax_total', 'o'), $since, 'oi', 'o'), 'o'), pg_gift_card_sale_products())) as $row) {
+    $rows = (array) db_items(pg_dashboard_best_sellers_sql($since, $limit + $more, pg_order_base_sql(pg_order_line_charged_sql(pg_line_amount_without_tax_sql('(oi.price * oi.quantity)', 'oi.tax_total', 'o'), $since, 'oi', 'o'), 'o'), pg_gift_card_sale_products(), pg_order_gave_sql('o')));
 
+    foreach (pg_order_exchange_lines_rank($rows, $back, $limit, 'id', 'total_qty', 'total_revenue') as $row) {
         $out[] = array(
             'id'         => (int) $row['id'],
             'name'       => (string) $row['product_name'],
@@ -369,9 +377,12 @@ function pg_dashboard_best_sellers_gift_cards($since)
  * @param int    $limit
  * @param string $line_base  SQL of one line's amount in base minor units
  * @param int[]  $cards      the gift card products, left out of the ranking
+ * @param string $own        pg_order_own_sale_sql('o'): the ranking says what
+ *                           was bought, and an exchange or goods sent again
+ *                           would count one purchase twice
  * @return string
  */
-function pg_dashboard_best_sellers_sql($since, $limit, $line_base, $cards = array())
+function pg_dashboard_best_sellers_sql($since, $limit, $line_base, $cards = array(), $own = '')
 {
     return "SELECT
             p.id,
@@ -382,7 +393,7 @@ function pg_dashboard_best_sellers_sql($since, $limit, $line_base, $cards = arra
         FROM order_items oi
         JOIN orders o ON oi.order_id = o.id
         JOIN products p ON p.id = oi.product_id
-        WHERE o.status IN ('complete', 'exported')
+        WHERE o.status IN ('complete', 'exported')" . $own . "
         " . (((int) $since > 0) ? "AND o.order_date >= " . (int) $since : '') . "
         " . ($cards ? "AND p.id NOT IN (" . implode(',', array_map('intval', $cards)) . ")" : '') . "
         GROUP BY p.id

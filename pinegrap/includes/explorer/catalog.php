@@ -331,21 +331,132 @@ function pg_catalog_restore_note($group_name, $target, $live_map, $binned_map)
     return '';
 }
 
+// What this request has counted of the groups so far, by group id: 'stats' as
+// pg_catalog_group_stats() answers and 'direct' as
+// pg_catalog_direct_product_count() does.
+function &pg_catalog_group_counts()
+{
+    static $counts = array('stats' => array(), 'direct' => array());
+
+    return $counts;
+}
+
+// Counts the groups a screen is about to draw in one query, whatever their
+// number: pg_catalog_group_stats() and pg_catalog_direct_product_count() then
+// answer for them without one of their own. The memberships of the groups and
+// of everything under them are read once and added up here, a product that
+// sits in two groups of a subtree once.
+function pg_catalog_groups_count_together($group_ids)
+{
+    $counts = &pg_catalog_group_counts();
+    $subtrees = array();
+    $read = array();
+
+    foreach ((array) $group_ids as $group_id) {
+
+        $group_id = (int) $group_id;
+
+        if (isset($counts['stats'][$group_id], $counts['direct'][$group_id])) {
+            continue;
+        }
+
+        $subtrees[$group_id] = pg_catalog_subtree_ids($group_id);
+
+        foreach ($subtrees[$group_id] as $id) {
+            $read[(int) $id] = true;
+        }
+    }
+
+    if (count($subtrees) == 0) {
+        return;
+    }
+
+    $result = db_q(
+        "SELECT
+            products_groups_xref.product_group,
+            products_groups_xref.product,
+            products.price,
+            CASE
+                WHEN ((products.inventory = '1') AND (products.inventory_quantity <= 0) AND (products.backorder = '0'))
+                THEN 1 ELSE 0
+            END AS sold_out
+        FROM products_groups_xref
+        INNER JOIN products ON products.id = products_groups_xref.product
+        WHERE (products_groups_xref.product_group IN (" . implode(',', array_keys($read)) . "))" . pg_catalog_live_filter('products'));
+
+    // Without an answer nothing is kept: each group asks for itself.
+    if (!$result) {
+        return;
+    }
+
+    $direct = array();
+    $listed = array();
+    $sold_out = array();
+    $price_min = array();
+    $price_max = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+
+        $id = (int) $row['product_group'];
+        $product_id = (int) $row['product'];
+        $price = (int) $row['price'];
+
+        if (isset($direct[$id]) == false) {
+            $direct[$id] = 0;
+            $listed[$id] = array();
+            $sold_out[$id] = array();
+            $price_min[$id] = $price;
+            $price_max[$id] = $price;
+        }
+
+        $direct[$id]++;
+        $listed[$id][$product_id] = true;
+        $price_min[$id] = min($price_min[$id], $price);
+        $price_max[$id] = max($price_max[$id], $price);
+
+        if ($row['sold_out'] == '1') {
+            $sold_out[$id][$product_id] = true;
+        }
+    }
+
+    foreach ($subtrees as $group_id => $ids) {
+
+        $products = array();
+        $empty_shelves = array();
+        $lowest = null;
+        $highest = null;
+
+        foreach ($ids as $id) {
+
+            if (isset($direct[$id]) == false) {
+                continue;
+            }
+
+            $products += $listed[$id];
+            $empty_shelves += $sold_out[$id];
+            $lowest = ($lowest === null) ? $price_min[$id] : min($lowest, $price_min[$id]);
+            $highest = ($highest === null) ? $price_max[$id] : max($highest, $price_max[$id]);
+        }
+
+        $counts['stats'][$group_id] = array('products' => count($products), 'price_min' => $lowest, 'price_max' => $highest, 'out_of_stock' => count($empty_shelves));
+        $counts['direct'][$group_id] = isset($direct[$group_id]) ? $direct[$group_id] : 0;
+    }
+}
+
 // How many products live under a group, and what they cost.
 //
 // COUNT(DISTINCT) rather than a sum of per-group counts: a product may sit in
 // two groups of the same subtree ("Pens" and "New arrivals"), and summing would
-// count it twice. Called only for the groups actually on screen, so it stays a
-// handful of indexed queries per request, and memoized because the tree asks
-// for the same group the grid just asked about.
+// count it twice. A query a group, and memoized; a screen that draws several
+// groups counts them first with pg_catalog_groups_count_together().
 function pg_catalog_group_stats($group_id)
 {
-    static $cache = array();
+    $counts = &pg_catalog_group_counts();
 
     $group_id = (int) $group_id;
 
-    if (isset($cache[$group_id])) {
-        return $cache[$group_id];
+    if (isset($counts['stats'][$group_id])) {
+        return $counts['stats'][$group_id];
     }
 
     $ids = pg_catalog_subtree_ids($group_id);
@@ -388,7 +499,7 @@ function pg_catalog_group_stats($group_id)
         }
     }
 
-    $cache[$group_id] = $stats;
+    $counts['stats'][$group_id] = $stats;
 
     return $stats;
 }
@@ -397,6 +508,12 @@ function pg_catalog_group_stats($group_id)
 // belongs to the counts, not to the listing.
 function pg_catalog_direct_product_count($group_id)
 {
+    $counts = &pg_catalog_group_counts();
+
+    if (isset($counts['direct'][(int) $group_id])) {
+        return $counts['direct'][(int) $group_id];
+    }
+
     return (int) db_value(
         "SELECT COUNT(*)
         FROM products_groups_xref
@@ -516,6 +633,14 @@ function pg_catalog_group_item($row)
         'empty' => ((count($children) == 0) && ($direct == 0)),
         'edit_url' => 'edit_product_group.php?id=' . $id,
         'can_edit' => true);
+}
+
+// Several groups as the explorer draws them, counted together.
+function pg_catalog_group_items($rows)
+{
+    pg_catalog_groups_count_together(array_column($rows, 'id'));
+
+    return array_map('pg_catalog_group_item', array_values($rows));
 }
 
 function pg_catalog_product_item($row)

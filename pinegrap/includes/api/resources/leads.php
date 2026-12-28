@@ -239,6 +239,8 @@ function api_lead_journey_rights($owner, $scopes, $commerce) {
 // came from.
 function api_customers_journey($params) {
 
+	require_once(dirname(__FILE__) . '/customers.php');
+
 	$contact_id = (int)api_customer_reachable_or_fail($params['id'], 'contacts.id')['id'];
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
@@ -290,6 +292,8 @@ function api_customers_journey($params) {
 // GET /customers/{id}/score: the interest and fit scores the general job last
 // worked out, with their reasons and interests.
 function api_customers_score($params) {
+
+	require_once(dirname(__FILE__) . '/customers.php');
 
 	$contact_id = (int)api_customer_reachable_or_fail($params['id'], 'contacts.id')['id'];
 
@@ -398,6 +402,8 @@ function api_lead_hot_page_sql($owner_sql, $cursor, $limit) {
 // GET /customers/hot: the Hot contacts view of the contacts list, a page at a
 // time, with followed_by as its "Followed by" column reads it.
 function api_customers_hot($params) {
+
+	require_once(dirname(__FILE__) . '/customers.php');
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
@@ -532,6 +538,8 @@ function api_lead_sources_report_schema() {
 // grouped by the first or last touch's channel, campaign or landing page.
 // Revenue only on a commerce site and to a key that also holds orders:read.
 function api_reports_lead_sources($params) {
+
+	require_once(dirname(__FILE__) . '/visitors.php');
 
 	$window = api_visitors_window($params, 400);
 

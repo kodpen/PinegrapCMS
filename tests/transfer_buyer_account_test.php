@@ -47,7 +47,7 @@ function transfer_buyer_account_test_order(array $over = array())
 function test_transfer_account_pick_takes_the_first_that_fits()
 {
 	$account = 'transfer_buyer_account_test_account';
-	$fits = array('bank' => 'Ziraat', 'iban' => 'TR330006100519786457841326');
+	$fits = array('bank' => 'Ziraat', 'iban' => 'TR330006100519786457841326', 'account' => '', 'code' => '', 'swift' => '');
 
 	pg_assert_same($fits, pg_transfer_account_pick(array($account()), 'TRY', 'TRY'), 'the bank and the IBAN, nothing else');
 	pg_assert_same('Second', pg_transfer_account_pick(array(
@@ -60,6 +60,53 @@ function test_transfer_account_pick_takes_the_first_that_fits()
 		$account(array('bank_name' => 'Third')),
 	), 'TRY', 'TRY')['bank']);
 	pg_assert_same($fits, pg_transfer_account_pick(array($account(array('iban' => 'tr33 0006 1005 1978 6457 8413 26'))), 'TRY', 'TRY'), 'stored with spaces');
+}
+
+function test_transfer_account_pick_takes_an_account_number_where_no_iban_fits()
+{
+	$account = 'transfer_buyer_account_test_account';
+	$number = $account(array('bank_name' => 'Maple', 'iban' => ' 003 01234 1234567 ', 'routing_code' => ' 01234-003 ', 'swift_code' => 'ABCDCA2T'));
+	$fits = array('bank' => 'Maple', 'iban' => '', 'account' => '003 01234 1234567', 'code' => '01234-003', 'swift' => 'ABCDCA2T');
+
+	pg_assert_same($fits, pg_transfer_account_pick(array($number), 'TRY', 'TRY'), 'the number as it was written');
+	pg_assert_same('Ziraat', pg_transfer_account_pick(array($number, $account()), 'TRY', 'TRY')['bank'], 'an account with an IBAN goes first');
+	pg_assert_same('Maple', pg_transfer_account_pick(array($number, $account(array('currency' => 'EUR'))), 'TRY', 'TRY')['bank'], 'an IBAN in another currency does not');
+	pg_assert_same('Maple', pg_transfer_account_pick(array($number, $account(array('bank_name' => 'Second', 'iban' => '99999'))), 'TRY', 'TRY')['bank'], 'the first of two');
+	pg_assert_same(null, pg_transfer_account_pick(array($account(array('iban' => 'ask us'))), 'TRY', 'TRY'), 'words are no number');
+	pg_assert_same(null, pg_transfer_account_pick(array($account(array('iban' => '', 'swift_code' => 'ABCDCA2T'))), 'TRY', 'TRY'), 'codes alone are nothing to pay to');
+	pg_assert_same(null, pg_transfer_account_pick(array($account(array('kind' => 'cash', 'iban' => '12345'))), 'TRY', 'TRY'), 'a cash till');
+}
+
+function test_transfer_words_name_only_what_is_filled_in()
+{
+	$account = array('bank' => 'Maple', 'iban' => '', 'account' => '003 01234 1234567', 'code' => '01234-003', 'swift' => 'ABCDCA2T');
+	$words = pg_transfer_words($account, '1042', '$150.00', 0, 'CA');
+
+	pg_assert_same(array('bank', 'account', 'code', 'swift', 'reference', 'amount'), array_keys($words['rows']));
+	pg_assert_same("Pay by bank transfer to this account:\nBank: Maple\nAccount number: 003 01234 1234567\nTransit and institution number: 01234-003\nSWIFT code: ABCDCA2T\nPayment reference: 1042\nAmount to pay: \$150.00", pg_transfer_text($words));
+
+	$page = pg_transfer_html($words, $account['account']);
+	pg_assert_contains('data-pg-transfer-copy="003 01234 1234567"', $page, 'copied as written');
+	pg_assert_contains('dir="ltr"', $page, 'its groups keep their order on a page read from right to left');
+
+	$plain = pg_transfer_words(array('bank' => '', 'code' => '', 'swift' => '') + $account, '1042', '', 0, 'CA');
+	pg_assert_same(array('account', 'reference'), array_keys($plain['rows']), 'no label without a value');
+
+	$british = pg_transfer_words(array('bank' => '', 'iban' => 'GB82WEST12345698765432', 'account' => '', 'code' => '12-34-56', 'swift' => ''), '7', '', 0, 'GB');
+	pg_assert_same(array(lang('Sort code'), '12-34-56'), $british['rows']['code'], 'a code beside an IBAN');
+}
+
+function test_transfer_is_said_on_the_classic_payment_steps()
+{
+	$read = function ($file) {
+		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	};
+
+	foreach (array('get_order_preview.php', 'get_express_order.php') as $file) {
+		pg_assert_same(2, substr_count($read($file), "pg_transfer_checkout_label('Offline Payment')"), $file . ': system and custom layout');
+		pg_assert_contains('pg_transfer_checkout_html();', $read($file), $file);
+		pg_assert_contains('pg_transfer_checkout_html(true)', $read($file), $file);
+	}
 }
 
 function test_transfer_account_pick_never_offers_another_currency()
@@ -117,6 +164,12 @@ function test_transfer_words_on_the_payment_step_name_no_number()
 	pg_assert_contains('Please pay within 5 day(s) of your order.', $step);
 	pg_assert_same(false, strpos($step, 'Payment reference'));
 	pg_assert_contains('data-pg-transfer="here"', $step);
+}
+
+function test_transfer_box_goes_where_nothing_is_due()
+{
+	// The designed checkout disables its methods at a total of 0.
+	pg_assert_contains('box.hidden=!(p&&!p.disabled&&p.value==="Offline Payment")', pg_transfer_script());
 }
 
 function test_transfer_words_of_an_order_in_the_mail()

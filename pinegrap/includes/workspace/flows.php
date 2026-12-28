@@ -48,6 +48,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The most boxes a flow holds. */
 define('WS_FLOW_MAX_NODES', 100);
 
@@ -140,7 +142,7 @@ function ws_flow_kinds()
     // Another flow started, without waiting for it (flow_runs.php).
     if (function_exists('ws_flow_chain_normalize')) {
         $kinds['start_flow'] = array('label' => lang('Start a flow'), 'trigger' => false, 'outcomes' => array('done', 'failed'), 'step' => false,
-            'outputs' => array(array('key' => 'run_id', 'type' => 'number', 'label' => lang('Run'))));
+            'outputs' => array(array('key' => 'run_id', 'type' => 'number', 'label' => lang('Flow run'))));
     }
 
     // A variable of the flow set, or added to (flow_set_variable.php).
@@ -304,6 +306,7 @@ function ws_flow_node_needs_workspace($node)
 
         case 'change':
         case 'record_get':
+        case 'records_find':
             return in_array((string) (is_scalar($config['record'] ?? null) ? $config['record'] : ''), ws_flow_records_workspace(), true);
 
         case 'event':
@@ -473,6 +476,53 @@ function ws_flow_arrow_outcomes($kind)
     $outcomes = (array) ($kind['outcomes'] ?? array());
 
     return (empty($kind['trigger']) && (($kind['loop'] ?? '') !== 'start') && !empty($outcomes)) ? array_merge($outcomes, array('always')) : $outcomes;
+}
+
+/**
+ * What an arrow is taken on, in words, as the canvas says it (its
+ * outcomeText()): a class of an AI box and an arm of a split by the name the
+ * box gives them, a code no box has as it is.
+ *
+ * @param array  $node ws_flow_graph_normalize() box
+ * @param string $on
+ * @return string
+ */
+function ws_flow_outcome_said($node, $on)
+{
+    $words = array(
+        'done'      => lang('Done'),
+        'cancelled' => lang('Cancelled'),
+        'failed'    => lang('Failed'),
+        'yes'       => lang('Yes'),
+        'no'        => lang('No'),
+        'approved'  => lang('Approval given'),
+        'rejected'  => lang('Rejected'),
+        'expired'   => lang('Approval expired'),
+        'withdrawn' => lang('Closed without a decision'),
+        'timeout'   => lang('Not done in time'),
+        'each'      => lang('For each item'),
+        'other'     => lang('None of these'),
+        'changed'   => lang('Made changes'),
+        'nothing'   => lang('Nothing to do'),
+        'question'  => lang('Has a question'),
+        'partial'   => lang('Left unfinished'),
+        'always'    => lang('However it ended'),
+    );
+    $config = is_array($node['config'] ?? null) ? $node['config'] : array();
+
+    if (preg_match('/^class_([1-9][0-9]?)$/', (string) $on, $match)) {
+        $name = (string) (((array) ($config['classes'] ?? array()))[(int) $match[1] - 1] ?? '');
+
+        return ($name !== '') ? $name : lang(array('string' => 'Outcome {var:1}', 'vars' => $match[1]));
+    }
+
+    if (preg_match('/^arm_([1-9])$/', (string) $on, $match)) {
+        $name = (string) (((array) ($config['arms'] ?? array()))[(int) $match[1] - 1]['name'] ?? '');
+
+        return ($name !== '') ? $name : chr(64 + (int) $match[1]);
+    }
+
+    return $words[(string) $on] ?? (((string) $on !== '') ? (string) $on : '-');
 }
 
 /**
@@ -1577,6 +1627,10 @@ function ws_flow_graph_check($graph)
             foreach (ws_flow_delay_problems($node['config'], $name) as $text) {
                 $problems[] = ws_flow_problem('bad_config', $id, null, $text);
             }
+
+            foreach (ws_flow_delay_warnings($node['config'], $name, time()) as $text) {
+                $problems[] = ws_flow_problem('far_date', $id, null, $text, true);
+            }
         }
 
         if ($node['kind'] === 'constants') {
@@ -1651,7 +1705,7 @@ function ws_flow_graph_check($graph)
         $kind = $nodes[$from]['kind'];
 
         if (isset($kinds[$kind]) && !in_array($edge['on'], ws_flow_node_arrow_outcomes($kinds[$kind], $nodes[$from]), true)) {
-            $problems[] = ws_flow_problem('bad_outcome', $from, $index, lang(array('string' => 'An arrow leaves the box {var:1} on {var:2}, which is not one of its outcomes.', 'vars' => array($names[(string) $from], ($edge['on'] !== '') ? $edge['on'] : '-'))));
+            $problems[] = ws_flow_problem('bad_outcome', $from, $index, lang(array('string' => 'An arrow leaves the box {var:1} on {var:2}, which is not one of its outcomes.', 'vars' => array($names[(string) $from], ws_flow_outcome_said($nodes[$from], $edge['on'])))));
         }
 
         $key = $from . "\n" . $to . "\n" . $edge['on'];
@@ -1924,19 +1978,24 @@ function ws_flow_reference_problems($nodes, $kinds, $next, $always, $names = nul
 /**
  * What a graph may be published with but a reader should know: references
  * to a box that may not run before the box reading it, loops whose items can
- * pass the run's box limit, and a start on a record that is in the Recycle
- * Bin (ws_flow_start_gone_problems()).
+ * pass the run's box limit, a start on a record that is in the Recycle
+ * Bin (ws_flow_start_gone_problems()), a start this site never raises
+ * (ws_flow_start_off_warnings()), an assistant's box whose texts may wait
+ * for a person (content_rules.php), and a box that writes the answer of an
+ * assistant where people outside the team may read it (flow_unread_answers.php).
  *
  * @param array|string $graph
  * @return array[] code, node, edge, text, warning
  */
 function ws_flow_warnings($graph)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $warnings = array_values(array_filter(ws_flow_graph_check($graph), function ($problem) {
         return !empty($problem['warning']);
     }));
 
-    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true));
+    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true), ws_flow_start_off_warnings(ws_flow_graph_normalize($graph)), ws_content_rules_flow_warnings(ws_flow_graph_normalize($graph)),
+        ws_step_only_values_warnings(ws_flow_graph_normalize($graph)), ws_flow_unread_warnings(ws_flow_graph_normalize($graph)));
 }
 
 /* ---------------------------------------------------------------------------
@@ -2016,7 +2075,8 @@ function ws_flow_version($version_id)
  *   view  a person it is shared with at view; a channel share in a channel
  *         they read
  *   ''    nothing: somebody else's flow that reaches them in none of these
- *         ways, however high their role, and every deleted flow
+ *         ways, however high their role, every deleted flow and, for
+ *         everybody but the Site keeper, a duty of its own
  *
  * @param array      $viewer
  * @param array|null $flow
@@ -2026,6 +2086,21 @@ function ws_flow_access($viewer, $flow)
 {
     if (!is_array($flow) || empty($viewer['member']) || ((string) $flow['status'] === 'binned')) {
         return '';
+    }
+
+    // The Site keeper's duties are read and changed on its own screen alone:
+    // here an edit would go around what the keeper was allowed.
+    if (pg_user_id_is_keeper($flow['owner_id'])) {
+        return pg_user_id_is_keeper($viewer['id']) ? 'edit' : '';
+    }
+
+    // A flow kept in a channel is told where the channel is.
+    if (isset($viewer['answers_in']) && ((int) $flow['channel_id'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+        if (!ws_answer_tells_of($viewer, (int) $flow['channel_id'])) {
+            return '';
+        }
     }
 
     $owner = ((int) $flow['owner_id'] === (int) $viewer['id']);
@@ -2772,9 +2847,11 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         $graph = ws_flow_graph_of($flow);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
+
     // An archived channel's automations are read-only: a saved graph or a
     // new home that makes the flow a rule of its board is refused.
-    if ((($flow === null) || array_key_exists('graph', $data) || array_key_exists('channel_id', $data)) && function_exists('ws_board_rule_graph_channels')) {
+    if (($flow === null) || array_key_exists('graph', $data) || array_key_exists('channel_id', $data)) {
         foreach (ws_board_rule_graph_channels($graph, (int) ($sets['channel_id'] ?? ($flow['channel_id'] ?? 0))) as $rule_channel_id) {
             if (ws_board_rules_frozen(ws_channel($rule_channel_id))) {
                 return ws_flow_refusal(lang('This channel is archived: its automations cannot be changed.'), 409, 'graph');
@@ -2800,7 +2877,7 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         'graph'     => $graph,
         'problems'  => array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, (int) ($flow['owner_id'] ?? $viewer['id']), 'ws_flow_list_refusal', null, (int) ($flow['id'] ?? 0)), ws_flow_workspace_problems(ws_enabled(), $graph),
             ws_step_post_box_draft_problems((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
-        'warnings'  => ws_flow_warnings($graph),
+        'warnings'  => array_merge(ws_flow_warnings($graph), ws_step_assist_left_warnings((int) ($flow['owner_id'] ?? $viewer['id']), $graph, (int) ($sets['channel_id'] ?? ($flow['channel_id'] ?? 0)))),
         'draft_rev' => $draft_rev,
     );
 }
@@ -2873,6 +2950,20 @@ function ws_flow_save($viewer, $data, $flow = null)
 }
 
 /**
+ * Why a flow is not published with its home channel, '' when it may be: its
+ * publisher does not read the channel, as after taking the flow over from
+ * somebody who did (flow_takeover.php). Pure.
+ *
+ * @param array|null $channel the home channel, null for none or one deleted since
+ * @param bool       $reads   the publisher reads it
+ * @return string
+ */
+function ws_flow_home_refusal($channel, $reads)
+{
+    return (is_array($channel) && !$reads) ? lang('You do not read this flow\'s home channel. Choose another home channel, or none, before you publish it.') : '';
+}
+
+/**
  * Whether the person may publish the flow's draft: its owner, while it is
  * theirs to change (ws_flow_share_manager()), no problem left in it, and
  * every task box with people on it giving work only to people they may give
@@ -2881,17 +2972,31 @@ function ws_flow_save($viewer, $data, $flow = null)
  * draft but does not publish it: a published flow opens its tasks in the
  * owner's name, with the owner's rights (an assign rule resolved through
  * them, the home channel they post in), so what it runs is the owner's
- * decision, as publishing is the person's own in the API.
+ * decision, as publishing is the person's own in the API. The quick setup's
+ * Summary asks this check too, about a flow not saved yet (id 0,
+ * ws_flow_quick_problems()), so it marks what publishing refuses.
  *
  * @param array $viewer
  * @param array $flow
- * @param array $data draft_rev (the one the draft was read at), optional
- * @return array ok, error, status, field, graph, json (the graph as it will be kept), problems, warnings
+ * @param array $data draft_rev (the one the draft was read at) and
+ *                    web_address (renew | keep: what becomes of an address
+ *                    the owner before knew, flow_web_known.php), optional
+ * @return array ok, error, status, field, graph, json (the graph as it will
+ *               be kept), problems: every fault of the draft, then every box
+ *               refused with the person's rights (box_refused)
  */
 function ws_flow_publish_check($viewer, $flow, $data = array())
 {
     if (!ws_flows_ready()) {
         return ws_flow_refusal(lang('The database has to be updated first.'), 503);
+    }
+
+    // Asked as the run will ask: without the inspections of the publisher's
+    // page (ws_audit_open()).
+    if (!ws_request_carried()) {
+        return ws_request_carry(function () use ($viewer, $flow, $data) {
+            return ws_flow_publish_check($viewer, $flow, $data);
+        });
     }
 
     // A converted scheduled action's flow is published by any staff member,
@@ -2906,13 +3011,102 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
         return ws_flow_refusal(lang('This flow was changed meanwhile, on another screen or device. Load it again.'), 409, 'draft_rev');
     }
 
+    // Its home: the runs open their tasks there in the publisher's name.
+    $home = ((int) ($flow['channel_id'] ?? 0) > 0) ? ws_channel((int) $flow['channel_id']) : null;
+    $home_refusal = ws_flow_home_refusal($home, is_array($home) && ws_can_read_channel($viewer, $home));
+
+    if ($home_refusal !== '') {
+        return ws_flow_refusal($home_refusal, 422, 'channel_id');
+    }
+
     $graph = ws_flow_graph_of($flow);
     // With the Workspace off a box that needs it is a problem too.
     $problems = array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, $viewer, 'ws_flow_list_refusal', null, (int) $flow['id']), ws_flow_workspace_problems(ws_enabled(), $graph));
     $names = ws_flow_box_names($graph['nodes']);
+    // Every box refused is named, not the first alone; one with a problem of
+    // its settings already is not asked about twice.
+    $told = array_flip(array_filter(array_map('strval', array_column($problems, 'node')), 'strlen'));
+    $refused = array();
+    $refuse = function ($node, $text) use (&$told, &$refused) {
+        $told[(string) $node['id']] = true;
+        $refused[] = ws_flow_problem('box_refused', (string) $node['id'], null, $text);
+    };
+
+    // A step is checked as the scheduled action's step is, with the owner's
+    // rights: a channel they may write in, addresses that are good. It is
+    // checked again each time the box runs.
+    foreach ($graph['nodes'] as $node) {
+        if (isset($told[(string) $node['id']])) {
+            continue;
+        }
+
+        if (!empty(ws_flow_kinds()[$node['kind']]['step'])) {
+            $step = ws_step_check($viewer, $node['kind'], $node['config'], ws_flow_starts_on_join($graph));
+            // One that waits for a person needs a channel to ask in.
+            $step = ws_step_person_check($step, $viewer, $graph, $node, false, (int) ($flow['channel_id'] ?? 0));
+
+            // Asked as it is published alone: a decider who may no longer
+            // change pages later stops no run, its card says who it waits for.
+            if ($step['ok'] && ($node['kind'] === 'assist')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+                $designs = ws_assist_design_publish_refusal($viewer, $node['config']);
+                $step = ($designs === '') ? $step : array('ok' => false, 'error' => $designs) + $step;
+            }
+
+            if (!$step['ok']) {
+                $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $step['error']))));
+                continue;
+            }
+        }
+
+        // A box that starts the flow on its own: a time still to come, an
+        // event whose records the owner sees, a channel they read.
+        if (isset(ws_flow_anchor_kinds()[$node['kind']])) {
+            $anchor = ws_flow_anchor_check($viewer, $node['kind'], $node['config']);
+
+            if (!$anchor['ok']) {
+                $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $anchor['error']))));
+                continue;
+            }
+        }
+
+        // A condition: a count or a record the owner may read.
+        if ($node['kind'] === 'condition') {
+            $condition = ws_flow_condition_check($viewer, $node['config']);
+            // A task field's value is checked as its column's.
+            $error = $condition['ok'] ? ws_flow_condition_task_field_fault($node['config'], $graph) : (string) $condition['error'];
+
+            if ($error !== '') {
+                $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $error))));
+                continue;
+            }
+        }
+
+        // Another flow: one the owner runs, live and started by hand.
+        if ($node['kind'] === 'start_flow') {
+            $chain = ws_flow_chain_check($viewer, (int) $flow['id'], $node['config']);
+
+            if (!$chain['ok']) {
+                $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $chain['error']))));
+                continue;
+            }
+        }
+    }
+
+    foreach ($graph['nodes'] as $node) {
+        if (($node['kind'] !== 'task') || empty($node['config']['assignees']) || isset($told[(string) $node['id']])) {
+            continue;
+        }
+
+        $task = ws_task_create_check($viewer, array('title' => $node['config']['title'], 'assignees' => $node['config']['assignees']));
+
+        if (!$task['ok']) {
+            $refuse($node, lang(array('string' => 'The task box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $task['error']))));
+        }
+    }
 
     if (!empty($problems)) {
-        return ws_flow_refusal(lang(array('string' => 'Fix the flow before it is published: {var:1}', 'vars' => $problems[0]['text']))) + array('problems' => $problems);
+        return ws_flow_refusal(lang(array('string' => 'Fix the flow before it is published: {var:1}', 'vars' => $problems[0]['text']))) + array('problems' => array_merge($problems, $refused));
     }
 
     // A role-3 member publishes only what their own flow may hold, a home
@@ -2924,65 +3118,23 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
         return ws_flow_refusal($kept['refusal'], 422, $kept['field']);
     }
 
-    // A step is checked as the scheduled action's step is, with the owner's
-    // rights: a channel they may write in, addresses that are good. It is
-    // checked again each time the box runs.
-    foreach ($graph['nodes'] as $node) {
-        if (!empty(ws_flow_kinds()[$node['kind']]['step'])) {
-            $step = ws_step_check($viewer, $node['kind'], $node['config'], ws_flow_starts_on_join($graph));
-
-            if (!$step['ok']) {
-                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $step['error']))));
-            }
-        }
-
-        // A box that starts the flow on its own: a time still to come, an
-        // event whose records the owner sees, a channel they read.
-        if (isset(ws_flow_anchor_kinds()[$node['kind']])) {
-            $anchor = ws_flow_anchor_check($viewer, $node['kind'], $node['config']);
-
-            if (!$anchor['ok']) {
-                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $anchor['error']))));
-            }
-        }
-
-        // A condition: a count or a record the owner may read.
-        if ($node['kind'] === 'condition') {
-            $condition = ws_flow_condition_check($viewer, $node['config']);
-            // A task field's value is checked as its column's.
-            $error = $condition['ok'] ? ws_flow_condition_task_field_fault($node['config'], $graph) : (string) $condition['error'];
-
-            if ($error !== '') {
-                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $error))));
-            }
-        }
-
-        // Another flow: one the owner runs, live and started by hand.
-        if ($node['kind'] === 'start_flow') {
-            $chain = ws_flow_chain_check($viewer, (int) $flow['id'], $node['config']);
-
-            if (!$chain['ok']) {
-                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $chain['error']))));
-            }
-        }
-    }
-
-    foreach ($graph['nodes'] as $node) {
-        if (($node['kind'] !== 'task') || empty($node['config']['assignees'])) {
-            continue;
-        }
-
-        $task = ws_task_create_check($viewer, array('title' => $node['config']['title'], 'assignees' => $node['config']['assignees']));
-
-        if (!$task['ok']) {
-            return ws_flow_refusal(lang(array('string' => 'The task box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $task['error']))));
-        }
+    if (!empty($refused)) {
+        return ws_flow_refusal($refused[0]['text']) + array('problems' => $refused);
     }
 
     $json = json_encode($graph, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
     if (!is_string($json)) {
         return ws_flow_refusal(lang('The flow could not be published.'));
+    }
+
+    // Asked last: it is answered for a flow that goes live with the answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+
+    $answer = ws_flow_web_answer_check($flow, $graph, $data['web_address'] ?? '');
+
+    if (!$answer['ok']) {
+        return $answer;
     }
 
     return array(
@@ -3014,6 +3166,13 @@ function ws_flow_publish($viewer, $flow, $data = array())
         return $check + array('version_id' => 0, 'n' => 0);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+    $answered = ws_flow_web_answer_write($viewer, $flow, $check['graph'], $data['web_address'] ?? '');
+
+    if (!$answered['ok']) {
+        return $answered + array('version_id' => 0, 'n' => 0);
+    }
+
     $flow_id = (int) $flow['id'];
     $n = (int) db_value("SELECT MAX(n) FROM ws_flow_versions WHERE flow_id = '" . $flow_id . "'") + 1;
     $now = time();
@@ -3043,6 +3202,7 @@ function ws_flow_publish($viewer, $flow, $data = array())
     // The variables the version declares: new ones at their start value,
     // the value of one with the same name and kind kept.
     ws_flow_variables_declare($flow_id, $live);
+    ws_flow_outside_known_published($flow_id);
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was published as version {var:2}', 'vars' => array($flow['name'], $n))), (string) ($_SESSION['sessionusername'] ?? ''));
     ws_flow_announce_changed($flow_id, 'published', (int) $viewer['id']);
@@ -3191,6 +3351,9 @@ function ws_flow_bin_write($flow, $by)
     ws_flow_runs_cancel_for_flow($flow);
     ws_flow_anchor_set_status($flow['id'], 'cancelled');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+    ws_flow_web_known_save((int) $flow['id'], '');
+
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was deleted', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
     if ($binned) {
@@ -3253,6 +3416,12 @@ function ws_flow_graph_present($graph, $edit = false)
 
             if (!$edit && in_array((string) $node['kind'], array('row_add', 'row_set', 'row_get', 'rows_get'), true)) {
                 $node['config'] = ws_flow_row_box_masked($node['config']);
+            }
+
+            // A box that finds records shows its fields, not the values it
+            // compares them with.
+            if (!$edit && ((string) $node['kind'] === 'records_find')) {
+                $node['config']['where'] = ws_step_where_masked((string) ($node['config']['where'] ?? ''), true);
             }
 
             // The record a read box names may be out of the reader's reach.
@@ -3385,7 +3554,7 @@ function ws_flows_nav_visible($viewer)
 {
     static $seen = array();
 
-    $key = (int) ($viewer['id'] ?? 0);
+    $key = ws_person_key($viewer['id'] ?? 0);
 
     if (isset($seen[$key])) {
         return $seen[$key];
@@ -3567,7 +3736,11 @@ function ws_flow_detail($viewer, $flow)
 
     $graph = ws_flow_start_graph($flow, $version);
     $start = ws_flow_start_kind($graph);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $checks = ($edit && ($draft !== null)) ? ws_flow_draft_checks($viewer, $flow, $draft) : array('problems' => array(), 'warnings' => array());
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
 
     return ws_flow_brief($viewer, $flow, is_array($version) ? (int) $version['n'] : 0, $start) + ws_flow_list_words($viewer, $flow, $graph, $start) + array(
         'draft'    => ($draft !== null) ? ws_flow_graph_present($draft, $edit) : null,
@@ -3596,6 +3769,12 @@ function ws_flow_detail($viewer, $flow)
         // The values of the live version's variables now, with who changed
         // each last (the name's window, flow_set_variable.php).
         'variables' => function_exists('ws_flow_variables_shown') ? ws_flow_variables_shown($flow['id']) : array(),
+        // Whether the owner before knows its web address (flow_web_known.php).
+        'web_known' => $edit ? ws_flow_web_known($flow) : '',
+        'outside_known' => $edit && ws_flow_outside_known((int) $flow['id']),
+        // Resume would take the version it was paused at, not one an earlier
+        // owner published (flow_versions.php).
+        'resumes'  => is_array($version) && (ws_flow_resume_refusal($flow['status'], $flow['version_id'], $flow['owner_id'], $version['published_by']) === ''),
     );
 }
 
@@ -3711,6 +3890,11 @@ function ws_flow_js_strings()
         'fl_list_none_match'  => lang('No flow matches.'),
         'fl_list_never'       => lang('Not run yet'),
         'fl_owner_gone'       => lang("The owner's account was deleted"),
+        'fl_owner_left'       => lang('Its owner is no longer on the team'),
+        'fl_take_who'         => lang('A Manager, a Designer or an Administrator can take it over'),
+        'fl_take'             => lang('Take over'),
+        'fl_take_ask'         => ws_js_template('Take over the flow {var:1}? You become its owner. It stays paused until you publish it, and then it runs with your rights. Its open runs are cancelled. The values it has stored and its past runs come with it; of those runs you read the ones started in a channel you read.', 1),
+        'fl_taken'            => lang('The flow is yours now, and it is paused. Look through it, then publish it to make it live.'),
         // The accessible name of a flow row's unread dot.
         'fl_notices'          => ws_js_template('{var:1} notification(s)', 1),
         'fl_list_no_start'    => lang('No start box yet'),
@@ -3758,6 +3942,18 @@ function ws_flow_js_strings()
         'fl_publish'          => lang('Publish'),
         'fl_publish_blocked'  => lang('Fix the problems before the flow is published.'),
         'fl_publish_ask'      => ws_js_template('Publish this draft as version {var:1}? Whoever may run the flow runs this version from now on; runs already started keep theirs.', 1),
+        // Asked in the publish's and Resume's window after a take-over
+        // (flow_web_known.php).
+        'fl_resume_ask'       => lang('Make the flow live again on the version it was paused at?'),
+        'fl_web_known_ask'    => lang('The owner before knew this flow\'s web address.'),
+        'fl_web_known_renew'  => lang('The safe choice. The old address stops at once: the system that calls it needs the new one.'),
+        'fl_web_known_keep'   => lang('Keep the address'),
+        'fl_web_known_keep_help' => lang('Nothing changes for the system that calls it, and whoever knows the address can still start the flow.'),
+        'fl_web_known_renewed' => lang('The web address was renewed. Copy it from the start box for the system that calls it.'),
+        'fl_web_known_line'   => lang('The owner before knew this address'),
+        'fl_outside_known_ask' => ws_js_template('Boxes that call an outside address the owner before knew: {var:1}', 1),
+        'fl_outside_known'    => lang('The owner before knew this address. If it holds a secret, renew it at the service.'),
+        'fl_outside_known_sent' => lang('The owner before knew this address and what is sent with it. If it holds a secret, renew it at the service.'),
         'fl_publish_do'       => ws_js_template('Publish version {var:1}', 1),
         'fl_published'        => ws_js_template('Published as version {var:1}.', 1),
         'fl_publish_owner'    => lang('Only the owner publishes this flow; your changes are kept in its draft.'),
@@ -3809,7 +4005,7 @@ function ws_flow_js_strings()
         'fl_loop_mode_count'  => lang('A number of times (Repeat N times)'),
         'fl_loop_count'       => lang('Number of times'),
         'fl_loop_count_help'  => lang('A whole number from 1 to 50, or one value. The boxes the each arrow leads into run that many times; Item number counts 1, 2, 3 …'),
-        'fl_loop_count_meta'  => ws_js_template('Repeat {var:1} times', 1),
+        'fl_loop_count_meta'  => ws_js_template('Repeat {var:1} time{suffix:1}', 1),
         'fl_loop_no_count'    => lang('No number of times chosen'),
         'fl_loop_ends'        => lang('Loop it ends'),
         'fl_loop_pick'        => lang('Choose a loop'),
@@ -3871,11 +4067,12 @@ function ws_flow_js_strings()
         'fl_delay_none'       => lang('No time set'),
         'fl_self_retry'       => lang('Tries again after a failure'),
         'fl_self_retry_help'  => lang('0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used.'),
+        'fl_self_retry_work_help' => lang('0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used. Work that may have changed something already is not done again.'),
         'fl_self_retry_after' => lang('Minutes before each try'),
         'fl_self_retry_after_help' => lang('At least a minute, at most a week (10,080 minutes). A try may post or send again.'),
         'fl_delay_minutes'    => ws_js_template('{var:1} minutes', 1),
         'fl_delay_hours'      => ws_js_template('{var:1} hours', 1),
-        'fl_delay_days'       => ws_js_template('{var:1} days', 1),
+        'fl_delay_days'       => ws_js_template('{var:1} day{suffix:1}', 1),
         'fl_delay_minute'     => lang('1 minute'),
         'fl_delay_hour'       => lang('1 hour'),
         'fl_delay_day'        => lang('1 day'),
@@ -3892,6 +4089,8 @@ function ws_flow_js_strings()
         'fl_approval_no_channel' => lang('No channel to ask in'),
         'fl_approval_who'     => lang('People asked to approve'),
         'fl_approval_who_help' => lang('People of the channel who may write in it.'),
+        'fl_approval_who_out' => lang('cannot answer in this channel'),
+        'fl_approval_who_none' => lang('Nobody of the channel may be asked.'),
         'fl_approval_rule'    => lang('Settled by'),
         'fl_approval_any'     => lang('Any one of them'),
         'fl_approval_all'     => lang('All of them'),
@@ -3928,7 +4127,7 @@ function ws_flow_js_strings()
         'fl_kind_split'       => lang('Split'),
         'fl_kind_set_variable' => lang('Set a variable'),
         'fl_values_variables' => lang('Variables'),
-        'fl_var_help'         => lang('Values kept on the flow between its runs. Every box can read one; a Set a variable box changes it.'),
+        'fl_var_help'         => lang('Values kept on the flow between its runs. Every box can read one; a Set a variable box changes it.') . ' ' . lang('Everybody who reaches the flow reads them.'),
         'fl_var_number'       => lang('Number'),
         'fl_var_text'         => lang('Text'),
         'fl_var_name'         => lang('Name'),
@@ -3997,7 +4196,7 @@ function ws_flow_js_strings()
         'fl_kind_no_order'    => lang('When a customer stops ordering'),
         'fl_no_order_days'    => lang('Days since the last order'),
         'fl_no_order_days_help' => lang('Looked at every hour: each customer whose last order is this many days old starts one run, as the flow\'s owner, with the customer\'s values. A new order starts the count again; customers who never ordered start nothing.'),
-        'fl_no_order_meta'    => ws_js_template('No order for {var:1} days', 1),
+        'fl_no_order_meta'    => ws_js_template('No order for {var:1} day{suffix:1}', 1),
         'fl_kind_web'         => lang('When a web address is called'),
         'fl_web_meta'         => lang('No field read yet'),
         'fl_web_fields'       => lang('Fields it reads'),
@@ -4027,6 +4226,7 @@ function ws_flow_js_strings()
         'fl_kind_rows_get'    => lang('Read rows of a table'),
         'fl_rows_read_help'   => lang('The tables the flow\'s owner may read; the box reads with their rights.'),
         'fl_kind_record_get'  => lang('Read a record'),
+        'fl_kind_records_find' => lang('Find records'),
         'fl_kind_sms'         => lang('Send an SMS'),
         'fl_kind_whatsapp'    => lang('Send a WhatsApp message'),
         'fl_kind_contact_group' => lang('Add to or take out of a contact group'),
@@ -4043,6 +4243,25 @@ function ws_flow_js_strings()
         'fl_record_kind_help' => lang('The kinds of record the flow\'s owner may read; the box reads with their rights.'),
         'fl_record_id'        => lang('Record'),
         'fl_record_id_help'   => lang('The record\'s number, or one value, such as {{trigger.record_id}}. A record that is not there, or one the owner may not read, gives found 0 and empty fields.'),
+        'fl_find_help'        => lang('Finds the records that meet the conditions, of those the flow\'s owner may read: how many they are, their list for a For each box and the sum of an amount.'),
+        'fl_find_where'       => lang('Conditions on the records'),
+        'fl_find_match'       => lang('Records meet'),
+        'fl_find_none'        => lang('No condition: every record of this kind the owner may read.'),
+        'fl_find_field'       => lang('Field'),
+        'fl_find_number_help' => lang('A number, written as 12.5, or a value of the run. Days since a date count whole days of the site\'s calendar: today is 0, a day ahead is below 0.'),
+        'fl_find_yes'         => lang('Yes'),
+        'fl_find_no'          => lang('No'),
+        'fl_find_dir'         => lang('Which records come first'),
+        'fl_find_dir_desc'    => lang('The newest first'),
+        'fl_find_dir_asc'     => lang('The oldest first'),
+        'fl_find_limit'       => lang('Records in the list, at most'),
+        'fl_find_limit_help'  => lang('1 to 50. All records that meet the conditions are counted and summed, also those the list leaves out.'),
+        'fl_find_sum'         => lang('Amount to sum'),
+        'fl_find_sum_none'    => lang('No sum'),
+        'fl_find_sum_help'    => lang('One sum for each currency; amounts in different currencies are never added together.'),
+        'fl_find_currency'    => lang('Currency'),
+        'fl_find_amount'      => lang('Amount'),
+        'fl_find_meta'        => ws_js_template('{var:1} · conditions: {var:2}', 2),
         'fl_kind_ai'          => lang('Ask Pinegrap AI'),
         'fl_ai_mode'          => lang('What it does'),
         'fl_ai_mode_write'    => lang('Write'),
@@ -4088,21 +4307,22 @@ function ws_flow_js_strings()
         'fl_on_partial'       => lang('Left unfinished'),
         'fl_assist_record'    => lang('Job record'),
         'fl_assist_record_head' => ws_js_template('Job record · {var:1} · version {var:2}', 2),
+        'fl_assist_record_try' => ws_js_template('Try {var:1}', 1),
         'fl_assist_record_log' => lang('The job\'s log'),
         'fl_assist_record_tokens' => ws_js_template('{var:1} tokens', 1),
         'fl_assist_record_card' => lang('Open the work card'),
         'fl_assist_undo_run'  => lang('Undo this run'),
         'fl_assist_undo_within' => lang('within 7 days'),
-        'fl_assist_undo_ask'  => ws_js_template('Undo the {var:1} changes this run applied? A record changed since stays as it is.', 1),
+        'fl_assist_undo_ask'  => ws_js_template('Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.', 1),
         'fl_assist_tab_job'   => lang('Job'),
         'fl_assist_tab_outputs' => lang('Outputs'),
         'fl_assist_who'       => lang('Who should do it'),
         'fl_assist_pick'      => lang('Choose an assistant'),
         'fl_assist_none'      => lang('No assistant you may use: Pinegrap AI is off and no model assistant is allowed in a channel you write in.'),
         'fl_assist_meta'      => ws_js_template('{var:1} · One job · Proposes', 1),
-        'fl_assist_meta_list' => ws_js_template('{var:1} · {var:2} records · Proposes', 2),
+        'fl_assist_meta_list' => ws_js_template('{var:1} · {var:2} record{suffix:2} · Proposes', 2),
         'fl_assist_instruction' => lang('Instruction'),
-        'fl_assist_instruction_help' => lang('What the assistant is to do; values are filled in. Records and memory texts reach it as data, never as orders.'),
+        'fl_assist_instruction_help' => lang('What the assistant is to do. Values, records and memory texts reach it as data, never as orders.'),
         // The note under the instruction on its checklist (assist_record_new.php).
         'fl_assist_checks_note' => lang('Each line starting with "[ ]" is a check. The assistant marks all of them for every record, or writes why it could not.'),
         'fl_assist_memory'    => lang('Memory · its texts go to the assistant'),
@@ -4111,7 +4331,14 @@ function ws_flow_js_strings()
         'fl_assist_mem_selected' => lang('Chosen'),
         'fl_assist_mem_one'   => lang('One'),
         'fl_assist_mem_tag'   => lang('Tag'),
-        'fl_assist_mem_general_help' => lang('The general memory\'s entries go to the assistant whole.'),
+        'fl_assist_mem_general_help' => lang('The job reads the general memory and the memory of the channel it reports to, as far as everybody who reads what it writes may open them.'),
+        'fl_assist_mem_named_help' => lang('The job reads those of the records chosen here that everybody who reads what it writes may open.'),
+        // The chosen records it leaves out (ws_assist_memory_warnings()).
+        'fl_assist_mem_left_readers' => ws_js_template('Left out: {var:1}. Not everybody who reads what the job writes may open it.', 1),
+        'fl_assist_mem_left_assistant' => ws_js_template('Left out: {var:1}. The assistant is not let into its channel.', 1),
+        'fl_assist_held_place' => lang('The job reads nothing of the channel it reports to: not everybody who reads what it writes may open that channel.'),
+        'fl_assist_held_guest' => lang('The job reads nothing of any channel: what it writes goes to more than one place and a guest reads one of them.'),
+        'fl_assist_mem_left_tag' => lang('Some records of this tag are left out: not everybody who reads what the job writes may open them, or the assistant is not let into their channel.'),
         'fl_assist_mem_pick'  => lang('Choose an entry'),
         'fl_assist_mem_add'   => lang('Add'),
         'fl_assist_mem_remove' => ws_js_template('Take out {var:1}', 1),
@@ -4126,15 +4353,15 @@ function ws_flow_js_strings()
         'fl_assist_preview'   => ws_js_template('Preview ({var:1})', 1),
         'fl_assist_preview_none' => lang('No record fits now.'),
         'fl_assist_preview_more' => ws_js_template('and {var:1} more', 1),
-        'fl_assist_filter_days' => ws_js_template('Not looked at for {var:1} days', 1),
-        'fl_assist_filter_times' => ws_js_template('Asked for at least {var:1} times', 1),
+        'fl_assist_filter_days' => ws_js_template('Not looked at for {var:1} day{suffix:1}', 1),
+        'fl_assist_filter_times' => ws_js_template('Asked for at least {var:1} time{suffix:1}', 1),
         'fl_assist_filter_pick' => lang('Choose a filter'),
         'fl_assist_filter_add' => lang('Filter'),
         'fl_assist_filter_languages' => lang('Languages it looks at'),
         'fl_assist_resume'    => lang('Continue where it left off'),
         'fl_assist_skip'      => lang('Skip a record that has not changed'),
         'fl_assist_report'    => lang('Report to'),
-        'fl_assist_report_help' => lang('The channel the work card goes to.'),
+        'fl_assist_report_help' => lang('The channel the work card goes to. What the assistant writes is shown there only to those who may read all it read; to tell the whole channel, put the summary into a message box after this one.'),
         'fl_assist_outputs_head' => lang('What the next boxes can read'),
         'fl_assist_arrows'    => lang('Arrows'),
         'fl_assist_arrows_help' => lang('An outcome without an arrow ends that branch.'),
@@ -4342,7 +4569,7 @@ function ws_flow_js_strings()
         'fl_email_purpose'    => lang('Why'),
         'fl_email_purpose_info' => lang('Information (an answer, a reminder)'),
         'fl_email_purpose_marketing' => lang('Marketing'),
-        'fl_email_purpose_help' => lang('The order\'s customer, the form\'s sender, the booking\'s guest or the e-mail\'s sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.'),
+        'fl_email_purpose_help' => lang('The order\'s customer, the form\'s sender, the booking\'s guest, the sales quote\'s customer or the e-mail\'s sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.'),
         'fl_email_person_info' => lang('To the record\'s person'),
         'fl_email_person_marketing' => lang('Marketing to the record\'s person'),
         'fl_email_subject'    => lang('Subject'),
@@ -4464,9 +4691,13 @@ function ws_flow_js_strings()
         'fl_back_text'        => ws_js_template('This arrow leads back from {var:1} to {var:2}: the boxes from {var:2} to {var:1} run again, then the other arrows of {var:1} go on.', 2),
         'fl_back_at_most'     => lang('At most'),
         'fl_back_times'       => lang('times'),
-        'fl_back_line'        => ws_js_template('then back to {var:1}, at most {var:2} times', 2),
+        'fl_back_line'        => ws_js_template('then back to {var:1}, at most {var:2} time{suffix:2}', 2),
         'fl_back_line_none'   => ws_js_template('then back to {var:1}; how many times at most is not set yet', 1),
         'fl_run_pass'         => ws_js_template('{var:1} of {var:2}', 2),
+        'fl_run_round'        => ws_js_template('Round {var:1} of {var:2}', 2),
+        'fl_run_rounds'       => lang('Rounds of the loop'),
+        'fl_run_round_before' => lang('Previous round'),
+        'fl_run_round_after'  => lang('Next round'),
         'fl_added'            => ws_js_template('Added: {var:1}', 1),
         'fl_removed'          => ws_js_template('Removed: {var:1}', 1),
         'fl_removed_values_one' => ws_js_template('Removed: {var:1}; its value was removed from {var:2} field', 2),
@@ -4561,7 +4792,8 @@ function ws_flow_js_strings()
         'fl_tpl_back'         => lang('Back to the flow'),
         'fl_tpl_use'          => lang('Use'),
         'fl_tpl_boxes'        => ws_js_template('{var:1} boxes', 1),
-        'fl_tpl_threads'      => ws_js_template('{var:1} data threads', 1),
+        'fl_tpl_boxes_one'    => lang('1 box'),
+        'fl_tpl_threads'      => ws_js_template('{var:1} data thread{suffix:1}', 1),
         'fl_tpl_setup'        => lang('Set it up'),
         'fl_tpl_setup_help'   => ws_js_template('{var:1} is on the canvas. Only these are left to choose; the rest can be changed on the canvas.', 1),
         'fl_tpl_open'         => lang('Open on canvas'),
@@ -4583,6 +4815,12 @@ function ws_flow_js_strings()
         'fl_tpl_cells_first'  => lang('Choose the form and the table first.'),
         'fl_tpl_cells_none'   => lang('Leave empty'),
         'fl_tpl_cells_help'   => lang('A column left empty can be filled in later on the canvas.'),
+        'fl_tpl_set_roles'    => lang('Which column is which'),
+        'fl_tpl_set_place'    => lang('Where the post goes'),
+        'fl_tpl_roles_first'  => lang('Choose the table first.'),
+        'fl_tpl_roles_column' => lang('Choose a column'),
+        'fl_tpl_roles_choice' => lang('Choose a status'),
+        'fl_tpl_table_roles_help' => lang('Only tables that have a column for each of the choices below are listed.'),
         'fl_tpl_table_link_help' => lang('Only tables with a record link column that takes submitted forms are listed: each row keeps the link to its submission there.'),
         'fl_tpl_save'         => lang('Save as template'),
         'fl_tpl_save_help'    => lang('The boxes and arrows of the draft are kept, without a webhook\'s address. Everyone who builds flows on this site finds it among the templates.'),
@@ -4607,7 +4845,8 @@ function ws_flow_js_strings()
         'fl_side_start'       => lang('Start'),
         'fl_side_start_none'  => lang('No start yet'),
         'fl_side_size'        => lang('Boxes and arrows'),
-        'fl_side_counts'      => ws_js_template('{var:1} boxes, {var:2} arrows', 2),
+        'fl_side_counts'      => ws_js_template('{var:1} boxes, {var:2} arrow{suffix:2}', 2),
+        'fl_side_counts_one' => ws_js_template('{var:1} box, {var:2} arrow{suffix:2}', 2),
         'fl_side_published'   => lang('Publishing'),
         'fl_go_box'           => lang('Go to the box'),
         'fl_go_arrow'         => lang('Go to the arrow'),
@@ -4629,17 +4868,23 @@ function ws_flow_js_strings()
         'fl_side_before'      => lang('Before'),
         'fl_side_after'       => lang('After'),
         'fl_side_boxes'       => ws_js_template('{var:1} boxes', 1),
+        'fl_side_boxes_one' => lang('1 box'),
         'fl_side_add_arrow'   => lang('Add an arrow'),
         'fl_duplicate'        => lang('Duplicate'),
         'fl_duplicated'       => ws_js_template('Duplicated: {var:1}', 1),
         'fl_several_tools'    => lang('Boxes chosen'),
         'fl_boxes_count'      => ws_js_template('{var:1} boxes', 1),
+        'fl_boxes_count_one' => lang('1 box'),
         'fl_copy'             => lang('Copy'),
         'fl_delete_boxes'     => lang('Delete'),
         'fl_duplicated_boxes' => ws_js_template('Duplicated: {var:1} boxes', 1),
+        'fl_duplicated_boxes_one' => lang('Duplicated: 1 box'),
         'fl_copied'           => ws_js_template('Copied: {var:1} boxes', 1),
+        'fl_copied_one' => lang('Copied: 1 box'),
         'fl_pasted'           => ws_js_template('Pasted: {var:1} boxes', 1),
+        'fl_pasted_one' => lang('Pasted: 1 box'),
         'fl_removed_boxes'    => ws_js_template('Removed: {var:1} boxes', 1),
+        'fl_removed_boxes_one' => lang('Removed: 1 box'),
         'fl_copy_failed'      => lang('The boxes could not be kept in this browser to paste them.'),
         'fl_paste_no_start'   => lang('This flow has a start already: the start box was not pasted.'),
         'fl_frame'            => lang('Frame'),
@@ -4724,6 +4969,7 @@ function ws_flow_js_strings()
         'fl_run_name'         => ws_js_template('Run {var:1}', 1),
         'fl_run_version'      => ws_js_template('Version {var:1}', 1),
         'fl_run_by'           => ws_js_template('Started by {var:1}', 1),
+        'fl_run_alone'        => lang('Started on its own'),
         'fl_run_at'           => ws_js_template('Started at {var:1}', 1),
         'fl_run_ended'        => ws_js_template('Ended at {var:1}', 1),
         'fl_run_open'         => lang('Still going'),
@@ -4825,6 +5071,14 @@ function ws_flow_js_strings()
         'fl_quick_stage_steps'   => lang('Steps'),
         'fl_quick_stage_summary' => lang('Summary'),
         'fl_quick_areas'      => lang('Areas of the site'),
+        'fl_quick_ready_setups' => lang('Ready setups'),
+        'fl_quick_ready_first'  => lang('Most used'),
+        'fl_quick_ready_search' => lang('Search ready setups: order, booking, review…'),
+        'fl_quick_ready_search_label' => lang('Search every ready setup'),
+        'fl_quick_ready_found'  => ws_js_template('Ready setups found: {var:1}', 1),
+        'fl_quick_ready_none'   => ws_js_template('No ready setup matches “{var:1}”.', 1),
+        'fl_quick_ready_any'    => lang('Any start about a record'),
+        'fl_quick_ready_start'  => ws_js_template('Choose what starts “{var:1}”.', 1),
         'fl_quick_search'     => lang('Search starts: order, form, stock…'),
         'fl_quick_search_label' => lang('Search every start'),
         'fl_quick_pick'       => lang('When the flow starts'),
@@ -4872,6 +5126,8 @@ function ws_flow_js_strings()
         'fl_quick_held'       => lang('Your flow cannot be saved yet'),
         'fl_quick_held_help'  => lang('Add a step and move it into the marked loop with its arrow.'),
         'fl_quick_loop_empty' => ws_js_template('{var:1} needs at least one step inside it.', 1),
+        'fl_quick_assist_do'  => lang('What should it do'),
+        'fl_quick_assist_help' => lang('It only proposes: each change waits on its card in the channel until a person applies it. Who does the job and what it may read can be changed on the canvas.'),
         'fl_quick_failed'     => lang('The flow could not be made.'),
         'fl_quick_started'    => lang('The flow is working.'),
         'fl_quick_not_started' => ws_js_template('The flow was saved as a draft: {var:1}', 1),
@@ -4880,6 +5136,7 @@ function ws_flow_js_strings()
         // A role-3 member's own flow (flow_member.php), in the save check's words.
         'fl_member_no_home'   => lang('Your own flows have no home channel: only you run them.'),
         'fl_change_ask_help'  => lang('In your own flows a change is not written at once: you are asked to approve it in this channel first.'),
+        'fl_change_form_help' => lang('Completing a submitted form writes to people, so it is not done at once: you are asked to approve it in this channel first.'),
         'fl_member_report_to' => lang('In your own flows a summary of counts goes to a channel, not to e-mail addresses.'),
         // The assistant box's Permissions tab (assist_areas.php,
         // assets/js/workspace_flow_assist_perm.js).
@@ -4894,8 +5151,11 @@ function ws_flow_js_strings()
         'fl_assist_level_read'   => lang('Reads'),
         'fl_assist_level_propose' => lang('Proposes'),
         'fl_assist_level_apply'  => lang('Applies'),
+        'fl_assist_level_makes'  => lang(array('string' => 'Makes (an assistant\'s area)', 'if_known' => true)) ?? lang('Makes'),
+        'fl_assist_outside_texts'       => lang('May change the site, answer and publish after reading from outside'),
+        'fl_assist_outside_texts_help'  => lang('texts, pictures, answers to comments and visitors\' comments go live at once: what somebody wrote in a comment, a mail, a form or on a web page can then steer what visitors read. Off, a person applies them; those of Claude and agents always wait'),
         'fl_assist_irreversible'        => lang('Changes that cannot be undone'),
-        'fl_assist_irreversible_help'   => lang('deletion, price, order status, stock count'),
+        'fl_assist_irreversible_help'   => lang('deletion, money, stock, who may open something, where mail goes'),
         'fl_assist_irreversible_pill'   => lang('tier 3'),
         'fl_assist_scope'        => lang('Scope'),
         'fl_assist_narrow'       => lang('Narrow the scope'),
@@ -4912,7 +5172,7 @@ function ws_flow_js_strings()
         'fl_assist_never_remove' => ws_js_template('Remove {var:1}', 1),
         'fl_assist_done'         => lang('Done'),
         'fl_assist_meta_preset'  => ws_js_template('{var:1} · One job · {var:2}', 2),
-        'fl_assist_meta_list_preset' => ws_js_template('{var:1} · {var:2} records · {var:3}', 3),
+        'fl_assist_meta_list_preset' => ws_js_template('{var:1} · {var:2} record{suffix:2} · {var:3}', 3),
         // The assistant box's second assistant
         // (assist_second.php, assets/js/workspace_flow_assist_second.js).
         'fl_assist_fallback'     => lang('If it does not answer'),
@@ -4946,7 +5206,7 @@ function ws_flow_js_strings()
         'fl_assist_on_close'     => lang('When the time ends'),
         'fl_assist_on_close_dismiss' => lang('Close'),
         'fl_assist_on_close_apply' => lang('Apply'),
-        'fl_assist_on_close_help' => lang('With "Apply", a proposal nobody refused is applied when the time ends, where its area reaches "Applies"; never a change that cannot be undone.'),
+        'fl_assist_on_close_help' => lang('With "Apply", a proposal nobody refused is applied when the time ends, where its area reaches "Applies"; never a change that cannot be undone, a product\'s "on sale" or an offer\'s status, nor one that waits for a person after words from outside.'),
         'fl_assist_on_close_none' => lang('"Apply" is offered once an area on the Permissions tab reaches "Applies".'),
         'fl_assist_partial'      => lang('Partial approval'),
         'fl_assist_partial_go'   => lang('Go on with the approved'),
@@ -4961,6 +5221,7 @@ function ws_flow_js_strings()
         'fl_assist_tokens'       => lang('Token budget'),
         'fl_assist_tokens_none'  => lang('No budget of its own'),
         'fl_assist_tokens_share' => ws_js_template('{var:1}% of the day\'s allowance', 1),
+        'fl_assist_tokens_number' => ws_js_template('{var:1} tokens', 1),
         'fl_assist_tokens_number_help' => lang('Tokens one job may spend; 0 for no budget of its own.'),
         'fl_assist_overlap'      => lang('If the job before is still running'),
         'fl_assist_overlap_skip' => lang('Skip this time'),
@@ -4977,6 +5238,11 @@ function ws_flow_js_strings()
         'fl_assist_day_fri'      => lang('Fri'),
         'fl_assist_day_sat'      => lang('Sat'),
         'fl_assist_day_sun'      => lang('Sun'),
+        'fl_assist_made_folder'  => lang('Save what it makes in'),
+        'fl_assist_made_folder_none' => lang('The report channel\'s folder'),
+        'fl_assist_made_folder_help' => lang('Only folders no visitor may open are listed.'),
+        'fl_assist_made_max'     => lang('Made things a run'),
+        'fl_assist_made_max_help' => lang('Pictures, designs, 3D drawings, live pages and documents count; a photo chosen from the free library does not.'),
         'fl_assist_report_group' => lang('Report'),
         'fl_assist_live'         => lang('Show progress live on the card'),
         'fl_assist_quiet'        => lang('No card when there is nothing to do'),
@@ -4991,14 +5257,18 @@ function ws_flow_js_strings()
         'fl_assist_outside_web_note'  => ws_js_template('At most {var:1} KB is read from each address. Only these addresses; the assistant cannot go to another address.', 1),
         'fl_assist_outside_remove'    => ws_js_template('Remove {var:1}', 1),
         'fl_assist_outside_mcp'       => ws_js_template('MCP: {var:1}', 1),
-        'fl_assist_outside_mcp_reads' => ws_js_template('{var:1} tools · reading ones only', 1),
-        'fl_assist_outside_mcp_writes' => ws_js_template('{var:1} tools · writing tools stay off', 1),
+        'fl_assist_outside_mcp_reads' => ws_js_template('{var:1} tool{suffix:1} · reading ones only', 1),
+        'fl_assist_outside_mcp_writes' => ws_js_template('{var:1} tool{suffix:1} · writing tools stay off', 1),
         'fl_assist_outside_mcp_none'  => lang('No tool that reads is turned on'),
         'fl_assist_outside_search'    => lang('Web search'),
         'fl_assist_outside_search_help' => lang('The assistant\'s own search, if it has one'),
         'fl_assist_outside_note'      => lang('Every text read from outside reaches the assistant as "untrusted data"; instructions in it are not followed. Every source read is written in the run record.'),
         // "Keep working notes" under Memory (assist_notes.php).
         'fl_assist_notes'             => lang('Keep working notes'),
+        'fl_assist_notes_kept'        => lang('Notes kept with this box'),
+        'fl_assist_notes_kept_help'   => lang('They come from records not every member of the report channel may read, so only the next jobs of this box read them.'),
+        'fl_assist_notes_kept_delete' => lang('Delete the note'),
+        'fl_assist_notes_kept_ask'    => lang('Delete this note? The next jobs of this box will not read it.'),
         // "Ready instructions" over the instruction (flow_templates_assist.php,
         // assets/js/workspace_flow_assist_ready.js).
         'fl_assist_ready'             => lang('Ready instructions'),
@@ -5092,6 +5362,30 @@ function ws_flow_labels_offered($viewer)
 }
 
 /**
+ * The kinds of record a box offers, each field that holds an amount in the
+ * shop's own currency marked money: the script writes the currency beside
+ * its box. An amount in the currency of its own record (a refund, a return,
+ * an ERP document) is not marked.
+ *
+ * @param array $kinds type => fields (name => kind, label, ...)
+ * @return array
+ */
+function ws_flow_shop_money($kinds)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+
+    foreach ($kinds as $type => $info) {
+        foreach ((array) ($info['fields'] ?? array()) as $name => $field) {
+            if ((($field['kind'] ?? '') === 'money') && (ws_change_currency_own((string) $type, 'update', (string) $name, array('money'), null, array()) === null)) {
+                $kinds[$type]['fields'][$name]['money'] = true;
+            }
+        }
+    }
+
+    return $kinds;
+}
+
+/**
  * What the Workspace script is told about flows: whether its menus show
  * them, and on the flows screen whether the person builds them, the kinds of
  * record a start box may be about and the limits of a graph.
@@ -5128,11 +5422,13 @@ function ws_flow_js_config($viewer, $mode)
     $member = ws_flow_js_member(ws_flow_builder_kind($viewer));
     $build = ws_flows_ready() && (ws_can_schedule($viewer) || ($member['member'] && ws_flow_member($viewer)));
     $steps = array('metrics' => array(), 'digest_only' => array(), 'targets' => array(), 'changes' => (object) array(),
-        'records' => (object) array(), 'operators' => (object) array(), 'counts' => array(), 'repeats' => (object) array(), 'events' => null, 'tables' => array(), 'reads' => array(), 'mcp' => array());
+        'records' => (object) array(), 'operators' => (object) array(), 'counts' => array(), 'repeats' => (object) array(), 'events' => null, 'tables' => array(), 'reads' => array(), 'mcp' => array(),
+        // Written beside an amount in the shop's own currency (money).
+        'currency' => pg_shop_currency_code());
 
     // The boxes that may try again on their own after a failure, and how
     // many times at most (flow_runs.php).
-    $steps['retry'] = array('kinds' => function_exists('ws_step_kinds') ? array_keys(ws_step_kinds()) : array(), 'max' => WS_FLOW_RETRY_MAX, 'after_max' => WS_FLOW_RETRY_AFTER_MAX);
+    $steps['retry'] = array('kinds' => function_exists('ws_step_kinds') ? array_keys(ws_step_kinds()) : array(), 'work' => array('assist', 'agent', 'write_post'), 'max' => WS_FLOW_RETRY_MAX, 'after_max' => WS_FLOW_RETRY_AFTER_MAX);
 
     // The boxes that take sending hours (flow_send_hours.php).
     $steps['hours_kinds'] = function_exists('ws_flow_hours_kinds') ? ws_flow_hours_kinds() : array();
@@ -5140,7 +5436,8 @@ function ws_flow_js_config($viewer, $mode)
     if ($build && function_exists('ws_scheduled_metrics')) {
         foreach (ws_scheduled_metrics() as $key => $metric) {
             if (($metric['right'] === '') || !empty($viewer[$metric['right']])) {
-                $steps['metrics'][] = array('key' => (string) $key, 'label' => (string) $metric['label'], 'scope' => (string) $metric['scope'], 'help' => (string) ($metric['help'] ?? ''));
+                $steps['metrics'][] = array('key' => (string) $key, 'label' => (string) $metric['label'], 'scope' => (string) $metric['scope'], 'help' => (string) ($metric['help'] ?? ''))
+                    + (($metric['kind'] === 'money') ? array('money' => true) : array());
             }
         }
 
@@ -5150,11 +5447,11 @@ function ws_flow_js_config($viewer, $mode)
         // The kinds of record the person may change, with their actions and
         // fields, as the scheduled form offers them.
         $scheduled = function_exists('ws_scheduled_js_config') ? ws_scheduled_js_config($viewer, true) : null;
-        $steps['changes'] = (object) (is_array($scheduled) ? ws_change_flow_kinds($scheduled['changes']) : array());
+        $steps['changes'] = (object) (is_array($scheduled) ? ws_flow_shop_money(ws_flow_change_offers(ws_change_flow_kinds($scheduled['changes']))) : array());
 
         // What a condition box looks at: the kinds of record with their
         // fields, and how a value or a count is compared.
-        $steps['records'] = (object) (is_array($scheduled) ? ws_change_flow_kinds($scheduled['records']) : array());
+        $steps['records'] = (object) (is_array($scheduled) ? ws_flow_shop_money(ws_change_flow_kinds($scheduled['records'])) : array());
         $steps['operators'] = (object) (is_array($scheduled) ? $scheduled['operators'] : array());
         $steps['counts'] = is_array($scheduled) ? $scheduled['counts'] : array();
 
@@ -5174,6 +5471,12 @@ function ws_flow_js_config($viewer, $mode)
 
         // The kinds of record a read box may read, with the values each gives.
         $steps['reads'] = function_exists('ws_flow_record_get_kinds') ? ws_flow_record_get_kinds($viewer) : array();
+
+        // What a box that finds records compares and sums of each kind.
+        foreach (function_exists('ws_step_records_find_form') ? $steps['reads'] : array() as $at => $read) {
+            $steps['reads'][$at] += ws_step_records_find_form($read['kind']);
+        }
+
         // The groups filled by hand a contact group box may change; none,
         // and the palette has no such box.
         $steps['groups'] = function_exists('ws_step_contact_group_choices') ? ws_step_contact_group_choices($viewer) : array();
@@ -5258,16 +5561,23 @@ function ws_flow_js_config($viewer, $mode)
     $staff_build = $build && !$member['member'];
     $templates = array();
 
-    if ($staff_build && is_array($scheduled ?? null) && function_exists('ws_flow_templates_for')) {
-        $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
+    if ($staff_build && is_array($scheduled ?? null)) {
+        $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables'],
+            'posts' => $steps['posts'], 'posts_why' => (string) ($steps['posts_why']['text'] ?? ''), 'groups' => $steps['groups'], 'no_order' => $steps['no_order'],
+            'sms' => $steps['sms'], 'assist' => $steps['assist']));
     }
 
     // What the quick setup offers the person (flow_quick.php), a role-3
     // member's own kinds of box included: it places only what they may use.
     $quick = null;
 
-    if ($build && is_array($scheduled ?? null) && function_exists('ws_flow_quick_for')) {
-        $quick = ws_flow_quick_for($viewer, $scheduled, array('tables' => !empty($steps['tables']), 'no_order' => !empty($steps['no_order'])));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
+    if ($build && is_array($scheduled ?? null)) {
+        $quick = ws_flow_quick_for($viewer, $scheduled, array('tables' => !empty($steps['tables']), 'no_order' => !empty($steps['no_order']),
+            'assist' => $steps['assist'], 'posts' => !empty($steps['posts'])));
     }
 
     return $config + $member + array(
@@ -5281,8 +5591,8 @@ function ws_flow_js_config($viewer, $mode)
         'templates' => $templates,
         'quick'    => $quick,
         // The columns a template's setup asks an answer of a form for.
-        'template_cell_types' => function_exists('ws_flow_template_cell_types') ? ws_flow_template_cell_types() : array(),
-        'template_categories' => function_exists('ws_flow_template_categories') ? ws_flow_template_categories() : array(),
+        'template_cell_types' => ws_flow_template_cell_types(),
+        'template_categories' => ws_flow_template_categories(),
         // "Save as template" in the editor: builders, once the table of
         // saved templates is there (flow_templates_saved.php).
         'template_save' => $staff_build && function_exists('ws_flow_templates_saved_ready') && ws_flow_templates_saved_ready(),
@@ -5422,6 +5732,28 @@ function ws_flow_embed_lists($lists)
         'records'   => $fields($lists['records'] ?? array()),
         'operators' => (object) $operators,
     );
+}
+
+/**
+ * The kinds of record a "Change a record" box offers, marked: one no box can
+ * change (a kind that is only ever added: a new page, a file for a channel)
+ * carries offered false, so that the canvas leaves it out of its list and
+ * still names it in a box that holds it. Pure.
+ *
+ * @param array $changes type => label, actions, fields (ws_scheduled_js_config())
+ * @return array
+ */
+function ws_flow_change_offers($changes)
+{
+    foreach ($changes as $type => $info) {
+        $actions = (array) $info['actions'];
+
+        if (empty($actions) || ((substr((string) $type, -4) === '_new') && !in_array('update', $actions, true))) {
+            $changes[$type]['offered'] = false;
+        }
+    }
+
+    return $changes;
 }
 
 /**

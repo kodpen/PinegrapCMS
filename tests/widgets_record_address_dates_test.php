@@ -134,7 +134,7 @@ function test_widgets_long_date_pattern_per_language()
 	}
 	// The site's own language: the order the site chose.
 	pg_assert_same('l, F j, Y', _pg_sw_long_date_pattern('en', 'month_day'), 'the site, month first');
-	pg_assert_same('l, j F, Y', _pg_sw_long_date_pattern('en', 'day_month'), 'the site, day first');
+	pg_assert_same('l, j F Y', _pg_sw_long_date_pattern('en', 'day_month'), 'the site, day first');
 	pg_assert_same('j F Y l', _pg_sw_long_date_pattern('tr', 'day_month'), 'a Turkish site');
 	// A year-first number format says nothing of the written order.
 	pg_assert_same('l, j F Y', _pg_sw_long_date_pattern('sv', 'day_month', 'Y-m-d'), 'Swedish on a day-first site');
@@ -195,8 +195,8 @@ function test_widgets_calendar_back_address_is_a_page_opened_with_get()
 
 function test_widgets_calendar_back_address_has_one_writer()
 {
-	pg_assert_contains('pg_sw_keep_calendar_address();', widgets_record_address_test_source('_render_system_widget_calendar_view'), 'the widget');
+	pg_assert_contains('pg_sw_keep_calendar_address($kept);', widgets_record_address_test_source('_render_system_widget_calendar_view'), 'the widget');
 	$classic = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_calendar_view_screen_content.php');
-	pg_assert_contains('pg_sw_keep_calendar_address();', $classic, 'the classic page');
+	pg_assert_contains('pg_sw_keep_calendar_address(', $classic, 'the classic page');
 	pg_assert_false(strpos($classic, "['last_calendar_view_url'] =") !== false, 'the classic page writes nothing itself');
 }

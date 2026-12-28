@@ -4,9 +4,9 @@
  *
  * A contact gets another phone number, name or e-mail address: what the
  * account began with the old one and has not finished takes the new one, as
- * pg_email_move_bookings() does for an e-mail address. Coming bookings and
- * waiting back-in-stock requests take the number, unfinished carts take all
- * three.
+ * pg_email_move_bookings() does for an e-mail address. Coming bookings take
+ * the number and the name, waiting back-in-stock requests the number,
+ * unfinished carts all three.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -123,6 +123,31 @@ function pg_cart_billing_moved(array $cart, array $before, array $after)
 }
 
 /**
+ * The name a coming booking takes when its contact's changed, '' when it
+ * keeps its own: one made for somebody else, or an emptied name. A booking
+ * holds one name, as its form fills it in from the contact: both parts in the
+ * order of the site's country (pg_contact_display_name()), single spaces, cut
+ * to the column. Pure but for the site's country.
+ *
+ * @param mixed $name   bookings.name
+ * @param array $before the contacts row before
+ * @param array $after  the contacts row after
+ * @return string
+ */
+function pg_booking_name_moved($name, array $before, array $after)
+{
+    $written = function (array $row) {
+        $full = pg_contact_display_name($row['first_name'] ?? '', $row['last_name'] ?? '');
+
+        return mb_substr(trim((string) preg_replace('/\s+/u', ' ', $full)), 0, 100, 'UTF-8');
+    };
+    $old = $written($before);
+    $new = $written($after);
+
+    return (($old !== '') && ($new !== $old) && (trim((string) $name) === $old)) ? $new : '';
+}
+
+/**
  * Gives the unfinished carts of accounts the details that changed. The
  * checkout fills its form from the cart before the contact and writes the
  * form back to the contact, so a cart begun earlier brought the old details
@@ -216,25 +241,35 @@ function pg_contact_details_moved($contact_id, array $before, $now = null)
     pg_carts_take_details($user_ids, $before, $after);
     $changes = pg_contact_phone_changes($before, $after);
 
-    if (!$changes) {
-        return;
-    }
-
+    // The booking's link stays as it is: it is drawn from the stored hash.
     if (pg_booking_ready()) {
         foreach ((array) db_items(
-            "SELECT id, phone
+            "SELECT id, name, phone
             FROM bookings
             WHERE
                 (user_id IN (" . implode(', ', $user_ids) . "))
-                AND (phone != '')
                 AND (end_at > '" . (($now === null) ? time() : (int) $now) . "')
                 AND (status IN ('held', 'requested', 'confirmed'))") as $booking) {
+            $set = array();
+            $name = pg_booking_name_moved($booking['name'], $before, $after);
             $phone = mb_substr(pg_phone_successor($booking['phone'], $changes), 0, 40, 'UTF-8');
 
+            if ($name !== '') {
+                $set[] = "name = '" . e($name) . "'";
+            }
+
             if ($phone !== '') {
-                db("UPDATE bookings SET phone = '" . e($phone) . "' WHERE id = '" . (int) $booking['id'] . "'");
+                $set[] = "phone = '" . e($phone) . "'";
+            }
+
+            if ($set) {
+                db("UPDATE bookings SET " . implode(', ', $set) . " WHERE id = '" . (int) $booking['id'] . "'");
             }
         }
+    }
+
+    if (!$changes) {
+        return;
     }
 
     // A request holds the number in digits. One the provider cannot text is

@@ -104,6 +104,7 @@ $wanted = array(
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users', 'pg_privacy_export_phones',
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'privacy_people.php' => null,
+	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
 	'privacy_left_behind.php' => null,
 	'contacts.php' => array('pg_contact_left_behind', 'pg_contact_left_behind_batch'),
@@ -133,13 +134,13 @@ foreach ($wanted as $file => $names) {
 /** A fresh shop. $contacts: id => name, address, mobile. */
 function shop(array $contacts, array $records = array())
 {
-	state::$pdo = new \PDO('sqlite::memory:');
-	state::$pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-	state::$pdo->sqliteCreateFunction('CONCAT_WS', function () {
+	require_once(__DIR__ . '/sqlite.php');
+	state::$pdo = pg_test_sqlite();
+	pg_test_sqlite_function(state::$pdo, 'CONCAT_WS', function () {
 		$parts = func_get_args();
 		return implode((string) array_shift($parts), $parts);
 	});
-	state::$pdo->sqliteCreateFunction('PLAIN', function ($phone) {
+	pg_test_sqlite_function(state::$pdo, 'PLAIN', function ($phone) {
 		return str_replace(\pg_sms_number_separators(), '', (string) $phone);
 	});
 

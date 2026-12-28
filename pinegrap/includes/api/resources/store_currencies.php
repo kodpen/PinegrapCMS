@@ -226,6 +226,8 @@ function api_store_currency_load_or_fail($id) {
 
 function api_store_currency_answer($id, $status_code = 200) {
 
+	require_once(dirname(__FILE__) . '/store.php');
+
 	api_ok(api_store_currency_present(api_store_currency_load_or_fail($id)), $status_code);
 
 }

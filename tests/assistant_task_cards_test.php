@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 ws_ai_cards_load();
 
@@ -50,7 +51,7 @@ function assistant_task_cards_load()
 		'ws_claude_channel_allowed'      => 'return $GLOBALS["atc"]["claude"];',
 		'ws_agent_task_problem'          => 'return $GLOBALS["atc"]["agent"];',
 		'ws_claude_app'                  => 'return array("id" => 8);',
-		'ws_ai_app'                      => 'return array("id" => 7);',
+		'ws_talk_assistant_app'          => 'return array("id" => (func_get_arg(0) === "claude") ? 8 : 7);',
 		'ws_claude_schema_ready'         => 'return true;',
 		'ws_task_is_open'                => 'return func_get_arg(0) === "doing";',
 		'ws_task_delegation_run_check'   => 'return array("ok" => $GLOBALS["atc"]["run"] === "", "error" => $GLOBALS["atc"]["run"]);',
@@ -62,19 +63,17 @@ function assistant_task_cards_load()
 		'db_value'                       => 'return 1;',
 		'e'                              => 'return addslashes(func_get_arg(0));',
 	);
-	$copied = array('ws_ai_task_channel_problem', 'ws_ai_task_add_refusal', 'ws_ai_task_file_add', 'ws_ai_task_drawing_place', 'ws_ai_task_pieces_waiting', 'ws_ai_task_piece_refusal',
-		'ws_ai_task_piece_claim', 'ws_ai_task_piece_refuse', 'ws_ai_task_video_keep', 'ws_ai_made_again_task', 'ws_ai_made_window');
+	$copied = pg_test_functions_followed(array('ws_ai_task_channel_problem', 'ws_ai_task_add_refusal', 'ws_ai_task_file_add', 'ws_ai_task_drawing_place', 'ws_ai_task_pieces_waiting', 'ws_ai_task_piece_refusal',
+		'ws_ai_task_piece_claim', 'ws_ai_task_piece_refuse', 'ws_ai_task_video_keep', 'ws_ai_made_again_task', 'ws_ai_made_window'), array_keys($answers));
 	$code = '';
 
 	foreach ($answers as $name => $body) {
 		$code .= 'function atc_' . $name . '() { ' . $body . " }\n";
 	}
 
-	foreach ($copied as $name) {
-		$code .= pg_test_function_source($name) . "\n";
-	}
+	$code .= implode("\n", $copied);
 
-	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge($copied, array_keys($answers))) . ')\(/', 'atc_$1(', $code));
+	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge(array_keys($copied), array_keys($answers))) . ')\(/', 'atc_$1(', $code));
 }
 
 function assistant_task_cards_site($over = array())

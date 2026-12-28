@@ -33,6 +33,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
+require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 
 // Page types that may appear in the site map. The same list the page screen
 // applies; a type outside it is refused rather than quietly written as zero,
@@ -307,6 +308,22 @@ function api_pages_list($params) {
 
 	}
 
+	if (isset($params['recycled'])) {
+
+		$bin = function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', pg_recycle_bin_folder_ids()) : array();
+
+		if ($bin) {
+
+			$where[] = "page.page_folder " . ($params['recycled'] ? '' : 'NOT ') . "IN (" . implode(',', $bin) . ")";
+
+		} elseif ($params['recycled']) {
+
+			$where[] = '1 = 0';
+
+		}
+
+	}
+
 	// Only the pages that carry a score below the given number. A client that
 	// is working through a site fixes the worst first, and asking for that
 	// here costs nothing extra.
@@ -322,18 +339,14 @@ function api_pages_list($params) {
 	// nor go missing across a page boundary.
 	$cursor_clause = '';
 
-	if (isset($params['cursor']) && $params['cursor'] !== '') {
+	// sort=newest walks the last change and id the other way (list_order.php).
+	$descending = api_list_descending($params);
 
-		$cursor = api_cursor_decode($params['cursor']);
+	$cursor = api_list_cursor($params, $descending);
 
-		if ($cursor === null) {
+	if ($cursor !== null) {
 
-			api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
-
-		}
-
-		$cursor_clause = "(page.page_timestamp > '" . $cursor['v'] . "'
-			OR (page.page_timestamp = '" . $cursor['v'] . "' AND page.page_id > '" . $cursor['i'] . "'))";
+		$cursor_clause = api_list_keyset_sql(api_list_column($params, 'page.page_timestamp'), 'page.page_id', $cursor, $descending);
 
 	}
 
@@ -350,7 +363,7 @@ function api_pages_list($params) {
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
 	$rows = api_rows(api_page_select() . $where_sql . "
-		ORDER BY page.page_timestamp ASC, page.page_id ASC
+		ORDER BY " . api_list_order_sql(api_list_column($params, 'page.page_timestamp'), 'page.page_id', $descending) . "
 		LIMIT " . ($limit + 1));
 
 	$has_more = (count($rows) > $limit);
@@ -367,7 +380,7 @@ function api_pages_list($params) {
 
 		$last = $rows[count($rows) - 1];
 
-		$next_cursor = api_cursor_encode($last['page_timestamp'], $last['page_id']);
+		$next_cursor = api_list_cursor_encode($last['page_timestamp'], $last['page_id'], $descending, api_list_by_added($params));
 
 	}
 
@@ -696,7 +709,7 @@ function api_page_move_target($page, $folder_id) {
 
 	if (in_array((int)$page['page_folder'], api_folder_bin_ids(), true)) {
 
-		api_fail(409, 'already_recycled', lang('This page is in the recycle bin.'), 'folder_id');
+		api_fail(409, 'already_recycled', lang('This page is in the Recycle Bin.'), 'folder_id');
 
 	}
 
@@ -742,6 +755,24 @@ function api_page_move_target($page, $folder_id) {
 
 }
 
+// What a rehearsed delete says of the live flows that send the page as an
+// e-mail, as the panel's question before the delete does: how many there are
+// among those the key's owner may open, and the first five by name. A flow's
+// name is read with workspace:read, so a key without it is told the count.
+function api_page_mail_flows($id, $owner) {
+
+	$flows = pg_explorer_page_mail_flows_first(pg_explorer_page_mail_flows($owner, array((int)$id)));
+
+	if (!api_has_scope(api_current_scopes(), 'workspace:read')) {
+
+		$flows['names'] = array();
+
+	}
+
+	return $flows;
+
+}
+
 function api_pages_delete($params) {
 
 	$app = api_current_app();
@@ -781,7 +812,7 @@ function api_pages_delete($params) {
 
 	// Folder rights, judged for the account that owns the application rather
 	// than for a signed-in operator: this entry point has no session.
-	if (!pg_folder_edit_access($page['page_folder'], $app['owner']['id'], $app['owner']['role'])) {
+	if (!pg_folder_edit_access(pg_page_judged_folder($page['page_id'], $page['page_folder']), $app['owner']['id'], $app['owner']['role'])) {
 
 		api_fail(403, 'forbidden', lang('The account that owns this application cannot edit this folder.'));
 
@@ -811,7 +842,7 @@ function api_pages_delete($params) {
 		// being served, and an operator can put it back.
 		if (!pg_recycle_ready()) {
 
-			api_fail(409, 'recycle_bin_unavailable', lang('This site has no recycle bin. Send permanent=true to delete the page outright.'));
+			api_fail(409, 'recycle_bin_unavailable', lang('This site has no Recycle Bin. Send permanent=true to delete the page outright.'));
 
 		}
 
@@ -822,11 +853,15 @@ function api_pages_delete($params) {
 
 		if (pg_recycle_is_inside($page['page_folder'])) {
 
-			api_fail(409, 'already_recycled', lang('This page is already in the recycle bin.'));
+			api_fail(409, 'already_recycled', lang('This page is already in the Recycle Bin.'));
 
 		}
 
-		api_dry_run_stop('recycled', 'page', array('id' => $id, 'name' => api_page_name($page), 'folder_id' => ($bin_id > 0) ? $bin_id : null));
+		if (api_dry_run_requested()) {
+
+			api_dry_run_stop('recycled', 'page', array('id' => $id, 'name' => api_page_name($page), 'folder_id' => ($bin_id > 0) ? $bin_id : null, 'mail_flows' => api_page_mail_flows($id, $app['owner'])));
+
+		}
 
 		if ($bin_id <= 0) {
 
@@ -836,7 +871,7 @@ function api_pages_delete($params) {
 
 		if ($bin_id <= 0) {
 
-			api_fail(409, 'recycle_bin_unavailable', lang('This site has no recycle bin. Send permanent=true to delete the page outright.'));
+			api_fail(409, 'recycle_bin_unavailable', lang('This site has no Recycle Bin. Send permanent=true to delete the page outright.'));
 
 		}
 
@@ -863,7 +898,7 @@ function api_pages_delete($params) {
 		pg_audit_record('recycle', 'page', $id, $audit_before);
 
 		log_activity(lang(array(
-			'string' => 'Page ({var:1}) was moved to the recycle bin through the API by the application {var:2} (key {var:3}).',
+			'string' => 'Page ({var:1}) was moved to the Recycle Bin through the API by the application {var:2} (key {var:3}).',
 			'vars'   => array(api_page_name($page), $app['name'], $app['api_key'])
 		)), $app['owner']['username']);
 
@@ -885,7 +920,11 @@ function api_pages_delete($params) {
 	// The refusals above - the home page, a system page, the folder right -
 	// are the whole of what can be checked without deleting. What the cleanup
 	// itself would refuse is not knowable until it runs.
-	api_dry_run_stop('deleted', 'page', array('id' => $id, 'name' => api_page_name($page)));
+	if (api_dry_run_requested()) {
+
+		api_dry_run_stop('deleted', 'page', array('id' => $id, 'name' => api_page_name($page), 'mail_flows' => api_page_mail_flows($id, $app['owner'])));
+
+	}
 
 	$result = pg_delete_page_record($id, array(
 		'id'           => (int)$app['owner']['id'],

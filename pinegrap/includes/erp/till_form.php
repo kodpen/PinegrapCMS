@@ -14,6 +14,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
+
 /**
  * The fields a till or bank account is described by.
  *
@@ -45,6 +47,10 @@ function erp_till_form_cards($liveform, $currency_locked = false, $with_status =
     $kind_options[lang('Bank')] = 'bank';
     $kind_options[lang('Card terminal')] = 'pos';
     $kind_options[lang('Credit card')] = 'credit_card';
+
+    $number_options = array();
+    $number_options[lang('IBAN')] = 'iban';
+    $number_options[lang('Account number')] = 'account';
 
     return '
     <div class="card my-7">
@@ -78,13 +84,33 @@ function erp_till_form_cards($liveform, $currency_locked = false, $with_status =
                         'type' => 'text', 'id' => 'bank_name', 'name' => 'bank_name',
                         'class' => 'form-control', 'maxlength' => '100', 'autocomplete' => 'off')) . '
                 </div>
-                <div class="col-12 md:col-6 my-3">
-                    <label for="iban" class="form-label">' . lang('IBAN') . '</label>
+                <div class="col-12 md:col-4 my-3">
+                    <label for="number_kind" class="form-label">' . lang('The account has') . '</label>
+                    ' . $liveform->output_field(array(
+                        'type' => 'select', 'id' => 'number_kind', 'name' => 'number_kind',
+                        'class' => 'form-control', 'options' => $number_options)) . '
+                </div>
+                <div class="col-12 md:col-8 my-3">
+                    <label for="iban" class="form-label">' . lang('IBAN or account number') . '</label>
                     ' . $liveform->output_field(array(
                         'type' => 'text', 'id' => 'iban', 'name' => 'iban',
                         'class' => 'form-control', 'maxlength' => '42', 'autocomplete' => 'off',
                         'spellcheck' => 'false', 'autocapitalize' => 'characters')) . '
+                </div>' . (erp_till_codes_ready() ? '
+                <div class="col-12 md:col-6 my-3">
+                    <label for="routing_code" class="form-label">' . h(pg_bank_country_rules(erp_default_country_code())['code']) . '</label>
+                    ' . $liveform->output_field(array(
+                        'type' => 'text', 'id' => 'routing_code', 'name' => 'routing_code',
+                        'class' => 'form-control', 'maxlength' => '34', 'autocomplete' => 'off',
+                        'spellcheck' => 'false', 'autocapitalize' => 'characters')) . '
                 </div>
+                <div class="col-12 md:col-6 my-3">
+                    <label for="swift_code" class="form-label">' . lang('SWIFT code') . '</label>
+                    ' . $liveform->output_field(array(
+                        'type' => 'text', 'id' => 'swift_code', 'name' => 'swift_code',
+                        'class' => 'form-control', 'maxlength' => '14', 'autocomplete' => 'off',
+                        'spellcheck' => 'false', 'autocapitalize' => 'characters')) . '
+                </div>' : '') . '
                 <div class="col-12 md:col-3 my-3">
                     <label for="opening_balance" class="form-label">' . lang('Opening Balance') . '</label>
                     <label class="form-control form-adorn form-adorn-end">
@@ -143,57 +169,87 @@ function erp_till_form_status_card($liveform)
 }
 
 /**
- * An IBAN as it is stored: upper case, without the spaces it is written in.
+ * Whether the tills have their two codes: a site whose files are newer than
+ * its database has neither the fields nor the columns until its upgrade ran.
  *
- * @param string $iban
- * @return string
+ * @return bool
  */
-function erp_till_iban_normalise($iban)
+function erp_till_codes_ready()
 {
-    $clean = preg_replace('/\s+/u', '', (string) $iban);
-
-    // Not valid UTF-8: kept as typed, so the check refuses it rather than
-    // reading it as empty.
-    return strtoupper(($clean === null) ? (string) $iban : $clean);
+    return pg_schema_has('erp_cash_accounts', 'swift_code') && pg_schema_has('erp_cash_accounts', 'routing_code');
 }
 
 /**
- * Why an IBAN is refused, or ''. Empty is allowed (a drawer has none).
+ * What the form's number select stands on: what the till holds, or where it
+ * holds nothing, what the banks of the store's country use.
  *
- * The ISO 13616 shape (two letters, two check digits, 11 to 30 letters and
- * digits) and the mod-97 check: the four leading characters go to the end,
- * each letter becomes two digits (A = 10 … Z = 35), and the number left
- * must give 1 when divided by 97. It is reduced in chunks, so no big
- * number library is needed.
- *
- * @param string $iban  As typed; normalised here.
- * @return string
+ * @param string $number  erp_cash_accounts.iban, '' for a new till
+ * @param string $country the store's, two letters or ''
+ * @return string iban | account
  */
-function erp_till_iban_refusal($iban)
+function erp_till_number_choice($number, $country)
 {
-    $iban = erp_till_iban_normalise($iban);
+    $kind = pg_bank_number_kind($number);
 
-    if ($iban === '') {
-        return '';
+    // Words without a digit are no IBAN either.
+    if (trim((string) $number) !== '') {
+        return ($kind === 'iban') ? 'iban' : 'account';
     }
 
-    $refused = lang('This IBAN is not valid. Check it for a typing mistake.');
+    return pg_bank_country_rules($country)['iban'] ? 'iban' : 'account';
+}
 
-    if (!preg_match('/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/', $iban)) {
-        return $refused;
+/**
+ * Marks what is wrong with the bank details of the posted form, each on its
+ * own field.
+ *
+ * @param liveform $liveform
+ * @return void
+ */
+function erp_till_bank_check($liveform)
+{
+    $refusals = array(
+        'iban' => pg_bank_number_refusal($liveform->get_field_value('iban'), (string) $liveform->get_field_value('number_kind')),
+    );
+
+    if (erp_till_codes_ready()) {
+        $refusals['routing_code'] = pg_bank_text_refusal($liveform->get_field_value('routing_code'), pg_bank_country_rules(erp_default_country_code())['code']);
+        $refusals['swift_code'] = pg_bank_swift_refusal($liveform->get_field_value('swift_code'));
     }
 
-    $digits = '';
-    foreach (str_split(substr($iban, 4) . substr($iban, 0, 4)) as $char) {
-        $digits .= ctype_digit($char) ? $char : (string) (ord($char) - 55);
+    foreach ($refusals as $field => $refusal) {
+        if ($refusal !== '') {
+            $liveform->mark_error($field, h($refusal));
+        }
+    }
+}
+
+/**
+ * The bank details of the posted form as assignments of an INSERT or UPDATE
+ * of erp_cash_accounts, once erp_till_bank_check() found nothing.
+ *
+ * @param liveform $liveform
+ * @return string SQL
+ */
+function erp_till_bank_sql($liveform)
+{
+    $values = array(
+        'iban' => pg_bank_number_stored($liveform->get_field_value('iban')),
+        'bank_name' => trim((string) $liveform->get_field_value('bank_name')),
+    );
+
+    if (erp_till_codes_ready()) {
+        $values['swift_code'] = pg_bank_swift_stored($liveform->get_field_value('swift_code'));
+        $values['routing_code'] = trim((string) $liveform->get_field_value('routing_code'));
     }
 
-    $remainder = 0;
-    foreach (str_split($digits, 7) as $chunk) {
-        $remainder = (int) (((string) $remainder . $chunk)) % 97;
+    $sql = array();
+
+    foreach ($values as $column => $value) {
+        $sql[] = $column . " = '" . escape($value) . "'";
     }
 
-    return ($remainder === 1) ? '' : $refused;
+    return implode(', ', $sql);
 }
 
 /**

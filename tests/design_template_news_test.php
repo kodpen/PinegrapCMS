@@ -980,6 +980,7 @@ function test_news_css()
 	// view on focus, so the padding narrows the visible area to the middle
 	// and the fade drops while a pill has focus.
 	pg_assert_same(1, preg_match('/\.pn-strip\{[^}]*scroll-padding-inline:(3\d|4\d|50)%/', $plain), 'the strip scrolls a focused pill towards the centre');
+	pg_assert_same(1, preg_match('/\[dir="rtl"\] \.pn-strip:not\(:focus-within\)\{[^}]*(?<!-webkit-)mask-image:linear-gradient\(270deg,/', $plain), 'right to left the strip fades at its left end');
 	pg_assert_same(1, preg_match('/\.pn-strip:focus-within\{[^}]*(?<!-webkit-)mask-image:none/', $plain), 'the strip drops its fade while a pill has focus');
 
 	// No block rule the template does not ship, no utility Bootstrap lacks,

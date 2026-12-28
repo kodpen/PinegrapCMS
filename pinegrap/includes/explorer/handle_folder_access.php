@@ -20,32 +20,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The expiration date a rights row stores. It only applies to view access
 // (rights 1), the same way the user edit screen stores it, and only a real
 // Y-m-d date is kept; anything else is stored empty, which means no end.
-function pg_explorer_folder_access_expiration_date($rights, $expiration_date)
+// Null when the date is not taken as an end (pg_folder_right_end()); $stored
+// is the end date the row has now.
+function pg_explorer_folder_access_expiration_date($rights, $expiration_date, $stored = '')
 {
-    $sql_expiration_date = '';
-
-    if (($rights == 1) && ($expiration_date != '')) {
-        $expiration_date_parts = explode('-', $expiration_date);
-
-        if (
-            (count($expiration_date_parts) == 3)
-            && is_numeric($expiration_date_parts[0])
-            && is_numeric($expiration_date_parts[1])
-            && is_numeric($expiration_date_parts[2])
-            && checkdate((int) $expiration_date_parts[1], (int) $expiration_date_parts[2], (int) $expiration_date_parts[0])
-        ) {
-            $sql_expiration_date = $expiration_date;
-        }
-    }
-
-    return $sql_expiration_date;
+    return ($rights == 1) ? pg_folder_right_end($expiration_date, $stored) : '';
 }
 
 // The rights rows a save writes, from the rows the panel sent: only valid
 // entries (a positive user id, rights 0, 1 or 2), the last entry of a user
-// winning, each with the expiration date it stores. Rights 0 means the row
-// is deleted, not stored as a zero.
-function pg_explorer_folder_access_entries($entries)
+// winning, each with the expiration date it stores, null for one that is not
+// taken. Rights 0 means the row is deleted, not stored as a zero. $stored
+// holds the end dates of the rows there now, by user id.
+function pg_explorer_folder_access_entries($entries, $stored = array())
 {
     $result = array();
 
@@ -65,7 +52,7 @@ function pg_explorer_folder_access_entries($entries)
 
         $result[$target_user_id] = array(
             'rights' => $rights,
-            'expiration_date' => pg_explorer_folder_access_expiration_date($rights, $expiration_date));
+            'expiration_date' => pg_explorer_folder_access_expiration_date($rights, $expiration_date, $stored[$target_user_id] ?? ''));
     }
 
     return $result;
@@ -133,7 +120,7 @@ function pg_explorer_handle_folder_access_get($type, $request, $user)
 
     $folder = db_item("SELECT folder_id, folder_name, folder_parent, folder_access_control_type FROM folder WHERE folder_id = '" . e($folder_id) . "'");
 
-    if (!$folder) {
+    if (!$folder || pg_folder_hidden($folder_id)) {
         respond(array('status' => 'error', 'message' => lang('Sorry, the folder could not be found.')));
     }
 
@@ -252,7 +239,7 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
 
     $folder = db_item("SELECT folder_id, folder_name FROM folder WHERE folder_id = '" . e($folder_id) . "'");
 
-    if (!$folder) {
+    if (!$folder || pg_folder_hidden($folder_id)) {
         respond(array('status' => 'error', 'message' => lang('Sorry, the folder could not be found.')));
     }
 
@@ -261,20 +248,46 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
+    // Everything the request asks is checked before the first write, so a
+    // refused request changes nothing. The users' rights are for managers and
+    // above, the access type for whoever may edit the folder.
+    if (isset($request['user_rights']) && is_array($request['user_rights']) && ($user['role'] > 2)) {
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    if (isset($request['access_control_type'])
+        && !in_array($request['access_control_type'], array('', 'public', 'guest', 'registration', 'membership', 'private'), true)) {
+        respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+    }
+
     // What a deleted note or conversation left behind keeps its access until
     // somebody who may open its files changes it.
     if (pg_folders_right_refused_ids(array($folder_id), $user)) {
         respond(array('status' => 'error', 'message' => pg_folder_right_refused_message(pg_explorer_own_name($folder['folder_name'], $folder_id))));
     }
 
+    // The panel sends only the rows it changed. An end date that is not taken
+    // stops the save before anything is written.
+    $entries = array();
+
+    if (isset($request['user_rights']) && is_array($request['user_rights'])) {
+        $stored = array();
+
+        foreach ((array) db_items("SELECT aclfolder_user, expiration_date FROM aclfolder WHERE aclfolder_folder = '" . e($folder_id) . "' AND aclfolder_rights = 1") as $row) {
+            $stored[(int) $row['aclfolder_user']] = (string) $row['expiration_date'];
+        }
+
+        $entries = pg_explorer_folder_access_entries($request['user_rights'], $stored);
+
+        if (in_array(null, array_column($entries, 'expiration_date'), true)) {
+            respond(array('status' => 'error', 'message' => pg_folder_right_end_message(pg_explorer_own_name($folder['folder_name'], $folder_id))));
+        }
+    }
+
     // The access control type: '' means inherit from the parent.
     if (isset($request['access_control_type'])) {
 
         $access_control_type = $request['access_control_type'];
-
-        if (in_array($access_control_type, array('', 'public', 'guest', 'registration', 'membership', 'private'), true) == false) {
-            respond(array('status' => 'error', 'message' => lang('Invalid request.')));
-        }
 
         pg_cloudflare_note_files(array(), array($folder_id));
 
@@ -288,16 +301,9 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
         log_activity(lang(array('string' => 'folder ({var:1}) was modified', 'vars' => array($folder['folder_name']))), $_SESSION['sessionusername']);
     }
 
-    // Per-user rights: managers and above only, and only for basic
-    // users — the same boundary the user edit screen draws.
+    // Per-user rights: only for basic users, the same boundary the user edit
+    // screen draws.
     if (isset($request['user_rights']) && is_array($request['user_rights'])) {
-
-        if ($user['role'] > 2) {
-            respond(array('status' => 'error', 'message' => lang('Access denied')));
-        }
-
-        // The panel sends only the rows it changed.
-        $entries = pg_explorer_folder_access_entries($request['user_rights']);
 
         // Only basic users are governed by folder rights, checked in one query.
         $basic_ids = (count($entries) > 0)

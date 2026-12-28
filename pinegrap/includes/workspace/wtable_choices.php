@@ -23,6 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+
 /**
  * The choices a status column no longer has: a choice given another label
  * keeps its key, so it is not one of them. Pure.
@@ -263,7 +265,7 @@ function ws_wtable_choice_question_html($state, $self_url)
     }
 
     return '
-    <dialog class="dialog pg-dialog-centered" id="ws_wt_choices" aria-labelledby="ws_wt_choices_title" data-ws-wt-ask="1">
+    <dialog class="dialog pg-dialog-centered" id="ws_wt_choices" aria-labelledby="ws_wt_choices_title" data-pg-question data-ws-wt-ask="1">
         <form method="post" action="' . h($self_url) . '" class="d-contents disable_shortcut">
             ' . get_token_field() . $hidden . '
             <input type="hidden" name="flows_seen" value="1">

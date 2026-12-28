@@ -98,8 +98,11 @@ function pg_shipment_later_send($parcels, $items, $ship_date, $now)
 }
 
 /**
- * pg_shipment_later_send() of an address as it is stored now: read before a
- * save writes the parcel.
+ * Whether a parcel recorded now is one sent later, as the address is stored:
+ * goods recorded as sent were announced as delivered, or
+ * pg_shipment_later_send() says so of an address without that time. A
+ * delivery date alone records nothing as sent: the number typed after it is
+ * the sale's. Read before a save writes the parcel.
  *
  * @param  int $ship_to_id
  * @return bool
@@ -112,9 +115,18 @@ function pg_shipment_later_read($ship_to_id)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
+    $parcels = pg_shipment_later_parcels($ship_to_id);
+    $items = (array) db_items("SELECT quantity, shipped_quantity, show_shipped_quantity FROM order_items WHERE ship_to_id = '" . $ship_to_id . "'");
+
+    if (pg_delivery_told($ship_to_id) > 0) {
+        return $parcels || (array_sum(array_column($items, 'shipped_quantity')) > 0);
+    }
+
     return pg_shipment_later_send(
-        pg_shipment_later_parcels($ship_to_id),
-        (array) db_items("SELECT quantity, shipped_quantity, show_shipped_quantity FROM order_items WHERE ship_to_id = '" . $ship_to_id . "'"),
+        $parcels,
+        $items,
         (string) db_value("SELECT ship_date FROM ship_tos WHERE id = '" . $ship_to_id . "'"),
         time());
 }

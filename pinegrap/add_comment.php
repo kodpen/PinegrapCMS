@@ -19,6 +19,16 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
+// Sent from a kept page before the form had its token: the page is drawn
+// afresh with what was typed, and nothing is stored.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+$again = pg_form_values_again_comment($_POST, $_FILES);
+
+if ($again !== '') {
+    header('Location: ' . $again, true, 303);
+    exit();
+}
+
 validate_token_field();
 
 check_banned_ip_addresses('add comment');
@@ -38,7 +48,7 @@ $liveform->add_fields_to_session();
 // Every field this handler reads holds one value. One posted as an array
 // (message[]=) counts as not given, as for an empty field, instead of reaching
 // the string functions and stopping the request on PHP 8.
-pg_liveform_single_values($liveform, array('send_to', 'page_id', 'item_id', 'item_type', 'name', 'name_type', 'message', 'watcher', 'parent_id', 'kind', 'rating', 'publish', 'publish_date_and_time', 'publish_cancel'));
+pg_liveform_single_values($liveform, array('send_to', 'page_id', 'item_id', 'item_type', 'name', 'name_type', 'message', 'watcher', 'parent_id', 'kind', 'rating', 'no_stars', 'publish', 'publish_date_and_time', 'publish_cancel'));
 
 // The form uploads one attachment; a multi-file post (file[]=) is no attachment.
 if (isset($_FILES['file']) && !is_string($_FILES['file']['name'] ?? null)) {
@@ -71,6 +81,7 @@ $query =
         page_folder as folder_id,
         page_type,
         comments,
+        comments_rating,
         comments_label,
         comments_allow_new_comments,
         comments_disallow_new_comment_message,
@@ -104,6 +115,7 @@ $page_name = $row['page_name'];
 $folder_id = $row['folder_id'];
 $page_type = $row['page_type'];
 $comments = $row['comments'];
+$comments_rating = $row['comments_rating'];
 $comments_label = $row['comments_label'];
 $comments_allow_new_comments = $row['comments_allow_new_comments'];
 $comments_disallow_new_comment_message = $row['comments_disallow_new_comment_message'];
@@ -168,13 +180,28 @@ $output_comment_label_lowercase = h($comment_label_lowercase);
 // Asked before anything the page itself says (its fields' errors, the text it
 // shows when it takes no comments).
 // if user does not have access to view page, log and output error
-if (check_view_access($folder_id) == false) {
+if (pg_page_view_access($page_id, $folder_id) == false) {
     log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$page_name)), $_SESSION['sessionusername'] ?? '');
     output_error(lang(array('string'=>'You do not have access to submit a {var:1} to that page.','vars'=>$output_comment_label_lowercase)) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
 // validate fields that need to be validated
 $liveform->validate_required_field('message', lang(array('string'=>'A {var:1} is required.','vars'=>$output_comment_label_lowercase)));
+
+// A comment on a page with stars carries one (includes/fn/comment_stars.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_stars.php');
+
+if (pg_comment_star_missing(array(
+    'comments' => $comments,
+    'comments_rating' => $comments_rating,
+    'rating' => $rating,
+    'parent_id' => $parent_id_posted,
+    'question' => $question_post,
+    'no_stars' => $liveform->get_field_value('no_stars'),
+    'page_id' => $page_id,
+))) {
+    $liveform->mark_error('rating', h(pg_comment_star_words()));
+}
 
 // If the user selected the publish schedule option, then validate those fields.
 if ($liveform->get_field_value('publish') == 'schedule') {
@@ -446,7 +473,7 @@ if ($item_type == 'submitted_form') {
             // or is the submitter by direct user id connection,
             // then the user has view access.
             if (
-                (check_edit_access($submitted_form['custom_form_folder_id']) == true)
+                pg_page_edit_access($submitted_form['custom_form_page_id'], $submitted_form['custom_form_folder_id'])
                 || (USER_ID == $submitted_form['form_editor_user_id'])
                 || (USER_ID == $submitted_form['submitter_user_id'])
             ) {
@@ -503,7 +530,8 @@ if ($item_type == 'submitted_form') {
 // A reply names the comment it answers in parent_id. Asked only now, after
 // the page's own gates, the thread refusals and the record's view check, so
 // a visitor who may not comment here learns nothing about the comments of
-// the thread. The named comment must sit in this same thread and be one the
+// the thread. The named comment must sit in this same thread, or in that of a page the record left and the writer may
+// open (the reply is stored on this page), and be one the
 // writer can see: published, their own still waiting in this browser
 // session, or any for staff and the record's form editor
 // (includes/fn/comments.php). Anything else goes back to the form with what
@@ -519,8 +547,8 @@ $comment_parent_check = pg_comment_parent_ok(
     $page_id,
     $item_type,
     $item_id,
-    array(
-        'staff' => check_edit_access($folder_id),
+    pg_comments_viewer_left(array(
+        'staff' => pg_page_edit_access($page_id, $folder_id),
         'form_editor' => (
             ($item_type == 'submitted_form')
             && USER_LOGGED_IN
@@ -529,7 +557,7 @@ $comment_parent_check = pg_comment_parent_ok(
             && ((int) USER_ID === (int) $submitted_form['form_editor_user_id'])
         ),
         'own_ids' => (isset($_SESSION['software']['added_comments']) && is_array($_SESSION['software']['added_comments'])) ? $_SESSION['software']['added_comments'] : array(),
-    )
+    ), $page_id, $comment_record)
 );
 
 if (!$comment_parent_check['accept']) {
@@ -554,7 +582,7 @@ $comment_kind = pg_product_question_post_kind(
     $kind_posted,
     $review_photo_thread,
     pg_product_questions_ready(),
-    check_edit_access($folder_id) == true,
+    pg_page_edit_access($page_id, $folder_id),
     $parent_kind
 );
 
@@ -595,7 +623,7 @@ if ($comment_kind !== 'comment') {
     $is_product_review = false;
 }
 
-if ($is_product_review && !check_edit_access($folder_id)) {
+if ($is_product_review && !pg_page_edit_access($page_id, $folder_id)) {
     $review = pg_review_eligibility((int) $user_id, $item_type, $item_id);
 
     if ($review['refusal'] !== '') {
@@ -614,7 +642,7 @@ if ($is_product_review && !check_edit_access($folder_id)) {
 if (
     (isset($_SESSION['sessionusername']) == FALSE)
     || ($user['role'] < 3)
-    || (check_folder_access_in_array($folder_id, $folders_that_user_has_access_to) == TRUE)
+    || (check_folder_access_in_array(pg_page_judged_folder($page_id, $folder_id), $folders_that_user_has_access_to) == TRUE)
     || (($item_type == 'submitted_form') && ($user['id'] == $submitted_form['form_editor_user_id']))
 ) {
     $name = $name;
@@ -636,12 +664,13 @@ if (
 
 // Staff's answer in a customer's conversation carries the site's name when
 // none was typed (includes/fn/comments.php).
+pg_widget_load('comments');
 $name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
     pg_comment_is_conversation($item_type, $comment_record, $form_item_view['submitter_security'] ?? 0),
     pg_comments_widget_name_mode(
         isset($_SESSION['sessionusername']),
         $user['role'],
-        check_folder_access_in_array($folder_id, $folders_that_user_has_access_to ?? array()) == true,
+        check_folder_access_in_array(pg_page_judged_folder($page_id, $folder_id), $folders_that_user_has_access_to ?? array()) == true,
         ((int) $user_id > 0) && ((int) $user_id === (int) $submitted_form['form_editor_user_id']),
         ($comments_allow_user_to_select_name == 1)
     ),
@@ -735,7 +764,7 @@ $publish_cancel = '';
 // or if this comment is for a submitted form and the user is the form editor,
 // then allow user to set publish settings.
 if (
-    (check_edit_access($folder_id))
+    pg_page_edit_access($page_id, $folder_id)
     ||
     (
         ($item_type == 'submitted_form')
@@ -844,8 +873,10 @@ $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $ite
 // get new comment's id
 $comment_id = mysqli_insert_id(db::$con);
 
-// A published review of a product changes its rating at once.
+// A published review of a product changes its rating at once, and a guest's
+// comment is seen by the next visitor as a signed-in one's is.
 if ($published == '1') {
+    pg_page_cache_mark_dirty();
     pg_review_comment_changed($item_type, $item_id);
 }
 
@@ -890,43 +921,10 @@ if ($comment_id != '') {
     $_SESSION['software']['added_comments'][] = $comment_id;
 }
 
-// if comment is published, and if this is a form item view, then update the submitted_form_info table so that form list views can show comment info
+// A published comment on a form record: the record's comment count and newest
+// comment follow, for the form list views.
 if (($published == '1') && ($page_type == 'form item view')) {
-    // Get the number of views so we do not lose that data when we delete record below.
-    $number_of_views = db_value("SELECT number_of_views FROM submitted_form_info WHERE (submitted_form_id = '" . escape($item_id) . "') AND (page_id = '" . escape($page_id) . "')");
-
-    // get the number of published comments for this submitted form and page
-    $query =
-        "SELECT COUNT(*)
-        FROM comments
-        WHERE
-            (page_id = ?)
-            AND (item_id = ?)
-            AND (item_type = ?)
-            AND (published = '1')";
-    $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $item_type)) or output_error('Query failed.');
-    $row = mysqli_fetch_row($result);
-    $number_of_comments = $row[0];
-    
-    // delete the current record if one exists
-    $query = "DELETE FROM submitted_form_info WHERE (submitted_form_id = ?) AND (page_id = ?)";
-    $result = db_q($query, array((string) $item_id, (string) $page_id)) or output_error('Query failed.');
-    
-    // insert a new record
-    $query = 
-        "INSERT INTO submitted_form_info (
-            submitted_form_id,
-            page_id,
-            number_of_views,
-            number_of_comments,
-            newest_comment_id)
-         VALUES (
-            ?,
-            ?,
-            ?,
-            ?,
-            ?)";
-    $result = db_q($query, array((string) $item_id, (string) $page_id, (string) $number_of_views, (string) $number_of_comments, (string) $comment_id)) or output_error('Query failed.');
+    pg_comment_refresh_record_info($page_id, $item_type, $item_id);
 }
 
 // The conditional administrators and the form editor of a record's thread,
@@ -1070,7 +1068,7 @@ if (count($administrator_email_addresses) > 0) {
                 "\n" .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
-                pg_comment_parent_mail_line($comment_parent) .
+                pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
                 pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $message . "\n" .
                 $attachment_line;
             
@@ -1138,7 +1136,7 @@ if (count($administrator_email_addresses) > 0) {
                 "\n" .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
-                pg_comment_parent_mail_line($comment_parent) .
+                pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
                 pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $message . "\n" .
                 $attachment_line .
                 "\n" .

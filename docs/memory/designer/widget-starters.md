@@ -20,6 +20,7 @@ module: widgets_starters
 - W20b-1 (#3200): catalog card (`catalog_listing`: card grid, list with the picture beside, picture tiles), form list (`form_list_view`: three cards, one record, two wide cards to a row), recent comments (`comments_recent`: cards, quotes).
 - W20b-2 (#3234), whole layouts: product detail (`catalog_item_view`: pictures beside, one centred column; both with the Default's reference price line, [[product-reference-price-storefront]]), cart (`shopping_cart`: one column with the summary below, product cards with the summary beside), order preview (`order_preview`: the order beside billing and payment, numbered steps), form detail (`form_item_view`: a plain column with a line, a card with a heading band; both say when no record).
 - Data widget (`data_view`), whole layouts: "Data cards", "Data list"; the row's columns from the chosen table (`props.starterColumns`): [[data-view-widget-rows-editor]].
+- Calendar view: one, listed only in Day with times ([[calendar-day-with-times]]).
 - How a catalog card's name link covers the card: [[catalog-starter-stretched-link]].
 
 ## What does the test pin?

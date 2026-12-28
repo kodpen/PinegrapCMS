@@ -2704,7 +2704,10 @@ function pg_signin_connect_finish($identity)
         log_activity(pg_log_lang(array(
             'string' => '{var:1} connection refused: the {var:1} account ({var:2}) is connected to another account',
             'vars'   => array($label, $reported))), $username);
-        pg_signin_fail(lang(array(
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+        pg_signin_fail(pg_account_opening_quiet() ? lang(array(
+            'string' => 'You signed in to {var:1}, but that {var:1} account cannot be connected to yours.',
+            'vars'   => $label)) : lang(array(
             'string' => 'You signed in to {var:1} as {var:2}. That {var:1} account is already connected to another account on this site, so it cannot be connected to yours. Sign in to the other account and disconnect {var:1} there, or ask the site owner to disconnect it.',
             'vars'   => array($label, $reported))), $identity);
     }

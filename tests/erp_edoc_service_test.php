@@ -65,24 +65,47 @@ function test_erp_edoc_invoice_send_stalled()
 
 // The doors that refuse a 'sending' row let a stalled one through: the send
 // gate (screen, order card, bulk send) and the order card's waiting step,
-// whose status question a row without an id can never answer. The invoice
-// screen and the order card say the stopped send may have reached the
-// provider.
+// whose status question a row without an id can never answer. What is asked
+// before it goes again: test_erp_edoc_unclear_is_asked_on_every_screen().
 function test_erp_edoc_stalled_send_is_offered_again()
 {
 	$service = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
 	$from = strpos($service, 'function erp_edoc_invoice_can_send(');
 	$gate = substr($service, $from, strpos($service, "\n}\n", $from) - $from);
-	$note = "The last send stopped before {var:1} answered, so a draft of the document may already be there.";
 
 	pg_assert_true(strpos($gate, "array('queued', 'sending', 'sent', 'accepted'), true) && !erp_edoc_invoice_send_stalled(\$invoice)) {") !== false, 'the send gate');
 
 	$flow = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
 	pg_assert_true(strpos($flow, "elseif (in_array(\$status, array('queued', 'sending', 'sent'), true) && !erp_edoc_invoice_send_stalled(\$invoice)) {") !== false, 'the order card waits only for a send in flight');
-	pg_assert_true(strpos($flow, "if (erp_edoc_invoice_send_stalled(\$invoice)) {\n                \$step['facts'][] = array('text' => lang(array('string' => '" . $note) !== false, 'the order card says why');
+}
 
-	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
-	pg_assert_true(strpos($screen, "(erp_edoc_invoice_send_stalled(\$invoice)\n                            ? '<div class=\"col-12 my-3\"><div class=\"form-text\">' . h(lang(array('string' => '" . $note) !== false, 'the invoice screen says why');
+// The mark of a hand-over that got no answer: read as a question, never shown.
+function test_erp_edoc_hand_over_mark()
+{
+	pg_assert_same(array(true, 'The hand-over to GİB ended without an answer.'), array(erp_edoc_invoice_hand_over_unclear(array('edoc_error' => '[?]')), erp_edoc_invoice_last_message(array('edoc_error' => '[?]'))), 'the process died');
+	pg_assert_same(array(true, 'timed out'), array(erp_edoc_invoice_hand_over_unclear(array('edoc_error' => '[?] timed out')), erp_edoc_invoice_last_message(array('edoc_error' => '[?] timed out'))), 'no answer');
+	pg_assert_same(array(false, 'refused [?]'), array(erp_edoc_invoice_hand_over_unclear(array('edoc_error' => 'refused [?]')), erp_edoc_invoice_last_message(array('edoc_error' => 'refused [?]'))), 'an answer');
+	pg_assert_same(array(false, ''), array(erp_edoc_invoice_hand_over_unclear(array()), erp_edoc_invoice_last_message(array())));
+
+	pg_assert_false(erp_edoc_invoice_unclear_confirmed(41));
+	erp_edoc_invoice_unclear_confirm(41);
+	pg_assert_same(array(true, false), array(erp_edoc_invoice_unclear_confirmed(41), erp_edoc_invoice_unclear_confirmed(42)), 'a yes is for its own invoice');
+}
+
+// The list and the order's card name the reason instead of offering the step;
+// the invoice screen alone asks and sends the yes. None prints the column raw.
+function test_erp_edoc_unclear_is_asked_on_every_screen()
+{
+	foreach (array('erp_invoices.php', 'includes/erp/order_flow.php', 'edit_erp_invoice.php', 'includes/erp/api_edocument.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('erp_edoc_invoice_send_unclear($invoice)', $source, $file);
+		pg_assert_contains('erp_edoc_invoice_hand_over_unclear($invoice)', $source, $file);
+		pg_assert_same(in_array($file, array('edit_erp_invoice.php', 'includes/erp/api_edocument.php'), true), strpos($source, 'erp_edoc_invoice_unclear_confirm(') !== false, $file . ': who may confirm');
+	}
+
+	foreach (array('edit_erp_invoice.php', 'includes/erp/api_edocument.php', 'includes/erp/drawer.php') as $file) {
+		pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), "['edoc_error']"), $file);
+	}
 }
 
 // A number whose check digits do not add up is refused before the provider is
@@ -243,6 +266,26 @@ function test_erp_edoc_invoice_submit_refusal()
 	pg_assert_true((strpos($list, "!== 'created')") !== false) && (strpos($list, 'erp_edoc_invoice_submit_refusal($invoice)') !== false), 'so does the bulk action');
 }
 
+// Two hand-overs of one draft at once: the row says 'sent' only after the
+// provider answered, so the second one read a draft as well and handed it over
+// again. One lock an invoice, taken without a wait before the row is read, and
+// no caller reaches the driver beside it.
+function test_erp_edoc_invoice_submit_is_held_to_one_at_a_time()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
+	$start = strpos($source, "\nfunction erp_edoc_invoice_submit(");
+	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
+	$lock = strpos($body, "erp_start_lock('edoc_submit', (int) \$invoice_id, 0)");
+	$run = strpos($body, 'erp_edoc_invoice_submit_now(');
+	$free = strpos($body, "erp_start_unlock('edoc_submit'");
+
+	pg_assert_true(($lock !== false) && ($run !== false) && ($lock < $run), 'the lock comes first, without a wait');
+	pg_assert_true(($free !== false) && (strpos($body, 'finally') !== false) && ($run < $free), 'given back whatever happens');
+	pg_assert_true(strpos(substr($body, 0, (int) $lock), 'SELECT') === false, 'the row is not read before the lock');
+	pg_assert_same(1, substr_count($source, 'erp_edoc_invoice_submit_now((int)'), 'reached through the lock alone');
+	pg_assert_same(1, substr_count($source, "erp_edoc_call('submit_invoice'"), 'one place calls the driver');
+}
+
 // A send still in flight (marked 'sending' a moment ago, no provider id yet)
 // is not cancelled under it: the drivers saw no id and said "nothing there",
 // the invoice was cancelled here, and the send then wrote its draft onto the
@@ -264,7 +307,7 @@ function test_erp_edoc_invoice_screen_says_why_it_is_not_cancelled()
 {
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 
-	pg_assert_true(strpos($screen, "\$cancel_note = (\$cancel_locked !== '') ? \$cancel_locked : (string) \$provider_cancellable['reason'];") !== false, 'the provider\'s reason is the note');
+	pg_assert_true(strpos($screen, "'provider_reason'  => empty(\$provider_cancellable['ok']) ? (string) \$provider_cancellable['reason'] : '',") !== false, 'the provider\'s reason is the note');
 	pg_assert_true(strpos($screen, "((!\$can_cancel && (\$cancel_note !== ''))\n                            ? '<button type=\"button\" class=\"btn my-1 btn-outline theme-danger\" disabled aria-describedby=\"erp_cancel_note\">") !== false, 'a disabled button beside it');
 	pg_assert_true(strpos($screen, "((\$can_return || \$can_cancel || (\$cancel_note !== ''))") !== false, 'the button row is drawn for it');
 }

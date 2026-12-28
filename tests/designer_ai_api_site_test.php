@@ -95,8 +95,8 @@ function test_designer_ai_api_site_search_answer()
 	pg_assert_same('kodpen', $out['q']);
 	pg_assert_same(2, $out['count']);
 	pg_assert_false($out['more'], 'under the limit');
-	pg_assert_same(array('page_id' => 4, 'page_name' => 'about', 'component_id' => null, 'component_name' => null, 'node_id' => 'sd_2', 'text' => 'About Kodpen'), $out['places'][0], 'a page');
-	pg_assert_same(array('page_id' => null, 'page_name' => null, 'component_id' => 7, 'component_name' => 'Footer', 'node_id' => 'sd_9', 'text' => 'Kodpen footer'), $out['places'][1], 'a shared component');
+	pg_assert_same(array('page_id' => 4, 'page_name' => 'about', 'component_id' => null, 'component_name' => null, 'node_id' => 'sd_2', 'text' => 'About Kodpen', 'designs' => array(), 'open_design' => null), $out['places'][0], 'a page');
+	pg_assert_same(array('page_id' => null, 'page_name' => null, 'component_id' => 7, 'component_name' => 'Footer', 'node_id' => 'sd_9', 'text' => 'Kodpen footer', 'designs' => array(), 'open_design' => null), $out['places'][1], 'a shared component');
 
 	$cut = api_design_search_out(pg_design_ai_find_answer(array('places' => array(
 		array('page_id' => 4, 'page' => 'about', 'node' => 'sd_2', 'text' => 'x'),

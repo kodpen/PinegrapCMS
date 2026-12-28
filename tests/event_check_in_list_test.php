@@ -46,7 +46,7 @@ function test_check_in_list_filters()
 	pg_assert_false(strpos($sql(array('q' => 'Dana')), "(t.state <> 'void')") !== false, 'a search among all finds a cancelled guest');
 	pg_assert_contains("(t.state = 'valid')", $sql(array('q' => 'Dana', 'show' => 'not_in')), 'a search inside the filter');
 
-	pg_assert_contains("(t.state <> 'void') AND (c.id IS NULL)", $sql(array('show' => 'not_in'), true), 'a series date: no entry on it');
+	pg_assert_contains("(t.state <> 'void') AND (NOT (c.id IS NOT NULL))", $sql(array('show' => 'not_in'), true), 'a series date: no entry on it');
 	pg_assert_contains("(t.state <> 'void') AND (c.id IS NOT NULL)", $sql(array('show' => 'in'), true), 'a series date: entered on it');
 
 	$series = pg_check_in_list_sql($pick, array('show' => 'in', 'q' => 'Dana', 'after' => array('last_name' => 'A', 'first_name' => 'B', 'order_item_id' => 1, 'unit' => 2)), true, '');
@@ -107,11 +107,11 @@ function test_check_in_list_row()
 // The number of a reservation that came is asked of the date for a series.
 function test_check_in_list_came_sql()
 {
-	$one = pg_check_in_came_sql(array(9, 11));
+	$one = pg_check_in_came_sql(array(9, 11), pg_check_in_pick_parse('e-12-3'), false);
 	pg_assert_same(array(9, 11), $one['params'], 'the lines');
-	pg_assert_contains("SUM(t.state = 'used')", $one['sql'], 'by the tickets\' state');
+	pg_assert_contains("SUM((t.state = 'used'))", $one['sql'], 'by the tickets\' state');
 
-	$series = pg_check_in_came_sql(array(9, 11), 3);
+	$series = pg_check_in_came_sql(array(9, 11), pg_check_in_pick_parse('e-12-3'), true);
 	pg_assert_same(array(3, 9, 11), $series['params'], 'the date, the lines');
 	pg_assert_contains('event_ticket_checkins', $series['sql'], 'by the date\'s entries');
 }
@@ -168,10 +168,10 @@ function test_check_in_list_address()
 function test_check_in_list_rights_and_closed_date()
 {
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/event_check_in.php');
-	$allowed = strpos($screen, "!pg_check_in_allowed((int) \$pick['event_id'], \$user, \$event_access)");
-	$file = strpos($screen, "isset(\$_GET['csv'])");
+	$allowed = strpos($screen, "!pg_check_in_pick_allowed(\$pick, \$user, \$event_access)");
+	$file = strpos($screen, "if (isset(\$_GET['csv']))");
 
 	pg_assert_true(($allowed !== false) && ($allowed < strpos($screen, "\$request === 'list'")), 'the pick\'s right before the list');
-	pg_assert_contains("!pg_check_in_allowed((int) \$selected['event_id'], \$user, \$event_access)", substr($screen, $file, 250), 'and before the file');
+	pg_assert_contains("!pg_check_in_pick_allowed(\$selected, \$user, \$event_access)", substr($screen, $file, 250), 'and before the file');
 	pg_assert_true(strpos($screen, 'if ($closed) {', strpos($screen, "\$request === 'scan') ||")) < strpos($screen, 'pg_check_in_run('), 'a closed date is refused before the write');
 }

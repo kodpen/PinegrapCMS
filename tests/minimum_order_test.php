@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/checkout_source.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
 
 // J8: the setting is one JSON object of group id => whole minor units;
@@ -108,7 +109,7 @@ function test_minimum_order_posted_amount()
 // before its messages are drawn, the edit screen's card and save.
 function test_minimum_order_wiring()
 {
-	$submit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$submit = pg_test_checkout_source('submit_order.php');
 	$cart = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
 

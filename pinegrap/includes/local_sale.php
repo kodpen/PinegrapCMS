@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // The order a completed sale writes (shared with the external API).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_required.php');
@@ -325,16 +327,11 @@ function local_sale_percent($rate)
 }
 
 /**
- * The VAT rate of one cart line, the way the checkout works it out for a
- * buyer standing in the store's own tax zone (pg_order_line_tax_rate()): the
- * product's rate when it has one, the zone's otherwise. 0 while the site
- * charges no tax (the price is then what the buyer pays, as on the site), for
- * a product that is not taxable, or when the store is in no tax zone.
+ * The rate of the store's own tax zone, where every counter sale is taxed.
  *
- * @param array $item  keys: taxable, tax_rate
- * @return float
+ * @return mixed the zone's rate, false when the store is in no tax zone
  */
-function local_sale_line_rate($item)
+function local_sale_zone_rate()
 {
     static $zone_rate = null;
 
@@ -348,6 +345,23 @@ function local_sale_line_rate($item)
             $zone_rate = function_exists('get_default_tax_rate') ? get_default_tax_rate() : false;
         }
     }
+
+    return $zone_rate;
+}
+
+/**
+ * The VAT rate of one cart line, the way the checkout works it out for a
+ * buyer standing in the store's own tax zone (pg_order_line_tax_rate()): the
+ * product's rate when it has one, the zone's otherwise. 0 while the site
+ * charges no tax (the price is then what the buyer pays, as on the site), for
+ * a product that is not taxable, or when the store is in no tax zone.
+ *
+ * @param array $item  keys: taxable, tax_rate
+ * @return float
+ */
+function local_sale_line_rate($item)
+{
+    $zone_rate = local_sale_zone_rate();
 
     return pg_order_line_tax_rate(pg_tax_switched_on(), $item['taxable'] ?? 0, $item['tax_rate'] ?? null, $zone_rate);
 }
@@ -391,8 +405,8 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
     $agreed = local_sale_reprice($order_id, $account_id, $exempt, $include);
 
     $rows = db_items(
-        "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer,
-                p.name, p.short_description, p.image_name, p.enabled,
+        "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer, oi.calendar_event_id, oi.recurrence_number,
+                p.name, " . pg_order_line_title_sql('oi', 'p') . " AS short_description, p.image_name, p.enabled,
                 p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.price AS list_price" . (pg_bundles_ready() ? ', p.bundle' : '') . "
          FROM order_items oi
          LEFT JOIN products p ON p.id = oi.product_id
@@ -452,6 +466,10 @@ function local_sale_reprice($order_id, $account_id = 0, $exempt = false, $includ
     );
 
     foreach ((array) $rows as $row) {
+        if ($account_id > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        }
+
         $terms = ($account_id > 0) ? erp_account_price_terms($account_id, (int) $row['product_id']) : null;
         $untaxed_rate = pg_local_order_untaxed_rate($row, $exempt, $include);
         $pick = local_sale_line_price($row, $terms, $untaxed_rate);
@@ -562,19 +580,52 @@ function local_sale_stock_units($total, $at_location)
  */
 function local_sale_product_stock($product)
 {
-    $total = (int) ($product['inventory_quantity'] ?? 0);
-    $product_id = array_key_exists('product_id', $product) ? (int) $product['product_id'] : (int) ($product['id'] ?? 0);
-    $at_location = null;
+    return local_sale_products_stock(array($product))[0];
+}
 
-    if (($product_id > 0) && function_exists('pg_stock_quantity_at')) {
-        // A bundle has what its parts there allow; a row read without the
-        // bundle column is looked up.
-        $location_id = pg_stock_default_location();
-        $at_location = ((int) ($product['bundle'] ?? 1) === 1) ? pg_bundle_quantity_at($product_id, $location_id) : null;
-        $at_location = $at_location ?? pg_stock_quantity_at($product_id, $location_id, $total);
+/**
+ * local_sale_product_stock() of several products or cart lines, the stock
+ * read once for all of them.
+ *
+ * @param array $products as local_sale_product_stock() takes one
+ * @return int[] the same keys => units
+ */
+function local_sale_products_stock(array $products)
+{
+    $units = array();
+    $ids = array();
+    $totals = array();
+    $maybe_bundles = array();
+
+    foreach ($products as $key => $product) {
+        $product_id = array_key_exists('product_id', $product) ? (int) $product['product_id'] : (int) ($product['id'] ?? 0);
+        $units[$key] = (int) ($product['inventory_quantity'] ?? 0);
+
+        if ($product_id > 0) {
+            $ids[$key] = $product_id;
+            $totals[$product_id] = $units[$key];
+
+            // A row read without the bundle column is looked up.
+            if ((int) ($product['bundle'] ?? 1) === 1) {
+                $maybe_bundles[] = $product_id;
+            }
+        }
     }
 
-    return local_sale_stock_units($total, $at_location);
+    if (!$ids || !function_exists('pg_stock_quantities_at')) {
+        return $units;
+    }
+
+    // A bundle has what its parts there allow.
+    $location_id = pg_stock_default_location();
+    $at_location = $maybe_bundles ? pg_bundles_quantity_at($maybe_bundles, $location_id) : array();
+    $at_location += pg_stock_quantities_at(array_diff_key($totals, $at_location), $location_id);
+
+    foreach ($ids as $key => $product_id) {
+        $units[$key] = local_sale_stock_units($units[$key], $at_location[$product_id] ?? null);
+    }
+
+    return $units;
 }
 
 /**
@@ -639,7 +690,15 @@ function local_sale_product_refusal($product)
         return lang('A donation without a price cannot be sold at the counter: its amount is entered on the site.');
     }
 
-    return '';
+    // A ticket of an event needs its date (a cart line's id is not the
+    // product's); a line that has one is checked by pg_counter_event_errors().
+    if ((int) ($product['calendar_event_id'] ?? 0) > 0) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+    return pg_event_ticket_only_reason($product['product_id'] ?? $product['id'] ?? 0);
 }
 
 /**
@@ -812,7 +871,10 @@ function local_sale_add_item($code, $product_id, $quantity)
         return local_sale_fail(lang('Product not found or is disabled.'), array('field' => 'product'));
     }
 
-    $refusal = local_sale_product_refusal($product);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
+    $refusal = pg_counter_event_refusal($product);
+    // Nothing but a ticket: it goes on a line that asks for its date.
+    $ticket = pg_counter_event_asks($product['id']);
 
     if ($refusal !== '') {
         return local_sale_fail(local_sale_product_label($product) . ': ' . $refusal, array('field' => 'product'));
@@ -820,33 +882,25 @@ function local_sale_add_item($code, $product_id, $quantity)
 
     $order_id = local_sale_order_id();
     $in_cart = local_sale_cart_qty($order_id, $product['id']);
-    $stock_error = local_sale_add_qty_error($in_cart, $quantity);
-
-    // More pieces than a line has product forms for; a smaller stock speaks.
-    // The sentence names the product itself.
-    $form_error = ($stock_error === '')
-        ? (pg_product_form_quantity_refusals(array(array('product_id' => $product['id'], 'quantity' => $in_cart + $quantity)), 'staff')[0] ?? '')
-        : '';
-
-    if ($form_error !== '') {
-        $stock_error = $form_error;
-    } elseif ($stock_error === '') {
-        $stock_error = local_sale_stock_error($product, $in_cart + $quantity);
-    }
+    list($stock_error, $names_product) = local_sale_add_quantity_error($product, $in_cart, $quantity);
 
     if ($stock_error !== '') {
         $line_id = ($in_cart > 0) ? (int) db_value("SELECT id FROM order_items WHERE order_id = '" . $order_id . "' AND product_id = '" . (int) $product['id'] . "' AND added_by_offer = '0' ORDER BY id LIMIT 1") : 0;
 
         return ($line_id > 0)
             ? local_sale_fail($stock_error, array('line_errors' => array($line_id => $stock_error), 'line_id' => $line_id))
-            : local_sale_fail(($form_error !== '') ? $form_error : local_sale_product_label($product) . ': ' . $stock_error, array('field' => 'product'));
+            : local_sale_fail($names_product ? $stock_error : local_sale_product_label($product) . ': ' . $stock_error, array('field' => 'product'));
     }
 
-    $added = local_sale_with_cart(function () use ($product, $quantity) {
+    $added = local_sale_with_cart(function () use ($product, $quantity, $ticket) {
         initialize_order();
         // Before add_order_item() prices the line: its market sync leaves a
         // local order in base currency.
         local_sale_mark_cart((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        if ($ticket) {
+            return pg_counter_event_add($product, $quantity);
+        }
 
         // The amount of a donation is its price; other products ignore it.
         return add_order_item($product['id'], $quantity, (int) $product['price'], 'myself', '');
@@ -857,7 +911,7 @@ function local_sale_add_item($code, $product_id, $quantity)
     }
 
     $order_id = local_sale_order_id();
-    $line_id = (int) db_value("SELECT id FROM order_items WHERE order_id = '" . $order_id . "' AND product_id = '" . (int) $product['id'] . "' AND added_by_offer = '0' ORDER BY id DESC LIMIT 1");
+    $line_id = pg_counter_event_undated($order_id, $product['id']);
 
     // add_order_item() adds a second donation to the line's amount; at the
     // counter it is one more unit at the product's price.
@@ -870,7 +924,31 @@ function local_sale_add_item($code, $product_id, $quantity)
     // bring back a required product that was taken off.
     $required = ($in_cart === 0) ? pg_counter_required_add($product, $line_id) : array();
 
-    return local_sale_ok(lang(array('string' => '{var:1} added to the cart.', 'vars' => array(local_sale_product_label($product)))), array('line_id' => $line_id) + $required);
+    return local_sale_ok(lang(array('string' => '{var:1} added to the cart.', 'vars' => array(local_sale_product_label($product)))), array('line_id' => $line_id, 'ask_date' => $ticket ? $line_id : 0) + $required);
+}
+
+/**
+ * Why this many units of a product cannot join the cart: more than a line
+ * takes, than it has product forms for or than the stock allows, or '' when
+ * they can.
+ *
+ * @param array $product  local_sale_stock_error()'s keys, with id
+ * @param int   $in_cart  units of the product already in the cart
+ * @param int   $quantity units being added
+ * @return array the sentence, and whether it names the product itself
+ */
+function local_sale_add_quantity_error($product, $in_cart, $quantity)
+{
+    $error = local_sale_add_qty_error($in_cart, $quantity);
+
+    if ($error !== '') {
+        return array($error, false);
+    }
+
+    // More pieces than a line has product forms for; a smaller stock speaks.
+    $error = pg_product_form_quantity_refusals(array(array('product_id' => $product['id'], 'quantity' => $in_cart + $quantity)), 'staff')[0] ?? '';
+
+    return ($error !== '') ? array($error, true) : array(local_sale_stock_error($product, $in_cart + $quantity), false);
 }
 
 /**
@@ -970,6 +1048,11 @@ function local_sale_set_qty($item_id, $quantity)
     if ($quantity > (int) $item['quantity']) {
         $others = local_sale_cart_qty($order_id, $item['product_id'], $item['id']);
         $stock_error = local_sale_stock_error($item, $others + $quantity);
+
+        if ($stock_error === '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
+            $stock_error = pg_counter_event_quantity_error($order_id, (int) $item['id'], $quantity);
+        }
 
         if ($stock_error !== '') {
             return local_sale_fail($stock_error, array('line_errors' => array((int) $item['id'] => $stock_error), 'line_id' => (int) $item['id']));
@@ -1718,7 +1801,7 @@ function local_sale_finished($cart_id)
  * sale.
  *
  * @param array $user
- * @param array $input  pay_method, pay_till, received (kuruş, display only), pay_parts, credit_seen
+ * @param array $input  pay_method, pay_till, received (kuruş, display only), pay_parts, credit_seen, limit_seen
  * @return array
  */
 function local_sale_complete($user, $input)
@@ -1952,12 +2035,18 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
     // row then keeps the placeholder.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
     $lines = pg_product_rows_pictures_shown($lines);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
+    $sold = pg_counter_event_sold(array_column($lines, 'product_id'));
 
-    foreach ($lines as $line) {
+    $stocks = local_sale_products_stock(array_filter($lines, function ($line) {
+        return (int) $line['inventory'] === 1;
+    }));
+
+    foreach ($lines as $key => $line) {
         $number++;
         $id = (int) $line['id'];
         $tracked = ((int) $line['inventory'] === 1);
-        $stock = $tracked ? local_sale_product_stock($line) : 0;
+        $stock = $stocks[$key] ?? 0;
         $at_limit = $tracked && ((int) ($line['backorder'] ?? 0) !== 1) && ((int) $line['quantity'] >= $stock);
         $error = isset($line_errors[$id]) ? (string) $line_errors[$id] : '';
         $label = local_sale_product_label($line);
@@ -1987,7 +2076,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $output .= '<tr data-line="' . $id . '"' . (($classes !== '') ? ' class="' . $classes . '"' : '') . '>'
             . '<td class="pg-sale-c-thumb pg-kasa">' . $image . '</td>'
             . '<td class="pg-sale-c-no pg-belge">' . $number . '</td>'
-            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>' . pg_counter_required_text($line)
+            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>' . pg_counter_event_line_html($line, $sold, $label) . pg_counter_required_text($line)
                 . '<span class="pg-sale-unit-inline">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['unit_net']) . '</span> / ' . lang('each') . '</span></td>'
             . '<td class="pg-sale-c-qty"><span class="pg-sale-step">'
                 . '<button type="button" class="no-submit" data-sale-dec="' . $id . '" aria-label="' . h(lang('Decrease')) . '"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>'
@@ -2136,6 +2225,25 @@ function local_sale_credit_note($user, $totals)
 }
 
 /**
+ * The warning of a sale past a product's maximum for one customer, as the
+ * cart stands (pg_customer_quantity_staff()).
+ *
+ * @param int $order_id the cart
+ * @return array  html ('' within it), key
+ */
+function local_sale_limit_note($order_id)
+{
+    $customer = local_sale_customer();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    $limit = pg_customer_quantity_staff($order_id, $customer ? (int) $customer['contact_id'] : 0);
+
+    return array(
+        'html' => ($limit['text'] === '') ? '' : '<div class="alert theme-warning d-flex gap-3 mt-5 mb-0 small"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>' . h($limit['text']) . '</span></div>',
+        'key' => $limit['key'],
+    );
+}
+
+/**
  * The customer box, closed (the search opens in place of it, in the script).
  *
  * @param array $user
@@ -2165,7 +2273,7 @@ function local_sale_render_customer($user)
         $sub = array(lang('Ledger account'));
         if ($account) {
             $sub[] = trim((string) $account['city']);
-            $sub[] = trim((string) (($account['phone'] !== '') ? $account['phone'] : $account['email']));
+            $sub[] = trim((string) (($account['phone'] !== '') ? $account['phone'] : pg_privacy_shown_address($account['email'], 'words')));
         }
     }
 
@@ -2419,7 +2527,8 @@ function local_sale_render_pay($user)
     // leaves unpaid; the script fills it (refreshWalkin()).
     $invoice = '<div id="pg_sale_invoice">' . local_sale_render_invoice_note($user) . '</div>';
     $output .= ($erp ? '<div>' . $invoice . '<div aria-live="polite"><div class="pg-sale-note" id="pg_sale_walkin" hidden><i class="bi bi-person-x" aria-hidden="true"></i><span></span></div></div></div>' : $invoice)
-        . '<div id="pg_sale_credit" data-sale-when="later"></div>';
+        . '<div id="pg_sale_credit" data-sale-when="later"></div>'
+        . '<div id="pg_sale_limit" aria-live="polite"></div>';
 
     $output .= '<button type="button" class="btn btn-solid theme-success pg-sale-go no-submit" id="pg_sale_complete" disabled>'
         . '<i class="bi bi-check2-circle" aria-hidden="true"></i><span>' . lang('Complete the sale') . '</span><kbd>F9</kbd></button>';
@@ -2437,6 +2546,7 @@ function local_sale_render_pay($user)
  */
 function local_sale_render_done($r, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
     $methods = local_sale_method_labels(local_sale_can_record($user) || !local_sale_erp_on());
     $can_erp = local_sale_can_erp($user);
     $how = ($r['method'] === 'later') ? $methods['later'] : ($methods[$r['method']] ?? '');
@@ -2493,8 +2603,9 @@ function local_sale_render_done($r, $user)
     }
 
     $output .= '<div class="pg-sale-done-actions">'
-        . '<a class="btn btn-sm btn-outline theme-secondary" href="print_order.php?id=' . (int) $r['order_id'] . ($rounded ? '&amp;cash=1' : '') . '" target="_blank" rel="noopener" data-sale-print><i class="bi bi-printer me-1" aria-hidden="true"></i>' . lang('Print') . '</a>'
-        . '<a class="btn btn-sm btn-outline theme-secondary" href="view_order.php?id=' . (int) $r['order_id'] . '"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . lang('Open the order') . '</a>'
+        . '<a class="pg-button pg-button-quiet pg-button-sm" href="print_order.php?id=' . (int) $r['order_id'] . ($rounded ? '&amp;cash=1' : '') . '" target="_blank" rel="noopener" data-sale-print><i class="bi bi-printer" aria-hidden="true"></i>' . lang('Print') . '</a>'
+        . '<a class="pg-button pg-button-quiet pg-button-sm" href="view_order.php?id=' . (int) $r['order_id'] . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>' . lang('Open the order') . '</a>'
+        . pg_counter_event_tickets_link((int) $r['order_id'])
         . ($r['retry_invoice'] ? '<button type="button" class="btn btn-sm btn-outline theme-success no-submit" data-sale-invoice="' . (int) $r['order_id'] . '"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . lang('Try the invoice again') . '</button>' : '')
         . '</div>'
         . '<div class="pg-sale-next"><span>' . lang('Scanning the next product starts a new sale.') . '</span>'
@@ -2517,7 +2628,7 @@ function local_sale_render_recent($user)
 
     $rows = db_items(
         "SELECT o.id, o.order_number, o.order_date, o.total, o.contact_id,
-                c.first_name, c.last_name, c.company, c.email_address,
+                c.first_name, c.last_name, c.company, c.email_address, c.business_country,
                 (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count"
         . ($erp ? ", o.erp_invoice_id, o.erp_account_id, " . (pg_schema_has('orders', 'erp_invoiced_outside') ? 'o.erp_invoiced_outside' : '0') . " AS erp_invoiced_outside, i.full_number AS invoice_number, a.title AS account_title" : "") . "
          FROM orders o
@@ -2595,6 +2706,8 @@ function local_sale_payload($user, $res, $with_customer)
         'field' => (string) $res['field'],
         'line_id' => (int) $res['line_id'],
         'notice' => (string) ($res['notice'] ?? ''),
+        // The line whose date the screen asks for at once.
+        'ask_date' => (int) ($res['ask_date'] ?? 0),
         'field_errors' => isset($res['field_errors']) ? $res['field_errors'] : new stdClass(),
         'cart' => array(
             'id' => $order_id,
@@ -2607,8 +2720,10 @@ function local_sale_payload($user, $res, $with_customer)
             'summary' => local_sale_render_summary($totals, $exempt),
             'agreed' => local_sale_agreed_text($lines, $user),
             'credit' => local_sale_credit_note($user, $totals),
+            'limit' => local_sale_limit_note($order_id),
         ),
         'credit_key' => (string) ($res['credit_key'] ?? ''),
+        'limit_key' => (string) ($res['limit_key'] ?? ''),
         'tax_exempt' => array('on' => $exempt, 'price_label' => local_sale_till_price_label($exempt), 'html' => local_sale_render_tax_exempt()),
     );
 

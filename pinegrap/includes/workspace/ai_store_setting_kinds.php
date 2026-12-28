@@ -65,98 +65,105 @@ function ws_ai_setting_kinds()
     $id = function ($label, $column) {
         return array('int', array(1, 2147483647), $label, $column);
     };
-    $areas = array(
-        'country_codes' => $lines(lang('Countries'), '__country_codes', 300, 50),
-        'states'        => $lines(lang('States'), '__states', 1000, 101),
-    );
+    $areas = function ($countries, $states) use ($lines) {
+        return array(
+            'country_codes' => $lines($countries, '__country_codes', 300, 50),
+            'states'        => $lines($states, '__states', 1000, 101),
+        );
+    };
     $areas_guide = 'country_codes and states (each "country code:state code", e.g. TR:34) are whole lists that replace the stored ones; a country with none of its states listed is covered whole';
     $actions = array('create', 'update', 'delete');
 
     $kinds = array(
         'shipping_method' => array(
             'label'    => lang('Shipping Method'),
+            'area'     => 'shipping',
             'table'    => 'shipping_methods',
             'actions'  => $actions,
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'                       => $text(lang('Name'), 'name'),
-                'description'                => $text(lang('Description'), 'description', 255),
+                'name'                       => $text(lang('Display Name'), 'name'),
+                'description'                => $text(lang('Display Message'), 'description', 255),
                 'code'                       => $text(lang('Code'), 'code'),
-                'enabled'                    => $bool(lang('Enabled'), '__enabled'),
-                'protected'                  => $bool(lang('Offered to staff only'), 'protected'),
-                'available_from'             => $text(lang('Offered from'), '__available_from', 16),
-                'available_until'            => $text(lang('Offered until'), '__available_until', 16),
+                'enabled'                    => $bool(lang('Enabled this shipping method'), '__enabled'),
+                'protected'                  => $bool(lang('Protected'), 'protected'),
+                'available_from'             => $text(lang('Start Time'), '__available_from', 16),
+                'available_until'            => $text(lang('End Time'), '__available_until', 16),
                 'offered_on'                 => $lines(lang('Offered on'), '__offered_on', 7, 9),
-                'street_address'             => $bool(lang('Street addresses'), 'street_address'),
-                'po_box'                     => $bool(lang('PO boxes'), 'po_box'),
+                'street_address'             => $bool(lang('Allow Street Address'), 'street_address'),
+                'po_box'                     => $bool(lang('Allow PO Box'), 'po_box'),
                 'base_rates'                 => $lines(lang('Base Rate'), '__base_rates', 4, 24),
                 'primary_weight_rate'        => $money(lang('Primary Weight Rate'), 'primary_weight_rate'),
                 'secondary_weight_rate'      => $money(lang('Secondary Weight Rate'), 'secondary_weight_rate'),
                 'item_rate'                  => $money(lang('Item Rate'), 'item_rate'),
                 'first_item_excluded'        => $lines(lang('First item not charged'), '__first_item_excluded', 3, 16),
                 'realtime_service'           => array('enum', array_merge(array(''), pg_shipping_method_services()), lang('Live rate service'), 'service'),
-                'realtime_rate'              => $bool(lang('Charge the live rate'), 'realtime_rate'),
+                'realtime_rate'              => $bool(lang('Real-Time Rate'), 'realtime_rate'),
                 'label_driver'               => $text(lang('Label service'), 'label_driver', 32),
                 'label_service'              => $text(lang('Label service code'), 'label_service', 64),
-                'handling_days'              => array('int', array(0, 65535), lang('Handling days'), 'handle_days'),
+                'handling_days'              => array('int', array(0, 65535), lang('Handling Time'), 'handle_days'),
                 'handling_on'                => $lines(lang('Handled on'), '__handling_on', 7, 3),
-                'transit_days'               => array('int', array(0, 65535), lang('Transit days'), 'base_transit_days'),
+                'transit_days'               => array('int', array(0, 65535), lang('Base Transit Time'), 'base_transit_days'),
                 'transit_on'                 => $lines(lang('In transit on'), '__transit_on', 7, 3),
                 'transit_on_saturday'        => $bool(lang('Transit on Saturday'), 'transit_on_saturday'),
                 'transit_on_sunday'          => $bool(lang('Transit on Sunday'), 'transit_on_sunday'),
                 'adjust_transit_for_country' => $bool(lang('Adjust Transit for Country'), 'adjust_transit'),
-                'end_of_day'                 => $text(lang('End of day'), '__end_of_day', 5),
-                'carrier_title'              => $text(lang('Carrier title'), 'carrier_title', 255),
+                'end_of_day'                 => $text(lang('End of Day Time'), '__end_of_day', 5),
+                'carrier_title'              => $text(lang('Carrier Title'), 'carrier_title', 255),
                 'carrier_tax_number'         => $text(lang('Carrier tax number'), 'carrier_vkn', 32),
-                'zone_ids'                   => $lines(lang('Shipping zones'), '__zone_ids', 500, 10),
-                'excluded_transit_dates'     => $lines(lang('Days with no transit'), '__excluded_transit_dates', 1000, 10),
+                'zone_ids'                   => $lines(lang('Allowed Zones'), '__zone_ids', 500, 10),
+                'excluded_transit_dates'     => $lines(lang('Excluded Dates'), '__excluded_transit_dates', 1000, 10),
             ),
-            // When it is offered and what a buyer is charged for it.
-            'tier3'    => array('available_from', 'available_until', 'realtime_service', 'realtime_rate', 'label_driver', 'label_service'),
+            // Whether and when it is offered, who may pick it (protected) and
+            // what a buyer is charged for it.
+            'tier3'    => array('enabled', 'protected', 'available_from', 'available_until', 'realtime_service', 'realtime_rate', 'label_driver', 'label_service'),
             'guide'    => 'How an order is shipped and what it costs. available_from and available_until are YYYY-MM-DD HH:MM, "" for always. offered_on: weekdays "mon" or "mon 14:00" (until that time). base_rates: tiers "from subtotal: rate" in minor units, the first from 0 ("0: 1500", "50000: 0"). first_item_excluded: primary_weight, secondary_weight, item. handling_on and transit_on: mon to sun. zone_ids: shipping zone ids, one a line; in no zone it ships nowhere',
         ),
         'shipping_zone' => array(
             'label'    => lang('Shipping Zone'),
+            'area'     => 'shipping',
             'table'    => 'zones',
             'actions'  => $actions,
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'                  => $text(lang('Name'), 'name'),
+                'name'                  => $text(lang('Shipping Zone Name'), 'name'),
                 'base_rate'             => $money(lang('Base Rate'), 'base_rate'),
                 'primary_weight_rate'   => $money(lang('Primary Weight Rate'), 'primary_weight_rate'),
                 'secondary_weight_rate' => $money(lang('Secondary Weight Rate'), 'secondary_weight_rate'),
                 'item_rate'             => $money(lang('Item Rate'), 'item_rate'),
-            ) + $areas,
+            ) + $areas(lang('Allowed Countries'), lang('Allowed States')),
             'guide'    => 'The rates it adds to a shipping method\'s for an address in it. ' . $areas_guide,
         ),
         'tax_zone' => array(
             'label'      => lang('Tax Zone'),
+            'area'       => 'shipping',
             'table'      => 'tax_zones',
             'actions'    => $actions,
             'required'   => array('name'),
             'names'      => array('name'),
             'fields'     => array(
-                'name' => $text(lang('Name'), 'name'),
-                'rate' => array('decimal', array(0, 100, 3, false), lang('Tax rate'), 'tax_rate'),
+                'name' => $text(lang('Tax Zone Name'), 'name'),
+                'rate' => array('decimal', array(0, 100, 3, false), lang('Rate') . ' (%)', 'tax_rate'),
                 'taxes' => $lines(lang('Taxes'), '__taxes', 100, 70),
-            ) + $areas,
+            ) + $areas(lang('Countries'), lang('States')),
             'ask_always' => true,
             'guide'      => 'rate is a percentage, needed for a new one without taxes. taxes: the named taxes it is the sum of, one a line, "name: rate" ("GST: 5", "QST: 9.975"), a whole list; a zone that has them is changed with taxes, not with rate. ' . $areas_guide,
         ),
         'country' => array(
             'label'    => lang('Country'),
+            'area'     => 'shipping',
             'table'    => 'countries',
             'actions'  => $actions,
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'                    => $text(lang('Name'), 'name'),
+                'name'                    => $text(lang(array('string' => '{var:1} Name', 'vars' => lang('Country'))), 'name'),
                 'code'                    => $text(lang('Code'), 'code'),
                 'zip_code_required'       => $bool(lang('Zip Code Required'), 'zip_code_required'),
-                'transit_adjustment_days' => array('int', array(0, 999999999), lang('Transit Adjustment'), 'transit_adjustment_days'),
-                'default'                 => $bool(lang('Selected by default'), 'default_selected'),
+                'transit_adjustment_days' => array('int', array(0, 999999999), lang('Extra Delivery Days'), 'transit_adjustment_days'),
+                'default'                 => $bool(lang('Selected by Default'), 'default_selected'),
             ),
             // The switch comes off the country that had it.
             'tier3'    => array('default'),
@@ -164,13 +171,14 @@ function ws_ai_setting_kinds()
         ),
         'state' => array(
             'label'    => lang('State'),
+            'area'     => 'shipping',
             'table'    => 'states',
             'actions'  => $actions,
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'       => $text(lang('Name'), 'name'),
-                'code'       => $text(lang('Code'), 'code'),
+                'name'       => $text(lang(array('string' => '{var:1} Name', 'vars' => lang('State'))), 'name'),
+                'code'       => $text(lang('State Code'), 'code'),
                 'country_id' => $id(lang('Country'), 'country_id'),
             ),
             // A move takes the state out of its shipping and tax zones.
@@ -179,22 +187,23 @@ function ws_ai_setting_kinds()
         ),
         'arrival_date' => array(
             'label'    => lang('Arrival Date'),
+            'area'     => 'shipping', 'hint' => 'a delivery day at checkout',
             'table'    => 'arrival_dates',
             'actions'  => $actions,
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'                        => $text(lang('Name'), 'name'),
-                'description'                 => $text(lang('Description'), 'description', 255),
-                'code'                        => $text(lang('Code'), 'code'),
+                'name'                        => $text(lang(array('string' => '{var:1} Name', 'vars' => lang('Arrival Date'))), 'name'),
+                'description'                 => $text(lang(array('string' => '{var:1} Description', 'vars' => lang('Arrival Date'))), 'description', 255),
+                'code'                        => $text(lang('Arrival Date Code'), 'code'),
                 'arrival_date'                => array('date', 0, lang('Arrival Date'), 'arrival_date'),
-                'enabled'                     => $bool(lang('Enabled'), '__enabled'),
+                'enabled'                     => $bool(lang('Enable this Arrival Date'), '__enabled'),
                 'start_date'                  => array('date', 0, lang('Start Date'), 'start_date'),
                 'end_date'                    => array('date', 0, lang('End Date'), 'end_date'),
-                'default'                     => $bool(lang('Selected by default'), 'default_selected'),
-                'sort_order'                  => array('int', array(-32768, 32767), lang('Sort Order'), 'sort_order'),
-                'custom'                      => $bool(lang('The customer enters the date'), 'custom'),
-                'custom_maximum_arrival_date' => array('date', 0, lang('Latest date a customer may enter'), 'custom_maximum_arrival_date'),
+                'default'                     => $bool(lang('Selected by Default'), 'default_selected'),
+                'sort_order'                  => array('int', array(-32768, 32767), lang('Sorting'), 'sort_order'),
+                'custom'                      => $bool(lang('Display Custom Field'), 'custom'),
+                'custom_maximum_arrival_date' => array('date', 0, lang('Latest Allowed Arrival Date'), 'custom_maximum_arrival_date'),
                 'shipping_cutoffs'            => $lines(lang('Shipping Cut-offs'), '__shipping_cutoffs', 100, 40),
             ),
             'tier3'    => array('default'),
@@ -202,6 +211,7 @@ function ws_ai_setting_kinds()
         ),
         'ship_date_adjustment' => array(
             'label'    => lang('Ship Date Adjustment'),
+            'area'     => 'shipping', 'hint' => 'by postal code',
             'table'    => 'ship_date_adjustments',
             'actions'  => $actions,
             'required' => array('zip_code_prefix'),
@@ -216,6 +226,7 @@ function ws_ai_setting_kinds()
         ),
         'verified_address' => array(
             'label'    => lang('Verified Shipping Address'),
+            'area'     => 'shipping',
             'table'    => 'verified_shipping_addresses',
             'actions'  => $actions,
             'required' => array('address_1'),
@@ -232,25 +243,27 @@ function ws_ai_setting_kinds()
         ),
         'referral_source' => array(
             'label'    => lang('Referral Source'),
+            'area'     => 'orders', 'hint' => 'heard of us from',
             'table'    => 'referral_sources',
             'actions'  => $actions,
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'       => $text(lang('Name'), 'name'),
-                'code'       => $text(lang('Code'), 'code'),
+                'name'       => $text(lang('Referral Source Name'), 'name'),
+                'code'       => $text(lang('Referral Source Code'), 'code'),
                 'sort_order' => array('int', array(0, 999), lang('Sort Order'), 'sort_order'),
             ),
             'guide'    => 'An answer to "how did you hear of us"; a new one needs name and code',
         ),
         'currency' => array(
             'label'      => lang('Currency'),
+            'area'       => 'shipping',
             'table'      => 'currencies',
             'actions'    => $actions,
             'required'   => array('name'),
             'names'      => array('name'),
             'fields'     => array(
-                'name'          => $text(lang('Name'), 'name', 100),
+                'name'          => $text(lang(array('string' => '{var:1} Name', 'vars' => lang('Currency'))), 'name', 100),
                 'code'          => array('code', 3, lang('Code'), 'code'),
                 'symbol'        => $text(lang('Symbol'), '__symbol', 10),
                 'exchange_rate' => array('decimal', array(0, 9999999999, 8, false), lang('Exchange Rate'), 'exchange_rate'),
@@ -262,6 +275,7 @@ function ws_ai_setting_kinds()
         ),
         'exchange_rates' => array(
             'label'      => lang('Exchange Rates'),
+            'area'       => 'shipping', 'hint' => 'refresh all',
             'table'      => 'currencies',
             'actions'    => array('create'),
             'required'   => array('refresh'),
@@ -338,6 +352,20 @@ function ws_ai_setting_call($call)
     } finally {
         api_send_capture($was);
     }
+}
+
+/**
+ * Loads the functions of the store.* routes this file calls.
+ *
+ * @return void
+ */
+function ws_ai_setting_load()
+{
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_regions.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_lookups.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_currencies.php');
 }
 
 /**
@@ -483,6 +511,8 @@ function ws_ai_setting_prepare($type, $record, $values, $user_id)
     $params = ws_ai_setting_params($values);
 
     return ws_ai_setting_call(function () use ($type, $record, $params, $user_id) {
+        ws_ai_setting_load();
+
         switch ($type) {
             case 'shipping_method':
                 return api_store_shipping_method_write_prepare($params, $record);
@@ -533,6 +563,8 @@ function ws_ai_setting_check($viewer, $type, $action, $record, $values)
         }
 
         $done = ws_ai_setting_call(function () use ($record) {
+            ws_ai_setting_load();
+
             return api_store_currency_delete_refusal($record)[1];
         });
 
@@ -639,6 +671,7 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
 {
     $id = is_array($record) ? (int) $record['id'] : 0;
     $user_id = (int) $viewer['id'];
+    $renamed = '';
 
     if (($action !== 'create') && ($id <= 0)) {
         return array('ok' => false, 'error' => lang('That record could not be found.'), 'id' => 0);
@@ -663,6 +696,10 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
             return ws_ai_setting_rates_write($user_id);
         }
 
+        if ($action === 'update') {
+            $renamed = ws_ai_setting_renamed($type, $id, (string) ($record['name'] ?? ''), array('name' => $prepared['value']['columns']['name'] ?? null));
+        }
+
         $id = ws_ai_setting_save($type, (array) $prepared['value'], $user_id);
 
         if ($id <= 0) {
@@ -676,7 +713,30 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
     ws_change_log(lang(array('string' => $sentence, 'vars' => array(ws_change_types()[$type]['label'], ($name !== '') ? $name : '#' . $id))));
     ws_ai_setting_pages_old();
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $renamed);
+}
+
+/**
+ * What a shipping method's change of name does to the orders that already
+ * used it (pg_shipping_method_renamed_text()): on the card while the change
+ * waits, and beside it once it is written. '' for every other kind, and for
+ * a change that leaves the name out or as it is, which reads nothing.
+ *
+ * @param string $type
+ * @param int    $id
+ * @param string $stored the name the record has
+ * @param array  $values field => the value the change writes
+ * @return string plain text
+ */
+function ws_ai_setting_renamed($type, $id, $stored, $values)
+{
+    if (($type !== 'shipping_method') || !isset($values['name'])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_rename.php');
+
+    return pg_shipping_method_renamed_text($id, $stored, (string) $values['name']);
 }
 
 /**
@@ -689,7 +749,7 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
  */
 function ws_ai_setting_rates_write($user_id)
 {
-    $username = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user_id . "'");
+    $username = ws_account_username($user_id);
     $refresh = pg_store_currency_rates_run($user_id, $username);
 
     if (!empty($refresh['wanted']) && !$refresh['reached']) {
@@ -745,6 +805,8 @@ function ws_ai_setting_record_of($type, $row)
  */
 function ws_ai_setting_extras($type, $row)
 {
+    ws_ai_setting_load();
+
     $id = (int) $row['id'];
 
     if (($type === 'shipping_zone') || ($type === 'tax_zone')) {
@@ -774,6 +836,7 @@ function ws_ai_setting_extras($type, $row)
     }
 
     if ($type === 'ship_date_adjustment') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/ship_date_adjustment_form.php');
         $fields = pg_ship_date_adjustment_form_fields((int) $row['adjustment']);
 
         return array('__days' => (int) $fields['adjustment_days'], '__direction' => (string) $fields['adjustment_type']);
@@ -798,6 +861,8 @@ function ws_ai_setting_extras($type, $row)
  */
 function ws_ai_setting_method_extras($row, $zone_ids, $dates)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store.php');
+
     $shown = api_store_shipping_method_present($row, $zone_ids, $dates);
     $moment = function ($column, $always) use ($shown, $row) {
         return ($shown[$always] === null) ? '' : substr((string) $row[$column], 0, 16);
@@ -850,7 +915,7 @@ function ws_ai_setting_show($type, $name, $value, $record_id = 0)
     if ((($name === 'realtime_service') || ($name === 'direction')) && is_string($value)) {
         $words = array('' => lang('(empty)'), 'earlier' => lang('Earlier'), 'later' => lang('Later'));
 
-        return $words[$value] ?? $value;
+        return $words[$value] ?? null;
     }
 
     $tables = array('zone_ids' => 'zones', 'country_id' => 'countries', 'state_id' => 'states', 'shipping_method_id' => 'shipping_methods');
@@ -950,7 +1015,7 @@ function ws_ai_setting_rows($kind, $try, $id = 0)
 
     $out = array();
 
-    foreach ((array) db_items("SELECT * FROM " . $type['table'] . " WHERE " . implode(' OR ', $where) . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX) as $row) {
+    foreach ((array) db_items("SELECT *" . ws_ai_changed_sql($type['table']) . " FROM " . $type['table'] . " WHERE " . implode(' OR ', $where) . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX) as $row) {
         $row = ws_ai_setting_record_of($kind, $row);
         $line = array('type' => $kind, 'id' => (int) $row['id']);
 
@@ -958,7 +1023,7 @@ function ws_ai_setting_rows($kind, $try, $id = 0)
             $line[$name] = ws_change_current_value($field, $row);
         }
 
-        $out[] = $line;
+        $out[] = ($id > 0) ? ws_ai_changed_line($line + ws_ai_changed_of($row)) : $line;
     }
 
     return $out;

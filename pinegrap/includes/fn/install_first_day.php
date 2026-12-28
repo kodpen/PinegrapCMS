@@ -107,9 +107,18 @@ function pg_install_url_scheme($stored)
 // What the Language step's "An unfinished restore" alert tells to do: a
 // backup is continued by choosing it again; a new site from the baseline
 // ($baseline) by installing a new site again with a design template or
-// with the design chosen later, the two that load the baseline. Pure but for lang().
-function pg_install_unfinished_restore_hint($baseline)
+// with the design chosen later, the two that load the baseline. $swapped: the
+// loaded tables are the site's already, and what follows them is missing.
+// Pure but for lang().
+function pg_install_unfinished_restore_hint($baseline, $swapped = false, $closed = false)
 {
+    if ($swapped) {
+        return $baseline
+            ? lang('The database is the new site\'s already, but its installation did not finish. Install a new site again, with a design template or with the design chosen later, to continue where it stopped.')
+            : lang('The database is the backup\'s already, but the restore did not finish. Choose the same backup and start the installation to finish it.')
+                . ($closed ? '' : ' ' . lang('Discarding only forgets this restore and leaves the site as it is now.'));
+    }
+
     return $baseline
         ? lang('The site still runs on its own tables. Install a new site again, with a design template or with the design chosen later, to continue where it stopped, or discard what was loaded.')
         : lang('The site still runs on its own tables. Choose the same backup and start the installation to continue where it stopped, or discard what was loaded.');
@@ -511,8 +520,7 @@ function pg_install_order_shipped_profile($language, $from_name, $email_address)
 // template takes away the starter's pages, and with them the page of its
 // own shipping e-mail), and mark it to become a flow at the general job's
 // first tick (includes/fn/campaign_profile_switch.php), as the profiles of an
-// upgraded site do; where data/ cannot be written it stays a profile. Asked
-// again once the flow is made, it leaves all as it is: the profile turned on
+// upgraded site do. Asked again once the flow is made, it leaves all as it is: the profile turned on
 // again would mail beside its flow. Returns what was done: 'keep', 'enable',
 // 'add', or '' when a query failed.
 function pg_install_order_shipped_mail($language, $user_id)

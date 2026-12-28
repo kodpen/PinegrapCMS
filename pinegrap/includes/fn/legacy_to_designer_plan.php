@@ -318,6 +318,19 @@ function pg_ltd_widget_name($style_name, $kind)
 }
 
 /**
+ * Whether the widget made from a region starts with the editor's own layout
+ * in a moved design: the other kinds are drawn with the region's own markup
+ * (legacy_region_starters.php) and look as before.
+ *
+ * @param string $kind
+ * @return bool
+ */
+function pg_ltd_widget_new_look($kind)
+{
+    return in_array($kind, array('ad_region', 'comments'), true);
+}
+
+/**
  * The settings a widget made from a region node starts with: its kind and
  * the region's name, or for a login, cart or comments block region the
  * widget's defaults, the keys _swTypeDefaults() gives these kinds (the
@@ -338,6 +351,7 @@ function pg_ltd_widget_config($target)
     } elseif ($kind === 'comments') {
         // The new widget's look: the starter layout's options
         // (pg_comments_widget_new_look_options()).
+        pg_widget_load('comments');
         $cfg += array('order' => 'oldest', 'featured' => 'first', 'per_page' => 0) + pg_comments_widget_new_look_options();
     }
     return $cfg;
@@ -369,14 +383,15 @@ function pg_ltd_widget_config($target)
  *                      classic head loaded CSS after it, else ''),
  *                      'stays' (pg_ltd_stay_targets()), 'custom_layouts'
  *                      (int), 'designer_php' (designer region names
- *                      holding PHP), 'types' (pg_ltd_type_target() rows)
+ *                      holding PHP), 'types' (pg_ltd_type_target() rows),
+ *                      'lost' (pg_legacy_own_files_lost())
  * @return array  'skip' ('' or a reason code), 'components' (list of
  *                array('kind' => 'common'|'designer', 'name', 'exists')),
  *                'frame' ('make'|'update'), 'frame_split', 'frame_parts',
  *                'pages' (rows with 'action': 'tree', 'keep', 'regions' or
  *                'held'), 'widgets', 'warnings', 'writes' (int),
- *                'stays', 'custom_layouts', 'designer_php', 'types' (the
- *                facts' own, empty for a refused style)
+ *                'stays', 'custom_layouts', 'designer_php', 'types',
+ *                'lost' (the facts' own, empty for a refused style)
  */
 function pg_ltd_plan_style($facts)
 {
@@ -384,6 +399,7 @@ function pg_ltd_plan_style($facts)
     $frame = isset($f['frame']) && is_array($f['frame']) ? $f['frame'] : array('designer' => array(), 'widgets' => array(), 'page_regions' => 0);
     $split = !empty($f['frame_split']);
     $none = array('common' => array(), 'designer' => array(), 'widgets' => array(), 'page_regions' => 0);
+    $no_loss = array('files' => array(), 'when' => array(), 'php' => array());
     $out = array('skip' => '', 'components' => array(), 'frame' => empty($f['frame_exists']) ? 'make' : 'update',
                  'frame_split' => $split, 'frame_parts' => $split ? (int)($f['frame_parts'] ?? 0) : 0,
                  'pages' => array(), 'widgets' => $frame['widgets'],
@@ -391,6 +407,7 @@ function pg_ltd_plan_style($facts)
                  'warnings' => array_values((array)($f['warnings'] ?? array())), 'writes' => 0,
                  'stays' => array_values((array)($f['stays'] ?? array())), 'custom_layouts' => (int)($f['custom_layouts'] ?? 0),
                  'types' => array_values((array)($f['types'] ?? array())),
+                 'lost' => array_merge($no_loss, (array)($f['lost'] ?? array())),
                  'designer_php' => array_values(array_map('strval', (array)($f['designer_php'] ?? array()))));
     if ((string)($f['refusal'] ?? '') !== '') {
         $out['skip'] = 'refusal';
@@ -400,6 +417,7 @@ function pg_ltd_plan_style($facts)
         $out['custom_layouts'] = 0;
         $out['types'] = array();
         $out['designer_php'] = array();
+        $out['lost'] = $no_loss;
         return $out;
     }
     // The design prints its theme after all of its stylesheets; CSS the
@@ -457,10 +475,13 @@ function pg_ltd_plan_style($facts)
  *
  * @param array $styles  list of array('id', 'name', 'pages' (page ids), 'css',
  *                       'js' (the importer's asset entries of its code))
+ * @param string $path                PATH
+ * @param string $software_directory  SOFTWARE_DIRECTORY; "{path}x.css" and
+ *                                    "/x.css" are one file
  * @return array  'css', 'js': asset entries in the order they first stand;
  *                a kept row carries 'pages' and 'styles' (the names)
  */
-function pg_ltd_set_assets($styles)
+function pg_ltd_set_assets($styles, $path, $software_directory)
 {
     $with_pages = 0;
     foreach ((array)$styles as $s) {
@@ -490,7 +511,7 @@ function pg_ltd_set_assets($styles)
                     }
                     continue;
                 }
-                $k = $type . '|' . $content;
+                $k = $type . '|' . pg_designer_resolve_output_placeholders($content, (string)$path, (string)$software_directory);
                 if (!isset($files[$k])) {
                     $files[$k] = $a;
                     $order[] = array('file', $k);
@@ -549,7 +570,9 @@ function pg_ltd_set_assets($styles)
  *                array('setting', 'from', 'to'): what its pages would show
  *                differently), 'writes' (its own, the design not counted)),
  *                'mobile_pages' (pages of its moving styles that have a
- *                mobile style), 'skip' ('', 'empty' or 'no_pages'), 'writes'
+ *                mobile style), 'lost' (pg_legacy_own_files_lost()'s lists,
+ *                each entry => names of the moving styles it holds for),
+ *                'skip' ('', 'empty' or 'no_pages'), 'writes'
  */
 function pg_ltd_plan_set($facts)
 {
@@ -559,7 +582,7 @@ function pg_ltd_plan_set($facts)
                  'settings' => (array)($f['settings'] ?? array()), 'social_on' => !empty($f['social_on']),
                  'mobile_on' => !empty($f['mobile_on']),
                  'assets' => isset($f['assets']) && is_array($f['assets']) ? $f['assets'] : array('css' => array(), 'js' => array()),
-                 'styles' => array(), 'mobile_pages' => 0, 'skip' => '', 'writes' => 0);
+                 'styles' => array(), 'mobile_pages' => 0, 'lost' => array('files' => array(), 'when' => array(), 'php' => array()), 'skip' => '', 'writes' => 0);
     $moving = 0;
     $pages = 0;
     $made_common = array();
@@ -606,6 +629,9 @@ function pg_ltd_plan_set($facts)
         if ($plan['skip'] !== '') continue;
         ++$moving;
         $pages += count($plan['pages']);
+        foreach (array_keys($out['lost']) as $kind) {
+            foreach ($plan['lost'][$kind] as $text) $out['lost'][$kind][(string)$text][] = (string)($s['name'] ?? '');
+        }
         $out['writes'] += $plan['writes'] - 1;
         if ($out['mobile_on']) $out['mobile_pages'] += (int)($s['mobile_pages'] ?? 0);
     }
@@ -624,16 +650,16 @@ function pg_ltd_plan_set($facts)
  * still to make components, its frame's targets, the frame component made
  * before, its pages with their holders, the importer's warnings and asset
  * entries ('_css', '_js', the style's own design files made managed ones as
- * the editor's open makes them).
+ * the editor's open makes them), its code ('_code').
  *
  * @param array $s          a pg_ltd_report() entry
  * @param array $converted  common region id => true for those already components
- * @return array  pg_ltd_plan_style()'s facts plus '_css', '_js'
+ * @return array  pg_ltd_plan_style()'s facts plus '_css', '_js', '_code'
  */
 function pg_ltd_plan_facts($s, $converted)
 {
     $facts = array('refusal' => $s['refusal'], 'common' => array(), 'pages' => array(), 'warnings' => array(),
-                   'designer_made' => array(), 'frame_exists' => false, '_css' => array(), '_js' => array());
+                   'designer_made' => array(), 'frame_exists' => false, '_css' => array(), '_js' => array(), '_code' => '');
     // What the pages' trees will hold for the page_parts step: the frame's
     // page content, copied into each page, the trees kept and the page
     // regions taken in.
@@ -669,6 +695,7 @@ function pg_ltd_plan_facts($s, $converted)
         $files = pg_classic_style_frame_assets($frame);
         $facts['_css'] = $files['css'];
         $facts['_js'] = $files['js'];
+        $facts['_code'] = $code;
         foreach ($facts['frame']['designer'] as $name) {
             $made = db_value("SELECT sc.id FROM shared_components sc
                               JOIN cregion ON sc.category = CONCAT('cregion:', cregion.cregion_id)
@@ -680,7 +707,7 @@ function pg_ltd_plan_facts($s, $converted)
                 ? "category LIKE '" . e(pg_classic_style_part_category_like($s['id'])) . "'"
                 : "category = '" . e(pg_classic_style_component_category($s['id'])) . "'") . " LIMIT 1");
         // The theme the design will load, when the head loaded CSS after it.
-        if (pg_legacy_style_css_after_theme($code)) {
+        if (pg_legacy_style_css_after_theme(pg_legacy_own_files_mask(pg_legacy_own_files_code($code))['code'])) {
             $active = pg_legacy_design_activated_themes();
             $theme = pg_legacy_design_theme(array(
                 'own'         => db_item("SELECT files.id, files.name FROM style JOIN files ON style.theme_id = files.id
@@ -736,12 +763,8 @@ function pg_ltd_plan_facts($s, $converted)
     $facts['custom_layouts'] = (int)($s['custom_layouts'] ?? 0);
     $facts['types'] = array();
     if ($own_system) {
-        $hosted = pg_hosted();
         // Drawn by this style's layout type override until the move.
-        foreach (pg_classic_type_facts(array_keys($own_system), (string)($s['layout_type'] ?? '')) as $page_id => $t) {
-            if (!empty($t['modified']) && !$hosted) $t['dropped'] = pg_ltd_type_file_dropped($page_id, $t);
-            $facts['types'][] = pg_ltd_type_target($own_system[$page_id], $t, $hosted);
-        }
+        $facts['types'] = array_column(pg_ltd_type_targets($own_system, (string)($s['layout_type'] ?? '')), 'target');
     }
     $facts['designer_php'] = array();
     if ($s['refusal'] === '') {
@@ -823,16 +846,21 @@ function pg_ltd_plan($style_ids, $set_keys = array())
             foreach (array_merge($s['own'], $s['folder']) as $p) $pages[] = (int)$p['page_id'];
             $assets[] = array('id' => $s['id'], 'name' => $s['name'], 'pages' => $pages, 'css' => $facts['_css'], 'js' => $facts['_js']);
         }
+        // Every page of the set loads the set's rows: what one style's code
+        // loads is looked for in them.
+        $rows = pg_ltd_set_assets($assets, PATH, SOFTWARE_DIRECTORY);
+        foreach ($styles as $i => $s) $styles[$i]['facts']['lost'] = pg_legacy_own_files_lost($s['facts']['_code'], $rows, PATH, SOFTWARE_DIRECTORY);
         $out[] = pg_ltd_plan_set(array('key' => $set['key'], 'name' => $set['name'], 'theme' => $set['theme'],
                                        'collection' => $set['collection'], 'settings' => $set['settings'],
                                        'social_on' => defined('SOCIAL_NETWORKING') && SOCIAL_NETWORKING,
                                        'mobile_on' => defined('MOBILE') && MOBILE,
-                                       'styles' => $styles, 'assets' => pg_ltd_set_assets($assets)));
+                                       'styles' => $styles, 'assets' => $rows));
     }
     foreach ($report as $s) {
         if (!isset($want[$s['id']])) continue;
-        $out[] = array_merge(array('kind' => 'style', 'id' => $s['id'], 'name' => $s['name'], 'state' => $s['state']),
-                             pg_ltd_plan_style(pg_ltd_plan_facts($s, $converted)));
+        $facts = pg_ltd_plan_facts($s, $converted);
+        $facts['lost'] = pg_legacy_own_files_lost($facts['_code'], array('css' => $facts['_css'], 'js' => $facts['_js']), PATH, SOFTWARE_DIRECTORY);
+        $out[] = array_merge(array('kind' => 'style', 'id' => $s['id'], 'name' => $s['name'], 'state' => $s['state']), pg_ltd_plan_style($facts));
     }
     return $out;
 }
@@ -972,13 +1000,58 @@ function pg_ltd_plan_html($p)
             <ul class="small mb-0 ps-12">' . pg_ltd_plan_items($p) . '</ul>
         </div>';
     }
-    // The three groups first; every line of what is written stays folded
+    // What the pages lose, then the three groups; every line of what is written stays folded
     // under them.
     return '
         <section class="ltd-plan mb-7" aria-label="' . h($p['name']) . '">
-            <h3 class="h6 mb-3">' . h($p['name']) . '</h3>' . $groups . '
+            <h3 class="h6 mb-3">' . h($p['name']) . '</h3>' . pg_ltd_plan_lost_html($p) . $groups . '
             <details class="small mt-3"><summary>' . h(lang('What is written, line by line')) . '</summary>' . $detail . '</details>
         </section>';
+}
+
+/**
+ * The warning over a set (or a style moved alone) whose pages would load
+ * other files than their classic style's code loads: each lost file by its
+ * address, the PHP that may load more by its text, and the files a condition
+ * held back. The move stays possible.
+ *
+ * @param array $p  a pg_ltd_plan() entry
+ * @return string  '' when nothing is lost
+ */
+function pg_ltd_plan_lost_html($p)
+{
+    $lost = (array)($p['lost'] ?? array());
+    $set = ($p['kind'] ?? '') === 'set';
+    if (($p['skip'] ?? '') !== '') return '';
+    // A set names the styles of each entry; a style moved alone lists the
+    // entries themselves.
+    $list = function ($entries) use ($set) {
+        $rows = '';
+        foreach ($entries as $text => $names) {
+            $rows .= '<li><code class="text-break">' . h($set ? $text : $names) . '</code>'
+                . ($set ? ' <span class="fg-secondary">' . h(implode(', ', array_slice($names, 0, 5)) . (count($names) > 5 ? ' +' . pg_format_number(count($names) - 5, 0) : '')) . '</span>' : '') . '</li>';
+        }
+        return '<ul class="list-unstyled small mt-2 mb-0">' . $rows . '</ul>';
+    };
+    $files = (array)($lost['files'] ?? array());
+    $parts = array();
+    if ($files) {
+        $parts[] = '<div class="fw-semibold">' . h(lang(array('string' => 'These pages will look or work differently after the move: the design does not load {var:1} of the stylesheets, scripts and links of the classic pages.', 'vars' => array(pg_format_number(count($files), 0))))) . '</div>'
+            . $list($files)
+            . '<div class="small mt-2">' . h(lang('To keep a file, write its plain address in the classic style before the move, or add the file to the design afterwards.')) . '</div>';
+    }
+    if (!empty($lost['php'])) {
+        $parts[] = '<div class="fw-semibold">' . h(lang('This PHP may load more files. It does not run in the design: check the pages after the move.')) . '</div>' . $list((array)$lost['php']);
+    }
+    if (!empty($lost['when'])) {
+        $parts[] = '<div class="fw-semibold">' . h(lang('The classic pages load these files only under a condition; the design loads them on every page.')) . '</div>' . $list((array)$lost['when']);
+    }
+    if (!$parts) return '';
+    return '
+            <div class="alert theme-warning d-flex align-items-start gap-3 mb-5" role="note">
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                <div class="flex-grow-1 min-w-0 d-flex flex-column gap-4"><div>' . implode('</div><div>', $parts) . '</div></div>
+            </div>';
 }
 
 /**
@@ -1127,12 +1200,27 @@ function pg_ltd_tree_has_own_system($tree)
 }
 
 /**
+ * The widget kinds whose pages were measured to look the same after the
+ * run's types step, on both starting sites, on a wide screen and a phone:
+ * the only ones it converts. None is yet: the starter layouts are drawn in
+ * another look than a classic theme's, and a converted layout file loses the
+ * theme's own arrangement on most pages.
+ *
+ * @return array  widget kinds
+ */
+function pg_ltd_type_kinds_measured()
+{
+    return array();
+}
+
+/**
  * What the run's types step does with a page whose own System region a
- * widget stands in for: 'convert' (the stock layout, every setting held by
- * the widget), 'held' (a type setting the widget cannot hold, named in
- * 'held') or 'file' (its own layout file, which drops pieces the widget has
- * no element for, or was not read). A layout file the converter takes
- * whole ($facts 'dropped' empty, pg_layout_convert()) is 'convert' with
+ * widget stands in for: 'convert' (a kind measured to look the same,
+ * pg_ltd_type_kinds_measured()), 'look' (any other kind: its widget would
+ * change how the page looks), 'held' (a type setting the widget cannot hold,
+ * named in 'held') or 'file' (its own layout file, which drops pieces the
+ * widget has no element for, or was not read). A page whose layout file the
+ * converter takes whole ($facts 'dropped' empty, pg_layout_convert()) has
  * 'file' true. A hosted site draws no layout file, so its pages are never
  * 'file'. Pure.
  *
@@ -1140,21 +1228,66 @@ function pg_ltd_tree_has_own_system($tree)
  * @param array  $facts   a pg_classic_type_facts() entry, with 'dropped'
  *                        (pg_ltd_type_file_dropped()) for a layout file read
  * @param bool   $hosted
+ * @param array|null $measured  the kinds that convert,
+ *                              pg_ltd_type_kinds_measured() when null
  * @return array  'page_name', 'kind', 'state', 'held' (codes), 'file' (true
- *                for a layout file that converts)
+ *                for a layout file that drops nothing)
  */
-function pg_ltd_type_target($page_name, $facts, $hosted)
+function pg_ltd_type_target($page_name, $facts, $hosted, $measured = null)
 {
+    if ($measured === null) $measured = pg_ltd_type_kinds_measured();
     $held = array_values(array_map('strval', (array)($facts['held'] ?? array())));
     $file = !empty($facts['modified']) && !$hosted;
     if ($file && (!isset($facts['dropped']) || !is_array($facts['dropped']) || $facts['dropped'])) {
         $state = 'file';
     } else {
-        $state = $held ? 'held' : 'convert';
+        $state = $held ? 'held' : (in_array((string)($facts['kind'] ?? ''), $measured, true) ? 'convert' : 'look');
     }
     $out = array('page_name' => (string)$page_name, 'kind' => (string)($facts['kind'] ?? ''), 'state' => $state, 'held' => $held);
-    if ($file && $state === 'convert') $out['file'] = true;
+    if ($file && $state !== 'file') $out['file'] = true;
     return $out;
+}
+
+/**
+ * The pages of $names whose page type has a widget, each with what the types
+ * step does with it: the dry runs and the run read them here, so they never
+ * decide differently. What a layout file drops is read first
+ * (pg_ltd_type_file_dropped()).
+ *
+ * @param array  $names        page id => page name
+ * @param string $layout_type  the layout type override of the style or design
+ *                             that draws them
+ * @return array  page id => array('target' => pg_ltd_type_target(),
+ *                'facts' => the page's pg_classic_type_facts() entry)
+ */
+function pg_ltd_type_targets($names, $layout_type)
+{
+    if (!$names) return array();
+    $hosted = pg_hosted();
+    $out = array();
+    foreach (pg_classic_type_facts(array_keys($names), $layout_type) as $page_id => $facts) {
+        if (!empty($facts['modified']) && !$hosted) $facts['dropped'] = pg_ltd_type_file_dropped($page_id, $facts);
+        $out[(int)$page_id] = array('target' => pg_ltd_type_target($names[$page_id], $facts, $hosted), 'facts' => $facts);
+    }
+    return $out;
+}
+
+/**
+ * The names of the pages that convert ('convert') and of those that stay
+ * because their widget would change how they look ('look'), each once: the
+ * count the dry run shows and the one the run reports. Pure.
+ *
+ * @param array $targets  pg_ltd_type_target() rows
+ * @return array  'convert', 'look' (lists of page names)
+ */
+function pg_ltd_type_names($targets)
+{
+    $out = array('convert' => array(), 'look' => array());
+    foreach ((array)$targets as $t) {
+        $state = (string)($t['state'] ?? '');
+        if (isset($out[$state])) $out[$state][] = (string)$t['page_name'];
+    }
+    return array_map(function ($names) { return array_values(array_unique($names)); }, $out);
 }
 
 /**
@@ -1170,6 +1303,7 @@ function pg_ltd_type_file_dropped($page_id, $facts)
 {
     $code = pg_ltd_type_file_code($page_id, $facts);
     if ($code === null) return null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
     $r = pg_layout_convert((string)$facts['type'], $code, array('state' => (array)($facts['state'] ?? array())));
     return $r['ok'] ? $r['dropped'] : null;
 }
@@ -1192,7 +1326,8 @@ function pg_ltd_type_file_code($page_id, $facts)
  * common regions, designer regions, menus and widgets, each with the names
  * behind its count), what stays code and is drawn as on the site (each
  * thing with its reason) and what is skipped (held pages, refused styles,
- * a set with nothing to move). A set gathers its styles' groups.
+ * a set with nothing to move). A set gathers its styles' groups. A page
+ * type that stays can be converted by hand: 'by_hand' says one is listed.
  *
  * Pure: no query.
  *
@@ -1201,17 +1336,18 @@ function pg_ltd_type_file_code($page_id, $facts)
  *                'code' (list of array('label', 'count', 'names',
  *                'reason'), a row a kind), 'skipped'
  *                (list of array('label', 'reason')), 'common' (bool: a
- *                common region becomes a component)
+ *                common region becomes a component), 'by_hand' (bool)
  */
 function pg_ltd_plan_groups($p)
 {
-    $out = array('editable' => array(), 'code' => array(), 'skipped' => array(), 'common' => false);
-    $editable = array('content' => array(), 'common' => array(), 'designer' => array(), 'widgets' => array(), 'types' => array());
+    $out = array('editable' => array(), 'code' => array(), 'skipped' => array(), 'common' => false, 'by_hand' => false);
+    $editable = array('content' => array(), 'common' => array(), 'designer' => array(), 'widgets' => array(), 'new_look' => array(), 'types' => array());
     $code = array();
     $layouts = 0;
     // Page name lists by the type setting that keeps a page a System region.
     $held = array();
-    $add = function ($s) use (&$out, &$editable, &$code, &$layouts, &$held) {
+    $types = array();
+    $add = function ($s) use (&$out, &$editable, &$code, &$layouts, &$held, &$types) {
         if ($s['skip'] === 'refusal') {
             $out['skipped'][] = array('label' => (string)$s['name'], 'reason' => lang('The Page Design Studio does not open this style.'));
             return;
@@ -1233,15 +1369,16 @@ function pg_ltd_plan_groups($p)
         foreach ((array)($parts['common'] ?? array()) as $name) $editable['common'][] = (string)$name;
         foreach ((array)($parts['designer'] ?? array()) as $name) $editable['designer'][] = (string)$name;
         foreach (array_merge((array)$s['widgets'], (array)($parts['widgets'] ?? array())) as $w) {
-            $editable['widgets'][] = pg_ltd_widget_target_label($w);
+            $editable[pg_ltd_widget_new_look((string)$w['kind']) ? 'new_look' : 'widgets'][] = pg_ltd_widget_target_label($w);
         }
         foreach ((array)($s['stays'] ?? array()) as $r) $code[$r['type'] . "\n" . $r['name']] = $r;
         foreach ((array)($s['designer_php'] ?? array()) as $name) $code["designer_php\n" . $name] = array('type' => 'designer_php', 'name' => (string)$name);
         $layouts += (int)($s['custom_layouts'] ?? 0);
         foreach ((array)($s['types'] ?? array()) as $t) {
-            if (($t['state'] ?? '') === 'convert') $editable['types'][] = (string)$t['page_name'];
-            // A layout file that converts is not left as code.
-            if (($t['state'] ?? '') === 'convert' && !empty($t['file'])) --$layouts;
+            $types[] = $t;
+            // A layout file that drops nothing is not one with pieces that
+            // have no element: its page has a row of its own.
+            if (!empty($t['file'])) --$layouts;
             if (($t['state'] ?? '') !== 'held') continue;
             foreach ((array)$t['held'] as $c) $held[(string)$c][] = (string)$t['page_name'];
         }
@@ -1258,11 +1395,15 @@ function pg_ltd_plan_groups($p)
         $add($p);
     }
 
+    $type_names = pg_ltd_type_names($types);
+    $editable['types'] = $type_names['convert'];
     $labels = array('content' => lang('Page content'), 'common' => lang('Common regions'),
-                    'designer' => lang('Designer regions'), 'widgets' => lang('Menus and widgets'), 'types' => lang('Page types'));
+                    'designer' => lang('Designer regions'), 'widgets' => lang('Menus and widgets'),
+                    'new_look' => lang('New look'), 'types' => lang('Page types'));
     foreach ($editable as $key => $names) {
         $names = array_values(array_unique($names));
-        if ($names) $out['editable'][] = array('key' => $key, 'label' => $labels[$key], 'names' => $names);
+        if ($names) $out['editable'][] = array('key' => $key, 'label' => $labels[$key], 'names' => $names)
+            + ($key === 'new_look' ? array('reason' => lang('They look different after the move: check them.')) : array());
     }
     $out['common'] = !empty($editable['common']);
 
@@ -1284,6 +1425,11 @@ function pg_ltd_plan_groups($p)
         if (!isset($by_kind[$type])) continue;
         $out['code'][] = array('label' => $kind[0], 'count' => $by_kind[$type]['count'], 'names' => $by_kind[$type]['names'], 'reason' => $kind[1]);
     }
+    if ($type_names['look']) {
+        $out['code'][] = array('label' => lang('Page types'), 'count' => count($type_names['look']), 'names' => $type_names['look'],
+                               'reason' => lang('Its widget would change how the page looks: these pages stay System regions.'));
+    }
+    $out['by_hand'] = ($type_names['look'] || $held || $layouts > 0);
     if ($layouts > 0) {
         $out['code'][] = array('label' => lang('Pages with a custom layout'), 'count' => $layouts, 'names' => array(),
                                'reason' => lang('Its layout has pieces that have no design element.'));
@@ -1320,7 +1466,7 @@ function pg_ltd_plan_groups_html($groups)
     $label = function ($text, $n) {
         return '<div class="pg-group-label">' . h($text) . ' <span class="pg-group-label-count">' . h(pg_format_number($n, 0)) . '</span></div>';
     };
-    $icons = array('content' => 'bi-file-earmark-richtext', 'common' => 'bi-layers', 'designer' => 'bi-bounding-box', 'widgets' => 'bi-grid-1x2', 'types' => 'bi-window-stack');
+    $icons = array('content' => 'bi-file-earmark-richtext', 'common' => 'bi-layers', 'designer' => 'bi-bounding-box', 'widgets' => 'bi-grid-1x2', 'new_look' => 'bi-palette', 'types' => 'bi-window-stack');
 
     $out = '';
     if ($groups['editable']) {
@@ -1328,7 +1474,8 @@ function pg_ltd_plan_groups_html($groups)
         $rows = '';
         foreach ($groups['editable'] as $r) {
             $total += count($r['names']);
-            $rows .= $row('pg-tone-teal', $icons[$r['key']], $r['label'], pg_format_number(count($r['names']), 0), $names($r['names']));
+            $rows .= $row(isset($r['reason']) ? 'pg-tone-amber' : 'pg-tone-teal', $icons[$r['key']], $r['label'], pg_format_number(count($r['names']), 0),
+                (isset($r['reason']) ? '<div class="pg-list-row-text">' . h($r['reason']) . '</div>' : '') . $names($r['names']));
         }
         $out .= $label(lang('Becomes editable'), $total) . '<div class="ltd-plan-rows">' . $rows . '</div>';
     }
@@ -1341,6 +1488,10 @@ function pg_ltd_plan_groups_html($groups)
                 '<div class="pg-list-row-text">' . h($r['reason']) . '</div>' . ($r['names'] ? $names($r['names']) : ''));
         }
         $out .= $label(lang('Stays code, drawn as on the site'), $total) . '<div class="ltd-plan-rows">' . $rows . '</div>';
+        if (!empty($groups['by_hand'])) {
+            $out .= '<p class="pg-field-help"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>'
+                . h(lang('To convert a page type by hand, open the page in the Page Design Studio, select its System region and press "Convert to design elements". You see the page before you save it.')) . '</p>';
+        }
     }
     if ($groups['skipped']) {
         $rows = '';

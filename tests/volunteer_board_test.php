@@ -192,7 +192,8 @@ function test_volunteer_shift_call_asks_only_whom_a_channel_reaches()
 	);
 
 	pg_assert_same(array(1), pg_volunteer_shift_call_ids($programme, $shift, $people, '2026-12-01 10:00:00'), 'calls by e-mail ask who has an address: the others are neither counted nor marked called');
-	pg_assert_same(array(1, 2), pg_volunteer_shift_call_ids(array('call_channels' => array('email', 'sms')) + $programme, $shift, $people, '2026-12-01 10:00:00'), 'with SMS the mobile number counts too');
+	pg_assert_same(array(1, 2), pg_volunteer_shift_call_ids($programme, $shift, $people, '2026-12-01 10:00:00', array('channels' => array('email', 'sms'), 'provider' => 'twilio')), 'with SMS the mobile number counts too');
+	pg_assert_same(array(1), pg_volunteer_shift_call_ids($programme, $shift, $people, '2026-12-01 10:00:00', array('channels' => array('email', 'sms'), 'provider' => 'netgsm')), 'a number the provider does not text does not');
 }
 
 function test_volunteer_board_place_filter_stays_while_chosen()

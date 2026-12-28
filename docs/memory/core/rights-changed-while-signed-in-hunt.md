@@ -17,7 +17,7 @@ module: auth, user_write, mfa
 - The session's username copy, once a request: `member-account-by-session-id.md`.
 
 ## What does deleting an account close?
-- Everything that opens without a sign-in and names the account by its id: `pg_user_doors_close_queries()` (`includes/fn/user_write.php`) leaves its application keys without an owner ("Owner unavailable") and deletes its calendar address and browsers. A new table of that kind is added there.
+- Everything that opens without a sign-in and names the account by its id: `pg_user_doors_close_queries()` (`includes/fn/user_write.php`) leaves its application keys without an owner ("Owner unavailable") and deletes its calendar address and browsers. A new table of that kind is added there, and so is one that holds rows only the person had (`account-own-workspace-rows.md`).
 
 ## Who gets the mail?
 - Privacy requests: a handler is an enabled account, manager and up (`pg_privacy_request_handler_where()`); without one the deadline reminder goes to the site's address.

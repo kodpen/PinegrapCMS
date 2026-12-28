@@ -66,7 +66,6 @@ function test_chat_frame_url()
 function test_chat_frame_talk_asked()
 {
 	pg_assert_same(array('chat' => 5, 'with' => 0), ws_chat_talk_asked(array('chat' => '5'), true));
-	pg_assert_same(array('chat' => 'ai', 'with' => 0), ws_chat_talk_asked(array('chat' => 'ai'), true));
 	pg_assert_same(array('chat' => 0, 'with' => 9), ws_chat_talk_asked(array('chat_with' => '9'), true));
 	pg_assert_same(null, ws_chat_talk_asked(array('chat' => '5'), false), 'chat off');
 	pg_assert_same(null, ws_chat_talk_asked(array('channel' => '5'), true), 'nothing of the chat');
@@ -120,7 +119,6 @@ function test_chat_frame_chat_mounts()
 	pg_assert_contains("var hasTalk = (parts !== 'list');", $js);
 	pg_assert_contains("frame.count(count);", $js, 'the frame\'s count goes to the list');
 	pg_assert_contains("frame.leave();", $js, 'leaving a talk goes back to the Workspace');
-	pg_assert_contains("if ((frame.chat === 'ai') && config.ai) {", $js, 'staff\'s AI Chat in the frame');
 	// The rows count what pg_chat_unread_total() counts.
 	pg_assert_contains("return !!conversation.unread && (conversation.status !== 'closed') && mine;", $js);
 	// The lines are a channel's.

@@ -531,7 +531,7 @@ function pg_cf_option_pointers($field, $was)
             $config = json_decode((string) $row['system_region_config'], true);
 
             if (is_array($config) && ((int) ($config['custom_form_page_id'] ?? $config['form_page_id'] ?? 0) === $page_id)
-                && pg_cf_option_in_rows($config['filters'] ?? array(), $name, $was)) {
+                && pg_cf_option_in_rows(pg_cf_option_filters_by_text($config['filters'] ?? array()), $name, $was)) {
                 $out[] = $quoted('a filter of the widget “{var:1}”', $row['name']);
             }
         }
@@ -563,6 +563,21 @@ function pg_cf_option_pointers($field, $was)
     }
 
     return $out;
+}
+
+/**
+ * The filters of a designed list that compare an answer's text. "Is (not)
+ * equal to" finds a renamed option by the value it had
+ * (pg_cf_option_answers()), so such a filter needs no change. Pure.
+ *
+ * @param mixed $filters
+ * @return array
+ */
+function pg_cf_option_filters_by_text($filters)
+{
+    return array_filter(is_array($filters) ? $filters : array(), function ($filter) {
+        return !is_array($filter) || !in_array($filter['operator'] ?? '', array('is equal to', 'is not equal to'), true);
+    });
 }
 
 /**

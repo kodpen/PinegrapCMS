@@ -22,12 +22,16 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
-// The columns a quote is read with: its row and whom it is for.
+require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
+
+// The columns a quote is read with: its row, whom it is for and the number
+// of its order.
 function api_cart_quote_select() {
 
-	return "SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company
+	return "SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, c.business_country, o.order_number
 		FROM cart_quotes AS q
-		LEFT JOIN contacts AS c ON c.id = q.contact_id";
+		LEFT JOIN contacts AS c ON c.id = q.contact_id
+		LEFT JOIN orders AS o ON o.id = q.order_id";
 
 }
 
@@ -87,6 +91,7 @@ function api_cart_quote_present($row, $lines = array(), $link = null, $now = nul
 		'contact_name'    => (($contact_id > 0) && (($row['contact_found'] ?? null) !== null) && ($name !== '')) ? $name : null,
 		'valid_until'     => api_time($row['valid_until']),
 		'order_id'        => ((int)$row['order_id'] > 0) ? (int)$row['order_id'] : null,
+		'order_number'    => api_record_number($row['order_number'] ?? ''),
 		'token_hint'      => (string)$row['token_hint'],
 		'link'            => ($link === null) ? null : (string)$link,
 		'lines'           => $out,
@@ -108,6 +113,7 @@ function api_cart_quote_schema() {
 		'contact_name'    => 'string?',
 		'valid_until'     => 'datetime?',
 		'order_id'        => 'integer?',
+		'order_number'    => 'string?',
 		'token_hint'      => 'string',
 		'link'            => 'string?',
 		'lines'           => 'CartQuoteLine[]',

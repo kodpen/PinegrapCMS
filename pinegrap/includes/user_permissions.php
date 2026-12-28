@@ -206,6 +206,18 @@ function pg_user_permission_ws_switches($values = array())
 			: '');
 }
 
+// The workspace's second gate, said where its first one is given: somebody
+// taken out of the team keeps the right and still has no access
+// (ws_rights_is_member()). Only for an account that exists, as a new one cannot
+// have been taken out. $may_open: whether the reader may open Team and working
+// hours, which has its own gate; without it the sentence stands alone.
+function pg_user_permission_ws_team_note($may_open)
+{
+	return '
+						<div class="pg-field-help">' . h(lang('Somebody marked "Not in the team" under Team members has no access, even with this right.'))
+		. ($may_open ? ' <a href="' . h(pg_settings_link('workspace_team', 'pgset-ws-people')) . '">' . h(lang('Team members')) . '</a>' : '') . '</div>';
+}
+
 // Whether user.manage_workspace_replies is there (step 11.0.179). It has a
 // probe of its own: pg_user_has_ws_columns() answers for the four older
 // columns, and a site between its new files and its upgrade lacks this one.

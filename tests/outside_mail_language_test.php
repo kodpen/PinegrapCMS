@@ -457,10 +457,11 @@ function test_outside_mail_language_every_sender_says_whose()
 		// The caller, or a function it asks, holds the reader's language.
 		'includes/fn/feedback_answer.php:_pg_feedback_message_send' => true,
 		'includes/fn/order_completion.php:pg_order_complete_line_email_page' => true,
-		'includes/erp/notify.php:erp_overdue_notify_customers' => true,
+		'includes/erp/notify.php:erp_overdue_notify_customer' => true,
 		'includes/erp/quotes.php:erp_quote_mail_send' => true,
 		'includes/erp/mail.php:erp_mail_invoice_send' => true,
 		'includes/erp/purchase_orders.php:erp_purchase_order_mail_send' => true,
+		'includes/erp/receipt_paper.php:erp_receipt_mail_send' => true,
 		'includes/erp/reconciliation.php:erp_reconciliation_send' => true,
 		// Somebody's own words, or a message already built; lang() words a log line or a screen.
 		'send_email_campaign.php' => true,

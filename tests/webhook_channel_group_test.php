@@ -27,6 +27,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_run_events.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_change_events.php');
 

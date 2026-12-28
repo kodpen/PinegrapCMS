@@ -89,7 +89,7 @@ function test_workspace_ai_cards_told_block_names_each_card()
 
 	$told = pg_test_function_source('ws_talk_told_turns');
 	pg_assert_contains('ws_ai_card_work_told(', $told, 'work files are told with their handles');
-	pg_assert_contains('SELECT id, message_id, record_type', $told, 'a change is read with its id');
+	pg_assert_contains('SELECT id, message_id, requested_by, record_type', $told, 'a change is read with its id');
 
 	$parts = pg_test_function_source('ws_talk_told_parts');
 	pg_assert_contains("'read_card (handle) reads it whole'", $parts);
@@ -102,7 +102,7 @@ function test_workspace_ai_cards_whole_card_of_each_kind()
 	$change = ws_ai_card_change_whole(array('id' => 12, 'record_type' => 'product', 'action' => 'update', 'record_id' => 3, 'status' => 'pending', 'reason' => 'Cheaper',
 		'fields' => json_encode(array('price' => array('from' => 1000, 'to' => 900), 'description' => $long))));
 	pg_assert_same('change', $change['kind']);
-	pg_assert_same('price: 900', $change['rows'][0]);
+	pg_assert_same('Unit Price: ' . ws_money_out(900), $change['rows'][0], 'the label, and an amount as the site writes it');
 	pg_assert_same('description: ' . $long, $change['rows'][1], 'a value is given whole, not cut as the told block cuts it');
 	pg_assert_same('Cheaper', $change['text']);
 
@@ -192,7 +192,7 @@ function test_workspace_ai_cards_claude_route()
 	pg_assert_contains("array('not_talk', 'not_asker', 'not_remembered')", $handler, '404 outside the asker\'s talk');
 	pg_assert_contains("api_fail(409, 'closed'", $handler, '409 once closed');
 	pg_assert_contains("api_fail_not_found(lang('Card'))", $handler, '404 for no such card');
-	pg_assert_same(array_keys(ws_api_claude_talk_card_schema()), array_merge(array('request_id'), array_keys(ws_ai_card_view('c1', 'change', '', '', '', array()))));
+	pg_assert_same(array_keys(ws_api_claude_talk_card_schema()), array_merge(array('request_id'), array_keys(ws_ai_card_view('c1', 'change', '', '', '', array())), array('note')));
 }
 
 // A tool's answer reaches Pinegrap AI cut at 12,000 characters
@@ -241,5 +241,5 @@ function test_workspace_ai_cards_long_value_is_read_whole()
 {
 	$body = str_repeat('Merhaba dünya. ', 2500);
 	$change = ws_ai_card_change_whole(array('id' => 12, 'record_type' => 'campaign', 'action' => 'create', 'status' => 'pending', 'fields' => json_encode(array('body' => $body))));
-	pg_assert_same('body: ' . $body, $change['rows'][0]);
+	pg_assert_same(ws_change_types()['campaign']['fields']['body'][2] . ': ' . $body, $change['rows'][0]);
 }

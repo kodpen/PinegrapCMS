@@ -128,6 +128,11 @@ function pg_picture_clip_at($l, $t)
 
     $end = $c['start'] + ($c['to'] - $c['from']) / $c['speed'];
 
+    // A 3D drawing's loop starts again until the timeline ends.
+    if (is_array($l) && !empty($l['loop3d']) && ($t >= $end) && ($end > $c['start'])) {
+        $t = $c['start'] + fmod($t - $c['start'], $end - $c['start']);
+    }
+
     if (($t < $c['start']) || ($t >= $end)) {
         return null;
     }
@@ -298,6 +303,15 @@ function pg_picture_clip_transition_states($kind, $p, $a, $b, $a_above)
 function pg_picture_clip_show_at($layers, $i, $t)
 {
     $l = $layers[$i];
+
+    // The loop of a 3D drawing shows nothing over the drawing at rest, nor
+    // over a hidden one.
+    foreach (empty($l['loop3d']) ? array() : $layers as $o) {
+        if (is_array($o) && (($o['id'] ?? null) === $l['loop3d']) && (($t === null) || !empty($o['hidden']))) {
+            return array('at' => null, 'state' => null);
+        }
+    }
+
     $at = pg_picture_clip_at($l, $t);
 
     if ($t === null) {
@@ -400,9 +414,7 @@ function pg_picture_clip_fx($l)
  */
 function pg_picture_clip_fx_color($l)
 {
-    if (!function_exists('pg_image_edit_color')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
-    }
+    pg_picture_load();
 
     $fx = pg_picture_clip_fx($l);
 

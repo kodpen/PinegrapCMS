@@ -23,15 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/**
- * The kinds that write what is the asker's own, never another person's. Pure.
- *
- * @return string[]
- */
-function ws_ai_pk_own_kinds()
-{
-    return array('own_status', 'own_quiet_hours', 'own_plan');
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
 
 /**
  * The permissions of the application the own kinds are proposed under:
@@ -69,6 +61,7 @@ function ws_ai_pk_kinds()
     if (function_exists('ws_person_status_ready') && ws_person_status_ready()) {
         $kinds['own_status'] = array(
             'label'    => lang('Your status'),
+            'area'     => 'own', 'hint' => 'busy, out',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['own_status']['scopes'][0],
@@ -91,6 +84,7 @@ function ws_ai_pk_kinds()
     if (function_exists('ws_quiet_hours_ready') && ws_quiet_hours_ready()) {
         $kinds['own_quiet_hours'] = array(
             'label'    => lang('Quiet hours'),
+            'area'     => 'own', 'hint' => 'no notifications',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['own_quiet_hours']['scopes'][0],
@@ -111,6 +105,7 @@ function ws_ai_pk_kinds()
     if (function_exists('ws_personal_plans_ready') && ws_personal_plans_ready()) {
         $kinds['own_plan'] = array(
             'label'    => lang('Your plan'),
+            'area'     => 'own', 'hint' => 'repeating, with steps',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['own_plan']['scopes'][0],
@@ -166,18 +161,6 @@ function ws_ai_pk_own_plan_fields()
    --------------------------------------------------------------------------- */
 
 /**
- * Whether a channel is this person's own talk with an assistant. Pure.
- *
- * @param array|null $channel
- * @param int        $user_id
- * @return bool
- */
-function ws_ai_pk_own_talk($channel, $user_id)
-{
-    return ((int) $user_id > 0) && ws_channel_is_assistant_talk($channel) && ((int) ($channel['created_by'] ?? 0) === (int) $user_id);
-}
-
-/**
  * Why an own kind may not be proposed or applied in this channel: '' in the
  * person's own talk with an assistant, for a plan only with Pinegrap AI, as
  * no other assistant is given what a plan says; and '' for every other kind.
@@ -224,6 +207,10 @@ function ws_ai_pk_place_refusal($row, $type)
     $refusal = ws_ai_pk_talk_refusal($type, $channel, (int) ($row['requested_by'] ?? 0));
 
     if ((string) $type === 'own_plan') {
+        if (($refusal !== '') && function_exists('ws_model_running') && ws_model_running()) {
+            return ws_ai_own_plans_rule();
+        }
+
         if ($refusal !== '') {
             return 'A person\'s own plans are changed only in their own talk with Pinegrap AI. Propose nothing here: tell the person to ask there, or to change the plan on My calendar.';
         }

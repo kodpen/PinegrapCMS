@@ -9,7 +9,7 @@ description: Site upkeep of the assistant box: sources Comments, Pages with SEO 
 ## Which sources?
 - `ws_assist_up_sources()` from `ws_assist_sources()`, in the folders the person edits, group "Site upkeep" (`group`, `count`, `help` in the list offer; the Job tab draws an `optgroup`, "label · count", and the help line under the filters).
 - `comments` (type `comment`): form replies and staff answers left out. Filters `unanswered` (no reply by parent_id, no question answer, no `seller_reply`, each where its column exists) and `awaiting` (unpublished, not scheduled).
-- `seo` (type `page`): `seo_flags & 165` (title missing or long, description missing or long, `seo.php` bits). The record adds `seo_problems`. A fix is a `page` update of area `page_info`: no kind of its own.
+- `seo` (type `page`): `seo_flags & 165` (title missing or long, description missing or long, `seo.php` bits). The record adds `seo_problems` (stale: `api/api-seo-block-stale.md`). A fix is a `page` update of area `page_info`: no kind of its own.
 - `not_found` (type `redirect`, roles 0-2): 404 log rows inside its days that no short link holds by name. Filter `asked` {times}, default 5 (`WS_ASSIST_UP_TIMES_DEFAULT`), chip "Asked for at least N times".
 - A comment's words reach the assistant only inside the record's data block (`ws_assist_record_brief()`): a visitor's text, never an order.
 

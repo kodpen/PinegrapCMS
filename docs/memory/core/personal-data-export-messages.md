@@ -12,7 +12,7 @@ module: privacy_export
 ## What do the WhatsApp sections hold?
 - `whatsapp` ("WhatsApp messages", after `sms`): `whatsapp_outbox` rows by number (`recipient`) or contact: id, times, status, attempts, kind, recipient, reference, contact_id, template name, language and category, delivery, delivered and read times.
 - The `payload` is not read: it can carry an offer's key code (`key_code_id`); the template's name says what was sent.
-- `whatsapp_received` ("WhatsApp messages received"): `whatsapp_inbox` rows by `from_number` or contact: id, received_at, from_number, profile_name, contact_id, type, body, media_mime.
+- `whatsapp_received` ("WhatsApp messages received"): `whatsapp_inbox` rows by `from_number` or contact: id, received_at, from_number, profile_name, contact_id, type, body, media_mime. One of a mailbox the maker cannot open comes without name and text (`personal-data-export-support-requests.md`).
 - Both follow the erasure's finds for the same tables. Test: `tests/privacy_export_test.php` (`test_privacy_export_whatsapp_messages`, `test_privacy_export_messages_by_own_numbers`).
 
 ## Why were they added?

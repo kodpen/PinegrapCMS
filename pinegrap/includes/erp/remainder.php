@@ -30,6 +30,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 // The highest limit taken, in minor units.
 define('ERP_REMAINDER_LIMIT_MAX', 4294967295);
 
@@ -352,7 +354,7 @@ function erp_remainder_close($invoice_id, $created_by = 0, $seen = null)
             WHERE parent_invoice_id = '" . $invoice_id . "' AND doc_type = 'return' AND status <> 'cancelled'");
         $amount_base = erp_remainder_base(
             (int) $invoice['grand_total_base'] - $returned_base,
-            array_column((array) db_items("SELECT amount FROM erp_settlements WHERE invoice_id = '" . $invoice_id . "'"), 'amount'),
+            array_column((array) db_items("SELECT s.amount FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s"), 'amount'),
             (float) $invoice['exchange_rate']
         );
     }
@@ -428,10 +430,10 @@ function erp_remainder_take_back($settlement_id, $created_by = 0)
     };
 
     $entry = db_item("SELECT t.*, s.invoice_id, i.full_number, i.currency AS invoice_currency
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_by_id_sql(array($settlement_id)) . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
         INNER JOIN erp_invoices i ON i.id = s.invoice_id
-        WHERE s.id = '" . $settlement_id . "' AND t.doc_type = 'remainder' LIMIT 1");
+        WHERE t.doc_type = 'remainder' LIMIT 1");
 
     if (!is_array($entry)) {
         return $fail(lang('The allocation could not be found.'));
@@ -459,7 +461,7 @@ function erp_remainder_take_back($settlement_id, $created_by = 0)
         return $fail(lang('The allocation could not be found.'));
     }
 
-    if (!erp_unsettle($settlement_id) || !erp_settlement_after_reopen($invoice_id, (string) $entry['invoice_currency'], (int) $created_by, date('Y-m-d'))) {
+    if (!erp_unsettle($settlement_id, (int) $created_by) || !erp_settlement_after_reopen($invoice_id, (string) $entry['invoice_currency'], (int) $created_by, date('Y-m-d'))) {
         return $undo();
     }
 
@@ -501,9 +503,9 @@ function erp_remainder_take_back($settlement_id, $created_by = 0)
  */
 function erp_remainder_standing($invoice_id)
 {
-    $row = db_item("SELECT s.id AS settlement_id, s.amount, s.doc_date FROM erp_settlements s
+    $row = db_item("SELECT s.id AS settlement_id, s.amount, s.doc_date FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $invoice_id . "'") . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE s.invoice_id = '" . (int) $invoice_id . "' AND t.doc_type = 'remainder' LIMIT 1");
+        WHERE t.doc_type = 'remainder' LIMIT 1");
 
     return is_array($row) ? $row : null;
 }
@@ -573,9 +575,8 @@ function erp_remainder_after_return($invoice_id, $created_by = 0)
 function erp_remainder_late_fee_sql($ids)
 {
     return "SELECT s.invoice_id, IF(t.doc_type = 'remainder', '1000-01-01', s.doc_date) AS doc_date, s.amount
-        FROM erp_settlements s
-        LEFT JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE s.invoice_id IN (" . $ids . ")";
+        FROM " . pg_erp_settlement_days_sql('e.invoice_id IN (' . $ids . ')') . " s
+        LEFT JOIN erp_account_transactions t ON t.id = s.account_txn_id";
 }
 
 /**

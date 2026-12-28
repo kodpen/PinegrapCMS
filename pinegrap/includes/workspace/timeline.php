@@ -59,9 +59,10 @@ function ws_timeline_channels($viewer)
 
         $readable = ($row['kind'] === 'public')
             || ($row['my_member'] !== null)
-            || (($viewer['role'] < 3) && ws_audit_open($row['id']));
+            || ws_audit_open($row['id'], $viewer);
 
-        if ($readable) {
+        // As ws_can_read_channel(), for the reader of an answer.
+        if ($readable && (!isset($viewer['answers_in']) || ws_answer_draws_on($viewer['answers_in'], $row))) {
             $out[(int) $row['id']] = $row;
         }
     }
@@ -221,10 +222,38 @@ function ws_timeline($viewer, $filters, $cursor = null, $limit = WS_TIMELINE_PAG
 
     $limit = max(1, min(200, (int) $limit));
 
-    $rows = (array) db_items("SELECT *, " . WS_TIMELINE_MOMENT . " AS tl_at FROM ws_messages
-        WHERE " . implode(' AND ', $where) . "
-        ORDER BY tl_at DESC, id DESC
-        LIMIT " . ($limit + 1));
+    $rows = array();
+    $scoped = ($filters['search'] !== '');
+
+    // Found by the stored words; the ones the reader's answer holds too are
+    // kept, and the reading goes on until the page is full.
+    for ($after = ''; ; ) {
+        $read = (array) db_items("SELECT *, " . WS_TIMELINE_MOMENT . " AS tl_at FROM ws_messages
+            WHERE " . implode(' AND ', $where) . $after . "
+            ORDER BY tl_at DESC, id DESC
+            LIMIT " . ($limit + 1));
+
+        $given = $scoped ? ws_rows_as_read($viewer, $read) : $read;
+
+        foreach ($read as $index => $row) {
+            if (count($rows) > $limit) {
+                break;
+            }
+
+            if (($given[$index]['body'] === $row['body']) || ws_change_scoped_found($viewer, $row, $given[$index], $filters['search'])) {
+                $rows[] = $row;
+            } elseif (!empty($result['counts'][(int) $row['channel_id']])) {
+                $result['counts'][(int) $row['channel_id']]--;
+            }
+        }
+
+        if (!$scoped || (count($read) <= $limit) || (count($rows) > $limit)) {
+            break;
+        }
+
+        $last = end($read);
+        $after = " AND (" . WS_TIMELINE_MOMENT . " < '" . (int) $last['tl_at'] . "' OR (" . WS_TIMELINE_MOMENT . " = '" . (int) $last['tl_at'] . "' AND id < '" . (int) $last['id'] . "'))";
+    }
 
     if (count($rows) > $limit) {
         array_pop($rows);
@@ -233,6 +262,7 @@ function ws_timeline($viewer, $filters, $cursor = null, $limit = WS_TIMELINE_PAG
     }
 
     $result['rows'] = $rows;
+    $result['counts'] = array_filter($result['counts']);
 
     return $result;
 }
@@ -262,7 +292,7 @@ function ws_timeline_hidden($viewer, $filters)
         WHERE c.kind = 'private' AND me.user_id IS NULL
         ORDER BY c.name") as $row) {
 
-        if (ws_audit_open($row['id'])) {
+        if (ws_audit_open($row['id'], $viewer)) {
             continue;
         }
 
@@ -326,7 +356,7 @@ function ws_timeline_claude_changes($message_ids)
     $agent = (function_exists('ws_ai_schema_ready') && ws_ai_schema_ready());
     $server = $agent && function_exists('ws_mcp_ready') && ws_mcp_ready();
 
-    foreach ((array) db_items("SELECT c.decision_message_id, c.channel_id, c.record_type, c.action, c.record_id,
+    foreach ((array) db_items("SELECT c.decision_message_id, c.message_id, c.channel_id, c.record_type, c.action, c.record_id,
             IF(c.record_type IN ('" . implode("','", ws_change_decision_kinds_alone()) . "'), c.fields, '') AS fields" . ($agent ? ", r.agent" : '') . ($server ? ", r.mcp_server_id" : '') . " FROM ws_ai_changes c
         " . ($agent ? "LEFT JOIN ws_ai_requests r ON r.id = c.request_id" : '') . "
         WHERE c.decision_message_id IN (" . implode(',', $message_ids) . ") AND c.status = 'applied'") as $row) {
@@ -339,8 +369,9 @@ function ws_timeline_claude_changes($message_ids)
             'agent'      => ((string) ($row['agent'] ?? '') === 'ai') ? 'ai' : 'claude',
             'agent_key'  => function_exists('ws_change_agent_key') ? ws_change_agent_key((string) ($row['agent'] ?? '')) : 'claude',
             // An application's proposal (proposals.php) is named by the
-            // application, an MCP server's agent by its alias.
-            'proposer'   => ws_timeline_proposer_name(ws_timeline_proposer_key((string) ($row['agent'] ?? ''), (int) ($row['mcp_server_id'] ?? 0))),
+            // application, an MCP server's agent by its alias, a model
+            // assistant by its name.
+            'proposer'   => ws_change_model_name((string) ($row['agent'] ?? ''), (int) $row['message_id']) ?: ws_timeline_proposer_name(ws_timeline_proposer_key((string) ($row['agent'] ?? ''), (int) ($row['mcp_server_id'] ?? 0))),
         );
     }
 

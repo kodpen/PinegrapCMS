@@ -18,3 +18,10 @@ description: Decisions list, firewall part 2 (2026-11-13 on): the false-positive
 - Reason: an operator who switched to Monitor to find out what refused them stayed shut out until the ban ended, and had to switch the firewall off.
 - A hand-written block entry is enforced in every mode, as before (`waf/waf-kill-switch-and-monitor-mode.md`).
 - The architect's, not the owner's words: the ban's row stays and applies again in Block mode; the ban mirror carries no automatic line while the mode is Monitor.
+
+## Whom do the content scan and the global limit spare?
+- Owner, 2026-12-26 (agent channel poll 549, message 8952): "Yalnız personel muaf, 2026.11.0'da". The signature scan and the global limit spare staff (`waf_user_is_staff()`), no longer any session (`waf_user_is_authenticated()`).
+- Before: every signed-in account was spared, a customer's too. Staff stay spared because they send HTML and scripts when they save pages and code.
+- The entry of 2026-10-27 on the global limit stands for where the exemption is seen (directly requested scripts only); who it covers is this entry.
+- Refused: Administrator and Designer alone (an editor who pastes an embed code would be stopped; every panel screen would have to be tried first); any session, as before.
+- Before it lands the member's pages are tried with the firewall in blocking mode.

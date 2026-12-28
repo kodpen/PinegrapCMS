@@ -35,6 +35,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_own_picture.php');
+require_once(dirname(__FILE__) . '/products.php');
 
 // The shape of a group on the wire. $full adds the long text and the option
 // lists, which the listing leaves out: a page of fifty groups carrying every
@@ -348,7 +349,7 @@ function api_product_groups_list($params) {
 
 	if ($cursor !== null) {
 
-		$cursor_clause = api_list_keyset_sql('timestamp', 'id', $cursor, $descending);
+		$cursor_clause = api_list_keyset_sql(api_list_column($params, 'timestamp'), 'id', $cursor, $descending);
 
 	}
 
@@ -365,7 +366,7 @@ function api_product_groups_list($params) {
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
 	$rows = api_rows(api_product_group_select() . $where_sql . "
-		ORDER BY " . api_list_order_sql('timestamp', 'id', $descending) . "
+		ORDER BY " . api_list_order_sql(api_list_column($params, 'timestamp'), 'id', $descending) . "
 		LIMIT " . ($limit + 1));
 
 	$has_more = (count($rows) > $limit);
@@ -382,7 +383,7 @@ function api_product_groups_list($params) {
 
 		$last = $rows[count($rows) - 1];
 
-		$next_cursor = api_list_cursor_encode((int)$last['timestamp'], (int)$last['id'], $descending);
+		$next_cursor = api_list_cursor_encode((int)$last['timestamp'], (int)$last['id'], $descending, api_list_by_added($params));
 
 	}
 
@@ -442,6 +443,8 @@ function api_product_groups_get($params) {
 }
 
 function api_product_groups_update($params) {
+
+	api_sale_flag_stop($params);
 
 	api_seo_library();
 
@@ -791,6 +794,8 @@ function api_product_group_parent_or_fail($params) {
 // that will be resolved to the wrong one sooner or later.
 function api_product_groups_create($params) {
 
+	api_sale_flag_stop($params, true);
+
 	$app = api_current_app();
 
 	$name = trim((string)$params['name']);
@@ -859,6 +864,8 @@ function api_product_groups_create($params) {
 // (pg_variant_whole_plan(), pg_variant_whole_row_problem()). Shaped as pg_pb_decode_variants() shapes the
 // screen's rows; a row sent without a price is priced by the rules.
 function api_product_group_variant_rows($raw) {
+
+	require_once(dirname(__FILE__) . '/inventory.php');
 
 	$rows = array();
 	$skus = array();
@@ -1032,6 +1039,8 @@ function api_product_group_variant_images($sku, $raw) {
 // words and ids of its options and price rules read against this shop. What
 // it names and the shop has not is made with it (pg_variant_whole_write()).
 function api_product_groups_variant_sets_create($params) {
+
+	api_sale_flag_stop($params, true);
 
 	$app = api_current_app();
 
@@ -1433,7 +1442,8 @@ function api_product_groups_products($params) {
 		api_exec("UPDATE product_groups SET user = '" . (int)$app['owner']['id'] . "', timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "' LIMIT 1");
 
-		api_product_group_clouds($id);
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+		pg_tag_cloud_follow_products(array_merge($to_add, $to_remove));
 
 		log_activity(lang(array(
 			'string' => 'Products of product group ({var:1}) were changed through the API by the application {var:2} (key {var:3}).',

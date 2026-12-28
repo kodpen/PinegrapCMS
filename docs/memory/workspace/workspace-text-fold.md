@@ -10,7 +10,7 @@ Their mapping knows no language: `İ` becomes `i` + U+0307 and `I` becomes `i`, 
 - `ws_fold($text)` in `includes/workspace/commands.php`, next to `ws_lower()`, calls the panel lists' `pg_list_search_fold()` (loaded in every request): `İ`, `I`, `ı` become `i`, then `mb_strtolower()`. All four are one, so "ISTANBUL" finds "İstanbul" too.
 - Every character maps to exactly one, so a position in the folded text is the position in the original: `ws_text_position($haystack, $needle)` returns that character offset (or `false`; an empty needle is 0), `ws_text_contains()` is its boolean.
 - `ws_lower()` stays for what must keep `ı` and `i` apart (command names, sort order); a search uses `ws_fold()`.
-- `includes/workspace/bootstrap.php` loads `commands.php`: every workspace file has it.
+- Who folds a text requires `commands.php` (`workspace-files-apart.md`).
 
 ## Who calls it?
 - Ctrl+K palette (`palette.php`): `ws_palette_snippet()` cuts its excerpt at `ws_text_position()`, the channel filter (name, topic) and the people filter (name, username).
@@ -23,7 +23,8 @@ Their mapping knows no language: `İ` becomes `i` + U+0307 and `I` becomes `i`, 
 - Comparisons (#3500, part 2 of #3400): `ws_scheduled_compare()` in `scheduled.php` folds both sides for eq and neq (`ws_fold()`) and contains (`ws_text_contains()`): the Flows condition box, the derived "compare" value, scheduled record conditions. "AYDIN" is "Aydın", "İzmir" contains "izmir". Tests: tests/workspace_flow_site_numbers_test.php.
 
 ## What folds in the browser?
-- `foldText()` in `workspace.js` (`window.PGWsKit.foldText`) lowers with `toLocaleLowerCase('tr')`, then folds `ı`, the U+0307 dot and ş, ğ, ü, ö, ç, â, î, û to plain letters, on both the typed and every compared text: slash-command and value pickers, the @ picker (people, departments, Claude, Pinegrap AI, MCP aliases, apps), the # picker (record prefixes, a note's people) and the saved-reply ; list (`match()` in `workspace_replies.js`).
+- `foldText()` in `workspace.js` (`window.PGWsKit.foldText`) lowers with `toLocaleLowerCase('tr')`, then folds `ı`, the U+0307 dot and ş, ğ, ü, ö, ç, â, î, û to plain letters, on both the typed and every compared text: slash-command and value pickers, the @ picker (departments, Claude, Pinegrap AI, MCP aliases, apps), the # picker (record prefixes) and the saved-reply ; list (`match()` in `workspace_replies.js`).
+- People: `data/name-search-without-marks.md`
 - The Flows screen (`workspace_flow.js`, `K.foldText`) folds the flow list search (`listMatches()`), the palette's box search (`paletteGroups()`) and the box people filter (#3978).
 - Never `toLocaleLowerCase()` without a locale in a search: on a non-Turkish browser `İsmail` became `i̇smail`, so "@ism" found nobody; on a Turkish browser a typed `I` became `ı`, so "@AI" missed Pinegrap AI and ";iban" missed a shortcut stored as `ıban` (`ws_lower()`).
 - Workspace Settings › MCP tool filter: `data-ws-mcp-tool` is written with `ws_fold()` and the inline script folds both sides with `window.pgFoldTR` (backend.src.js).

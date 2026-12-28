@@ -15,6 +15,10 @@ description: The launch- block family (Product Launch): six blocks, their intera
 ## Why is the spec table's head only sticky from 992 px?
 - A sticky cell sticks inside its nearest scrolling box: under `overflow-x: auto` (needed on phones) it never meets the window. From 992 px the three models fit, `pg-launch-specs` drops the overflow and makes `thead th` sticky with the body colour behind it.
 
+## Where does a price stand when it wraps?
+- `price()` writes the amount and the monthly part as two nodes in a wrapping flex box. Its fourth argument is that box's own classes: `launch-buy` gives `justify-content-center`; `launch-hero` gives `justify-content-center justify-content-lg-start`, as its text is centred under 992 px, and its button row carries the same.
+- Centring only the box around it (Price Wrap) is not enough: once the text wraps, the inner box is as wide as the card and its lines start at the left. Seen in Turkish, where the texts are longer.
+
 ## How is it checked?
 - `tests/designer_blocks_test.php` (family files: builders, rules, classes), `tests/designer_block_families_test.php` (every shipped block draws under Node, its interactions survive `pg_fx_normalize()` unchanged), `tests/design_template_assets_test.php` (rules read as written).
 

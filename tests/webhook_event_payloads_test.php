@@ -31,6 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/webhooks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/users.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_payloads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
@@ -68,6 +69,14 @@ function webhook_payloads_test_builders()
 				'id' => 7, 'order_id' => 3, 'ship_to_id' => 4, 'status' => 'requested', 'source' => 'account',
 				'reason' => 'damaged', 'items' => array(array('order_item_id' => 9, 'quantity' => 1)),
 			), '1001');
+		},
+		'pg_withdrawal_event_payload' => function () {
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+
+			return pg_withdrawal_event_payload(array('id' => 7, 'order_id' => 3, 'status' => 'received', 'source' => 'link', 'whole' => 0, 'submitted_at' => 1000, 'lines' => array(9 => 1)), '1001');
+		},
+		'pg_order_proof_event_payload' => function () {
+			return pg_order_proof_event_payload(array('id' => 5, 'order_id' => 3, 'order_item_id' => 9, 'version' => 1, 'status' => 'sent', 'answered_by' => 0, 'answered_at' => 0), '1001');
 		},
 		'pg_application_event_payload' => function () {
 			return pg_application_event_payload(array('id' => 8, 'form_id' => 22, 'page_id' => 14, 'reference_code' => 'K4M9QZ', 'category' => '', 'round' => 1, 'score_raw' => 0, 'decision' => 0), array('id' => 3, 'name' => 'A'));
@@ -137,6 +146,16 @@ function webhook_payloads_test_builders()
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
 
 			return pg_check_in_ticket_event(array('id' => 3, 'order_id' => 1, 'order_number' => 1001, 'order_item_id' => 9, 'unit' => 2, 'product_id' => 5, 'calendar_event_id' => 4, 'recurrence_number' => 0, 'used_at' => 1000, 'used_by' => 7));
+		},
+		'pg_event_ticket_line_event' => function () {
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_move.php');
+
+			return pg_event_ticket_line_event(array('order_item_id' => 9, 'order_id' => 1, 'order_number' => 1001, 'contact_id' => 4, 'pieces' => 2), 3, 0, array('shared' => false, 'windows' => array(0 => array(1000, 2000))));
+		},
+		'pg_calendar_day_close_event' => function () {
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_day_close.php');
+
+			return pg_calendar_day_close_event('2026-11-22', array('off' => array('3:1')));
 		},
 		'pg_campaign_sent_event' => function () {
 			return pg_campaign_sent_event('email', 4, 'manual');
@@ -251,6 +270,8 @@ function webhook_payloads_test_dynamic_calls()
 		'includes/fn/events.php'                => '',
 		'includes/erp/events.php'               => '',
 		'includes/fn/returns.php'               => 'order.return.',
+		'includes/fn/withdrawal_staff.php'      => 'order.withdrawal.',
+		'includes/fn/order_proofs.php'          => 'order.proof.',
 		'includes/fn/cart_quotes.php'           => 'cart_quote.',
 		'includes/fn/store_credit_events.php'   => 'credit.',
 		'includes/fn/subscription_renewal.php'  => 'subscription.',
@@ -661,6 +682,8 @@ function webhook_payloads_test_written()
 	// they call.
 	$families = array(
 		'pg_return_event_payload'      => 'order.return.',
+		'pg_withdrawal_event_payload'  => 'order.withdrawal.',
+		'pg_order_proof_event_payload' => 'order.proof.',
 		'pg_cart_quote_event_payload'  => 'cart_quote.',
 		'pg_credit_event_data'         => 'credit.',
 		'pg_subscription_webhook_data' => 'subscription.',
@@ -683,6 +706,11 @@ function webhook_payloads_test_written()
 				}
 			}
 		}
+	}
+
+	// What pg_announce() itself adds to the events of an order.
+	foreach (array_keys($events) as $event) {
+		$add($event, array_keys(array_diff_key(pg_event_order_follow($event, array('id' => -1)), array('id' => 1))));
 	}
 
 	// An ERP helper's call: the keys of the erp_event() call in its body, the

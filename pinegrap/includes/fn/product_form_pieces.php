@@ -87,15 +87,17 @@ function pg_product_form_line_quantity_error(array $product, $reader = '')
  *                        backorder; for 'staff' id and the total quantity
  * @param string $reader  'cart', 'quote', 'staff', or '' where nothing
  *                        is checked next
+ * @param int|null $most  the limit it is held against, null for the forms
+ *                        one line has
  * @return bool
  */
-function pg_product_form_smaller_limit(array $product, $reader)
+function pg_product_form_smaller_limit(array $product, $reader, $most = null)
 {
     if ($reader === '') {
         return false;
     }
 
-    $forms = pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0);
+    $forms = $most ?? pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0);
     $maximum = ($reader === 'staff') ? 0 : (int) ($product['maximum_quantity'] ?? 0);
 
     if (($maximum > 0) && ($maximum < $forms)) {
@@ -117,8 +119,9 @@ function pg_product_form_smaller_limit(array $product, $reader)
 
 /**
  * Those of these lines or additions that ask for more pieces than one line
- * has forms for, as the sentence to show. Reads the products of the lines
- * over the limit only, so an ordinary quantity costs no query.
+ * has forms for, as the sentence to show: of the product's own form, else of
+ * a part of the set it is (pg_bundle_quantity_refusals()). An ordinary
+ * quantity costs the one query that knows the sets.
  *
  * @param array  $lines  key => product_id, quantity
  * @param string $reader see pg_product_form_smaller_limit()
@@ -126,6 +129,8 @@ function pg_product_form_smaller_limit(array $product, $reader)
  */
 function pg_product_form_quantity_refusals(array $lines, $reader = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_piece_limit.php');
+    $sets = pg_bundle_quantity_refusals($lines, $reader);
     $over = array();
 
     foreach ($lines as $key => $line) {
@@ -135,7 +140,7 @@ function pg_product_form_quantity_refusals(array $lines, $reader = '')
     }
 
     if (!$over) {
-        return array();
+        return $sets;
     }
 
     // The counter counts its own location from the total
@@ -156,7 +161,7 @@ function pg_product_form_quantity_refusals(array $lines, $reader = '')
         }
     }
 
-    return $refusals;
+    return $refusals + $sets;
 }
 
 /**
@@ -189,9 +194,7 @@ function pg_product_form_lines_over_limit($order_id)
         "SELECT order_items.id, order_items.product_id, order_items.quantity
         FROM order_items
         WHERE (order_items.order_id = '" . (int) $order_id . "')
-            AND (order_items.added_by_offer = '0')
-            AND (order_items.quantity > " . pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0) . ")"
-            . pg_order_item_active_sql()), null, 'id'));
+            AND (order_items.added_by_offer = '0')" . pg_order_item_active_sql()), null, 'id'));
 }
 
 /**
@@ -278,17 +281,43 @@ function pg_product_form_reviews_with_pieces_without(array $forms, $form_quantit
  * @param int|string  $order_item_id
  * @param string|null $form_quantity_type products.form_quantity_type today
  * @param int         $quantity the line's quantity
+ * @param array|null  $answered pg_product_form_order_answered() of the order,
+ *                              for a page of many lines; null reads this one
  * @return int
  */
-function pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity)
+function pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity, $answered = null)
 {
     if ((int) $order_item_id <= 0) {
         return 0;
     }
 
-    $answered = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item_id . "'");
+    if ($answered === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        $answered = array((int) $order_item_id => db_value("SELECT MAX(quantity_number) FROM form_data WHERE (order_item_id = '" . (int) $order_item_id . "')" . pg_form_data_part_sql(0)));
+    }
+
+    $answered = (int) ($answered[(int) $order_item_id] ?? 0);
 
     return ($answered > 0) ? pg_product_form_pieces($form_quantity_type, $quantity, $answered) : 0;
+}
+
+/**
+ * The last piece answered of the own form of every line of an order that has
+ * answers; what the parts of a bundle answered is pg_order_form_parts().
+ *
+ * @param int|string $order_id
+ * @return array order item id => piece
+ */
+function pg_product_form_order_answered($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
+    return array_map('intval', array_column((array) db_items(
+        "SELECT form_data.order_item_id, MAX(form_data.quantity_number) AS piece
+        FROM order_items
+        INNER JOIN form_data ON form_data.order_item_id = order_items.id
+        WHERE order_items.order_id = '" . (int) $order_id . "'" . pg_form_data_part_sql(0) . "
+        GROUP BY form_data.order_item_id"), 'piece', 'order_item_id'));
 }
 
 /**
@@ -435,17 +464,22 @@ function pg_product_form_missing(array $fields, $pieces, array $answers)
 
 /**
  * The required product form fields a cart's lines still leave empty, one
- * entry a field and piece. Lines saved for later are left out.
+ * entry a field and piece: the lines' own, then those of the parts of its
+ * sets. Lines saved for later are left out.
  *
  * @param int|string $order_id
- * @return array list of name (the field's control name), label
+ * @return array list of name (the field's control name), label, and product
+ *               (its name) for a line's own field; a part's label names the part
  */
 function pg_product_form_cart_missing($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     $out = array();
 
     $lines = db_items(
-        "SELECT order_items.id, order_items.product_id, order_items.quantity, products.form_quantity_type
+        "SELECT order_items.id, order_items.product_id, order_items.quantity, products.form_quantity_type, products.name AS code, " . pg_order_line_title_sql() . " AS title
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . (int) $order_id . "') AND (products.form = '1')" . pg_order_item_active_sql('order_items') . "
@@ -453,7 +487,7 @@ function pg_product_form_cart_missing($order_id)
 
     foreach ((array) $lines as $line) {
         $fields = (array) db_items(
-            "SELECT id, type, label, required
+            "SELECT id, type, name, label, required
             FROM form_fields
             WHERE (product_id = '" . (int) $line['product_id'] . "') AND (form_type = 'product') AND (required = '1')
             ORDER BY sort_order, id");
@@ -466,17 +500,90 @@ function pg_product_form_cart_missing($order_id)
             "SELECT quantity_number, form_field_id, data, file_id
             FROM form_data
             WHERE (order_item_id = '" . (int) $line['id'] . "') AND (form_id = '0')");
-        $labels = array_column($fields, 'label', 'id');
+        $asked = array_column($fields, null, 'id');
 
         foreach (pg_product_form_missing($fields, pg_product_form_pieces($line['form_quantity_type'], $line['quantity'], 0), $answers) as $missing) {
+            $label = trim((string) $asked[$missing['field_id']]['label']);
             $out[] = array(
                 'name' => 'order_item_' . (int) $line['id'] . '_quantity_number_' . $missing['piece'] . '_form_field_' . $missing['field_id'],
-                'label' => (string) $labels[$missing['field_id']],
+                'label' => ($label !== '') ? $label : (string) $asked[$missing['field_id']]['name'],
+                'product' => pg_order_part_form_name(array('title' => (string) $line['title'], 'code' => (string) $line['code'], 'gone' => false), false),
             );
         }
     }
 
-    return $out;
+    return array_merge($out, pg_bundle_order_parts_missing($order_id));
+}
+
+/**
+ * Those fields as the page that places the order tells them: a sentence for
+ * each product or part and field, the last with the way back to the page that
+ * asks them.
+ *
+ * @param int|string $order_id
+ * @return array control name => escaped HTML
+ */
+function pg_product_form_missing_told($order_id)
+{
+    $told = array();
+
+    foreach (pg_product_form_cart_missing($order_id) as $missing) {
+        $told += array((isset($missing['product']) ? $missing['product'] . ': ' : '') . $missing['label'] => $missing['name']);
+    }
+
+    $errors = array();
+
+    foreach ($told as $label => $name) {
+        $errors[$name] = lang(array('string' => '{var:1} is required.', 'vars' => h($label)));
+    }
+
+    if ($errors && (($cart = pg_sw_cart_url()) !== '')) {
+        $errors[$name] .= ' <a href="' . h($cart) . '">' . h(lang('Fill it in in the cart')) . '</a>';
+    }
+
+    return $errors;
+}
+
+/**
+ * The names of the required fields a sold line has no answer for. The fields
+ * of a variant set's products are deleted and made again when its form is
+ * changed, so an answer counts for the field of its name too, and a piece
+ * whose answers belong to no field of today was asked an older form. Pure.
+ *
+ * @param array $fields  field id => form_fields row, the optional ones too:
+ *                       id, name, label, type, required
+ * @param int   $pieces  pg_product_form_pieces()
+ * @param array $answers form_data rows: quantity_number, form_field_id, name,
+ *                       data, file_id
+ * @return string[] each field once, in the order of the form
+ */
+function pg_product_form_sold_missing(array $fields, $pieces, array $answers)
+{
+    $ids = array_column($fields, 'id', 'name');
+    $older = array();
+
+    foreach ($answers as $n => $answer) {
+        if (isset($fields[(int) $answer['form_field_id']])) {
+            continue;
+        }
+
+        if (isset($ids[(string) $answer['name']])) {
+            $answers[$n]['form_field_id'] = $ids[(string) $answer['name']];
+        } else {
+            $older[(int) $answer['quantity_number']] = true;
+        }
+    }
+
+    $empty = array();
+
+    foreach (pg_product_form_missing($fields, $pieces, $answers) as $missing) {
+        if (!isset($older[$missing['piece']])) {
+            $label = trim((string) $fields[$missing['field_id']]['label']);
+            $empty[$missing['field_id']] = ($label !== '') ? $label : (string) $fields[$missing['field_id']]['name'];
+        }
+    }
+
+    return array_values($empty);
 }
 
 /**
@@ -505,15 +612,17 @@ function pg_product_form_asked_at_checkout($checkout_to)
  * browser sends nothing for a group with every choice taken off.
  *
  * @param array $posted order item id => piece => field id => true
+ * @param int   $part   the part of a set whose fields these are, 0 for the
+ *                      lines' own
  * @return void
  */
-function pg_product_form_clear_unposted(array $posted)
+function pg_product_form_clear_unposted(array $posted, $part = 0)
 {
     foreach ($posted as $order_item_id => $pieces) {
         $field_ids = (array) db_values(
             "SELECT form_fields.id
             FROM form_fields
-            INNER JOIN order_items ON order_items.product_id = form_fields.product_id
+            INNER JOIN order_items ON " . (($part > 0) ? "form_fields.product_id = '" . (int) $part . "'" : 'order_items.product_id = form_fields.product_id') . "
             WHERE (order_items.id = '" . (int) $order_item_id . "') AND (form_fields.form_type = 'product')
                 AND ((form_fields.type = 'check box') OR ((form_fields.type = 'pick list') AND (form_fields.multiple = '1')))");
 

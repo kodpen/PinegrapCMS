@@ -20,7 +20,6 @@ module: widgets_order_told, widgets_entity_fields, seo, widgets
 
 ## What was left?
 - Not built, so no fault: a plan to choose a stall on, a time to answer for the first on the waiting list, moving an order line to another date, a report of fees by date, opening a new season to last year's makers first.
-- sitemap.xml lists the events of a classic calendar page but not those of a designed calendar.
 - Not walked: SMS sending, search in a second language, the volunteers' programme, the newsletter (each has its own hunt).
 
 Related: docs/memory/commerce/film-festival-hunt.md, docs/memory/commerce/event-tickets-waiting-list.md, docs/memory/commerce/event-changed-after-sale-hunt.md

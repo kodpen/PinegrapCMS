@@ -8,7 +8,9 @@
  * An application reads the name of a record, in its proposal's answer, on
  * the card, in the decision and in the undo, only with the scope that reads
  * that kind of record; without it, it reads the kind and the number. The
- * proposal itself is taken either way.
+ * proposal itself is taken either way. The same list names the records
+ * tagged in any text an application is given: its reader carries its scopes
+ * (ws_viewer_scoped()), which ws_refs_resolve() goes by.
  *
  * What a person reads is not decided here (change_names.php).
  *
@@ -49,6 +51,7 @@ function ws_change_named_kinds()
         'erp_account'    => lang('Current account'),
         'invoice'        => lang('Invoice'),
         'waybill'        => lang('Delivery Note'),
+        'label'          => lang('Shipping Label'),
         'receipt'        => lang('Cash receipt'),
         'edoc'           => lang('Incoming e-invoice'),
         'erp_quote'      => lang('Sales quote'),
@@ -85,6 +88,7 @@ function ws_change_named_kinds()
         // The site.
         'form_page'         => array('scope' => 'forms:read', 'label' => lang('Form')),
         'form_field'        => array('scope' => 'forms:read', 'label' => lang('Field')),
+        'comment'           => array('scope' => 'comments:read', 'label' => lang('Comment')),
         'folder'            => array('scope' => 'pages:read', 'label' => lang('Folder')),
         'menu'              => array('scope' => 'pages:read', 'label' => lang('Menu')),
         'menu_item'         => array('scope' => 'pages:read', 'label' => lang('Menu item')),
@@ -93,7 +97,8 @@ function ws_change_named_kinds()
         'ad_region'         => array('scope' => 'design:read', 'label' => lang('Ad Region')),
         'calendar'          => array('scope' => 'calendars:read', 'label' => lang('Calendar')),
         'booking_staff'     => array('scope' => 'bookings:read', 'label' => lang('Staff member')),
-        'booking_service'   => array('scope' => 'bookings:read', 'label' => lang('Service')),
+        'booking_service'   => array('scope' => 'bookings:read', 'label' => (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
+        'booking_room'      => array('scope' => 'bookings:read', 'label' => lang('Room or device')),
         'contact_group'     => array('scope' => 'contact_groups:read', 'label' => lang('Contact Group')),
         // The shop.
         'product_attribute' => array('scope' => 'products:read', 'label' => lang('Product Attribute')),
@@ -139,18 +144,19 @@ function ws_change_named_fields()
         'product_new'          => $product,
         'variant_set'          => array('axes' => 'product_attribute', 'price_rules' => 'product_attribute', 'variants' => 'product_attribute'),
         'order'                => array('address_id' => 'order_address'),
-        'return'               => array('goods' => 'product'),
+        'return'               => array('goods' => 'product', 'lines' => 'product'),
         'cart_quote'           => array('lines' => 'product', 'contact_id' => 'contact'),
         'shipping_method'      => array('zone_ids' => 'shipping_zone'),
         'state'                => array('country_id' => 'country'),
         'ship_date_adjustment' => array('shipping_method_id' => 'shipping_method'),
         'verified_address'     => array('state_id' => 'state'),
-        'page'                 => array('folder_id' => 'folder', 'style' => 'style', 'mobile_style' => 'style'),
+        'page'                 => array('folder_id' => 'folder', 'style' => 'style', 'mobile_style' => 'style', 'share_image' => 'file'),
         'page_new'             => array('folder' => 'folder', 'template' => 'page', 'form' => 'form_page'),
         'file'                 => array('folder_id' => 'folder', 'canvas' => 'canvas'),
+        'booking_needs'        => array('needs' => 'booking_room'),
         'folder'               => array('parent_id' => 'folder'),
-        'form'                 => array('form_id' => 'form_page'),
-        'record_new'           => array('form' => 'form_page'),
+        'form'                 => array('form_id' => 'form_page', 'files' => 'file'),
+        'record_new'           => array('form' => 'form_page', 'files' => 'file'),
         'redirect'             => array('page' => 'page'),
         'menu_item'            => array('page_id' => 'page', 'parent_id' => 'menu_item', 'menu_id' => 'menu'),
         'short_link'           => array('page_id' => 'page', 'product_group_id' => 'product_group', 'product_id' => 'product', 'file_id' => 'file'),
@@ -163,6 +169,7 @@ function ws_change_named_fields()
         'mail_reply'           => array('conversation_id' => 'mail_conversation'),
         'mail_state'           => array('holder' => 'person'),
         'channel_file'         => array('parent_id' => 'message'),
+        'channel_message'      => array('message_id' => 'message'),
         'board_column'         => array('heir' => 'board_column'),
         'board_import'         => array('message_id' => 'message', 'members' => 'person'),
     );
@@ -191,6 +198,18 @@ function ws_change_names_kind($type, $name, $field = null)
     $kind = (string) (ws_change_named_fields()[(string) $type][(string) $name] ?? '');
 
     return ($kind !== '') ? $kind : ws_change_points_to($type, $name);
+}
+
+/**
+ * The kind of record the filter of a start event offers to choose from
+ * (ws_events_catalog()), '' for one that offers fixed words. Pure.
+ *
+ * @param string $filter
+ * @return string a kind of ws_change_named_kinds()
+ */
+function ws_change_event_filter_kind($filter)
+{
+    return array('page' => 'form_page', 'group' => 'contact_group')[(string) $filter] ?? '';
 }
 
 /**
@@ -258,6 +277,42 @@ function ws_change_kinds_all_read($scopes)
 }
 
 /**
+ * A reader whose texts name a record only with the scope that reads it: the
+ * tags ws_refs_resolve() gives them, and the decision of a change
+ * (ws_rows_as_read()). What they may open stays their own right.
+ *
+ * @param array|null    $viewer
+ * @param string[]|null $scopes null for a person, who reads by their rights
+ * @return array|null
+ */
+function ws_viewer_scoped($viewer, $scopes)
+{
+    if (!is_array($viewer)) {
+        return $viewer;
+    }
+
+    unset($viewer['record_scopes']);
+
+    return ws_change_kinds_all_read($scopes) ? $viewer : array('record_scopes' => array_values($scopes)) + $viewer;
+}
+
+/**
+ * The reader behind an application a text is sent to (a webhook), by the
+ * scopes it was granted.
+ *
+ * @param array|null $viewer its owner
+ * @param array      $app    api_apps row with its scopes
+ * @return array|null
+ */
+function ws_viewer_of_app($viewer, $app)
+{
+    pg_api_panel_require('scopes');
+    $granted = json_decode((string) ($app['scopes'] ?? ''), true);
+
+    return ws_viewer_scoped($viewer, api_scopes_expand(is_array($granted) ? $granted : array()));
+}
+
+/**
  * A record by its kind and number.
  *
  * @param string $kind
@@ -282,6 +337,8 @@ function ws_change_named_numbers($name, $field, $value)
     $out = array();
 
     if ($name === 'lines') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         foreach (ws_ai_store_cart_quote_lines($value) as $line) {
             $out[] = array((int) $line['product_id'], ' × ' . (int) $line['quantity']);
         }
@@ -289,8 +346,17 @@ function ws_change_named_numbers($name, $field, $value)
         return $out;
     }
 
+    // A page's share picture: its tags name no record, the file does.
+    if ($field[0] === 'page_picture') {
+        $value = array((int) ($value['file'] ?? 0));
+    }
+
     foreach ((array) $value as $key => $item) {
         switch ($field[0]) {
+            case 'record_files':
+                $out[] = array((int) ($item['id'] ?? 0), '');
+                break;
+
             case 'market_prices':
                 $out[] = array((int) $key, ($item === null) ? '' : ': ' . sprintf('%.2F', (int) $item / 100));
                 break;
@@ -334,7 +400,7 @@ function ws_change_scoped_show($type, $name, $field, $value, $scopes)
     }
 
     // A return's goods are lines of the order, by their own numbers.
-    if (((string) $type === 'return') && ((string) $name === 'goods')) {
+    if (((string) $type === 'return') && in_array((string) $name, array('goods', 'lines'), true)) {
         return implode(', ', array_map('strval', array_filter((array) $value, 'is_scalar')));
     }
 
@@ -406,7 +472,8 @@ function ws_change_scoped_refs($refs, $scopes)
         }
 
         $words = ws_change_kind_numbered($kind, (int) $ref['id']);
-        $refs[$key] = array('label' => $words, 'plain' => $words) + $ref;
+        // Its detail, its state and its address may tell of it as well.
+        $refs[$key] = array_diff_key(array('label' => $words, 'plain' => $words, 'url' => '', 'meta' => '', 'status' => '') + $ref, array('end' => 1, 'tone' => 1));
     }
 
     return $refs;
@@ -560,7 +627,7 @@ function ws_change_scoped_flow($row, $items, $scopes)
         return $items;
     }
 
-    $kind = ((int) ($config['page_id'] ?? 0) > 0) ? 'form_page' : (((string) ($event['filter'] ?? '') === 'group') ? 'contact_group' : '');
+    $kind = ((int) ($config['page_id'] ?? 0) > 0) ? 'form_page' : ws_change_event_filter_kind($event['filter'] ?? '');
     $id = (int) (($kind === 'form_page') ? $config['page_id'] : ($config['status'] ?? 0));
 
     if (($kind === '') || ($id <= 0) || ws_change_kind_read($kind, $scopes)) {
@@ -577,6 +644,25 @@ function ws_change_scoped_flow($row, $items, $scopes)
 }
 
 /**
+ * The decision itself where the message is the copy a discussion's decision
+ * has in its channel.
+ *
+ * @param array $message ws_messages
+ * @return array
+ */
+function ws_change_told_source($message)
+{
+    if (((int) $message['parent_id'] !== 0) || !ws_threads_ready()) {
+        return $message;
+    }
+
+    $source = (int) db_value("SELECT thread_message_id FROM ws_thread_copies WHERE channel_message_id = '" . (int) $message['id'] . "'");
+    $source = ($source > 0) ? ws_message($source) : null;
+
+    return is_array($source) ? $source : $message;
+}
+
+/**
  * The change a locked decision tells of, and whether it tells of its undo;
  * null for any other message. The copy a discussion's decision has in its
  * channel tells of the same change.
@@ -590,15 +676,7 @@ function ws_change_told_by($message)
         return null;
     }
 
-    if (((int) $message['parent_id'] === 0) && ws_threads_ready()) {
-        $source = (int) db_value("SELECT thread_message_id FROM ws_thread_copies WHERE channel_message_id = '" . (int) $message['id'] . "'");
-        $message = ($source > 0) ? ws_message($source) : $message;
-    }
-
-    if (!is_array($message)) {
-        return null;
-    }
-
+    $message = ws_change_told_source($message);
     $change = db_item("SELECT * FROM ws_ai_changes WHERE decision_message_id = '" . (int) $message['id'] . "' LIMIT 1");
 
     if (is_array($change) && $change) {
@@ -617,7 +695,163 @@ function ws_change_told_by($message)
 }
 
 /**
- * The decision or the undo of a change as an application without all of its
+ * The changes a locked decision tells of that no proposal is linked to, as
+ * rows of ws_ai_changes: a record a person saved or made in the record
+ * drawer (quick_edit.php), found by who wrote it, where and when, and the
+ * change of a scheduled action, found by its run. null for a decision that
+ * tells of none: an approval's, a call of an MCP server's tool, or one the
+ * person wrote.
+ *
+ * @param array $message ws_messages, a discussion's own rather than its copy
+ * @return array|null rows (empty where the change can no longer be found),
+ *                    scheduled (the action's name, null for the drawer)
+ */
+function ws_change_told_beside($message)
+{
+    if (((string) $message['kind'] !== 'decision') || empty($message['locked'])
+        || (function_exists('ws_approvals_ready') && ws_approvals_ready()
+            && ((int) db_value("SELECT COUNT(*) FROM ws_approvals WHERE result_message_id = '" . (int) $message['id'] . "'") > 0))) {
+        return null;
+    }
+
+    $at = (int) $message['created_at'];
+    $types = ws_change_types();
+
+    $run = (function_exists('ws_scheduled_ready') && ws_scheduled_ready())
+        ? db_item("SELECT a.name, a.action, a.then_action, a.follow, a.updated_at FROM ws_scheduled_runs r
+            INNER JOIN ws_scheduled_actions a ON a.id = r.action_id
+            WHERE r.message_id = '" . (int) $message['id'] . "' LIMIT 1") : null;
+
+    $run = (is_array($run) && $run) ? $run : null;
+    $moment = null;
+
+    // The drawer starts its sentence with the record's tag, and keeps every
+    // kind it saved at one moment.
+    if (!$run && preg_match('/^<#([a-z_]+):(\d+)>/', (string) $message['body'], $tag)) {
+        $rows = array_values(array_filter((array) db_items("SELECT * FROM ws_ai_changes
+            WHERE request_id = 0 AND message_id = 0 AND channel_id = '" . (int) $message['channel_id'] . "'
+                AND requested_by = '" . (int) $message['sender_id'] . "' AND record_id = '" . (int) $tag[2] . "'
+                AND decided_at BETWEEN '" . ($at - 60) . "' AND '" . $at . "'
+            ORDER BY decided_at DESC, id DESC LIMIT 20"), function ($row) use ($types, $tag, &$moment) {
+            $moment = $moment ?? (int) $row['decided_at'];
+
+            return ((int) $row['decided_at'] === $moment) && (string) ($types[(string) $row['record_type']]['tag'] ?? '') === $tag[1];
+        }));
+
+        if ($rows) {
+            return array('rows' => $rows, 'scheduled' => null);
+        }
+    }
+
+    // A sentence of tags and counts alone, such as the hours put on a draft,
+    // holds no name; a name or a value stands in quotation marks.
+    if (!$run) {
+        return preg_match('/[“\\n]/u', (string) $message['body']) ? array('rows' => array(), 'scheduled' => null) : null;
+    }
+
+    $run = ws_scheduled_decode($run);
+    $rows = array();
+
+    // An action changed since is no word on what the run wrote.
+    foreach (((int) $run['updated_at'] <= $at) ? array_merge(array($run['action']), array_column($run['follow'], 'do')) : array() as $action) {
+        if (is_array($action) && isset($types[(string) ($action['record'] ?? '')])) {
+            $fields = array();
+
+            foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
+                $fields[] = array('name' => (string) $name, 'from' => null, 'to' => $value);
+            }
+
+            $rows[] = array('record_type' => (string) $action['record'], 'action' => (string) ($action['action'] ?? 'update'),
+                'record_id' => (int) ($action['id'] ?? 0), 'fields' => json_encode($fields));
+        }
+    }
+
+    return array('rows' => (count($rows) === 1) ? $rows : array(), 'scheduled' => (string) $run['name']);
+}
+
+/**
+ * What a decision found by ws_change_told_beside() says without a name or a
+ * value, in the words it was written with.
+ *
+ * @param array $types  ws_change_types()
+ * @param array $beside ws_change_told_beside()
+ * @return string
+ */
+function ws_change_beside_unnamed_text($types, $beside)
+{
+    $labels = array();
+
+    foreach ($beside['rows'] as $row) {
+        $fields = (array) json_decode((string) $row['fields'], true);
+        $labels = array_merge($labels, ws_change_decision_changed($types[(string) $row['record_type']], (string) $row['record_type'], $fields));
+    }
+
+    $row = $beside['rows'][0] ?? null;
+
+    if ($row === null) {
+        return lang('A record was changed.');
+    }
+
+    $type = (string) $row['record_type'];
+
+    if ($beside['scheduled'] !== null) {
+        return ws_scheduled_change_said($types, $type, (string) $row['action'], (array) json_decode((string) $row['fields'], true), array(), null,
+            (int) $row['record_id'], array(), $beside['scheduled'], '', false)['body'];
+    }
+
+    $tag = ws_change_decision_name($types[$type], $type, '', (int) $row['record_id']);
+
+    return ((string) $row['action'] === 'create')
+        ? lang(array('string' => '{var:1} was added.', 'vars' => array($tag)))
+        : trim(lang(array('string' => '{var:1} was changed. {var:2}', 'vars' => array($tag, implode(' · ', array_unique($labels))))));
+}
+
+/**
+ * The message as an application is given it: a decision that names a record
+ * or a value it holds no scope for says it by kind and number. The stored
+ * text is never touched. The titles in it are read before
+ * (ws_rows_as_read()).
+ *
+ * @param array $viewer ws_viewer_scoped()
+ * @param array $row    a ws_messages row, or a part of one with its id
+ * @return array
+ */
+function ws_change_scoped_row($viewer, $row)
+{
+    $scopes = $viewer['record_scopes'] ?? null;
+
+    if (isset($row['kind']) && ((string) $row['kind'] !== 'decision')) {
+        return $row;
+    }
+
+    $message = isset($row['kind'], $row['locked'], $row['channel_id'], $row['parent_id'], $row['sender_id'], $row['created_at']) ? $row : ws_message((int) $row['id']);
+    $told = is_array($message) ? ws_change_scoped_message($viewer, $message, array(), $scopes) : null;
+
+    return ($told === null) ? $row : array('body' => $told['body']) + $row;
+}
+
+/**
+ * Whether a message found by its stored words is found by the ones the
+ * reader is given too: a search tells nothing its answer leaves out.
+ *
+ * @param array  $viewer
+ * @param array  $row    ws_messages
+ * @param array  $read   the same row of ws_rows_as_read()
+ * @param string $query
+ * @return bool
+ */
+function ws_change_scoped_found($viewer, $row, $read, $query)
+{
+    if (((string) $read['body'] === (string) $row['body']) || (trim((string) $query) === '')) {
+        return true;
+    }
+
+    return ws_search_holds(ws_plain_text($viewer, (string) $read['body']) . "\n" . (string) ($row['file_name'] ?? ''), $query);
+}
+
+/**
+ * The line of a scheduled action's run as this reader is given it, and the
+ * decision or the undo of a change as an application without all of its
  * scopes reads it: the record by kind and number, the fields it changed
  * without their values. null where it reads the message as everybody does.
  *
@@ -629,24 +863,62 @@ function ws_change_told_by($message)
  */
 function ws_change_scoped_message($viewer, $message, $refs, $scopes)
 {
-    if (((string) ($message['kind'] ?? '') !== 'decision') || ws_change_kinds_all_read($scopes)) {
+    // What the steps of a scheduled action said, by who reads it and with
+    // which scopes; a list was read before.
+    if (((string) ($message['kind'] ?? '') === 'system') && empty($message['lines_read'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
+        $line = (string) ws_scheduled_lines_as_read($viewer, array($message), $scopes)[0]['body'];
+
+        if ($line !== (string) $message['body']) {
+            return array('text' => ws_plain_text($viewer, $line, ws_change_scoped_refs($refs, $scopes)), 'body' => $line);
+        }
+    }
+
+    if (ws_change_kinds_all_read($scopes)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
+
+    // Whether the reader may see the record is asked once for the whole
+    // answer (api_send()), or was by ws_rows_as_read().
+    $body = ws_app_text_as_read($message['body'] ?? '', $scopes, false);
+
+    if ($body !== (string) ($message['body'] ?? '')) {
+        return array('text' => ws_plain_text($viewer, $body, ws_change_scoped_refs($refs + ws_refs_resolve($viewer, ws_tokens($body)), $scopes)), 'body' => $body);
+    }
+
+    if ((string) ($message['kind'] ?? '') !== 'decision') {
         return null;
     }
 
     // A talk with an assistant is read by the assistant for its person.
-    $told = ws_channel_is_assistant_talk(ws_channel((int) $message['channel_id'])) ? null : ws_change_told_by($message);
+    if (empty($message['locked']) || ws_channel_is_assistant_talk(ws_channel((int) $message['channel_id']))) {
+        return null;
+    }
 
-    if ($told === null) {
+    $told = ws_change_told_by($message);
+    $beside = ($told === null) ? ws_change_told_beside(ws_change_told_source($message)) : null;
+
+    if (($told === null) && ($beside === null)) {
         return null;
     }
 
     $types = ws_change_types();
     $body = (string) $message['body'];
+    $lack = false;
 
-    if (ws_change_scopes_lack($types, $told['change'], $scopes)) {
-        $body = ws_change_unnamed_text($types, $told['change'], $told['undone'], $body);
-        $refs = ws_refs_resolve($viewer, ws_tokens($body));
+    foreach ($told ? array($told['change']) : $beside['rows'] as $change) {
+        $lack = $lack || ws_change_scopes_lack($types, $change, $scopes);
     }
+
+    // A change that cannot be found any more is told by none of its words.
+    if ($lack || (($told === null) && empty($beside['rows']))) {
+        $body = $told ? ws_change_unnamed_text($types, $told['change'], $told['undone'], $body) : ws_change_beside_unnamed_text($types, $beside);
+        $refs = array();
+    }
+
+    $refs += ws_refs_resolve($viewer, ws_tokens($body));
 
     return array('text' => ws_plain_text($viewer, $body, ws_change_scoped_refs($refs, $scopes)), 'body' => $body);
 }
@@ -679,13 +951,14 @@ function ws_change_unnamed_text($types, $change, $undone, $told = '')
     }
 
     $values = array_column($fields, 'to', 'name');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
 
     // A sales quote's decision tags the draft it became.
     $invoice_id = preg_match('/<#invoice:(\d+)>/', $told, $match) ? (int) $match[1] : 0;
 
     if (!$undone) {
         return ws_ai_voice(ws_change_decision_text($types, $type, $action, $fields, $values, null, $record_id,
-            array('binned' => ws_change_binned($type), 'invoice_id' => $invoice_id), '', false)['body'], $change);
+            array('binned' => ($action === 'delete') && (ws_change_bin_of($type) === 'site'), 'invoice_id' => $invoice_id), '', false)['body'], $change);
     }
 
     $way = ($action === 'create') ? 'delete' : 'update';
@@ -694,4 +967,76 @@ function ws_change_unnamed_text($types, $change, $undone, $told = '')
     return ($way === 'delete')
         ? lang(array('string' => 'Undone: {var:1}, which {var:2} added, was taken away.', 'vars' => $vars))
         : lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => $vars));
+}
+
+/**
+ * The boxes of a run as its reader reads them: a box says what it read of a
+ * record, or passed on of one, only to a person who may see the record, and
+ * to an application only with the scopes that read it as well
+ * (flow_scopes.php).
+ *
+ * @param array         $viewer
+ * @param array[]       $steps  ws_flow_run_steps rows of one run
+ * @param array         $graph  the version the run follows
+ * @param string[]|null $scopes ws_change_reader_scopes()
+ * @param array|null    $run    ws_flow_runs row
+ * @param array[]|null  $reader ws_flow_reader() of a list of runs, null to ask for this one
+ * @return array[]
+ */
+function ws_flow_steps_as_read($viewer, $steps, $graph, $scopes, $run = null, $reader = null)
+{
+    if (empty($steps)) {
+        return $steps;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+    $reader = $reader ?? ws_flow_reader($viewer, $scopes, array(array('graph' => $graph, 'run' => $run, 'steps' => $steps)));
+
+    return ws_flow_steps_channels(ws_flow_steps_scoped((array) $steps, $graph, ws_flow_reader_misses($graph, $reader, $run, $steps)), $graph, $reader[0]['channels']);
+}
+
+/**
+ * What trying boxes says they would do, read as the boxes of a run are.
+ *
+ * @param array         $viewer
+ * @param array[]       $tried  ws_flow_box_try() answers, or the steps of ws_flow_trial()
+ * @param array         $graph
+ * @param string[]|null $scopes ws_change_reader_scopes()
+ * @param array|null    $run    ws_flow_runs row their values are read from
+ * @param array[]|null  $reader ws_flow_reader(), null to ask for these
+ * @return array[]
+ */
+function ws_flow_tried_as_read($viewer, $tried, $graph, $scopes, $run = null, $reader = null)
+{
+    if (empty($tried)) {
+        return $tried;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+    $steps = array_merge(((int) ($run['id'] ?? 0) > 0) ? (array) ws_flow_run_steps($run['id']) : array(), ws_flow_tried_steps($tried));
+    $texts = array_merge(...array_values(array_map(function ($box) {
+        return array_merge(array_values((array) ($box['texts'] ?? array())), array(array('text' => (string) ($box['said'] ?? '')), array('text' => (string) ($box['refusal'] ?? ''))));
+    }, $tried)));
+    $reader = $reader ?? ws_flow_reader($viewer, $scopes, array(array('graph' => $graph, 'run' => $run, 'steps' => $steps, 'tried' => $texts)));
+    $unread = ws_flow_reader_misses($graph, $reader, $run, $steps);
+
+    return array_map(function ($box) use ($graph, $unread, $reader) {
+        return ws_flow_tried_channels(ws_flow_tried_scoped($box, $graph, $unread, $reader), $graph, $reader[0]['channels']);
+    }, $tried);
+}
+
+/**
+ * The run a trial about a customer stands in for (ws_flow_trial_record()).
+ *
+ * @param array|null $run        the run chosen
+ * @param int        $contact_id the customer chosen
+ * @return array|null
+ */
+function ws_flow_trial_about($run, $contact_id)
+{
+    if ($run || ((int) $contact_id <= 0)) {
+        return $run ?: null;
+    }
+
+    return array('id' => 0, 'subject_type' => 'contact', 'subject_id' => (int) $contact_id, 'context' => '{"trigger":"manual"}');
 }

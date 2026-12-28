@@ -10,6 +10,9 @@
  * sizes that leave it out and the page that gets the script. Its twin in the
  * editor is _sdTurnSet() (assets/js/style_designer.src.js).
  *
+ * Beside it stands the rule of the other drawing file a name tells: "-loop",
+ * a picture that moves (includes/fn/picture_loop.php shows it on a page).
+ *
  * Not in the list of functions.php: its callers load it.
  *
  * @author      Erdal Güral (Kodpen)
@@ -97,6 +100,33 @@ function pg_turning_object_file_name($stem, $views, $extension = 'webp')
     $stem = preg_replace('/-turn[0-9]+(\[[0-9]+\])?$/i', '', trim((string) $stem));
 
     return mb_substr(($stem === '') ? 'object' : $stem, 0, 94 - strlen($ending), 'UTF-8') . $ending;
+}
+
+/**
+ * The name a loop is kept under. Cut so that the ending stays whole behind
+ * the "[12]" Files may add (a name holds 100 characters).
+ *
+ * @param string $stem      the canvas's or the thing's name, without a type
+ * @param string $extension webp or mp4
+ * @return string
+ */
+function pg_picture_loop_file_name($stem, $extension = 'webp')
+{
+    // The name of a loop made again already ends so.
+    $stem = trim((string) preg_replace('/-loop(\[[0-9]+\])?$/i', '', trim((string) $stem)));
+
+    return mb_substr(($stem === '') ? 'drawing' : $stem, 0, 80, 'UTF-8') . '-loop.' . $extension;
+}
+
+/**
+ * The name of the still that lies beside a loop. Pure.
+ *
+ * @param string $name a file name
+ * @return string '' for a file that is no moving picture by its name
+ */
+function pg_picture_loop_still($name)
+{
+    return (preg_match('/\A(.+-loop(?:\[[0-9]+\])?)\.webp\z/is', (string) $name, $match) === 1) ? $match[1] . '-still.webp' : '';
 }
 
 /**

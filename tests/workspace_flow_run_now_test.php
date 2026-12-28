@@ -168,7 +168,7 @@ function test_workspace_flow_run_now_checks_before_it_runs()
 
 	$body = ws_flow_run_now_test_source('ws_flow_run_now');
 	$checked = strpos($body, 'ws_flow_run_now_check($viewer, $flow, $data)');
-	$run = strpos($body, "ws_scheduled_execute(\$anchor['id'], true, array('start_key' => ws_flow_start_key(\$token)))");
+	$run = strpos($body, "ws_scheduled_execute(\$anchor['id'], true, array('start_key' => ws_flow_start_key(\$token), 'by_user' => (int) \$viewer['id']))");
 
 	pg_assert_true(($checked !== false) && ($run !== false) && ($checked < $run), 'checked, then the anchor');
 }

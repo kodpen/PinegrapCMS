@@ -12,11 +12,11 @@ module: accounting_sync_quickbooks
 - Sale, ERP off: a SalesReceipt of the order's lines, dated `paid_at`, CurrencyRef charged currency, into the bank (`Offline Payment`) or clearing account, cards' part a negative line (`accounting-sync-gift-cards.md`); PrivateNote "Order <number>", numbered by QuickBooks. Totals that disagree are refused. The order's payment row ends sent with no call.
 - Sale, ERP on: an Invoice of `erp_invoice_items`, DocNumber `full_number` when it fits 21 characters (else in PrivateNote), its currency and due date. Withholding or a second tax is refused.
 - Payment, ERP on: one Payment with a `Line` per invoice the receipt settled (`accounting-sync-erp-receipt.md`). A receipt paying a return fails with the reason: QuickBooks takes a credit memo's payout only in its own screens.
-- Refund, ERP off: once the sale is sent (else waits), a RefundReceipt out of the payment's account; store credit and gift card refunds a CreditMemo (credit stays on the customer). Lines are the refund shared by the sale's rates, tax taken out. Refund, ERP on: the return invoice as a CreditMemo.
-- A currency the company lacks: QuickBooks' 400, the row fails with its words.
+- Refund, ERP off: once the sale is sent (else waits), a RefundReceipt out of the payment's account; store credit and gift card refunds a CreditMemo (credit stays on the customer). Lines are the refund shared by the sale's rates, tax taken out. Exchanged goods: `accounting-sync-exchange.md`. Refund, ERP on: the return invoice as a CreditMemo.
+- A currency the company lacks: the row fails with QuickBooks' words.
 
 ## How are lines and tax given?
-- Lines are SalesItemLineDetail, amount without tax (`line_total - discount_amount`); a quantity not dividing the amount goes as 1, "n × " before the description.
+- Lines are SalesItemLineDetail, amount without tax (`line_total - discount_amount`); a quantity not dividing the amount goes as 1, "n × " before the text, as 0.085: on its own item (`quickbooks-one-piece-item.md`).
 - US company (`quickbooks_tax_us()`): TaxCodeRef TAX on a taxed line, NON otherwise, `TxnTaxDetail.TotalTax` the site's total, no GlobalTaxCalculation.
 - Elsewhere: TaxCodeRef the code matched on the Connections page (unmatched: waits 15 minutes), GlobalTaxCalculation TaxExcluded, and one TaxLine per rate (TaxRateRef, TaxPercent, NetAmountTaxable, the site's tax) when every code has a single sales rate; else QuickBooks works it out. A code's rate is read once a run.
 
@@ -33,4 +33,4 @@ module: accounting_sync_quickbooks
 - Calls 120 ms apart, at most 400 a minute a run; past that a call answers 429, the pass stops. A 429 waits Retry-After, a minute at least. `pg_accounting_sync_quickbooks_pause()`.
 
 ## What was not tried live?
-- No Intuit sandbox call (`quickbooks-service-facts.md`): the PrimaryEmailAddr query, US TotalTax without TxnTaxCodeRef, CreditMemo delete. Tests: `accounting_sync_quickbooks_test.php`, `quickbooks_hunt_test.php`.
+- Nothing (`quickbooks-service-facts.md`): the PrimaryEmailAddr query, US TotalTax without TxnTaxCodeRef, CreditMemo delete.

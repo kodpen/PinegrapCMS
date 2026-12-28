@@ -208,9 +208,36 @@ function ws_talk_line_left_out($payload)
 }
 
 /**
+ * The lines "New conversation" itself wrote, among a talk's rows: the first
+ * of a kept conversation, and the first after the talk's floor.
+ *
+ * @param array[] $rows ws_messages rows (id, sender_kind)
+ * @return array id => true
+ */
+function ws_talk_marks($rows)
+{
+    $ids = array();
+
+    foreach ((array) $rows as $row) {
+        if ((string) ($row['sender_kind'] ?? '') === 'system') {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    if (!$ids || !ws_eras_ready()) {
+        return array();
+    }
+
+    return array_fill_keys(array_map('intval', (array) db_values("SELECT m.id FROM ws_messages m
+        INNER JOIN ws_channels c ON c.id = m.channel_id
+        WHERE m.id IN (" . implode(',', $ids) . ") AND (EXISTS (SELECT 1 FROM ws_channel_eras e WHERE e.channel_id = m.channel_id AND e.first_message_id = m.id)
+            OR (c.era_floor > 0 AND m.id = (SELECT MIN(n.id) FROM ws_messages n WHERE n.channel_id = m.channel_id AND n.id > c.era_floor)))")), true);
+}
+
+/**
  * The lines of a talk for its person, oldest first: deleted ones, lines
- * with neither words nor a file and a card decision's line
- * (ws_talk_line_left_out()) left out. A place's words are read once for each place;
+ * with neither words nor a file, a card decision's line
+ * (ws_talk_line_left_out()) and "New conversation"'s own left out. A place's words are read once for each place;
  * an answer also carries steps, cards and links (ws_talk_extras()).
  *
  * @param array   $viewer ws_viewer()
@@ -220,7 +247,10 @@ function ws_talk_line_left_out($payload)
  */
 function ws_talk_view_lines($viewer, $rows, $extras = true)
 {
-    $rows = (array) $rows;
+    $marks = ws_talk_marks($rows);
+    $rows = array_values(array_filter((array) $rows, function ($row) use ($marks) {
+        return !isset($marks[(int) $row['id']]);
+    }));
     $tags = array();
     $places = array();
     $now = time();
@@ -250,6 +280,12 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
         $out[] = ws_talk_line($payload, ($tag !== '') ? $places[$tag] : '', $now, $parsed ? $parsed['origin'] : '',
             ($parent_id > 0) ? ($quotes[$parent_id] ?? ws_talk_line_quote(array('id' => $parent_id, 'deleted_at' => 1), '', '')) : null);
 
+        // The line of an answered question opens to its question and answer
+        // (ws_agent_question_lines_map()).
+        if (!empty($payload['answer_line'])) {
+            $out[count($out) - 1]['answer'] = $payload['answer_line'];
+        }
+
         if (!empty($payload['changes'])) {
             $changes[(int) $payload['id']] = $payload['changes'];
         }
@@ -261,10 +297,18 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
         $out = ws_talk_canvas_notes_lines($out, $tags);
     }
 
-    // An answer to a line sent with "Think deeply" says so in its foot
+    // An answer to a line sent with "Think deeply" says so in its foot, and
+    // a model assistant's names its model
     // (assistant_talk_think.php).
     if ($extras && function_exists('ws_talk_think_marks')) {
         $out = ws_talk_think_marks($out);
+    }
+
+    // A line of the person's written while the assistant worked says whether
+    // it was taken in (assistant_talk_added.php).
+    if ($extras && $out) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+        $out = ws_talk_added_marks($out, (int) (reset($rows)['channel_id'] ?? 0));
     }
 
     // Under each answer: its request's work list, its proposals' cards and
@@ -345,69 +389,29 @@ function ws_talk_since($viewer, $channel, $after_id)
 }
 
 /**
- * The conversations of a talk before its last New conversation: how many
- * lines they hold, and the line that marks the new one with its time. Null
- * before any New conversation. The lines stay for their person; the
- * assistant is told none of them.
+ * The reactions of the lines a screen holds that changed since a moment: a
+ * line left with none comes with an empty list. A screen that names no
+ * moment is told nothing.
  *
  * @param array $viewer  ws_viewer()
  * @param array $channel the talk
- * @return array|null count, mark_id, at
+ * @param mixed $since   the moment the screen last read at
+ * @param mixed $upto_id the newest line it holds
+ * @return array[] id, reactions
  */
-function ws_talk_previous($viewer, $channel)
+function ws_talk_reacted($viewer, $channel, $since, $upto_id)
 {
-    $channel_id = (int) $channel['id'];
-    $floor = ws_channel_floor($channel_id);
+    $ids = array();
 
-    if ($floor <= 0) {
-        return null;
+    foreach (ws_messages_touched((int) $channel['id'], is_scalar($since) ? (int) $since : 0, is_scalar($upto_id) ? (int) $upto_id : 0, 0, 200) as $row) {
+        $ids[] = (int) $row['id'];
     }
 
-    // Every line drawn, a refusal under the person's words included, but
-    // the marks of the New conversations before the last: one after each
-    // version but the first.
-    $versions = (int) db_value("SELECT COUNT(*) FROM ws_channel_eras WHERE channel_id = '" . $channel_id . "'");
-    $count = max(0, (int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE channel_id = '" . $channel_id . "' AND id <= '" . $floor . "' AND deleted_at = 0") - max(0, $versions - 1));
-    $mark = db_item("SELECT id, created_at FROM ws_messages
-        WHERE channel_id = '" . $channel_id . "' AND id > '" . $floor . "' AND sender_kind = 'system'
-        ORDER BY id ASC LIMIT 1");
+    $map = $ids ? ws_reactions_map($ids, $viewer) : array();
 
-    return array(
-        'count'   => $count,
-        'mark_id' => is_array($mark) ? (int) $mark['id'] : 0,
-        'at'      => is_array($mark) ? (int) $mark['created_at'] : 0,
-    );
-}
-
-/**
- * A page of a talk's previous conversations (before its last New
- * conversation): the newest of them, or those before a line, and whether
- * earlier ones are left.
- *
- * @param array $viewer    ws_viewer()
- * @param array $channel   the talk
- * @param int   $before_id 0 for the newest
- * @return array lines, earlier
- */
-function ws_talk_past_page($viewer, $channel, $before_id = 0)
-{
-    $channel_id = (int) $channel['id'];
-    $floor = ws_channel_floor($channel_id);
-
-    if ($floor <= 0) {
-        return array('lines' => array(), 'earlier' => false);
-    }
-
-    return ws_talk_read_back(function ($before) use ($channel_id, $floor) {
-        return array_reverse((array) db_items("SELECT * FROM ws_messages
-            WHERE channel_id = '" . $channel_id . "' AND id <= '" . $floor . "'"
-            . (($before > 0) ? " AND id < '" . (int) $before . "'" : '') . "
-            ORDER BY id DESC
-            LIMIT " . (WS_TALK_LINES + 1)));
-    }, function ($rows) use ($viewer) {
-        return ws_talk_view_lines($viewer, $rows);
-    }, $before_id);
+    return array_map(function ($id) use ($map) {
+        return array('id' => $id, 'reactions' => $map[$id] ?? array());
+    }, $ids);
 }
 
 /**
@@ -448,6 +452,21 @@ function ws_talk_held_name($open)
 }
 
 /**
+ * Why the talk's assistant does not work on the open requests yet
+ * (ws_request_waits_line() of the first), '' while nothing holds it.
+ *
+ * @param array $viewer ws_viewer()
+ * @param int[] $open   ws_talk_open_requests()
+ * @return string
+ */
+function ws_talk_waits_line($viewer, $open)
+{
+    $row = $open ? db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) reset($open) . "'") : null;
+
+    return is_array($row) ? ws_request_waits_line($viewer, $row) : '';
+}
+
+/**
  * Stops the open requests of a talk its person asked, with the line a
  * stopped request carries. An assistant that already took one is refused
  * when it answers.
@@ -460,6 +479,13 @@ function ws_talk_stop($viewer, $channel)
 {
     $reason = lang(array('string' => 'Stopped by {var:1}.', 'vars' => ws_person_name((int) $viewer['id'])));
     $stopped = 0;
+
+    // Questions asked before a job go with it: an answer to them wakes
+    // nobody (assistant_talk_questions.php).
+    if (ws_talk_questions_on()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
+        $stopped += (ws_talk_questions_withdraw((int) $channel['id'], (int) $viewer['id']) > 0) ? 1 : 0;
+    }
 
     foreach (ws_talk_open_requests($viewer, $channel) as $id) {
         $stopped += ws_agent_request_cancel($id, $reason) ? 1 : 0;

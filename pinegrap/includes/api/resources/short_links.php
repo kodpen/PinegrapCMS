@@ -211,7 +211,7 @@ function api_short_link_live_or_fail($id) {
 
 	if (!empty($row['recycled'])) {
 
-		api_fail(409, 'already_recycled', lang('This short link is in the recycle bin. Restore it in the file manager before changing it.'));
+		api_fail(409, 'already_recycled', lang('This short link is in the Recycle Bin. Restore it in the file manager before changing it.'));
 
 	}
 
@@ -770,13 +770,13 @@ function api_short_links_delete($params) {
 
 		if (!pg_short_link_recycle_ready()) {
 
-			api_fail(409, 'recycle_bin_unavailable', lang('This site has no recycle bin for short links. Send permanent=true to delete the short link outright.'));
+			api_fail(409, 'recycle_bin_unavailable', lang('This site has no Recycle Bin for short links. Send permanent=true to delete the short link outright.'));
 
 		}
 
 		if (!empty($row['recycled'])) {
 
-			api_fail(409, 'already_recycled', lang('This short link is already in the recycle bin.'));
+			api_fail(409, 'already_recycled', lang('This short link is already in the Recycle Bin.'));
 
 		}
 
@@ -792,7 +792,7 @@ function api_short_links_delete($params) {
 			VALUES ('short_link', '" . $id . "', '0', UNIX_TIMESTAMP(), '" . (int)$app['owner']['id'] . "')");
 
 		log_activity(lang(array(
-			'string' => 'Short link ({var:1}) was moved to the recycle bin through the API by the application {var:2} (key {var:3}).',
+			'string' => 'Short link ({var:1}) was moved to the Recycle Bin through the API by the application {var:2} (key {var:3}).',
 			'vars'   => array($label, $app['name'], $app['api_key'])
 		)), $app['owner']['username']);
 

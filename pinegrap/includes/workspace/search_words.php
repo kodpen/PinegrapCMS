@@ -101,6 +101,8 @@ function ws_search_whole($query)
  */
 function ws_search_fold($text)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     return (string) preg_replace_callback('/[\x{00C0}-\x{024F}\x{0370}-\x{03FF}\x{1E00}-\x{1FFF}]+/u', function ($match) {
         $letters = '';
 
@@ -354,6 +356,8 @@ function ws_search_word_sql($word, $fields, $people, $charset = null)
             // The forms are asked for only where the one pattern fits.
             $any[] = '(' . $when . $column . " LIKE '" . e($number['like']) . "' AND (" . implode(' OR ', $forms) . '))';
         } else {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $any[] = ($when === '') ? ws_text_like_sql($column, $word, $charset) : '(' . $when . ws_text_like_sql($column, $word, $charset) . ')';
         }
 
@@ -412,6 +416,9 @@ function ws_search_tags_sql($ids, $field)
 function ws_search_phrase_sql($phrase, $fields, $people, $charset = null)
 {
     $any = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach ($fields as $field) {
         $one = array();

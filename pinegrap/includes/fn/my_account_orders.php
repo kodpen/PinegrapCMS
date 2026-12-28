@@ -99,6 +99,8 @@ function pg_my_account_own_layout_source($page_id)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
     $modified = db_value("SELECT layout_modified FROM page WHERE page_id = '" . e($page_id) . "'");
     $file = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, $page_id, $modified, pg_hosted());
 

@@ -49,6 +49,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // ) Every provider row carries exactly these tokens as keys.
 function pg_sw_list_sources()
 {
+    pg_widget_load('list_sources');
     return array(
         'form_record.values' => array(
             'family'       => 'form_record',
@@ -88,6 +89,57 @@ function pg_sw_list_sources()
     ) + pg_sw_list_tree_sources() + pg_sw_list_product_sources() + pg_sw_list_crumb_sources() + pg_sw_list_active_filter_sources() + pg_sw_list_calendar_sources() + pg_sw_list_order_sources()
         + pg_sw_list_cart_sources() + pg_sw_list_shipping_sources() + pg_sw_list_checkout_sources() + pg_sw_list_menu_sources() + pg_sw_list_security_sources()
         + pg_sw_list_paging_sources() + pg_sw_list_folder_view_sources() + pg_sw_list_data_sources();
+}
+
+// The account security widget's list, in the shape of pg_sw_list_sources():
+// the signed-in member's passkeys, read by ^^account_id^^. It stands here as
+// the folder view's does.
+function pg_sw_list_security_sources()
+{
+    return array(
+        'security.passkeys' => array(
+            'family'       => 'security',
+            'key'          => 'account_id',
+            'label'        => lang('Passkeys of the member'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__passkey_id', lang('Passkey identifier (the Rename and Remove buttons carry it)')),
+                array('__passkey_name', lang('Passkey name')),
+                array('__passkey_added', lang('Added (date)')),
+                array('__passkey_last_used', lang('Last used (relative time, else "Never")')),
+                array('__passkey_is_synced', lang('Synced to the member\'s other devices (1 or empty)')),
+            ),
+        ),
+    );
+}
+
+// The folder view source, in the shape of pg_sw_list_sources(): every page
+// with a list asks for it, the widget's own file is there only where a folder
+// view is drawn. The name comes first: the A to Z order compares a row's
+// first value.
+function pg_sw_list_folder_view_sources()
+{
+    return array(
+        'folder_view.children' => array(
+            'family'       => 'folder_view',
+            'key'          => '__folder_item_key',
+            'label'        => lang('Entries of a folder'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__folder_item_name', lang('Entry name')),
+                array('__folder_item_key', lang('Folder of the entry (empty for a page or a file)')),
+                array('__folder_item_url', lang('Entry address (empty for a folder)')),
+                array('__folder_item_description', lang('Entry description')),
+                array('__folder_item_is_folder', lang('The entry is a folder (1 or empty)')),
+                array('__folder_item_is_page', lang('The entry is a page (1 or empty)')),
+                array('__folder_item_is_file', lang('The entry is a file (1 or empty)')),
+                array('__folder_item_is_design', lang('The file is a design file (1 or empty)')),
+                array('__folder_item_access', lang('Access of the folder (public, private, guest, registration or membership)')),
+            ),
+        ),
+    );
 }
 
 // The sources a widget kind offers (source => descriptor): the form record
@@ -142,16 +194,6 @@ function pg_sw_kind_lists($kind)
 function pg_sw_list_key_guard($family)
 {
     return ($family === 'product') ? array('^^__row_type^^', 'group') : null;
-}
-
-// Whether a tree node is a list: a loop_area whose props.source is a
-// non-empty string. An unknown source is still a list (it draws nothing),
-// never the main loop.
-function pg_sw_list_is_sourced($node)
-{
-    return is_array($node) && isset($node['type']) && $node['type'] === 'loop_area'
-        && isset($node['props']) && is_array($node['props'])
-        && isset($node['props']['source']) && is_string($node['props']['source']) && $node['props']['source'] !== '';
 }
 
 // $nodes with the children of every list emptied, at any depth: what the
@@ -249,6 +291,74 @@ function pg_sw_list_row_flags($source)
     $out = array();
     foreach ($sources[$source]['tokens'] as $pair) $out[substr($pair[0], 2)] = true;
     return $out;
+}
+
+/**
+ * The cart's further places for its rows: every main loop area after the
+ * first (a classic layout lists today's charges and the recurring charges
+ * in two tables) is taken out of the tree and a marker
+ * (<!--pg-cart-loop-N-->) left in its place. Pure.
+ *
+ * @param array $node the tree, changed in place
+ * @return array the row templates (children) of the places taken out
+ */
+function pg_cart_extra_loops(&$node)
+{
+    $seen = 0;
+    $out = array();
+    _pg_cart_extra_loops_walk($node, $seen, $out);
+    return $out;
+}
+
+function _pg_cart_extra_loops_walk(&$node, &$seen, &$out)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+    foreach ($node['children'] as $i => $child) {
+        if (!is_array($child)) continue;
+        if (($child['type'] ?? '') === 'loop_area' && !pg_sw_list_is_sourced($child)) {
+            if (++$seen > 1) {
+                $node['children'][$i] = array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => '<!--pg-cart-loop-' . count($out) . '-->'), 'children' => array());
+                $out[] = (array)($child['children'] ?? array());
+            }
+            continue;
+        }
+        _pg_cart_extra_loops_walk($node['children'][$i], $seen, $out);
+    }
+}
+
+// ── Designer bindings: `_bindings.eo_visible_if='X'` on any container
+// ─────────────────────────────────────────────────────────────────────────
+// Walk tree; for each node with this binding, evaluate the condition X
+// against the runtime $context (cart state, payment settings, etc.) and
+// REMOVE the node from the tree if the condition is false. Used to
+// conditionally hide entire cards — e.g. the Teslimat card disappears
+// when the cart has no shippable items.
+//
+// Supported conditions:
+//   has_shipping  → cart contains at least one shippable order item
+//   has_offers    → at least one offer is applied
+//   has_upsell    → at least one upsell offer is available
+//   has_terms     → terms modal is configured to render
+// A flag inside a list's row that names a value of the row ($row: the flag
+// names of the lists around it, pg_sw_list_row_flags()) is the row's to
+// decide and is left for the render (pg_sw_list_flag_alias()).
+function _eo_apply_visibility_bindings(&$tree, $context, $row = array())
+{
+    if (!is_array($tree) || empty($tree['children'])) return;
+    if (pg_sw_list_is_sourced($tree)) $row += pg_sw_list_row_flags($tree['props']['source']);
+    $kept = array();
+    foreach ($tree['children'] as $child) {
+        if (is_array($child) && !empty($child['props']['_bindings']['eo_visible_if'])) {
+            $cond = (string)$child['props']['_bindings']['eo_visible_if'];
+            if (empty($context[$cond]) && !isset($row[$cond])) {
+                // Condition false → drop this node entirely.
+                continue;
+            }
+        }
+        if (is_array($child)) _eo_apply_visibility_bindings($child, $context, $row);
+        $kept[] = $child;
+    }
+    $tree['children'] = $kept;
 }
 
 // A widget flag (_bindings.eo_visible_if) inside a list's row that names a
@@ -459,7 +569,7 @@ function pg_sw_list_form_records($data_rows)
             'wysiwyg'   => (!empty($row['field_wysiwyg']) && $type === 'text area') ? 1 : 0,
             'translate' => (isset($row['field_translate']) && (string)$row['field_translate'] === '0') ? 0 : 1,
             '_at'       => $i,
-        );
+        ) + (isset($row['option_text']) ? array('shown' => (string)$row['option_text']) : array());
     }
     ksort($out);
     foreach ($out as $form_id => $rows) {
@@ -529,9 +639,13 @@ function pg_sw_list_value_rows($records, $arg, $options = array(), $split = fals
         }
         $text = (string)prepare_form_data_for_output($data, $row['type'], false, pg_sw_default_date_format($row['type']));
 
+        // In an e-mail the text of the chosen option, first: a list from A
+        // to Z is sorted by what it prints (form_mail_options.php).
+        $shown = isset($row['shown']) ? array('value_shown' => $row['shown']) : array();
+
         if (!$split) {
             if (_pg_sw_list_trim($text) === '') continue;
-            $out[] = array(
+            $out[] = $shown + array(
                 '__value_text'  => $text,
                 '__value_param' => rawurlencode($stored),
             );
@@ -545,7 +659,7 @@ function pg_sw_list_value_rows($records, $arg, $options = array(), $split = fals
         $text_parts   = _pg_sw_list_split($text);
         if (count($text_parts) !== count($stored_parts)) $text_parts = $stored_parts;
         foreach ($stored_parts as $i => $part) {
-            $out[] = array(
+            $out[] = ((count($stored_parts) === 1) ? $shown : array()) + array(
                 '__value_text'  => $text_parts[$i],
                 '__value_param' => rawurlencode($part),
             );
@@ -789,6 +903,53 @@ function pg_sw_lists_guard_addresses($html, $map)
     return $out . substr($html, $pos);
 }
 
+// $html (a list row's template) with every link to $token as plain text:
+// the <a> becomes a <span> with its classes and its content, without the
+// attributes that belong to a link. A link drawn as a button keeps its look,
+// switched off. A tag that holds the address and is no whole link (an <a>
+// a design of the site's own never closed, an <area>) loses its href alone:
+// an empty one would open the page again. For a row whose record has no page
+// open to the visitor; any other link of the row, and the same token
+// elsewhere, stay.
+function pg_sw_lists_unlink($html, $token)
+{
+    if (strpos($html, $token) === false) return $html;
+    $attrs = '(?:[^<>"\']|"[^"]*"|\'[^\']*\')*';
+    $quoted = preg_quote($token, '/');
+    $href  = '/\shref\s*=\s*(?:"[^"]*' . $quoted . '[^"]*"|\'[^\']*' . $quoted . '[^\']*\'|' . $quoted . '[^\s"\'>]*)/i';
+    $out = preg_replace_callback('/<a\b(' . $attrs . ')>(.*?)<\/a\s*>/is', function ($m) use ($href) {
+        if (!preg_match($href, $m[1])) return $m[0];
+        $button = preg_match('/\sclass\s*=\s*["\'](?:[^"\']*\s)?btn(?=[\s"\'])/i', $m[1]) === 1;
+        $left = (string)preg_replace('/\s(?:href|target|rel|download|hreflang|ping|type|role|data-pg-bind)(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+))?(?=\s|\/|$)/i', '', $m[1]);
+        // What Bootstrap lights up under the pointer, or stretches over a card.
+        $left = (string)preg_replace('/(\sclass\s*=\s*["\'](?:[^"\']*\s)?)(?:list-group-item-action|stretched-link)(?=[\s"\'])\s*/i', '$1', $left);
+        if ($button) $left = preg_replace('/(\sclass\s*=\s*["\'])/i', '$1disabled ', $left, 1) . ' aria-disabled="true"';
+        return '<span' . rtrim($left, " /\n\t") . '>' . $m[2] . '</span>';
+    }, $html);
+    if ($out === null) return $html;
+    if (strpos($out, $token) === false) return $out;
+    $rest = preg_replace_callback('/<[a-z]' . $attrs . '>/i', function ($m) use ($href) {
+        return (string)preg_replace($href, '', $m[0]);
+    }, $out);
+    return ($rest === null) ? $out : $rest;
+}
+
+// $html (a list row's template) with $token written as $drawn where it
+// stands as text: not inside a tag, not before a format, and not in an
+// element that holds text alone. Those keep the plain value.
+function pg_sw_lists_draw_values($html, $token, $drawn)
+{
+    if (strpos($html, $token) === false) return $html;
+    $parts = preg_split('/(<(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+    if ($parts === false) return $html;
+    foreach ($parts as $i => $part) {
+        if (($i % 2) || strpos($part, $token) === false) continue;
+        if ($i && preg_match('/^<(?:option|textarea|title|script|style)\b/i', $parts[$i - 1])) continue;
+        $parts[$i] = preg_replace('/' . preg_quote($token, '/') . '(?!%%)/', $drawn, $part);
+    }
+    return implode('', $parts);
+}
+
 // The pass half (stage 2 of pg_sw_finish_widget_html()): every list span
 // of $nonce drawn from $published (pg_sw_list_take()), level by level, at
 // most four levels of lists in lists. Each row is the template filled in
@@ -809,6 +970,8 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
     $templates = &_pg_sw_list_templates();
     // An order's long code or answer breaks inside its place.
     $breaks = is_array($scope) && isset($scope['kind']) && $scope['kind'] === 'order_view';
+
+    if ($breaks) pg_widget_load('order_lists');
 
     for ($level = 0; $level < 4 && strpos($html, $open) !== false; $level++) {
         $spans = _pg_sw_lists_find($html, $nonce);
@@ -853,6 +1016,11 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
             $spec = $t['spec'];
             $key  = $span[7];
             $list = ($key !== '' && isset($rows[$spec['source']][$key][$spec['arg']])) ? $rows[$spec['source']][$key][$spec['arg']] : array();
+            if ($spec['limit'] && $spec['source'] === 'account.subscriptions') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+                $list = pg_acct_newest_subscriptions($list, $spec['limit']);
+                $spec['limit'] = 0;
+            }
             $list = pg_sw_list_order($list, $spec['order'], $spec['limit']);
             if (!$list) {
                 $cut  = true;
@@ -863,6 +1031,20 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
             $count = count($list);
             foreach ($list as $i => $row) {
                 $map = array();
+                // A value with its markup made by the source: where the row's
+                // template writes it as text, nowhere else.
+                $drawn = isset($row['attr_value_drawn']) ? (string)$row['attr_value_drawn'] : '';
+                unset($row['attr_value_drawn']);
+                $template = ($drawn === '') ? $t['html'] : pg_sw_lists_draw_values($t['html'], '^^__attr_value^^', '^^attr_value_drawn^^');
+                if ($drawn !== '') $map['^^attr_value_drawn^^'] = $drawn;
+                if (isset($row['value_shown'])) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+                    $template = pg_form_mail_option_tokens($template, array('__value_text' => 'value_shown'));
+                }
+                // A row whose record has no page open to the visitor names the
+                // address (or addresses) that are not to be a link.
+                foreach (isset($row['unlinked']) ? (array)$row['unlinked'] : array() as $name) $template = pg_sw_lists_unlink($template, '^^' . $name . '^^');
+                unset($row['unlinked']);
                 foreach (pg_sw_escape_token_values($row) + pg_sw_finish_position_values($i, $count) as $name => $value) {
                     $map['^^' . $name . '^^'] = (string)$value;
                 }
@@ -876,7 +1058,7 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                     $url = pg_sw_page_link_row_value($map[$text], $nonce, $row);
                     if ($url !== '') $map[$text] = $url;
                 }
-                $filled = pg_sw_sweep_tokens(pg_sw_lists_fill_row(pg_sw_lists_guard_addresses($t['html'], $map), $map));
+                $filled = pg_sw_sweep_tokens(pg_sw_lists_fill_row(pg_sw_lists_guard_addresses($template, $map), $map));
                 if ($breaks) $filled = pg_sw_order_long_words($filled);
                 $out   .= pg_sw_uniquify_row_ids(pg_sw_uniquify_row_ids($filled, $t['n'], $i + 1), $sid, $copy + 1);
             }

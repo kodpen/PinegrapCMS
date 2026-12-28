@@ -124,6 +124,18 @@ if ($dashboard_save) {
     }
 }
 
+// What the site is for and whether the set-up card shows: only from an
+// administrator's form, which alone carries the fields.
+if (((int) $user['role'] === 0) && (post_value('launch_form') === '1')) {
+    $launch_changes = array('closed' => (post_value('launch_show') !== '1'));
+
+    if (in_array(post_value('launch_purpose'), pg_launch_journey_purposes(), true)) {
+        $launch_changes['purpose'] = post_value('launch_purpose');
+    }
+
+    pg_launch_journey_store($launch_changes);
+}
+
 if ($private_label_save) {
 
     $private_label_on = (post_value('private_label') == 1);

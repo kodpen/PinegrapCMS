@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 // The host this installation answers on, the way the integrity reference records it:
 // lowercase, without a port. A reference generated here carries it, and that is what
 // makes the reference authoritative here and nowhere else.
@@ -2448,6 +2450,8 @@ function get_system_status_checks()
         'e-Fatura Threshold'       => 'e-Fatura',
         'WebP At Own Address'      => 'WebP',
         'Object Storage'           => 'Storage',
+        'Detail Date Filters'      => 'Date filters',
+        'Regions of Closed Pages'  => 'Closed pages',
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
@@ -2460,6 +2464,7 @@ function get_system_status_checks()
         'Taxed Gift Cards'         => 'Gift cards',
         'Form Choices'             => 'Form choices',
         'Return Period'            => 'Return period',
+        'Withdrawal Online'        => 'Withdrawal online',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2502,6 +2507,10 @@ function get_system_status_checks()
         'Incoming E-mail',
         'e-Fatura Threshold',
         'Object Storage',
+        'Detail Date Filters',
+        'Regions of Closed Pages',
+        'Workspace Memory',
+        'Site Keeper',
         'Unlisted Proxy',
         'Payment Mode',
         'Tax Zone',
@@ -2513,6 +2522,7 @@ function get_system_status_checks()
         'Taxed Gift Cards',
         'Form Choices',
         'Return Period',
+        'Withdrawal Online',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -4709,25 +4719,11 @@ function get_system_status_checks()
             $alerts_detail = array();
             $alerts_states = array();
             $alerts_codes = pg_ops_alert_codes();
-            $alerts_facts = array(
+            $alerts_facts = pg_ops_alert_facts($alerts_recent, array(
                 'backup_age' => isset($backup_age_state) ? ($backup_age_state !== 'pass') : null,
                 'cron'       => (isset($cron_runs) && ($cron_runs !== null)) ? !empty($cron_stalled) : null,
-                'storage'    => null,
-                'security'   => null,
                 'base_move'  => ($base_move_stuck !== ''),
-            );
-
-            try {
-                if (isset($alerts_recent['storage_unreachable']) && function_exists('pg_os_health_recent') && pg_os_ready(pg_os_settings())) {
-                    $alerts_storage = pg_os_health_recent(time());
-                    $alerts_facts['storage'] = ($alerts_storage['count'] >= pg_os_health_threshold());
-                }
-                if (isset($alerts_recent['security_finding']) && function_exists('pg_security_open_counts') && pg_security_finding_ready()) {
-                    $alerts_facts['security'] = (pg_security_alert_text(pg_security_open_counts()) !== '');
-                }
-            } catch (\Throwable $e) {
-                // A fact that cannot be read leaves its row saying only Sent.
-            }
+            ));
 
             foreach ($alerts_recent as $alerts_code => $alerts_row) {
 
@@ -5132,8 +5128,9 @@ function get_system_status_checks()
     ) {
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
 
-        if (function_exists('ws_mail_fetch_health') && ws_enabled() && ws_mail_ready()) {
+        if (ws_enabled() && ws_mail_ready()) {
 
             $mail_health = ws_mail_fetch_health((array) db_items("SELECT * FROM ws_mail_boxes WHERE enabled = 1 ORDER BY name"), time());
 
@@ -5427,6 +5424,21 @@ function get_system_status_checks()
                 pg_settings_link('commerce', 'pgset-store')
             );
         }
+
+        // Withdrawal online (includes/fn/withdrawal_online.php): a tile only
+        // for a shop in the EU that sells online and has it off.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+
+        if (pg_withdrawal_online_wanted()) {
+            $output .= $makeIcon(
+                'bi-file-earmark-x',
+                'fg-warning',
+                'Withdrawal Online',
+                'Your shop is in the EU and sells online. Since 19 June 2026 EU law asks such a shop to let buyers withdraw from an order online. Turn on "Withdrawal online" in E-Commerce and paste its sentence into your terms.',
+                lang('Off'),
+                pg_settings_link('commerce', 'pgset-withdrawal')
+            );
+        }
     }
 
     // Notices that wait a day (includes/fn/campaign_profile_start.php)
@@ -5470,6 +5482,135 @@ function get_system_status_checks()
             '',
             $gift_card_taxed['rows']
         );
+    }
+
+    // Detail widgets without the date filter of their list
+    // (includes/fn/detail_date_filter.php)
+    //
+    // A grey tile, not scored: a detail widget keeps back what its list keeps
+    // back, and only the site knows whether it was meant otherwise. Its rows
+    // lead to the pages; nothing here changes a widget.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/detail_date_filter.php');
+
+    $detail_dates = pg_detail_date_filter_status();
+
+    if ($detail_dates !== null) {
+        $output .= $makeIcon(
+            'bi-calendar-check',
+            'fg-secondary',
+            'Detail Date Filters',
+            ($detail_dates['count'] === 1)
+                ? 'A detail widget keeps back what its list keeps back. This detail widget has no date filter, but a list of the same form has one: open its page and give it the filter of the list.'
+                : 'A detail widget keeps back what its list keeps back. These detail widgets have no date filter, but a list of the same form has one: open their pages and give each the filter of its list.',
+            ($detail_dates['count'] === 1) ? lang('1 widget') : lang(array('string' => '{var:1} widgets', 'vars' => pg_format_number($detail_dates['count'], 0))),
+            '',
+            $detail_dates['rows']
+        );
+    }
+
+    // System regions that name a page not open to everybody
+    // (includes/fn/region_right_status.php)
+    //
+    // A grey tile, not scored: the region keeps to the named page's folder,
+    // and only the site knows whether everybody was to see it. Its rows lead
+    // to the named pages; nothing here changes who may see them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/region_right_status.php');
+
+    $closed_regions = pg_region_right_status();
+
+    if ($closed_regions !== null) {
+        $output .= $makeIcon(
+            'bi-eye-slash',
+            'fg-secondary',
+            'Regions of Closed Pages',
+            'A System region that shows another page is empty for a visitor who may not open that page. These pages are not open to everyone, so a visitor who is not signed in sees nothing in their regions. A page everyone should see belongs in a public folder.',
+            ($closed_regions['count'] === 1) ? lang('1 page') : lang(array('string' => '{var:1} pages', 'vars' => pg_format_number($closed_regions['count'], 0))),
+            '',
+            $closed_regions['rows']
+        );
+    }
+
+    // An account under the number the Site keeper works under
+    // (PG_SITE_KEEPER_ID), as a database brought in from elsewhere may hold:
+    // the keeper cannot be set up beside it. Said only where there is one.
+    if (pg_site_keeper_number_taken()) {
+        $output .= $makeIcon(
+            'bi-house-x',
+            'fg-warning',
+            'Site Keeper',
+            'An account of this site has the number the Site keeper works under, so the Site keeper cannot be set up. Make a new account for that person and delete this one.',
+            lang(array('string' => 'Account {var:1}', 'vars' => PG_SITE_KEEPER_ID))
+        );
+    } elseif (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && pg_schema_has('ws_site_keepers')
+        && (db_value("SELECT id FROM ws_site_keepers WHERE living = 1 AND allowed_at > 0") > 0)) {
+
+        // A keeper that works and whose mails reach nobody. The Workspace is
+        // loaded only on a site that has one.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+
+        if (ws_keeper_report_problem(ws_site_keeper()) !== '') {
+            $output .= $makeIcon(
+                'bi-envelope-x',
+                'fg-warning',
+                'Site Keeper',
+                'The Site keeper has no report address, so nobody gets its mails.',
+                lang('No address'),
+                'settings_workspace_assistants.php'
+            );
+        }
+    }
+
+    // Assistants' keys that reach more than the request they work on
+    // (includes/fn/key_reach_status.php)
+    //
+    // A grey tile, not scored: the site chose these keys, and each is changed
+    // with one press where the tile leads.
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/key_reach_status.php');
+
+        $key_reach = pg_key_reach_status();
+
+        if ($key_reach !== null) {
+            $output .= $makeIcon(
+                'bi-key',
+                'fg-secondary',
+                'Assistants\' Keys',
+                'These keys reach everything their permissions allow, also outside a request, as before the update. Each can be set to work for its requests alone, with one press in Site Settings. A script that uses such a key then needs an application of its own.',
+                ($key_reach['count'] === 1) ? lang('1 key') : lang(array('string' => '{var:1} keys', 'vars' => pg_format_number($key_reach['count'], 0))),
+                'settings_workspace_assistants.php',
+                $key_reach['rows']
+            );
+        }
+    }
+
+    // Workspace memory records that hold what memory does not keep
+    // (includes/fn/memory_secret_status.php)
+    //
+    // Reported, not scored, and only numbers: neither a record's title nor
+    // whose it is. Nothing here changes a record.
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_secret_status.php');
+
+        $memory_secrets = pg_memory_secret_status();
+
+        if ($memory_secrets !== null) {
+            $output .= $makeIcon(
+                'bi-journal-x',
+                'fg-warning',
+                'Workspace Memory',
+                'These memory records hold something that looks like a password, a key, a card number, or in a shared memory an e-mail address or a phone number. They stay readable, and the next change of their words is saved only without it. Take it out, and change a password that stood there.',
+                $memory_secrets['more']
+                    ? lang(array('string' => 'At least {var:1}', 'vars' => pg_format_number($memory_secrets['count'], 0)))
+                    : lang(array('string' => '{var:1} records', 'vars' => pg_format_number($memory_secrets['count'], 0))),
+                '',
+                $memory_secrets['rows']
+            );
+        }
     }
 
     // The fallback carrier, when the site names one.

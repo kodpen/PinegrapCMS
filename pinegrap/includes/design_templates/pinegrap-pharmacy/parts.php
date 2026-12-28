@@ -767,7 +767,7 @@ $pharmacist_card = function ($sample_key = 'selin') use ($el, $para, $span, $lin
                     array('_bindings' => array('src' => 'photo', 'alt' => 'name'), '_attrs' => array($attr('loading', 'lazy')))),
             )),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $span($services[$p['service']]['title'], 'prx-eyebrow small text-uppercase fw-semibold text-primary mb-1', lang('Service'), $bind('service')),
+                $span($services[$p['service']]['title'], 'prx-eyebrow small text-uppercase fw-semibold text-primary mb-1', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), $bind('service')),
                 $el('h3', 'prx-display h4 position-static mb-1', lang('Pharmacist Name'), array(
                     $link($p['name'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => 'name', 'href' => 'form_item_view'))),

@@ -26,7 +26,7 @@ module: legacy_to_designer_run
 
 ## What did the sandbox show (turkish_default, 50 styles)?
 - home-2 set (40 styles, 146 pages) killed after 4 s at style 10, resumed by the screen: 146 pages on the design, one frame per style, no second design, no PHP error. auto-dialog, home-1 and emailer-inline (27 pages) by the screen and the keyboard.
-- A moved home-1 page loads the classic head's files in their order, then theme_modern.css. Its slider and parallax photos are missing: a `<picture>` around the region's `<img>`, still open (`legacy-overview.md`).
+- A moved home-1 page loads the classic head's files in their order, then theme_modern.css. Its photos, menu and video look as before: `legacy-moved-look.md`.
 
 ## Tests?
 - `tests/legacy_to_designer_run_test.php`: set steps, cursor with sets, the walk through a set, skips, the design row, the wiring. `tests/legacy_set_test.php`: the `no_pages` dry run.

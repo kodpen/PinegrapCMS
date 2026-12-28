@@ -18,7 +18,7 @@ module: store_credit_points
 - Line refunds (architect 2026-11-20, #10671, PR #10694): each unit's points are taken once. `pg_credit_points_units_taken()` counts a line's taken units as min(quantity, paid + max(screen, recorded)): `screen` the order screen's refunds by lines (their notes, `pg_credit_points_screen_noted()`), `paid` returns refunded with money, `recorded` returns recorded as refunded with 0, which match the screen's units first.
 - A new refund takes only the units above that count (`pg_credit_points_units_to_take()`), in either order.
 - Symptom fixed: screen by lines A x 2, then A's return recorded with 0 took A's points again.
-- `pg_return_refund()` passes the return's id and amount; the order screen passes none. Read by `pg_credit_points_lines_counted()`; before 11.0.34 a return counts as paid.
+- `pg_return_refund()` passes the return's id and amount; the order screen passes none. Read by `pg_credit_points_lines_counted()`, a call of `pg_credit_points_orders_counted()` for one order, where the rule stands (many orders in two queries for every 500); before 11.0.34 a return counts as paid.
 
 ## How does an invoiced order note its lines?
 - Architect (2026-11-20, #10694): the order screen's refund by lines of an invoiced order notes `points-lines:<order item id>=<qty>,…` (`pg_credit_points_lines_marker()`); one without an invoice keeps `lines:` only (`erp/erp-order-refund-lines-noted.md`).

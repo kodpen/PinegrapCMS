@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
 // Countries we can draw at region level, and the outlines that do it. Every
 // installation gets the world map; a country only gets its own when there is a
 // file here for it.
@@ -617,7 +619,7 @@ function pg_sales_map_period_columns($periods)
 
         $columns .=
             ", COALESCE(SUM(CASE WHEN orders.order_date >= $from THEN 1 ELSE 0 END), 0) AS " . $key . "_count"
-            . ", COALESCE(SUM(CASE WHEN orders.order_date >= $from THEN " . pg_order_base_sql('orders.total') . " ELSE 0 END), 0) AS " . $key . "_total";
+            . ", COALESCE(SUM(CASE WHEN orders.order_date >= $from THEN " . pg_order_revenue_base_sql() . " ELSE 0 END), 0) AS " . $key . "_total";
     }
 
     return $columns;
@@ -660,7 +662,7 @@ function pg_sales_map_collect()
             orders.billing_country,
             orders.billing_state,
             COUNT(*) AS all_count,
-            COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) AS all_total,
+            COALESCE(SUM(" . pg_order_revenue_base_sql() . "), 0) AS all_total,
             COALESCE(MIN(orders.order_date), 0) AS first_date
             $columns
         FROM orders
@@ -727,7 +729,7 @@ function pg_sales_map_collect()
             orders.billing_state,
             orders.billing_city,
             COUNT(*) AS all_count,
-            COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) AS all_total
+            COALESCE(SUM(" . pg_order_revenue_base_sql() . "), 0) AS all_total
             $columns
         FROM orders
         WHERE orders.status IN ('complete', 'exported')

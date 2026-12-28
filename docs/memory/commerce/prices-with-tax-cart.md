@@ -1,6 +1,6 @@
 ---
 name: prices-with-tax-cart
-description: "Prices include tax" (plan shop-prices-with-tax) in the cart and the checkout: tax said, not added; the price of a buyer who pays none; the order's mark; who still reads it as before
+description: "Prices include tax" (plan shop-prices-with-tax) in the cart and the checkout: tax said, not added; the price of a buyer who pays none; the order's mark; who else follows it
 module: cart_tax_inside
 ---
 
@@ -27,7 +27,7 @@ module: cart_tax_inside
 - Classic pages sum in units, not hundredths: `pg_order_tax_added()` casts to a whole number, so they add `pg_order_include_tax(…) ? 0 : $tax`.
 - The checkout's live totals change the summary; the prices beside the lines follow at the next page load.
 
-## Who still adds the tax of a placed order?
-- The papers (`prices-with-tax-papers.md`), the counter sale, `POST /orders`, renewals and payment baskets (`prices-with-tax-doors.md`), the ERP and the reports (`erp/prices-with-tax-books.md`) follow it. Until the rest land nobody may switch the setting on by hand.
+## Who else follows the order's rule?
+- The papers (`prices-with-tax-papers.md`), the counter sale, `POST /orders`, renewals and payment baskets (`prices-with-tax-doors.md`), the ERP and the reports (`erp/prices-with-tax-books.md`) follow it. The switch: `prices-with-tax-switch.md`.
 
 Related: docs/memory/commerce/prices-with-tax-rule.md, docs/memory/plans/shop-prices-with-tax-rules.md, docs/memory/commerce/cart-tax-estimate.md

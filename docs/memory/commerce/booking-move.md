@@ -5,12 +5,12 @@ module: booking_move
 ---
 
 ## What does "Move or hand over" do?
-- `edit_booking.php?id=<id>&move=1`: another staff member who gives the booking's service, another day or time, or both. The booking keeps its id, status, customer, notes, source, deposit order and paid mark. Before (#18938) the shop cancelled and booked again, and a paid deposit stayed on the cancelled booking.
+- `edit_booking.php?id=<id>&move=1`: another staff member who gives the booking's service, another day or time, or both. The booking keeps its id, status, customer, notes, source, deposit order and paid mark.
 - Offered for a requested or confirmed booking that has not started and whose service still exists (`pg_booking_move_open()`); a service switched off for new bookings does not stop it. The new end follows the service's length as it is now.
 
 ## Who may be chosen?
 - `pg_booking_move_targets()`: `pg_booking_offered_staff()` with the viewer's scope, kept to those who give the service, the present member first. A member who sees only their own bookings gets themselves alone, so they move in time and hand none over; a forged `staff_id` is refused by the same list.
-- A member who takes no bookings any more is no target; their booking shows a notice on Edit Booking (`pg_booking_move_member_gone()`, viewers of every booking only).
+- A service nobody takes has one target, "No staff member", drawn as text. A member who takes no bookings any more is no target; their booking shows a notice on Edit Booking (`pg_booking_move_member_gone()`, viewers of every booking only).
 
 ## Which times are free?
 - `pg_booking_move_slots()`: the agenda's (`pg_booking_agenda_free_slots()`), whose last argument leaves the booking's own row out of the busy ones. No visitor's lead time or horizon. The own start is left out while the member stays the same; with another member it is offered whenever they are free then, also off their steps (#20250).
@@ -25,6 +25,8 @@ module: booking_move
 
 ## How is the step drawn?
 - `pg_booking_move_step_html()`: a GET form for member and day (a change reloads; without script a button "Show free times"), the times as radio buttons in a wrapping `pg-seg`. New booking draws its times as a select.
+
+- A time that would change the room names the new one, and the notice after the move says from which to which (`ui/booking-agenda-rooms.md`).
 
 ## What is not offered?
 - Handing over all of a member's bookings in one action: the second choice of poll 402, not taken (`workflow/decisions-made-product-323.md`).

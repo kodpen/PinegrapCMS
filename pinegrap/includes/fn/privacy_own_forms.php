@@ -317,7 +317,7 @@ function pg_privacy_unsure_forms(array $scope)
         return array();
     }
 
-    $taken = _pg_privacy_export_in('forms.id', $scope['form_ids']);
+    $taken = _pg_privacy_export_in('forms.id', array_merge($scope['form_ids'], $scope['shared_row_ids'] ?? array()));
 
     return (array) db_items("SELECT forms.user_id, user.user_username AS username, COUNT(*) AS `rows`, MIN(forms.submitted_timestamp) AS oldest
         FROM forms

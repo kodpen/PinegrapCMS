@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings - what Assistants and agents writes: Claude's and Pinegrap
- * AI's connections, the daily digest (ws_digest_*), the voice message
+ * AI's connections, the daily digest (ws_digest_*), the site's content rules
+ * (ws_content_rules), the voice message
  * transcripts and spoken answers
  * (ws_voice_*), the bulk delete switch and the assistant jobs of flows
  * (ws_assist_*, "Stop all" as ws_assist_stop_all), the largest context a
@@ -13,8 +14,8 @@
  * button that asked for the save: Claude's (ws_claude_test,
  * ws_claude_key_create, ws_claude_key_reset), Pinegrap AI's (ws_ai_test,
  * ws_ai_key_create), either's "Give the permission" (ws_claude_design_give,
- * ws_ai_design_give), an agent's (ws_agent_delete,
- * ws_agent_test), a request row's (ws_agent_request_cancel, _retry,
+ * ws_ai_design_give), an agent's (ws_agent_delete, ws_agent_asked_on),
+ * a request row's (ws_agent_request_cancel, _retry,
  * _knock, value the request's id) or the MCP servers card's (ws_mcp_save,
  * ws_mcp_tools, ws_mcp_refresh, ... read by ws_mcp_settings_pressed()).
  *
@@ -22,7 +23,7 @@
  * pg_settings_apply(), after the token check and after post_value() is
  * defined. The checks and the writes are the ones Workspace Settings uses
  * (ws_claude_settings_save(), ws_claude_settings_post(),
- * ws_bulk_settings_save(), ws_agents_settings_check() and _write(),
+ * ws_agents_settings_check() and _write(),
  * ws_agents_settings_act(), ws_agent_activity_post(), ws_ai_settings_check()
  * and _write(), ws_ai_settings_post(), ws_voice_settings_check() and
  * _write(), ws_mcp_settings_post()), so a form still open
@@ -91,18 +92,6 @@ if ($ws_admin && ws_claude_schema_ready() && (post_value('ws_digest_card') !== n
     $ws_digest = ws_digest_changed($ws_digest['digest'], $ws_digest_stored) ? $ws_digest['digest'] : null;
 }
 
-// The bulk delete switch: the hidden ws_bulk_card says the card was posted,
-// as an unticked box is not.
-$ws_bulk = null;
-
-if ($ws_admin && ws_bulk_ready() && (post_value('ws_bulk_card') !== null)) {
-    $ws_bulk = !empty($_POST['ws_bulk_delete']);
-
-    if ($ws_bulk === ws_bulk_delete_allowed()) {
-        $ws_bulk = null;
-    }
-}
-
 // The largest context a person may set (Use by person): the hidden
 // ws_use_card says the card was posted. Checked before anything is
 // written; written only when it differs.
@@ -119,6 +108,22 @@ if ($ws_admin && (post_value('ws_use_card') !== null) && pg_schema_has('config_t
     $ws_cap = ($ws_cap['tokens'] === ws_talk_site_cap()) ? null : $ws_cap['tokens'];
 }
 
+// The site's content rules: checked before anything is written, written only
+// when they differ.
+$ws_rules = null;
+
+if ($ws_admin && isset($_POST['ws_content_rules']) && pg_schema_has('config_text')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $ws_rules = ws_content_rules_check($_POST['ws_content_rules']);
+
+    if (!$ws_rules['ok']) {
+        $liveform->mark_error('ws_content_rules', h($ws_rules['error']));
+        return;
+    }
+
+    $ws_rules = ($ws_rules['text'] === ws_content_rules()) ? null : $ws_rules['text'];
+}
+
 // An agent's drawer asked for this save: its own fields, by its id, checked
 // before anything is written.
 $ws_agent_id = post_value('ws_agent_save');
@@ -126,6 +131,8 @@ $ws_agent = null;
 
 if (($ws_agent_id !== null) && is_scalar($ws_agent_id)) {
     $ws_agent_id = (int) $ws_agent_id;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
     $ws_agent = ws_agents_settings_check($ws_viewer, $ws_agent_id, ws_agents_settings_input(is_array($_POST['ws_agent'] ?? null) ? ($_POST['ws_agent'][$ws_agent_id] ?? array()) : array()));
 
     if (!$ws_agent['ok']) {
@@ -190,12 +197,12 @@ if ($ws_claude !== null) {
     log_activity(lang('the Claude connection of the workspace was changed'), (string) ($_SESSION['sessionusername'] ?? ''));
 }
 
-if ($ws_bulk !== null) {
-    ws_bulk_settings_save($ws_bulk);
-}
-
 if (($ws_cap !== null) && !ws_assistant_use_cap_save($ws_cap)) {
     $liveform->add_warning(lang('The largest context could not be saved.'));
+}
+
+if (($ws_rules !== null) && !ws_content_rules_save($ws_rules)) {
+    $liveform->add_warning(lang('The content rules could not be saved.'));
 }
 
 if ($ws_digest !== null) {
@@ -215,6 +222,16 @@ if ($ws_admin && (post_value('ws_assist_card') !== null) && function_exists('ws_
     }
 }
 
+// Changes without asking: ws_standing_was holds each switch as it was drawn.
+// Its own check of the person, as roles 0 to 2 save it.
+if (post_value('ws_standing_was') !== null) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+
+    if (!ws_standing_site_card_save($ws_viewer, $_POST['ws_standing_was'] ?? null, $_POST['ws_standing'] ?? null)) {
+        $liveform->add_warning(lang('What an assistant may do without asking could not be saved.'));
+    }
+}
+
 // Canvas templates: the hidden ws_canvas_templates_card says the card was
 // posted; a template whose box is unticked is taken off the list.
 if ($ws_admin && (post_value('ws_canvas_templates_card') !== null)) {
@@ -222,8 +239,31 @@ if ($ws_admin && (post_value('ws_canvas_templates_card') !== null)) {
 }
 
 if ($ws_agent !== null) {
-    ws_agents_settings_write($ws_viewer, $ws_agent);
-    $liveform->add_notice(lang('The agent was saved.'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
+    $ws_saved_id = ws_agents_settings_write($ws_viewer, $ws_agent);
+
+    if ($ws_saved_id > 0) {
+        $liveform->add_notice(lang('The agent was saved.'));
+
+        // A schedule set here by somebody outside one of its private channels.
+        if (((int) $ws_agent['values']['wake_every'] > 0) && ((int) $ws_agent['values']['wake_every'] !== (int) ($ws_agent['current']['wake_every'] ?? 0))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+            $ws_wake_warning = ws_agent_asked_wake_warning($ws_viewer, $ws_saved_id);
+
+            if ($ws_wake_warning !== '') {
+                $liveform->add_warning($ws_wake_warning);
+            }
+        }
+
+        // A new model assistant's own drawer opens after its save, with its
+        // test: workspace_assistants.php reads this once.
+        if (($ws_agent_id === 0) && ($ws_agent['values']['kind'] === 'model')) {
+            $_SESSION['software']['ws_assistant_added'] = $ws_saved_id;
+        }
+    } else {
+        $liveform->add_warning(lang('The assistant was not saved: its application could not be made.'));
+    }
 }
 
 $ws_warn = function ($sentence) use ($liveform) {
@@ -254,11 +294,13 @@ if ($ws_admin && (post_value('ws_assist_stop_all') !== null) && function_exists(
     $liveform->add_notice(($ws_count > 0) ? lang(array('string' => '{var:1} assistant jobs were stopped. What was done stays.', 'vars' => $ws_count)) : lang('No assistant job was working.'));
 }
 
-// An agent's Delete or Try, and a request row's buttons.
-foreach (array('agent_delete', 'agent_test') as $ws_action) {
+// An agent's Delete, and a request row's buttons.
+foreach (array('agent_delete', 'agent_asked_on') as $ws_action) {
     $ws_value = post_value('ws_' . $ws_action);
 
     if (($ws_value !== null) && is_scalar($ws_value)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
         ws_agents_settings_act($ws_viewer, $ws_action, (int) $ws_value, $liveform, $ws_warn);
     }
 }
@@ -293,7 +335,7 @@ foreach (array('claude', 'ai') as $ws_agent) {
 
 // The Claude card's button that asked for this save: the rest of the pane is
 // saved by now, so a refusal is a warning.
-foreach (array('claude_test', 'claude_key_create', 'claude_key_reset') as $ws_action) {
+foreach (array('claude_test', 'claude_key_create', 'claude_key_reset', 'claude_key_narrow') as $ws_action) {
     if (post_value('ws_' . $ws_action) !== null) {
         ws_claude_settings_post($ws_viewer, $ws_action, $liveform, $user, true);
         break;

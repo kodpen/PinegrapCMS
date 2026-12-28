@@ -196,7 +196,7 @@ function test_pick_waves_screens_drop_leavers_before_the_lines()
 	foreach ($files as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		$fresh = strpos($source, 'pg_pick_wave_fresh(');
-		$lines = strpos($source, 'pg_pick_wave_lines(');
+		$lines = strpos($source, 'pg_pick_wave_now(');
 
 		pg_assert_true($fresh !== false && $lines !== false && $fresh < $lines, $file . ' reads the wave after its leavers left');
 	}

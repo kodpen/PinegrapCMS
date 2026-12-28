@@ -94,7 +94,7 @@ function test_ws_api_mail_routes()
 		$send[$param['name']] = $param;
 	}
 
-	pg_assert_same(array('box_id', 'channel_id', 'to', 'cc', 'bcc', 'subject', 'text', 'html', 'file_ids', 'send_anyway', 'remind_days', 'send_at'), array_keys($send), 'the New e-mail form\'s fields, HTML, files by Files id, Send anyway and Send later');
+	pg_assert_same(array('box_id', 'channel_id', 'to', 'cc', 'bcc', 'subject', 'text', 'html', 'file_ids', 'send_anyway', 'remind_days', 'send_at', 'request', 'wider'), array_keys($send), 'the New e-mail form\'s fields, HTML, files by Files id, Send anyway and Send later');
 	pg_assert_same(WS_MAIL_REPLY_MAX, $send['text']['max_length'], 'the panel\'s limit');
 	pg_assert_true(!empty($send['box_id']['required']) && !empty($send['to']['required']) && empty($send['channel_id']['required']), 'a box and To; the channel may be left out');
 

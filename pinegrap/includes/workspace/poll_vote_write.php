@@ -73,10 +73,13 @@ function ws_poll_vote_late($poll, $now)
  * @param string $text     the voter's words on it
  * @param bool   $settled  an agent question: settled by this one answer, so
  *                         closed already and with no other vote to wait for
+ * @param int    $app_id   the application that votes as itself, with user_id
+ *                         and guest_id 0; 0 for a person and a guest
  * @return array ok, error, field
  */
-function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other_id = 0, $text = '', $settled = false)
+function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other_id = 0, $text = '', $settled = false, $app_id = 0)
 {
+    require_once(dirname(__FILE__) . '/poll_agent_votes.php');
     $poll_id = (int) $poll_id;
     $user_id = (int) $user_id;
     $guest_id = (int) $guest_id;
@@ -86,17 +89,26 @@ function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other
         return array('ok' => false, 'error' => lang('Your vote could not be saved. Please try again.'), 'field' => '');
     }
 
-    $late = $settled ? '' : ws_poll_vote_late(db_item("SELECT * FROM ws_polls WHERE id = '" . $poll_id . "'"), time());
+    $poll = $settled ? null : db_item("SELECT * FROM ws_polls WHERE id = '" . $poll_id . "'");
+    $late = $settled ? '' : ws_poll_vote_late($poll, time());
 
     if ($late === '') {
         // Tables from before guests could vote have no guest_id.
         $guest = ($guest_id > 0) || (function_exists('ws_guest_votes_ready') && ws_guest_votes_ready());
 
-        db("DELETE FROM ws_poll_votes WHERE poll_id = '" . $poll_id . "' AND user_id = '" . $user_id . "'" . ($guest ? " AND guest_id = '" . $guest_id . "'" : ''));
+        // The moment is kept before the vote is written (poll_anonymous.php).
+        $time = (is_array($poll) && ((int) ($poll['anonymous'] ?? 0) === 1)) ? ws_poll_vote_time(time(), ws_poll_words_since()) : time();
+
+        // Every voter's rows carry the application, 0 for a person and a guest.
+        $ready = ws_poll_agent_votes_ready();
+        $app_id = (int) $app_id;
+        $by_app = $ready ? ", app_id = '" . $app_id . "'" : '';
+
+        db("DELETE FROM ws_poll_votes WHERE poll_id = '" . $poll_id . "' AND user_id = '" . $user_id . "'" . ($guest ? " AND guest_id = '" . $guest_id . "'" : '') . ($ready ? " AND app_id = '" . $app_id . "'" : ''));
 
         foreach ($chosen as $option_id) {
-            db("INSERT IGNORE INTO ws_poll_votes SET poll_id = '" . $poll_id . "', option_id = '" . (int) $option_id . "', user_id = '" . $user_id . "'" . ($guest ? ", guest_id = '" . $guest_id . "'" : '') . ",
-                created_at = '" . time() . "'" . ((((int) $other_id > 0) && ((int) $option_id === (int) $other_id)) ? ", other_text = '" . e($text) . "'" : ''));
+            db("INSERT IGNORE INTO ws_poll_votes SET poll_id = '" . $poll_id . "', option_id = '" . (int) $option_id . "', user_id = '" . $user_id . "'" . ($guest ? ", guest_id = '" . $guest_id . "'" : '') . $by_app . ",
+                created_at = '" . (int) $time . "'" . ((((int) $other_id > 0) && ((int) $option_id === (int) $other_id)) ? ", other_text = '" . e($text) . "'" : ''));
         }
     }
 
@@ -105,7 +117,7 @@ function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other
     }
 
     if ($late === 'withdrawn') {
-        return array('ok' => false, 'error' => lang('The poll was taken back.'), 'field' => 'withdrawn_at');
+        return array('ok' => false, 'error' => ws_poll_withdrawn_text($poll), 'field' => 'withdrawn_at');
     }
 
     return array('ok' => $late === '', 'error' => ($late === '') ? '' : lang('The poll is closed.'), 'field' => ($late === '') ? '' : 'closes_at');

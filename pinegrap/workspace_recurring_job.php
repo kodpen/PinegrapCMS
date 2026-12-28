@@ -55,7 +55,9 @@ if (ws_enabled() && function_exists('ws_holiday_feeds_tick')) {
 
 // A person's tasks written to their own calendar, one person a run
 // (includes/workspace/calendar_sync.php).
-if (ws_enabled() && function_exists('ws_calsync_tick')) {
+if (ws_enabled()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php');
+
     ws_calsync_tick();
 }
 
@@ -117,7 +119,8 @@ if (ws_enabled() && function_exists('ws_bulk_continue')) {
 
 // Board imports a press began, a few batches of seconds each
 // (includes/workspace/ai_board_kinds.php).
-if (ws_enabled() && function_exists('ws_ai_bk_import_continue')) {
+if (ws_enabled() && ws_ai_bk_import_waiting()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     ws_ai_bk_import_continue(6);
 }
 
@@ -131,6 +134,14 @@ if (ws_enabled() && function_exists('ws_change_sweep_stuck')) {
 // them (includes/workspace/threads.php).
 if (ws_enabled() && function_exists('ws_threads_purge')) {
     ws_threads_purge();
+}
+
+// Conversations with the assistants whose person's account is gone, left by a
+// deletion before it took them or by one cut short
+// (includes/fn/privacy_own_talks.php).
+if (ws_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+    pg_privacy_own_talks_sweep();
 }
 
 // Workflow table rows and tables binned longer than the Recycle Bin's
@@ -147,6 +158,11 @@ if (ws_enabled()) {
     ws_task_bin_purge();
 }
 
+// Guests' sessions 30 days after they ended (includes/workspace/guests.php).
+if (function_exists('ws_guest_sessions_sweep')) {
+    ws_guest_sessions_sweep();
+}
+
 // Applications' answers to a command's writer older than a day
 // (includes/workspace/app_answers.php).
 if (ws_enabled() && function_exists('ws_app_answers_sweep')) {
@@ -157,6 +173,19 @@ if (ws_enabled() && function_exists('ws_app_answers_sweep')) {
 // (includes/workspace/channel_memory.php).
 if (ws_enabled() && function_exists('ws_memory_sweep')) {
     ws_memory_sweep();
+}
+
+// The Site keeper's notebook, cleaned once a week
+// (includes/workspace/site_keeper_upkeep.php).
+if (ws_enabled()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_upkeep.php');
+    ws_keeper_upkeep(time());
+}
+
+// Anonymous polls that take no more votes: who voted is no longer kept
+// (includes/workspace/poll_anonymous.php).
+if (ws_enabled() && function_exists('ws_polls_anonymous_sweep')) {
+    ws_polls_anonymous_sweep();
 }
 
 // Share links that ended (expired or taken back) more than 30 days ago

@@ -81,6 +81,8 @@ function pg_site_banner_state($user)
     $state = array('ai' => $ai, 'ready' => false, 'reason' => '', 'assistants' => false, 'versions' => false, 'draws' => false);
 
     if ($ai === '') {
+        pg_picture_load();
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
         $ready = pg_ai_state();
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
@@ -91,7 +93,7 @@ function pg_site_banner_state($user)
             'ready'      => $ready['ready'],
             'reason'     => $ready['reason'],
             'assistants' => function_exists('ws_user_may_use_assistants') && ws_user_may_use_assistants($user),
-            'versions'   => function_exists('pg_file_versions_ready') && pg_file_versions_ready(),
+            'versions'   => pg_file_versions_ready(),
             // The drawing is one SVG layer, which not every server that
             // draws shapes can draw.
             'draws'      => !empty(pg_image_draw_can()['svg']),
@@ -251,6 +253,8 @@ function pg_site_banner_request($request, $user)
         pg_time_limit(ws_ai_call_timeout() + 30);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
     $reply = pg_ai_chat(pg_site_banner_messages($in, ws_canvas_guide_text()), array('temperature' => 0.6, 'max_tokens' => 8000));
 
     if (!$reply['ok']) {
@@ -287,12 +291,15 @@ function pg_site_banner_request($request, $user)
  */
 function pg_site_banner_keep($svg, $name, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $made = ws_canvas_from_svg($svg, '', false);
     $png = '';
 
     if ($made['error'] === '') {
         // Pinegrap AI as the maker, as ws_canvas_ai_by() names it.
         $made['doc']->by = (object) array('id' => 0, 'kind' => 'ai', 'handle' => 'ai');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
         $png = pg_image_draw_document($made['doc']);
     }
 
@@ -306,6 +313,8 @@ function pg_site_banner_keep($svg, $name, $user)
     if (!$folder['ok']) {
         return array('error' => 'folder');
     }
+
+    pg_picture_load();
 
     $file = pg_image_editor_keep_picture($png, 'png', (int) $folder['folder'], $user, $name);
 

@@ -444,6 +444,8 @@ $account_widgets = array(
                         $el('div', 'mb-4', lang('Subscriptions'), array(
                             $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),
                         ), $show_when('has_subscriptions')),
+                        $heading('h2', lang('My Tickets'), 'h5 fw-semibold mb-3', $show_when('has_tickets')),
+                        $el('div', 'mb-4', lang('My Tickets'), array(), array('_bindings' => array('section' => 'tickets'))),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),
@@ -558,6 +560,11 @@ $account_widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your account is ready. Your tour bookings and your orders, and our messages about them, are all in one place.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_para(lang('If you have any questions, we are here to help.'), 'small text-body-secondary mb-0', 'font-size:13px;color:#4b5563;margin:24px 0 0'),
         )),
     ),

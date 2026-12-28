@@ -142,6 +142,7 @@ function ws_assist_claude_handover_text($parts)
         empty($changes)
             ? '- No change may be written in this job.'
             : '- Write changes only with POST /workspace/assist-jobs/' . $job . '/changes and {"changes": [...]}, each change as the propose route takes it ({"type", "action", "id", "fields", "reason"}). These kinds and actions may be written: ' . implode(', ', $changes) . '. At most ' . (int) $parts['changes_max'] . ' changes in this job. Each is applied at once or waits for a person, as the job\'s permission says; the answer says which.',
+        '- Send request=' . $request . ' with every call under /workspace too, reads and writes: it reaches what the readers of your answer may read.',
         '- A call may answer 403 "Outside its permission": leave that record or change and go on with the rest. Never look for another endpoint to do it.',
         '- When you are done, POST ' . $requests . '/' . $request . '/answer with {"text": "..."} alone: two sentences on what you looked at and what you changed or proposed. It ends the job; it takes no tasks and no changes.',
         '- When the job cannot be done at all, POST ' . $requests . '/' . $request . '/fail with {"reason": "..."}.',
@@ -205,9 +206,10 @@ function ws_assist_claude_job($row)
  * @param array|null $as  assistant (its value), app_id (the token's; 0: no
  *                        token), readable (function of the actor: type => label),
  *                        requests (its request routes), handover (the text's function)
+ * @param bool       $rules the site's content rules are asked for (content_rules.php)
  * @return array ok, error, text
  */
-function ws_assist_claude_brief($row, $as = null)
+function ws_assist_claude_brief($row, $as = null, $rules = false)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => (string) $error, 'text' => '');
@@ -220,7 +222,8 @@ function ws_assist_claude_brief($row, $as = null)
     }
 
     $job = ws_assist_claude_job($row);
-    $actor = $job ? ws_ai_viewer((int) $job['actor_id']) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    $actor = $job ? ws_ai_asker($row, ws_ai_viewer((int) $job['actor_id'])) : null;
 
     if (!$job || !$actor) {
         return $fail(lang('The job is no longer open.'));
@@ -228,6 +231,10 @@ function ws_assist_claude_brief($row, $as = null)
 
     $assistant = $as ? (string) $as['assistant'] : 'claude';
     $app_id = $as ? (int) $as['app_id'] : (int) ws_claude_config()['app_id'];
+    if (!$as || ($app_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+    }
+
     $token = (!$as || ($app_id > 0)) ? ws_assist_job_token($job, $app_id) : '';
     $readable = $as ? call_user_func($as['readable'], $actor) : ws_assist_claude_readable($actor);
 
@@ -239,11 +246,14 @@ function ws_assist_claude_brief($row, $as = null)
     $config = is_array($config) ? $config : array();
     $settings = ws_assist_job_settings($job);
     $site = ws_assist_site_settings();
-    $memory = ws_assist_memory_text(ws_assist_notes_with(ws_assist_memory_entries($actor, (array) ($config['memory'] ?? array())), $job, $actor), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+    $memory = ws_assist_memory_given($row, $job, $actor, $as ? 'app' : 'claude');
     $brief = ws_assist_brief(ws_person_name($actor['id']), (string) ($config['instruction'] ?? ''), $memory, date('Y-m-d'), ws_ai_language_name());
     $record = '';
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
     $left = max(0, ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed) - $proposed);
+
+    $brief .= ws_step_assist_values_brief($config);
 
     // An answer to its question or a reply on its card: the job's brief and
     // that (assist_answers.php); its changes may replace the waiting ones.
@@ -262,19 +272,28 @@ function ws_assist_claude_brief($row, $as = null)
     // where the site sends that kind out.
     if (((string) $job['mode'] === 'list') && ($follow === null)) {
         $item = ws_assist_request_item($row);
-        $fields = $item ? ws_ai_record_present($actor, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        $fields = $item ? ws_contact_values_read($row, 'read_record', ws_assist_item_present($actor, (string) $item['record_type'], (int) $item['record_id'])) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
-            return $fail(lang('The record is gone, or the person who runs the flow may not read it.'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+            return $fail(ws_ai_job_record_refusal($actor, (string) ($item['record_type'] ?? ''), (int) ($item['record_id'] ?? 0)));
         }
 
         if (!ws_assist_site_outside_allows($site, $assistant, ws_assist_area_of((string) $item['record_type'], 'read'))) {
             return $fail(lang('Site Settings do not let this record be sent to an outside assistant.'));
         }
 
-        $record = ws_assist_record_brief($item, ws_assist_fields_text((array) ($fields['fields'] ?? array())));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
+        $record = ws_assist_record_brief($item, ws_ai_record_text((string) $item['record_type'], $fields))
+            . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
     }
 
+    // An MCP agent is sent the text once and cannot read it again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $told = ws_content_rules_brief((string) ($config['instruction'] ?? ''), $rules, $token !== '', 'job');
+    $brief .= $told ? "\n\n" . trim(implode("\n", $told)) : '';
     $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);
 
     return array('ok' => true, 'error' => '', 'text' => call_user_func($as['handover'] ?? 'ws_assist_claude_handover_text', array(
@@ -307,13 +326,18 @@ function ws_assist_claude_claimed($row)
         return;
     }
 
-    $config = json_decode((string) $job['config'], true);
-    $config = is_array($config) ? $config : array();
-    $memory = ws_assist_memory_text(ws_assist_notes_with(ws_assist_memory_entries($actor, (array) ($config['memory'] ?? array())), $job, $actor), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+    $memory = ws_assist_memory_given($row, $job, $actor, ((string) $row['agent'] === 'claude') ? 'claude' : 'app');
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
 
-    if (!empty($memory['ids']) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {
-        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut']));
+    $first = (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")));
+
+    if ($first && ($memory['ids'] || $memory['left'])) {
+        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left']));
+    }
+
+    if ($first && ($memory['held'] !== '')) {
+        ws_assist_log((int) $job['id'], 'reads_left', array('held' => $memory['held']));
     }
 
     if ($item) {

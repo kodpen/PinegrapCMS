@@ -40,6 +40,7 @@ function h($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
 function lang($s) { return is_array($s) ? $s['string'] : $s; }
 function pg_time_format_code() { return 'H:i'; }
 function pg_cf_contact_column($c) { return $c; }
+function pg_cf_contact_sms($c) { return $c === 'opt_in_sms'; }
 function db_value($sql) { return $GLOBALS['page_type']; }
 function db_items($sql, $key_column = '')
 {

@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the agency summary's drawer outside the set-up card: the
- * "Agency summary" button in Site Settings > General > Organization
- * (includes/settings/general.php), the drawer on every panel screen
+ * "Agency summary" button in Site Settings > Appearance > Dashboard
+ * (includes/settings/appearance.php), the drawer on every panel screen
  * (assets/js/pg_launch_summary.js in backend.min.js), the bell line's
  * #launch-summary with or without the card, and the texts the first read
  * brings (pg_launch_summary_labels(), panel action launch_summary).
@@ -28,22 +28,22 @@ function launch_summary_site_settings_test_file($path)
 
 // Once "Set up your site" was hidden or closed itself, the drawer had no
 // place: a text answer could not be read and the link could not be
-// withdrawn. Site Settings > General draws an "Agency summary" button for an
+// withdrawn. Site Settings > Appearance draws an "Agency summary" button for an
 // administrator, in the block the purpose and the card's switch are drawn in.
 function test_launch_summary_site_settings_button_for_role_0()
 {
-	$general = launch_summary_site_settings_test_file('includes/settings/general.php');
+	$general = launch_summary_site_settings_test_file('includes/settings/appearance.php');
 
-	$start = strpos($general, "if (defined('USER_ROLE') && ((int) USER_ROLE === 0)) {");
-	$end = strpos($general, '// ── Organization ──');
+	$start = strpos($general, "if ((int) \$user['role'] === 0) {");
+	$end = strpos($general, 'if ($dashboard_appearance_ready) {');
 	pg_assert_true(($start !== false) && ($end !== false) && ($start < $end), 'the administrator block is found');
 
 	$block = substr($general, $start, $end - $start);
 	pg_assert_contains('data-pg-launch-summary', $block, 'the button is in the administrator block');
 	pg_assert_contains("h(lang('Agency summary'))", $block, 'named as the card\'s menu names it');
 	pg_assert_same(1, substr_count($general, 'data-pg-launch-summary'), 'drawn once, nowhere else');
-	pg_assert_true(strpos($block, "\$general_launch['closed']") < strpos($block, 'data-pg-launch-summary'), 'drawn after the card\'s switch');
-	pg_assert_same(false, strpos($block, "if (!\$general_launch['closed'])"), 'not hidden with the card');
+	pg_assert_true(strpos($block, "\$dashboard_launch['closed']") < strpos($block, 'data-pg-launch-summary'), 'drawn after the card\'s switch');
+	pg_assert_same(false, strpos($block, "if (!\$dashboard_launch['closed'])"), 'not hidden with the card');
 }
 
 // The drawer runs on every panel screen, since Site Settings opens over any

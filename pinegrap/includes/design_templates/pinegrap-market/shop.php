@@ -145,7 +145,7 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('Made by hand in small numbers, so each piece is a little different.'),
-        lang('Packed and sent by us with tracked delivery; 30 days to return.'),
+        lang('Packed and sent by us with tracked delivery; easy returns.'),
     ),
     'groups'  => $catalog_groups,
 );

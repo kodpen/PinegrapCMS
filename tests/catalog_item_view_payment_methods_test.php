@@ -178,7 +178,7 @@ function test_civ_payment_methods_wiring()
 	pg_assert_true($fill < strpos($body, '_pg_sw_mark_visibility($tree_decoded'), 'before the visibility marks and the split');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
-	pg_assert_true(strpos($screen, "'payment_methods'      => function_exists('pg_civ_payment_method_rows')") !== false, 'the editor gets the flag');
+	pg_assert_true(strpos($screen, "'payment_methods'      => pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) !== array()") !== false, 'the editor gets the flag');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($js, "return b.section === 'payment_methods' && !!flags && flags.payment_methods === false;") !== false, 'the canvas twin');

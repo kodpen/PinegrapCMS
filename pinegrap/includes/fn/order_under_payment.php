@@ -51,26 +51,28 @@ const PG_ORDER_UNDER_PAYMENT_KEEP = 60;
  */
 function pg_order_under_payment($order_id, $io = array(), $ask_again = false, $opening = false)
 {
-    $order_id = (int) $order_id;
-    $io += pg_order_under_payment_io();
+    return pg_db_not_keeping(function () use ($order_id, $io, $ask_again, $opening) {
+        $order_id = (int) $order_id;
+        $io += pg_order_under_payment_io();
 
-    // A request that starts, finishes or notices the payment holds the lock.
-    if (!$io['lock']($order_id)) {
-        return 'open';
-    }
+        // A request that starts, finishes or notices the payment holds the lock.
+        if (!$io['lock']($order_id)) {
+            return 'open';
+        }
 
-    $order = $io['order']($order_id);
-    $state = pg_order_under_payment_state($order, $io, $ask_again);
+        $order = $io['order']($order_id);
+        $state = pg_order_under_payment_state($order, $io, $ask_again);
 
-    if ($opening && ($state === 'free') && ((string) ($order['transaction_id'] ?? '') !== '') && !$io['let_go']($order)) {
-        $state = 'open';
-    }
+        if ($opening && ($state === 'free') && ((string) ($order['transaction_id'] ?? '') !== '') && !$io['let_go']($order)) {
+            $state = 'open';
+        }
 
-    if ($state !== 'free') {
-        $io['unlock']($order_id);
-    }
+        if ($state !== 'free') {
+            $io['unlock']($order_id);
+        }
 
-    return $state;
+        return $state;
+    });
 }
 
 /**

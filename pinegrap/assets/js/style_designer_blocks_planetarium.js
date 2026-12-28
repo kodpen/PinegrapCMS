@@ -112,7 +112,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ]),
                     kit.h('h3', _sdT('Cloud cover'), 'h6 fw-bold mb-2'),
                     kit.tag('ol', 'list-unstyled d-flex align-items-end gap-3 mb-2', _sdT('Cover Scale'), [
-                        cover(1, 'bi-moon-stars', _sdT('Clear'), false),
+                        cover(1, 'bi-moon-stars', _sdT('Clear (sky)', null, 'Clear'), false),
                         cover(2, 'bi-cloud-moon', _sdT('Mostly clear'), true),
                         cover(3, 'bi-cloud', _sdT('Partly cloudy'), false),
                         cover(4, 'bi-clouds', _sdT('Mostly cloudy'), false),
@@ -132,7 +132,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             ]), 'slide-up'),
                             kit.div('d-flex flex-wrap gap-2', _sdT('Actions'), [
                                 kit.link(_sdT('Book a telescope night'), '#', 'btn btn-primary', _sdT('Telescope Link')),
-                                kit.link(_sdT('What is a telescope night?'), '#', 'btn btn-secondary', _sdT('About Link'))
+                                kit.link(_sdT('What is a telescope night?'), '#', 'btn btn-secondary', _sdT('About Link (what it is)', null, 'About Link'))
                             ])
                         ])
                     ])
@@ -174,7 +174,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.img(seed, 800, 500, _sdT('Still from the dome show {var}', title), 'card-img-top'),
                 kit.div('card-body d-flex flex-column p-4', _sdT('Card Body'), [
                     kit.h('h3', title, 'h5 fw-bold mb-2'),
-                    kit.tag('ul', 'list-inline small text-body-secondary mb-2', _sdT('Show Facts'), [
+                    kit.tag('ul', 'list-inline small text-body-secondary mb-2', _sdT('Show Facts (of a dome show)', null, 'Show Facts'), [
                         kit.tag('li', 'list-inline-item', _sdT('Length'), [kit.icon('bi-clock', 'me-1'), kit.h('span', _sdT('{var} min', minutes))]),
                         kit.tag('li', 'list-inline-item', _sdT('Age'), [kit.icon('bi-people', 'me-1'), kit.h('span', _sdT('Ages {var}+', age))]),
                         kit.tag('li', 'list-inline-item', _sdT('Language'), [kit.icon('bi-translate', 'me-1'), kit.h('span', lang)])
@@ -222,7 +222,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // ── Through the telescope ───────────────────────────────────────────
     var object = function (n, icon, kind, name, where, text, mag, need) {
         return kit.col(_sdT('Object {var}', n), [
-            kit.tag('article', 'card h-100 border-0 bg-body-tertiary', _sdT('Object Card'), [
+            kit.tag('article', 'card h-100 border-0 bg-body-tertiary', _sdT('Object Card (in the sky)', null, 'Object Card'), [
                 kit.div('card-body d-flex flex-column p-4', _sdT('Card Body'), [
                     kit.div('d-flex align-items-center gap-3 mb-3', _sdT('Object Head'), [
                         orb('bg-primary-subtle text-primary-emphasis', [kit.icon(icon)]),
@@ -233,7 +233,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ]),
                     kit.p(where, 'small text-body-secondary mb-2'),
                     kit.p(text, 'mb-4'),
-                    kit.tag('dl', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-auto pt-3 border-top mb-0', _sdT('Object Facts'), [
+                    kit.tag('dl', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-auto pt-3 border-top mb-0', _sdT('Object Facts (in the sky)', null, 'Object Facts'), [
                         kit.div('', _sdT('Brightness'), [
                             kit.h('dt', _sdT('Brightness'), 'visually-hidden'),
                             kit.h('dd', _sdT('Magnitude {var}', mag), 'small fw-semibold mb-0')
@@ -260,7 +260,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 object(4, 'bi-hurricane', _sdT('Galaxy'), _sdT('Andromeda Galaxy'), _sdT('In Andromeda, overhead early evening'),
                     _sdT('The farthest thing you can see without help: its light left two and a half million years ago.'), '3.4', 'scope')
             ], 'mb-4'), 'fade'),
-            kit.div('d-flex flex-wrap align-items-center gap-2', _sdT('Legend'), [
+            kit.div('d-flex flex-wrap align-items-center gap-2', _sdT('Legend (of signs)', null, 'Legend'), [
                 kit.h('span', _sdT('Seen with:'), 'small text-body-secondary me-1'),
                 needs.eye(), needs.bino(), needs.scope()
             ])

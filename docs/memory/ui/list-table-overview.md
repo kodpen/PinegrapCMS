@@ -19,11 +19,12 @@ module: list_table
 - "Hızlı düzenleme" (F2), "Son değişikliği geri al", "Seçili N satıra uygula" (`list-table-quick-edit.md`; which values are fields: `list-table-quick-edit-values.md`; one `list-table-quick-edit-<list>.md` per list).
 
 ## How is a new list added?
-- Printed whole (hundreds of rows): copy `view_short_links.php`: `pg_list_state()` with `$sort_columns`, `pg_list_order_by()`, `db_items()`, `pg_list_table_printed()`, the toolbar's search slot (`pg_list_table_search_box()`, `pg_list_sort_menu()`), `pg_list_table_html()`, `pg_js_bundle_tags('assets/js/pg_list_table.min.js')`. Not its old `PineGrap … LiveSite` header; never `mysqli_query()`.
+- Printed whole (hundreds of rows): copy `view_menus.php`: `pg_list_state()` with `$sort_columns`, `pg_list_order_by()`, `db_items()`, `pg_list_table_printed()`, the toolbar's search slot (`pg_list_table_search_box()`, `pg_list_sort_menu()`), `pg_list_table_html()`, `pg_js_bundle_tags('assets/js/pg_list_table.min.js')`. Never `mysqli_query()`.
 - A list that keeps its sort through `pg_list_state()` is named in `pg_list_table_printed_lists()`, so a heading click is kept; one that never kept a sort stays out (ERP prices, `list-table-commerce-lists.md`).
 - Server list: copy `view_users.php` with `includes/fn/user_list.php`: a source function that is the gate (null refuses), named in `pg_list_table_definitions()`, first batch from `pg_list_table_page()`.
 - First column the record's name, a link with `data-pg-open`, never hideable; row buttons in an `actions` column, `type="button"`, no form in a row.
 - Bulk buttons: `pg_list_table_html()`'s fourth argument. Server list: hidden `selection` + `list_params`, the endpoint calls `pg_<list>_list_selected_ids()` and refuses over 10,000. Printed list with an old endpoint: `ids_field` (`styles[]`).
+- Follows changes: `open-screen-join.md`.
 
 ## Which filter control does a list take?
 - A filter the server reads is `pg_filter_select()` in the toolbar (`page-button-bar.md`), with `keep` for the search: the default.

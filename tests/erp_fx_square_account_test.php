@@ -58,8 +58,7 @@ function db_item($sql)
 $GLOBALS['posted'] = array();
 function erp_account_post($movement)
 {
-	$GLOBALS['posted'][] = $movement['kind'] . ' ' . $movement['doc_type'] . ' ' . $movement['doc_id'] . ' ' . $movement['direction'] . ' ' . $movement['amount_base']
-		. ' ' . (($movement['doc_date'] === date('Y-m-d')) ? 'today' : $movement['doc_date']);
+	$GLOBALS['posted'][] = $movement['kind'] . ' ' . $movement['doc_type'] . ' ' . $movement['doc_id'] . ' ' . $movement['direction'] . ' ' . $movement['amount_base'] . ' ' . $movement['doc_date'];
 	return 8;
 }
 function erp_account_refresh_balance($id) { return true; }
@@ -252,7 +251,7 @@ foreach ($GLOBALS['ledger'] as $row) {
 	$balance += signed($row, 'amount_base');
 
 	if ($row['kind'] === 'fx_diff') {
-		$written[] = $row['doc_type'] . ' ' . $row['doc_id'] . ' ' . signed($row, 'amount_base') . ' ' . $row['currency'] . ' ' . (($row['doc_date'] === date('Y-m-d')) ? 'today' : $row['doc_date']);
+		$written[] = $row['doc_type'] . ' ' . $row['doc_id'] . ' ' . signed($row, 'amount_base') . ' ' . $row['currency'] . ' ' . $row['doc_date'];
 	}
 }
 
@@ -327,9 +326,9 @@ function test_erp_fx_square_home_account_takes_it_back_with_the_movement()
 	$run = erp_fx_square_home_run(array(
 		array(array('EUR', -3000, 1.14, '2026-12-01')),
 		array(array('EUR', 3000, 1.20, '2026-12-10')),
-		array(array('EUR', -3000, 1.20, date('Y-m-d'), 2)),
-		array(array('EUR', 3000, 1.25, date('Y-m-d'))),
-		array(array('USD', 5000, 1, date('Y-m-d'))),
+		array(array('EUR', -3000, 1.20, '2026-12-20', 2)),
+		array(array('EUR', 3000, 1.25, '2026-12-20')),
+		array(array('USD', 5000, 1, '2026-12-20')),
 	));
 
 	if ($run === null) {
@@ -337,14 +336,14 @@ function test_erp_fx_square_home_account_takes_it_back_with_the_movement()
 		return;
 	}
 
-	pg_assert_same(array('ok' => true, 'written' => array('fx_square 2 -180 USD 2026-12-10', 'cancel 3 180 USD today', 'fx_square 6 -330 USD today'), 'balance' => 5000), $run,
+	pg_assert_same(array('ok' => true, 'written' => array('fx_square 2 -180 USD 2026-12-10', 'cancel 3 180 USD 2026-12-20', 'fx_square 6 -330 USD 2026-12-20'), 'balance' => 5000), $run,
 		'written once, reversed with the refund, written again with the next one, untouched by home money');
 
-	pg_assert_same(array('ok' => true, 'written' => array('fx_square 3 200 USD 2026-12-05', 'fx_square 5 300 USD 2026-12-06', 'cancel 4 -200 USD today'), 'balance' => 11400), erp_fx_square_home_run(array(
+	pg_assert_same(array('ok' => true, 'written' => array('fx_square 3 200 USD 2026-12-05', 'fx_square 5 300 USD 2026-12-06', 'cancel 4 -200 USD 2026-12-20'), 'balance' => 11400), erp_fx_square_home_run(array(
 		array(array('EUR', 10000, 1.14, '2026-12-01'), array('GBP', 10000, 1.30, '2026-12-01')),
 		array(array('EUR', -10000, 1.16, '2026-12-05')),
 		array(array('GBP', -10000, 1.33, '2026-12-06')),
-		array(array('EUR', 10000, 1.16, date('Y-m-d'), 3)),
+		array(array('EUR', 10000, 1.16, '2026-12-20', 3)),
 	)), 'a cancelled EUR receipt leaves the GBP difference');
 }
 
@@ -365,8 +364,8 @@ function test_erp_fx_square_home_account_is_written_on_request()
 	}
 
 	pg_assert_same(array('lines' => array(
-		array('currency' => 'EUR', 'base' => 180, 'last_date' => '2026-11-10', 'date' => '2026-11-16'),
-		array('currency' => 'GBP', 'base' => -300, 'last_date' => '2026-11-20', 'date' => '2026-11-20'),
+		array('currency' => 'EUR', 'type' => 'fx_square', 'base' => 180, 'last_date' => '2026-11-10', 'date' => '2026-11-16'),
+		array('currency' => 'GBP', 'type' => 'fx_square', 'base' => -300, 'last_date' => '2026-11-20', 'date' => '2026-11-20'),
 	), 'open' => array('CHF')), $run['lines'], 'the EUR day is locked, so its line names the first open one');
 	pg_assert_same(array(180, 'refused', 'refused', 'refused', 300, 'refused'), $run['answers'], 'a second press, an open currency and home money write nothing');
 	pg_assert_same(array('fx_square 4 -180 USD 2026-11-16', 'fx_square 5 300 USD 2026-11-20'), $run['written']);

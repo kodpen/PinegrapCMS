@@ -44,7 +44,7 @@ X-Original-Message-ID: <a1b2c3@example.com>
 Final-Recipient: rfc822; missing.person@gmail.com
 Action: failed
 Status: 5.1.1
-Remote-MTA: dns; gmail-smtp-in.l.google.com. (142.250.27.26, the server for
+Remote-MTA: dns; gmail-smtp-in.l.google.com. (203.0.113.26, the server for
  the domain gmail.com.)
 Diagnostic-Code: smtp; 550-5.1.1 The email account that you tried to reach does
  not exist. a1si123456qkb.150 - gsmtp

@@ -204,7 +204,7 @@ function test_erp_lock_order_in_each_step()
 	erp_lock_order_test_follow(erp_lock_order_test_body('cash.php', 'erp_receipt_cancel'),
 		array('erp_txn_settlements(', $begin, $till, 'FOR UPDATE', $invoice, 'erp_txn_unsettle_all(', 'erp_account_post('), 'receipt cancel');
 	erp_lock_order_test_follow(erp_lock_order_test_body('cash.php', 'erp_txn_unsettle_all'),
-		array($invoice, 'DELETE FROM erp_settlements'), 'allocations taken off');
+		array($invoice, 'erp_unsettle('), 'allocations taken off');
 	erp_lock_order_test_follow(erp_lock_order_test_body('settlement.php', 'erp_settlement_remove'),
 		array($begin, $invoice, 'erp_unsettle('), 'allocation removed');
 	erp_lock_order_test_follow(erp_lock_order_test_body('returns.php', 'erp_invoice_cancel'),

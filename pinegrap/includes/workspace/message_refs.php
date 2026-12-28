@@ -364,6 +364,10 @@ function ws_message_refs_resolve($viewer, $ids)
         }
     }
 
+    foreach ($shown as $id => $row) {
+        $shown[$id] = $rows[$id] = ws_rows_as_read($viewer, array($row))[0];
+    }
+
     // The tags inside the referenced words, other message tags aside.
     $nested = array();
     $nested_messages = array();

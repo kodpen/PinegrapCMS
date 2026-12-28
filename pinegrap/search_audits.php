@@ -5,9 +5,10 @@
  * Search and audits: one screen for the background engines that read the
  * whole site (search index, SEO scores, HTML structure, accessibility). Each
  * card says the last full run, whether the engine is running or due, how far
- * an unfinished pass is, what it could not read, its scheduled job switch,
- * and Run now, which drives the same pass with short requests
- * (search_audits_run.php; the index through update_search_index.php).
+ * an unfinished pass is, what it could not read, whether it is scheduled (its
+ * switch is in Site Settings, Scheduled jobs), and Run now, which drives the
+ * same pass with short requests (search_audits_run.php; the index through
+ * update_search_index.php).
  * Managers and up, as the reports it links to.
  *
  * @author      Erdal Güral (Kodpen)
@@ -31,10 +32,10 @@ if (!defined('SEARCH_TYPE') || (SEARCH_TYPE !== 'advanced')) {
     unset($engines['index']);
 }
 
-// ---- Card and switch requests (JSON) --------------------------------------
+// ---- Card requests (JSON) --------------------------------------------------
 
 if (isset($_POST['action']) && is_string($_POST['action'])) {
-    $username = pg_search_audits_json_gate();
+    pg_search_audits_json_gate();
 
     $key = (isset($_POST['engine']) && is_string($_POST['engine']) && isset($engines[$_POST['engine']])) ? $_POST['engine'] : '';
 
@@ -42,26 +43,13 @@ if (isset($_POST['action']) && is_string($_POST['action'])) {
         pg_search_audits_refuse('engine', lang('Invalid request.'), 400);
     }
 
-    if ($_POST['action'] === 'switch') {
-        $on = !empty($_POST['on']);
-
-        if (!pg_search_audits_switch($engines[$key]['job'], $on)) {
-            pg_search_audits_refuse('upgrade', lang('Please run the software upgrade first.'), 409);
-        }
-
-        log_activity($on
-            ? lang(array('string' => 'switched on the scheduled job {var:1}', 'vars' => array($engines[$key]['label'])))
-            : lang(array('string' => 'switched off the scheduled job {var:1}', 'vars' => array($engines[$key]['label']))), $username);
-
-        $selected_now = $on;
-    } elseif ($_POST['action'] !== 'card') {
+    if ($_POST['action'] !== 'card') {
         pg_search_audits_refuse('action', lang('Invalid request.'), 400);
     }
 
-    // After a switch, JOB_DISPATCH still holds the list this request started with.
     // driving: the screen runs this pass with Run now, so the card is drawn
     // running between its requests; "running" answers the lock alone.
-    $state = pg_search_audits_engine_state($key, $engines[$key], pg_cron_run_rows(), pg_cron_health_last_runs(), isset($selected_now) ? $selected_now : null, !empty($_POST['driving']));
+    $state = pg_search_audits_engine_state($key, $engines[$key], pg_cron_run_rows(), pg_cron_health_last_runs(), !empty($_POST['driving']));
 
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
@@ -241,21 +229,6 @@ echo pg_page_shell(array(
     document.addEventListener("click", function (event) {
         var button = event.target.closest("[data-pg-audit-run]");
         if (button && root.contains(button)) { run(button.getAttribute("data-pg-audit-run")); }
-    });
-
-    document.addEventListener("change", function (event) {
-        var input = event.target.closest("[data-pg-audit-switch]");
-        if (!input || !root.contains(input)) { return; }
-        var key = input.getAttribute("data-pg-audit-switch");
-        input.disabled = true;
-        // A switch flipped while Run now drives the pass keeps the card drawn running.
-        post("search_audits.php", { action: "switch", engine: key, on: input.checked ? "1" : "", driving: driving[key] ? "1" : "" }).then(function (json) {
-            redraw(key, json);
-        }).catch(function (error) {
-            input.checked = !input.checked;
-            input.disabled = false;
-            note(key, error.message || texts.failed);
-        });
     });
 })();
 </script>

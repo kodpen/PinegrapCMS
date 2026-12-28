@@ -1415,22 +1415,28 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 /**
  * Why someone who does not manage a custom form may not edit or delete one of
  * its records from a site's form item view page; '' when they may. The page
- * must show this form and be one the person may open (check_view_access() of
+ * must show this form and be one the person may open (pg_page_view_access() of
  * its folder: a page in a private folder or the Recycle Bin gives nobody
  * outside it a way in). Then any signed-in user may when the page says so,
  * else the submitter of an incomplete record, the submitter when the page
- * lets submitters edit, and the record's form editor. Pure.
+ * lets submitters edit, and the record's form editor. A form that is switched
+ * off keeps its sent answers from them (pg_form_answers_closed()). Pure.
  *
  * @param array|null $view  The form item view page: custom_form_page_id,
  *                          submitted_form_editable_by_registered_user,
  *                          submitted_form_editable_by_submitter, can_view;
  *                          null when the posted page is none
- * @param array $record     forms row: page_id, user_id, complete, form_editor_user_id
+ * @param array $record     forms row: page_id, user_id, complete, form_editor_user_id,
+ *                          and enabled of its form (custom_form_pages)
  * @param int|string $user_id  The person asking
- * @return string  '', 'mismatch' (not a page of this form) or 'denied'
+ * @param bool $deleting    The record is deleted, not edited
+ * @return string  '', 'mismatch' (not a page of this form), 'denied' or
+ *                 'closed' (they could, were the form switched on)
  */
-function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
+function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id, $deleting = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers_closed.php');
+
     if (!is_array($view) || ((string) ($view['custom_form_page_id'] ?? '') === '') || ((string) $view['custom_form_page_id'] !== (string) ($record['page_id'] ?? ''))) {
         return 'mismatch';
     }
@@ -1444,8 +1450,10 @@ function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
         return 'denied';
     }
 
+    $given = pg_form_answers_closed($record['enabled'] ?? null, $record, $user_id, $deleting) ? 'closed' : '';
+
     if ((string) ($view['submitted_form_editable_by_registered_user'] ?? '') === '1') {
-        return '';
+        return $given;
     }
 
     $user_id = (int) $user_id;
@@ -1461,7 +1469,7 @@ function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
         || ($submitter && ((string) ($view['submitted_form_editable_by_submitter'] ?? '') === '1'))
         || ((int) ($record['form_editor_user_id'] ?? 0) === $user_id)
     ) {
-        return '';
+        return $given;
     }
 
     return 'denied';
@@ -1621,6 +1629,7 @@ function pg_submitted_form_deleted_list_page($view_page_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
 
     $view_page_id = (int) $view_page_id;
+    $may_view = pg_page_view_checker();
     $lists = array();
     $pages = array();
 
@@ -1637,7 +1646,7 @@ function pg_submitted_form_deleted_list_page($view_page_id)
     foreach ($lists ? pg_record_moved_live_pages(array_keys($lists)) : array() as $page) {
         foreach (pg_sw_page_widgets((int) $page['page_id']) as $widget) {
             if (isset($lists[(int) $widget['id']])) {
-                $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => check_view_access($page['page_folder']), 'own' => $lists[(int) $widget['id']]);
+                $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => $may_view($page['page_id'], $page['page_folder']), 'own' => $lists[(int) $widget['id']]);
             }
         }
     }
@@ -1658,7 +1667,7 @@ function pg_submitted_form_deleted_list_page($view_page_id)
              AND (form_list_view_pages.collection = 'a')
              AND (page.page_type = 'form list view')
          ORDER BY page.page_id") as $page) {
-        $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => check_view_access($page['page_folder']), 'own' => !empty($page['viewer_filter']));
+        $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => $may_view($page['page_id'], $page['page_folder']), 'own' => !empty($page['viewer_filter']));
     }
 
     return array('page_id' => pg_submitted_form_deleted_list_pick($pages), 'classic' => true);
@@ -1802,8 +1811,8 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
         }
     }
 
-    // A number, an image or a reference of a collection's field.
-    pg_coll_check_field($liveform, $field, $kinds);
+    // A number, an image, a reference or the rows of a collection's field.
+    pg_coll_check_field($liveform, $field, $kinds, null, $form_id);
 }
 
 /**

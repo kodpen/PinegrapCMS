@@ -9,7 +9,7 @@ description: Decisions made, schema part 115 (2026-12-25, owner polls 514, 515, 
 ## Does an order line keep the proof mark it was sold with? (owner, 2026-12-25, agent channel poll 514, message 8088)
 - Before, in the plan: a line waited while its product was marked today. A shop that marked a product it had sold for years saw every old order of it, shipped ones too, under "Waiting for proof approval", and taking the mark off let the open orders go.
 - Asked with two choices: the line keeps the mark; no column, and lines whose goods have left are left out. Owner: "Evet, satırda saklansın".
-- `order_items.proof_required` TINYINT UNSIGNED NOT NULL DEFAULT 0, in the step of PF1 (`plans/order-line-proofs.md`), written when the order completes from the product's mark of that moment. No data step: lines from before stay 0 and never wait.
+- `order_items.proof_required` TINYINT UNSIGNED NOT NULL DEFAULT 0, in the step of PF1 (`commerce/order-line-proofs.md`), written when the order completes from the product's mark of that moment. No data step: lines from before stay 0 and never wait.
 - Architect: the marketplace import marks its lines when the order is first written, in the line's own INSERT where it can; an order already sent is not marked.
 
 ## Does a collection or payment receipt get a real number? (owner, 2026-12-25, poll 515, message 8093)

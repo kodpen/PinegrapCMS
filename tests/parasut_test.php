@@ -167,17 +167,17 @@ function test_parasut_extract_error_says_a_repeated_title_once()
 // E-Shipment needs the buyer's VKN/TCKN. Under custom_field_1/2 it is the
 // order's field, the number the shipment's buyer card is opened with, and the
 // refusal names that field as the order screen labels it; under "do not use"
-// (the default) and tax_number it is the linked contact's tax_number.
+// (the default) and tax_number it is the number the order goes by.
 function test_parasut_shipment_identity_refusal_reads_the_configured_field()
 {
-	$contact_missing = lang('VKN/TCKN is missing from the linked contact. Please update the contact record before creating a document.');
+	$number_missing = lang('The order has no VKN/TCKN and neither does its contact. Add a tax number to the order before creating a document.');
 	$order = array('custom_field_1' => '10000000146', 'custom_field_2' => ' 1234567890 ');
 	$empty = array('custom_field_1' => '  ', 'custom_field_2' => '');
 
 	pg_assert_same('', _parasut_shipment_identity_refusal('do not use', $empty, '1234567890'));
 	pg_assert_same('', _parasut_shipment_identity_refusal('tax_number', $empty, '1234567890'));
-	pg_assert_same($contact_missing, _parasut_shipment_identity_refusal('do not use', $order, ''));
-	pg_assert_same($contact_missing, _parasut_shipment_identity_refusal('tax_number', $order, ' '));
+	pg_assert_same($number_missing, _parasut_shipment_identity_refusal('do not use', $order, ''));
+	pg_assert_same($number_missing, _parasut_shipment_identity_refusal('tax_number', $order, ' '));
 
 	pg_assert_same('', _parasut_shipment_identity_refusal('custom_field_1', $order, ''));
 	pg_assert_same('', _parasut_shipment_identity_refusal('custom_field_2', $order, ''));
@@ -185,12 +185,12 @@ function test_parasut_shipment_identity_refusal_reads_the_configured_field()
 	$custom_1 = _parasut_shipment_identity_refusal('custom_field_1', $empty, '1234567890');
 	pg_assert_contains(lang('Custom Field') . ' #1', $custom_1);
 	pg_assert_false(strpos($custom_1, 'custom_field_1') !== false);
-	pg_assert_false(strpos($custom_1, $contact_missing) !== false);
+	pg_assert_false(strpos($custom_1, $number_missing) !== false);
 	pg_assert_contains(lang('Custom Field') . ' #2', _parasut_shipment_identity_refusal('custom_field_2', array(), '1234567890'));
 }
 
 // The order screen's E-Shipment check gives the helper the order row and the
-// linked contact's tax_number, so each setting is judged by its own field.
+// number the order goes by, so each setting is judged by its own field.
 function test_parasut_view_order_shipment_check_passes_the_order_and_the_contact_number()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
@@ -201,7 +201,7 @@ function test_parasut_view_order_shipment_check_passes_the_order_and_the_contact
 
 	pg_assert_contains('_parasut_shipment_identity_refusal(', $handler);
 	pg_assert_contains('$parasut_order,', $handler);
-	pg_assert_contains('SELECT tax_number FROM contacts', $handler);
+	pg_assert_contains("pg_order_tax((int) \$order_id, (int) \$parasut_contact_id)['tax_number']", $handler);
 
 	// The screen skips the identity check for an order that keeps a shipment
 	// id: parasut_create_shipment() reads that document first, refuses a

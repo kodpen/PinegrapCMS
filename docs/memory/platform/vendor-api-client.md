@@ -21,7 +21,8 @@ module: vendor_api
 - The vendor's docker API: `PG_VENDOR_API_URL` is its `api.base_url` (the https origin), its CA in `CURL_CA_BUNDLE`.
 
 ## What does every call carry?
-- `pg_vendor_api_request($method, $url, $options)`: `pg_curl_run()` with `pg_vendor_api_options()`: no redirect, connect 4 s, total 8 s (`timeout`; the package passes 120), body cap 64 KB (`cap`), `X-Pinegrap-Site`, `X-Pinegrap-Env`. A JSON call (default) sends `Accept: application/json, application/problem+json`, a `body` `Content-Type: application/json`; `json` false (signature, package) drops the Accept line; `sink` writes the body to a file; `site_required` (the licence check) calls nothing when the site name cannot go out.
+- `pg_vendor_api_request($method, $url, $options)`: `pg_curl_run()` with `pg_vendor_api_options()`: no redirect, connect 4 s, total 8 s (package: `update-download-slow-line.md`).
+- Body cap 64 KB (`cap`), `X-Pinegrap-Site`, `X-Pinegrap-Env`. A JSON call (default) sends `Accept: application/json, application/problem+json`, a `body` `Content-Type: application/json`; `json` false (signature, package) drops the Accept line; `sink` and `accept` pass on; `site_required` (the licence check) calls nothing without a sendable site name.
 - `X-Pinegrap-Site` = `HOSTNAME_SETTING` as it is (`pg_vendor_api_site_value()`); empty, over 253 bytes or with a control byte: left out.
 - `X-Pinegrap-Env` (`pg_vendor_api_env()`): `edition=…; php=…; db=…; server=…; channel=…` from `EDITION`, `PHP_VERSION`, `pg_db_server_version()`'s label, `SERVER_SOFTWARE` up to its first space or `(`, `pg_update_channel()`; `;` and control bytes removed, a value cut to 64 bytes, so under 512.
 - `pg_vendor_api_version()`: `VERSION` only when it matches `^\d{4}\.\d{1,2}\.\d{1,3}$` (the installer's `VERSION` is `true`), else '' and the call leaves it out.

@@ -4,10 +4,10 @@ description: The agents' hourly brake (agent_wait.php, #19550): a person always 
 ---
 
 ## Whom does the hour count, whom does it hold back?
-- It counts the wakes no person caused (`ws_agent_hour_count()`, 30 an hour, `WS_AGENT_HOURLY_MAX`): an application's message, an agent's answer, a message through an OAuth connection, a scheduled wake, whatever a flow or a scheduled action writes (`ws_event_depth()` above 0), an application's run on a task.
+- It counts the wakes no person caused (`ws_agent_hour_count()`) against the agent's own limit, 30 an hour until another is typed ([[agent-hourly-limit]]): an application's message, an agent's answer, a message through an OAuth connection, a scheduled wake, whatever a flow or a scheduled action writes (`ws_event_depth()` above 0), an application's run on a task.
 - A person's message, their answer to an agent's question, Ask again on the Agents card and a run they start on a task are never held back and not counted (`ws_agent_wake_by_person()`). A tag in a note, cell or task counts by who saved it, not by who wrote the card it hangs on.
 - The mark: `ws_ai_requests.mcp_task_note` = `person` (only an MCP server's own requests write that column otherwise); a row without it is counted.
-- Before #19550 the 31st wake of an hour was refused whoever wrote, and an agent's message was lost.
+- Before #19550 a wake past the hour's limit was refused whoever wrote, and an agent's message was lost.
 
 ## What happens past the brake?
 - An application's message waits (`ws_agent_wait_add()`): a row of its own with agent `await:<id>` (app agent) or `mwait:<id>` (model), status queued, `note_text` `waits`. No picker, claim, push door or count reads that value, so no schema change. The channel's line says it waits, once an hour; the line under the message too.

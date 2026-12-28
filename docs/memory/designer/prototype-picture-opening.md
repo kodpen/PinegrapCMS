@@ -19,7 +19,7 @@ module: designer
 - `preview_widgets` (one page, answering `html`) is unchanged: the Preview and the canvas use it. The batch is a clean sub action open to the content roles as `preview_widgets` is (`includes/fn/page_cache.php`, the content allow-list).
 
 ## What is kept while the design is open?
-- The pictures' documents (`pics.cache`, by frame, its key the markup, the widget request and light/dark) as before; the view's state lives as long as the editor's page.
+- The pictures' documents (`pics.cache`, by frame, its key: prototype-picture-key.md) as before; the view's state lives as long as the editor's page.
 
 ## What was checked how?
 - `tests/proto_hotspots_test.php` (`picBatches()`, `picBatchHtml()`, `picPrepOrder()`) and `tests/designer_preview_stored_widget_test.php` (`pg_designer_preview_batch()`). Not measured in a browser on its own; the time to the pictures was never measured after it (prototype-speed-results.md).

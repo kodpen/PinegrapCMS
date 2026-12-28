@@ -168,7 +168,9 @@ function ws_canvas_template_fill_error_text($result)
  */
 function ws_canvas_template_doc($file_id)
 {
-    if (!in_array((int) $file_id, pg_canvas_templates_ids(), true) || !function_exists('pg_image_editor_canvas_open_doc')) {
+    pg_picture_load();
+
+    if (!in_array((int) $file_id, pg_canvas_templates_ids(), true)) {
         return null;
     }
 

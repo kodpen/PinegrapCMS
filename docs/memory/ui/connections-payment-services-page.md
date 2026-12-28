@@ -20,8 +20,11 @@ module: payments, connections_screen
 - The cards keep the switches ("PayPal Express Checkout", "Accept Givex Cards"), Express Checkout's Transaction Type and Mode.
 
 ## What do the cards show and refuse?
-- A connection block (`pg_payment_connection_block_html()`): "<name> connection", Connected teal / Not connected gray, "Manage in Connections" / "Connect in Connections".
+- A connection block (`pg_payment_connection_block_html()`): "<name> connection", Connected teal / Not connected gray, "Manage in Connections" / "Connect in Connections". A method on without its keys: "It is switched on, but the checkout does not offer it …". Pay with iyzico has one too (iyzico's page), and can be switched on before its keys.
 - Newly chosen or switched on while the keys are missing marks the box: "Set up the … keys on its page of Connections first." (`pg_payment_driver_choice_refusal()`, `pg_payment_method_choice_refusal()`). What was already on always saves.
+
+## When does a page say "It is offered at checkout."?
+- Switched on, keys complete, and every checkout page draws it; else the line says which is missing: `commerce/payment-method-pages.md`.
 
 ## Who may change them, and the registry?
 - Who may open Site Settings › Ecommerce (`connections_commerce_may_manage()`; `pg_connections_screen_commerce_pages()`).

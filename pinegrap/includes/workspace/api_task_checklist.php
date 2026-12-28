@@ -168,6 +168,9 @@ function ws_api_task_checklist_item_schema()
 function ws_api_task_checklist_tick($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $task = ws_api_task_or_404($viewer, $params['id']);
     $item = (int) $params['item'];
     $checked = !array_key_exists('checked', $params) || !empty($params['checked']);
@@ -223,6 +226,9 @@ function ws_api_task_checklist_tick_changes($items, $item, $checked)
 function ws_api_task_checklist_add($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $task = ws_api_task_or_404($viewer, $params['id']);
     $text = (string) $params['text'];
 

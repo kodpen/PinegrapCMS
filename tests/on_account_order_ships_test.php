@@ -92,11 +92,11 @@ function test_on_account_order_has_one_rule_and_these_readers()
 	foreach (array(
 		'includes/fn/order_list.php' => 'pg_order_payment_waits_sql($cod_on, $on_account_known)',
 		'includes/fn/pick_waves.php' => 'pg_order_payment_waits_sql($cod_on, $on_account_known)',
-		'includes/fn/pack.php' => 'pg_pick_payment_ready_sql()',
+		'includes/fn/pack.php' => 'pg_stock_count_held_read(',
 		'includes/fn/stock_count_held.php' => 'pg_pick_payment_ready_sql()',
 		'shipworks.php' => 'pg_pick_payment_ready_sql()',
 		'includes/dashboard/widgets/widget_9.php' => 'pg_order_quick_to_ship_sql()',
-		'includes/fn/older_waiting.php' => 'pg_order_quick_to_ship_sql()',
+		'includes/fn/older_waiting.php' => 'pg_order_to_ship_menu_count()',
 		'includes/workspace/digest_sheet.php' => "pg_order_list_quick_sql('to_ship'",
 	) as $file => $call) {
 		$source = _on_account_order_ships_source($file);

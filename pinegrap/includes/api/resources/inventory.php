@@ -630,13 +630,14 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 	//
 	// On the crossing rather than on every write: a product sitting at two with
 	// a threshold of five would otherwise produce an event on every sale, and a
-	// reorder notice that arrives four times a day stops being read. The store
-	// has to be running a threshold at all, and the product has to track stock -
+	// reorder notice that arrives four times a day stops being read. The line is
+	// the product's own minimum, else the store's threshold; with neither
+	// nothing is crossed, and the product has to track stock -
 	// a gift card that was deliberately sold without a stock limit has no low
 	// to cross. A set that switches tracking on had no level before, so a
 	// count at or under the line is a crossing, as for every other writer
 	// (pg_product_stock_low_crossed()).
-	$threshold = pg_product_stock_threshold();
+	$threshold = pg_product_stock_low_line_of((int)$row['id']);
 
 	$low_before = ((int)$product['inventory'] === 1) ? (int)$product['inventory_quantity'] : null;
 
@@ -902,6 +903,8 @@ function api_inventory_list_where($params, $location, $default_id, $bin, $bundle
 }
 
 function api_inventory_list($params) {
+
+	require_once(dirname(__FILE__) . '/products.php');
 
 	$location = api_inventory_location(isset($params['location']) ? $params['location'] : null);
 

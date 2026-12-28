@@ -133,9 +133,15 @@ function pg_order_payments_read($order_id, $receipts)
         return $out;
     }
 
-    $invoice_id = $receipts ? erp_invoice_for_order((int) $order_id) : 0;
-    $invoice = ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null;
-    $open = ($invoice !== null) ? erp_invoice_open_amount($invoice) : 0;
+    $invoice = null;
+    $open = 0;
+
+    if ($receipts) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        $invoice_id = erp_invoice_for_order((int) $order_id);
+        $invoice = ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null;
+        $open = ($invoice !== null) ? erp_invoice_open_amount($invoice) : 0;
+    }
 
     if ($open > 0) {
         $out['invoice'] = $invoice;
@@ -263,6 +269,7 @@ function pg_order_payments_till($till_id, $date)
 
     $row = db_item("SELECT id, kind, currency, is_active FROM erp_cash_accounts WHERE id = '" . (int) $till_id . "' LIMIT 1");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     foreach (array(erp_cash_till_row_refusal($row), erp_lock_refusal((string) $date), erp_till_future_date_refusal((string) $date)) as $refusal) {
         if ($refusal !== '') {
             return $fail($refusal);
@@ -381,12 +388,16 @@ function pg_order_payments_record_one_held($order_id, array $options)
 
         $out['receipt'] = 'recorded';
     } else {
-        if (!pg_order_payments_mark($order_id, $user_id)) {
-            return array('reason' => 'paid') + $out;
+        if (!pg_order_payments_mark($order_id, $user_id, (int) $read['order']['total'])) {
+            // Its total changed since it was read, or somebody else paid it.
+            $now = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
+
+            return array('reason' => (is_array($now) && pg_order_awaiting_payment($now)) ? 'changed' : 'paid') + $out;
         }
 
         // The payment may have issued the order's invoice just now.
         if ($receipts) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             $invoice_id = erp_invoice_for_order($order_id);
             $invoice = ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null;
             $out['receipt'] = 'no_invoice';
@@ -411,11 +422,13 @@ function pg_order_payments_record_one_held($order_id, array $options)
  *
  * @param int $order_id
  * @param int $user_id
- * @return bool false when somebody else recorded the payment meanwhile
+ * @param int|null $total the order's total as it was read, null not to compare
+ * @return bool false when somebody else recorded the payment meanwhile, or
+ *              the order asks for another total now
  */
-function pg_order_payments_mark($order_id, $user_id)
+function pg_order_payments_mark($order_id, $user_id, $total = null)
 {
-    $recorded = pg_order_record_payment((int) $order_id, (int) $user_id);
+    $recorded = pg_order_record_payment((int) $order_id, (int) $user_id, '', $total);
 
     if ($recorded) {
         $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
@@ -441,12 +454,14 @@ function pg_order_payments_mark($order_id, $user_id)
  */
 function pg_order_payments_mark_and_receipt($order_id, $user_id, array $read, array $options)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     if (!erp_tx_begin()) {
         return erp_tx_error();
     }
 
     if (!erp_lock_rows('erp_cash_accounts', array($options['till']['id']))
         || !erp_lock_rows('erp_invoices', array((int) $read['invoice']['id']))
+        || !erp_receipt_series_lock('collection', (string) $options['date'])
         || !erp_lock_rows('erp_accounts', array((int) $read['invoice']['account_id']))) {
         $error = erp_db_error();
         erp_tx_rollback();
@@ -496,6 +511,7 @@ function pg_order_payments_mark_and_receipt($order_id, $user_id, array $read, ar
  */
 function pg_order_payments_post_receipt($order_id, $user_id, array $invoice, array $options)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     return erp_post_receipt(array(
         'direction' => 'collection',
         'account_id' => (int) $invoice['account_id'],
@@ -602,6 +618,7 @@ function pg_order_payments_fee(array $post, array $sums, array $chosen)
         return array('error' => $error, 'expense' => null);
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     if (!erp_expense_number_typed($read('payments_fee'), true)) {
         return $fail(lang('Enter the amount as a number.'));
     }
@@ -688,6 +705,7 @@ function pg_order_payments_fee_record(array $expense, array $result, array $orde
         )));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $saved = erp_expense_save(array('supplier' => pg_order_payments_carrier($order_ids)) + $expense, (int) $user_id);
 
     if (empty($saved['success'])) {
@@ -889,7 +907,7 @@ function pg_order_payments_posted($posted, $max)
  */
 function pg_order_payments_dialog($list_tab)
 {
-    return '<dialog id="order_payments_dialog" class="dialog" aria-labelledby="order_payments_title">
+    return '<dialog id="order_payments_dialog" class="dialog" aria-labelledby="order_payments_title" data-pg-question>
                         <form method="post" action="view_orders.php" class="disable_shortcut" id="order_payments_form">
                             ' . get_token_field() . '
                             ' . pg_list_tab_field($list_tab) . '
@@ -1041,6 +1059,7 @@ function pg_order_payments_dialog_body(array $review, $receipts)
     $receipt = '';
 
     if ($receipts) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         $base = erp_base_currency();
         $fx_on = erp_fx_enabled();
         $options = '';
@@ -1100,6 +1119,7 @@ function pg_order_payments_fee_html(array $sums)
     $options = '';
     $usual = array('Bank fees and commissions', lang('Bank fees and commissions'));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     foreach (erp_expense_categories(true) as $category) {
         $options .= '<option value="' . (int) $category['id'] . '"' . (in_array((string) $category['name'], $usual, true) ? ' selected' : '') . '>' . h($category['name']) . '</option>';
     }

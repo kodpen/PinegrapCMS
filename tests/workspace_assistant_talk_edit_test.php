@@ -107,7 +107,7 @@ function test_assistant_talk_edit_script()
 	pg_assert_contains('send({action: "ws_edit", message_id: item.id, body: text})', $js, 'Save goes through the Workspace\'s edit');
 	pg_assert_contains('send({action: "ws_edit_hold", message_id: editing.id})', $js, 'the box holds and beats');
 	pg_assert_contains('send({action: "ws_edit_hold", message_id: editing.id, release: 1})', $js, 'Cancel ends the hold');
-	pg_assert_contains('if (item.can_edit) {', $js, 'Edit only on a line the server allows');
+	pg_assert_contains('if (item.can_edit && !closed) {', $js, 'Edit only on a line the server allows');
 	pg_assert_contains('words.edit_waiting', $js);
 	pg_assert_true(strpos($js, 'words.delete') === false, 'no Delete');
 }

@@ -747,7 +747,7 @@ function pg_ad_list_cells(array $row, array $quick_edit)
     return array(
         'name' => pg_list_cell('<a href="edit_ad.php?id=' . $id . '" data-pg-open>' . h($row['name']) . '</a>', 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'name', $id, $row['name'])),
         'ad_region_id' => pg_region_list_cell(h((string) $row['ad_region_name']), $quick_edit, 'ad_region_id', $id, $row['ad_region_id']),
-        'display_type' => pg_list_cell(h($types[$row['ad_region_display_type']] ?? '')),
+        'display_type' => pg_list_cell(h($types[(string) $row['ad_region_display_type']] ?? '')),
         'label' => pg_region_list_cell($dynamic ? h($row['label']) : '', $quick_edit, 'label', $id, $row['label']),
         'sort_order' => pg_region_list_cell(($dynamic && $sort_order) ? pg_format_number($sort_order, 0) : '', $quick_edit, 'sort_order', $id, $sort_order ? $sort_order : '', array('data-pg-sort-value' => $dynamic ? $sort_order : 0)),
         'created' => pg_list_table_when_cell($row['created_timestamp'], (string) ($row['created_username'] ?? '')),

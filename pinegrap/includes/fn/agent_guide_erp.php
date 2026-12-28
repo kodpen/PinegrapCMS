@@ -43,8 +43,9 @@ function pg_agent_guide_erp_sections() {
 			'lines'   => array(
 				'A summary of what is owed, late and due: {tool:erp.dashboard}.',
 				'Find an account before opening one: {tool:erp.accounts.list} with tax_number; then {tool:erp.accounts.create}.',
-				'Invoice: {tool:erp.invoices.create} saves a draft, {tool:erp.invoices.issue} numbers and posts it.',
+				'Invoice: {tool:erp.invoices.create} saves a draft, {tool:erp.invoices.issue} numbers and posts it; a line at 0 is refused until a person says it is free (confirm_zero_price).',
 				'Put an issued invoice right: {tool:erp.invoices.return} for some lines, {tool:erp.invoices.cancel} for all of it; a draft is deleted with {tool:erp.invoices.delete}.',
+				'An invoice\'s e-document: {tool:erp.invoices.edocument.get} reads its state, {tool:erp.invoices.edocument.send} sends it to the e-document service and GİB (ask first), {tool:erp.invoices.edocument.refresh} asks what became of it. After edocument_unclear never send again before the person looked at the service.',
 				'An order\'s invoice: {tool:erp.orders.invoice} issues it at once (ask first), never typed in by hand. A quote\'s: {tool:erp.quotes.invoice}, then issue the draft.',
 				'Money in: {tool:erp.receipts.create} with invoice_id to close that invoice. Paying an expense: {tool:erp.expenses.pay}.',
 				'One receipt over several invoices, or money recorded before its invoice: {tool:erp.receipts.allocate}; wrong invoice: {tool:erp.receipts.unallocate}. Never cancel and record it again for that.',

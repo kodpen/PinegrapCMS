@@ -13,6 +13,7 @@ module: contact_of_person
 ## Who asks it?
 - A booking's messages (`pg_booking_message_send()`), the person of a flow about a booking (`ws_flow_mail_person()`), surveys about a booking or a queue number (`pg_feedback_record_facts()`), a form's "New customer" step (`ws_lead_contact_find()`, its first and last name fields).
 - Edit Booking's "Customer card" (`pg_booking_agenda_contact_id()`), marketplace orders (`mp_order_contact()`), new mail conversations (`ws_mail_ingest()`) (#19669).
+- A list of bookings asks for all its addresses at once: `pg_contact_of_person_rows()`, then `pg_contact_of_person_pick()` a booking.
 - Whoever has only an address asks `pg_contact_of_address()` ([[contact-of-address]]).
 
 ## Who goes along when one contact moves to another address?

@@ -330,6 +330,62 @@ function pg_feedback_person_hashes(array $people)
 }
 
 /**
+ * The answers to a survey's extra questions as stored on a row
+ * (feedback_responses.answers, JSON), as text in the order asked: the
+ * question in the words it was asked in, so one renamed or removed since
+ * still reads, and the answer, several choices joined by commas. An entry
+ * with no answer, an unreadable one and an unreadable value give nothing.
+ * Not escaped: pg_feedback_answers_html() or the place that prints does
+ * it. Pure.
+ *
+ * @param mixed $stored
+ * @return array[] each question ('' when it was not kept), answer
+ */
+function pg_feedback_answers_read($stored)
+{
+    $text = function ($value) {
+        return (is_string($value) || is_int($value) || is_float($value)) ? trim((string) $value) : '';
+    };
+    $list = is_string($stored) ? json_decode($stored, true) : null;
+    $out = array();
+
+    foreach (is_array($list) ? $list : array() as $entry) {
+        if (!is_array($entry)) {
+            continue;
+        }
+
+        $given = $entry['answer'] ?? '';
+        $answer = implode(', ', array_filter(array_map($text, is_array($given) ? $given : array($given)), 'strlen'));
+
+        if ($answer !== '') {
+            $out[] = array('question' => $text($entry['question'] ?? ''), 'answer' => $answer);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The extra answers as lines under the answer they belong to, the question
+ * and what was answered, an answer too long for the rest of the line on one
+ * of its own; '' with none. Pure.
+ *
+ * @param array[] $answers pg_feedback_answers_read()
+ * @return string
+ */
+function pg_feedback_answers_html(array $answers)
+{
+    $lines = '';
+
+    foreach ($answers as $answer) {
+        $lines .= '<div class="pg-gather-line flex-wrap row-gap-0">' . (($answer['question'] !== '') ? '<b>' . h($answer['question']) . '</b>' : '')
+            . '<span>' . nl2br(h($answer['answer'])) . '</span></div>';
+    }
+
+    return ($lines !== '') ? '<div class="pg-gather mt-2 mb-3">' . $lines . '</div>' : '';
+}
+
+/**
  * One feedback_responses row as the personal data export gives it: the
  * score only once the survey was answered (0 is an NPS answer, so an
  * unanswered row's 0 is not one), the extra answers decoded from JSON

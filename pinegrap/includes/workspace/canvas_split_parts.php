@@ -65,7 +65,9 @@ function ws_canvas_split_site_fonts()
 
     $fonts = array();
 
-    if (function_exists('pg_schema_has') && function_exists('pg_image_editor_text_families') && pg_schema_has('style', 'style_custom_fonts')) {
+    pg_picture_load();
+
+    if (function_exists('pg_schema_has') && pg_schema_has('style', 'style_custom_fonts')) {
         $rows = db_values("SELECT DISTINCT style_custom_fonts FROM style WHERE style_custom_fonts != ''");
 
         foreach (is_array($rows) ? $rows : array() as $json) {
@@ -187,6 +189,8 @@ function ws_canvas_split_uniform($m)
  */
 function ws_canvas_split_text_lines($node)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
+
     // An em is the text's size; a span with a size of its own is refused
     // below.
     $size = ws_canvas_split_number(ws_canvas_split_inherited($node, 'font-size')) ?: 16.0;
@@ -294,6 +298,7 @@ function ws_canvas_split_text_lines($node)
  */
 function ws_canvas_split_text_layer($node, $m, $catalog)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
     $prop = function ($name) use ($node) {
         return strtolower(ws_canvas_split_inherited($node, $name));
     };
@@ -403,6 +408,7 @@ function ws_canvas_split_text_layer($node, $m, $catalog)
  */
 function ws_canvas_split_picture_layer($node, $m, $file)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
     $w = ws_canvas_split_number($node->getAttribute('width'));
     $h = ws_canvas_split_number($node->getAttribute('height'));
     $fit = trim($node->getAttribute('preserveAspectRatio'));

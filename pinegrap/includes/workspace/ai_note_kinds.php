@@ -40,6 +40,7 @@ function ws_ai_nk_scopes()
         'note_copy'    => $workspace,
         'channel_note' => $workspace,
         'note_word'    => $workspace,
+        'channel_message' => $workspace,
         'note_group'   => $workspace,
     );
 }
@@ -65,6 +66,7 @@ function ws_ai_nk_kinds()
 
     $kinds['note_keep'] = array(
         'label'   => lang('Workspace note'),
+        'area'    => 'notes', 'hint' => 'group, channel, sharing, delete',
         'right'   => '',
         'tag'     => '',
         'scope'   => $scopes['note_keep']['scopes'][0],
@@ -83,6 +85,7 @@ function ws_ai_nk_kinds()
 
     $kinds['note_copy'] = array(
         'label'    => lang('Copy of a channel\'s note'),
+        'area'     => 'notes', 'hint' => 'a channel\'s note to My Notes',
         'right'    => '',
         'tag'      => '',
         'scope'    => $scopes['note_copy']['scopes'][0],
@@ -98,6 +101,7 @@ function ws_ai_nk_kinds()
 
     $kinds['channel_note'] = array(
         'label'    => lang('Channel note'),
+        'area'     => 'notes', 'hint' => 'a new note in a channel',
         'right'    => '',
         'tag'      => '',
         'scope'    => $scopes['channel_note']['scopes'][0],
@@ -115,6 +119,7 @@ function ws_ai_nk_kinds()
 
     $kinds['note_word'] = array(
         'label'    => lang('Word file in a channel'),
+        'area'     => 'notes', 'hint' => 'a note sent to a channel as a Word file',
         'right'    => '',
         'tag'      => '',
         'scope'    => $scopes['note_word']['scopes'][0],
@@ -131,9 +136,31 @@ function ws_ai_nk_kinds()
         'guide'    => 'Posts a Word file in a channel as the person\'s message: a note\'s newest text (note_id, as read_record type note gave it), or a title and a text with no note kept (title and body), never both. A locked note is never sent',
     );
 
+    // Words or a message carried to people who may not read the place it was
+    // asked in: a person's press every time, at no tier at once.
+    $kinds['channel_message'] = array(
+        'label'       => lang('Message in a channel'),
+        'area'        => 'channels', 'hint' => 'post, forward',
+        'right'       => '',
+        'tag'         => '',
+        'scope'       => $scopes['channel_message']['scopes'][0],
+        'table'       => 'ws_messages',
+        'actions'     => array('create'),
+        'required'    => array('channel_id'),
+        'names'       => array(),
+        'fields'      => array(
+            'channel_id' => array('int', $id, lang('Channel'), ''),
+            'message_id' => array('int', $id, lang('Forwarded message'), ''),
+            'text'       => array('long', WS_MESSAGE_MAX, lang('Text'), ''),
+        ),
+        'person_only' => true,
+        'guide'       => 'Posts a message in another channel as the person\'s own: text, a message forwarded with it (message_id, the number in <#message:ID>), or both. Only when the person asks for exactly that; asked every time',
+    );
+
     if (function_exists('ws_note_groups_ready') && ws_note_groups_ready()) {
         $kinds['note_group'] = array(
             'label'    => lang('Note group'),
+            'area'     => 'notes',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['note_group']['scopes'][0],
@@ -373,6 +400,19 @@ function ws_ai_nk_check($viewer, $type, $action, $record, $values)
             }
 
             $checked = ws_note_channel_write_check($viewer, $channel, ws_ai_nk_channel_note_data($values));
+
+            return $checked['ok'] ? '' : (string) $checked['error'];
+
+        case 'channel_message':
+            $channel = ws_ai_nk_channel($viewer, (int) ($values['channel_id'] ?? 0));
+
+            if (!$channel || ((string) $channel['kind'] === 'assistant')) {
+                return lang('You cannot post in that channel.');
+            }
+
+            $text = (string) ($values['text'] ?? '');
+            $message_id = (int) ($values['message_id'] ?? 0);
+            $checked = ($message_id > 0) ? ws_forward_to_channel_check($viewer, array($message_id), $channel, $text) : ws_message_send_check($viewer, $channel, $text);
 
             return $checked['ok'] ? '' : (string) $checked['error'];
 
@@ -654,4 +694,52 @@ function ws_change_write_note_group($viewer, $action, $record, $values)
     }
 
     return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/**
+ * Writes an approved message in a channel, as the person who pressed.
+ *
+ * @param array      $viewer
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values channel_id, message_id, text
+ * @return array ok, error, id (the message)
+ */
+function ws_change_write_channel_message($viewer, $action, $record, $values)
+{
+    $refusal = ws_ai_nk_check($viewer, 'channel_message', $action, $record, $values);
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'id' => 0);
+    }
+
+    $channel = ws_channel((int) $values['channel_id']);
+    $text = (string) ($values['text'] ?? '');
+    $message_id = (int) ($values['message_id'] ?? 0);
+    $done = ($message_id > 0) ? ws_forward_to_channel($viewer, array($message_id), $channel, $text) : ws_message_send($viewer, $channel, $text);
+
+    return empty($done['ok'])
+        ? array('ok' => false, 'error' => (string) $done['error'], 'id' => 0)
+        : array('ok' => true, 'error' => '', 'id' => (int) $done['message_id']);
+}
+
+/**
+ * Who will read the message of a waiting card, said on the card.
+ *
+ * @param string $type
+ * @param array  $values field => new value
+ * @return string '' for a card of another kind
+ */
+function ws_ai_nk_message_warning($type, $values)
+{
+    if ($type !== 'channel_message') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
+    $told = ws_change_told_channel(ws_channel((int) ($values['channel_id'] ?? 0)));
+
+    return ($told && ws_change_channel_outsider($told))
+        ? lang('Somebody outside the team reads that channel and will see this.')
+        : lang('Everybody who reads that channel will see this, also those who cannot read this place.');
 }

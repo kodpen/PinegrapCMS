@@ -89,7 +89,7 @@ function pg_product_picture_copy_plan($pictures, $old, $user_id, $now)
 
 /**
  * Puts the outside addresses of some products on their waiting lists. The
- * products are read together: products_images_xref has no index on them.
+ * products are read together.
  *
  * @param int[] $product_ids
  * @param int   $user_id
@@ -112,10 +112,8 @@ function pg_product_pictures_copy_ask($product_ids, $user_id)
         $pictures[(int) $row['id']] = array($row['image_name']);
     }
 
-    foreach ((array) db_items('SELECT product, file_name FROM products_images_xref WHERE product IN (' . $in . ')') as $row) {
-        if (isset($pictures[(int) $row['product']])) {
-            $pictures[(int) $row['product']][] = $row['file_name'];
-        }
+    foreach (pg_product_more_images(array_keys($pictures)) as $product_id => $more) {
+        $pictures[$product_id] = array_merge($pictures[$product_id], $more);
     }
 
     $texts = pg_product_picture_fetch_texts(array_keys($pictures));

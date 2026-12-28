@@ -6,8 +6,9 @@
  * what the pane held: pgSettingsLead() reads the lead and names the drawer
  * it sat in, pgSettingsKeptSecret() leaves a password or key field out of
  * what the browser keeps, pgSettingsKeptDue() says when the pane painted
- * again puts it back (backend.src.js). Run under Node, skipped where Node
- * cannot run.
+ * again puts it back; pgSettingsLinkLeaves() says which other link would
+ * drop unsaved fields and is asked about first (backend.src.js). Run under
+ * Node, skipped where Node cannot run.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -134,4 +135,46 @@ function test_settings_lead_kept_puts_back_on_its_pane_only()
 	}
 
 	pg_assert_same(array(true, false, false, false, false, false), $got, 'its own pane within the hour, nothing else');
+}
+
+function test_settings_link_leaves_only_for_another_screen()
+{
+	$here = 'https://shop.example/software/welcome.php?x=1#settings/commerce';
+	$cases = array(
+		'/software/view_tax_zones.php' => true,
+		'view_waf_log.php' => true,
+		'https://other.example/' => true,
+		'database_engine.php#visitor-records' => true,
+		'welcome.php' => true,
+		'/software/welcome.php?x=1#anything' => false,
+		'#pgset-store' => false,
+		'' => false,
+		'javascript:history.go(-1)' => false,
+		'mailto:a@example.test' => false,
+		'http://[' => false,
+	);
+	$args = array();
+
+	foreach (array_keys($cases) as $href) {
+		$args[] = array((string) $href, $here);
+	}
+
+	$got = settings_lead_kept_test_run('pgSettingsLinkLeaves', $args);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same($cases, array_combine(array_keys($cases), $got));
+}
+
+function test_settings_link_question_is_the_panels_own()
+{
+	$modal = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/modal.php');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+
+	pg_assert_contains("data-pgpart=\"' . h(lang('The changes on this screen have not been saved. Leave the settings anyway?'))", $modal);
+	pg_assert_contains("data-pgpartdiscard=\"' . h(lang('Leave Without Saving'))", $modal);
+	pg_assert_contains("if (dirty && (lead ? leavesBehind() : drops(link))) {", $js, 'asked only while something would be lost');
+	pg_assert_contains('function unsaved() { return dirty && ((Date.now() - parted) > 5000); }', $js, 'the browser does not ask a second time');
 }

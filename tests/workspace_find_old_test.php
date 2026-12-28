@@ -114,10 +114,10 @@ function test_workspace_find_old_words_over_a_line_end()
 function test_workspace_find_old_archived_channel()
 {
 	$got = pg_test_php_run('
-define("PG_FUNCTIONS_DIR", $pg_dir); define("OUTPUT_PATH", "/"); define("OUTPUT_SOFTWARE_DIRECTORY", "p");
+define("PG_FUNCTIONS_DIR", $pg_dir); define("OUTPUT_PATH", "/"); define("OUTPUT_SOFTWARE_DIRECTORY", "p"); define("WS_SIDE_UNREAD_CAP", 100);
 function lang($text) { return $text; }
 function ws_time_label($time) { return ""; }
-function ws_fold($text) { return mb_strtolower($text, "UTF-8"); }
+function pg_list_search_fold($text) { return mb_strtolower($text, "UTF-8"); }
 function pg_list_search_bare($text) { return $text; }
 function pg_list_search_spellings($text) { return array($text); }
 function row($id, $name, $topic) { return array("id" => $id, "name" => $name, "topic" => $topic, "last_message_at" => 0, "icon" => "", "icon_badge" => "", "joined" => true); }
@@ -133,6 +133,8 @@ echo json_encode(array_map(function ($item) { return array($item["id"], $item["t
 // the letter of whichever language it was copied from.
 function test_workspace_find_old_task_by_number()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_numbers.php');
+
 	foreach (array('T-41', 't-41', ' G-41 ', 'A-41') as $typed) {
 		pg_assert_same(41, ws_task_number_asked($typed), $typed);
 	}

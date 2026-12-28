@@ -24,6 +24,6 @@ module: exact_columns
 
 ## Which other places convert or restore tables?
 - None changes a character set: the panel's backup restore and the command line are the installer's own code, Database Engine changes the engine alone, the visitor move copies with `CREATE TABLE … LIKE`.
-- A site installed or restored before this keeps its widened columns until a restore or a step puts them right.
+- A site installed or restored before this gets its columns back at the update (`release/exact-columns-catch-up.md`).
 
 Related: docs/memory/platform/install-baseline-build.md, docs/memory/release/database-server-compatibility.md

@@ -160,6 +160,8 @@ function pg_campaign_content_preview($src, $empty)
  *   text        the plain text (text kind)
  *   preview     the preview frame's address ('' for none yet)
  *   changed     the design changed after the body was stored (edit)
+ *   fields_help the fields that work in the text (add, edit;
+ *               pg_campaign_fields_help())
  *   test        "Send a test to me" (edit): own (the user's address),
  *               samples (sample photos left in the stored body,
  *               pg_campaign_test_sample_photos()), addresses (the field's
@@ -170,7 +172,7 @@ function pg_campaign_content_preview($src, $empty)
  */
 function pg_campaign_content_card($o)
 {
-    $o += array('mode' => 'add', 'kind' => 'design', 'subject' => '', 'page_field' => '', 'page_name' => '', 'edit_url' => '', 'html' => '', 'text' => '', 'preview' => '', 'changed' => false, 'new_design' => false, 'test' => null);
+    $o += array('mode' => 'add', 'kind' => 'design', 'subject' => '', 'page_field' => '', 'page_name' => '', 'edit_url' => '', 'html' => '', 'text' => '', 'preview' => '', 'changed' => false, 'new_design' => false, 'fields_help' => '', 'test' => null);
     $mode = $o['mode'];
     $kinds = pg_campaign_content_kinds();
     $kind = array_key_exists($o['kind'], $kinds) ? $o['kind'] : 'design';
@@ -273,6 +275,10 @@ function pg_campaign_content_card($o)
 
     if (in_array('design', $offered, true)) {
         $side .= '<p class="pg-campaign-part is-design pg-campaign-hint">' . h(lang('The page is drawn as an e-mail when the campaign is saved; what is saved is what will be sent.')) . '</p>';
+    }
+
+    if (!$read && ($o['fields_help'] !== '')) {
+        $side .= '<p class="pg-campaign-hint text-break">' . h($o['fields_help']) . '</p>';
     }
 
     // A ready design's sample photos would go out as they are: said with

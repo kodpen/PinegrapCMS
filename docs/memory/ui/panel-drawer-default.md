@@ -12,7 +12,7 @@ description: Every panel drawer's default: 12 px gap (8 under 576 px), 20 px cor
 ## Where are the rules?
 - `assets/css/backend.src.css`. The gap and the corner: the unlayered bridge ("v6 declares the drawer's variables unlayered too"), `--bs-drawer-inset: var(--pg-drawer-inset, 12px)`, 8 px under 576 px, `--bs-drawer-border-radius: var(--pg-drawer-border-radius, var(--pg-radius-sheet))`. `tools/bs6_switch_tokens.php` writes the same text; `tests/bs6_switch_tokens_test.php` keeps the two equal.
 - The surface and the paddings: `:where(.drawer)`, `:where(.drawer .drawer-header|-body|-footer)` and `:where(.drawer.drawer-bottom)` in `@layer custom`, after "v5's dialog and drawer titles". The parts match at any depth; `:where()` weighs nothing, so any screen rule wins.
-- The title: `.drawer :where(.drawer-title)`, 17/650; it beats the `h5` most titles are, a screen's two-class title rule beats it.
+- The title: `.drawer :where(.drawer-title)`, 17/650; beats the `h5`, a screen's two-class rule beats it. Close stands beside its first line (#21301).
 
 ## How does a screen change it?
 - Width and height: `--pg-drawer-width` (default 400 px) and `--pg-drawer-height` on the screen's own class or the dialog's `style`, never `--bs-drawer-*` (`bootstrap-6-codemod.md`). Bootstrap caps a drawer at the screen less the two gaps.

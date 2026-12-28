@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * One connection per AI provider (OpenAI, Anthropic, Google Gemini,
- * Mistral, DeepSeek, OpenRouter, Azure OpenAI): the provider's key, typed
+ * One connection per AI provider (pg_ai_connection_services()): the
+ * provider's key, typed
  * once on its page on Connections (connections.php?service=<key>) and used
  * by every feature of that provider that keeps no key of its own. The key
  * is kept sealed among the service entries of the connected accounts
@@ -27,20 +27,23 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The AI connections: the registry key of each one and the model provider
- * (ws_model_providers()) it holds the key of. Pure.
+ * (ws_model_providers()) it holds the key of, in that list's order. Pure.
  *
  * @return array registry key => model provider key
  */
 function pg_ai_connection_services()
 {
     return array(
-        'openai'       => 'openai',
+        'alibaba'      => 'alibaba',
         'anthropic'    => 'anthropic',
+        'azure_openai' => 'azure',
+        'deepseek'     => 'deepseek',
         'gemini'       => 'gemini',
         'mistral'      => 'mistral',
-        'deepseek'     => 'deepseek',
+        'openai'       => 'openai',
         'openrouter'   => 'openrouter',
-        'azure_openai' => 'azure',
+        'perplexity'   => 'perplexity',
+        'xai'          => 'xai',
     );
 }
 
@@ -306,8 +309,8 @@ function pg_ai_connection_try_path($provider)
 
 /**
  * Asks the provider whether a key works (pg_ai_connection_try_path()): an address of
- * the provider's own, so Azure OpenAI, whose address each assistant gives,
- * is tried through its assistants instead. Needs the Workspace's model
+ * the provider's own, so a provider whose address each assistant gives
+ * (Azure OpenAI) is tried through its assistants instead. Needs the Workspace's model
  * functions.
  *
  * @param string $provider a model provider key

@@ -86,7 +86,8 @@ function pg_connections_screen_state($row, $facts)
 
                     // The provider refused the site's application: the row
                     // stays active, but no call needing a new token works.
-                    if (pg_connect_app_rejected(isset($account['last_error']) ? $account['last_error'] : '')) {
+                    // The same when it refused to renew the account.
+                    if (pg_connections_screen_account_fails($account)) {
                         $reauth = true;
                     }
                 }
@@ -253,10 +254,24 @@ function pg_connections_screen_reader_file($function)
 }
 
 /**
+ * Whether an active account cannot get a new token: its last error says the
+ * provider refused the site's application (pg_connect_app_rejected()) or the
+ * account's renewal (pg_connect_renewal_refused()). Pure.
+ *
+ * @param array $account a pg_connect_accounts() row
+ * @return bool
+ */
+function pg_connections_screen_account_fails($account)
+{
+    $error = isset($account['last_error']) ? (string) $account['last_error'] : '';
+
+    return pg_connect_app_rejected($error) || pg_connect_renewal_refused($error);
+}
+
+/**
  * The state of an account provider's row: its own accounts (the site's) and
- * its application. An account in reauth, or one whose last error says the
- * provider refused the application (pg_connect_app_rejected()), needs
- * attention. Pure.
+ * its application. An account in reauth, or an active one that fails
+ * (pg_connections_screen_account_fails()), needs attention. Pure.
  *
  * @param array  $accounts the provider's accounts of the site (status, last_error)
  * @param string $app      ready, off or not_set_up
@@ -272,7 +287,7 @@ function pg_connections_screen_provider_state($accounts, $app)
         }
 
         if ($account['status'] === 'active') {
-            if (pg_connect_app_rejected(isset($account['last_error']) ? $account['last_error'] : '')) {
+            if (pg_connections_screen_account_fails($account)) {
                 return 'attention';
             }
 

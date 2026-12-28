@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A function's source without its comment lines.
@@ -129,6 +130,8 @@ function test_workspace_flow_assist_box_settings()
 		'never'       => array(),
 		'tier3'       => false,
 		'changes_max' => WS_ASSIST_CHANGES_DEFAULT,
+		'made_folder_id' => 0,
+		'made_max'    => WS_ASSIST_MADE_DEFAULT,
 		'time'        => WS_ASSIST_TIME,
 		'steps'       => WS_ASSIST_STEPS_SINGLE,
 		'tokens'      => array('kind' => 'none', 'value' => 0),
@@ -146,9 +149,12 @@ function test_workspace_flow_assist_box_settings()
 		'checks'        => array(),
 		'publish'       => false,
 		'template'      => 0,
+		'outside_texts' => false,
 	), ws_step_assist_normalize(array()), 'an empty box');
 	pg_assert_true(ws_step_assist_normalize(array('publish' => true))['publish'], '"May publish" kept');
 	pg_assert_false(ws_step_assist_normalize(array('publish' => 'yes'))['publish'], 'only a true value lets it publish');
+	pg_assert_true(ws_step_assist_normalize(array('outside_texts' => true))['outside_texts'], '"May change the site, answer and publish after reading from outside" kept');
+	pg_assert_false(ws_step_assist_normalize(array('outside_texts' => 'yes'))['outside_texts'], 'only a true value turns it on');
 	pg_assert_same(0, ws_step_assist_normalize(array('template' => 'home'))['template'], 'a template page is a page id');
 	pg_assert_true(ws_step_assist_normalize(array('tier3' => true))['tier3'], '"Changes that cannot be undone" kept');
 	pg_assert_false(ws_step_assist_normalize(array('tier3' => 'yes'))['tier3'], 'only a true value turns it on');
@@ -270,7 +276,7 @@ function test_workspace_flow_assist_box_problems()
 
 	pg_assert_contains('ws_step_assist_assistants($viewer)', $check, 'an assistant the person may use');
 	pg_assert_contains('ws_memory_can_read($viewer, $row)', $check, 'a memory entry that is there for them');
-	pg_assert_contains('ws_memory_general_can($viewer)', $check, 'the general memory they keep');
+	pg_assert_contains("ws_memory_can_read(\$viewer, array('channel_id' => 0))", $check, 'the general memory they read');
 	pg_assert_contains('ws_can_post_channel($viewer, $channel)', $check, 'a channel they write in');
 	pg_assert_contains("return ws_step_assist_check(\$viewer, \$config);", workspace_flow_assist_box_test_source('ws_step_check'));
 
@@ -288,7 +294,7 @@ function test_workspace_flow_assist_box_published()
 	$whole = array('assistant' => 'ai', 'instruction' => 'Bring the post up to date.', 'channel_id' => 4);
 	pg_assert_same(array(), workspace_flow_assist_box_test_problems($whole));
 	pg_assert_same(3, count(workspace_flow_assist_box_test_problems(array())), 'three settings');
-	pg_assert_contains('ws_assist_job_start($run, $step, $node, $owner, $action, $routed);', workspace_flow_assist_box_test_source('ws_step_run'), 'a run starts the job');
+	pg_assert_contains('ws_assist_job_start($run, $step, $node, $owner, ws_step_assist_apart($check[\'action\'], $values, (array) $graph[\'nodes\']));', workspace_flow_assist_box_test_source('ws_step_run'), 'a run starts the job');
 	pg_assert_false(function_exists('ws_step_assist_not_ready'), 'no sentence holds it back');
 }
 
@@ -355,7 +361,7 @@ function test_workspace_flow_assist_box_canvas()
 	pg_assert_contains("((item[0] !== 'assist') || !!stepLists().assist)", $source, 'offered while the server offers it');
 	pg_assert_contains("assist: [['instruction', 'fl_assist_instruction', 4000]],", $source, 'the instruction takes values');
 	pg_assert_contains("var tabs = (kind === 'assist') ? ['settings', 'perm', 'limits', 'outputs', 'links'] : ['settings', 'links'];", $source, 'the Permissions, Limits and Outputs tabs');
-	pg_assert_contains("memory: { kind: 'none', ids: [], tag: '' },", $source, 'a new box hands no memory over');
+	pg_assert_contains("memory: { kind: assistLists().general ? 'general' : 'none', ids: [], tag: '' },", $source, 'a new box starts at the general memory where the person reads it');
 	pg_assert_contains('channel_id: homeChannelId(), source:', $source, 'and reports in the flow\'s channel');
 
 	foreach (array('assistFields', 'assistMemoryField', 'assistOutputs', 'assistMeta') as $function) {

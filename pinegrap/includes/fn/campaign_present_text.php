@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 
 /** Seconds a saved profile spends on its waiting campaigns; the send takes the rest. */
 define('PG_CAMPAIGN_PRESENT_SECONDS', 10);
@@ -37,11 +38,10 @@ define('PG_CAMPAIGN_PRESENT_BATCH', 200);
  */
 function pg_campaign_present_send_fields()
 {
-    return array(
-        'name', 'first_name', 'last_name', 'action_date_and_time',
-        'calendar_event_date_and_time_range', 'calendar_event_start_date_and_time', 'calendar_event_end_date_and_time',
-        'order_reference_code',
-    );
+    return array_values(array_unique(array_merge(
+        pg_campaign_merge_field_names('email', 'automatic', 'calendar_event_reserved'),
+        pg_campaign_merge_field_names('email', 'automatic', 'order_abandoned')
+    )));
 }
 
 /**
@@ -331,7 +331,7 @@ function pg_campaign_present_page_body(array $row, array $data)
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
     $script_base = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
-    $body = pg_mail_decode_merge_fields(get_page_content($row['profile_page_id'], '', '', 'preview', true, $data));
+    $body = pg_mail_decode_merge_fields(get_page_content($row['profile_page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data));
     // Drawn in a member of staff's request it carries nothing of their session.
     $body = pg_email_campaign_without_token($body, (string) ($_SESSION['software']['token'] ?? ''));
     $body = pg_auto_campaign_page_translated(pg_mail_merge_address_hrefs($body));

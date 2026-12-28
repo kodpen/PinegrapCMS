@@ -37,6 +37,7 @@ function image_editor_includes_run($private_label = false)
 		. "define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');\n"
 		. ($private_label ? "define('PRIVATE_LABEL', true);\n" : '')
 		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. "pg_picture_load();\n"
 		. "echo json_encode(array('first' => pg_image_editor_includes(), 'second' => pg_image_editor_includes(), 'config' => pg_image_editor_config()));\n");
 
 	$out = array();

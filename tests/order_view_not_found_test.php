@@ -67,7 +67,7 @@ function test_order_view_not_found_source_pins()
 	pg_assert_contains('pg_sw_item_missing(true)', $body, 'order view marks a missing order');
 	pg_assert_contains('pg_sw_order_not_found_message_html(', $body, 'order view message has the account link');
 
-	$url = order_view_not_found_function_body(order_view_not_found_source('includes/fn/widgets_account.php'), 'pg_sw_page_type_widget_url');
+	$url = order_view_not_found_function_body(order_view_not_found_source('includes/fn/widget_helpers.php'), 'pg_sw_page_type_widget_url');
 	pg_assert_contains("'view order'", $url, 'view order pages are filtered');
 	pg_assert_contains('pg_sw_pages_without(', $url, 'receipt e-mail pages are dropped');
 }

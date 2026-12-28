@@ -25,13 +25,13 @@ module: product_form_pieces, order_completion
 - The classic cart and express order draw 100 forms of such a line: their save clears only the pieces they drew (`pg_pfu_cart_reset()` with `$keep_above`), so the texts of pieces above 100 stay until the quantity is lowered.
 
 ## Which lines does it not touch?
-- A form asked once per line, and a personalised product inside a set (#19159).
+- A form asked once per line. A personalised product inside a set counts, sets times pieces: [[cart-bundle-part-forms]].
 - A marketplace order: it is already sold, so it is written with any quantity. A subscription's renewal copies its line.
 
 ## What does a placed order over the limit show?
 - "Pieces without their own details: 30 of 130" after the last form, on View Order, the printed order, the packing slip, the receipts and the buyer's order page (`pg_product_form_pieces_without_text()`); a custom layout gets it as an information field of the last form. Nothing old is changed.
 - The designed order page and receipt (`pg_sw_list_order_item_form_rows()`, #20227) say it the same way: an information field without a label, the last row of the last form's `order.item_form_fields`. A layout whose information element was deleted does not draw it.
-- An order nobody filled a form on (a marketplace order of 130) shows no form and no sentence, on View Order and on the designed page alike.
+- An order nobody filled a form on (a marketplace order of 130) shows no form and no sentence among its lines, on View Order and on the designed page alike; the line at the top of View Order names its empty required fields ([[product-form-asked-before-payment]]).
 
 Tests: `tests/product_form_line_quantity_test.php`.
 

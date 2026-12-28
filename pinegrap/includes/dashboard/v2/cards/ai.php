@@ -401,6 +401,8 @@ function pg_dashboard_v2_ai_digest_rows($viewer, $body, $url)
 
         $rows[] = array('text' => $text[0], 'url' => $open);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+
         if (count($rows) >= (defined('WS_DIGEST_AI_LINES') ? WS_DIGEST_AI_LINES : 8)) {
             break;
         }
@@ -445,17 +447,26 @@ function pg_dashboard_v2_ai_digest_data($facts)
         return null;
     }
 
-    $writer = (($digest['writer'] ?? '') === 'ai') ? 'ai' : 'claude';
+    $writer = ws_talk_assistant_known((string) ($digest['writer'] ?? '')) ? (string) $digest['writer'] : 'claude';
     $hour = pg_form_output_time(sprintf('%02d:00', (int) ($digest['hour'] ?? 0)));
+    $name = (string) ($facts['writer'] ?? '');
+    // Today's is the Site keeper's: at its own time, under its name.
+    $keeper = $facts['keeper'] ?? null;
+
+    if ($keeper) {
+        $hour = (string) $keeper['when'];
+        $name = lang('Site keeper');
+    }
+
     $today = $facts['today'] ?? null;
     $shown = null;
     $data = array(
         'state'   => 'waiting',
         'writer'  => $writer,
-        'avatar'  => ($writer === 'ai') ? (string) ($facts['avatar'] ?? '') : '',
+        'avatar'  => ($keeper || ($writer === 'ai')) ? (string) ($keeper['avatar'] ?? $facts['avatar'] ?? '') : '',
         'title'   => lang('Today\'s digest'),
         // The hour and the writer's name, as written: never in capitals.
-        'meta'    => $hour . ' · ' . (string) ($facts['writer'] ?? ''),
+        'meta'    => implode(' · ', array_filter(array($hour, $name), 'strlen')),
         'text'    => '',
         'reason'  => '',
         'rows'    => array(),
@@ -480,6 +491,10 @@ function pg_dashboard_v2_ai_digest_data($facts)
         $data['state'] = 'failed';
         $data['text'] = lang('Today\'s digest could not be written.');
         $data['reason'] = (string) ($today['error'] ?? '');
+    } elseif ($keeper && !empty($keeper['before']) && ($hour !== '')) {
+        $data['text'] = lang(array('string' => 'Today\'s digest comes at {var:1}.', 'vars' => $hour));
+    } elseif ($keeper) {
+        $data['text'] = lang('Today\'s digest is being written.');
     } elseif (isset($facts['ready']) && !$facts['ready']) {
         // Nothing is queued while the writer is not ready: never "being
         // written", the line of the setting's row instead.
@@ -530,7 +545,7 @@ function pg_dashboard_v2_ai_digest_data($facts)
  */
 function pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel_id, $from, $to, $answered)
 {
-    $row = db_item("SELECT status, error, reply_message_id FROM ws_ai_requests
+    $row = db_item("SELECT status, error, reply_message_id, requested_by" . (pg_schema_has('ws_ai_requests', 'note_reply') ? ', note_reply' : '') . " FROM ws_ai_requests
         WHERE channel_id = '" . (int) $channel_id . "' AND message_id = 0 AND note_text = '" . e(WS_CLAUDE_SUMMARY_MARK) . "'
             AND created_at >= '" . (int) $from . "' AND created_at < '" . (int) $to . "'"
             . ($answered ? " AND status = 'answered' AND reply_message_id > 0" : '')
@@ -541,7 +556,9 @@ function pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel_id, $from,
         return null;
     }
 
-    $out = array('status' => (string) $row['status'], 'error' => (string) $row['error'], 'rows' => array(), 'message_url' => '', 'message_id' => 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    $out = array('status' => (string) $row['status'], 'error' => ws_fail_said($row), 'rows' => array(), 'message_url' => '', 'message_id' => 0,
+        'keeper' => pg_user_id_is_keeper((int) $row['requested_by']));
     $message = ((int) $row['reply_message_id'] > 0) ? ws_message((int) $row['reply_message_id']) : null;
 
     if ($message && ((int) $message['deleted_at'] === 0) && ((int) $message['channel_id'] === (int) $channel_id)) {
@@ -584,12 +601,17 @@ function pg_dashboard_v2_ai_digest($viewer, $talk)
             $midnight = strtotime(date('Y-m-d', $now));
             $writer = $digest['writer'];
             $facts['writer'] = ws_digest_writer_name($writer);
-            $facts['ready'] = isset(ws_digest_writers()[$writer]);
+            $facts['ready'] = ws_digest_writer_ready($writer);
             $facts['avatar'] = PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg';
             $facts['now_hour'] = (int) date('G', $now);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
             $facts['quiet'] = function_exists('ws_digest_sheet_quiet') && ws_digest_sheet_quiet($digest, $now);
             $facts['today'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], $midnight, $now + 1, false);
             $facts['yesterday'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], strtotime('-1 day', $midnight), $midnight, true);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest.php');
+            $keeper = ws_keeper_digest_setting($digest, $now);
+            // Its name stands on what it wrote and on the day it holds.
+            $facts['keeper'] = ($keeper && ($facts['today'] ? !empty($facts['today']['keeper']) : ($keeper['state'] === 'holds'))) ? $keeper : null;
             // Asked about only where the card's field asks its writer.
             $facts['ask'] = ($talk && (($talk['assistant'] ?? '') === $writer)) ? array('key' => $writer) : null;
         }
@@ -672,10 +694,10 @@ function pg_dashboard_v2_ai_talk($viewer)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
 
-    $assistants = pg_assistant_panel_assistants(ws_assistants());
-    // The assistant the column opens on: the one chosen in its picker this
-    // session (assistant_talk_open), else Pinegrap AI, else Claude.
-    $key = pg_assistant_panel_pick($assistants, pg_assistant_panel_chosen());
+    // The one chosen in the column's picker this session, else the first
+    // that is switched on. A chosen model assistant that can be asked no
+    // more leaves the field out: its question goes to no other one.
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), pg_assistant_panel_chosen());
 
     if (($key === '') || (ws_talk_open_refusal(true, $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key)) !== '')) {
         return null;

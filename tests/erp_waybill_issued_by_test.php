@@ -62,6 +62,7 @@ function escape($value) { return addslashes((string) $value); }
 function log_activity($text, $user = '') {}
 function prepare_form_data_for_output($value) { return $value; }
 function waf_table_has_column() { return true; }
+function pg_schema_has() { return true; }
 function pg_config_text($name) { return ($name === 'company_history') ? $GLOBALS['history'] : ''; }
 function erp_db_error() { return 'db error'; }
 function erp_query($sql) { $GLOBALS['written'][] = $sql; return true; }

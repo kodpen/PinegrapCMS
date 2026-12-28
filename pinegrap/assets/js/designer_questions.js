@@ -138,7 +138,7 @@
             } else if (k === 'accent') {
                 var own = a.accent !== 'auto';
                 h = '<div class="pgq-cards" role="radiogroup" aria-label="' + esc(q.steps[k].ask) + '">' +
-                    card('accent', 'auto', !own, '<strong>' + esc(t.auto) + '</strong><small>' + esc(t.autoLine.replace('{var:1}', a.brand || '')) + '</small>') +
+                    card('accent', 'auto', !own, '<strong>' + esc(t.auto) + '</strong><small>' + esc(t.autoLine.replace('{var:1}', function () { return a.brand || ''; })) + '</small>') +
                     card('accent', 'own', own, '<strong>' + esc(t.own) + '</strong><small>' + esc(t.ownLine) + '</small>') +
                     '</div>' + (own ? '<div class="mt-3">' + swatches(a.accent, 'accent') + '</div>' : '');
             } else if (k === 'look') {

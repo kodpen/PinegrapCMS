@@ -21,6 +21,9 @@
  *   cannot name is an `other` change, never dropped. Props only the editor
  *   reads (labels, notes, locks) change nothing on the site and are not
  *   compared; an empty value equals a missing one.
+ * - A placed component is one node of the page. withParts() adds what
+ *   changed inside the ones the caller names, each change with the
+ *   component's name as its place and its id as `part`.
  * - Sentences are English fallbacks; the screen hands its translated ones
  *   in as `texts` (code => sentence with {what}, {name}, {where}, {count}).
  *
@@ -47,13 +50,17 @@
         moved_up: '{what} moved up',
         moved_down: '{what} moved down',
         moved_into: '{what} moved into {where}',
+        moved_like: '{what} moved into another {what}',
         moved_top: '{what} moved to the top level of the page',
         words: '{what} text changed',
+        words_text: 'Text changed',
         alt: 'Picture description changed',
         picture: 'Picture replaced',
         link: 'Link changed',
         look: '{what} look changed',
         other: '{what} changed',
+        other_text: 'Another setting of the text changed',
+        other_link: 'Another setting of the link changed',
         look_rows: 'Look changed ({count} elements)',
         other_rows: 'Other changes ({count})',
         place_named: '{what}: {name}',
@@ -246,9 +253,16 @@
         return fill(texts, 'kind_' + kindOf(n), {});
     }
 
+    // An element's own name; '' without one, or when it only says again
+    // what the element is ("Section").
+    function nameOf(n, texts) {
+        var label = str(props(n)._label).trim();
+        return label.toLowerCase() === what(n, texts).toLowerCase() ? '' : label;
+    }
+
     // The words naming a section as a place: "Section: Welcome", "Header".
     function placeOf(n, texts) {
-        var label = str(props(n)._label);
+        var label = nameOf(n, texts);
         return label ? fill(texts, 'place_named', { what: what(n, texts), name: label }) : what(n, texts);
     }
 
@@ -303,10 +317,12 @@
 
         function add(kind, code, e, side, vars, extra) {
             var n = e.node;
-            var p = props(n);
             var tree = (side === 'before' ? old : now);
             var sec = tree.map[e.section];
-            var v = { what: what(n, texts), name: str(p._label) };
+            var v = { what: what(n, texts), name: nameOf(n, texts) };
+            // "Text text changed" and "Link changed", said of a setting that is
+            // not the link's address, have sentences of their own.
+            if (TEXT[code + '_' + kindOf(n)]) code += '_' + kindOf(n);
             for (var k in vars) v[k] = vars[k];
             var c = {
                 kind: kind, code: code, node: e.id !== '' ? e.id : e.key, key: e.key,
@@ -323,13 +339,11 @@
         // Added and removed: one change at the top of each subtree.
         now.order.forEach(function (e) {
             if (old.map[e.key] || (e.parent !== '' && !old.map[e.parent])) return;
-            var p = props(e.node);
-            add('added', p._label ? 'added_named' : 'added', e, 'after', {}, { count: size(e, now.map) });
+            add('added', nameOf(e.node, texts) ? 'added_named' : 'added', e, 'after', {}, { count: size(e, now.map) });
         });
         old.order.forEach(function (e) {
             if (now.map[e.key] || (e.parent !== '' && !now.map[e.parent])) return;
-            var p = props(e.node);
-            add('removed', p._label ? 'removed_named' : 'removed', e, 'before', {}, { count: size(e, old.map), seq: -1 });
+            add('removed', nameOf(e.node, texts) ? 'removed_named' : 'removed', e, 'before', {}, { count: size(e, old.map), seq: -1 });
         });
 
         // Moved: to another parent, or out of the kept order of its siblings.
@@ -344,10 +358,8 @@
                     add('moved', 'moved_top', e, 'both', {}, {});
                     return;
                 }
-                var where = fill(texts, props(to.node)._label ? 'place_named' : 'kind_' + kindOf(to.node), {
-                    what: what(to.node, texts), name: str(props(to.node)._label)
-                });
-                add('moved', 'moved_into', e, 'both', { where: where }, {});
+                var where = placeOf(to.node, texts);
+                add('moved', where === what(e.node, texts) ? 'moved_like' : 'moved_into', e, 'both', { where: where }, {});
             }
         });
         // Siblings that kept their parent: the ones out of the kept order.
@@ -417,27 +429,57 @@
         return { state: changes.length ? 'changed' : 'same', changes: changes };
     }
 
+    // The page's reading with the changes inside its placed components after
+    // its own. `parts`: { id, name, before, after }, both trees of each; one
+    // whose stored tree is not known is one change of the component. A page
+    // that is new or could not be read stays so.
+    function withParts(page, parts, texts) {
+        if (page.state !== 'same' && page.state !== 'changed') return page;
+        var changes = page.changes.slice();
+        (Array.isArray(parts) ? parts : []).forEach(function (part) {
+            var r = read(part.before, part.after, texts);
+            var name = str(part.name);
+            if (r.state === 'changed') {
+                r.changes.forEach(function (c) {
+                    c.part = part.id;
+                    c.place = name;
+                    changes.push(c);
+                });
+            } else if (r.state !== 'same') {
+                var what = fill(texts, 'kind_component', {});
+                changes.push({
+                    kind: 'other', code: 'other', node: '', key: '', text: fill(texts, 'other', { what: what }), what: what,
+                    name: name, side: 'both', parent: '', section: '', place: name, words: '', count: 1, before: '', after: '', part: part.id
+                });
+            }
+        });
+        return { state: changes.length ? 'changed' : 'same', changes: changes };
+    }
+
     // The list's rows: look and other changes of more than one element are
-    // one row each, with their count and the elements they hold.
+    // one row each, with their count and the elements they hold; the page's
+    // and each placed component's are counted apart.
     function rows(changes, texts) {
         var list = Array.isArray(changes) ? changes : [];
         var counts = {};
-        list.forEach(function (c) { counts[c.kind] = (counts[c.kind] || 0) + 1; });
+        var groupOf = function (c) { return c.kind + '|' + str(c.part); };
+        list.forEach(function (c) { counts[groupOf(c)] = (counts[groupOf(c)] || 0) + 1; });
         var out = [];
         var grouped = {};
         list.forEach(function (c) {
-            if ((c.kind === 'look' || c.kind === 'other') && counts[c.kind] > 1) {
-                if (!grouped[c.kind]) {
-                    grouped[c.kind] = {
+            var g = groupOf(c);
+            if ((c.kind === 'look' || c.kind === 'other') && counts[g] > 1) {
+                if (!grouped[g]) {
+                    grouped[g] = {
                         kind: c.kind, code: c.kind + '_rows',
-                        text: fill(texts, c.kind + '_rows', { count: counts[c.kind] }),
+                        text: fill(texts, c.kind + '_rows', { count: counts[g] }),
                         place: c.place, nodes: [], changes: []
                     };
-                    out.push(grouped[c.kind]);
+                    out.push(grouped[g]);
                 }
-                if (grouped[c.kind].place !== c.place) grouped[c.kind].place = '';
-                grouped[c.kind].nodes.push(c.node);
-                grouped[c.kind].changes.push(c);
+                if (grouped[g].place !== c.place) grouped[g].place = '';
+                grouped[g].nodes.push(c.node);
+                grouped[g].changes.push(c);
                 return;
             }
             out.push({ kind: c.kind, code: c.code, text: c.text, place: c.place, nodes: [c.node], changes: [c] });
@@ -447,6 +489,7 @@
 
     window.PgCompareChanges = {
         read: read,
+        withParts: withParts,
         rows: rows,
         kinds: function () { return KINDS.slice(); },
         texts: function () {

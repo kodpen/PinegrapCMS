@@ -155,6 +155,8 @@ function ws_task_whole_minutes($text)
     preg_match_all('/([0-9]+(?:[.,][0-9]+)?)\s*(\p{L}+)/u', $text, $parts, PREG_SET_ORDER);
     $total = 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ($parts as $part) {
         $minutes = ws_parse_estimate_words($part[1], $part[2]);
 
@@ -548,14 +550,14 @@ function ws_task_whole_value($field, $value)
 
 /**
  * Whether a list of ids may be emptied: a task's people, its labels and the
- * tasks it waits for. Pure.
+ * tasks it waits for, and a field that says so itself. Pure.
  *
  * @param array $field of ws_change_types()
  * @return bool
  */
 function ws_task_whole_may_empty($field)
 {
-    return in_array((string) ($field[3] ?? ''), array('__assignees', '__labels', '__blocked_by'), true);
+    return in_array((string) ($field[3] ?? ''), array('__assignees', '__labels', '__blocked_by'), true) || (($field[4] ?? '') === 'may_empty');
 }
 
 /* ---------------------------------------------------------------------------
@@ -1437,4 +1439,36 @@ function ws_ai_task_whole_present($asker, $task)
     return array_filter($out, function ($value) {
         return !in_array($value, array(null, '', array()), true);
     });
+}
+
+/**
+ * The tool propose_task.
+ *
+ * @param callable $tool (name, description, properties, required)
+ * @param bool     $talk in the person's own talk, where a card may be replaced
+ * @return array
+ */
+function ws_ai_task_tool($tool, $talk)
+{
+    return $tool('propose_task', 'Propose one task whole in one call, only when the request asks for tasks. It is shown under your answer and opened with one click.', array(
+        'title'       => array('type' => 'string'),
+        'description' => array('type' => 'string'),
+        'assignees'   => array('type' => 'array', 'items' => array('type' => 'integer'), 'description' => 'User ids from the list of people.'),
+        'due_date'    => array('type' => 'string', 'description' => 'YYYY-MM-DD'),
+        'priority'    => array('type' => 'string', 'enum' => array('low', 'normal', 'high', 'urgent')),
+    ) + ws_ai_task_whole_params() + ws_ai_new_params($talk), array('title'));
+}
+
+/**
+ * The tool add_task_note.
+ *
+ * @param callable $tool
+ * @return array
+ */
+function ws_ai_task_note_tool($tool)
+{
+    return $tool('add_task_note', 'Add a dated note to an existing task, only when the request asks in so many words for a note on that task.', array(
+        'task_id' => array('type' => 'integer'),
+        'text'    => array('type' => 'string'),
+    ), array('task_id', 'text'));
 }

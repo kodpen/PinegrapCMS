@@ -45,7 +45,8 @@
     // The controls tried without steps, in this order; each control once.
     var TRIES = [
         { kind: 'menu', sel: '.navbar-toggler, [data-bs-toggle="dropdown"]' },
-        { kind: 'tab', sel: '[data-bs-toggle="tab"], [data-bs-toggle="pill"], [data-bs-toggle="list"]' },
+        { kind: 'tab', sel: '[data-bs-toggle="tab"], [data-bs-toggle="pill"], [data-bs-toggle="list"], [role="tab"], '
+            + '.nav-tabs a, .nav-tabs button, .nav-pills a, .nav-pills button', take: isTab },
         { kind: 'accordion', sel: '.accordion-button, [data-bs-toggle="collapse"]:not(.navbar-toggler)' },
         { kind: 'dialog', sel: '[data-bs-toggle="modal"], [data-bs-toggle="offcanvas"]' },
         { kind: 'slider', sel: '[data-bs-slide="next"], .carousel-control-next' }
@@ -96,14 +97,15 @@
     // The script written first into the checked page's head: it keeps the
     // Console's rows and the failed loads apart from the editor's
     // (designer/designer-canvas-console-capture.md) and stops what would
-    // leave the page.
+    // leave the page. An element with an empty address asks for no file and
+    // is no failed load, as in the Studio's Console (_sdConsoleHook()).
     function hookSource(max) {
         return '(function(){var K=window.__pgAiCheck={rows:[],loads:[],sent:[],links:0};var M=' + (max | 0) + ';' +
             'function s(v){try{return typeof v==="string"?v:(v instanceof Error?v.name+": "+v.message:JSON.stringify(v));}catch(e){return String(v);}}' +
             'function at(){var t=String((new Error()).stack||"").split("\\n");for(var i=0;i<t.length;i++){var m=t[i].match(/([^\\s(@\\/]+:\\d+)(:\\d+)?\\)?$/);if(m&&!/__pgaicheck/.test(t[i]))return m[1];}return "";}' +
             'function row(l,t,w){if(K.rows.length<M)K.rows.push({level:l,text:String(t).slice(0,300),where:w||""});}' +
             '["log","info","warn","error"].forEach(function(l){var o=console[l];console[l]=function(){var a=[];for(var i=0;i<arguments.length;i++)a.push(s(arguments[i]));row(l,a.join(" "),at());return o.apply(console,arguments);};});' +
-            'window.addEventListener("error",function(e){var t=e.target;if(t&&t!==window&&t.tagName){if(K.loads.length<M)K.loads.push({url:String(t.src||t.href||"").slice(0,300),status:0});return;}' +
+            'window.addEventListener("error",function(e){var t=e.target;if(t&&t!==window&&t.tagName){var g=t.getAttribute(t.src===undefined?"href":"src");if(!t.currentSrc&&g!==null&&!g.trim())return;if(K.loads.length<M)K.loads.push({url:String(t.src||t.href||"").slice(0,300),status:0});return;}' +
             'row("error",e.message||"Error",(e.filename?String(e.filename).split("/").pop():"")+(e.lineno?":"+e.lineno:""));},true);' +
             'window.addEventListener("unhandledrejection",function(e){row("error",s(e.reason),"");});' +
             'try{new PerformanceObserver(function(l){l.getEntries().forEach(function(x){if(x.responseStatus>=400&&K.loads.length<M)K.loads.push({url:String(x.name).slice(0,300),status:x.responseStatus});});}).observe({type:"resource",buffered:true});}catch(e){}' +
@@ -191,6 +193,27 @@
         return cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.01;
     }
 
+    // Is a control of a tab list a tab: not a link that leads to a page or to
+    // a place on this one, nor a menu, a slider's dot, a form's button or one
+    // that is switched off. Pure but for the element.
+    function isTab(el) {
+        var toggle = el.getAttribute('data-bs-toggle');
+
+        if (el.disabled || el.getAttribute('aria-disabled') === 'true' || /(^|\s)disabled(\s|$)/.test(el.getAttribute('class') || '')) {
+            return false;
+        }
+
+        if (toggle) {
+            return /^(tab|pill|list)$/.test(toggle);
+        }
+
+        if (el.hasAttribute('data-bs-slide-to') || el.hasAttribute('data-bs-slide') || (el.tagName === 'BUTTON' && el.type === 'submit' && el.form)) {
+            return false;
+        }
+
+        return el.tagName !== 'A' || /^\s*(#?\s*$|javascript:)/i.test(el.getAttribute('href') || '');
+    }
+
     // The element a control acts on: its target, the menu beside it, or
     // the slider it moves.
     function targetOf(el, doc) {
@@ -266,10 +289,58 @@
         });
     }
 
+    // A tab whose pane is not on the page, or that no Bootstrap toggle works:
+    // it passes when the press changes the page, which the page's own script
+    // may do. What changes by itself is watched first and left out. A
+    // Bootstrap tab with no pane moves its mark in the list and no more, so
+    // for one a change has to be outside its list. One already chosen has
+    // nothing to change and is not judged.
+    function tryBareTab(el, t, doc, out) {
+        var list = el.hasAttribute('data-bs-toggle') ? (el.closest('[role="tablist"], .nav, .list-group') || el) : null;
+        var chosen = /(^|\s)active(\s|$)/.test(el.getAttribute('class') || '') || el.getAttribute('aria-selected') === 'true';
+        var noise = [];
+        var pressed = false;
+        var changed = false;
+        var label = labelOf(el);
+        var watch = new doc.defaultView.MutationObserver(function (rows) {
+            rows.forEach(function (m) {
+                if (!pressed) {
+                    noise.push(m.target);
+                } else if (noise.indexOf(m.target) === -1 && !(list && list.contains(m.target))) {
+                    changed = true;
+                }
+            });
+        });
+
+        try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
+        watch.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+
+        return sleep(450).then(function () {
+            pressed = true;
+            press(el);
+            out.clicks++;
+
+            return sleep(450);
+        }).then(function () {
+            watch.disconnect();
+
+            if (changed || !chosen) {
+                out.tries.push({ kind: 'tab', label: label, ok: changed });
+            } else if (t) {
+                out.tries.push({ kind: 'tab', label: label, ok: seen(t) });
+            }
+        });
+    }
+
     // One try of a control: pressed, judged by what changed, then put back
     // (a menu or a section closed again, a dialog dismissed).
     function tryOne(kind, el, doc, out) {
         var t = targetOf(el, doc);
+
+        if (kind === 'tab' && (!t || !el.hasAttribute('data-bs-toggle'))) {
+            return tryBareTab(el, t || doc.getElementById(el.getAttribute('aria-controls') || ''), doc, out);
+        }
+
         var before = stateOf(el, t);
         // A tab already showing its pane changes nothing when pressed: it
         // passes when the pane is still seen.
@@ -445,7 +516,8 @@
     }
 
     // Runs the check. opts: html (the page as the Preview draws it), steps
-    // (the assistant's, optional), progress(done, total) (optional).
+    // (the assistant's, optional), progress(done, total) (optional), ms (its
+    // time when shorter than the usual).
     // Answers the result; it never refuses: a page that could not be drawn
     // answers drawn false.
     function run(opts) {
@@ -454,7 +526,7 @@
         var out = { v: 1, drawn: false, given: steps.length > 0, clicks: 0, tries: [], steps: [], rows: [], loads: [], wide: [], links: 0, stopped: false, ms: 0 };
         var frame = null;
         var tell = typeof opts.progress === 'function' ? opts.progress : function () {};
-        var late = function () { return Date.now() - started > LIMITS.ms; };
+        var late = function () { return Date.now() - started > (opts.ms || LIMITS.ms); };
 
         return frameFor(withHook(String(opts.html || ''), LIMITS.rows)).then(function (f) {
             frame = f;
@@ -471,7 +543,7 @@
 
                 TRIES.forEach(function (kind) {
                     Array.prototype.slice.call(doc.querySelectorAll(kind.sel)).forEach(function (el) {
-                        if (used.indexOf(el) === -1 && seen(el)) {
+                        if (used.indexOf(el) === -1 && seen(el) && (!kind.take || kind.take(el))) {
                             used.push(el);
                             jobs.push(function () { return tryOne(kind.kind, el, doc, out); });
                         }

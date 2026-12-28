@@ -24,25 +24,25 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
 function _member_moves_part()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_preferences.php');
-	$start = strpos($source, '// get all contacts with e-mail address, so they can be updated');
+	$start = strpos($source, '// get the contacts the page speaks for, so they can be updated');
 	$end = strpos($source, 'if ($user_id > 0) {', (int) $start);
 
 	return (($start === false) || ($end === false)) ? '' : substr($source, $start, $end - $start);
 }
 
 // The ids it picks, with the database answered from $names (id => first name;
-// the contacts of the old address) and $own_name for a contact read by id.
+// the contacts of the old address) and $own_name for a member's contact that
+// has another one.
 function _member_moves_written($names, $contact_id, $new, $own_name = '', $old = 'family@example.com')
 {
 	if (!function_exists('PgMemberMoves\\pick')) {
 		eval('namespace PgMemberMoves;
 			function db_q($query, $params = array()) { return new \ArrayIterator($GLOBALS["pg_member_moves_rows"]); }
 			function mysqli_fetch_assoc($result) { $row = $result->current(); $result->next(); return $row; }
-			function db_value($query) { return $GLOBALS["pg_member_moves_own"]; }
 			function pg_email_lists_where($where) { $GLOBALS["pg_member_moves_where"] = $where; return array(35 => true); }
 			class Form { public $new; function get_field_value($name) { return $this->new; } }
 			function pick($contact_id, $current_email_address, $new) {
-				$user_id = 3; $liveform = new Form(); $liveform->new = $new;
+				$user_id = 3; $answers_held = false; $answers_where = ""; $liveform = new Form(); $liveform->new = $new;
 				$answer = array("lists" => array(8 => true, 9 => false, 13 => true, 35 => true));
 				$lists_shown = array(8 => true, 13 => true, 35 => true);
 				$contact_groups = array();
@@ -54,10 +54,13 @@ function _member_moves_written($names, $contact_id, $new, $own_name = '', $old =
 	}
 
 	$GLOBALS['pg_member_moves_rows'] = array();
-	$GLOBALS['pg_member_moves_own'] = $own_name;
 
 	foreach ($names as $id => $name) {
-		$GLOBALS['pg_member_moves_rows'][] = array('id' => (string) $id, 'first_name' => $name);
+		$GLOBALS['pg_member_moves_rows'][] = array('id' => (string) $id, 'first_name' => $name, 'has_address' => '1');
+	}
+
+	if (!isset($names[$contact_id])) {
+		$GLOBALS['pg_member_moves_rows'][] = array('id' => (string) $contact_id, 'first_name' => $own_name, 'has_address' => '0');
 	}
 
 	return \PgMemberMoves\pick((string) $contact_id, $old, $new);

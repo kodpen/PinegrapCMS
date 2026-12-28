@@ -42,16 +42,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param array $viewer
  * @param array $thread  the ws_threads row
  * @param array $channel the discussion's channel row
+ * @param array|null $present its ws_thread_present() when a list drew it already
  * @return array
  */
-function ws_api_thread_present($viewer, $thread, $channel)
+function ws_api_thread_present($viewer, $thread, $channel, $present = null)
 {
-    $present = ws_thread_present($viewer, $thread, $channel);
+    $present = $present ?? ws_thread_present($viewer, $thread, $channel);
     $people = array();
 
     foreach ((array) $present['people'] as $person) {
         $people[] = array('user_id' => (int) $person['id'], 'name' => (string) $person['name']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     return array(
         'id'              => (int) $present['id'],
@@ -185,27 +188,26 @@ function ws_api_threads_list($params)
         ORDER BY c.last_message_at DESC, c.id DESC
         LIMIT " . max(1, $limit));
 
-    $channels = array();
+    // The rows ws_can_read_channel() asks for each discussion, read together:
+    // this request changes no channel.
+    $ids = array_column($threads, 'channel_id');
+    ws_channels_hold($ids ? array_merge($ids, array((int) $channel['id'])) : array(), $viewer['id']);
+    ws_threads_hold($threads);
 
-    if (!empty($threads)) {
-        $ids = array();
-
-        foreach ($threads as $thread) {
-            $ids[] = (int) $thread['channel_id'];
-        }
-
-        foreach ((array) db_items("SELECT * FROM ws_channels WHERE id IN (" . implode(',', $ids) . ")") as $row) {
-            $channels[(int) $row['id']] = $row;
-        }
-    }
-
+    $channels = array_filter(ws_channels_by_ids($ids), function ($room) use ($viewer) {
+        return ws_can_read_channel($viewer, $room);
+    });
+    $presents = ws_threads_present($viewer, $threads, $channels);
     $out = array();
 
-    foreach ($threads as $thread) {
-        $room = $channels[(int) $thread['channel_id']] ?? null;
+    // ws_people() keeps who it read.
+    ws_people(array_column($threads, 'created_by'));
 
-        if ($room && ws_can_read_channel($viewer, $room)) {
-            $out[] = ws_api_thread_present($viewer, $thread, $room);
+    foreach ($threads as $thread) {
+        $id = (int) $thread['channel_id'];
+
+        if (isset($presents[$id])) {
+            $out[] = ws_api_thread_present($viewer, $thread, $channels[$id], $presents[$id]);
         }
     }
 
@@ -643,7 +645,8 @@ function ws_api_scheduled_message_mine_or_404($viewer, $id)
     // The API has no direct messages and no mailbox rooms (as
     // ws_api_channel_or_404() answers): one scheduled there is neither
     // shown, changed nor posted through it.
-    if (ws_api_scheduled_message_channel_hidden($channel)) {
+    // Nor one in a channel the readers of an answer may not all read.
+    if (ws_api_scheduled_message_channel_hidden($channel) || (ws_viewer_answers_others($viewer) && !ws_can_read_channel($viewer, $channel))) {
         api_fail_not_found(lang('Scheduled message'));
     }
 
@@ -774,6 +777,8 @@ function ws_api_scheduled_messages_send($params)
     if (!is_array($posted)) {
         api_fail_not_found(lang('Message'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     api_ok(ws_api_message_present($viewer, $posted, ws_refs_resolve($viewer, ws_tokens($posted['body']))));
 }
@@ -933,6 +938,8 @@ function ws_api_channel_status_post($params)
 
     $row = ws_message($result['message_id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))), 201);
 }
 
@@ -1058,6 +1065,8 @@ function ws_api_note_version_time($saved_full)
  */
 function ws_api_note_version_present($viewer, $note_id, $entry, $full = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     return array(
         'id'       => (int) $entry['id'],
         'note_id'  => (int) $note_id,
@@ -1097,6 +1106,8 @@ function ws_api_note_versions_note($params)
     if (!function_exists('ws_note_versions_ready') || !ws_note_versions_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $note = ws_api_note_or_404($viewer, $params['id']);
     ws_api_note_locked_stop($viewer, $note);

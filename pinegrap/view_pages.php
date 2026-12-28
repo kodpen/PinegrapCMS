@@ -197,8 +197,9 @@ $subheading = $view['description'];
 // screen; the rest is left to the nightly job or the refresh button.
 if (pg_seo_schema_ready()) {
     $stale_page_ids = array();
+    // DISTINCT for the RSS view, whose joins give a page a row per field.
     $stale_result = db_q(
-        'SELECT DISTINCT page.page_id, page.page_timestamp ' . pg_page_list_from($view)
+        'SELECT DISTINCT page.page_id, page.page_timestamp FROM ' . pg_list_table_joined('page', pg_page_list_joins($view), $view['where'])
         . ' WHERE ' . $view['where'] . ' AND (page.seo_analysis_current = 0) ORDER BY page.page_timestamp DESC LIMIT 200');
 
     while ($stale_result && ($stale_row = mysqli_fetch_assoc($stale_result))) {
@@ -314,10 +315,8 @@ $output_bulk_buttons = '<button type="button" class="no-submit btn btn-sm btn-so
 if (($user['role'] < '3') || ($user['delete_pages'] == TRUE)) {
     // With the recycle bin installed the pages go there (edit_pages.php).
     require_once(dirname(__FILE__) . '/view_folder_and_files_f.php');
-    $delete_confirmation = pg_recycle_ready()
-        ? lang('The selected pages will be moved to the Recycle Bin. Those already in it will be deleted permanently.')
-        : lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('pages'))));
-    $output_bulk_buttons .= '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h($delete_confirmation) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
+    $delete_confirmation = pg_page_bulk_delete_question();
+    $output_bulk_buttons .= '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-ask="delete_question" data-confirm-content="' . h($delete_confirmation) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
 }
 
 // The first rows are printed with the page; the driver loads the rest.

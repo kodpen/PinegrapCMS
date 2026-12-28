@@ -193,6 +193,7 @@ if (($_SESSION['ecommerce']['order_id'] ?? '')) {
 
 // store order id in session
 $_SESSION['ecommerce']['order_id'] = $new_order_id;
+pg_cart_staff_unreminded($new_order_id);
 
 // The new cart follows the visitor's market before its lines are written:
 // a donation line keeps the amount written here, as no later repricing
@@ -240,7 +241,7 @@ foreach ($lines as $line) {
         $line_refusal = pg_line_quantity_refusal_take();
 
         if ($line_refusal !== '') {
-            $quantity_refusals[$line_refusal] = h($line_refusal);
+            $quantity_refusals[$line_refusal] = pg_line_quantity_refusal_html($line_refusal);
         } else {
             $left_lines[] = $line;
         }

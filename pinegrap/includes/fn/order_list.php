@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // Which card orders wait for the store to charge them; every reader of the
 // payment state asks it.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/card_charge.php');
@@ -784,7 +786,7 @@ function pg_order_list_customer_text($first_name, $last_name, $company, $contact
 /**
  * The query that reads the first line of each order and how many lines it
  * has (order_id, product_name, line_count). product_name is the name people
- * know (products.short_description), as Summary reads it: order_items keeps
+ * know (pg_order_line_name_sql()), as Summary reads it: order_items keeps
  * the SKU there, which a deleted product falls back to. Lines saved for
  * later are left out, as the cart and the order leave them out.
  *
@@ -802,7 +804,7 @@ function pg_order_list_items_sql($order_ids, $active_sql = '')
 
     return "SELECT
             first_line.order_id,
-            COALESCE(NULLIF(products.short_description, ''), order_items.product_name) AS product_name,
+            " . pg_order_line_name_sql() . " AS product_name,
             first_line.line_count
         FROM (
             SELECT
@@ -1012,13 +1014,19 @@ function pg_order_line_refunded_sql($line = 'l')
  * service refused clears, and a return closed after its refund keeps).
  *
  * @param string $line  the order_items row's alias in the query
- * @param string $which '' for all, 'paid' for the returns refunded with money,
+ * @param string $which '' for all, 'paid' for the returns refunded with money or
+ *                      exchanged for another order,
  *                      'recorded' for those recorded as refunded with 0
  * @return string
  */
 function pg_order_line_returned_sql($line = 'l', $which = '')
 {
-    $amount = array('paid' => ' AND rt.refund_amount > 0', 'recorded' => ' AND rt.refund_amount = 0');
+    $amount = array();
+
+    if ($which !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+        $amount = array('paid' => ' AND NOT ' . pg_return_only_recorded_sql('rt'), 'recorded' => ' AND ' . pg_return_only_recorded_sql('rt'));
+    }
 
     return "(SELECT COALESCE(SUM(ri.quantity), 0) FROM order_return_items AS ri INNER JOIN order_returns AS rt ON rt.id = ri.return_id WHERE ri.order_item_id = " . $line . ".id AND rt.refunded_at > 0" . ($amount[$which] ?? '') . ")";
 }
@@ -1091,6 +1099,15 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
     $parts = $paid_known ? pg_order_part_payments($rows) : array();
     // A counter sale has no payment method: its receipts say what was paid.
     $received = pg_counter_sale_received($ids);
+    // A cancelled one's are asked for by themselves: they may be off its
+    // invoice. A page without such a sale asks nothing.
+    $cancelled = array();
+    foreach ($rows as $row) {
+        if (((string) $row['status'] === 'cancelled') && isset($received[(int) $row['id']]) && ((int) ($row['paid_at'] ?? 0) === 0)) {
+            $cancelled[] = (int) $row['id'];
+        }
+    }
+    $cancel_received = $paid_known ? pg_counter_sale_cancel_received($cancelled) : array();
     $states = array();
 
     foreach ($rows as $row) {
@@ -1103,6 +1120,7 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
         }
 
         $row['part_payment'] = $parts[$id] ?? null;
+        $row['counter_received'] = $cancel_received[$id] ?? null;
         $pills = pg_order_view_states($row, $addresses[$id] ?? array(), $today);
         $owed = (isset($received[$id]) && ((string) $row['status'] !== 'incomplete'))
             ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'], (int) ($row['paid_at'] ?? 0) > 0)
@@ -1158,20 +1176,6 @@ function pg_order_list_clip_html($html, $title)
 function pg_order_list_customer_html($text)
 {
     return pg_order_list_clip_html(h((string) $text), (string) $text);
-}
-
-/**
- * A product's name (products.short_description) as plain text, unescaped. An
- * old name may carry a text editor's markup, which goes; any other "<" is
- * part of the name ("Cable <5 m", "<Şişli>") and stays, where strip_tags()
- * would drop it with everything after it. Pure.
- *
- * @param string|null $title
- * @return string
- */
-function pg_product_title_text($title)
-{
-    return trim((string) preg_replace('/<\/?(?:a|b|br|div|em|font|h[1-6]|i|img|li|ol|p|small|span|strong|sub|sup|u|ul)(?:\s[^<>]*)?\/?>/i', '', (string) $title));
 }
 
 /**
@@ -1386,6 +1390,11 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * awaiting payment, as its badge says, and to ship
  * (pg_order_payment_waits_sql()).
  *
+ * A shipped quantity below the line's own says more than a parcel does: units
+ * of it are left to send, and its address is neither shipped nor delivered.
+ * Beside a parcel that left it is to ship only while a unit of the rest is in
+ * the shop (pg_units_rest_here_sql()): it comes back once the goods come in.
+ *
  * An address with only advance orders, whose products are not out yet, is not
  * to ship: the pick waves and the automatic label leave it out by the same
  * condition (pg_preorder_address_waits_sql()). An order with another address
@@ -1395,6 +1404,10 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * the order's status and payment, for the advanced filter "Shipping Status":
  * 'unshipped' is the shipping half of To ship, 'sent' keeps the orders whose
  * every address is shipped, returned or delivered.
+ *
+ * 'to_ship_line' is To ship asked of a line: the order_items row a joined to
+ * its orders row. An order is to ship when one of its lines is, so a query
+ * over the whole history starts at the lines (pg_order_to_ship_menu_sql()).
  *
  * @param string $quick        a code of pg_order_list_quick_filters()
  * @param string $today        Y-m-d; To ship reads the pre-orders that wait by it
@@ -1408,9 +1421,10 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * @param bool|null $refunds_known order_refunds.notes and the returns exist;
  *                               null asks the schema for each
  * @param bool|null $preorder_known pg_preorder_address_ready(), read when null
+ * @param bool|null $taken_known as for pg_units_rest_here_sql()
  * @return string '' for All or an unknown code
  */
-function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $short_known = null, $cod_on = null, $on_account_known = null, $refunds_known = null, $preorder_known = null)
+function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $short_known = null, $cod_on = null, $on_account_known = null, $refunds_known = null, $preorder_known = null, $taken_known = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
@@ -1436,21 +1450,26 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
         // read only for a line that is not sent in full. A unit refunded by
         // lines that also came back as a return had been sent, as far as so
         // many were; of a line given back whole either way nothing is left.
+        // The refunds stand first in a comparison: their SQL is deep, and
+        // SQLite's parser, which the tests read it with, holds a limited stack.
         $back = $returns_known ? pg_order_line_returned_sql($line) : '0';
         $refunded = pg_order_line_refunded_sql($line);
 
         return $line . ".quantity > " . $line . ".shipped_quantity" . ($notes_known
-            ? " AND " . $line . ".quantity > " . $refunded
+            ? " AND " . $refunded . " < " . $line . ".quantity"
                 . ($returns_known ? " AND " . $line . ".quantity > " . $back : '')
-                . " AND " . $line . ".quantity + " . $back . " > " . $line . ".shipped_quantity + " . $refunded
+                . " AND " . $refunded . " + " . $line . ".shipped_quantity < " . $line . ".quantity + " . $back
             : '');
     };
     $gone = pg_shipment_left_shop_sql('p', (bool) $status_ready);
-    // The addresses a parcel left for are read once as a set, not once a line.
+    // The addresses a parcel left for are read once as a set, not once a line,
+    // and speak for a line with no quantity typed.
     // An address with nothing gone and nothing left to send (every unit
     // refunded first) is on neither side: the others speak for the order.
-    $waits = "(a.quantity > a.shipped_quantity AND (a.order_id, a.ship_to_id) NOT IN (SELECT p.order_id, p.ship_to_id FROM shipping_tracking_numbers AS p WHERE " . $gone . ")"
-        . " AND " . $left('a') . ")";
+    // CASE keeps the order of the questions: joined by AND, the server asked
+    // the refunds and the pre-orders of every line before its parcels.
+    $unsent = "a.quantity > a.shipped_quantity AND CASE WHEN a.show_shipped_quantity = 0 AND a.shipped_quantity = 0 AND (a.order_id, a.ship_to_id) IN (SELECT p.order_id, p.ship_to_id FROM shipping_tracking_numbers AS p WHERE " . $gone . ") THEN 0 ";
+    $waits = $unsent . "WHEN " . $left('a') . " THEN 1 ELSE 0 END = 1";
     $unshipped = "EXISTS (SELECT 1 " . $address . " AND " . $waits . ")";
 
     switch ((string) $quick) {
@@ -1468,12 +1487,23 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
             return $awaiting_sql(pg_order_payment_waits_sql(false, false));
 
         case 'to_ship':
+        case 'to_ship_line':
             $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
             $on_account_known = ($on_account_known === null) ? pg_schema_has('orders', 'erp_on_account') : (bool) $on_account_known;
             $preorder_known = ($preorder_known === null) ? pg_preorder_address_ready() : (bool) $preorder_known;
             $advance = $preorder_known ? ' AND NOT ' . pg_preorder_address_waits_sql($today, pg_order_item_active_sql('order_items'), 'a.ship_to_id') : '';
 
-            return "((orders.status IN ('complete', 'exported')) AND NOT " . $awaiting_sql(pg_order_payment_waits_sql($cod_on, $on_account_known)) . " AND EXISTS (SELECT 1 " . $address . " AND " . $waits . $advance . "))";
+            // Few lines have a quantity typed below their own: their parcels
+            // are looked up one by one.
+            $unsent .= "WHEN (a.show_shipped_quantity <> 0 OR a.shipped_quantity > 0) AND EXISTS (SELECT 1 FROM shipping_tracking_numbers AS p WHERE p.order_id = a.order_id AND p.ship_to_id = a.ship_to_id AND " . $gone . ")"
+                . " AND NOT " . pg_units_rest_here_sql('a', $today, $taken_known, $preorder_known) . " THEN 0 ";
+            $placed = "(orders.status IN ('complete', 'exported')) AND NOT " . $awaiting_sql(pg_order_payment_waits_sql($cod_on, $on_account_known));
+
+            if ((string) $quick === 'to_ship_line') {
+                return "(a.ship_to_id > 0 AND " . $unsent . "ELSE 1 END = 1 AND CASE WHEN " . $placed . " THEN " . $left('a') . $advance . " ELSE 0 END = 1)";
+            }
+
+            return "(" . $placed . " AND EXISTS (SELECT 1 " . $address . " AND " . $unsent . "WHEN " . $left('a') . $advance . " THEN 1 ELSE 0 END = 1))";
 
         case 'unshipped':
             return "(" . $unshipped . ")";
@@ -1531,14 +1561,14 @@ function pg_order_list_quick_state_sql($status_ready, $left, $gone, $end = 'deli
         ? "((SELECT MAX(CASE WHEN p.status = '" . $end . "' THEN 1" . $made_good . " ELSE 2 END) " . $parcel . $numbered . ") = 1)"
         : '(1 = 0)';
     // A quantity typed on the line, of which units are left, keeps its
-    // address from being delivered; a returned address is one all the same.
+    // address from being shipped or delivered, whatever parcel went; a
+    // returned address is one all the same.
     $typed = ($end === 'delivered') ? "(a.show_shipped_quantity <> 0 OR a.shipped_quantity > 0)" : '(1 = 0)';
     $every_line_sent = "NOT EXISTS (SELECT 1 FROM order_items AS l WHERE l.order_id = a.order_id AND l.ship_to_id = a.ship_to_id AND " . $left('l') . ")";
 
     return "(SELECT MAX(CASE"
         . " WHEN NOT " . $typed . " AND " . $ended . " THEN 1"
-        . " WHEN a.quantity > a.shipped_quantity AND NOT " . $went . " AND " . $left('a') . " THEN 3"
-        . " WHEN " . $typed . " AND " . $left('a') . " THEN 2"
+        . " WHEN a.quantity > a.shipped_quantity AND (" . $typed . " OR NOT " . $went . ") AND " . $left('a') . " THEN 3"
         . " WHEN " . $typed . " AND " . $ended . " THEN 1"
         . " WHEN " . $went . " OR (a.shipped_quantity > 0 AND " . $every_line_sent . ") THEN 2"
         . " ELSE 0 END)"
@@ -1579,6 +1609,8 @@ function pg_order_line_shipped_units_sql($status_ready = null, $refunds_known = 
  */
 function pg_order_line_stayed_units_sql($status_ready = null, $refunds_known = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $asks = ($refunds_known === null);
 
     if (!(($status_ready === null) ? pg_shipment_rows_ready() : $status_ready)
@@ -1593,7 +1625,7 @@ function pg_order_line_stayed_units_sql($status_ready = null, $refunds_known = n
     $returns = $asks ? pg_returns_ready() : true;
     $returned = $returns ? pg_order_line_returned_sql('order_items') : '0';
     $recorded = ($returns && (!$asks || pg_schema_has('order_returns', 'refund_amount')))
-        ? str_replace('rt.refunded_at > 0', 'rt.refunded_at > 0 AND rt.refund_amount = 0', $returned)
+        ? pg_order_line_returned_sql('order_items', 'recorded')
         : '0';
 
     return "(CASE WHEN " . $before . " <= " . $recorded . " OR order_items.quantity <= " . $returned . " THEN 0"
@@ -1690,19 +1722,28 @@ function pg_order_list_quick_counts_sql($base_sql, $today, $paid_known, $status_
 /**
  * The query behind the main menu's Orders count: the orders the quick filter
  * "To ship" keeps over every period and every other filter, with the order
- * date of the oldest of them (n, oldest).
+ * date of the oldest of them and how many were placed before a moment (n,
+ * oldest, older).
+ *
+ * It starts at the lines, not at the orders: few lines of an old shop are
+ * unsent, and only their orders are read. The LEFT JOIN keeps that order; a
+ * line without its order counts nothing. The older ones are told apart in the
+ * figure: a date in the WHERE makes the server start at the orders.
  *
  * @param string $today        Y-m-d
  * @param bool   $paid_known   whether orders.paid_at exists
  * @param bool   $status_ready whether the parcel status column exists
  * @param bool|null $refunds_known as for pg_order_list_quick_sql()
+ * @param int    $since        Unix time the older ones were placed before
  * @return string
  */
-function pg_order_to_ship_menu_sql($today, $paid_known, $status_ready, $refunds_known = null)
+function pg_order_to_ship_menu_sql($today, $paid_known, $status_ready, $refunds_known = null, $since = 0)
 {
-    return "SELECT COUNT(*) AS n, MIN(orders.order_date) AS oldest
-        FROM orders
-        WHERE " . pg_order_list_quick_sql('to_ship', $today, $paid_known, $status_ready, null, null, null, $refunds_known);
+    return "SELECT COUNT(DISTINCT orders.id) AS n, MIN(orders.order_date) AS oldest,
+            COUNT(DISTINCT CASE WHEN orders.order_date < " . (int) $since . " THEN orders.id END) AS older
+        FROM order_items AS a
+        LEFT JOIN orders ON orders.id = a.order_id
+        WHERE " . pg_order_list_quick_sql('to_ship_line', $today, $paid_known, $status_ready, null, null, null, $refunds_known);
 }
 
 /**
@@ -1777,32 +1818,36 @@ function pg_order_to_ship_menu_url($oldest, $now)
 }
 
 /**
- * The main menu's Orders count: the orders to ship and the date of the
- * oldest, read once a page and kept in the session for a minute, since the
- * count reads every complete order and the menu is drawn on every panel page.
+ * The main menu's Orders count: the orders to ship, the date of the oldest
+ * and, for the dashboard's quiet line (pg_older_orders_line()), how many are
+ * from before the shipping lane's window. The count reads every order line and
+ * the menu is drawn on every panel page, so one request a minute works it out
+ * for the whole site (pg_menu_count_kept()).
  *
- * @return array array('count' => int, 'oldest' => int Unix time or 0)
+ * No page waits for it: when the minute has run out the page draws the last
+ * number and the browser asks for the new one (includes/fn/menu_to_ship.php).
+ *
+ * @param bool $now whether the count is worked out here when it is due
+ * @return array array('count' => int, 'oldest' => int Unix time or 0,
+ *               'older' => int), and 'late' => true when a newer number is
+ *               to be asked for
  */
-function pg_order_to_ship_menu_count()
+function pg_order_to_ship_menu_count($now = false)
 {
     static $result = null;
 
-    if ($result !== null) {
-        return $result;
-    }
+    if ($now || ($result === null)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_counts.php');
 
-    $kept = $_SESSION['software']['menu_counts']['to_ship'] ?? null;
+        $result = pg_menu_count_kept('to_ship', function () {
+            require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
 
-    if (is_array($kept) && (($kept['at'] ?? 0) > (time() - 60)) && (($kept['at'] ?? 0) <= time())) {
-        $result = array('count' => (int) ($kept['count'] ?? 0), 'oldest' => (int) ($kept['oldest'] ?? 0));
-        return $result;
-    }
+            $since = pg_dashboard_ops_shipping_scope()['since'];
+            $row = pg_menu_count_row(pg_order_to_ship_menu_sql(date('Y-m-d'), pg_schema_has('orders', 'paid_at'), pg_shipment_rows_ready(), null, $since));
 
-    $row = db_item(pg_order_to_ship_menu_sql(date('Y-m-d'), pg_schema_has('orders', 'paid_at'), pg_shipment_rows_ready()));
-    $result = array('count' => (int) ($row['n'] ?? 0), 'oldest' => (int) ($row['oldest'] ?? 0));
-
-    if (isset($_SESSION)) {
-        $_SESSION['software']['menu_counts']['to_ship'] = $result + array('at' => time());
+            return ($row === null) ? null : array('count' => (int) $row['n'], 'oldest' => (int) $row['oldest'], 'older' => (int) $row['older']);
+        }, null, !$now);
     }
 
     return $result;
@@ -1997,15 +2042,16 @@ function pg_order_list_product_sql($product_id, $active, $bundles = false)
  * @param bool   $ready   order_item_components exists
  * @return string
  */
-function pg_order_list_bundle_name_sql($pattern, $ready)
+function pg_order_list_bundle_name_sql($pattern, $ready, $titled = false)
 {
     if (!$ready) {
         return '';
     }
 
     return ' OR (order_items.id IN (SELECT order_item_components.order_item_id FROM order_item_components'
-        . ' INNER JOIN products ON products.id = order_item_components.product_id'
-        . ' WHERE (products.name LIKE ' . $pattern . ') OR (products.short_description LIKE ' . $pattern . ')))';
+        . ($titled ? ' LEFT' : ' INNER') . ' JOIN products ON products.id = order_item_components.product_id'
+        . ' WHERE (products.name LIKE ' . $pattern . ') OR (products.short_description LIKE ' . $pattern . ')'
+        . ($titled ? ' OR (order_item_components.product_title LIKE ' . $pattern . ')' : '') . '))';
 }
 
 /**

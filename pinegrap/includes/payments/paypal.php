@@ -31,6 +31,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_refund_result.php');
+
 function pg_payment_paypal_capabilities()
 {
     return array('partial_refund', 'order_currency');
@@ -64,7 +66,7 @@ function pg_payment_paypal_fields()
         array(
             'name'       => 'webhook_id',
             'label'      => lang('Webhook ID'),
-            'help'       => lang('Add the webhook address above to the same REST API app with the events Payment capture completed and Payment capture denied, and copy its webhook ID here; without it PayPal\'s messages are refused.'),
+            'help'       => lang('Add the webhook address above to the same REST API app with the events Payment capture completed, Payment capture denied and Payment refund failed, and copy its webhook ID here; without it PayPal\'s messages are refused.'),
             'max_length' => 64,
         ),
     );
@@ -161,6 +163,11 @@ function pg_payment_paypal_complete($order, $amount, $return, $state)
 function pg_payment_paypal_refund($order, $amount, $lines)
 {
     return pg_payment_paypal_refund_with($order, $amount, pg_payment_paypal_settings(), 'pg_payment_paypal_request');
+}
+
+function pg_payment_paypal_refund_result($order, $sent)
+{
+    return pg_payment_paypal_refund_result_with($order, $sent, pg_payment_paypal_settings(), 'pg_payment_paypal_request');
 }
 
 function pg_payment_paypal_cancel($order, $transaction_id)
@@ -997,11 +1004,14 @@ function pg_payment_paypal_capture_unclear($call)
  * @param string|null $value      the amount as PayPal's text; null refunds
  *                                what is left of the capture
  * @param string      $request_id
+ * @param string      $key        the refund's own name, kept by PayPal as its
+ *                                custom_id; '' for none
  * @return array pg_payment_paypal_read()
  */
-function pg_payment_paypal_refund_call($http, $settings, $token, $capture_id, $value, $request_id)
+function pg_payment_paypal_refund_call($http, $settings, $token, $capture_id, $value, $request_id, $key = '')
 {
-    $body = ($value === null) ? array() : array('amount' => array('currency_code' => $settings['currency'], 'value' => $value));
+    $body = (($value === null) ? array() : array('amount' => array('currency_code' => $settings['currency'], 'value' => $value)))
+        + (($key !== '') ? array('custom_id' => $key) : array());
 
     return pg_payment_paypal_call($http, $settings, $token, 'POST', '/v2/payments/captures/' . $capture_id . '/refund', $body, $request_id);
 }
@@ -1047,10 +1057,11 @@ function pg_payment_paypal_refund_with($order, $amount, $settings, $http)
         return pg_payment_failure(($token['message'] !== '') ? $token['message'] : lang('The payment service could not be reached.'), array('message' => $token['message']));
     }
 
-    // The same refund asked twice before the first was recorded (a double
-    // click) carries the same id, and PayPal makes it once.
+    // The same refund asked twice carries the same id, and PayPal makes it
+    // once.
+    $key = pg_payment_refund_key($order);
     $call = pg_payment_paypal_refund_call($http, $settings, $token['token'], $capture_id, $value,
-        'pg-refund-' . sha1(pg_payment_paypal_order_value($order, 'id') . '|' . $capture_id . '|' . (int) $amount . '|' . pg_payment_paypal_order_value($order, 'refunded_amount')));
+        'pg-refund-' . (($key !== '') ? $key : sha1(pg_payment_paypal_order_value($order, 'id') . '|' . $capture_id . '|' . (int) $amount . '|' . pg_payment_paypal_order_value($order, 'refunded_amount'))), $key);
 
     if ($call['code'] === 'unreached') {
         return pg_payment_unclear(lang('The payment service could not be reached.'), array('message' => $call['message']));
@@ -1059,10 +1070,7 @@ function pg_payment_paypal_refund_with($order, $amount, $settings, $http)
     $refund_status = ($call['ok'] && isset($call['body']['status']) && is_string($call['body']['status'])) ? $call['body']['status'] : '';
     $reference = ($call['ok'] && isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
 
-    // A server error, an answer without PayPal's error code (not JSON) or a
-    // 2xx that names no refund status: the refund may have been made, so the
-    // caller books it unconfirmed instead of offering it again.
-    if ((!$call['ok'] && (($call['status'] >= 500) || ($call['code'] === ''))) || ($call['ok'] && ($refund_status === ''))) {
+    if (pg_payment_paypal_refund_unclear($call, $refund_status)) {
         return pg_payment_unclear(lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), array('message' => ($call['message'] !== '') ? $call['message'] : 'refund answer without a status'));
     }
 
@@ -1080,6 +1088,83 @@ function pg_payment_paypal_refund_with($order, $amount, $settings, $http)
         'amount'           => ($given !== null) ? $given : (int) $amount,
         'refund_reference' => $reference,
     );
+}
+
+/**
+ * Whether a refund PayPal did not confirm may have been made all the same: no
+ * answer, a server error, an answer without PayPal's error code (not JSON) or
+ * a 2xx that names no refund status. Pure.
+ *
+ * @param array  $call          pg_payment_paypal_refund_call()
+ * @param string $refund_status '' when the answer named none
+ * @return bool
+ */
+function pg_payment_paypal_refund_unclear($call, $refund_status)
+{
+    return ($call['code'] === 'unreached')
+        || (!$call['ok'] && (($call['status'] >= 500) || ($call['code'] === '')))
+        || ($call['ok'] && ($refund_status === ''));
+}
+
+/**
+ * What became of a refund whose answer was lost. PayPal lists a capture's
+ * refunds only on the PayPal order it belongs to, which the capture names;
+ * the refund is found there by its custom_id.
+ *
+ * @param array    $order    orders row (transaction_id)
+ * @param array    $sent     key, amount, at
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer (pg_payment_refund_found())
+ */
+function pg_payment_paypal_refund_result_with($order, $sent, $settings, $http)
+{
+    // The order's own currency: its amounts are kept in it (order_currency.php).
+    $settings = pg_payment_paypal_order_settings($settings, $order);
+    $capture_id = pg_payment_paypal_order_value($order, 'transaction_id');
+
+    if (!pg_payment_paypal_id_valid($capture_id)) {
+        return pg_payment_refund_unknown('not a PayPal capture id: ' . $capture_id);
+    }
+
+    $token = pg_payment_paypal_token($settings, $http);
+
+    if ($token['token'] === '') {
+        return pg_payment_refund_unknown($token['message']);
+    }
+
+    $capture = pg_payment_paypal_call($http, $settings, $token['token'], 'GET', '/v2/payments/captures/' . $capture_id);
+    $paypal_id = $capture['ok'] ? ($capture['body']['supplementary_data']['related_ids']['order_id'] ?? '') : '';
+
+    if (!pg_payment_paypal_id_valid($paypal_id)) {
+        return pg_payment_refund_unknown($capture['ok'] ? 'capture ' . $capture_id . ' names no PayPal order' : $capture['message']);
+    }
+
+    $read = pg_payment_paypal_call($http, $settings, $token['token'], 'GET', '/v2/checkout/orders/' . $paypal_id);
+    $payments = $read['ok'] ? (pg_payment_paypal_unit($read['body'])['payments'] ?? null) : null;
+
+    if (!is_array($payments) || !is_array($payments['refunds'] ?? array())) {
+        return pg_payment_refund_unknown($read['ok'] ? 'PayPal order ' . $paypal_id . ' lists no payments' : $read['message']);
+    }
+
+    $states = array('COMPLETED' => 'refunded', 'PENDING' => 'pending', 'FAILED' => 'failed', 'CANCELLED' => 'failed');
+    $refunds = array();
+
+    foreach ($payments['refunds'] ?? array() as $refund) {
+        $refund = is_array($refund) ? $refund : array();
+        $status = is_string($refund['status'] ?? null) ? $refund['status'] : '';
+        $made = is_string($refund['create_time'] ?? null) ? strtotime($refund['create_time']) : false;
+        $refunds[] = array(
+            'key'       => is_string($refund['custom_id'] ?? null) ? $refund['custom_id'] : '',
+            'amount'    => pg_payment_hundredths($refund['amount']['value'] ?? null),
+            'state'     => $states[$status] ?? '',
+            'reference' => is_string($refund['id'] ?? null) ? $refund['id'] : '',
+            'at'        => ($made !== false) ? $made : null,
+        );
+    }
+
+    // A currency PayPal counts in whole units has no text for a fraction.
+    return pg_payment_refund_found(array('step' => (pg_payment_paypal_value(150, $settings['currency']) === '') ? 100 : 1) + $sent, $refunds);
 }
 
 /**
@@ -1108,7 +1193,8 @@ function pg_payment_paypal_cancel_with($order, $transaction_id, $settings, $http
         return pg_payment_failure(($token['message'] !== '') ? $token['message'] : lang('The payment service could not be reached.'), array('message' => $token['message']));
     }
 
-    $call = pg_payment_paypal_refund_call($http, $settings, $token['token'], $capture_id, null, 'pg-cancel-' . $capture_id);
+    $key = pg_payment_refund_key($order);
+    $call = pg_payment_paypal_refund_call($http, $settings, $token['token'], $capture_id, null, ($key !== '') ? 'pg-refund-' . $key : 'pg-cancel-' . $capture_id, $key);
     $refund_status = ($call['ok'] && isset($call['body']['status']) && is_string($call['body']['status'])) ? $call['body']['status'] : '';
 
     if (in_array($refund_status, array('COMPLETED', 'PENDING'), true) && isset($call['body']['id']) && is_string($call['body']['id'])) {
@@ -1117,7 +1203,9 @@ function pg_payment_paypal_cancel_with($order, $transaction_id, $settings, $http
 
     $message = ($call['message'] !== '') ? $call['message'] : 'refund ' . ($refund_status !== '' ? $refund_status : 'not made');
 
-    return pg_payment_failure($message, array('message' => $message));
+    return pg_payment_paypal_refund_unclear($call, $refund_status)
+        ? pg_payment_unclear($message, array('message' => $message))
+        : pg_payment_failure($message, array('message' => $message));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1165,6 +1253,8 @@ function pg_payment_paypal_verify_body($headers, $body, $webhook_id)
  *
  *   PAYMENT.CAPTURE.COMPLETED  paid: a capture PayPal had left pending settled
  *   PAYMENT.CAPTURE.DENIED     cancelled: PayPal refused it; nothing was taken
+ *   PAYMENT.REFUND.FAILED      failed: a refund PayPal had accepted came back;
+ *                              raw.refund names it (key, reference, message)
  *
  * Every other event is ignored. The order is named by the capture's
  * custom_id (the store order's id, set when the PayPal order was created),
@@ -1223,6 +1313,22 @@ function pg_payment_paypal_notify_with($headers, $body, $settings, $http)
 
     $raw = array('signature' => 'valid', 'event' => $type, 'id' => (isset($capture['id']) && is_string($capture['id'])) ? $capture['id'] : '');
     $ignored = array('success' => false, 'error' => lang('This message is not used.'), 'raw' => array('ignored' => true) + $raw);
+
+    // The resource is the refund here, not the capture.
+    if (($type === 'PAYMENT.REFUND.FAILED') && pg_payment_paypal_id_valid($raw['id'])) {
+        return array(
+            'success'          => true,
+            'status'           => 'failed',
+            'amount'           => pg_payment_hundredths($capture['amount']['value'] ?? null),
+            'refund_reference' => $raw['id'],
+            'log'              => array(pg_log_lang(array('string' => 'PayPal reports that refund {var:1} failed', 'vars' => array($raw['id'])))),
+            'raw'              => $raw + array('refund' => array(
+                'key'       => is_string($capture['custom_id'] ?? null) ? $capture['custom_id'] : '',
+                'reference' => $raw['id'],
+                'message'   => is_string($capture['status_details']['reason'] ?? null) ? $capture['status_details']['reason'] : '',
+            )),
+        );
+    }
 
     if (!in_array($type, array('PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED'), true) || !pg_payment_paypal_id_valid($raw['id'])) {
         return $ignored;

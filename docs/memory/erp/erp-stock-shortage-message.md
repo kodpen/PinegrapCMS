@@ -22,8 +22,8 @@ module: stock_locations
 ## Where is the figure from?
 - `erp_stock_apply_pending()` notes for each move what it asked of the count and what it changed (`erp_stock_changed()`, kept for the request only, no column). `erp_stock_shortages()` reads it, `erp_stock_shortage_warnings()` words it.
 - A move another request applied first is not in the note, so nothing is said for it.
-- Shown by `add_erp_return.php` and the cancel of `edit_erp_invoice.php`. An order's invoice moves no count, so the order's own cancel has nothing to say. The site API's answer is the invoice and has no place for a warning.
+- Shown by `add_erp_return.php` and the cancel of `edit_erp_invoice.php`. An order's invoice moves no count, so the order's own cancel has nothing to say. The site API does not say it.
 
 Tests: `tests/erp_stock_shortage_test.php`.
 
-Related: docs/memory/erp/erp-stock-undo.md, docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/erp/erp-stock-count.md
+Related: docs/memory/erp/erp-stock-measure-notice.md, docs/memory/erp/erp-stock-undo.md, docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/erp/erp-stock-count.md

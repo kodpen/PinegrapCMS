@@ -201,6 +201,7 @@ function pg_visitor_pages_join(array $google, array $landing, array $views, arra
 
         $rows[$key]['page_id'] = (int) $page['page_id'];
         $rows[$key]['score'] = !empty($page['scored']) ? (int) $page['seo_score'] : null;
+        $rows[$key]['score_stale'] = !empty($page['stale']);
     }
 
     foreach ($rows as $key => $item) {
@@ -283,12 +284,20 @@ function pg_visitor_pages_views($first, $last)
         return array();
     }
 
-    $rows = db_items("SELECT page_name, item_type, item_id, SUM(views) AS views
-        FROM visitor_content_hourly
-        WHERE stat_date >= '" . e($first) . "' AND stat_date <= '" . e($last) . "'
-        GROUP BY page_name, item_type, item_id
-        ORDER BY views DESC
-        LIMIT " . PG_VISITOR_PAGES_DEPTH);
+    // Grouped by the name's checksums and the name read by the first row of
+    // each group: with the name itself the temporary table is too wide for
+    // memory on a site with many pages.
+    $rows = db_items("SELECT first_row.page_name, first_row.item_type, first_row.item_id, ranked.total_views AS views
+        FROM (
+            SELECT MIN(part.first_id) AS first_id, SUM(part.part_views) AS total_views
+            FROM " . pg_visitor_content_parts_sql("stat_date >= '" . e($first) . "' AND stat_date <= '" . e($last) . "'") . " AS part
+            INNER JOIN visitor_content_hourly AS named ON named.id = part.first_id
+            GROUP BY " . pg_visitor_name_group_sql(false, 'named.page_name') . ", named.item_type, named.item_id
+            ORDER BY total_views DESC, first_id ASC
+            LIMIT " . PG_VISITOR_PAGES_DEPTH . "
+        ) AS ranked
+        INNER JOIN visitor_content_hourly AS first_row ON first_row.id = ranked.first_id
+        ORDER BY ranked.total_views DESC, ranked.first_id ASC");
 
     return is_array($rows) ? $rows : array();
 }
@@ -298,7 +307,7 @@ function pg_visitor_pages_views($first, $last)
  * their SEO scores.
  *
  * @param array $keys page keys
- * @return array list of array('page_id', 'page_name', 'page_home', 'seo_score', 'scored')
+ * @return array list of array('page_id', 'page_name', 'page_home', 'seo_score', 'scored', 'stale')
  */
 function pg_visitor_pages_records(array $keys)
 {
@@ -326,6 +335,9 @@ function pg_visitor_pages_records(array $keys)
         }
 
         $row['scored'] = pg_seo_row_scored($row);
+        // Changed since it was scored: the screen shows the last score, an
+        // application is given none (api_page_figures()).
+        $row['stale'] = ((int) $row['seo_analysis_current'] !== 1);
         $out[] = $row;
     }
 

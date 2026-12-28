@@ -48,6 +48,8 @@ function pg_announce($event, $data = array(), $options = array())
         return 0;
     }
 
+    $data = pg_event_order_follow($event, (array) $data);
+
     // The workspace hears about it first, and whether or not the API is here:
     // a site with no webhooks still wants the new order in its channel.
     // The option kept is what its copy alone says, never a webhook's body.
@@ -74,6 +76,20 @@ function pg_announce($event, $data = array(), $options = array())
 
     // Recorded above already: the queue must not hold the event twice.
     return (int) api_webhook_enqueue($event, (array) $data, true);
+}
+
+// The events of an order itself also say which order it follows, so a listener
+// tells a new sale from an exchange or goods sent again.
+function pg_event_order_follow($event, array $data)
+{
+    if (empty($data['id']) || !in_array($event, array('order.created', 'order.status_changed', 'order.shipped', 'order.delivered',
+        'order.packed', 'order.pack_short', 'order.cancelled'), true)) {
+        return $data;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_fields.php');
+
+    return $data + pg_order_follow_event_fields((int) $data['id']);
 }
 
 // What runs in this request when something is announced.
@@ -121,13 +137,22 @@ function pg_announce_listeners($event, $data)
     }
 }
 
+// The number of an order or a document an event names by its id, as people
+// know it; null for none: no record behind the id, a cart, a draft. Pure.
+function pg_event_number($number)
+{
+    $number = (string) $number;
+
+    return (($number === '') || ($number === '0')) ? null : $number;
+}
+
 // What customer.consent_changed carries for a consent_log row, or null when
 // the row announces nothing: a cookie answer (no customer), a pending one (no
-// answer yet), an import (a bulk path), an erasure (the customer is gone), or
+// answer yet), an import (a bulk path), an erasure (the customer is gone), the upgrade, or
 // no customer record to name.
 function pg_consent_changed_event($id, $row, $contact_id)
 {
-    if (($row['channel'] === 'cookie') || ($row['status'] === 'pending') || in_array($row['source'], array('import', 'erasure'), true) || ((int) $contact_id <= 0)) {
+    if (($row['channel'] === 'cookie') || ($row['status'] === 'pending') || in_array($row['source'], array('import', 'erasure', 'upgrade'), true) || ((int) $contact_id <= 0)) {
         return null;
     }
 
@@ -361,6 +386,12 @@ function pg_event_workspace_events()
         'order.return.approved',
         'order.return.received',
         'order.return.refunded',
+        'order.withdrawal.received',
+        'order.withdrawal.handled',
+        'order.withdrawal.refused',
+        'order.proof.sent',
+        'order.proof.approved',
+        'order.proof.changes_requested',
         'cart_quote.created',
         'cart_quote.ordered',
         'marketplace.order.imported',
@@ -396,6 +427,9 @@ function pg_event_workspace_events()
         'referral.rewarded',
         'course.completed',
         'ticket.checked_in',
+        'calendar_event.reservation_moved',
+        'calendar_event.reservation_reduced',
+        'calendar_day.closed',
         'feedback.received',
         'feedback.detractor',
         'volunteer.applied',

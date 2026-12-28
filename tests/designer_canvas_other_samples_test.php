@@ -60,7 +60,7 @@ function test_canvas_loop_position()
 
 // Every kind's sample answers, written as the page writes it: the stars
 // match the rating, the counts the rows, the current language is active
-// on the card alone, and only the all-day flag is empty.
+// on the card alone, and only the event's flags that do not hold are empty.
 function test_canvas_region_samples()
 {
 	$got = _canvas_other_samples_run("var c = _sdRegionSample('comments'), e = _sdRegionSample('calendar_view'), l = _sdRegionSample('language_switcher');\n"
@@ -71,5 +71,6 @@ function test_canvas_region_samples()
 		. "  +l.__language_count === rows.length + 1, l.__language_active_class === 'active' && rows.every(function (r) { return r.__language_active_class === ''; }),\n"
 		. "  _sdRegionSample('nothing'), empty]));\n");
 	if ($got === null) return;
-	pg_assert_same(array(true, true, true, true, true, true, null, array('__event_is_all_day', '__event_is_all_day')), $got);
+	$event = array('__event_is_all_day', '__event_is_full', '__event_began_earlier');
+	pg_assert_same(array(true, true, true, true, true, true, null, array_merge($event, $event)), $got);
 }

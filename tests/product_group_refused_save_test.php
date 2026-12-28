@@ -79,7 +79,7 @@ function test_product_group_chosen_count_counts_the_rows_chosen_shows()
 	// A child group row is chosen (applyFilter() shows it in Chosen), so the
 	// count beside Chosen counts it too.
 	pg_assert_false(strpos($html, '$count.text($ticked.length)') !== false, 'the count is not the ticked products alone');
-	pg_assert_contains('$count.text($tbody.children("tr").filter(function() { return isChosen(this); }).length)', $html, 'the count is the chosen rows');
+	pg_assert_contains('$count.text($tbody.children("tr").filter(function() { return isChosen(this); }).length + unseen)', $html, 'the count is the chosen rows, and the members without one');
 }
 
 // Edit Product Group drew its name as a plain input: a refused save (blank

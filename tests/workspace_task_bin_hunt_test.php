@@ -79,7 +79,7 @@ function test_workspace_task_bin_hunt_links_leave_out_deleted()
 	pg_assert_contains("ws_task_live_sql('w')", $map, 'the waiting end');
 	pg_assert_contains("ws_task_live_sql('b')", $map, 'the blocking end');
 	pg_assert_contains('ws_task_links_map(', workspace_task_bin_hunt_body('/includes/workspace/task_links.php', 'ws_task_links_detail'), 'Dependencies');
-	pg_assert_contains('ws_task_links_map(', workspace_task_bin_hunt_body('/includes/workspace/api_resources.php', 'ws_api_task_present'), 'blocked_by and blocks of one task');
+	pg_assert_contains('ws_task_links_map(', workspace_task_bin_hunt_body('/includes/workspace/api_resources.php', 'ws_api_tasks_known'), 'blocked_by and blocks in the API');
 }
 
 function test_workspace_task_bin_hunt_question_closes_on_a_quick_press()
@@ -104,6 +104,7 @@ function test_workspace_task_bin_hunt_view_follows()
 
 function test_workspace_task_bin_hunt_card_menu_deletes()
 {
-	pg_assert_contains('[\'task_can_delete\'] = ws_task_can_delete(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), 'who may');
+	pg_assert_contains('[\'task_can_delete\'] = $task_cards[(int) $row[\'task_id\']][\'can_delete\'];', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), 'the card says who may');
+	pg_assert_contains('=> ws_task_can_delete(', workspace_task_bin_hunt_body('/includes/workspace/tasks.php', 'ws_task_cards'), 'who may');
 	pg_assert_contains('can_delete: canDelete', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the card\'s menu');
 }

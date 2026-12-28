@@ -26,10 +26,10 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 	exit;
 }
 
-$pg_unasked_db = new PDO('sqlite::memory:');
-$pg_unasked_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pg_unasked_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 500; }, 0);
-$pg_unasked_db->sqliteCreateFunction('IF', function ($is, $then, $else) { return $is ? $then : $else; }, 3);
+require_once(__DIR__ . '/sqlite.php');
+$pg_unasked_db = pg_test_sqlite();
+pg_test_sqlite_function($pg_unasked_db, 'UNIX_TIMESTAMP', function () { return 500; }, 0);
+pg_test_sqlite_function($pg_unasked_db, 'IF', function ($is, $then, $else) { return $is ? $then : $else; }, 3);
 $pg_unasked_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT NOT NULL DEFAULT 1, user INT DEFAULT 0, timestamp INT DEFAULT 0'
 	. ', ' . implode(' TEXT, ', array('first_name', 'last_name', 'company', 'business_address_1', 'business_address_2', 'business_city', 'business_state', 'business_country', 'business_zip_code', 'business_phone', 'mobile_phone', 'description')) . ' TEXT'
 	. ($pg_unasked_input['ready'] ? ', opt_in_unasked INT NOT NULL DEFAULT 0' : '') . ')');
@@ -72,6 +72,7 @@ function pg_privacy_normalize_email($email) { return strtolower(trim((string) $e
 function pg_privacy_person_token($email) { return ''; }
 function pg_audit_fetch_by($table, $column, $value) { return array(4 => array(), 9 => array()); }
 function pg_audit_fetch_many($table, $ids) { return array(); }
+function pg_session_signed_in() { return false; }
 function pg_audit_record($action, $table, $id) { }
 function pg_audit_record_many($action, $table, $rows) { }
 function pg_audit_site_record_many($action, $table, $rows) { }
@@ -113,7 +114,8 @@ require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
 
 // The other writers, out of the modules they are in.
-foreach (array(
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
 	'includes/fn/privacy.php' => array('pg_consent_contact_opt_in'),
 	'includes/fn/core.php' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'),
 	'includes/fn/list_paging.php' => array('pg_list_search_fold', 'pg_list_search_bare'),
@@ -128,14 +130,9 @@ foreach (array(
 	'includes/fn/email_campaign_create.php' => array('pg_email_campaign_find_recipients', 'pg_email_campaign_pick_recipients'),
 	'includes/workspace/changes.php' => array('ws_change_contact_address_kept'),
 	'includes/workspace/contact_opt_in_undo.php' => array('ws_contact_opt_in_set_sql', 'ws_contact_opt_in_others_back'),
-) as $pg_unasked_file => $pg_unasked_names) {
-	$pg_unasked_source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $pg_unasked_file));
-
-	foreach ($pg_unasked_names as $pg_unasked_name) {
-		preg_match('/^function ' . $pg_unasked_name . '\(.*?^}/ms', $pg_unasked_source, $pg_unasked_found);
-		eval(str_replace(array('mysqli_fetch_assoc(', 'mysqli_insert_id(db::$con)'), array('fetch(', 'insert_id()'), $pg_unasked_found[0]));
-	}
-}
+), '', function ($code) {
+	return str_replace(array('mysqli_fetch_assoc(', 'mysqli_insert_id(db::$con)'), array('fetch(', 'insert_id()'), $code);
+});
 
 require(PG_FUNCTIONS_DIR . '/includes/import/shopify.php');
 require(PG_FUNCTIONS_DIR . '/includes/import/squarespace.php');

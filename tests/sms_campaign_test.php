@@ -103,7 +103,7 @@ function test_sms_campaign_audience_pick()
 	$included = array(
 		array('id' => '11', 'mobile_phone' => '0532 111 22 33'),
 		array('id' => '12', 'mobile_phone' => '+90 532 111 22 33'),
-		array('id' => '13', 'mobile_phone' => '0544 999 88 77'),
+		array('id' => '13', 'mobile_phone' => '0555 555 55 55'),
 		array('id' => '14', 'mobile_phone' => 'yok'),
 		array('id' => '15', 'mobile_phone' => '05055554433'),
 	);
@@ -112,7 +112,7 @@ function test_sms_campaign_audience_pick()
 	);
 
 	pg_assert_same(
-		array('905321112233' => 11, '905449998877' => 13),
+		array('905321112233' => 11, '905555555555' => 13),
 		pg_sms_campaign_audience_pick($included, $excluded));
 }
 
@@ -138,7 +138,7 @@ function test_sms_campaign_queue_goes_through_the_sms_layer()
 	$enqueue = function ($to, $text, $kind, $options) use (&$calls) {
 		$calls[] = array($to, $text, $kind, $options);
 
-		if ($to === '+905449998877') {
+		if ($to === '+905555555555') {
 			return array('ok' => false, 'row' => 0, 'duplicate' => false, 'error' => 'No SMS consent.');
 		}
 
@@ -147,7 +147,7 @@ function test_sms_campaign_queue_goes_through_the_sms_layer()
 
 	$counts = pg_sms_campaign_queue(
 		array('id' => '7', 'body' => 'Yaz indirimi'),
-		array('905321112233' => 11, '905449998877' => 13, '905550000000' => 15),
+		array('905321112233' => 11, '905555555555' => 13, '905550000000' => 15),
 		1000,
 		$enqueue);
 

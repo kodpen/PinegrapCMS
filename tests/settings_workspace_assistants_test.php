@@ -56,11 +56,9 @@ function test_settings_workspace_assistants_sections_and_anchors()
 
 	pg_assert_contains("'gate'  => 'workspace',", $entry, 'gated by the Workspace settings right');
 	pg_assert_contains("'pgset-ws-claude'            => lang('Claude in the channels'),", $entry, 'Claude is a section');
-	pg_assert_contains("'pgset-ws-bulk'              => lang('Bulk changes by the assistants'),", $entry, 'Bulk changes is a section');
-	pg_assert_true(strpos($entry, "'pgset-ws-mcp'") < strpos($entry, "'pgset-ws-bulk'"), 'the MCP servers come before Bulk changes');
+	pg_assert_false(strpos($entry, "'pgset-ws-bulk'") !== false, 'Bulk changes left for Accounts and sign-in');
 	pg_assert_false(strpos($entry, "'pgset-ws-assistants-screen'") !== false, 'no link card left');
 	pg_assert_same(array('workspace_assistants', 'pgset-ws-claude'), pg_settings_legacy_anchors()['ws-claude'] ?? null, 'the old Claude anchor');
-	pg_assert_same(array('workspace_assistants', 'pgset-ws-bulk'), pg_settings_legacy_anchors()['ws-bulk'] ?? null, 'the old Bulk changes anchor');
 	pg_assert_contains("'pgset-ws-voice'             => lang('Voice message transcripts'),", $entry, 'voice is a section');
 	pg_assert_true(strpos($entry, "'pgset-ws-ai'") < strpos($entry, "'pgset-ws-voice'"), 'voice comes after Pinegrap AI');
 	pg_assert_true(strpos($entry, "'pgset-ws-voice'") < strpos($entry, "'pgset-ws-mcp'"), 'and before the MCP servers');
@@ -136,7 +134,6 @@ function test_settings_workspace_assistants_save_module()
 	pg_assert_contains("ws_claude_settings_input(\$_POST, 'ws_')", $save, 'the dialog\'s names');
 	pg_assert_contains('ws_claude_settings_changed(', $save, 'an unchanged connection is not written');
 	pg_assert_contains("\$liveform->mark_error('ws_claude_' . \$ws_field, \$ws_sentence);", $save, 'a refusal is marked on its field');
-	pg_assert_contains("post_value('ws_bulk_card') !== null", $save, 'the bulk switch only when its card came');
 	pg_assert_contains("ws_claude_settings_post(\$ws_viewer, \$ws_action, \$liveform, \$user, true);", $save, 'the buttons run after the save');
 	pg_assert_true(strpos($save, 'ws_claude_settings_save(') < strpos($save, 'ws_claude_settings_post('), 'the save before the button');
 
@@ -152,9 +149,6 @@ function test_settings_workspace_assistants_save_module()
 	// A key refused on the old screen is an error there, as before.
 	$key = settings_workspace_assistants_test_function('includes/workspace/claude.php', 'ws_claude_key_post');
 	pg_assert_contains("\$refuse = function (\$sentence) use (\$liveform) {\n            \$liveform->add_error(\$sentence);", $key, 'the old screen\'s refusal');
-
-	$bulk = settings_workspace_assistants_test_function('includes/workspace/bulk.php', 'ws_bulk_settings_post');
-	pg_assert_contains("ws_bulk_settings_save(!empty(\$_POST['bulk_delete']));", $bulk, 'the old bulk save');
 }
 
 function test_settings_workspace_assistants_cards_have_no_form_in_the_dialog()
@@ -176,11 +170,6 @@ function test_settings_workspace_assistants_cards_have_no_form_in_the_dialog()
 	foreach (array('app_id') as $field) {
 		pg_assert_contains("\$select(\$field_name('" . $field . "'), ", $card, $field . ' named for the screen');
 	}
-
-	$bulk = settings_workspace_assistants_test_function('includes/workspace/bulk.php', 'ws_bulk_settings_card');
-	pg_assert_contains("name=\"' . (\$dialog ? 'ws_bulk_delete' : 'bulk_delete') . '\"", $bulk, 'the switch');
-	pg_assert_contains('<input type="hidden" name="ws_bulk_card" value="1">', $bulk, 'the marker');
-	pg_assert_true(strpos($bulk, 'if ($dialog) {') < strpos($bulk, '<form method="post"'), 'the form is the old screen\'s');
 }
 
 function test_settings_workspace_assistants_secret_drawer()

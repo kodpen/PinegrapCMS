@@ -17,10 +17,10 @@ module: product_parts
 - `ws_pr_check()` from `ws_change_check()` (proposal and apply, so as the person who applies it): each picture a file the image picker offers that person (`pg_picker_where_for()` of kind image); each option of its attribute; a variant set member keeps its set's hold (`pg_variant_set_member_check()`); each market exists.
 
 ## Which tier?
-- Pictures, options, catalog name, zones 2; compare-at price and prices by market 3: `ws_change_money_kinds()` (money, market_prices) in `ws_change_tier()` and `ws_assist_change_tier()`.
+- Pictures, options, catalog name 2; zones 3 (`change-tier-fields.md`); compare-at price and prices by market 3: `ws_change_money_kinds()` (money, market_prices) in `ws_change_tier()` and `ws_assist_change_tier()`.
 
 ## How is it written?
-- `ws_change_write_product()` writes the other fields, then `ws_pr_write()`: pictures and options through `pg_product_images_write()` / `pg_product_options_write()` (`includes/fn/product_parts.php`), which PATCH /products calls too with `api_exec`; prices by market through `pg_market_prices_save()`; the rest as the screen. The product.updated event, the audit line, the marketplace queue and the SEO mark stay the writer's own.
+- `ws_change_write_product()` writes the other fields, then `ws_pr_write()`: pictures through `pg_product_images_write()` (their alt texts: `commerce/product-pictures-order-alt.md`), options through `pg_product_options_write()` (`includes/fn/product_parts.php`), which PATCH /products calls too with `api_exec`; prices by market through `pg_market_prices_save()`; the rest as the screen. The product.updated event, the audit line, the marketplace queue and the SEO mark stay the writer's own.
 
 ## What is left out on purpose?
 - The record drawer draws no input for pictures, options, prices by market or zones (`ws_quick_edit_fields()`); a bulk change skips them (`__` columns) but pictures (`product-pictures-card.md`); no condition reads them (`ws_scheduled_record_types()`), a flow's change box writes them whole.

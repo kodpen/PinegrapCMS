@@ -61,7 +61,7 @@ function db_q_shipping_import_test_calls($path)
 			continue;
 		}
 
-		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q'), true)) {
+		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q', 'db_q_rows'), true)) {
 			continue;
 		}
 
@@ -116,7 +116,7 @@ function db_q_shipping_import_test_calls($path)
 
 		$calls[] = array(
 			'line' => $token[2],
-			'call' => $token[1],
+			'call' => ($token[1] === 'db_q_rows') ? 'db_q' : $token[1],
 			'text' => $text . $sql,
 			'sql' => $sql,
 			'values' => isset($arguments[1]) ? $arguments[1] : '',
@@ -132,14 +132,14 @@ function db_q_shipping_import_test_files()
 		'edit_shipping_method.php' => 2,
 		'includes/forms/shipping_method_form.php' => 3,
 		'shipping_method.php' => 6,
-		'shipping.php' => 5,
+		'shipping.php' => 3,
 		'edit_zone.php' => 1,
 		'includes/forms/zone_form.php' => 2,
 		'edit_arrival_date.php' => 0,
 		'includes/forms/arrival_date_form.php' => 0,
 		'view_commissions.php' => 1,
 		'includes/settings/commerce.save.php' => 1,
-		'import_products.php' => 6,
+		'import_products.php' => 2,
 	);
 }
 

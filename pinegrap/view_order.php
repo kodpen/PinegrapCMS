@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -52,17 +53,26 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
 // The pieces of a line nobody was asked about.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 
 // The files the customer sent, all at once.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
 
+// The form records a line made.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+
 // "Edit the answers" of a line's product form.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
+
+// "Move to another date" and "Fewer pieces" of a reservation line.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_move_html.php');
 
 // The block "Proof" of each line.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php');
 // The certificates behind a tax-exempt order.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_order.php');
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
@@ -108,16 +118,17 @@ if (isset($_POST['parasut_action'])) {
         // covers - blocking here left ordinary consumer orders with no way to be
         // invoiced at all. Only the e-shipment path needs the number: the
         // order's custom field when the Paraşüt settings name one for it, the
-        // linked contact's tax_number otherwise. An order already shipped
+        // number the order goes by (pg_order_tax()) otherwise. An order already shipped
         // goes on to parasut_create_shipment(), which refuses a second
         // shipment document in its own words; one whose last try got no
         // answer (the unsure mark) may write the document, so it is asked.
         if (($parasut_action === 'e_irsaliye')
             && (((string) ($parasut_order['parasut_shipment_id'] ?? '') === '') || parasut_order_shipment_unsure($parasut_order['parasut_shipment_id']))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
             $parasut_identity_refusal = _parasut_shipment_identity_refusal(
                 defined('PARASUT_TC_IN_FIELD') ? PARASUT_TC_IN_FIELD : 'do not use',
                 $parasut_order,
-                (string) db_value("SELECT tax_number FROM contacts WHERE id = '" . e($parasut_contact_id) . "'")
+                pg_order_tax((int) $order_id, (int) $parasut_contact_id)['tax_number']
             );
             if ($parasut_identity_refusal !== '') {
                 $liveform->mark_error('_error', $parasut_identity_refusal);
@@ -175,6 +186,7 @@ if (!$_POST) {
                 contacts.last_name AS contact_last_name,
                 contacts.email_address AS contact_email_address,
                 contacts.company AS contact_company,
+                contacts.business_country AS contact_country,
                 contacts.member_id,
                 contacts.file_id as contact_file_id,
                 contacts.image AS contact_image,
@@ -231,9 +243,8 @@ if (!$_POST) {
     $order_refund_status    = isset($row['refund_status']) ? (string) $row['refund_status'] : '';
     $order_refunded_at      = isset($row['refunded_at']) ? (int) $row['refunded_at'] : 0;
 
-    // paid_at exists from 2026.4.4 on; without it nothing here can tell an
-    // unpaid bank transfer from a paid one, so the awaiting state is simply off.
-    $order_awaiting_payment    = isset($row['paid_at']) && pg_order_awaiting_payment($row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+    $order_awaiting_payment    = pg_order_payment_received_offered($row);
     $order_paid_at             = isset($row['paid_at']) ? (int) $row['paid_at'] : null;
     $order_cancelled_at        = isset($row['cancelled_at']) ? (int) $row['cancelled_at'] : 0;
     $order_cancellation_reason = isset($row['cancellation_reason']) ? trim((string) $row['cancellation_reason']) : '';
@@ -377,6 +388,11 @@ if (!$_POST) {
     $transaction_id = $row['transaction_id'];
     $authorization_code = $row['authorization_code'];
     $special_offer_code = $row['special_offer_code'];
+    // The key code behind the offer code, when it is another word.
+    $order_key_code = (string) ($row['key_code'] ?? '');
+    if (pg_offer_codes_same($order_key_code, $special_offer_code)) {
+        $order_key_code = '';
+    }
     $referral_source_code = $row['referral_source_code'];
     $reference_code = $row['reference_code'];
     $tracking_code = $row['tracking_code'];
@@ -409,6 +425,7 @@ if (!$_POST) {
     $contact_last_name = $row['contact_last_name'];
     $contact_email_address = $row['contact_email_address'];
     $contact_company = $row['contact_company'];
+    $contact_country = $row['contact_country'];
     $member_id = $row['member_id'];
     $contact_tax_number = $row['contact_tax_number'] ?? '';
     $contact_tax_office  = $row['contact_tax_office']  ?? '';
@@ -431,6 +448,7 @@ if (!$_POST) {
     $custom_field_2 = $row['custom_field_2'] ?? '';
     $po_number = $row['po_number'] ?? '';
     $order_note = $row['notes'] ?? '';
+    $order_staff_note = $row['staff_note'] ?? '';
     $payment_method = $row['payment_method'];
     $ip_address = $row['ip_address'];
     $parasut_invoice_id  = $row['parasut_invoice_id']  ?? '';
@@ -529,17 +547,7 @@ if (!$_POST) {
         
         $expiration_month = $row['expiration_month'];
         $expiration_year = $row['expiration_year'];
-        $card_verification_number = $row['card_verification_number'];
-        
-        // if the card verification number is not already protected,
-        // and the user does not have access to view card data,
-        // then protect it
-        if (
-            (mb_substr($card_verification_number, 0, 1) != '*')
-            && (($user['role'] == 3) && ($user['view_card_data'] == FALSE))
-        ) {
-            $card_verification_number = protect_card_verification_number($card_verification_number);
-        }
+        $card_verification_number = pg_card_verification_number_for_user($row['card_verification_number'], $user);
     }
 
     if ($row['opt_in']) {
@@ -564,6 +572,7 @@ if (!$_POST) {
 
     $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
     $order_certificates = $order_tax_exempt_shown ? pg_order_certificates($id) : null;
+    $order_vat_id = pg_vat_id_shown($order_vat_id);
 
     if ($order_tax_exempt_shown) {
         $tax_exempt = lang('Yes');
@@ -580,6 +589,7 @@ if (!$_POST) {
         // get applied gift cards in order to output them
         $query =
             "SELECT
+                id,
                 gift_card_id,
                 code,
                 amount,
@@ -598,13 +608,12 @@ if (!$_POST) {
             $applied_gift_cards[] = $row;
         }
         
-        $output_gift_card_label_plural_suffix = '';
-        
-        // if there is more than 1 applied gift card, then prepare to output gift card label plural suffix
-        if (count($applied_gift_cards) > 1) {
-            $output_gift_card_label_plural_suffix = 's';
+        // The customer's store credit and the plain cards, each by its name.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+        foreach (pg_credit_order_totals_lines($id, $gift_card_discount * 100) as $totals_line) {
+            $output_gift_card_discount_row .= pg_order_view_kv(h($totals_line['label']), '-' . $order_amount($totals_line['amount'] / 100));
         }
-        $output_gift_card_discount_row = pg_order_view_kv(lang(array('string'=>'Gift Card{suffix:1}','vars'=>array(),'suffix'=>array($output_gift_card_label_plural_suffix))), '-' . $order_amount($gift_card_discount));
     }
     // A credit card surcharge and the instalment fee: rows of the Payment
     // card's totals only when the order has them (the number of instalments
@@ -663,7 +672,7 @@ if (!$_POST) {
                 <div class="pg-order-pay-method">
                     <span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><span class="bi ' . ((($payment_method == 'Credit/Debit Card') && !$paid_with_method) ? 'bi-credit-card' : ($order_on_account ? 'bi-journal-text' : 'bi-wallet2')) . '"></span></span>
                     <div class="pg-order-pay-method-text">
-                        <strong class="pg-list-row-title">' . h($order_on_account ? lang('Put on account') : lang($payment_method)) . '</strong>
+                        <strong class="pg-list-row-title">' . h($order_on_account ? lang('Put on account') : pg_payment_method_label($payment_method)) . '</strong>
                         ' . (($output_card_line !== '') ? '<span class="pg-text-meta">' . $output_card_line . '</span>' : '') . '
                     </div>
                 </div>
@@ -680,7 +689,7 @@ if (!$_POST) {
     if ($order_is_local && ($status != 'incomplete')) {
         $counter_erp = defined('ERP_ENABLED') && ERP_ENABLED && waf_table_has_column('orders', 'erp_invoice_id');
         $counter_invoice_id = $counter_erp ? (int) ($head_order['erp_invoice_id'] ?? 0) : 0;
-        list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($counter_invoice_id);
+        list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($counter_invoice_id, $id);
 
         $counter_payment = pg_order_view_counter_payment(array(
             'erp' => $counter_erp,
@@ -735,9 +744,12 @@ if (!$_POST) {
     if ($contact_id != '') {
         // The contact's name, else the company, the e-mail address or the
         // id marked as one (a card with none of them read as a bare number).
-        $output_contact = pg_order_view_contact_text($contact_id, $contact_first_name, $contact_last_name, $contact_company, $contact_email_address);
+        $output_contact = pg_order_view_contact_text($contact_id, $contact_first_name, $contact_last_name, $contact_company, $contact_email_address, $contact_country);
         $contact_orders_count = pg_order_view_contact_orders_count($contact_id);
-        $output_contact_orders = h(pg_order_view_orders_count_text($contact_orders_count));
+        // An exchange or goods sent again is not among them, so it is never the first.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+        $output_contact_orders = (($contact_orders_count === 1) && !pg_order_is_own_sale($head_order))
+            ? '' : h(pg_order_view_orders_count_text($contact_orders_count));
 
         if (($contact_orders_count > 1) && pg_can_open_contact($user, $contact_id)) {
             $output_contact_orders = '<a class="pg-link-secondary" href="view_orders_for_contact.php?id=' . (int) $contact_id . '">' . $output_contact_orders . '</a>';
@@ -757,10 +769,27 @@ if (!$_POST) {
         ? (pg_can_open_user($user, $username_role) ? '<a class="pg-link-secondary" href="edit_user.php?id=' . (int) $user_id . '">' . h($username) . '</a>' : h($username))
         : ($order_is_local ? h(pg_user_picker_label($user_id)) : '');
 
-    $output_customer_rows = pg_order_view_kv(lang('Email'), ((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : '')
+    // An erased person's links were closed: the staff copy a new one here.
+    $output_new_links = '';
+
+    if (pg_privacy_order_erased(array('billing_email_address' => $billing_email_address, 'billing_first_name' => $billing_first_name))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+
+        foreach (pg_privacy_order_new_links($id, array('billing_email_address' => $billing_email_address, 'billing_first_name' => $billing_first_name)) as $new_link_label => $new_link) {
+            $output_new_links .= pg_order_view_kv($new_link_label, pg_copy_button($new_link, lang('Copy the link')));
+        }
+    }
+
+    // Of a contact's accounts one holds a counter sale's rights: the row names
+    // it when the contact has more than one.
+    $sale_account = $order_is_local ? pg_order_view_sale_account($contact_id, $order_customer_id) : null;
+    $output_sale_account = pg_order_view_sale_account_html($sale_account, ($sale_account !== null) && pg_can_open_user($user, $sale_account['user_role']));
+
+    $output_customer_rows = $output_new_links . pg_order_view_kv(lang('Email'), pg_privacy_is_person_token($billing_email_address) ? h(pg_privacy_shown_address($billing_email_address, 'words')) : (((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : ''))
         . pg_order_view_kv(lang('Phone'), pg_phone_call_link($billing_phone_number))
         . pg_order_view_kv(lang('Fax'), h($billing_fax_number))
         . ((($username != '') && !$order_is_local) ? pg_order_view_kv(lang('User'), $output_order_user) : '')
+        . pg_order_view_kv(lang('User'), $output_sale_account)
         . pg_order_view_kv(MEMBER_ID_LABEL, h($member_id))
         // Nobody is asked at the counter, and the address is the till's.
         . ($order_is_local ? '' : pg_order_view_kv(lang('Opt-In'), $opt_in) . pg_order_view_kv(lang('IP Address'), h($ip_address)));
@@ -907,6 +936,9 @@ if (!$_POST) {
         INNER JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . e($id) . "') AND (products.image_name != '')"));
 
+    // The bundles' components and the gift cards of every line.
+    $lines_read = pg_order_view_lines_read($id);
+
     // What the head's pills and grey line are worked out from, gathered as
     // the addresses, their parcels and the lines are read below.
     $head_addresses = array();
@@ -919,6 +951,9 @@ if (!$_POST) {
     // What a product inside a bundle line gives when it is sold alone: staff
     // hand it over. Nothing to hand over for a cancelled order.
     $bundle_gift_lines = pg_bundle_order_gift_lines($id);
+
+    // What was answered on each line, its own form's and its parts'.
+    $order_forms = pg_order_form_parts($id);
 
     // The shipment cards (board O1, marks 2 and 3), one per address with
     // lines, in the order the addresses are read: their parts are gathered
@@ -936,10 +971,12 @@ if (!$_POST) {
     // in a field still saves, never marks the first card shipped (the
     // browser presses the form's first submit button).
     $ship_mark_shown = false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
+    $units_left_marks = ($status === 'cancelled') ? array() : pg_units_left_marks($id);
     $ship_mark_address = ((string) $contact_id !== '')
         ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . e($contact_id) . "'")
         : '';
-    $ship_mark_address = ($ship_mark_address !== '') ? $ship_mark_address : (string) $billing_email_address;
+    $ship_mark_address = ($ship_mark_address !== '') ? $ship_mark_address : pg_privacy_shown_address($billing_email_address);
     $unshipped_ships = false;
 
     if ($ship_to_exists == true) {
@@ -989,6 +1026,18 @@ if (!$_POST) {
         // checkout showed), one query for the whole order; a code whose row
         // is gone falls back to the code itself.
         $arrival_date_names = pg_order_view_arrival_names(pg_order_view_arrival_codes($ship_tos));
+
+        // What every address below asks of the whole order, read once.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+        $order_units = $ship_to_exists ? (pg_orders_units_to_send(array($id))[(int) $id] ?? array()) : array();
+        $ship_marks_read = $ship_to_exists ? pg_order_ship_marks_read($id, 0, $order_units) : null;
+        $delivery_read = $ship_to_exists ? pg_delivery_told_order_read($id, $order_units) : null;
+
+        // What whoever packs is told of the addresses' lines: units not in
+        // the shop yet, a trial box nothing was paid for.
+        $line_states = pg_pack_order_view_states(array_column($ship_tos, 'ship_to_id'));
 
         // loop through all ship tos
         foreach ($ship_tos as $key => $recipient) {
@@ -1191,11 +1240,14 @@ if (!$_POST) {
                         // the person who pressed Create Label), is a row
                         // without a number or document: it is shown, never
                         // printed, and Create Label stays.
-                        if ($shipment_label['state'] === 'failed') {
+                        // An asked one says what to do next.
+                        if (in_array($shipment_label['state'], array('failed', 'asked'), true)) {
                             $output_shipment_labels .=
                                 '<li class="d-flex flex-wrap align-items-center gap-3 py-2 border-bottom">
-                                    <span class="badge theme-danger text-wrap">' . (((int) $shipment_label['user_id'] > 0) ? lang('The service did not say whether this label was created') : lang('Automatic label could not be created')) . '</span>
+                                    <span class="badge theme-danger text-wrap text-break">' . ((((int) $shipment_label['user_id'] > 0) || ($shipment_label['state'] === 'asked')) ? lang('The service did not say whether this label was created') : lang('Automatic label could not be created')) . '</span>
                                     <span class="small fg-secondary">' . h(pg_shipment_label_driver_name($shipment_label['driver'])) . ' · ' . get_absolute_time(array('timestamp' => (int) $shipment_label['created_at'], 'type' => 'date')) . '</span>
+                                    ' . ((int) $shipment_label['is_return'] ? '<span class="badge theme-info">' . lang('Return Label') . '</span>' : '')
+                                    . (($shipment_label['state'] === 'asked') ? '<span class="small w-100">' . lang('Check the shipment at the service. If the label is there, use its number; if it is not, create the label again.') . '</span>' : '') . '
                                 </li>';
                             continue;
                         }
@@ -1223,9 +1275,15 @@ if (!$_POST) {
                                 ' . (($shipment_label_pickup_badge !== '') ? '<span class="badge theme-success text-wrap"><span>' . $shipment_label_pickup_badge . '</span></span>' : '') . '
                                 <span class="ms-auto pg-print-none">
                                     <a class="btn btn-link pg-link-secondary py-0" href="shipment_label.php?id=' . (int) $shipment_label['id'] . '" target="_blank" rel="noopener"><i class="bi bi-printer me-1" aria-hidden="true"></i>' . lang('Print Label') . '</a>
-                                    ' . (($shipment_label_cancelled || !pg_label_can($shipment_label['driver'], 'cancel')) ? '' : '<button type="submit" form="shipment-label-form" name="label_request" value="cancel-' . (int) $shipment_label['id'] . '" class="btn btn-link pg-link-danger py-0" data-confirm-content="' . h(lang('The label is cancelled at the carrier label service and its tracking number is removed from this address. Continue?')) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . lang('Cancel Label') . '</button>') . '
+                                    ' . (($shipment_label_cancelled || !pg_label_can($shipment_label['driver'], 'cancel')) ? '' : '<button type="submit" form="shipment-label-form" name="label_request" value="cancel-' . (int) $shipment_label['id'] . '" class="btn btn-link pg-link-danger py-0" data-confirm-cancels data-confirm-content="' . h(lang('The label is cancelled at the carrier label service and its tracking number is removed from this address. Continue?')) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . lang('Cancel Label') . '</button>') . '
                                 </span>
                             </li>';
+                    }
+
+                    // Another parcel of the address, packed or being packed,
+                    // gets a label of its own beside the first one's.
+                    if ($shipment_label_active[0] && pg_shipment_label_another($ship_to_id)) {
+                        $shipment_label_active[0] = false;
                     }
 
                     if ($output_shipment_labels !== '') {
@@ -1243,6 +1301,10 @@ if (!$_POST) {
                     $shipment_label_chooser_shown = !empty($shipment_label_chooser_shown) || $shipment_label_choose;
 
                     if (($shipment_label_drivers || $shipment_label_by_marketplace) && !in_array($status, array('incomplete', 'cancelled'), true)) {
+                        if ($shipment_label_by_marketplace) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/labels.php');
+                        }
+
                         // The label buttons sit at the right of the card's title.
                         $output_shipment_label_actions = '<span class="d-contents">'
                             . ($shipment_label_by_marketplace
@@ -1286,6 +1348,12 @@ if (!$_POST) {
 
                 $output_shipping_tracking_numbers_field = $liveform->output_field(array('type'=>'text', 'id'=>$shipment_numbers_field, 'name'=>$shipment_numbers_name,'class'=>'form-control tagin min-height-tagin', 'data-pg-chips' => '' )) . pg_order_opened_field($shipment_numbers_name, implode(',', $shipment_numbers)) . pg_fields_script();
 
+                // A number typed by mistake recorded what its parcel carried
+                // (pg_units_left_record()); taking the number away leaves that.
+                if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE (ship_to_id = '" . (int) $ship_to_id . "') AND (show_shipped_quantity = 1) AND (shipped_quantity < quantity)" . pg_order_item_active_sql()) > 0) {
+                    $output_shipping_tracking_numbers_field .= '<p class="form-text fg-secondary mb-0 mt-2 pg-print-none">' . h(lang('A tracking number you remove leaves the shipped quantity recorded with it. To clear that too, empty the Shipped box beside the product above.')) . '</p>';
+                }
+
                 // A label, not an aria-label: the chips box takes its name
                 // from the hidden input's <label>.
                 $output_tracking_numbers_caption = '<label class="form-label" for="' . h($shipment_numbers_field) . '">' . lang('Tracking Numbers') . '</label>';
@@ -1295,7 +1363,16 @@ if (!$_POST) {
                 // typed here. Drawn while the address has a line to ship and
                 // no number its customer was told of (pg_order_ship_mark_offered()),
                 // with the line saying whether the customer is e-mailed.
-                $ship_mark = pg_order_ship_mark_read($id, $ship_to_id);
+                $ship_mark = pg_order_ship_mark_read($id, $ship_to_id, $ship_marks_read);
+
+                $ship_mark_waits = (is_array($ship_mark) && ($ship_mark['waits'] > 0))
+                    ? '<p class="form-text fg-secondary mb-0" data-pg-ship-waits><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>' . h(pg_units_waiting_text($ship_mark['waits'])) . '</p>'
+                    : '';
+
+                // Nothing of it can go: the sentence stands without the button.
+                if (is_array($ship_mark) && $ship_mark['not_in'] && ($ship_mark_waits !== '')) {
+                    $output_ship_mark = '<div class="pg-shipment-mark pg-print-none mt-5">' . $ship_mark_waits . '</div>';
+                }
 
                 if (is_array($ship_mark) && $ship_mark['offered']) {
                     $ship_mark_shown = true;
@@ -1303,11 +1380,15 @@ if (!$_POST) {
                         '<div class="pg-shipment-mark pg-print-none mt-5">
                             <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"' . pg_order_ship_mark_ask_attribute($ship_mark['ask']) . '><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
                             <p class="form-text fg-secondary mb-0 mt-2" id="pg_ship_mark_help_' . $ship_to_id . '">' . h(lang('Saves today as the ship date with the tracking numbers and stays on this order.')) . '</p>
+                            ' . $ship_mark_waits . '
                             ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address) . '
                         </div>';
                 }
                   }
-                    
+
+                  // Goods arrived but the delivery was not announced, for a
+                  // reason only staff can settle: why, and "Mark as delivered".
+                  $output_ship_mark .= pg_delivery_told_card($id, $ship_to_id, $status, $delivery_read);
                 }
 
                 // If the shipping method still exists, then show name and code and link to it.
@@ -1494,7 +1575,7 @@ if (!$_POST) {
                         products.inventory AS stock_tracked,
                         products.id as product_id,
                         products.image_name as image_name,
-                        products.short_description,
+                        " . pg_order_line_title_sql() . " AS short_description,
                         products.form_quantity_type,
                         products.custom_field_1,
                         products.custom_field_2,
@@ -1651,10 +1732,7 @@ if (!$_POST) {
                 $output_gift_cards = '';
                 
                 // get maximum quantity number, so we can determine how many gift cards there are for this order item
-                $query = "SELECT MAX(quantity_number) as number_of_gift_cards FROM order_item_gift_cards WHERE order_item_id = ?";
-                $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                $number_of_gift_cards = $row['number_of_gift_cards'];
+                $number_of_gift_cards = $lines_read['gift_cards'][(int) $order_item_id] ?? 0;
                 
                 // if there is a gift card for this order item, then prepare to output gift card data
                 if ($number_of_gift_cards > 0) {
@@ -1717,10 +1795,7 @@ if (!$_POST) {
                 $output_forms = '';
                 
                 // get maximum quantity number, so we can determine how many product forms there are for this order item
-                $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-                $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                $number_of_forms = $row['number_of_forms'];
+                $number_of_forms = $order_forms[(int) $order_item_id]['own'] ?? 0;
                 
                 // if there is a form for this order item, then prepare to output form
                 if ($number_of_forms > 0) {
@@ -1740,19 +1815,28 @@ if (!$_POST) {
 
                     $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
                 }
+
+                // The forms of a bundle's products, after the line's own.
+                foreach (pg_order_line_part_forms($order_forms, $order_item_id, true) as $part_form) {
+                    $output_forms .= pg_order_view_line_part(h($part_form['legend']), '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $part_form['piece'], 'backend', $part_form['part'])) . '</table>')
+                        . pg_order_part_without_html($part_form);
+                }
                 
                 // The line's row: quantity × price, the shipped quantity over
                 // the ordered one, the total; the rest in its grey line. A
                 // line with no address goes into the card after the shipments.
                 // A cancelled order's put-back lowered stock_taken, so its
                 // "Taken from stock" note would read as oversold: none there.
+                $units_added_text = pg_units_left_added_text($units_left_marks[(int) $order_item_id] ?? null);
+
                 $output_line_row = pg_order_view_line(array(
-                    'name_html' => $output_product_name,
+                    'name_html' => $output_product_name . ($line_states[(int) $order_item_id] ?? ''),
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
-                        pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
+                        pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
                         ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                         pg_order_view_line_places($id, $order_item_id),
+                        pg_order_made_forms_line($id, $order_item_id, $user),
                         isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
                         $output_recurring_payment_period,
                         $output_recurring_number_of_payments,
@@ -1765,7 +1849,7 @@ if (!$_POST) {
                     'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                     'shipped_html' => pg_order_view_line_shipped($output_shipped_quantity_field, $quantity),
                     'total_html' => $order_amount($product_total),
-                    'parts_html' => $output_gift_cards . $output_forms . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
+                    'parts_html' => (($units_added_text !== '') ? '<p class="form-text fg-secondary mb-2 pg-print-none" data-pg-units-added><i class="bi bi-truck me-1" aria-hidden="true"></i>' . h($units_added_text) . '</p>' : '') . $output_gift_cards . $output_forms . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_event_ticket_fewer_button($order_item_id, $calendar_event_id, $quantity, $order_awaiting_payment, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
                 ));
 
                 if ((int) $ship_tos[$key]['ship_to_id'] > 0) {
@@ -1832,7 +1916,7 @@ if (!$_POST) {
                     products.inventory AS stock_tracked,
                     products.id as product_id,
                     products.image_name as image_name,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.form_quantity_type,
                     products.custom_field_1,
                     products.custom_field_2,
@@ -1952,10 +2036,7 @@ if (!$_POST) {
             $output_gift_cards = '';
             
             // get maximum quantity number, so we can determine how many gift cards there are for this order item
-            $query = "SELECT MAX(quantity_number) as number_of_gift_cards FROM order_item_gift_cards WHERE order_item_id = ?";
-            $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $number_of_gift_cards = $row['number_of_gift_cards'];
+            $number_of_gift_cards = $lines_read['gift_cards'][(int) $order_item_id] ?? 0;
             
             // if there is a gift card for this order item, then prepare to output gift card data
             if ($number_of_gift_cards > 0) {
@@ -2019,10 +2100,7 @@ if (!$_POST) {
             $output_forms = '';
             
             // get maximum quantity number, so we can determine how many product forms there are for this order item
-            $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-            $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $number_of_forms = $row['number_of_forms'];
+            $number_of_forms = $order_forms[(int) $order_item_id]['own'] ?? 0;
             
             // if there is a form for this order item, then prepare to output form
             if ($number_of_forms > 0) {
@@ -2042,6 +2120,12 @@ if (!$_POST) {
 
                 $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
             }
+
+            // The forms of a bundle's products, after the line's own.
+            foreach (pg_order_line_part_forms($order_forms, $order_item_id, true) as $part_form) {
+                $output_forms .= pg_order_view_line_part(h($part_form['legend']), '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $part_form['piece'], 'backend', $part_form['part'])) . '</table>')
+                    . pg_order_part_without_html($part_form);
+            }
             
             // A line of an order with no address (a download, a
             // membership, a gift card): no shipped quantity.
@@ -2049,9 +2133,10 @@ if (!$_POST) {
                 'name_html' => $output_product_name,
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
-                    pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
+                    pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
                     ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                     pg_order_view_line_places($id, $order_item_id),
+                    pg_order_made_forms_line($id, $order_item_id, $user),
                     isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
                     $output_recurring_payment_period,
                     $output_recurring_number_of_payments,
@@ -2063,7 +2148,7 @@ if (!$_POST) {
                 )),
                 'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                 'total_html' => $order_amount($product_total),
-                'parts_html' => $output_gift_cards . $output_forms . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
+                'parts_html' => $output_gift_cards . $output_forms . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_event_ticket_fewer_button($order_item_id, $calendar_event_id, $quantity, $order_awaiting_payment, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
             ));
         }
     }
@@ -2080,7 +2165,7 @@ if (!$_POST) {
     $order_subscriptions_stopped = ($status === 'cancelled')
         ? pg_order_subscriptions_stopped_count($id)
         : 0;
-    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused, $order_subscriptions_stopped);
+    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused ? pg_order_restore_refused_text($id) : false, $order_subscriptions_stopped);
 
     // if multi currency is enabled, output miscellaneous fieldset with currency information
     if ((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) {
@@ -2100,6 +2185,8 @@ if (!$_POST) {
     // this double check is not redundant, because there can be a situation where there is a discount with no gift cards if there was an error when the gift card transaction was submitted
     if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
         $output_applied_gift_card_rows = '';
+        // A customer's store credit is told apart from the gift cards.
+        $store_credit_ids = pg_credit_applied_ids($id);
 
         // loop through applied gift cards in order to prepare to output them
         foreach ($applied_gift_cards as $applied_gift_card) {
@@ -2111,7 +2198,7 @@ if (!$_POST) {
 
             $output_applied_gift_card_rows .=
                 '<div class="d-flex justify-content-between gap-3">
-                    <span class="translateable fg-secondary">' . lang('Code') . '</span>
+                    <span class="translateable fg-secondary">' . (isset($store_credit_ids[(int) $applied_gift_card['id']]) ? lang('Store credit') : lang('Code')) . '</span>
                     <span class="text-end text-break">' . $output_gift_card_code . '</span>
                 </div>
                 <div class="d-flex justify-content-between gap-3">
@@ -2139,7 +2226,7 @@ if (!$_POST) {
         $output_applied_gift_cards =
             '<div class="card pg-card mt-5">
                     <h2 class="card-header bg-reset border-0 pg-title-section">
-                        ' . lang('Applied Gift Cards') . '
+                        ' . h(pg_credit_applied_heading(pg_credit_applied_cards($id))) . '
                     </h2>
                     <div class="card-body">
                         ' . $output_applied_gift_card_rows . '
@@ -2166,12 +2253,20 @@ if (!$_POST) {
     // NOT built here - it stays gateway-independent (see $output_cancel_button
     // below) so bank-transfer / cash-on-delivery orders can be cancelled.
     $refund_offer = pg_payment_provider_refund_offer($head_order);
-    $refund_remaining_cents = $total_cents - $refunded_amount_cents;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $exchanged_away_cents = pg_order_exchanged_away($head_order);
+    $refund_remaining_cents = pg_order_money_asked($head_order) - $refunded_amount_cents - $exchanged_away_cents;
     $refund_offered = ($refund_offer['service'] !== '')
         && $transaction_id
         && ($status != 'cancelled')
         && ($status != 'incomplete')
         && ($refund_remaining_cents > 0);
+
+    // A refund attempt without a clear answer holds back every other one, so
+    // the note about it stands in the button's place.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempt_panel.php');
+    $output_refund_attempt = pg_refund_attempt_panel($head_order, $user, get_token_field(), (string) ($_GET['send_to'] ?? ''));
+    $refund_offered = $refund_offered && (pg_refund_attempt_open((int) $id) === null);
 
     if ($refund_offered) {
         $output_refund_button = '<button type="button" class="btn btn-sm btn-text theme-secondary" data-bs-toggle="dialog" data-bs-target="#payment-refund-modal"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>' . lang('Refund') . '</button>';
@@ -2254,15 +2349,25 @@ if (!$_POST) {
                                     </label>
                                     <p class="form-text fg-secondary mt-3">' . lang(array('string' => 'This will refund the specified amount via {var:1}.', 'vars' => h($refund_service))) . '</p>';
 
+        $erp_refund_dialog = '';
         if (is_array($erp_refund)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             $erp_refund_dialog = erp_order_refund_dialog($erp_refund, $id, $refunded_amount_cents, $refund_remaining_cents, $charged_code);
-            if ($erp_refund_dialog !== '') {
-                $output_payment_refund_body = $erp_refund_dialog;
-            }
+        }
+
+        // An amount names no line, so what the lines gave stays; what was
+        // spent from a gift card stays spent whichever amount goes back.
+        $refund_stays_text = ($erp_refund_dialog === '') ? pg_order_refund_amount_text($id) : '';
+        $output_payment_refund_body = ($erp_refund_dialog !== '')
+            ? $erp_refund_dialog
+            : $output_payment_refund_body . (($refund_stays_text !== '') ? '<p class="small fg-secondary mt-3 mb-0">' . h($refund_stays_text) . '</p>' : '');
+        foreach (($erp_refund_dialog === '') ? pg_order_refund_cards_spent_texts($id) : array() as $refund_card_spent) {
+            $output_payment_refund_body .= '<p class="small fg-emphasis-warning mt-3 mb-0">' . h(lang($refund_card_spent)) . '</p>';
         }
 
         $output_payment_refund_modal =
-            '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label">
+            '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label" data-pg-question>
                     <form class="d-contents" method="post">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . h($id) . '">
@@ -2359,14 +2464,14 @@ if (!$_POST) {
     // would not post.
     $output_mark_paid_button = '';
     if ($order_awaiting_payment) {
-        $part_payment_question = pg_order_part_payment_question($head_order, $head_order['part_payment']);
         $output_mark_paid_button =
             '<form method="post" class="d-inline">
                 ' . get_token_field() . '
+                <input type="hidden" name="payment_total" value="' . (int) $head_order['total'] . '" autocomplete="off">
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                 <input type="hidden" name="payment_part" value="' . h(pg_order_record_payment_plan($head_order)) . '" autocomplete="off">
-                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button ' . (($order_on_account && !pg_order_gift_card_short_waits($head_order)) ? 'pg-button-quiet' : 'pg-button-fill') . '" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : (pg_order_card_uncharged($head_order) ? lang('Record that the card of this order has been charged?') : ($order_on_account ? lang('Record that this order, put on the customer\'s account, has been paid? A receipt recorded for its invoice does this by itself, and the order is sent without it.') : lang('Record that the bank transfer for this order has arrived?'))))))) . h(pg_order_paid_mail_line($head_order)) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
+                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button ' . (($order_on_account && !pg_order_gift_card_short_waits($head_order)) ? 'pg-button-quiet' : 'pg-button-fill') . '" data-confirm-content="' . h(pg_order_payment_question($head_order)) . h(pg_order_paid_mail_line($head_order)) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
             </form>';
     }
 
@@ -2422,7 +2527,7 @@ if (!$_POST) {
     // Why Restore Order is disabled, where the refund is read: a disabled
     // button shows no tooltip.
     $restore_refused_note = $order_restore_refused
-        ? '<div class="small">' . h(pg_order_restore_refunded_message()) . '</div>'
+        ? '<div class="small">' . h(pg_order_restore_refused_text($id)) . '</div>'
         : '';
 
     // The money still to return is the payment money left and the gift card
@@ -2453,22 +2558,12 @@ if (!$_POST) {
         // A customer's order may get what it owes as store credit instead
         // (pg_credit_refund_cancelled_order()), the site's bonus on top of
         // the payment part.
-        $output_refund_credit_choice = '';
+        $refund_credit_text = '';
         // The card is kept in the base currency at the order's own rate; an
         // order in another currency without a known rate is not offered it.
         $refund_credit_cents = pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id));
         if (($status == 'cancelled') && ($refund_owed['total'] > 0) && ($refund_credit_cents !== null) && pg_credit_refund_possible($order_customer_id)) {
-            $output_refund_credit_choice = '
-                                <div class="mb-3">
-                                    <div class="form-field">
-                                        <input class="radio" type="radio" name="refund_as" id="refund_as_recorded" value="recorded" checked>
-                                        <label class="" for="refund_as_recorded">' . lang('I refunded it another way') . '</label>
-                                    </div>
-                                    <div class="form-field">
-                                        <input class="radio" type="radio" name="refund_as" id="refund_as_credit" value="credit">
-                                        <label class="" for="refund_as_credit">' . h(lang(array('string' => 'Give it as store credit: the customer\'s account gets {var:1}', 'vars' => array(pg_order_log_money($refund_credit_cents))))) . '</label>
-                                    </div>
-                                </div>';
+            $refund_credit_text = pg_order_log_money($refund_credit_cents);
         }
 
         $output_refund_banner =
@@ -2483,30 +2578,13 @@ if (!$_POST) {
                 </button>
             </div>';
 
-        $output_refund_modal =
-            '<dialog class="dialog" id="order-refund-modal" aria-labelledby="order-refund-modal-label">
-                    <form class="d-contents" method="post">
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
+        $output_refund_modal = pg_order_refund_dialog_html('
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . h($id) . '">
                         <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
-                        <input type="hidden" name="refund_owed_was" value="' . (int) $refund_owed['total'] . '" autocomplete="off">
-                            <div class="dialog-header">
-                                <h5 class="dialog-title" id="order-refund-modal-label">' . lang('Mark refund as processed') . '</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>
-                            </div>
-                            <div class="dialog-body">
-                                <p>' . lang('This only records that you processed the refund; it does not move any money.') . '</p>
-                                <p class="fw-semibold mb-3">' . $refund_amount_text . '</p>
-                                ' . $output_refund_credit_choice . '
-                                <label class="form-label fw-semibold mt-3" for="refund_reference">' . lang('Refund reference') . ' <span class="fg-secondary fw-normal">(' . lang('optional') . ')</span></label>
-                                <input type="text" class="form-control" id="refund_reference" name="refund_reference" maxlength="255">
-                            </div>
-                            <div class="dialog-footer">
-                                <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Close') . '</button>
-                                <button type="submit" name="submit_mark_refunded" value="refunded" class="btn btn-solid theme-success">' . lang('Mark refund as processed') . '</button>
-                            </div>
-                    </form>
-            </dialog>';
+                        <input type="hidden" name="refund_owed_was" value="' . (int) $refund_owed['total'] . '" autocomplete="off">',
+            $refund_amount_text, $refund_credit_text, pg_credit_refund_cancel_mail_to((int) $id) !== '');
 
     } elseif ($refund_state === 'refunded') {
 
@@ -2530,6 +2608,11 @@ if (!$_POST) {
 
     // An order refunded in full some other way (a refund or returns before
     // the cancellation) has no refund banner to carry the note.
+    // While nobody knows whether a refund went out, nothing asks for another.
+    if (pg_refund_attempt_open((int) $id) !== null) {
+        $output_refund_banner = '';
+    }
+
     if (($restore_refused_note !== '') && ($output_refund_banner === '')) {
         $output_refund_banner =
             '<div class="alert theme-info d-flex align-items-center gap-3 pg-print-none" role="alert">
@@ -2537,6 +2620,13 @@ if (!$_POST) {
                 <div>' . $restore_refused_note . '</div>
             </div>';
     }
+
+    // The return a cancelled exchange order was paid by is free again.
+    if ($status === 'cancelled') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+        $output_refund_banner .= pg_order_freed_return_html($id);
+    }
+
     if ($status != 'cancelled' && $status != 'incomplete') {
 
         // The decision process_order_cancellation() makes when this window
@@ -2545,7 +2635,7 @@ if (!$_POST) {
         // bank transfer or pending payment arrived at all (paid_at). The
         // window speaks of a refund only when the cancellation flags one.
         $cancel_driver = pg_payment_cancel_driver($head_order);
-        $cancel_payment_plan = pg_order_cancel_payment_plan($total_cents, $refunded_amount_cents, $payment_method, (string) $transaction_id, $cancel_driver, true, $order_paid_at, pg_order_card_uncharged($head_order));
+        $cancel_payment_plan = pg_order_cancel_plan_kept(pg_order_cancel_payment_plan(pg_order_money_asked($head_order), $refunded_amount_cents, $payment_method, (string) $transaction_id, $cancel_driver, true, $order_paid_at, pg_order_card_uncharged($head_order), pg_order_cancel_received($head_order)), $exchanged_away_cents);
         $cancel_by_transfer = ($payment_method === 'Offline Payment');
 
         // What the cancel does to this order, a line only where it applies
@@ -2568,10 +2658,10 @@ if (!$_POST) {
                 WHERE (order_items.order_id = '" . $cancel_order_id . "') AND (order_items.quantity > 0)
                     AND (calendar_events.reservations = 1) AND (calendar_events.limit_reservations = 1)" . pg_order_item_active_sql())
             : 0;
-        // The "Put the stock back" switch: only when the cancel would put
-        // units back; on unless a parcel of the order left, the default
-        // of a cancel with no box (pg_order_cancel_stock_switch()).
-        $cancel_stock_switch = pg_order_cancel_stock_switch(pg_order_stock_put_back_units($cancel_order_id), _order_has_shipped($cancel_order_id), $order_is_local);
+        // The stock switches: the units that have not left, on, as a cancel
+        // with no box does; the sent ones, off.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_stock.php');
+        $cancel_stock_switches = pg_order_cancel_stock_switches(pg_order_cancel_stock_offer($cancel_order_id), $order_is_local);
 
         // The cancelled order's "Mark refund as processed" gives what is owed
         // as store credit, on the same terms as there. A voided payment
@@ -2604,6 +2694,9 @@ if (!$_POST) {
             'credit_offer' => $cancel_credit_offer,
             'labels' => $cancel_labels,
             'mails' => $cancel_mails,
+            'gift_cards_spent' => array_map(function ($spent) {
+                return array('vars' => array_map('h', $spent['vars'])) + $spent;
+            }, pg_order_refund_cards_spent_texts($cancel_order_id)),
             'gift_cards' => (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (order_id = '" . $cancel_order_id . "') AND ((expiration_date = '0000-00-00') OR (expiration_date > '" . $cancel_yesterday . "'))"),
             'commissions' => $cancel_commissions,
             'event_places' => $cancel_event_places,
@@ -2633,20 +2726,20 @@ if (!$_POST) {
             ? '<p class="fw-semibold mb-2">' . h(lang('Cancelling this order:')) . '</p><ul class="pg-cancel-effects">' . $cancel_payment_note . '</ul>'
             : '';
 
-        // The switch row as the look's form drawer draws one (title, its
+        // Each switch row as the look's form drawer draws one (title, its
         // line, the switch at the end); the hidden field tells the handler
         // the box asked, so an unchecked switch is read as off.
         $output_cancel_stock = '';
-        if ($cancel_stock_switch !== null) {
-            $output_cancel_stock =
-                '<input type="hidden" name="put_stock_back_shown" value="1">
+        foreach ($cancel_stock_switches as $cancel_stock_switch) {
+            $output_cancel_stock .=
+                '<input type="hidden" name="' . $cancel_stock_switch['name'] . '_shown" value="1">
                 <div class="pg-card-inner mt-3"><div class="pg-card-inner-row">
-                    <span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+                    <span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi ' . ($cancel_stock_switch['on'] ? 'bi-box-seam' : 'bi-truck') . '"></i></span>
                     <div class="flex-grow-1 min-w-0">
-                        <label class="pg-list-row-title d-block" for="put_stock_back">' . h(lang('Put the stock back')) . '</label>
-                        <div class="pg-text-meta" id="put_stock_back_line">' . h(lang($cancel_stock_switch['line'])) . (($cancel_stock_switch['counter'] !== null) ? ' ' . h(lang($cancel_stock_switch['counter'])) : '') . '</div>
+                        <label class="pg-list-row-title d-block" for="' . $cancel_stock_switch['name'] . '">' . h(lang($cancel_stock_switch['label'])) . '</label>
+                        <div class="pg-text-meta" id="' . $cancel_stock_switch['name'] . '_line">' . h(implode(' ', array_map('lang', $cancel_stock_switch['lines']))) . '</div>
                     </div>
-                    <input type="checkbox" class="pg-switch" id="put_stock_back" name="put_stock_back" value="1" aria-describedby="put_stock_back_line"' . ($cancel_stock_switch['on'] ? ' checked' : '') . '>
+                    <input type="checkbox" class="pg-switch" id="' . $cancel_stock_switch['name'] . '" name="' . $cancel_stock_switch['name'] . '" value="1" aria-describedby="' . $cancel_stock_switch['name'] . '_line"' . ($cancel_stock_switch['on'] ? ' checked' : '') . '>
                 </div></div>';
         }
 
@@ -2684,7 +2777,7 @@ if (!$_POST) {
         $cancel_reason_read = pg_order_cancellation_mails_customer(array('type' => $order_type));
 
         $output_cancel_modal =
-            '<dialog class="dialog" id="order-cancel-modal" aria-labelledby="order-cancel-modal-label">
+            '<dialog class="dialog" id="order-cancel-modal" aria-labelledby="order-cancel-modal-label" data-pg-question>
                     <form class="d-contents" method="post">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . h($id) . '">
@@ -2708,7 +2801,15 @@ if (!$_POST) {
                                 <button type="submit" name="submit_cancel_order" value="cancel" class="pg-button pg-button-danger">' . lang('Cancel Order') . '</button>
                             </div>
                     </form>
-            </dialog>';
+            </dialog>
+            <script>
+                // A statement of withdrawal leads here to cancel its order.
+                window.addEventListener("load", function () {
+                    if (location.hash === "#order-cancel-modal") {
+                        pgUI.dialog.show(document.getElementById("order-cancel-modal"));
+                    }
+                });
+            </script>';
     }
 
 
@@ -2947,12 +3048,16 @@ if (!$_POST) {
         $output_workspace_button = ws_record_button($user, 'order', $id, lang('Order') . ' ' . $order_number, 'menu-item pg-link-body-emphasis');
     }
 
+    // Goods that arrived broken, were lost or were the wrong ones.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_send_again.php');
+    list($output_send_again_menu_item, $output_send_again_modal) = pg_order_send_again_panel($head_order, $liveform);
+
     // The bar keeps the everyday work (Mark as paid, Refund, Print, Cancel
     // Order); the payment provider's panel, the integrations and the
     // workspace go into the three-dots menu, so the bar never holds more
     // than four buttons beside the primary one.
     $toolbar_more = array_values(array_filter(array_merge(
-        array($output_send_cards_menu_item, $output_undo_paid_menu_item, $output_gateway_menu_item),
+        array($output_send_again_menu_item, $output_send_cards_menu_item, $output_undo_paid_menu_item, $output_gateway_menu_item),
         $output_parasut_menu_items,
         $output_erp_menu_items,
         array($output_workspace_button)
@@ -2970,6 +3075,7 @@ if (!$_POST) {
     // The head: the order's number with its copy button and the order,
     // payment and shipping pills; the grey line; the toolbar at the right.
     $head_addresses = pg_order_addresses_refunded(array($id => $head_addresses))[$id];
+    $head_order['counter_received'] = ($order_is_local && ($status == 'cancelled')) ? (pg_counter_sale_cancel_received(array($id))[(int) $id] ?? null) : null;
     $head_states = pg_order_view_states($head_order, $head_addresses, date('Y-m-d'));
 
     // A counter sale whose invoice the till did not settle in full is not
@@ -3021,7 +3127,7 @@ if (!$_POST) {
 
     $head_customer = '';
     if ($contact_id != '') {
-        $head_customer = pg_order_view_contact_text($contact_id, $contact_first_name, $contact_last_name, $contact_company, $contact_email_address);
+        $head_customer = pg_order_view_contact_text($contact_id, $contact_first_name, $contact_last_name, $contact_company, $contact_email_address, $contact_country);
         if (pg_can_open_contact($user, $contact_id)) {
             $head_customer = '<a class="pg-link-secondary" href="edit_contact.php?id=' . (int) $contact_id . '">' . $head_customer . '</a>';
         }
@@ -3030,6 +3136,8 @@ if (!$_POST) {
     // The buyer's note, the card the Pack screen shows a parcel's note in: it
     // stands above the shipments, to be read before anything is packed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_staff_note.php');
+    $output_staff_note_card = pg_order_staff_note_view($id, $order_staff_note);
     $output_note_text = pg_order_note_html($order_note);
     $output_note_card = ($output_note_text === '') ? '' :
         '<section class="pg-kind-card pg-tone-amber" id="order_note" aria-labelledby="order_note_title">
@@ -3043,12 +3151,20 @@ if (!$_POST) {
     // The Payment card (board O1, mark 4): its title carries the payment
     // pill; how it was paid on the left, the totals on the right (stacked
     // when the card is narrow).
-    $order_tax_text = pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $head_order['tax'], $order_amount($tax));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+    $order_tax_text = function ($cents) use ($head_order, $order_amount) {
+        return pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $cents, $order_amount($cents / 100));
+    };
+    $output_tax_rows = '';
+
+    foreach (pg_tax_rows(pg_order_tax_lines($id, $head_order['tax'], ($status == 'incomplete') ? $head_order['discount'] : null), lang('Tax'), $order_tax_text($head_order['tax']), $order_tax_text) as $tax_row) {
+        $output_tax_rows .= '<div><dt>' . $tax_row['label_html'] . '</dt><dd>' . $tax_row['amount'] . '</dd></div>';
+    }
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_offer_code.php');
     $output_discount_code = pg_order_discount_code($head_order);
     $output_payment_totals = pg_order_view_kv(lang('Subtotal'), '<span class="pg-tabular">' . $order_amount($subtotal) . '</span>')
         . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (($output_discount_code !== '') ? ' <span class="pg-text-meta">' . h($output_discount_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
-        . pg_order_view_kv(lang('Tax'), $order_tax_text)
+        . $output_tax_rows
         . pg_order_view_kv(lang('Shipping'), $order_amount($shipping))
         . $output_gift_card_discount_row
         . $output_surcharge_row
@@ -3058,6 +3174,17 @@ if (!$_POST) {
             ? pg_order_view_kv(lang('Total Refunded'), '<span class="fg-danger">-' . $order_amount($refunded_amount_cents / 100) . '</span>')
                 . pg_order_view_kv(lang('Net Total'), '<strong class="pg-tabular">' . $order_amount(($total_cents - $refunded_amount_cents) / 100) . '</strong>')
             : '');
+
+    foreach (pg_refund_attempts_came_back_rows($head_order) as $came_back) {
+        $output_payment_sum .= pg_order_view_kv(lang('Refund Sent'), '<span class="pg-tabular">' . h($came_back['money']) . '</span><span class="pg-kv-note">' . h($came_back['note']) . '</span>');
+    }
+
+    // Under the totals, an invoice that goes to Paraşüt a kurus lower.
+    $order_lower = parasut_order_document_lower($head_order);
+    if ($order_lower !== null) {
+        $output_payment_sum .= pg_order_view_kv(lang('Invoice at Paraşüt'), '<span class="pg-tabular">' . $order_cents($order_lower['total'] - $order_lower['left']) . '</span>'
+            . '<span class="pg-kv-note">' . h(lang(array('string' => '{var:1} below the total: with Paraşüt\'s VAT no amount comes to it.', 'vars' => erp_money_out_currency($order_lower['left'], pg_order_amount_currency($head_order, BASE_CURRENCY_CODE))))) . '</span>');
+    }
     $output_payment_card =
         '<div class="card pg-card">
             <div class="card-header bg-reset border-0 d-flex flex-wrap align-items-center gap-3">
@@ -3080,8 +3207,8 @@ if (!$_POST) {
     // hairline the rows that hold a value.
     $billing_address = pg_order_view_billing_address($head_order);
     $billing_address_lines = pg_order_view_address_lines($billing_address);
-    $output_billing_rows = pg_order_view_kv((pg_erp_store_country() === 'TR') ? lang('VKN / TCKN') : lang('Tax number'), h($contact_tax_number))
-        . pg_order_view_kv(lang('Tax Office'), h($contact_tax_office))
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_edit.php');
+    $output_billing_rows = pg_order_tax_view_rows($head_order, array('tax_number' => $contact_tax_number, 'tax_office' => $contact_tax_office))
         . pg_order_view_kv(lang('EU VAT ID'), (($order_vat_note !== '') ? h($order_vat_id) . '<span class="pg-kv-note">' . h($order_vat_note) . '</span>' : ''))
         . ($order_tax_exempt_shown ? pg_order_view_kv(lang('Tax-Exempt'), $tax_exempt . pg_order_certificates_html($order_certificates)) : '')
         . pg_order_view_kv(lang('Tax'), h($order_outside_note))
@@ -3113,6 +3240,7 @@ if (!$_POST) {
 
     // Order Information of the side panel; the order's number and status are
     // the head's. Under a hairline, where the order came from.
+    pg_widget_load('order_lists');
     $order_offers = pg_order_view_offer_names(pg_sw_list_order_applied_offers($id), $special_offer_code);
     $output_order_information_card =
         '<div class="card pg-card mt-5">
@@ -3126,6 +3254,7 @@ if (!$_POST) {
                     ' . ($order_is_local ? pg_order_view_kv(lang('Sold by'), $output_order_user) : '') . '
                     ' . $output_cancellation_rows . '
                     ' . pg_order_view_kv(lang('Special Offer Code'), h($special_offer_code) . ($order_offers['typed'] ? '<span class="pg-kv-note">' . h(lang('Applied')) . '</span>' : '')) . '
+                    ' . pg_order_view_kv(lang('Key Code'), h($order_key_code)) . '
                     ' . pg_order_view_offers_row($order_offers['names']) . '
                     ' . pg_order_view_kv(lang('Reference Code'), ((string) $reference_code !== '') ? '<span id="pg_order_reference_code" class="pg-tabular">' . h($reference_code) . '</span> <span class="pg-copy">' . pg_copy_button($reference_code, lang('Copy the reference code'), 'pg_order_reference_code') . '</span>' : '') . '
                     ' . $output_currency_code_row . '
@@ -3141,6 +3270,7 @@ if (!$_POST) {
     $output_returns_card = pg_returns_panel_card($id);
 
     $output_head = pg_record_head(array(
+        'part' => true,
         'title' => pg_order_view_head_title($order_number, $id),
         'copy' => (string) $order_number,
         'copy_label' => lang('Copy the order number'),
@@ -3153,6 +3283,7 @@ if (!$_POST) {
             (($status == 'cancelled') && ($order_cancellation_reason !== ''))
                 ? h(lang(array('string' => 'Cancellation reason: {var:1}', 'vars' => array($order_cancellation_reason))))
                 : '',
+            implode(' · ', pg_order_follow_head($head_order)),
         ),
         'actions' => pg_screen_toolbar(array(
                     'primary' => $output_mark_paid_button,
@@ -3197,23 +3328,23 @@ if (!$_POST) {
                 ' . $output_payment_pending_banner . '
                 ' . $output_account_attention . '
                 ' . $output_marketplace_banner . '
-                ' . $output_refund_banner . '
-                ' . pg_order_access_waiting_html(pg_order_access_waiting($id)) . '
+                ' . $output_refund_attempt . $output_refund_banner . '
+                ' . pg_order_access_waiting_html(pg_order_access_waiting($id)) . pg_order_parts_unasked_html($id, $status) . '
                 ' . $output_head . '
-                <form method="post">
+                <form method="post"' . pg_record_form_attributes('order', $id, (bool) $liveform->check_form_errors()) . '>
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$id)) . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>($_GET['send_to'] ?? ''))) . '
                     ' . ($ship_mark_shown ? '<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>' : '') . '
 
-                    <div class="row g-7">
+                    <div class="row g-7" data-pg-records-part="order">
                         <!-- The form column in the order of the drawing, on every width:
                              the shipments, "Items not shipped", Payment across the
                              whole column (its two halves side by side when there is
                              room), the ERP documents, then the later cards. -->
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="d-flex flex-column gap-7">
-                                ' . $output_note_card . '
+                                ' . $output_note_card . $output_staff_note_card . '
                                 ' . (($output_shipping_details !== '') ? '<div class="pg-order-shipments">' . $output_shipping_details . '</div>' : '') . '
                                 ' . $output_payment_card . '
                                 ' . pg_order_view_card_flush($output_erp_card) . '
@@ -3258,6 +3389,7 @@ if (!$_POST) {
     ' .
         $output_payment_refund_modal .
         $output_cancel_modal .
+        $output_send_again_modal .
         $output_refund_modal .
         $output_erp_forms .
         $output_parasut_forms .
@@ -3266,6 +3398,8 @@ if (!$_POST) {
         // delivery: asked again here, sent with the confirmation on a yes.
         $output_refund_question .
         pg_order_proof_dialogs($id) .
+        ((strpos($unshipped_lines . implode('', $shipment_lines), 'data-pg-ticket-move') !== false) ? pg_event_ticket_move_dialog() : '') .
+        pg_order_staff_note_form($id) .
         (pg_shipment_labels_ready() ? pg_shipment_label_confirm_markup(pg_shipment_label_confirm_take($id), get_token_field(), pg_send_to_url('')) : '') .
         '<form method="post" action="shipment_label.php" id="shipment-label-form" class="d-none">
             ' . get_token_field() . '
@@ -3294,9 +3428,10 @@ if (!$_POST) {
 
         $order_id = $id;
 
-        // The box's "Put the stock back" switch; with no switch drawn (no
-        // units to put back) the cancel's default.
+        // The box's stock switches; for one not drawn (no such units) the
+        // cancel's default.
         $cancel_put_stock_back = pg_order_cancel_stock_asked($liveform->get_field_value('put_stock_back_shown'), $liveform->get_field_value('put_stock_back'));
+        $cancel_put_sent_stock_back = pg_order_cancel_stock_asked($liveform->get_field_value('put_sent_stock_back_shown'), $liveform->get_field_value('put_sent_stock_back'));
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
 
@@ -3317,7 +3452,9 @@ if (!$_POST) {
             // The yes to the question below; false: ask before anything is written.
             pg_refund_elsewhere_posted($_POST) ?? false,
             // "Also cancel the booking", null when no switch was drawn.
-            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking'))
+            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking')),
+            // "Put the sent units back".
+            array('sent_stock_back' => ($cancel_put_sent_stock_back === true))
         );
 
         // Part of the payment pays another invoice by now: nothing was
@@ -3380,6 +3517,7 @@ if (!$_POST) {
             }
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
         foreach (pg_order_subscriptions_cancel_notices($response['subscriptions'] ?? array()) as $subscription_notice) {
             $liveform->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
         }
@@ -3390,8 +3528,34 @@ if (!$_POST) {
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
+    // if the user settled a refund attempt, or sent one that came back again
+    } elseif (in_array($liveform->get_field_value('submit_refund_attempt'), array('ask', 'paid', 'not_paid', 'again'), true)) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempt_panel.php');
+        $attempt_done = pg_refund_attempt_act((string) $liveform->get_field_value('submit_refund_attempt'), (int) ($_POST['refund_attempt'] ?? 0), (int) $id, $user);
+        $attempt_booked = is_array($attempt_done['settled']) && ($attempt_done['settled']['kind'] === 'order') ? $attempt_done['settled']['done'] : null;
+
+        if (!$attempt_done['ok']) {
+            $liveform->mark_error('_error', h($attempt_done['text']));
+        } elseif (is_array($attempt_booked) && is_array($attempt_booked['by_lines']) && ($attempt_booked['source']['source'] === 'invoice') && pg_order_refund_by_lines($user)) {
+            // As after a refund by lines: the return invoice comes next.
+            $liveform_return = new liveform('add_erp_return');
+            $liveform_return->add_notice(h($attempt_done['text']) . ' ' . h(lang('Issue the return invoice for the same lines to finish.')));
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+            go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
+                'invoice_id' => (int) $attempt_booked['source']['invoice_id'],
+                'back_order' => (int) $id,
+                'refund'     => erp_return_hand_off_keep((int) $attempt_booked['source']['invoice_id'], $attempt_booked['by_lines']['quantities']),
+            )));
+        } else {
+            $liveform->add_notice(h($attempt_done['text']));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+
     // if the user submitted the refund modal
-    } elseif ($liveform->get_field_value('submit_payment_refund') == 'refund') {
+    } elseif ($liveform->get_field_value('submit_payment_refund') === 'refund') {
 
         $order_id = $id;
         $typed_refund_amount = pg_normalize_amount($liveform->get_field_value('refund_amount'));
@@ -3410,7 +3574,7 @@ if (!$_POST) {
         // ERP on the refund is chosen by line and quantity, and its amount is
         // worked out there, never taken from the page.
         $refund_by_lines = ($liveform->get_field_value('refund_mode') == 'lines') && pg_order_refund_by_lines($user);
-        $refund_done = pg_order_refund_send($order_id, array(
+        $refund_ask = array(
             'cents'           => (!$refund_by_lines && is_numeric($typed_refund_amount)) ? (int) round((float) $typed_refund_amount * 100) : null,
             // As it was typed: a third decimal is gone from the cents.
             'typed'           => $refund_by_lines ? null : $liveform->get_field_value('refund_amount'),
@@ -3418,7 +3582,12 @@ if (!$_POST) {
             'user'            => $user,
             'refunded_was'    => $_POST['refunded_was'] ?? null,
             'money_elsewhere' => pg_refund_elsewhere_posted($_POST),
-        ));
+            // What an answer that comes later needs: whether the buyer is told,
+            // and "Also cancel the booking" of the refund window.
+            'mail'            => $refund_mail,
+            'cancel_booking'  => pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking')),
+        );
+        $refund_done = pg_order_refund_send($order_id, $refund_ask);
 
         if (!$refund_done['ok']) {
             if ($refund_done['code'] === 'not_found') {
@@ -3443,8 +3612,7 @@ if (!$_POST) {
 
         $order_row = $refund_done['order'];
         $refund_followed = pg_order_refund_follow($refund_done, $refund_mail, (int) (isset($user['id']) ? $user['id'] : 0), $audit_before, '',
-            // "Also cancel the booking" of the refund window.
-            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking')));
+            $refund_ask['cancel_booking']);
         $response = is_array($refund_followed['cancelled']) ? $refund_followed['cancelled'] : array();
         $refund_told = $refund_followed['told'];
         $refund_to_return = $refund_by_lines && ($refund_done['source']['source'] === 'invoice');
@@ -3492,6 +3660,8 @@ if (!$_POST) {
             } elseif ($refund_told !== null) {
                 $liveform_return->add_notice(lang('The buyer was told by e-mail.'));
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
                 'invoice_id' => (int) $refund_done['source']['invoice_id'],
                 'back_order' => $order_id,
@@ -3518,9 +3688,10 @@ if (!$_POST) {
 
         // Only an order that is still waiting: a charged card, a cancelled order
         // or one already marked paid has nothing to record, and refusing keeps
-        // paid_at meaning what it says. The column check covers a schema that
-        // has not been upgraded, where the button is never shown anyway.
-        if (!isset($paid_row['paid_at']) || !pg_order_awaiting_payment($paid_row)) {
+        // paid_at meaning what it says.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+
+        if (!pg_order_payment_received_offered($paid_row)) {
             $liveform->mark_error('_error', lang('This order is not awaiting payment.'));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
@@ -3534,7 +3705,13 @@ if (!$_POST) {
         // The helper clears the part the gift cards left unpaid, writes
         // paid_at and the activity log entries; it is a no-op when another
         // path recorded the payment in the meantime.
-        if (($paid_refusal === '') && pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0), pg_order_record_payment_plan($paid_row))) {
+        $paid_total = (string) $liveform->get_field_value('payment_total');
+
+        if (($paid_refusal === '') && ($paid_total !== '') && ((int) $paid_total !== (int) $paid_row['total'])) {
+            $paid_refusal = lang('The total of this order changed since the page was opened, so nothing was recorded. Compare it with what arrived, then record the payment again.');
+        }
+
+        if (($paid_refusal === '') && pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0), pg_order_record_payment_plan($paid_row), ($paid_total === '') ? null : (int) $paid_total)) {
             pg_audit_record('update', 'orders', $order_id, $audit_before);
         } elseif ($paid_refusal === '') {
             // Somebody recorded it since the read above; the order may wait
@@ -3597,6 +3774,28 @@ if (!$_POST) {
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
+    // if goods of the order are sent again
+    } elseif ($liveform->get_field_value('submit_send_again') == 'send') {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_send_again_make.php');
+
+        $order_id = $id;
+        $send_again = pg_order_send_again_make(db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'"), $_POST);
+
+        foreach ($send_again['errors'] as $send_again_field => $send_again_error) {
+            $liveform->mark_error($send_again_field, h($send_again_error));
+        }
+
+        if (!$send_again['errors']) {
+            $liveform->remove_form();
+            $order_id = $send_again['order_id'] ?: $send_again['before'];
+            $liveform->add_notice(($send_again['order_id'] < 1)
+                ? lang('The goods had already been sent again: this is the order that was made. No other was made.')
+                : (lang('The goods are sent again with this order.') . ' ' . ($send_again['mailed'] ? lang('The customer is told by e-mail.') : lang('The customer was not told: no e-mail could be sent.'))));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . ($order_id ?: $id) . '&send_to=' . urlencode(is_scalar($_POST['send_to'] ?? null) ? (string) $_POST['send_to'] : ''));
+
     // if the operator sends the gift cards of an order that is not paid yet
     } elseif ($liveform->get_field_value('submit_send_gift_cards') == 'send') {
 
@@ -3638,10 +3837,11 @@ if (!$_POST) {
         // Part of the money pays another invoice by now: nothing was given or
         // recorded, and the screen asks once more.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
-        $refund_ask = function ($refused) use ($liveform, $order_id) {
+        $refund_by_credit = ($liveform->get_field_value('refund_as') == 'credit');
+        $refund_ask = function ($refused) use ($liveform, $order_id, $refund_by_credit) {
             pg_refund_elsewhere_keep('view_order.php', $order_id, $_POST, $refused['elsewhere'], array(
-                'title'  => lang('Record the refund all the same?'),
-                'button' => lang('Record the refund'),
+                'title'  => $refund_by_credit ? lang('Refund as store credit all the same?') : lang('Record the refund all the same?'),
+                'button' => $refund_by_credit ? lang('Refund as store credit') : lang('Record the refund'),
             ));
             $liveform->add_warning(h($refused['error']) . ' ' . h(lang('Nothing has been recorded yet.')));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -3649,7 +3849,17 @@ if (!$_POST) {
 
         // What the order owes given as store credit: the card, the refund
         // record and the customer's mail (pg_credit_refund_cancelled_order()).
-        if ($liveform->get_field_value('refund_as') == 'credit') {
+        // The dialog sends no reference with it; one that comes all the same
+        // is refused before anything is given.
+        if ($refund_by_credit) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
+            $refund_reference_refusal = pg_order_refund_credit_reference_refusal($liveform->get_field_value('refund_reference'));
+
+            if ($refund_reference_refusal !== '') {
+                $liveform->mark_error('_error', h($refund_reference_refusal));
+                go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+            }
+
             $refund_credit = pg_credit_refund_cancelled_order($order_id, (int) (isset($user['id']) ? $user['id'] : 0), $refund_shown, pg_refund_elsewhere_posted($_POST));
 
             if (($refund_credit['code'] ?? '') === 'money_elsewhere') {
@@ -3720,7 +3930,7 @@ if (!$_POST) {
         // cancellation or a restore under way did not end in time ('busy').
         $restore_refusal = '';
         if (!pg_order_restore_cancelled($order_id, 'complete', $restore_refusal)) {
-            $restore_answers = array('refunded' => pg_order_restore_refunded_message(), 'busy' => pg_order_cancel_busy_message());
+            $restore_answers = array('refunded' => pg_order_restore_refused_text($order_id), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
             $liveform->mark_error('_error', h($restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.')));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
@@ -3741,6 +3951,12 @@ if (!$_POST) {
         $restored_subscriptions = pg_order_subscriptions_not_restarted_text(pg_order_subscriptions_stopped_count($order_id));
         if ($restored_subscriptions !== '') {
             $liveform->add_notice(h($restored_subscriptions));
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
+        $restored_key_code = pg_order_key_code_elsewhere_text($order_id);
+        if ($restored_key_code !== '') {
+            $liveform->add_warning(h($restored_key_code));
         }
 
         // The restore stands without the e-mail to the customer; staff tell
@@ -3781,7 +3997,7 @@ if (!$_POST) {
         // person's, would mail the customer again.
         if (!is_array($ship_mark) || !$ship_mark['offered']
             || ($ship_mark['rest'] && !pg_order_ship_mark_seen($ship_mark['items'], $_POST))) {
-            $liveform->mark_error('_error', h(lang('This shipment can no longer be marked shipped.')));
+            $liveform->mark_error('_error', h(pg_order_ship_mark_refused_text($ship_mark)));
             go($back);
         }
 
@@ -3801,7 +4017,7 @@ if (!$_POST) {
         $ship_mark_tracking = pg_order_opened_tracking_request($_POST, $ship_to_id, pg_shipment_rows($ship_to_id));
 
         // A shipped quantity typed beside a line is what goes today; a line
-        // nobody touched goes in full.
+        // nobody touched goes in full, or as far as the shop holds it.
         $ship_mark_typed = pg_order_opened_shipped_request($_POST, $ship_mark['items']);
 
         if ($ship_mark_typed['error'] !== '') {
@@ -3831,8 +4047,26 @@ if (!$_POST) {
 
         // The saved values are drawn, not what was posted.
         $liveform->remove_form();
-        $liveform->add_notice(lang('The shipment has been marked shipped.'));
+        $ship_mark_waits = pg_units_waiting_text(pg_units_waiting($ship_mark_request['items']));
+        $liveform->add_notice(lang('The shipment has been marked shipped.') . (($ship_mark_waits !== '') ? ' ' . h($ship_mark_waits) : ''));
         go($back);
+
+    // "Mark as delivered" on a shipment card: nothing more will be sent to
+    // that address (pg_delivery_told_mark()).
+    } elseif ((string) $liveform->get_field_value('submit_mark_delivered') !== '') {
+
+        $ship_to_id = (int) $liveform->get_field_value('submit_mark_delivered');
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
+        if (pg_delivery_told_mark($id, $ship_to_id)) {
+            $liveform->remove_form();
+            $liveform->add_notice(lang('The address has been marked as delivered.'));
+        } else {
+            $liveform->mark_error('_error', h(lang('This address can no longer be marked as delivered.')));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
     // if the user selected to delete this order, then delete it
     } elseif ($liveform->get_field_value('submit_delete') == 'Delete') {
@@ -3962,7 +4196,8 @@ if (!$_POST) {
         // if the user is going to be sent to the view orders screen, then prepare notice
         if (basename((string) parse_url($target, PHP_URL_PATH)) === 'view_orders.php') {
             $liveform_view_orders = new liveform('view_orders');
-            $liveform_view_orders->add_notice(lang('The order has been saved.'));
+            $save_added = pg_units_left_saved_text($response['units_added']);
+            $liveform_view_orders->add_notice(lang('The order has been saved.') . (($save_added !== '') ? ' ' . h($save_added) : ''));
         }
         
         header('Location: ' . URL_SCHEME . HOSTNAME . $target);

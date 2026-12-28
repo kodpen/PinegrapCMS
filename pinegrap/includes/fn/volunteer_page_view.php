@@ -229,7 +229,7 @@ function pg_volunteer_programme_values(array $view, array $form, array $c)
         'shows_documents'    => ($documents || $kinds),
         'documents'          => $documents,
         'document_form_html' => pg_volunteer_doc_form_html($form, $c, $volunteer, $kinds),
-        'calls_form_html'    => pg_volunteer_calls_form_html($form, $c, $volunteer, $programme['call_channels']),
+        'calls_form_html'    => pg_volunteer_calls_form_html($form, $c, $volunteer, $view['call_channels']),
         'moves_html'         => pg_volunteer_self_move_html($form, $c, $volunteer),
     );
 }
@@ -354,13 +354,14 @@ function pg_volunteer_self_move_html(array $form, array $c, array $volunteer)
 
 /**
  * The volunteer's "Shift calls" switch with the channel chosen, as one POST
- * form to volunteer.php; '' when the programme makes no calls. Its heading
- * and the line under it are the card's.
+ * form to volunteer.php; '' when no call can reach them. A single channel is
+ * not posted, so saving the switch keeps the choice stored. Its heading and
+ * the line under it are the card's.
  *
  * @param array $form      action, hidden
  * @param array $c         the classes
  * @param array $volunteer id, calls, call_channel
- * @param array $channels  the programme's call_channels
+ * @param array $channels  the channels a call can reach them by
  * @return string HTML
  */
 function pg_volunteer_calls_form_html(array $form, array $c, array $volunteer, array $channels)
@@ -381,7 +382,7 @@ function pg_volunteer_calls_form_html(array $form, array $c, array $volunteer, a
         . '<input type="hidden" name="p" value="' . (int) $volunteer['id'] . '"><input type="hidden" name="action" value="calls">'
         . '<span class="' . $c['check'] . '"><input class="' . $c['switch'] . '" type="checkbox" role="switch" name="calls" value="1" id="' . $id . '"' . (!empty($volunteer['calls']) ? ' checked' : '') . '>'
         . '<label class="' . $c['label'] . '" for="' . $id . '">' . h(lang('Ask me when a shift still needs volunteers')) . '</label></span>'
-        . ((count($channels) > 1) ? '<select name="channel" class="' . $c['select'] . '" aria-label="' . h(lang('Channel')) . '">' . $options . '</select>' : '<input type="hidden" name="channel" value="' . h($channels[0]) . '">')
+        . ((count($channels) > 1) ? '<select name="channel" class="' . $c['select'] . '" aria-label="' . h(lang('Channel')) . '">' . $options . '</select>' : '')
         . '<button type="submit" class="' . $c['quiet'] . '">' . h(lang('Save')) . '</button></form>';
 }
 

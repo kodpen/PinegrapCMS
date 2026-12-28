@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The sample of each field in $fields, as Node prints them; null without Node.
@@ -71,7 +72,7 @@ function test_canvas_form_field_samples_by_kind()
 // whatever its label and its place in the feed.
 function test_canvas_number_field_sample()
 {
-	$got = _canvas_form_samples(array(
+	$fields = array(
 		array('type' => 'text box', 'label' => 'Model number', 'collection_kind' => 'number'),
 		array('type' => 'text box', 'label' => 'Mileage', 'collection_kind' => 'number', 'rss_field' => 'title'),
 		array('type' => 'text box', 'label' => 'Mileage', 'collection_kind' => 'number', 'default_value' => '125000'),
@@ -79,9 +80,12 @@ function test_canvas_number_field_sample()
 		array('type' => 'text box', 'label' => 'Model Yılı', 'name' => 'model', 'collection_kind' => 'number'),
 		array('type' => 'text box', 'label' => 'Built', 'name' => 'year', 'collection_kind' => 'number'),
 		array('type' => 'text box', 'label' => 'Years of experience', 'collection_kind' => 'number'),
-	));
+	);
+	list($year, $got) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($fields) {
+		return array(date('Y'), _canvas_form_samples($fields));
+	});
 	if ($got === null) return;
-	pg_assert_same(array('12500.50', '12500.50', '125000', '12500.50', date('Y'), date('Y'), '12500.50'), $got);
+	pg_assert_same(array('12500.50', '12500.50', '125000', '12500.50', $year, $year, '12500.50'), $got);
 }
 
 // A text box: its default first, then its label's words (Turkish too), its

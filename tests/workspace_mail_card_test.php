@@ -392,3 +392,23 @@ function test_workspace_mail_card_open_link_and_answered()
 
 	pg_assert_same('', ws_mail_card_answered_html(array('last_in_at' => 5, 'last_out_at' => 5), 'A'), 'the same moment is no answer');
 }
+
+// A box kept in no channel has none to look in.
+function test_workspace_mail_ingest_message_names_where_the_mail_is()
+{
+	$result = array('status' => 'stored', 'reason' => '');
+	$room = array('settings' => json_encode(array('kept_in' => 'mailbox', 'room_id' => 9)));
+
+	pg_assert_same(lang('The e-mail was brought into the mailbox.'), ws_mail_ingest_message($result, $room)['text'], 'kept in the mailbox itself');
+	pg_assert_true(ws_mail_ingest_message($result, $room)['notice'], 'and good news there too');
+	pg_assert_same(lang('The e-mail was brought into its channel.'), ws_mail_ingest_message($result, array('settings' => ''))['text'], 'kept in a channel');
+}
+
+// The card a retention rule left: one line, under no name.
+function test_workspace_mail_card_a_deleted_conversation_leaves_one_line()
+{
+	$html = ws_mail_card_html(array('sender_id' => 0, 'file_id' => 0, 'body' => 'x'), null);
+
+	pg_assert_contains(h(lang('The conversation with this customer was deleted by a retention rule.')), $html);
+	pg_assert_contains(h(lang('This e-mail is no longer available.')), ws_mail_card_html(array('sender_id' => 5, 'file_id' => 0, 'body' => 'x'), null), 'a mail that is gone otherwise');
+}

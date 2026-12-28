@@ -255,6 +255,14 @@ const PG_BACKUP_WRITING_MARKER = '.pg_backup_writing';
 
 
 /**
+ * The list of names and sizes in a folder backup
+ * (includes/fn/backup_file_list.php). Not a dotfile: a program that copies the
+ * folder to another server may leave those out.
+ */
+const PG_BACKUP_FILE_LIST = 'file-list.txt';
+
+
+/**
  * Mark a folder backup as being written, or as finished.
  *
  * @param string $folder the backup folder
@@ -316,8 +324,9 @@ function pg_backup_folder_target($folder, $start = false)
 
 
 /**
- * Finish a folder backup: a copy written beside an earlier one takes its
- * place (pg_backup_folder_target()), and the marker goes.
+ * Finish a folder backup: the list of its files is written last, then a copy
+ * written beside an earlier one takes its place (pg_backup_folder_target()),
+ * and the marker goes.
  *
  * @param string $folder the backup folder
  * @return bool false when it could not; the earlier backup is there then
@@ -325,6 +334,16 @@ function pg_backup_folder_target($folder, $start = false)
 function pg_backup_folder_finish($folder)
 {
     $new = pg_backup_folder_target($folder);
+
+    // Only for a folder still being written: a list made later would name
+    // what a damaged backup has left.
+    if (file_exists($new . '/' . PG_BACKUP_WRITING_MARKER)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_file_list.php');
+
+        if (!pg_backup_file_list_write($new)) {
+            return false;
+        }
+    }
 
     if (!pg_backup_folder_writing($new, false)) {
         return false;
@@ -378,6 +397,9 @@ function pg_backup_move_in($file, $target)
     if ($moved && ((int) @filesize($part) === $size) && @rename($part, $target)) {
         return true;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+    pg_backup_full_disk_look(dirname($target));
 
     if (is_file($part)) {
         @unlink($part);
@@ -597,6 +619,8 @@ function pg_backup_zip_create($zip_path, array $sources)
     }
 
     if (!$closed || !pg_looks_like_zip($head)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($zip_path));
         if (is_file($zip_path)) {
             @unlink($zip_path);
         }
@@ -693,11 +717,14 @@ function pg_backup_zip_entry_name($root, $path)
  *
  * @param string $folder   the backup folder
  * @param string $zip_path where to write the archive; replaced if it exists
+ * @param string $disk_message set to the sentence for the person when the
+ *                             disk was full, '' otherwise
  * @return int|false how many files went in; false when the folder cannot be
  *                   read or the archive cannot be written
  */
-function pg_backup_folder_zip_write($folder, $zip_path)
+function pg_backup_folder_zip_write($folder, $zip_path, &$disk_message = '')
 {
+    $disk_message = '';
     $root = realpath($folder);
 
     if (($root === false) || !is_dir($root) || !class_exists('ZipArchive')) {
@@ -723,6 +750,7 @@ function pg_backup_folder_zip_write($folder, $zip_path)
     }
 
     $added = 0;
+    $bytes = 0;
 
     try {
         $iterator = new RecursiveIteratorIterator(
@@ -747,6 +775,7 @@ function pg_backup_folder_zip_write($folder, $zip_path)
                 $zip->addEmptyDir($name);
             } elseif ($item->isFile() && is_readable($item_path)) {
                 $zip->addFile($item_path, $name);
+                $bytes += (float) $item->getSize();
                 $added++;
             }
         }
@@ -755,12 +784,73 @@ function pg_backup_folder_zip_write($folder, $zip_path)
         return false;
     }
 
-    // A failed close() also raises a warning; the return value is what counts.
-    if (!@$zip->close() || !is_file($zip_path)) {
+    // Everything is written at close(). A failed one raises a warning, the
+    // only place where the system's reason stands.
+    $warning = '';
+
+    set_error_handler(function ($level, $text) use (&$warning) {
+        $warning = (string) $text;
+        return true;
+    });
+
+    try {
+        $closed = $zip->close();
+    } finally {
+        restore_error_handler();
+    }
+
+    if (!$closed || !is_file($zip_path)) {
+        // Without a reason from the system the failure is not called a full disk.
+        $disk_message = ($warning !== '') ? pg_disk_full_message($zip_path, $bytes, $warning) : '';
+
+        if ($disk_message !== '') {
+            $disk_message = lang('The archive could not be made; the backup itself is unchanged.') . ' ' . $disk_message;
+        }
+
         return false;
     }
 
     return $added;
+}
+
+
+/**
+ * What the person is told when something could not be written because the
+ * disk, or the account's share of it, is full; '' when that is not why. The
+ * caller adds what it was doing. Ask before a half-made file is removed: its
+ * space is free again afterwards.
+ *
+ * @param string               $path   the file or folder that was written to
+ * @param int|float            $needed bytes it may need at most
+ * @param string               $reason what the system said (a warning's text);
+ *                                     '' to tell by the free space alone
+ * @param int|float|false|null $free   bytes free, false when unknown, null to
+ *                                     measure it here
+ * @return string plain text
+ */
+function pg_disk_full_message($path, $needed, $reason = '', $free = null)
+{
+    if ($free === null) {
+        $folder = is_dir($path) ? $path : dirname($path);
+        $free = function_exists('disk_free_space') ? @disk_free_space($folder) : false;
+    }
+
+    $short = ($free !== false) && ((float) $free < (float) $needed);
+
+    if (((string) $reason !== '') ? !preg_match('/no space left|quota exceeded/i', (string) $reason) : !$short) {
+        return '';
+    }
+
+    // More free than needed: a quota is full, and the disk's figures would
+    // only puzzle.
+    if (!$short) {
+        return lang('The server\'s disk is full. Free some disk space and try again.');
+    }
+
+    return lang(array(
+        'string' => 'The server\'s disk is full: up to {var:1} may be needed, and {var:2} is free. Free some disk space and try again.',
+        'vars' => array(convert_bytes_to_string($needed, 'auto'), convert_bytes_to_string($free, 'floor')),
+    ));
 }
 
 
@@ -807,11 +897,13 @@ function pg_backup_delete_tree($path)
  *
  * @param string $source folder to read
  * @param string $target folder to write; it must already exist
+ * @param array  $keep   names that are not copied
  * @return array the names that could not be copied, in reading order
  */
-function pg_backup_copy_folder($source, $target)
+function pg_backup_copy_folder($source, $target, array $keep = array())
 {
     $failed = array();
+    $keep = array_flip($keep);
 
     $handle = is_dir($source) ? @opendir($source) : false;
 
@@ -823,7 +915,7 @@ function pg_backup_copy_folder($source, $target)
 
         $from = $source . '/' . $entry;
 
-        if (($entry === '.') || ($entry === '..') || !is_file($from)) {
+        if (($entry === '.') || ($entry === '..') || !is_file($from) || isset($keep[$entry])) {
             continue;
         }
 
@@ -838,34 +930,12 @@ function pg_backup_copy_folder($source, $target)
 
     closedir($handle);
 
+    if ($failed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look($target);
+    }
+
     return $failed;
-}
-
-
-/**
- * The message a backup gives when files could not be copied.
- *
- * Names the count and the first few files, so the person can see whether
- * it is one broken file or the disk running out.
- *
- * @param array $failed names returned by pg_backup_copy_folder()
- * @param int $shown how many names to list
- * @param bool $kept an earlier backup of this name is still there
- * @return string
- */
-function pg_backup_copy_failure_message(array $failed, $shown = 3, $kept = false)
-{
-    $names = implode(', ', array_slice($failed, 0, $shown));
-
-    if (count($failed) > $shown) {
-        $names .= ', ...';
-    }
-
-    if ($kept) {
-        return lang(array('string' => '{var:1} files could not be copied into the new backup ({var:2}). The earlier backup was kept. Free some disk space and try again.', 'vars' => array(count($failed), $names)));
-    }
-
-    return lang(array('string' => '{var:1} files could not be copied into the backup ({var:2}), so it was removed. Free some disk space and try again.', 'vars' => array(count($failed), $names)));
 }
 
 
@@ -1061,8 +1131,49 @@ function pg_backup_dump_note()
     $lines[] = '-- The daily visitor summary (visitor_stats_daily) and the hourly visitor';
     $lines[] = '-- chart (visitor_stats_hourly) are backed up with their rows.';
     $lines[] = '--';
+    $lines[] = '-- This file ends with a line that says how many tables it holds.';
+    $lines[] = '--';
 
     return implode(PHP_EOL, $lines) . PHP_EOL;
+}
+
+
+/**
+ * The last line of a backup's sql.sql, which the note at its start announces:
+ * a restore tells by it that the file is whole (pg_restore_dump_end()), and
+ * counts the tables against it. Written once everything before it is on disk.
+ *
+ * @param int $tables tables in the file
+ * @return string
+ */
+function pg_backup_dump_closing($tables)
+{
+    return '-- Pinegrap database backup ends: ' . (int) $tables . ' tables' . PHP_EOL;
+}
+
+
+/**
+ * The tables a dump of mysqldump.php holds, counted in the file by the heading
+ * each one has. The library's own hook leaves out the tables dumped without
+ * their rows. A text never starts a line: line breaks in it are escaped.
+ *
+ * @param string $path
+ * @return int
+ */
+function pg_backup_dump_tables($path)
+{
+    $tables = 0;
+    $handle = @fopen($path, 'rb');
+
+    while (($handle !== false) && (($line = fgets($handle)) !== false)) {
+        $tables += (strncmp($line, '-- Table structure for table `', 30) === 0) ? 1 : 0;
+    }
+
+    if ($handle !== false) {
+        fclose($handle);
+    }
+
+    return $tables;
 }
 
 
@@ -1080,6 +1191,9 @@ function pg_backup_dump_note()
 function pg_backup_dump_database($file)
 {
     include_once(PG_FUNCTIONS_DIR . '/mysqldump.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+    pg_site_key_check_renew();
 
     $part = $file . '.part';
 
@@ -1087,6 +1201,8 @@ function pg_backup_dump_database($file)
         $dump = new \Ifsnop\Mysqldump\Mysqldump('mysql:host=' . DB_HOST . ';dbname=' . DB_DATABASE, DB_USERNAME, DB_PASSWORD, pg_backup_dump_settings());
         $dump->start($part);
     } catch (\Exception $e) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($file));
         @unlink($part);
         throw $e;
     }
@@ -1094,6 +1210,7 @@ function pg_backup_dump_database($file)
     clearstatcache(true, $part);
 
     $note = pg_backup_dump_note();
+    $closing = pg_backup_dump_closing(pg_backup_dump_tables($part));
     $size = @filesize($part);
     $in = @fopen($part, 'rb');
     $out = ($in !== false) ? @fopen($file, 'wb') : false;
@@ -1102,7 +1219,8 @@ function pg_backup_dump_database($file)
     $written = ($size !== false)
         && ($out !== false)
         && (@fwrite($out, $note) === strlen($note))
-        && (@stream_copy_to_stream($in, $out) === $size);
+        && (@stream_copy_to_stream($in, $out) === $size)
+        && (@fwrite($out, $closing) === strlen($closing));
 
     if ($in !== false) {
         fclose($in);
@@ -1110,6 +1228,11 @@ function pg_backup_dump_database($file)
 
     if ($out !== false) {
         $written = @fclose($out) && $written;
+    }
+
+    if (!$written) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($file));
     }
 
     @unlink($part);
@@ -1614,7 +1737,8 @@ function pg_backup_remote_shared($type, $config)
  * @param string $file
  * @param string|null $type a remote type or ''; null reads the saved settings
  * @param array|null $config that destination's settings; null reads the saved ones
- * @return array array('ok' => bool, 'error' => string)
+ * @return array array('ok' => bool, 'error' => string), and 'unchecked' =>
+ *               true for a copy whose size the destination did not tell
  */
 function pg_backup_remote_send($file, $type = null, $config = null)
 {
@@ -1689,14 +1813,58 @@ function pg_backup_remote_record($result)
 
 
 /**
+ * Whether a destination holds as many bytes as the file sent has. Pure.
+ *
+ * A size PHP cannot count (32-bit PHP reads one past 2 GB as the largest or
+ * a negative number) says nothing, as no answer does.
+ *
+ * @param mixed $size bytes of the file here
+ * @param mixed $there bytes the destination names, -1 or null when it does not
+ * @return bool|null null when they cannot be compared
+ */
+function pg_backup_copy_whole($size, $there)
+{
+    foreach (array($size, $there) as $bytes) {
+        if ((!is_int($bytes) && !is_float($bytes)) || ($bytes < 0) || ($bytes === PHP_INT_MAX)) {
+            return null;
+        }
+    }
+
+    return ((float) $size === (float) $there);
+}
+
+
+/**
+ * The failure of a copy whose size at the destination is another one.
+ *
+ * @param string $name the file's name
+ * @param int $size bytes of the file here
+ * @param int $there bytes at the destination
+ * @return array array('ok' => false, 'error' => string)
+ */
+function pg_backup_copy_not_whole($name, $size, $there)
+{
+    return array('ok' => false, 'error' => lang(array(
+        'string' => 'The copy of {var:1} did not arrive whole: the file has {var:2} bytes, the copy {var:3}.',
+        'vars'   => array($name, $size, $there),
+    )));
+}
+
+
+/**
  * Upload a file over FTP (or explicit FTPS).
  *
  * The file is written under a temporary name and renamed when complete, so an
  * interrupted upload never leaves a truncated archive under the real name.
+ * A server on a full disk or a quota can keep a short file and still answer
+ * that the transfer is complete, so its size is asked before the older file
+ * of that name goes. A server that does not tell sizes is believed, and the
+ * result says so.
  *
  * @param string $file
  * @param array $config pg_backup_remote_normalize('ftp', ...)
- * @return array array('ok' => bool, 'error' => string)
+ * @return array array('ok' => bool, 'error' => string), and 'unchecked' =>
+ *               true when the server did not tell the size of what it holds
  */
 function pg_backup_ftp_put($file, array $config)
 {
@@ -1746,11 +1914,32 @@ function pg_backup_ftp_put($file, array $config)
     $path   = rtrim($config['path'], '/');
     $target = (($path !== '') ? $path . '/' : '') . basename($file);
     $part   = $target . '.part';
+    $size   = @filesize($file);
 
     if (!@ftp_put($connection, $part, $file, FTP_BINARY)) {
         $last = error_get_last();
+
+        // What did arrive would only take room there.
+        if (function_exists('ftp_delete')) {
+            @ftp_delete($connection, $part);
+        }
+
         @ftp_close($connection);
         return array('ok' => false, 'error' => lang(array('string' => 'The file could not be written to {var:1} on the FTP server. {var:2}', 'vars' => array($target, isset($last['message']) ? $last['message'] : ''))));
+    }
+
+    // ftp_size() switches to binary mode itself: some servers refuse SIZE in
+    // ASCII mode.
+    $there = function_exists('ftp_size') ? @ftp_size($connection, $part) : -1;
+    $whole = pg_backup_copy_whole($size, $there);
+
+    if ($whole === false) {
+        if (function_exists('ftp_delete')) {
+            @ftp_delete($connection, $part);
+        }
+
+        @ftp_close($connection);
+        return pg_backup_copy_not_whole(basename($file), $size, $there);
     }
 
     // Some servers refuse to rename over an existing file.
@@ -1765,7 +1954,7 @@ function pg_backup_ftp_put($file, array $config)
 
     @ftp_close($connection);
 
-    return array('ok' => true, 'error' => '');
+    return array('ok' => true, 'error' => '') + (($whole === null) ? array('unchecked' => true) : array());
 }
 
 
@@ -2011,12 +2200,10 @@ function pg_backup_s3_fetch(array $row)
     pg_backup_s3_fetch_sweep($temp);
 
     // The archive itself and room to restore from it.
-    if (function_exists('disk_free_space')) {
-        $free = @disk_free_space($temp);
+    $full = pg_disk_full_message($temp, (float) $size + 67108864);
 
-        if (($free !== false) && ((float) $free < ((float) $size + 67108864))) {
-            return array('ok' => false, 'error' => lang('There is not enough free disk space for this archive.'));
-        }
+    if ($full !== '') {
+        return array('ok' => false, 'error' => $full);
     }
 
     if (function_exists('set_time_limit')) {
@@ -2049,12 +2236,16 @@ function pg_backup_s3_fetch(array $row)
         $error = lang(array('string' => 'A backup named {var:1} is already on this server.', 'vars' => array($name)));
     }
 
-    if (($error === '') && !pg_backup_move_in($work, $target)) {
-        $error = lang('The data/temp or data/backups folder cannot be written.');
-    }
+    $moved = ($error !== '') || pg_backup_move_in($work, $target);
 
     if (is_file($work)) {
         @unlink($work);
+    }
+
+    if (!$moved) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        $full = pg_backup_full_disk_text($size, lang('The archive was not brought to this server.'));
+        $error = ($full !== '') ? $full : lang('The data/temp or data/backups folder cannot be written.');
     }
 
     return array('ok' => ($error === ''), 'error' => $error);

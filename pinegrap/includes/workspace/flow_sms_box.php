@@ -153,9 +153,9 @@ function ws_step_sms_check($viewer, $config)
  * The phone number kept on the row of a run's record, as written there: an
  * order's billing phone (none for an order a marketplace sold, whose buyer
  * the marketplace tells, ws_flow_marketplace_buyer()), a booking's phone, a
- * contact's mobile phone. Pure.
+ * sales quote's, a contact's mobile phone. Pure.
  *
- * @param string     $kind order, booking, contact
+ * @param string     $kind order, booking, contact, erp_quote
  * @param array|null $row
  * @return string
  */
@@ -171,6 +171,7 @@ function ws_step_sms_phone_of($kind, $row)
             return (ws_flow_marketplace_buyer($kind, $row) || pg_order_is_counter_sale($row)) ? '' : trim((string) ($row['billing_phone_number'] ?? ''));
 
         case 'booking':
+        case 'erp_quote':
             return trim((string) ($row['phone'] ?? ''));
 
         case 'contact':
@@ -183,16 +184,19 @@ function ws_step_sms_phone_of($kind, $row)
 /**
  * The mobile number of the person of a run's record the flow's owner may
  * reach (ws_flow_mail_person_source() names the record): a submitted form
- * and a received e-mail give their contact's.
+ * and a received e-mail give their contact's, a sales quote its account's
+ * (ws_flow_quote_person()), marketing only through the account's contact.
  *
- * @param array $owner the flow's owner, on the staff
- * @param array $run   ws_flow_runs row
- * @return array number (E.164 digits), error ('' when found)
+ * @param array $owner     the flow's owner, on the staff
+ * @param array $run       ws_flow_runs row
+ * @param bool  $marketing whether what is written is marketing
+ * @return array number (E.164 digits), error ('' when found); a sales
+ *               quote's with the language its customer is written to in
  */
-function ws_step_sms_person($owner, $run)
+function ws_step_sms_person($owner, $run, $marketing = false)
 {
     list($kind, $id) = ws_flow_mail_person_source((string) ($run['subject_type'] ?? ''), (int) ($run['subject_id'] ?? 0), ws_flow_run_context($run));
-    $none = array('number' => '', 'error' => lang('The run is about no order, form, booking, contact or e-mail with a person to write to.'));
+    $none = array('number' => '', 'error' => lang('The run is about no order, form, booking, contact, sales quote or e-mail with a person to write to.'));
     $out = array('number' => '', 'error' => lang('The flow\'s owner may not read the record the run is about, so no SMS was sent.'));
 
     if ($kind === '') {
@@ -216,6 +220,17 @@ function ws_step_sms_person($owner, $run)
 
         $kind = 'contact';
         $id = (int) $row['contact_id'];
+    } elseif ($kind === 'erp_quote') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quote_person.php');
+        $person = ws_flow_quote_person($owner, $id);
+
+        if ($person === null) {
+            return $out;
+        }
+
+        if ($marketing && ($person['contact_id'] <= 0)) {
+            return array('number' => '', 'error' => ws_flow_quote_marketing_line());
+        }
     } else {
         if (!ws_step_record_get_read($owner, $kind, $id)) {
             return $out;
@@ -245,6 +260,10 @@ function ws_step_sms_person($owner, $run)
             $row = db_item("SELECT phone FROM bookings WHERE id = '" . (int) $id . "'");
             break;
 
+        case 'erp_quote':
+            $row = array('phone' => $person['phone'], 'billing_country' => $person['country']);
+            break;
+
         default:
             $row = ((int) $id > 0) ? db_item("SELECT mobile_phone, home_country, business_country FROM contacts WHERE id = '" . (int) $id . "'") : null;
     }
@@ -256,7 +275,7 @@ function ws_step_sms_person($owner, $run)
         return array('number' => '', 'error' => lang('The person of the record the run is about has no mobile number an SMS can be sent to.'));
     }
 
-    return array('number' => $number, 'error' => '');
+    return array('number' => $number, 'error' => '') + (($kind === 'erp_quote') ? array('language' => $person['language']) : array());
 }
 
 /**
@@ -315,7 +334,8 @@ function ws_step_sms_queue_options($purpose, $reference, $now)
  * Queues the box's message: the number read, the text with its
  * placeholders filled, marketing only with consent.
  *
- * @param array  $action    ws_step_sms_check(), its texts filled
+ * @param array  $action    ws_step_sms_check(), its texts filled; a sales
+ *                          quote's customer's with their language
  * @param array  $context   what the placeholders read (ws_scheduled_fill())
  * @param string $reference ws_step_sms_reference()
  * @return array ok, text, data (sent)
@@ -337,7 +357,11 @@ function ws_step_sms_do($action, $context, $reference)
     }
 
     $text = ws_step_sms_body(function_exists('ws_scheduled_fill') ? ws_scheduled_fill((string) $action['text'], $context) : (string) $action['text']);
-    $queued = pg_sms_enqueue(pg_sms_dial($number), $text, ws_step_sms_kind($action['purpose']), ws_step_sms_queue_options($action['purpose'], $reference, time()));
+    $purpose = $action['purpose'];
+    // The line a marketing message carries is added as it is queued.
+    $queued = ws_flow_mail_in_language($action, function () use ($number, $text, $purpose, $reference) {
+        return pg_sms_enqueue(pg_sms_dial($number), $text, ws_step_sms_kind($purpose), ws_step_sms_queue_options($purpose, $reference, time()));
+    });
 
     if (!$queued['ok']) {
         return array('ok' => false, 'text' => lang(array('string' => 'The SMS was not queued: {var:1}', 'vars' => (string) $queued['error'])), 'data' => array('sent' => 0));

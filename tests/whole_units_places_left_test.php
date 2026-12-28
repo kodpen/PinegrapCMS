@@ -276,7 +276,7 @@ function test_whole_units_left_editor_preview()
 	$source = str_replace("\r", '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js'));
 	pg_assert_contains('rateTaxes(figures, currentStep())', $source);
 	$js = '';
-	foreach (array('decimalUnits', 'quantityRound', 'roundHalfAway', 'roundToStep', 'multiplyUnits', 'applyRate', 'lineTotal', 'allocate', 'rateKey', 'rateTaxes', 'lineAmounts') as $name) {
+	foreach (array('decimalUnits', 'quantityRound', 'roundHalfAway', 'roundToStep', 'multiplyUnits', 'applyRate', 'priceLineTotal', 'allocate', 'rateKey', 'rateTaxes', 'lineAmounts') as $name) {
 		pg_assert_same(1, preg_match('/\n    function ' . $name . '\(.*?\n    }\n/s', $source, $match), $name);
 		$js .= $match[0];
 	}
@@ -301,7 +301,7 @@ function test_whole_units_left_editor_preview()
 	$file = (string) tempnam(sys_get_temp_dir(), 'pgedit');
 	file_put_contents($file, $js . 'var cases = ' . json_encode($cases) . ";\n"
 		. 'console.log(JSON.stringify(cases.map(function (c) { var s = [0, 0, 0, 0];'
-		. 'var f = c.lines.map(function (l) { var a = lineAmounts(l.unit_price, quantityRound(l.quantity), l.offer_discount_rate, l.discount_rate, c.step);'
+		. 'var f = c.lines.map(function (l) { var a = lineAmounts(String(l.unit_price / 100), quantityRound(l.quantity), l.offer_discount_rate, l.discount_rate, c.step);'
 		. 's[0] += a.total; s[1] += a.discount; return { net: a.total - a.discount, taxRate: l.tax_rate, tax2Rate: 0, withholdingRate: l.withholding_rate }; });'
 		. 'rateTaxes(f, c.step).forEach(function (t) { s[2] += t.vat; s[3] += t.withholding; }); return s; })));');
 	$out = array();

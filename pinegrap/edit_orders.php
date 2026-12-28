@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -79,6 +80,7 @@ if (!empty($_POST['orders'])) {
             $parasut_skipped = 0;
             // Marked as exported once their file is written.
             $parasut_order_ids = array();
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
             foreach ($_POST['orders'] as $order_id) {
                 //$invoice_cells is the invoice sheet, $contact_cells the customers sheet.
                 //we generate 2 file to merge, parasut wants first customer information before complete E-Invoice.
@@ -109,7 +111,7 @@ if (!empty($_POST['orders'])) {
                     orders.discount,
                     orders.payment_installment,
                     orders.installment_charges,
-                    contacts.tax_number AS contact_tax_number" . (pg_order_charged_ready() ? ",
+                    " . pg_order_tax_columns_sql() . (pg_order_charged_ready() ? ",
                     orders.charged_currency, orders.charged_rate" : "") . (pg_schema_has('orders', 'prices_include_tax') ? ",
                     orders.prices_include_tax" : "") . "
                 FROM orders
@@ -158,14 +160,14 @@ if (!empty($_POST['orders'])) {
                     }elseif(PARASUT_TC_IN_FIELD == 'custom_field_2'){
                         $identification_number = $custom_field_2;
                     }elseif(PARASUT_TC_IN_FIELD == 'tax_number'){
-                        $identification_number = $row['contact_tax_number'];
+                        $identification_number = pg_order_tax_joined($row)['tax_number'];
                     }
                 }
                 // The contacts sheet's columns B, K, L and N-Q stay empty.
                 $contact_cells[$i_obj_2] = array(
                     'A' => (string) $customer_billing_name,     // FİRMA ADI MÜŞTERİ ÜNVANI*
                     'C' => 'M',                                 // MÜŞTERİ/TEDARİKÇİ*
-                    'D' => (string) $billing_email_address,     // E-POSTA
+                    'D' => pg_privacy_shown_address($billing_email_address), // E-POSTA
                     'E' => 'Pinegrap CMS',                      // KATEGORİ
                     'F' => (string) $billing_combined_address,  // ADRES
                     'G' => (string) $billing_city,              // İLÇE
@@ -200,6 +202,7 @@ if (!empty($_POST['orders'])) {
                     order_items.product_id as product_id,
                     order_items.price as price,
                     order_items.product_name as product_name,
+                    " . pg_order_line_name_sql() . " AS line_name,
                     order_items.quantity as quantity,
                     products.selection_type as selection_type
                 FROM order_items
@@ -226,17 +229,11 @@ if (!empty($_POST['orders'])) {
                     $line_discounts = pg_order_parasut_line_discounts((int) $row['discount'], $line_totals);
 
                     foreach ($order_items as $line_key => $order_item) {
-                        $order_item_product_id = $order_item['product_id'];
                         $price = (int) $order_item['price'];
-                        $product_name = $order_item['product_name'];
+                        $product_name = $order_item['line_name'];
                         $quantity = (int) $order_item['quantity'];
 
                         $product_discount = $line_discounts[$line_key] ?? 0;
-
-                        //if product name is not empty use it
-                        if(db("SELECT short_description FROM products WHERE id = '" . escape($order_item_product_id) . "'") != ''){
-                            $product_name = db("SELECT short_description FROM products WHERE id = '" . escape($order_item_product_id) . "'");
-                        }
 
                         //if tax_rate_included_for_parasut checked
                         if(($product_tax_rate_included == 1) || !empty($row['prices_include_tax'])){
@@ -606,7 +603,12 @@ if (!empty($_POST['orders'])) {
             if ($bulk_refunds['provider']) {
                 $liveform_view_orders->add_warning(lang(array(
                     'string' => 'Order(s) {var:1}: {var:2}',
-                    'vars'   => array($bulk_numbers($bulk_refunds['provider']), pg_order_refund_instruction('')))));
+                    'vars'   => array($bulk_numbers($bulk_refunds['provider']), pg_order_refund_instruction('Credit/Debit Card')))));
+            }
+            if ($bulk_refunds['counter']) {
+                $liveform_view_orders->add_warning(lang(array(
+                    'string' => 'Order(s) {var:1}: {var:2}',
+                    'vars'   => array($bulk_numbers($bulk_refunds['counter']), pg_order_refund_instruction('')))));
             }
             if ($bulk_refunds['gift_card']) {
                 $liveform_view_orders->add_warning(lang(array(
@@ -630,7 +632,8 @@ if (!empty($_POST['orders'])) {
 
         // Mark the selected orders shipped without a tracking number: every
         // address gets today's ship date and its lines are shipped in full,
-        // less what a pack closed short left out (pg_shipping_mark_items()),
+        // less what a pack closed short left out and what is not in the shop
+        // yet (pg_shipping_mark_items()),
         // and the customer gets the shipping e-mail, through update_order(),
         // the order screen's own save. No parcel is
         // recorded, so a marked order still counts as unshipped for the
@@ -643,6 +646,7 @@ if (!empty($_POST['orders'])) {
             require_once(PG_FUNCTIONS_DIR . '/update_order.php');
 
             $bulk_marked = 0;
+            $bulk_waiting = 0;
             // The orders left as they are, by reason, each by its number.
             $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'proof' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             $today = date('Y-m-d');
@@ -682,7 +686,7 @@ if (!empty($_POST['orders'])) {
                     $pack = pg_shipping_sent_pack($recipient['id']);
                     $recipients[$index]['pack'] = $pack;
                     $items[$recipient['id']] = pg_shipping_mark_lines((array) db_items(
-                        "SELECT id, quantity, shipped_quantity FROM order_items
+                        "SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items
                         WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . $order_id . "' ORDER BY id"), $recipient['id'], $pack);
                     $boxes[$recipient['id']] = pg_pack_box_refunded($recipient['id'])['units'];
 
@@ -717,6 +721,11 @@ if (!empty($_POST['orders'])) {
 
                 if (is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
                     $bulk_marked++;
+
+                    // Those of an address that was passed over too.
+                    foreach ($recipients as $recipient) {
+                        $bulk_waiting += pg_units_waiting(pg_shipping_mark_items($items[$recipient['id']], $recipient['pack']));
+                    }
                 } else {
                     $bulk_left[(($outcome['code'] ?? '') === 'proof_waits') ? 'proof' : 'failed'][] = pg_order_log_number($bulk_order);
                 }
@@ -738,7 +747,7 @@ if (!empty($_POST['orders'])) {
                     lang(array(
                         'string' => '{var:1} order(s) were marked shipped',
                         'vars'   => array(pg_format_number($bulk_marked, 0)),
-                    ))
+                    )) . (($bulk_waiting > 0) ? '. ' . h(pg_units_waiting_text($bulk_waiting)) : '')
                 );
             }
 

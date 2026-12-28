@@ -328,7 +328,7 @@ if (waf_table_has_column('config', 'language_redirect')) {
         language_redirect_scope = '" . e($language_redirect_scope) . "',
         language_redirect_fallback = '" . e($language_redirect_fallback) . "'");
 
-    // The location database, when the button asks for it or the redirect
-    // reads the visitor's location and the site has none yet.
-    pg_geo_db_refresh_for_screen($liveform, (bool) post_value('geo_db_refresh'), $language_redirect_on && ($language_redirect_mode !== 'language'));
+    // The location database, when the redirect reads the visitor's location
+    // and the site has none yet.
+    pg_geo_db_refresh_for_screen($liveform, false, $language_redirect_on && ($language_redirect_mode !== 'language'));
 }

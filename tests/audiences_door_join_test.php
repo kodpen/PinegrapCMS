@@ -42,9 +42,7 @@ function test_audiences_door_join_sign_up_doors_use_the_helper()
 		'includes/fn/member_profile.php' => 1,
 		'email_preferences.php' => 2,
 		'includes/fn/order_completion.php' => 3,
-		'submit_order.php' => 1,
-		'billing_information.php' => 1,
-		'express_order.php' => 1,
+		'includes/fn/checkout_contact.php' => 1,
 		'affiliate_sign_up_form.php' => 1,
 	);
 
@@ -54,7 +52,7 @@ function test_audiences_door_join_sign_up_doors_use_the_helper()
 	}
 
 	// The order, checkout and affiliate doors keep no insert of their own.
-	foreach (array('includes/fn/order_completion.php', 'submit_order.php', 'billing_information.php', 'express_order.php', 'affiliate_sign_up_form.php') as $file) {
+	foreach (array('includes/fn/order_completion.php', 'submit_order.php', 'billing_information.php', 'express_order.php', 'includes/fn/checkout_contact.php', 'affiliate_sign_up_form.php') as $file) {
 		$source = (string) file_get_contents($root . $file);
 		pg_assert_true(strpos($source, 'INSERT INTO contacts_contact_groups_xref') === false, $file . ' inserts no membership row itself');
 	}

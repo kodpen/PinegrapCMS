@@ -51,17 +51,22 @@ function pg_catalog_browse_page($requested, $total)
  */
 function pg_catalog_browse_sources($group_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
     $group_id = (int) $group_id;
+    $open = array_map(function ($sql) {
+        return ($sql !== '') ? "
+                AND $sql" : '';
+    }, pg_catalog_open_below_sql($group_id));
 
     return array(
         'product group' => "FROM product_groups
             WHERE (product_groups.parent_id = '$group_id')
                 AND (product_groups.enabled = '1')
-                AND " . pg_catalog_set_on_sale_sql(),
+                AND " . pg_catalog_set_on_sale_sql() . $open['groups'],
         'product' => "FROM products_groups_xref
             INNER JOIN products ON products.id = products_groups_xref.product
             WHERE (products_groups_xref.product_group = '$group_id')
-                AND (products.enabled = '1')",
+                AND (products.enabled = '1')" . $open['products'],
     );
 }
 
@@ -263,9 +268,11 @@ function pg_catalog_browse_link_numbers($page, $pages)
  * @param int    $page
  * @param int    $pages
  * @param string $address the request address
+ * @param string $name    the address parameter that carries the page number
+ * @param string $anchor  the anchor the links end at, '' for none
  * @return string HTML
  */
-function pg_catalog_browse_links_html($page, $pages, $address)
+function pg_catalog_browse_links_html($page, $pages, $address, $name = 'page_number', $anchor = '')
 {
     if ($pages <= 1) {
         return '';
@@ -274,15 +281,15 @@ function pg_catalog_browse_links_html($page, $pages, $address)
     $parts = explode('?', (string) preg_replace('/#.*$/s', '', (string) $address), 2);
     $parameters = array();
     parse_str($parts[1] ?? '', $parameters);
-    $query = pg_form_list_carry_query($parameters, function ($name) {
-        return in_array($name, array('page_number', 'cart_added'), true);
+    $query = pg_form_list_carry_query($parameters, function ($key) use ($name) {
+        return in_array($key, array($name, 'cart_added'), true);
     });
     // One slash in front: "//name" would lead to another host.
     $path = '/' . ltrim($parts[0], '/');
-    $url = function ($number) use ($path, $query) {
-        $pairs = array_filter(array($query, ($number > 1) ? 'page_number=' . $number : ''), 'strlen');
+    $url = function ($number) use ($path, $query, $name, $anchor) {
+        $pairs = array_filter(array($query, ($number > 1) ? $name . '=' . $number : ''), 'strlen');
 
-        return h($path . ($pairs ? '?' . implode('&', $pairs) : ''));
+        return h($path . ($pairs ? '?' . implode('&', $pairs) : '') . (($anchor !== '') ? '#' . $anchor : ''));
     };
     $links = array();
 
@@ -339,6 +346,7 @@ function pg_catalog_browse_later_page($page_id, $page_slug)
         $group_id = (int) db_value("SELECT id FROM product_groups WHERE parent_id = '0' LIMIT 1");
     }
 
+    pg_widget_load('catalog');
     $shown = pg_catalog_browse_page($requested, pg_catalog_browse_total(_pg_catalog_listing_resolve_active_group($group_id, (string) $page_slug)));
 
     return ($shown['page'] > 1) ? $shown : $none;

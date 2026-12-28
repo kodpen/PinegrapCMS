@@ -87,6 +87,16 @@ function pg_panel_software_backup($request, $action)
     // backup of the same name, which stays until this one is whole.
     $backup_path = pg_backup_folder_target($backup_location . $backup_folder_name);
 
+    // What a step that ran out of disk space says once its folder is removed;
+    // '' when it failed for another reason.
+    $backup_full_text = function ($dump, $kept) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+
+        return pg_backup_full_disk_text(pg_backup_needed_bytes($dump), $kept
+            ? lang('The new backup was not made and nothing half-made was kept. The earlier backup is still there.')
+            : lang('The backup was not made and nothing half-made was kept.'));
+    };
+
     switch ($step) {
 
         case 'create_backup_folder':
@@ -129,7 +139,27 @@ function pg_panel_software_backup($request, $action)
             // mkdir() fails without a word when the folder is not writable
             // or the path is too long for the system; the later steps would
             // then fail on a missing folder with a library message.
-            if (!is_dir($backup_path) || !pg_dir_writable($backup_path)) {
+            // Until the check step finds every part in, the folder is listed
+            // as incomplete: a tab closed while the files are copied leaves a
+            // dump beside half of the files.
+            if (!is_dir($backup_path) || !pg_dir_writable($backup_path) || !pg_backup_folder_writing($backup_path, true)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+                pg_backup_full_disk_look($backup_location);
+
+                // An unfinished folder of an earlier try stays; one without
+                // a file of its own is this try's.
+                if (is_dir($backup_path) && !glob($backup_path . '/*')) {
+                    pg_backup_delete_tree($backup_path);
+                }
+
+                $full_error = $backup_full_text(null, $backup_path !== $backup_location . $backup_folder_name);
+
+                if ($full_error !== '') {
+                    log_activity(lang(array('string' => 'Software Backup ({var:1}) failed: {var:2}', 'vars' => array($backup_folder_name, $full_error))), $_SESSION['sessionusername']);
+                    echo encode_json(array('status' => 'error', 'message' => h($full_error)));
+                    exit();
+                }
+
                 $mkdir_reason = pg_dir_writable($backup_location)
                     ? lang('the server refused a folder of that name.')
                     : lang('the data/backups folder does not accept new files.');
@@ -140,11 +170,6 @@ function pg_panel_software_backup($request, $action)
                 ));
                 exit();
             }
-
-            // Until the check step finds every part in, the folder is listed
-            // as incomplete: a tab closed while the files are copied leaves a
-            // dump beside half of the files.
-            pg_backup_folder_writing($backup_path, true);
 
             //return success json output
             $response = array(
@@ -173,6 +198,9 @@ function pg_panel_software_backup($request, $action)
                     pg_backup_delete_tree($backup_path);
                 }
 
+                $full_error = $backup_full_text(null, $backup_path !== $backup_location . $backup_folder_name);
+                $backups_error_message = ($full_error !== '') ? $full_error : $backups_error_message;
+
                 log_activity(lang(array('string' => 'The database dump for the software backup failed: {var:1}', 'vars' => array($backups_error_message))), $_SESSION['sessionusername']);
                 // The dump library speaks English; the sentence around its
                 // reason is the panel's language.
@@ -180,6 +208,11 @@ function pg_panel_software_backup($request, $action)
                     'status' => 'error',
                     'message' => h(lang(array('string' => 'The database dump could not be written: {var:1}', 'vars' => array($backups_error_message))))
                 );
+
+                if ($full_error !== '') {
+                    $response['message'] = h($full_error);
+                }
+
                 echo encode_json($response);
                 exit();
             }
@@ -241,8 +274,10 @@ function pg_panel_software_backup($request, $action)
             // complete backup; removing it also gives back the space a full
             // disk ran out of.
             if ($failed) {
+                $dump_bytes = (float) @filesize($backup_path . '/sql.sql');
                 pg_backup_delete_tree($backup_path);
-                $copy_error = pg_backup_copy_failure_message($failed, 3, $backup_path !== $backup_location . $backup_folder_name);
+                $copy_error = $backup_full_text($dump_bytes, $backup_path !== $backup_location . $backup_folder_name);
+                $copy_error = ($copy_error !== '') ? $copy_error : pg_backup_copy_failure_message($failed, 3, $backup_path !== $backup_location . $backup_folder_name);
                 log_activity(lang(array('string' => 'Software Backup ({var:1}) failed: {var:2}', 'vars' => array($backup_folder_name, $copy_error))), $_SESSION['sessionusername']);
                 $response = array(
                     'status' => 'error',
@@ -273,8 +308,10 @@ function pg_panel_software_backup($request, $action)
             // complete backup; removing it also gives back the space a full
             // disk ran out of.
             if ($failed) {
+                $dump_bytes = (float) @filesize($backup_path . '/sql.sql');
                 pg_backup_delete_tree($backup_path);
-                $copy_error = pg_backup_copy_failure_message($failed, 3, $backup_path !== $backup_location . $backup_folder_name);
+                $copy_error = $backup_full_text($dump_bytes, $backup_path !== $backup_location . $backup_folder_name);
+                $copy_error = ($copy_error !== '') ? $copy_error : pg_backup_copy_failure_message($failed, 3, $backup_path !== $backup_location . $backup_folder_name);
                 log_activity(lang(array('string' => 'Software Backup ({var:1}) failed: {var:2}', 'vars' => array($backup_folder_name, $copy_error))), $_SESSION['sessionusername']);
                 $response = array(
                     'status' => 'error',
@@ -296,7 +333,21 @@ function pg_panel_software_backup($request, $action)
 
         case 'create_htaccess_and_config':
             //create .htaccess file to make directory unaccessable.
-            file_put_contents($backup_path . '/.htaccess', 'deny from all');
+            if (@file_put_contents($backup_path . '/.htaccess', 'deny from all') !== 13) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+                pg_backup_full_disk_look($backup_path);
+
+                $dump_bytes = (float) @filesize($backup_path . '/sql.sql');
+
+                pg_backup_delete_tree($backup_path);
+
+                $full_error = $backup_full_text($dump_bytes, $backup_path !== $backup_location . $backup_folder_name);
+                $full_error = ($full_error !== '') ? $full_error : lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('.htaccess')));
+                log_activity(lang(array('string' => 'Software Backup ({var:1}) failed: {var:2}', 'vars' => array($backup_folder_name, $full_error))), $_SESSION['sessionusername']);
+                echo encode_json(array('status' => 'error', 'message' => h($full_error)));
+                exit();
+            }
+
             //return success json output
             $response = array(
                 'status' => 'success',
@@ -496,8 +547,11 @@ function pg_panel_software_update($request, $action)
             }
 
             // The download is written under a name of its own in
-            // data/temp/, one per check.
-            $_SESSION['software']['update'] = $decision['pin'] + array('package_file' => 'vendor_update_' . bin2hex(random_bytes(8)) . '.zip');
+            // data/temp/. What an earlier run of this session has of the
+            // same release is kept and gone on with.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/update_download.php');
+            $_SESSION['software']['update'] = pg_vendor_update_download_pin($decision['pin'], isset($_SESSION['software']['update']) ? $_SESSION['software']['update'] : null);
+            unset($_SESSION['software']['update_ended']);
 
             respond(array(
                 'status' => 'success',
@@ -508,16 +562,82 @@ function pg_panel_software_update($request, $action)
         case 'download':
             // The release the check step pinned: its signed manifest, then
             // its package, each checked before the next is fetched
-            // (pg_vendor_update_download()). Any failure deletes the package
-            // and forgets the pin; the operator starts again from a check.
+            // (pg_vendor_update_download()). A call fetches for some seconds
+            // and answers done false with the run id while there is more to
+            // come; the screen then calls the step again with that id. A
+            // refusal deletes the package and forgets the pin; a line that
+            // broke leaves both, and the next check goes on with them.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/update_download.php');
+
+            $download_run = (isset($request['run']) && is_string($request['run'])) ? $request['run'] : '';
+            $ended = isset($_SESSION['software']['update_ended']) ? $_SESSION['software']['update_ended'] : null;
+
+            // The run ended in a call whose answer never reached the screen.
+            if (($download_run !== '') && is_array($ended) && ($ended['run'] === $download_run)) {
+                respond(array(
+                    'status' => 'error',
+                    'message' => $ended['message']
+                ));
+            }
+
             $pin = pg_panel_software_update_pin();
-            $download = pg_vendor_update_download($pin);
+
+            if (($download_run !== '') && ($download_run !== pg_vendor_update_download_run($pin))) {
+                respond(array(
+                    'status' => 'error',
+                    'message' => lang('The update was not checked in this session. Start the update again.')
+                ));
+            }
+
+            $download_state = isset($pin['download']) ? $pin['download'] : array();
+            unset($pin['download']);
+
+            // Seen by the next call if the server ends this one.
+            if (isset($download_state['mode']) && ($download_state['mode'] === 'whole')) {
+                $_SESSION['software']['update']['download']['began'] = true;
+            }
+
+            pg_ignore_user_abort(true);
+
+            // Every other page of this person would wait for the session
+            // until the call is over.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+            $held = pg_session_release();
+
+            $download = pg_vendor_update_download($pin, $download_state);
+
+            if (is_array($held)) {
+                pg_session_install_open();
+                $current = isset($_SESSION['software']['update']['package_file']) ? $_SESSION['software']['update']['package_file'] : '';
+
+                // Started again meanwhile (a gateway gave up on this request
+                // and the person pressed the button once more), or signed
+                // out: the pin of now stays, this run's package goes.
+                if ($current !== $pin['package_file']) {
+                    $path = pg_vendor_update_package_path($pin['package_file']);
+
+                    if (is_file($path)) {
+                        @unlink($path);
+                    }
+
+                    respond(array(
+                        'status' => 'error',
+                        'message' => lang('The update was not checked in this session. Start the update again.')
+                    ));
+                }
+            }
+
+            if ($download['log'] !== '') {
+                log_activity($download['log']);
+            }
 
             if (!$download['ok']) {
-                pg_vendor_update_forget();
+                $_SESSION['software']['update_ended'] = array('run' => pg_vendor_update_download_run($pin), 'message' => $download['message']);
 
-                if ($download['log'] !== '') {
-                    log_activity($download['log']);
+                if ($download['keep']) {
+                    $_SESSION['software']['update']['download'] = $download['state'];
+                } else {
+                    pg_vendor_update_forget();
                 }
 
                 respond(array(
@@ -526,9 +646,26 @@ function pg_panel_software_update($request, $action)
                 ));
             }
 
+            if (!$download['done']) {
+                // An earlier call still at work writes the state itself.
+                if (!$download['busy']) {
+                    $_SESSION['software']['update']['download'] = $download['state'];
+                }
+
+                respond(array(
+                    'status'  => 'success',
+                    'done'    => false,
+                    'run'     => pg_vendor_update_download_run($pin),
+                    'part'    => $download['part'],
+                    'wait'    => $download['wait'],
+                    'whole'   => $download['whole'],
+                    'message' => $download['message']
+                ));
+            }
+
             // The verified manifest's git_ref, for the build file the
             // replace step writes.
-            $_SESSION['software']['update'] = $download['pin'];
+            $_SESSION['software']['update'] = $download['pin'] + array('download' => $download['state']);
 
             respond(array(
                 'status' => 'success',
@@ -578,7 +715,10 @@ function pg_panel_software_update($request, $action)
 
                 respond(array(
                     'status' => 'error',
-                    'message' => lang(array('string' => 'The backup before the update could not be written: {var:1} Nothing was changed. Free some disk space and try again, or switch off "Back up before updating" under Site Settings › Updates and maintenance › Update Channel to update without it.', 'vars' => array($update_backup['error'])))
+                    // The sentence of a full disk says itself to make room.
+                    'message' => !empty($update_backup['disk_full'])
+                        ? lang(array('string' => 'The backup before the update could not be written: {var:1} Nothing was changed. To update without it, switch off "Back up before updating" under Site Settings › Updates and maintenance › Update Channel.', 'vars' => array($update_backup['error'])))
+                        : lang(array('string' => 'The backup before the update could not be written: {var:1} Nothing was changed. Free some disk space and try again, or switch off "Back up before updating" under Site Settings › Updates and maintenance › Update Channel to update without it.', 'vars' => array($update_backup['error'])))
                 ));
             }
 

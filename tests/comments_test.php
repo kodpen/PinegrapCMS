@@ -260,7 +260,7 @@ function test_comments_thread_add_comment_wiring()
 		'comments on' => strpos($add, 'if ($comments == 0)'),
 		'new comments allowed' => strpos($add, 'if ($allow_new_comments == FALSE)'),
 		'login' => strpos($add, '($comments_require_login_to_comment == 1)'),
-		'view access' => strpos($add, 'if (check_view_access($folder_id) == false)'),
+		'view access' => strpos($add, 'if (pg_page_view_access($page_id, $folder_id) == false)'),
 	);
 	$type_refusal = strpos($add, "if (\$comment_thread['refusal'] === 'item_type')");
 	$record_refusal = strpos($add, "if (\$comment_thread['refusal'] === 'record')");

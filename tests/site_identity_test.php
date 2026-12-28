@@ -109,7 +109,7 @@ function test_file_rename_catalog_statements()
 {
 	$statements = pg_file_rename_catalog_statements('kahve.jpg', "kahve-'50.jpg");
 
-	pg_assert_same(array('products', 'product_groups', 'products_images_xref', 'product_groups_images_xref'), array_keys($statements));
+	pg_assert_same(array('products', 'product_groups', 'products_images_xref', 'product_groups_images_xref', 'product_attribute_options', 'products_attributes_xref'), array_keys($statements));
 	pg_assert_same("UPDATE products SET image_name = ? WHERE image_name = BINARY ?", $statements['products'][0], 'one name exactly, not one that reads alike');
 	pg_assert_same("UPDATE product_groups_images_xref SET file_name = ? WHERE file_name = BINARY ?", $statements['product_groups_images_xref'][0]);
 	pg_assert_same(array("kahve-'50.jpg", 'kahve.jpg'), $statements['products'][1], 'bound, never written into the statement');

@@ -121,8 +121,48 @@ function test_order_proofs_buyer_mails()
 	pg_assert_same(array(true, 'ada@example.test', 'Your proof was approved for you: order #1010'), array($run['approved for them'][0], $run['approved for them'][1][0][0], $run['approved for them'][1][0][1]));
 	pg_assert_contains('By phone', $run['approved for them'][1][0][2]);
 
-	pg_assert_same(array(false, array()), $run['no address']);
+	pg_assert_same(array(false, array(), 'No e-mail went to the buyer, as the order has no e-mail address: tell them yourself.'), $run['no address']);
+	pg_assert_same(array('', 'A new version of your proof: order #1010', '', 'Your proof was approved for you: order #1010', 'No e-mail went to the buyer: tell them yourself.'), $run['told'],
+		'the panel mails what was sent and what was approved, and says when nothing went');
 	pg_assert_same(array('cancelled', false, 'cancelled'), $run['cancelled'], 'the link, the mail and the answer end with the order');
+}
+
+function test_order_proofs_buyer_reminder()
+{
+	$run = _order_proofs_buyer_run();
+	$none = array(0, 0);
+
+	pg_assert_same(array($none, $none, $none, $none, $none, $none, $none, array(0, 0)), $run['reminder held'],
+		'a second too early, at night, in the evening, with the shop off, without a key of the site, with 0 days, with 0 reminders: nothing goes and nothing is counted');
+	pg_assert_same(array(1, true, array(0, 0)), array($run['reminder'][0], $run['reminder'][2], $run['reminder'][3]), 'one reminder, counted; the buyer without an address is passed over');
+	list($to, $subject, $body) = $run['reminder'][1][0];
+	pg_assert_same(array('eve@example.test', 'Your proof waits for your answer: order #1013'), array($to, $subject));
+	pg_assert_contains('&amp;pg_lang=de"', $body, 'in the order\'s language');
+	pg_assert_contains('On 2026-06-12 we sent you the proof of Ring &lt;gold&gt;', $body);
+	pg_assert_same(array($none, $none, array(1, 1), $none, 2), $run['reminder again'], 'the next one the set days later, and two at most');
+	pg_assert_same(array(true, false), $run['reminder two runs'], 'of two runs that read the same row one sends');
+	pg_assert_same(array('answer' => $none, 'replaced' => $none, 'shipped' => $none, 'cancelled' => $none), $run['reminder ends']);
+	pg_assert_same(array(array(25, 25), array(25, 25), array(20, 20), $none), $run['reminder many'], 'the old ones a few a run, past a batch without addresses');
+}
+
+function test_order_proofs_reminder_settings()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_reminder.php');
+
+	$read = function ($stored) { return array(pg_order_proof_reminder_value('order_proof_reminder_days', $stored), pg_order_proof_reminder_value('order_proof_reminder_times', $stored)); };
+	pg_assert_same(array(array(3, 2), array(0, 0), array(5, 5), array(365, 10), array(3, 2)), array_map($read, array('', '0', '5', '9999', '-1')), 'the first values, a kept 0, the largest');
+
+	$check = pg_order_proof_reminder_settings_check(array('order_proof_reminder_days' => ' 07 ', 'order_proof_reminder_times' => '0'));
+	pg_assert_same(array('errors' => array(), 'rows' => array('order_proof_reminder_days' => '7', 'order_proof_reminder_times' => '0')), $check);
+
+	foreach (array('', ' ', '-1', '1.5', '366', 'x', array('3')) as $value) {
+		$check = pg_order_proof_reminder_settings_check(array('order_proof_reminder_days' => $value, 'order_proof_reminder_times' => '1'));
+		pg_assert_same(array('order_proof_reminder_days'), array_keys($check['errors']), 'refused: ' . json_encode($value));
+	}
+
+	$save = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/commerce.save.php');
+	pg_assert_true(strpos($save, 'pg_order_proof_reminder_settings_check($_POST)') < strpos($save, 'pg_config_text_save($order_proof_reminder_name'), 'checked before anything is written');
+	pg_assert_contains("pg_order_proof_reminders_run(time());", pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php'));
 }
 
 function test_order_proofs_buyer_classic_order_view()

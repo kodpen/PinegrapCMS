@@ -580,6 +580,77 @@ function ws_flow_records_window_try($flow)
 }
 
 /**
+ * The window of a flow's counts "since the last run": from the start of its
+ * last run that counted (ws_flow_records_counted()) to its own start, so its
+ * runs tell each record once however far apart or late they are. A run that
+ * failed leaves its records to the next; the first run opens at its version's
+ * publication.
+ *
+ * A run its anchor started reads the anchor's runs (ws_flow_records_from());
+ * a converted action's goes on from its last run as an action. Any other run
+ * (by hand, a web address, another flow) reads the flow's own, which are
+ * cleared: with none left the window opens where they are still kept.
+ *
+ * The second a run starts in belongs to the next run, which may be written
+ * after this one counted. A run an event started has it in instead: what
+ * started it was made in that second.
+ *
+ * @param array $of ws_step_action_row() count_of; run 0 for one starting now
+ * @return array|null from (the first second in), before (the first one past
+ *                    the end, 0 for no end); null for a flow never published
+ */
+function ws_flow_count_window($of)
+{
+    // The boxes of a run ask one after the other.
+    static $kept = array('of' => null, 'window' => null);
+
+    $run_id = (int) $of['run'];
+
+    if (($run_id > 0) && ($kept['of'] === $of)) {
+        return $kept['window'];
+    }
+
+    $flow_id = (int) $of['flow_id'];
+
+    if ($run_id > 0) {
+        $before_run = (int) $of['sched_run'];
+        $anchor = ($before_run > 0) ? db_item("SELECT ws_scheduled_actions.id, ws_scheduled_actions.anchor, ws_scheduled_runs.started_at
+            FROM ws_scheduled_runs INNER JOIN ws_scheduled_actions ON ws_scheduled_actions.id = ws_scheduled_runs.action_id
+            WHERE ws_scheduled_runs.id = '" . $before_run . "'") : null;
+        $version_id = (int) $of['version_id'];
+        $to = is_array($anchor) ? (int) $anchor['started_at'] : (int) $of['started_at'];
+    } else {
+        $before_run = 4294967295;
+        $anchor = db_item("SELECT id, anchor FROM ws_scheduled_actions WHERE flow_id = '" . $flow_id . "' AND status <> 'cancelled' ORDER BY id DESC LIMIT 1");
+        $version_id = (int) db_value("SELECT version_id FROM ws_flows WHERE id = '" . $flow_id . "'");
+        $to = time();
+    }
+
+    $published = ws_flow_records_published_at($version_id);
+
+    if ($published <= 0) {
+        return null;
+    }
+
+    if (is_array($anchor)) {
+        $as_action = ((string) $anchor['anchor'] === 'converted') ? (int) db_value("SELECT MAX(started_at) FROM ws_scheduled_runs
+            WHERE action_id = '" . (int) $anchor['id'] . "' AND id < '" . $before_run . "' AND status = 'done' AND started_at < '" . $published . "'") : 0;
+        $from = ws_flow_records_from($flow_id, (int) $anchor['id'], $before_run, ($as_action > 0) ? $as_action : $published);
+    } else {
+        $last = (int) db_value("SELECT started_at FROM ws_flow_runs
+            WHERE flow_id = '" . $flow_id . "'" . (($run_id > 0) ? " AND id < '" . $run_id . "'" : '') . " AND status IN ('done', 'running', 'waiting')
+            ORDER BY id DESC LIMIT 1");
+        $from = ($last > 0) ? $last : max($published, $to - WS_FLOW_RUNS_KEEP);
+    }
+
+    $first = !empty($of['event']) ? 1 : 0;
+    $window = array('from' => min($from, $to) + $first, 'before' => ($run_id > 0) ? $to + $first : 0);
+    $kept = array('of' => $of, 'window' => $window);
+
+    return $window;
+}
+
+/**
  * Splits the rows read into those in the window (from in, to out) and
  * those left out: dated before it but changed inside it. Pure.
  *

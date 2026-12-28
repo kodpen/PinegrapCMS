@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The changes all jobs of the site may make in a day: by default, and at most. */
 define('WS_ASSIST_SITE_CHANGES_DAY', 200);
 define('WS_ASSIST_SITE_CHANGES_DAY_MAX', 10000);
@@ -206,6 +208,11 @@ function ws_assist_site_save($settings)
  */
 function ws_assist_site_builder($viewer)
 {
+    // An administrator allowed the Site keeper what its boxes hold.
+    if (is_array($viewer) && pg_user_id_is_keeper($viewer['id'] ?? 0)) {
+        return true;
+    }
+
     return is_array($viewer) && ws_assist_site_builder_allows(ws_assist_site_settings(), (int) ($viewer['role'] ?? 3));
 }
 
@@ -383,7 +390,9 @@ function ws_assist_site_ai_share_spent($quota, $share, $used)
 
 /**
  * ws_assist_site_ai_share_spent() now: the jobs of Pinegrap AI started
- * since midnight in the site's zone, against the site's share.
+ * since midnight in the site's zone, against the site's share. The Site
+ * keeper has a share of its own (site_keeper_allowance.php): its jobs are
+ * neither counted here nor asked about it.
  *
  * @return bool
  */
@@ -395,7 +404,7 @@ function ws_assist_site_ai_spent()
         return false;
     }
 
-    $used = (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_assist_jobs WHERE assistant = 'ai' AND started_at >= '" . (int) strtotime('today') . "'");
+    $used = (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_assist_jobs WHERE assistant = 'ai' AND actor_id <> " . PG_SITE_KEEPER_ID . " AND started_at >= '" . (int) strtotime('today') . "'");
 
     return ws_assist_site_ai_share_spent($quota, (int) ws_assist_site_settings()['ai_share'], $used);
 }
@@ -439,7 +448,7 @@ function ws_assist_site_today_line($today)
         return function_exists('pg_format_number') ? pg_format_number((int) $value, 0) : number_format((int) $value);
     };
 
-    return lang(array('string' => '{var:1} jobs ran · {var:2} changes · {var:3} tokens', 'vars' => array($figure($jobs), $figure($today['changes'] ?? 0), $figure($today['tokens'] ?? 0))));
+    return lang(array('string' => '{var:1} job{suffix:1} ran · {var:2} change{suffix:2} · {var:3} token{suffix:3}', 'vars' => array($figure($jobs), $figure($today['changes'] ?? 0), $figure($today['tokens'] ?? 0)), 'suffix' => array(((int) $jobs === 1) ? '' : 's', ((int) ($today['changes'] ?? 0) === 1) ? '' : 's', ((int) ($today['tokens'] ?? 0) === 1) ? '' : 's')));
 }
 
 /**

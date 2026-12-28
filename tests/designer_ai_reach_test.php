@@ -128,7 +128,7 @@ function test_designer_ai_reach_card_studio_only()
 	pg_assert_false($component['can_apply'], 'a shared component');
 }
 
-// Decided: one quiet line, Take back while the page is as it was left.
+// Decided: one quiet line, Undo while the page is as it was left.
 function test_designer_ai_reach_card_decided()
 {
 	$applied = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'applied', 'applied_to' => 'page')), true, '11:33', 'u');
@@ -137,7 +137,8 @@ function test_designer_ai_reach_card_decided()
 	pg_assert_same('Applied · 11:33', $applied['line']);
 	pg_assert_true($applied['can_undo'], 'taken back');
 	pg_assert_false($applied['can_apply']);
-	pg_assert_same('Take back', $applied['undo']);
+	pg_assert_false(isset($applied['undo']), 'the word every card has: Undo');
+	pg_assert_same('Applied by Ada · 11:33', pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'applied', 'applied_to' => 'page')), true, '11:33', 'u', true, 'Ada')['line']);
 
 	$saved = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'applied', 'applied_to' => 'page')), false, '11:33', 'u');
 
@@ -156,11 +157,33 @@ function test_designer_ai_reach_card_decided()
 	$back = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'reverted')), false, '11:40', 'u');
 
 	pg_assert_same('undone', $back['status']);
-	pg_assert_same('Taken back · 11:40', $back['line']);
+	pg_assert_same('Undone · 11:40', $back['line']);
 
 	$stale = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'stale', 'error' => 'page changed')), false, '', 'u');
 
 	pg_assert_same('failed', $stale['status']);
 	pg_assert_same('No longer fits the page; ask again.', $stale['line']);
 	pg_assert_false($stale['can_apply'], 'asked again, not applied');
+}
+
+// The right is the reader's at that moment: without it the card is read and
+// has no button, and says why.
+function test_designer_ai_reach_card_without_the_right()
+{
+	$card = pg_design_ai_talk_card(designer_ai_reach_test_proposal(), false, '', 'edit_system_style.php?id=1', false);
+
+	pg_assert_same(array(false, false, false, ''), array($card['can_apply'], $card['can_dismiss'], $card['can_undo'], $card['open_url']));
+	pg_assert_same(lang('Only designers can apply a page change an assistant proposes.'), $card['no_right']);
+
+	$card = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('status' => 'applied', 'applied_to' => 'page')), true, '11:33', '', false);
+	pg_assert_same(array(false, ''), array($card['can_undo'], $card['no_right']), 'a decided card has its line alone');
+}
+
+// A page deleted since: nothing to apply or open, Dismiss stays.
+function test_designer_ai_reach_card_page_gone()
+{
+	$card = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('gone' => true)), false, '', 'edit_system_style.php?id=1');
+
+	pg_assert_same(array(false, true, ''), array($card['can_apply'], $card['can_dismiss'], $card['open_url']));
+	pg_assert_same(lang('The page is not there any more: it was deleted or put in the Recycle Bin.'), $card['elsewhere']);
 }

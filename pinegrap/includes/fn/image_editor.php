@@ -35,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_things.php');
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'drawing3d', 'drawing3dhand', 'light', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'assistlive', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu');
 }
 
 /**
@@ -52,6 +52,8 @@ function pg_image_editor_strings()
 
     // Loaded only where the editor is: every request loads this file.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
 
     foreach (pg_image_editor_parts() as $part) {
         $strings = array_merge($strings, call_user_func('pg_image_editor_strings_' . $part));
@@ -102,6 +104,8 @@ function pg_image_editor_strings_core()
         // Save leaves the canvas open: the line over the stage says it.
         'saved'          => lang('Saved'),
         'saveError'      => lang('The image could not be saved.'),
+        // A new canvas sent before anything was put on it.
+        'canvasEmpty'    => lang('The canvas is empty. Add something to it first.'),
         'done'           => lang('Done'),
         'cancel'         => lang('Cancel'),
         'fullscreen'     => lang('Full screen'),
@@ -1051,6 +1055,11 @@ function pg_image_editor_open($request, $user)
             // Stamped: the browser may keep a file for a week under one address.
             'url'     => PATH . encode_url_path($file['row']['name']) . '?v=' . (int) @filemtime($file['path']),
             'replace' => $file['replace'],
+            // An animated picture opens as a canvas holding it as a clip, whose
+            // save writes new files into its folder (pg_image_editor_clip.js);
+            // the notice is for the editors that keep it a still picture.
+            'animated' => $file['animated'],
+            'folder'  => (int) $file['row']['folder'],
             'notice'  => $file['animated'] ? lang('An animated image is saved as a still copy.') : ''),
         // The newest save's document and the version it was drawn on, which
         // the browser loads instead of the file (action picture).
@@ -1528,6 +1537,8 @@ function pg_image_editor_save($request, $user)
     // A copy keeps no document: its pictures live in its pixels only.
     if ($mode === 'replace') {
         $record = pg_image_editor_pictures_saved($record, $request, (int) $file['row']['folder'], $user);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
+        $record = pg_drawing_3d_loops_saved($record, $request, (int) $file['row']['folder'], $user);
     }
 
     if (($mode === 'replace') && $base && ($record[0]['status'] === 'success')) {
@@ -1824,6 +1835,8 @@ function pg_image_editor_api($body, $user)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_hand.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
 
     // Any other action is a tool's, pg_image_editor_action_<name>($request,
     // $user) at the end of this file. The name is checked first, so a request
@@ -2214,6 +2227,7 @@ function pg_image_editor_strings_text()
         'textCurve'           => lang('Curve'),
         'textStyle'           => lang('Style and alignment'),
         'textBold'            => lang('Bold'),
+        'textOneWeight'       => lang('This font has one weight. Bold returns with a font that has it.'),
         'textItalic'          => lang('Italic'),
         'textAlignLeft'       => lang('Align text left'),
         'textAlignCenter'     => lang('Center text'),
@@ -3118,16 +3132,19 @@ function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_
         return null;
     }
 
-    $saved = db_q("INSERT INTO file_versions (file_id, version_no, doc_json, doc_hash, stored_name, format, width, height, size, redacted, user_id, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())", array(
-        (int) $file_id, $version_no, (string) $doc_json, ($doc_json === '') ? '' : sha1($doc_json), $name, $formats[$size[2]],
-        (int) $size[0], (int) $size[1], $bytes, $redacted ? 1 : 0, (int) $user_id, (string) $source));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_version_rows.php');
 
-    if (!$saved) {
+    $version_id = pg_file_version_insert(array(
+        'file_id' => (int) $file_id, 'version_no' => $version_no, 'doc_json' => (string) $doc_json, 'doc_hash' => ($doc_json === '') ? '' : sha1($doc_json),
+        'stored_name' => $name, 'format' => $formats[$size[2]], 'width' => (int) $size[0], 'height' => (int) $size[1], 'size' => $bytes,
+        'redacted' => $redacted ? 1 : 0, 'user_id' => (int) $user_id, 'source' => (string) $source));
+
+    if (!$version_id) {
         @unlink($path);
         return null;
     }
 
-    return pg_file_versions_row($file_id, mysqli_insert_id(db::$con));
+    return pg_file_versions_row($file_id, $version_id);
 }
 
 /**
@@ -3966,10 +3983,17 @@ function pg_image_editor_picture_list($value)
  *
  * @param array $record   pg_image_editor_record()'s answer
  * @param array $request  the save request; its doc_object is changed
- * @return array $record, with pictures: layer id => {id, url}
+ * @return array $record, with pictures: layer id => {id, url}, and turns
+ *               when the save carried views (pg_drawing_3d_turns_saved())
  */
 function pg_image_editor_pictures_saved($record, &$request, $folder, $user)
 {
+    // The views of a turning object are kept as they came, by their own part.
+    if (isset($request['turns'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_turning.php');
+        $record = pg_drawing_3d_turns_saved($record, $request, $folder, $user);
+    }
+
     $list = pg_image_editor_picture_list(isset($request['pictures']) ? $request['pictures'] : null);
 
     if (($record[0]['status'] !== 'success') || !$list || !check_edit_access($folder) || pg_folder_binned($folder)) {
@@ -4431,6 +4455,10 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
     $record = pg_image_editor_record(($mode === 'replace') ? 'replace' : 'new', $name, $folder, $kind, $row, $user);
     $record = pg_image_editor_pictures_saved($record, $request, $folder, $user);
 
+    // The loops of 3D drawings, for a page's pictures.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
+    $record = pg_drawing_3d_loops_saved($record, $request, $folder, $user);
+
     if ($record[0]['status'] === 'success') {
         $record[0]['mode'] = $mode;
         $record[0]['kind'] = $kind;
@@ -4885,16 +4913,20 @@ function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', 
  * The canvas document a file was drawn from, while the file still holds
  * those pixels (not changed outside since); null for any other picture.
  *
- * @param int $file_id
+ * @param int         $file_id
+ * @param string|null $stored  the file's name as stored, '' when it is gone; null reads it
  * @return object|null decoded as objects
  */
-function pg_image_editor_canvas_open_doc($file_id)
+function pg_image_editor_canvas_open_doc($file_id, $stored = null)
 {
     if (!pg_file_versions_ready()) {
         return null;
     }
 
-    $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
+    if ($stored === null) {
+        $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
+    }
+
     $newest = ($stored !== '') ? pg_file_versions_newest((int) $file_id) : null;
 
     if (!$newest || ((string) $newest['doc_json'] === '') || !pg_file_versions_matches_file($newest, FILE_DIRECTORY_PATH . '/' . basename($stored))) {
@@ -6754,7 +6786,7 @@ function pg_image_editor_doc_media_named($doc, $files)
 
 /**
  * The addresses of a reopened document's clips and sounds, read again from
- * Files: only video and sound files the opener could pick in the editor
+ * Files: only video, animated picture and sound files the opener could pick in the editor
  * (pg_image_editor_sound_where(): not in the Recycle Bin, no ERP document,
  * a role-3 user's folders). One query for the whole document.
  *
@@ -6769,7 +6801,7 @@ function pg_image_editor_doc_media_fresh($doc, $user)
         return $doc;
     }
 
-    $types = array_merge(pg_image_editor_clip_types(), pg_image_editor_sound_types());
+    $types = array_merge(pg_image_editor_clip_types(), pg_image_editor_clip_picture_types(), pg_image_editor_sound_types());
     $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to($user['id']) : null;
     $where = pg_image_editor_sound_where('', $folders, pg_recycle_bin_folder_ids(), null, $types);
     $rows = ($where === null) ? array() : db_items(
@@ -7614,6 +7646,17 @@ function pg_image_editor_content_places()
 }
 
 /**
+ * Whether the signed-in user may edit the page a picture stands on.
+ *
+ * @param int $page_id
+ * @return bool
+ */
+function pg_image_editor_page_access($page_id)
+{
+    return pg_page_edit_access((int) $page_id, (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'"));
+}
+
+/**
  * Whether a user of the user role (3) may change the content of an object;
  * the other roles may. The rules the page editor applies to each kind.
  *
@@ -7630,11 +7673,11 @@ function pg_image_editor_content_allowed($type, $id, $user)
             return in_array((int) db_value("SELECT ad_region_id FROM ads WHERE id = '" . e($id) . "'"), array_map('intval', get_items_user_can_edit('ad_regions', $user['id'])), true);
 
         case 'pregion':
-            return check_edit_access((int) db_value("SELECT page.page_folder FROM pregion LEFT JOIN page ON pregion.pregion_page = page.page_id WHERE pregion.pregion_id = '" . e($id) . "'"));
+            return pg_image_editor_page_access((int) db_value("SELECT pregion_page FROM pregion WHERE pregion_id = '" . e($id) . "'"));
 
         case 'system_region_header':
         case 'system_region_footer':
-            return check_edit_access((int) db_value("SELECT page_folder FROM page WHERE page_id = '" . e($id) . "'"));
+            return pg_image_editor_page_access($id);
 
         case 'cregion':
             return in_array((int) $id, array_map('intval', get_items_user_can_edit('common_regions', $user['id'])), true);
@@ -7647,7 +7690,7 @@ function pg_image_editor_content_allowed($type, $id, $user)
             return (bool) $user['manage_ecommerce'];
 
         case 'form_field':
-            return check_edit_access((int) db_value("SELECT page.page_folder FROM form_fields LEFT JOIN page ON form_fields.page_id = page.page_id WHERE form_fields.id = '" . e($id) . "'"));
+            return pg_image_editor_page_access((int) db_value("SELECT page_id FROM form_fields WHERE id = '" . e($id) . "'"));
     }
 
     return false;
@@ -8018,6 +8061,13 @@ function pg_image_editor_strings_clip()
         'clipTransition'  => lang('Transition to the next clip'),
         'clipTransitionNone' => lang('No clip starts where this one ends on its row. Put the next clip right after it to add a transition.'),
         'clipTransitionOpen' => lang('Transition after {name}'),
+        'clipPictureName' => lang('Animated picture'),
+        'clipPictureLoading' => lang('Opening the animated picture...'),
+        'clipPictureUploading' => lang('Uploading the animated picture into Files...'),
+        'clipPictureStill' => lang('This browser cannot play it'),
+        'clipPictureStillNote' => lang('This browser cannot play animated pictures: the first picture is shown and saved.'),
+        'clipPictureNote' => lang('The picture plays with the play bar in the Animate tool. A saved picture shows its frame at the source in.'),
+        'clipPictureNot'  => lang('{name} is not an animated picture.'),
     );
 }
 
@@ -8032,17 +8082,29 @@ function pg_image_editor_clip_types()
 }
 
 /**
- * A video upload's format told by its bytes, never its name: 'mp4' or
- * 'webm', '' for anything else (pg_image_editor_animation_type()). Pure.
+ * The animated picture types a clip reads beside the videos (the model's
+ * picAnim()).
  *
- * @param string $bytes
+ * @return array lower-case file types
+ */
+function pg_image_editor_clip_picture_types()
+{
+    return array('gif', 'png', 'webp');
+}
+
+/**
+ * The format of a clip's upload told by its bytes, never its name:
+ * 'mp4', 'webm' or an animated picture's 'gif', 'png', 'webp', '' for
+ * anything else (pg_image_editor_animation_type()). Pure.
+ *
+ * @param string $bytes the file, or at least its head
  * @return string
  */
 function pg_image_editor_clip_format($bytes)
 {
-    $format = pg_image_editor_animation_type(substr((string) $bytes, 0, 4096));
+    $format = pg_image_editor_animation_type($bytes);
 
-    return (($format === 'mp4') || ($format === 'webm')) ? $format : '';
+    return in_array($format, array_merge(array('mp4', 'webm'), pg_image_editor_clip_picture_types()), true) ? $format : '';
 }
 
 /**
@@ -8091,7 +8153,7 @@ function pg_image_editor_action_video_files($request, $user)
 }
 
 /**
- * Action video_upload: a video from this computer into Files, so a clip
+ * Action video_upload: a video or an animated picture from this computer into Files, so a clip
  * names a file of the site. The bytes follow the request's line
  * (pg_image_editor_binary_body()), or came in parts (its upload member,
  * pg_image_editor_upload_take()); the type is told by them. It lands as
@@ -8116,7 +8178,9 @@ function pg_image_editor_action_video_upload($request, $user)
         return pg_image_editor_refusal(lang('Only MP4 and WebM videos can be added.'));
     }
 
-    return pg_image_editor_upload_place($request, $user, $format, lang('Video'), $head, $id);
+    $stem = in_array($format, pg_image_editor_clip_picture_types(), true) ? lang('Picture') : lang('Video');
+
+    return pg_image_editor_upload_place($request, $user, $format, $stem, $head, $id);
 }
 
 // -- An animation's sound in its video (pg_image_editor_mix.js) --
@@ -8933,9 +8997,7 @@ function pg_image_editor_action_folders($request, $user, $grants = null)
         $closed[] = (int) pg_recycle_bin_folder_id();
     }
 
-    if (function_exists('ws_library_workspace_folder')) {
-        $closed[] = (int) ws_library_workspace_folder();
-    }
+    $closed[] = (int) pg_workspace_folder_id();
 
     return array(array('status' => 'success', 'folders' => pg_image_editor_folder_choices($folders, function ($id) {
         return check_edit_access($id) && !pg_folder_binned($id);
@@ -9663,6 +9725,17 @@ function pg_image_editor_strings_frames()
         'frameRemove'       => lang('Remove picture'),
         'frameError'        => lang('The picture could not be put in the frame.'),
         'frameFor'          => lang('Pick a picture to fill the frame.'),
+        // Asked before a save or an export that would show an empty frame.
+        'framesEmptyOne'     => lang('One picture frame is still empty'),
+        'framesEmptyMany'    => lang('{n} picture frames are still empty'),
+        'framesEmptyNote'    => lang('An empty frame comes out as a grey shape with the words “{words}”.'),
+        'framesEmptyWhere'   => lang('On: {list}'),
+        'framesEmptyMore'    => lang('and {n} more'),
+        'framesEmptyShow'    => lang('Go to the first one'),
+        'framesEmptyShowOne' => lang('Go to the frame'),
+        'framesEmptyDrop'    => lang('Take the empty ones out'),
+        'framesEmptyDropOne' => lang('Take it out'),
+        'framesEmptyKeep'    => lang('Go on as it is'),
     );
 }
 
@@ -10018,6 +10091,17 @@ function pg_image_editor_assistant_config($user)
 }
 
 // -- The notes pinned for the assistant (pg_image_editor_notes.js) --
+
+/**
+ * The labels of the part that runs an assistant's operations while it works
+ * (pg_image_editor_assistlive.js): none, its rows are the Assistant tab's.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_assistlive()
+{
+    return array();
+}
 
 /**
  * The labels of the notes pinned on the canvas for the assistant. The

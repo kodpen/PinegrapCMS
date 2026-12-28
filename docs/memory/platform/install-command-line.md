@@ -10,6 +10,7 @@ description: php install/index.php install (PR #621): a site from PG_INSTALL_* v
 
 ## What does it refuse?
 - A site in data/config.php's database: `skipped:`, exit 0, whatever the variables say (checked first), with the automated upgrade command when the database is behind the code. It never reinstalls.
+- A database data/config.php names and that cannot be reached: one `error:` line, exit 1 (`install-database-fault.md`).
 - A site in the variables' database: the screen's notice, exit 1.
 - Backups: restore stays on the screen, which shows what a backup holds.
 - Not quotes or backslashes in a database value (refused until PR #741): the fields go through `pg_config_install_content()`, the screen's writer, which escapes them (core/init-constants-and-config-file.md).

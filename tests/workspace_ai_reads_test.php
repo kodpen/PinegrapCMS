@@ -32,6 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 
 function workspace_ai_reads_source($file, $function)
 {
@@ -106,6 +107,12 @@ function test_workspace_ai_reads_catalogue_matches_routes()
 		foreach (array('search', 'status', 'of') as $field) {
 			if ($kind[$field] !== '') {
 				pg_assert_true(in_array($kind[$field], $params, true), $key . ': ' . $kind[$field] . ' is a parameter of ' . $kind['list']);
+			}
+
+			// Words typed to search are refused by a parameter of true or false.
+			if (($field === 'search') && ($kind[$field] !== '')) {
+				$types = array_column($routes[$kind['list']]['params'], 'type', 'name');
+				pg_assert_true($types[$kind[$field]] !== 'bool', $key . ': ' . $kind[$field] . ' takes words');
 			}
 		}
 
@@ -198,7 +205,7 @@ function test_workspace_ai_reads_query()
 
 	pg_assert_same(array('status' => 'pending', 'order_id' => '1045', 'limit' => '20'), ws_ai_reads_query($catalogue['returns'], array('search' => 'mug', 'status' => 'pending', 'of_id' => 1045)), 'search is dropped where the kind has none');
 	pg_assert_same(array('q' => 'kampanya', 'limit' => '50', 'cursor' => 'abc'), ws_ai_reads_query($catalogue['short_links'], array('search' => ' kampanya ', 'limit' => 900, 'cursor' => 'abc')), 'the limit is bounded');
-	pg_assert_same(array('limit' => '5'), ws_ai_reads_query($catalogue['menus'], array('limit' => 5, 'of_id' => 'x', 'status' => array('a'))), 'values that are not one are dropped');
+	pg_assert_same(array('sort' => 'newest', 'limit' => '5'), ws_ai_reads_query($catalogue['menus'], array('limit' => 5, 'of_id' => 'x', 'status' => array('a'))), 'values that are not one are dropped');
 	pg_assert_same(array(), ws_ai_reads_query($catalogue['zones'], array('limit' => 5, 'cursor' => 'abc')), 'no limit where the route takes none');
 }
 
@@ -210,8 +217,11 @@ function test_workspace_ai_reads_orders_as_the_orders_list()
 	$catalogue = ws_ai_reads_catalogue();
 
 	pg_assert_same(array('status' => 'complete,exported', 'sort' => 'placed_desc', 'limit' => '5'), ws_ai_reads_query($catalogue['orders'], array('limit' => 5)), 'the Orders list\'s default');
-	pg_assert_same(array('status' => 'incomplete', 'sort' => 'placed_desc', 'limit' => '20'), ws_ai_reads_query($catalogue['orders'], array('status' => 'incomplete')), 'a status named narrows it');
-	pg_assert_same(array('limit' => '20'), ws_ai_reads_query($catalogue['pages'], array()), 'other kinds as the route lists them');
+	pg_assert_same('exclude', ws_ai_reads_query($catalogue['orders'], array('status' => 'incomplete'))['empty_carts'], 'a cart without a line is not listed');
+	pg_assert_same('exclude', ws_ai_reads_query($catalogue['orders'], array('status' => 'cancelled,incomplete'))['empty_carts']);
+	pg_assert_false(isset(ws_ai_reads_query($catalogue['orders'], array('status' => 'cancelled'))['empty_carts']), 'placed orders alone need no such filter');
+	pg_assert_same(array('status' => 'incomplete', 'sort' => 'placed_desc', 'empty_carts' => 'exclude', 'limit' => '20'), ws_ai_reads_query($catalogue['orders'], array('status' => 'incomplete')), 'a status named narrows it');
+	pg_assert_same(array('limit' => '20'), ws_ai_reads_query($catalogue['returns'], array()), 'a list that is newest first by itself as the route lists it');
 
 	$route = workspace_ai_reads_routes()['orders.list'];
 	$names = array();
@@ -223,6 +233,72 @@ function test_workspace_ai_reads_orders_as_the_orders_list()
 	foreach (array_keys(ws_ai_reads_list_view('orders.list')) as $name) {
 		pg_assert_true(in_array($name, $names, true), $name . ' is a parameter of orders.list');
 	}
+}
+
+// "The last two products" is one read: no list comes oldest first, and each
+// says its order. A list whose route can be sorted is sent the newest first.
+function test_workspace_ai_reads_the_newest_first()
+{
+	$routes = workspace_ai_reads_routes();
+	$catalogue = ws_ai_reads_catalogue();
+
+	foreach ($catalogue as $key => $kind) {
+		$params = array_column($routes[$kind['list']]['params'], null, 'name');
+		$query = ws_ai_reads_query($kind, array());
+
+		if (isset($params['sort'])) {
+			pg_assert_true(in_array($query['sort'] ?? '', array('newest', 'placed_desc'), true), $key . ' is read the newest first');
+			pg_assert_true(in_array($query['sort'], $params['sort']['values'], true), $key . ' takes that sort');
+		} else {
+			pg_assert_false(isset($query['sort']), $key . ' takes no sort');
+			// Its own words say which order it has, unless it is a setting's.
+			$said = (string) ($routes[$kind['list']]['description'] ?? '');
+			pg_assert_true((ws_ai_reads_order($key) !== 'newest first') || (stripos($said, 'newest first') !== false) || ($key === 'site_content'), $key . ' is newest first by itself');
+		}
+
+		pg_assert_true(ws_ai_reads_order($key) !== '', $key);
+	}
+
+	pg_assert_contains('last changed first', ws_ai_reads_order('products'));
+	pg_assert_same('the nearest to the text first', ws_ai_reads_order('site_content', array('search' => 'clay')));
+	pg_assert_same(array('order', 'has_more', 'data'), array_keys(ws_ai_reads_answer('pages', array('data' => array(), 'page' => array('has_more' => false)), '', 'last changed first')), 'told before the rows');
+	pg_assert_same(array('data'), array_keys(ws_ai_reads_answer('pages', array('data' => array()))));
+
+	// "The product I just added" stays the first through a bulk change of prices.
+	foreach ($catalogue as $key => $kind) {
+		$takes = in_array('added', array_column($routes[$kind['list']]['params'], null, 'name')['sort']['values'] ?? array(), true);
+		pg_assert_same($takes, (ws_ai_reads_query($kind, array('sort' => 'added'))['sort'] ?? '') === 'added', $key);
+		pg_assert_same(ws_ai_reads_query($kind, array()), ws_ai_reads_query($kind, array('sort' => 'changed')), $key . ': changed is the order without it');
+		pg_assert_same($takes, strpos(ws_ai_reads_order($key), 'not last added') !== false, $key . ' says which of the two it is');
+	}
+
+	pg_assert_same('last added first', ws_ai_reads_order('pages', array('sort' => 'added')));
+	pg_assert_same('last placed first', ws_ai_reads_order('orders', array('sort' => 'added')));
+
+	// A page of the Recycle Bin comes only when it is asked for.
+	pg_assert_same('false', ws_ai_reads_query($catalogue['pages'], array())['recycled']);
+	pg_assert_same('true', ws_ai_reads_query($catalogue['pages'], array('status' => 'recycled'))['recycled']);
+	pg_assert_same('bool', array_column($routes['pages.list']['params'], null, 'name')['recycled']['type'] ?? '');
+
+	$tool = function ($name, $description) {
+		return array('description' => $description);
+	};
+	pg_assert_contains('with sort added. Nothing is changed.', ws_ai_reads_tools($tool, array('products'))[0]['description']);
+}
+
+// What was made in the Artifact Canvas is a kind of its own over the files
+// list, newest first, its status one of the list's artifact kinds.
+function test_workspace_ai_reads_artifacts()
+{
+	$kind = ws_ai_reads_catalogue()['artifacts'];
+	$params = array_column(workspace_ai_reads_routes()['files.list']['params'], null, 'name');
+
+	pg_assert_same(array('q' => 'poster', 'artifact_kind' => 'picture', 'artifact' => 'true', 'sort' => 'newest', 'limit' => '20'), ws_ai_reads_query($kind, array('search' => 'poster', 'status' => 'picture')), 'a word and a kind');
+	pg_assert_same(array('sort' => 'newest', 'limit' => '20'), ws_ai_reads_query(ws_ai_reads_catalogue()['files'], array()), 'the files, newest first too');
+	pg_assert_same('bool', $params['artifact']['type'] ?? '');
+	pg_assert_same(array('picture', 'animation', 'video', 'presentation'), $params['artifact_kind']['values'] ?? array());
+	pg_assert_contains('canvas_url', $kind['about'], 'the answer gives the link that opens it');
+	pg_assert_contains('Artifact Canvas', ws_ai_reads_group()['about'], 'found by load_tools');
 }
 
 // The newest row is an order not completed: the read leaves it out as the
@@ -241,48 +317,101 @@ function test_workspace_ai_reads_orders_left_out_said()
 		'page' => array('has_more' => true, 'next_cursor' => 'd.x'),
 	);
 
+	$cancelled = array('status' => 'cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1');
+	$carts = array('status' => 'incomplete', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1');
+	$since = array('updated_since' => '2026-12-16T10:00:00+03:00');
+
 	pg_assert_same(
-		array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'updated_since' => '2026-12-16T10:00:00+03:00'),
-		ws_ai_reads_left_out_query($catalogue['orders'], array('limit' => 5), $listed),
-		'the orders left out since the oldest row listed'
+		array('cancelled' => $cancelled + $since, 'carts' => $carts + $since),
+		ws_ai_reads_left_out_queries($catalogue['orders'], array('limit' => 5), $listed),
+		'the orders left out since the oldest row listed, those placed apart from the carts'
 	);
 
 	$all = $listed;
 	$all['page'] = array('has_more' => false);
 	pg_assert_same(
-		array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1'),
-		ws_ai_reads_left_out_query($catalogue['orders'], array(), $all),
+		array('cancelled' => $cancelled, 'carts' => $carts),
+		ws_ai_reads_left_out_queries($catalogue['orders'], array(), $all),
 		'every one when the list is whole'
 	);
 
+	$email = array('email' => 'a@example.com');
 	pg_assert_same(
-		array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'email' => 'a@example.com'),
-		ws_ai_reads_left_out_query($catalogue['orders'], array('search' => ' a@example.com '), $all),
+		array('cancelled' => $cancelled + $email, 'carts' => $carts + $email),
+		ws_ai_reads_left_out_queries($catalogue['orders'], array('search' => ' a@example.com '), $all),
 		'one customer\'s only'
 	);
-	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['orders'], array('status' => 'complete'), $listed), 'a status named leaves nothing out unasked');
-	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['orders'], array('cursor' => 'd.x'), $listed), 'told once, on the first page');
-	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['returns'], array(), $listed), 'only orders');
+	pg_assert_same(array(), ws_ai_reads_left_out_queries($catalogue['orders'], array('status' => 'complete'), $listed), 'a status named leaves nothing out unasked');
+	pg_assert_same(array(), ws_ai_reads_left_out_queries($catalogue['orders'], array('cursor' => 'd.x'), $listed), 'told once, on the first page');
+	pg_assert_same(array(), ws_ai_reads_left_out_queries($catalogue['returns'], array(), $listed), 'only orders');
 
-	// The newest order of the shop is not completed.
+	// The newest order placed was cancelled, and a cart is newer still.
 	$left = array(
-		'data' => array(array('id' => 41, 'order_number' => '1041', 'status' => 'incomplete', 'placed_at' => '2026-12-21T09:00:00+03:00')),
-		'page' => array('has_more' => false, 'total' => 1),
+		'cancelled' => array(
+			'data' => array(array('id' => 41, 'order_number' => '1041', 'status' => 'cancelled', 'placed_at' => '2026-12-21T09:00:00+03:00')),
+			'page' => array('has_more' => true, 'total' => 2),
+		),
+		'carts' => array(
+			'data' => array(array('id' => 1016, 'order_number' => null, 'status' => 'incomplete', 'placed_at' => '2026-12-21T10:00:00+03:00')),
+			'page' => array('has_more' => false, 'total' => 1),
+		),
 	);
-	$note = ws_ai_reads_left_out_note($left);
+	$note = ws_ai_reads_left_out_note($left, $listed);
 
-	pg_assert_contains('1 order', $note, 'counted');
-	pg_assert_contains('1041', $note, 'the newest one named');
-	pg_assert_contains('incomplete', $note, 'its status named');
+	pg_assert_contains('2 cancelled orders are', $note, 'counted');
+	pg_assert_contains('the newest is order 1041 (cancelled, placed 2026-12-21T09:00:00+03:00)', $note, 'the newest one named with its state');
+	pg_assert_contains('the newest order placed', $note, 'placed after every order listed');
+	pg_assert_contains('1 open cart is', $note, 'the cart told as a cart');
+	pg_assert_same(false, strpos($note, '1016'), 'never by its id');
 	pg_assert_contains('Complete or Exported', $note, 'the Orders list\'s rule');
 	pg_assert_contains('Tell the person', $note, 'said in the answer');
-	pg_assert_same('', ws_ai_reads_left_out_note(array('data' => array(), 'page' => array('total' => 0))), 'nothing left out, no line');
+
+	// One cancelled before the newest order listed is not the newest.
+	$older = $left;
+	$older['cancelled']['data'][0]['placed_at'] = '2026-12-19T23:00:00+00:00';
+	pg_assert_contains('order 1041', ws_ai_reads_left_out_note($older, $listed));
+	pg_assert_same(false, strpos(ws_ai_reads_left_out_note($older, $listed), 'the newest order placed'), 'an older one is not called the newest placed');
+	pg_assert_contains('the newest order placed', ws_ai_reads_left_out_note($left, array('data' => array())), 'nothing listed: the cancelled one is the newest');
+
+	// Carts alone name no order.
+	$note_carts = ws_ai_reads_left_out_note(array('carts' => array('data' => $left['carts']['data'], 'page' => array('total' => 3))), $listed);
+	pg_assert_contains('3 open carts are', $note_carts);
+	pg_assert_same(false, strpos($note_carts, 'newest is order'), 'a cart is not the newest order');
+
+	pg_assert_same('', ws_ai_reads_left_out_note(array('cancelled' => array('data' => array(), 'page' => array('total' => 0)), 'carts' => array('data' => array(), 'page' => array('total' => 0))), $listed), 'nothing left out, no line');
+	pg_assert_same('', ws_ai_reads_left_out_note(array(), $listed), 'nothing read, no line');
 
 	$answer = ws_ai_reads_answer('orders', $listed, $note);
 
 	pg_assert_same($note, $answer['left_out'], 'the answer carries the line');
 	pg_assert_same('1040', $answer['data'][0]['order_number'], 'the rows as listed');
 	pg_assert_false(isset(ws_ai_reads_answer('orders', $listed)['left_out']), 'no line when nothing is left out');
+}
+
+// An order nobody placed has no number: it is told as an open cart, so its
+// id is not taken for one.
+function test_workspace_ai_reads_open_carts_told()
+{
+	$told = ws_ai_reads_carts_told(array('data' => array(
+		array('id' => 1016, 'order_number' => null, 'status' => 'incomplete'),
+		array('id' => 1015, 'order_number' => '', 'status' => 'incomplete'),
+		array('id' => 1014, 'order_number' => '1729', 'status' => 'cancelled'),
+	), 'page' => array('has_more' => false)));
+
+	pg_assert_same(true, $told['data'][0]['open_cart']);
+	pg_assert_same(true, $told['data'][1]['open_cart']);
+	pg_assert_false(isset($told['data'][2]['open_cart']), 'an order placed is none');
+	pg_assert_contains('no order number', $told['carts'], 'what open_cart means, once');
+	pg_assert_contains('<#order:id>', $told['carts'], 'named by its tag, which reads as View Order titles it');
+	pg_assert_same('carts', array_keys($told)[0], 'before the rows, where a cut does not reach it');
+
+	$one = ws_ai_reads_carts_told(array('id' => 1016, 'order_number' => null, 'status' => 'incomplete', 'items' => array()));
+	pg_assert_same(true, $one['open_cart'], 'one record read by its id');
+	pg_assert_contains('no order number', $one['carts']);
+
+	$placed = array('data' => array(array('id' => 1014, 'order_number' => '1729', 'status' => 'complete')));
+	pg_assert_same($placed, ws_ai_reads_carts_told($placed), 'placed orders are left as they are');
+	pg_assert_same(array('error' => array('message' => 'x')), ws_ai_reads_carts_told(array('error' => array('message' => 'x'))));
 }
 
 // A gift card's code shows its last four digits only; the cursor is told
@@ -377,11 +506,13 @@ function test_workspace_ai_reads_writes_nothing()
 	pg_assert_false((bool) preg_match('/\bdb\(|INSERT |UPDATE |DELETE |ws_change_write/i', $source), 'no write');
 }
 
-// No kind's handler reads the calling application: a panel request has
-// none (api_current_app()).
+// A panel request has no calling application (api_current_app()): a handler
+// that asks for one has a function that takes the person who asked, and
+// read_site binds that person before it reads.
 function test_workspace_ai_reads_no_application_needed()
 {
 	$routes = workspace_ai_reads_routes();
+	$given = array();
 
 	foreach (ws_ai_reads_catalogue() as $key => $kind) {
 		foreach (array('list', 'get') as $which) {
@@ -391,13 +522,43 @@ function test_workspace_ai_reads_no_application_needed()
 
 			$handler = (string) $routes[$kind[$which]]['handler'];
 			$source = '';
+			$for = '';
 
 			foreach (glob(PG_FUNCTIONS_DIR . '/includes/api/resources/*.php') as $file) {
 				$source .= workspace_ai_reads_source(substr($file, strlen(PG_FUNCTIONS_DIR) + 1), $handler);
+				$for .= workspace_ai_reads_source(substr($file, strlen(PG_FUNCTIONS_DIR) + 1), $handler . '_for');
 			}
 
 			pg_assert_true($source !== '', $handler . ' is found');
+
+			if ($for !== '') {
+				$given[] = $kind[$which];
+				// A folder read's owner comes with the place its answer is read in.
+				$owner = (strpos($handler, 'api_folders_') === 0) ? 'api_folders_caller()' : "api_current_app()['owner']";
+				pg_assert_contains($handler . '_for(' . $owner, $source, $kind[$which] . ' passes the owner on');
+				$source = $for;
+			}
+
 			pg_assert_false(strpos($source, 'api_current_app()') !== false, $kind[$which] . ' needs no application');
 		}
 	}
+
+	pg_assert_same(array('orders.get', 'folders.list', 'folders.get'), $given, 'the kinds that take the person who asked');
+
+	$read = workspace_ai_reads_source('includes/workspace/ai_reads.php', 'ws_ai_reads_read');
+	$bound = strpos($read, 'ws_report_ai_route_for($route, $owner, $asker)');
+
+	pg_assert_true(($bound !== false) && ($bound < strpos($read, 'ws_report_ai_route_run(')), 'the person is bound before the first read');
+}
+
+// What a read asks of the owner further down is asked of the person it was
+// given, whatever file the helper is in.
+function test_workspace_ai_reads_order_passes_the_person_on()
+{
+	$order = workspace_ai_reads_source('includes/api/resources/orders.php', 'api_orders_get_for');
+	$full = workspace_ai_reads_source('includes/api/resources/orders.php', 'api_order_full');
+
+	pg_assert_contains('api_order_full((int)$params[\'id\'], $owner)', $order, 'the order is read with the person');
+	pg_assert_contains('pg_order_made_forms_api($id, api_reads_for($owner)', $full, 'and so are its forms');
+	pg_assert_false(strpos($full, 'api_current_app()') !== false, 'no application is asked');
 }

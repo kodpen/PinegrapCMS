@@ -87,13 +87,15 @@ StyleDesigner.definePart('states', function (K) {
         var opt = wrap.querySelector('.sd-cp-option[data-val="' + sel.value + '"]');
         var trig = wrap.querySelector('.sd-cp-trigger');
         if (!opt || !trig) return;
-        var dot = opt.querySelector('.sd-color-preview');
         var lbl = opt.querySelector('.sd-cp-opt-lbl');
         var tDot = trig.querySelector('.sd-color-preview');
         var tLbl = trig.querySelector('.sd-cp-label');
-        if (dot && tDot) tDot.className = dot.className;
+        if (tDot) tDot.outerHTML = K._sdDotHtml(sel.value);
         if (lbl && tLbl) tLbl.textContent = lbl.textContent;
-        wrap.querySelectorAll('.sd-cp-option').forEach(function (o) { o.classList.toggle('sd-cp-opt-active', o === opt); });
+        wrap.querySelectorAll('.sd-cp-option').forEach(function (o) {
+            o.classList.toggle('sd-cp-opt-active', o === opt);
+            o.setAttribute('aria-selected', String(o === opt));
+        });
     }
 
     function unmark(root) {
@@ -324,11 +326,11 @@ StyleDesigner.definePart('states', function (K) {
         var dash = function (x) { return String(x).replace(/^-/, '\u2212'); };
         var t = S.tfRead(host.text(), host.cls() || '', host.state || '');
         var get = function (k, d) { return k === key && v !== '' && v !== undefined ? v : (t[k] !== '' ? t[k] : d); };
-        if (key === 's') return _sdT('Scale') + ' ' + get('s', 1);
+        if (key === 's') return _sdT('Scale (size)', null, 'Scale') + ' ' + get('s', 1);
         if (key === 'r') return _sdT('Rotate') + ' ' + dash(get('r', 0)) + '\u00b0';
         if (key === 'tx' || key === 'ty') return _sdT('Move') + ' ' + dash(String(get('tx', '0px')).replace(/px$/, '')) + ' \u00b7 ' + dash(String(get('ty', '0px')).replace(/px$/, ''));
         if (key === 'skx' || key === 'sky') return _sdT('Skew') + ' ' + dash(get('skx', 0)) + '\u00b0 \u00b7 ' + dash(get('sky', 0)) + '\u00b0';
-        return _sdT('Origin') + ' ' + host.tfOrigins()[Number(get('o', 4))];
+        return _sdT('Origin (of a transform)', null, 'Origin') + ' ' + host.tfOrigins()[Number(get('o', 4))];
     }
 
     function tfShow(host, key, v) {

@@ -31,6 +31,23 @@ function api_webhook_event_payloads() {
 
 	$order_sample = array('id' => 1042, 'order_number' => '100318');
 
+	// pg_order_follow_event_fields()
+	$follows = array(
+		'follows_kind'         => array('string', 'Empty for a sale of its own; exchange for the order a return was exchanged for; resend_broken, resend_lost, resend_wrong or resend_other for goods sent again.'),
+		'follows_order_id'     => array('integer?', 'The order it follows, null for a sale of its own.'),
+		'follows_order_number' => array('string?', 'That order\'s number, null for none.')
+	);
+
+	$follows_sample = array('follows_kind' => '', 'follows_order_id' => null, 'follows_order_number' => null);
+
+	// pg_order_tax()
+	$tax = array(
+		'tax_number' => array('string', 'The tax number the order goes by: its own, else its contact\'s; empty for none.'),
+		'tax_office' => array('string', 'The tax office of that number; empty for none.')
+	);
+
+	$tax_sample = array('tax_number' => '1234567890', 'tax_office' => 'Kadıköy');
+
 	$parcels = array(
 		'parcels'               => array('object[]', 'The address\'s numbered parcels: number, carrier (a key, null when not known), carrier_name, tracking_url, status, shipped_at and delivered_at (UTC, null when not known), as GET /orders/{id} gives them.'),
 		'tracking_numbers_text' => array('string', 'The address\'s tracking numbers joined into one text.'),
@@ -55,7 +72,9 @@ function api_webhook_event_payloads() {
 		'source'     => array('string', 'Who recorded the request: account (the customer in My Account), panel or api.'),
 		'reason'     => array('string', 'The reason\'s key, such as damaged or wrong_item.'),
 		'without_goods' => array('boolean', 'True when the shop does not want the goods back: nothing is sent, and the refund follows without them.'),
-		'items'      => array('object[]', 'The returned lines: order_item_id, quantity and pieces, the numbers of the units of the line that come back (a ticket\'s is its number on the line), null while it was not said.')
+		'items'      => array('object[]', 'The returned lines: order_item_id, quantity and pieces, the numbers of the units of the line that come back (a ticket\'s is its number on the line), null while it was not said; exchange_product_id is the size or colour the customer wants instead, null for money back.'),
+		'exchange_order_id'     => array('integer?', 'The order the return was exchanged for, null for none.'),
+		'exchange_order_number' => array('string?', 'That order\'s number, null for none.')
 	);
 
 	$shipment_problem = $order + array(
@@ -74,7 +93,33 @@ function api_webhook_event_payloads() {
 		'kind' => 'stuck', 'province' => 'Ankara', 'days_in_transit' => 9, 'usual_days' => 2.5);
 
 	$return_sample = function ($status) use ($order_sample) {
-		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2))));
+		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2), 'exchange_product_id' => null)), 'exchange_order_id' => null, 'exchange_order_number' => null);
+	};
+
+	$withdrawal = $order + array(
+		'withdrawal_id' => array('integer', 'The statement (GET /withdrawals/{id}), where the buyer\'s name, address and note are read.'),
+		'status'        => array('string', 'Where the statement stands: received, handled or refused.'),
+		'source'        => array('string', 'How it was made: link (from a mail), lookup (order number and address), account (My Account), panel or api.'),
+		'whole'         => array('boolean', 'True when the buyer withdrew from everything that could still be withdrawn from.'),
+		'items'         => array('object[]', 'The order lines it names: order_item_id and quantity.'),
+		'submitted_at'  => array('string', 'When the buyer made it, UTC.'),
+		'refund_due_by' => array('string', 'The day the money is due back (YYYY-MM-DD).')
+	);
+
+	$withdrawal_sample = function ($status) use ($order_sample) {
+		return $order_sample + array('withdrawal_id' => 31, 'status' => $status, 'source' => 'link', 'whole' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1)), 'submitted_at' => '2026-11-20T09:15:00Z', 'refund_due_by' => '2026-12-04');
+	};
+
+	$proof = $order + array(
+		'proof_id'      => array('integer', 'The version (GET /orders/{id}/proofs/{proof_id}); its file, note and answer are read there.'),
+		'order_item_id' => array('integer', 'The order line the proof is of.'),
+		'version'       => array('integer', 'The version\'s number on the line, from 1.'),
+		'state'         => array('string', 'The version\'s status now: sent, approved or changes.'),
+		'answered_by'   => array('string?', 'Who answered: buyer or staff; null while nobody has.')
+	);
+
+	$proof_sample = function ($state, $by) use ($order_sample) {
+		return $order_sample + array('proof_id' => 58, 'order_item_id' => 5521, 'version' => 2, 'state' => $state, 'answered_by' => $by);
 	};
 
 	$marketplace = $order + array(
@@ -95,27 +140,28 @@ function api_webhook_event_payloads() {
 		'state'       => array('string', 'The status as it stands now: open, ordered, cancelled or expired (an open quote past its last day).'),
 		'contact_id'  => array('integer', 'The contact the quote is for, 0 for nobody named.'),
 		'order_id'    => array('integer', 'The cart the quote\'s lines went into, which becomes the order under the same id; 0 before the link is used.'),
+		'order_number' => array('string?', 'The number of that order, null while it is a cart.'),
 		'valid_until' => array('string?', 'The quote\'s last moment (UTC), null for no end.'),
 		'items'       => array('object[]', 'The quote\'s lines: product_id and quantity. The link itself is never sent.')
 	);
 
-	$quote_sample = function ($status, $order_id) {
-		return array('id' => 31, 'status' => $status, 'state' => $status, 'contact_id' => 884, 'order_id' => $order_id, 'valid_until' => '2026-11-30T21:00:00Z', 'items' => array(array('product_id' => 215, 'quantity' => 2), array('product_id' => 9, 'quantity' => 1)));
+	$quote_sample = function ($status, $order_id, $order_number = null) {
+		return array('id' => 31, 'status' => $status, 'state' => $status, 'contact_id' => 884, 'order_id' => $order_id, 'order_number' => $order_number, 'valid_until' => '2026-11-30T21:00:00Z', 'items' => array(array('product_id' => 215, 'quantity' => 2), array('product_id' => 9, 'quantity' => 1)));
 	};
 
 	$booking = array(
 		'id'           => array('integer', 'The booking.'),
 		'service_id'   => array('integer', 'The service booked.'),
-		'staff_id'     => array('integer', 'The member of staff, 0 for anyone.'),
+		'staff_id'     => array('integer', 'The member of staff, 0 when no staff member takes the service.'),
 		'user_id'      => array('integer', 'The customer\'s account, 0 for a guest.'),
 		'name'         => array('string', 'The name the customer gave.'),
-		'email'        => array('string', 'The e-mail address the customer gave.'),
+		'email'        => array('string?', 'The e-mail address the customer gave, null once the person is erased.'),
 		'start_at'     => array('string', 'The start (UTC).'),
 		'end_at'       => array('string', 'The end (UTC).'),
 		'status'       => array('string', 'The booking\'s status: requested, confirmed, cancelled or done.'),
 		'source'       => array('string', 'Where it was made, such as site or panel.'),
 		'service_name' => array('string', 'The service\'s name, empty when not known.'),
-		'staff_name'   => array('string', 'The staff member\'s name, empty when not known.')
+		'staff_name'   => array('string', 'The staff member\'s name, empty when not known or when nobody takes the service.')
 	);
 
 	$booking_sample = function ($status, $start, $end) {
@@ -169,7 +215,7 @@ function api_webhook_event_payloads() {
 		'order_number'    => array('string', 'The renewal order\'s number, empty for none.'),
 		'new_amount'      => array('integer?', 'A price change the customer was told of and that is not charged yet: the amount of one period from new_amount_date on, in minor units (cents); null for none.'),
 		'new_amount_date' => array('string?', 'The day (YYYY-MM-DD) from which new_amount is charged, null for none.'),
-		'new_amount_reason' => array('string?', 'Why the amount changes when the buyer\'s VAT id is the cause: vat_id_not_confirmed (VAT is charged) or vat_id_confirmed (no VAT any more); null for a changed price or tax rate.')
+		'new_amount_reason' => array('string?', 'Why the amount changes when the buyer\'s VAT id or tax exemption is the cause: vat_id_not_confirmed or tax_exemption_ended (tax is charged), vat_id_confirmed or tax_exemption_valid (no tax any more); null for a changed price or tax rate.')
 	);
 
 	$subscription_sample = function ($status, $before, $kind, $order_id, $order_number, $next, $retries) {
@@ -247,16 +293,16 @@ function api_webhook_event_payloads() {
 		'order.created' => array(
 			'fields' => $order + array(
 				'notes' => array('string', 'What the buyer wrote with the order, plain text with its line breaks, at most 1,000 characters; empty for nothing.')
-			),
-			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.')
+			) + $tax + $follows,
+			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.') + $tax_sample + $follows_sample
 		),
 
 		'order.status_changed' => array(
 			'fields' => $order + array(
 				'status'   => array('string', 'The status now: complete or exported (a cancellation is announced as order.cancelled).'),
 				'previous' => array('string', 'The status before: complete, exported or cancelled (the order was restored).')
-			),
-			'sample' => $order_sample + array('status' => 'exported', 'previous' => 'complete')
+			) + $follows,
+			'sample' => $order_sample + array('status' => 'exported', 'previous' => 'complete') + $follows_sample
 		),
 
 		'order.shipped' => array(
@@ -264,16 +310,16 @@ function api_webhook_event_payloads() {
 				'ship_to_id'       => array('integer', 'The shipping address that gained a tracking number.'),
 				'tracking_numbers' => array('string[]', 'The address\'s tracking numbers; from a marketplace import only the one announced.'),
 				'ship_date'        => array('string?', 'The ship date (YYYY-MM-DD), null when none was entered.')
-			) + $parcels,
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'tracking_numbers' => array('7350012345'), 'ship_date' => '2026-11-17') + $parcel_sample('created', null)
+			) + $parcels + $follows,
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'tracking_numbers' => array('7350012345'), 'ship_date' => '2026-11-17') + $parcel_sample('created', null) + $follows_sample
 		),
 
 		'order.delivered' => array(
 			'fields' => $order + array(
 				'ship_to_id'    => array('integer', 'The shipping address that was delivered.'),
 				'delivery_date' => array('string', 'The day the goods arrived (YYYY-MM-DD).')
-			) + $parcels,
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'delivery_date' => '2026-11-19') + $parcel_sample('delivered', '2026-11-19T11:20:00Z')
+			) + $parcels + $follows,
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'delivery_date' => '2026-11-19') + $parcel_sample('delivered', '2026-11-19T11:20:00Z') + $follows_sample
 		),
 
 		'order.packed' => array(
@@ -281,11 +327,12 @@ function api_webhook_event_payloads() {
 				'ship_to_id' => array('integer', 'The shipping address whose parcel was checked.'),
 				'wave_id'    => array('integer', 'The pick wave the address was in, 0 for none.'),
 				'packer_id'  => array('integer', 'The user who scanned the last unit.'),
-				'units'      => array('integer', 'The units the address wants.'),
+				'units'      => array('integer', 'The units of this parcel.'),
 				'scanned'    => array('integer', 'The units scanned into the box.'),
-				'missing'    => array('object[]', 'The units not scanned, each product_id and units; empty for a packed parcel.')
-			),
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 3, 'missing' => array())
+				'missing'    => array('object[]', 'The units not scanned, each product_id and units; empty for a packed parcel.'),
+				'ships_later' => array('integer', 'The units of the address that were not in the shop when the parcel was packed and go in another one, 0 for none.')
+			) + $follows,
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 3, 'missing' => array(), 'ships_later' => 0) + $follows_sample
 		),
 
 		'order.pack_short' => array(
@@ -296,32 +343,40 @@ function api_webhook_event_payloads() {
 				'units'      => array('integer', 'The units the address wants.'),
 				'scanned'    => array('integer', 'The units scanned into the box.'),
 				'missing'    => array('object[]', 'The units not scanned, each product_id and units.')
-			),
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 2, 'missing' => array(array('product_id' => 81, 'units' => 1)))
+			) + $follows,
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 2, 'missing' => array(array('product_id' => 81, 'units' => 1))) + $follows_sample
 		),
 
 		'order.cancelled' => array(
 			'fields' => $order + array(
 				'reason'        => array('string', 'The reason given, empty for none.'),
 				'refund_status' => array('string', 'What happened to the payment: empty (nothing to refund), refunded, or manual_required (staff refund it by hand, also after the payment service refused).')
-			),
-			'sample' => $order_sample + array('reason' => 'Customer asked to cancel', 'refund_status' => 'refunded')
+			) + $follows,
+			'sample' => $order_sample + array('reason' => 'Customer asked to cancel', 'refund_status' => 'refunded') + $follows_sample
 		),
 
 		'order.return.requested' => array('fields' => $return, 'sample' => $return_sample('requested')),
 		'order.return.approved'  => array('fields' => $return, 'sample' => $return_sample('approved')),
 		'order.return.received'  => array('fields' => $return, 'sample' => $return_sample('received')),
 
+		'order.withdrawal.received' => array('fields' => $withdrawal, 'sample' => $withdrawal_sample('received')),
+		'order.withdrawal.handled'  => array('fields' => $withdrawal, 'sample' => $withdrawal_sample('handled')),
+		'order.withdrawal.refused'  => array('fields' => $withdrawal, 'sample' => $withdrawal_sample('refused')),
+
+		'order.proof.sent'     => array('fields' => $proof, 'sample' => $proof_sample('sent', null)),
+		'order.proof.approved' => array('fields' => $proof, 'sample' => $proof_sample('approved', 'buyer')),
+		'order.proof.changes_requested' => array('fields' => $proof, 'sample' => $proof_sample('changes', 'buyer')),
+
 		'order.return.refunded' => array(
 			'fields' => $return + array(
 				'amount'        => array('integer', 'The amount refunded, in minor units (cents).'),
 				'refund_method' => array('string', 'How it went back: driver (the payment service), manual or credit (store credit).'),
-				'unclear'       => array('boolean', 'True when the payment service gave no clear answer and the refund is booked unconfirmed.')
+				'unclear'       => array('boolean', 'Always false: a refund without a clear answer from the payment service is announced once it is known to be paid.')
 			),
 			'sample' => $return_sample('refunded') + array('amount' => 34900, 'refund_method' => 'driver', 'unclear' => false)
 		),
 
-		'marketplace.order.imported'  => array('fields' => $marketplace, 'sample' => $marketplace_sample('Created')),
+		'marketplace.order.imported'  => array('fields' => $marketplace + $tax, 'sample' => $marketplace_sample('Created') + $tax_sample),
 		'marketplace.order.cancelled' => array('fields' => $marketplace, 'sample' => $marketplace_sample('Cancelled')),
 
 		'marketplace.order.shipped' => array(
@@ -350,10 +405,10 @@ function api_webhook_event_payloads() {
 		),
 
 		'cart_quote.ordered' => array(
-			'fields' => $quote + array(
+			'fields' => array_merge($quote, array(
 				'order_number' => array('string', 'The number of the order the cart became.')
-			),
-			'sample' => $quote_sample('ordered', 1042) + array('order_number' => '100318')
+			)),
+			'sample' => $quote_sample('ordered', 1042, '100318')
 		),
 
 		'cart_quote.cancelled' => array('fields' => $quote, 'sample' => $quote_sample('cancelled', 0)),
@@ -386,10 +441,11 @@ function api_webhook_event_payloads() {
 
 		'credit.used' => array(
 			'fields' => $credit + array(
-				'order_id'    => array('integer', 'The order that spent the credit.'),
-				'amount_used' => array('integer', 'What the order took, in minor units (cents).')
+				'order_id'     => array('integer', 'The order that spent the credit.'),
+				'order_number' => array('string', 'The number of that order.'),
+				'amount_used'  => array('integer', 'What the order took, in minor units (cents).')
 			),
-			'sample' => $credit_sample(15100) + array('order_id' => 1042, 'amount_used' => 9900)
+			'sample' => $credit_sample(15100) + array('order_id' => 1042, 'order_number' => '100318', 'amount_used' => 9900)
 		),
 
 		'credit.expired' => array(
@@ -405,12 +461,13 @@ function api_webhook_event_payloads() {
 				'reference_code' => array('string', 'The row\'s reference code.'),
 				'affiliate_code' => array('string', 'The referrer\'s referral code the friend arrived with.'),
 				'order_id'       => array('integer', 'The friend\'s order (GET /orders/{id}).'),
+				'order_number'   => array('string?', 'The number of that order, null for none.'),
 				'amount'         => array('integer', 'The reward, in minor units (cents).'),
 				'customer_id'    => array('integer', 'The referrer (GET /customers/{id}).'),
 				'account_id'     => array('integer', 'The referrer\'s site account the credit was given to.'),
 				'card_id'        => array('integer', 'The store credit card of the reward (GET /gift-cards/{id}).')
 			),
-			'sample' => array('id' => 65, 'reference_code' => 'C8R4T2', 'affiliate_code' => 'R15-4K2M9QX7ZA', 'order_id' => 1042, 'amount' => 2500, 'customer_id' => 41, 'account_id' => 7, 'card_id' => 90)
+			'sample' => array('id' => 65, 'reference_code' => 'C8R4T2', 'affiliate_code' => 'R15-4K2M9QX7ZA', 'order_id' => 1042, 'order_number' => '100318', 'amount' => 2500, 'customer_id' => 41, 'account_id' => 7, 'card_id' => 90)
 		),
 
 		'customer.rhythm_stage_changed' => array('fields' => $rhythm, 'sample' => $rhythm_sample),
@@ -439,9 +496,10 @@ function api_webhook_event_payloads() {
 				'previous_status' => array('string', 'The status before.'),
 				'affiliate_code'  => array('string', 'The affiliate\'s code.'),
 				'order_id'        => array('integer?', 'The order the commission is for, null for none.'),
+				'order_number'    => array('string?', 'The number of that order, null for none.'),
 				'amount'          => array('integer', 'The commission, in minor units (cents).')
 			),
-			'sample' => array('id' => 64, 'reference_code' => 'C7Q2X9', 'status' => 'payable', 'previous_status' => 'pending', 'affiliate_code' => 'ayse10', 'order_id' => 1042, 'amount' => 3490)
+			'sample' => array('id' => 64, 'reference_code' => 'C7Q2X9', 'status' => 'payable', 'previous_status' => 'pending', 'affiliate_code' => 'ayse10', 'order_id' => 1042, 'order_number' => '100318', 'amount' => 3490)
 		),
 
 		'product.created' => array('fields' => $product, 'sample' => array('id' => 215, 'name' => 'Ceramic mug')),
@@ -491,7 +549,7 @@ function api_webhook_event_payloads() {
 				'product_id' => array('integer', 'The product (GET /products/{id}).'),
 				'name'       => array('string', 'The product\'s name.'),
 				'quantity'   => array('integer', 'The stock left, all locations open to sale together.'),
-				'threshold'  => array('integer', 'The low-stock threshold it fell to or below.')
+				'threshold'  => array('integer', 'The line it fell to or below: the product\'s own minimum, or the shop\'s low-stock threshold for a product without one.')
 			) + $location,
 			'sample' => array('product_id' => 215, 'name' => 'Ceramic mug', 'quantity' => 4, 'threshold' => 5) + $location_sample
 		)
@@ -523,7 +581,7 @@ function api_webhook_event_payloads_site() {
 
 	$customer = array(
 		'id'    => array('integer', 'The customer record (GET /customers/{id}).'),
-		'email' => array('string', 'The customer\'s e-mail address, empty for none.')
+		'email' => array('string?', 'The customer\'s e-mail address, empty for none, null once the person is erased.')
 	);
 
 	$customer_sample = array('id' => 884, 'email' => 'ayse@example.com');
@@ -531,7 +589,7 @@ function api_webhook_event_payloads_site() {
 	$user = array(
 		'id'       => array('integer', 'The panel user account (GET /users/{id}).'),
 		'username' => array('string', 'The account\'s username.'),
-		'email'    => array('string', 'The account\'s e-mail address.'),
+		'email'    => array('string?', 'The account\'s e-mail address, null once the person is erased.'),
 		'role'     => array('string', 'administrator, designer, manager or user.')
 	);
 
@@ -637,7 +695,7 @@ function api_webhook_event_payloads_site() {
 	);
 
 	$mail = array(
-		'address'     => array('string', 'The address the message went to.'),
+		'address'     => array('string?', 'The address the message went to, null once the person is erased.'),
 		'kind'        => array('string', 'hard, soft or complaint.'),
 		'source'      => array('string', 'What reported it, such as a mail service\'s report.'),
 		'suppressed'  => array('boolean', 'Whether mail to the address is now stopped.'),
@@ -846,39 +904,40 @@ function api_webhook_event_payloads_site() {
 				'address_held'   => array('boolean', 'Whether the sender\'s e-mail address was over its limit of submissions for the day: the submission is stored, and the site mailed, subscribed and registered nothing for the address. A receiver that writes to the sender should not either. A submission sent from the site carries it, and one saved for later when it is completed.'),
 				'source'         => array('string', 'Where the record came from: site (sent on the site), draft (saved for later and completed afterwards, by its sender or by staff), panel (typed in by staff with the notification e-mails on), api (POST /forms/{id}/submissions), workspace (created in the Workspace, such as by an assistant) or order (made by an order, from a product with Submit Form switched on).'),
 				'order_id'       => array('integer', 'The order that made the record (GET /orders/{id}). Only with source order.'),
+				'order_number'   => array('string?', 'The number of that order. Only with source order.'),
 				'order_item_id'  => array('integer', 'The order line that made the record. Only with source order.')
 			),
-			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884, 'address_held' => false, 'source' => 'order', 'order_id' => 5120, 'order_item_id' => 9041)
+			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884, 'address_held' => false, 'source' => 'order', 'order_id' => 5120, 'order_number' => '100318', 'order_item_id' => 9041)
 		),
 
 		'application.scored' => array(
 			'fields' => array(
-				'id'             => array('integer', 'The entry\'s submission (GET /forms/{form_id}/submissions/{id}).'),
+				'id'             => array('integer', 'The application\'s submission (GET /forms/{form_id}/submissions/{id}).'),
 				'form_id'        => array('integer', 'The form.'),
-				'entry_id'       => array('integer', 'The entry (GET /application-programs/{program_id}/entries).'),
+				'entry_id'       => array('integer', 'The application (GET /application-programs/{program_id}/entries).'),
 				'program_id'     => array('integer', 'The application programme.'),
 				'program_name'   => array('string', 'The programme\'s name.'),
 				'reference_code' => array('string', 'The submission\'s reference code.'),
-				'category'       => array('string', 'The entry\'s category, \'\' for none.'),
-				'round'          => array('integer', 'The round the entry is in.'),
+				'category'       => array('string', 'The application\'s category, \'\' for none.'),
+				'round'          => array('integer', 'The round the application is in.'),
 				'score_raw'      => array('number?', 'The mean of the round\'s sent weighted totals, 1-10; null before one is sent.'),
 				'decision'       => array('string', 'none, accepted, rejected, waitlisted or declined.'),
 				'total'          => array('number', 'The weighted total of the review just sent, 1-10.'),
-				'reviews_sent'   => array('integer', 'The entry\'s sent reviews in its round, this one included.')
+				'reviews_sent'   => array('integer', 'The application\'s sent reviews in its round, this one included.')
 			),
 			'sample' => array('id' => 2210, 'form_id' => 14, 'entry_id' => 88, 'program_id' => 3, 'program_name' => 'Young artists 2027', 'reference_code' => 'K4M9QZ', 'category' => 'painting', 'round' => 1, 'score_raw' => 7.25, 'decision' => 'none', 'total' => 7.5, 'reviews_sent' => 2)
 		),
 
 		'application.decided' => array(
 			'fields' => array(
-				'id'             => array('integer', 'The entry\'s submission (GET /forms/{form_id}/submissions/{id}).'),
+				'id'             => array('integer', 'The application\'s submission (GET /forms/{form_id}/submissions/{id}).'),
 				'form_id'        => array('integer', 'The form.'),
-				'entry_id'       => array('integer', 'The entry (GET /application-programs/{program_id}/entries).'),
+				'entry_id'       => array('integer', 'The application (GET /application-programs/{program_id}/entries).'),
 				'program_id'     => array('integer', 'The application programme.'),
 				'program_name'   => array('string', 'The programme\'s name.'),
 				'reference_code' => array('string', 'The submission\'s reference code.'),
-				'category'       => array('string', 'The entry\'s category, \'\' for none.'),
-				'round'          => array('integer', 'The round the entry is in.'),
+				'category'       => array('string', 'The application\'s category, \'\' for none.'),
+				'round'          => array('integer', 'The round the application is in.'),
 				'score_raw'      => array('number?', 'The mean of the round\'s sent weighted totals, 1-10; null before one is sent.'),
 				'decision'       => array('string', 'none, accepted, rejected, waitlisted or declined.'),
 				'previous_decision' => array('string', 'The decision before: none, accepted, rejected, waitlisted or declined.')
@@ -921,6 +980,49 @@ function api_webhook_event_payloads_site() {
 				'end_at'            => array('string?', 'Its end (UTC): the last second of its last day for an all-day event, its start for one without an end; null when not known.')
 			),
 			'sample' => array('id' => 77, 'recurrence_number' => 0, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => 100318, 'contact_id' => 884, 'start_at' => '2026-11-22T17:00:00Z', 'end_at' => '2026-11-22T19:00:00Z')
+		),
+
+		'calendar_event.reservation_moved' => array(
+			'fields' => array(
+				'id'                => array('integer', 'The calendar event the reservation is on now.'),
+				'recurrence_number' => array('integer', 'The date\'s number, 0 for the event\'s own date or a whole series.'),
+				'quantity'          => array('integer', 'How many tickets the line has now, refunded ones left out.'),
+				'order_item_id'     => array('integer', 'The order line.'),
+				'order_id'          => array('integer', 'The order.'),
+				'order_number'      => array('string', 'The order\'s number.'),
+				'contact_id'        => array('integer?', 'The customer\'s contact, null for none.'),
+				'start_at'          => array('string?', 'The date\'s start (UTC), null when not known.'),
+				'end_at'            => array('string?', 'Its end (UTC), null when not known.'),
+				'from_id'                => array('integer', 'The calendar event it was on.'),
+				'from_recurrence_number' => array('integer', 'The date\'s number it was on.')
+			),
+			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'from_id' => 77, 'from_recurrence_number' => 1)
+		),
+
+		'calendar_event.reservation_reduced' => array(
+			'fields' => array(
+				'id'                => array('integer', 'The calendar event.'),
+				'recurrence_number' => array('integer', 'The date\'s number, 0 for the event\'s own date or a whole series.'),
+				'quantity'          => array('integer', 'How many tickets the line has now, refunded ones left out.'),
+				'order_item_id'     => array('integer', 'The order line.'),
+				'order_id'          => array('integer', 'The order.'),
+				'order_number'      => array('string', 'The order\'s number.'),
+				'contact_id'        => array('integer?', 'The customer\'s contact, null for none.'),
+				'start_at'          => array('string?', 'The date\'s start (UTC), null when not known.'),
+				'end_at'            => array('string?', 'Its end (UTC), null when not known.'),
+				'quantity_was'      => array('integer', 'How many tickets it had.'),
+				'total'             => array('integer', 'The order\'s total now, in hundredths of its currency.'),
+				'total_was'         => array('integer', 'Its total before.')
+			),
+			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'quantity_was' => 5, 'total' => 4100, 'total_was' => 9500)
+		),
+
+		'calendar_day.closed' => array(
+			'fields' => array(
+				'day'   => array('string', 'The day, YYYY-MM-DD in the site\'s time zone.'),
+				'dates' => array('object[]', 'The dates taken off the calendar: event_id and recurrence_number (skipped_occurrences of GET /calendars/events/{id} lists them too).')
+			),
+			'sample' => array('day' => '2026-11-22', 'dates' => array(array('event_id' => 77, 'recurrence_number' => 3), array('event_id' => 78, 'recurrence_number' => 3)))
 		),
 
 		'ticket.checked_in' => array(

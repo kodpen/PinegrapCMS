@@ -74,6 +74,8 @@ function ws_app_command_check($input)
 {
     $input = is_array($input) ? $input : array();
     $typed = isset($input['name']) && is_string($input['name']) ? ltrim(trim($input['name']), '/') : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $name = ws_lower($typed);
 
     if (!preg_match('/^\p{Ll}{2,20}$/u', $name)) {
@@ -268,6 +270,8 @@ function ws_app_command_entry($row)
  */
 function ws_app_command_find($word, $rows = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $folded = ws_command_fold($word);
 
     if ($folded === '') {
@@ -347,7 +351,7 @@ function ws_app_command_payload($channel, $thread, $app_id, $name, $user_id, $te
 function ws_app_command_send($viewer, $channel, $row, $rest, $parent_id = 0)
 {
     $owner = pg_load_user_row((int) $row['owner_user_id']);
-    $reader = is_array($owner) ? ws_viewer($owner) : null;
+    $reader = is_array($owner) ? ws_viewer_of_app(ws_viewer($owner), $row) : null;
 
     if (!ws_app_reads_channel($reader, $channel) || !function_exists('pg_announce')) {
         return null;
@@ -652,6 +656,8 @@ function ws_app_command_save_check($app_id, $input)
 
     $mine = 0;
     $own_id = 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $folded = ws_command_fold($clean['name']);
 
     foreach (db_items("SELECT ws_app_commands.id, ws_app_commands.app_id, ws_app_commands.name, api_apps.id AS present
@@ -793,6 +799,8 @@ function ws_app_command_args_check($args)
     $out = array();
     $names = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ($args as $index => $item) {
         if (!is_array($item) || !isset($item['name']) || !is_string($item['name']) || !preg_match('/^[a-z][a-z0-9_]{0,19}$/', $item['name'])
             || isset($names[$item['name']])) {
@@ -907,30 +915,44 @@ function ws_app_command_word_value($kind, $word, $today)
 {
     switch ($kind) {
         case 'date':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $date = ws_parse_date_word($word, $today);
             return ($date !== '') ? $date : null;
 
         case 'time':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $time = ws_parse_time_word($word);
             return ($time !== '') ? $time : null;
 
         case 'estimate':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $minutes = ws_parse_estimate((substr($word, 0, 1) === '~') ? $word : '~' . $word);
             return ($minutes > 0) ? $minutes : null;
 
         case 'priority':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $priority = ws_parse_priority((substr($word, 0, 1) === '!') ? $word : '!' . $word);
             return ($priority !== '') ? $priority : null;
 
         case 'status':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $status = ws_parse_status_word($word);
             return ($status !== '') ? $status : null;
 
         case 'health':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $health = ws_command_health_word($word);
             return ($health !== '') ? $health : null;
 
         case 'notify':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $notify = ws_command_notify_word($word);
             return ($notify !== '') ? $notify : null;
 
@@ -940,12 +962,18 @@ function ws_app_command_word_value($kind, $word, $today)
                 'kisi' => 'contact', 'contact' => 'contact', 'satir' => 'wtable_row', 'row' => 'wtable_row',
                 'cari' => 'erp_account', 'account' => 'erp_account', 'etkinlik' => 'calendar_event', 'event' => 'calendar_event',
             );
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return $kinds[ws_command_fold(trim($word, " \t.,;:!"))] ?? null;
 
         case 'amount':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return ws_command_parse_amount($word);
 
         case 'quantity':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $quantity = ws_command_parse_quantity($word);
             return is_array($quantity) ? $quantity['value'] : null;
     }

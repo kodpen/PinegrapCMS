@@ -4,11 +4,12 @@ description: Conditions over workflow table rows (wtable_where.php, PR #8400): c
 ---
 
 ## What is it for?
-- SQL's WHERE, ORDER BY and totals for workflow tables (PR #8400). Pure functions over the rows a read gives (`ws_wtable_rows()`), as cells are JSON per row (`workflow-tables.md`).
+- SQL's WHERE, ORDER BY and totals for workflow tables (PR #8400). Pure, over `ws_wtable_rows()` (`workflow-tables.md`).
 - Used by the flow boxes "Read rows of a table" and "Read a row" by match (`workspace-flows-rows-get-box.md`), and by the table screen's query bar and the rows API (`workflow-tables-query.md`).
 
 ## What does a condition look like?
 - `{column, op, value}`, at most `WS_WTABLE_WHERE_MAX` (10) in a list, joined by `all` or `any` (`ws_wtable_where_joins()`, an unknown word is all). No condition keeps every row.
+- Find records names columns by key and compares in SQL (`workspace-flows-records-find-box.md`).
 - `ws_wtable_where_list()` reads a list or its JSON text: column a whole number (0 for none), op '' when unknown, value text (true/false as 1/0). Anything but a list of objects is null; `{}` too, not an empty list (PR #13682).
 - Comparisons (`ws_wtable_where_operators()`): eq, neq, lt, gt, lte, gte, contains, not_contains, starts, empty, not_empty. Per type (`ws_wtable_where_type_operators()`):
   - text: eq, neq, contains, starts, empty, not_empty;
@@ -29,7 +30,7 @@ description: Conditions over workflow table rows (wtable_where.php, PR #8400): c
 
 ## How are rows sorted?
 - `ws_wtable_rows_sorted()`: by a column asc or desc, empty cells last either way, rows alike in table order (stable). No column (0, or one the table lacks) is the table order, reversed when descending.
-- Text by its folded form without marks (`pg_transliterate_to_ascii()`: Şeker among the S), with `strnatcmp()` (Item 2 before Item 10); a run of spaces is one `\x02` in the key, so Ali Zeki sorts before Alican (`workflow-table-where-hunt.md`). A status by the order of its choices, a checkbox unticked first.
+- Text by its folded form without marks (`pg_transliterate_to_ascii()`: Şeker among the S), with `strnatcmp()` (Item 2 before Item 10); a run of spaces is one `\x02` in the key, so Ali Zeki sorts before Alican (`workflow-table-where-hunt.md`). A status by its choices' order, a checkbox unticked first.
 
 ## What are the totals?
 - `ws_wtable_rows_totals()`: per number, money and formula column (`ws_wtable_total_type()`), sum, avg, min, max and the count of values. Empty cells (a formula error) are left out.

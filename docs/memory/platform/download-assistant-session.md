@@ -6,6 +6,7 @@ description: Who starts the session in the root download_assistant.php: pinegrap
 ## Who starts the session of the download assistant?
 - On an installed site (`pinegrap/init.php` and a `DB_DATABASE` in `pinegrap/data/config.php`), `init.php` does, with the panel's cookie settings: HttpOnly, SameSite Lax, strict mode, Secure over https. The assistant then calls `da_session_start()`, which starts one only if none is running.
 - Before an install, or with a config that names no database, the assistant starts its own plain session with `da_session_start()` before it reads `$_SESSION`.
+- The session is closed while a part of the package downloads and opened again after it, so the site stays usable in that browser (`download-assistant-parts.md`).
 
 ## Why not at the top of the file any more?
 - The assistant called `session_start()` on its first line and included `init.php` later. PHP refuses session ini settings while a session is active, so the panel's cookie settings were never applied there and every visit logged "Session ini settings cannot be changed when a session is active" (seen in the owner's PHP 8.5 error log, `core/error-reporting.md`).

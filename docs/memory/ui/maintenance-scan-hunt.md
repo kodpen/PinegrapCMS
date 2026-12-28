@@ -18,5 +18,4 @@ module: maintenance_scan, maintenance_scan_fix, maintenance_scan_pane, ops_alert
 - The fix plan's refusals, the time budget and `later`, the confirm's effects, the state after a fix, the Clean Up delete and its answer, the ways out and the legacy anchors, the dashboard links.
 
 ## What was left?
-- The Schedule row says "On · Every day" from the stored choice alone, whether or not `maintenance_scan_job` is switched on in the general job or run by a server task; Scheduled Tasks reports a stopped job.
 - Select all in the Problems row also ticks lines the severity filter hides (client side, not opened on a sandbox).

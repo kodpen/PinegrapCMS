@@ -44,6 +44,7 @@ function ws_ai_wk_scopes()
         'flow_state' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'plan_item'  => array('scopes' => array('tasks:read', 'tasks:write'), 'fields' => array()),
         'memory'     => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
+        'memory_record' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'mail_reply' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array('send' => array('workspace:mail_send'))),
     ) + ws_ai_mk_scopes()
         + ws_ai_tk_scopes()
@@ -88,7 +89,8 @@ function ws_ai_wk_scope_refusal($type, $field, $value, $scopes)
         return '';
     }
 
-    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+    $hint = pg_agent_guide_hint('insufficient_scope');
 
     return 'Pinegrap AI\'s application lacks the permission ' . implode(' and ', $lacking) . ' for a ' . $type . ' change. '
         . 'Tell the person who asked that an administrator grants it on the Pinegrap AI row of Site Settings > Assistants and agents, and propose nothing of this kind.'
@@ -111,6 +113,7 @@ function ws_ai_wk_kinds()
     if (function_exists('ws_wtables_ready') && ws_wtables_ready()) {
         $kinds['table_row'] = array(
             'label'    => lang('Table row'),
+            'area'     => 'channels',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['table_row']['scopes'][0],
@@ -135,6 +138,7 @@ function ws_ai_wk_kinds()
     if (function_exists('ws_flows_ready') && ws_flows_ready()) {
         $kinds['flow_state'] = array(
             'label'   => lang('Flow'),
+            'area'    => 'channels', 'hint' => 'pause, run',
             'right'   => '',
             'tag'     => '',
             'scope'   => $scopes['flow_state']['scopes'][0],
@@ -153,6 +157,7 @@ function ws_ai_wk_kinds()
     if (function_exists('ws_event_save') && function_exists('ws_event_kinds')) {
         $kinds['plan_item'] = array(
             'label'    => lang('Plan item'),
+            'area'     => 'calendar', 'hint' => 'meeting, visit, leave',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['plan_item']['scopes'][0],
@@ -178,6 +183,7 @@ function ws_ai_wk_kinds()
     if (function_exists('ws_memory_ready') && ws_memory_ready()) {
         $kinds['memory'] = array(
             'label'    => lang('Channel memory'),
+            'area'     => 'channels', 'hint' => 'what a channel keeps',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['memory']['scopes'][0],
@@ -191,13 +197,21 @@ function ws_ai_wk_kinds()
                 'text'       => array('long', defined('WS_MEMORY_TEXT_MAX') ? WS_MEMORY_TEXT_MAX : 4000, lang('Text'), 'text'),
                 'tags'       => array('text', 360, lang('Tags'), 'tags'),
             ),
+            // Whoever presses has seen the text: no tier and no leave writes it.
+            'ask_always' => true,
             'guide'    => 'An entry the members and agents of a channel keep knowing: one topic, a title that says it. channel_id is the channel\'s id as <#channel:ID> names it, the request\'s own channel unless the person names another; tags separated by commas',
         );
+    }
+
+    // The three memories as an assistant writes them (assistant_memory_write.php).
+    if (function_exists('ws_memory_record_kind') && ws_memory_person_ready()) {
+        $kinds['memory_record'] = ws_memory_record_kind($scopes['memory_record']['scopes'][0]);
     }
 
     if (function_exists('ws_mail_reply_send') && function_exists('ws_mail_drafts_ready') && ws_mail_drafts_ready()) {
         $kinds['mail_reply'] = array(
             'label'    => lang('E-mail answer'),
+            'area'     => 'contacts', 'hint' => 'draft or send',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['mail_reply']['scopes'][0],
@@ -230,6 +244,9 @@ function ws_ai_wk_kinds()
     // A message marked, its checklist's item made a task, an approval asked
     // about a task (talk_work.php).
     $kinds += ws_ai_tw_kinds();
+
+    // The maintenance page turned on (change_maintenance.php).
+    $kinds += ws_mp_kinds();
 
     // Notes and note groups (ai_note_kinds.php).
     if (function_exists('ws_ai_nk_kinds')) {
@@ -536,6 +553,9 @@ function ws_ai_wk_check($viewer, $type, $action, $record, $values)
             $checked = ws_memory_check($viewer, $channel, array('title' => $values['title'] ?? '', 'text' => $values['text'] ?? '', 'tags' => $values['tags'] ?? ''));
 
             return $checked['ok'] ? '' : (string) $checked['error'];
+
+        case 'memory_record':
+            return ws_memory_record_check($viewer, $action, $record, $values);
 
         case 'mail_reply':
             if (!empty($values['send'])) {

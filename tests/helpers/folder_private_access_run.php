@@ -42,25 +42,6 @@ function db($sql)
 	throw new Exception('Unexpected query: ' . $sql);
 }
 
-function db_item($sql)
-{
-	if (!preg_match("/aclfolder_user = '(\d+)'.*aclfolder_folder = '(\d+)'/s", $sql, $match)) {
-		throw new Exception('Unexpected query: ' . $sql);
-	}
-
-	$folder_id = (int) $match[2];
-
-	if (((int) $match[1] !== 7) || !isset($GLOBALS['folder_run_acl'][$folder_id])) {
-		return null;
-	}
-
-	return array(
-		'rights' => (string) $GLOBALS['folder_run_acl'][$folder_id][0],
-		'expiration_date' => $GLOBALS['folder_run_acl'][$folder_id][1],
-		'parent_folder_id' => (string) $GLOBALS['folder_run_parents'][$folder_id],
-	);
-}
-
 function db_value($sql)
 {
 	if (!preg_match("/SELECT folder_parent .*folder_id = '(\d+)'/s", $sql, $match)) {
@@ -72,17 +53,32 @@ function db_value($sql)
 
 function db_items($sql)
 {
-	if (strpos($sql, 'folder_access_control_type') === false) {
-		throw new Exception('Unexpected query: ' . $sql);
+	$rows = array();
+
+	if (preg_match("/FROM aclfolder WHERE aclfolder_user = '(\d+)'$/", $sql, $match)) {
+		foreach (((int) $match[1] === 7) ? $GLOBALS['folder_run_acl'] : array() as $id => $row) {
+			$rows[] = array('aclfolder_folder' => (string) $id, 'rights' => (string) $row[0], 'expiration_date' => $row[1]);
+		}
+
+		return $rows;
 	}
 
-	$rows = array();
+	if (!preg_match('/^SELECT folder_id, folder_parent\b.* FROM folder$/', $sql)) {
+		throw new Exception('Unexpected query: ' . $sql);
+	}
 
 	foreach ($GLOBALS['folder_run_parents'] as $id => $parent) {
 		$rows[] = array('folder_id' => (string) $id, 'folder_parent' => (string) $parent, 'folder_access_control_type' => $GLOBALS['folder_run_types'][$id]);
 	}
 
 	return $rows;
+}
+
+// Gives user 7 these rows, as a statement that writes them does.
+function folder_run_hold($rows)
+{
+	$GLOBALS['folder_run_acl'] = $rows;
+	pg_folder_rights_drop('UPDATE aclfolder');
 }
 
 // The configuration row pg_folder_access_tree() reads the bin's id from.
@@ -138,7 +134,7 @@ $result = array('chains' => array(), 'other' => array());
 foreach ($rows as $own => $own_row) {
 	foreach ($rows as $parent => $parent_row) {
 		foreach ($rows as $root => $root_row) {
-			$GLOBALS['folder_run_acl'] = array_filter(array(3 => $own_row, 2 => $parent_row, 1 => $root_row));
+			folder_run_hold(array_filter(array(3 => $own_row, 2 => $parent_row, 1 => $root_row)));
 
 			$result['chains'][$own . ' ' . $parent . ' ' . $root] = array(
 				'folder' => check_private_access(3),
@@ -152,11 +148,11 @@ foreach ($rows as $own => $own_row) {
 }
 
 // Rows that lie on no way up from the folder asked for.
-$GLOBALS['folder_run_acl'] = array(3 => $rows['ended'], 4 => $rows['forever'], 5 => $rows['forever']);
+folder_run_hold(array(3 => $rows['ended'], 4 => $rows['forever'], 5 => $rows['forever']));
 $result['other']['rows below and beside'] = check_private_access(3);
 
 // Somebody else's rows.
-$GLOBALS['folder_run_acl'] = array(3 => $rows['ended'], 2 => $rows['forever']);
+folder_run_hold(array(3 => $rows['ended'], 2 => $rows['forever']));
 $result['other']['another user'] = pg_folder_private_access(3, 8, 3);
 $result['other']['manager'] = pg_folder_private_access(3, 8, 2);
 
@@ -164,7 +160,7 @@ $result['other']['manager'] = pg_folder_private_access(3, 8, 2);
 // for the folder and for the one below it.
 foreach ($rows as $own => $own_row) {
 	foreach ($rows as $root => $root_row) {
-		$GLOBALS['folder_run_acl'] = array_filter(array(91 => $own_row, 1 => $root_row));
+		folder_run_hold(array_filter(array(91 => $own_row, 1 => $root_row)));
 
 		foreach (array(91, 92) as $folder_id) {
 			$result['binned'][$own . ' ' . $root . ' ' . $folder_id] = array(
@@ -175,7 +171,7 @@ foreach ($rows as $own => $own_row) {
 	}
 }
 
-$GLOBALS['folder_run_acl'] = array();
+folder_run_hold(array());
 $result['other']['manager in the bin'] = array(
 	'private' => pg_folder_private_access(91, 8, 2),
 	'view'    => pg_folder_view_access(91, array('signed_in' => true, 'id' => 8, 'role' => 2)),

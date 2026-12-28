@@ -50,6 +50,8 @@ define('PG_LIBRARY_NAME_MAX', 60);
  */
 function pg_library_may($action, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $access = pg_designer_access($user);
     if ($action === 'use') {
         return $access === PG_DESIGNER_ACCESS_FULL || $access === PG_DESIGNER_ACCESS_CONTENT;
@@ -1335,7 +1337,8 @@ function pg_library_site_records()
                  'menus' => array());
     foreach ((array)db_items("SELECT page_id, page_name FROM page") as $r) $out['pages'][(int)$r['page_id']] = (string)$r['page_name'];
     foreach ((array)db_items("SELECT id, name FROM contact_groups") as $r) $out['groups'][(int)$r['id']] = (string)$r['name'];
-    foreach ((array)db_items("SELECT folder_id, folder_name FROM folder") as $r) $out['folders'][(int)$r['folder_id']] = (string)$r['folder_name'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    foreach ((array)db_items("SELECT folder_id, folder_name FROM folder WHERE folder_id > 0" . pg_folders_hidden_sql('folder_id')) as $r) $out['folders'][(int)$r['folder_id']] = (string)$r['folder_name'];
     foreach ((array)(db_items("SELECT id, name FROM product_groups") ?: array()) as $r) $out['product_groups'][(int)$r['id']] = (string)$r['name'];
     foreach ((array)(db_items("SELECT id, name FROM calendars") ?: array()) as $r) $out['calendars'][(int)$r['id']] = (string)$r['name'];
     foreach ((array)(db_items("SELECT id, name FROM menus") ?: array()) as $r) $out['menus'][(int)$r['id']] = (string)$r['name'];

@@ -323,6 +323,18 @@ function test_panel_frame_workspace_what_the_frame_calls_is_there()
 
 	foreach (array('includes/workspace/frame.php', 'includes/workspace/access.php') as $file) {
 		foreach (array_keys(panel_frame_workspace_test_ws_names(panel_frame_workspace_test_file_code($file))) as $name) {
+			// access.php loads this one's file where it asks it.
+			if ($name === 'ws_model_test_passed') {
+				pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');", pg_test_function_source('ws_talk_model_rows'), 'the test\'s file is loaded where it is asked');
+				continue;
+			}
+
+			// So does this one's, for the reader of an answer alone.
+			if ($name === 'ws_answer_tells_of') {
+				pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');", pg_test_function_source('ws_can_see_task'), 'the answer\'s file is loaded where it is asked');
+				continue;
+			}
+
 			pg_assert_true(!empty($probe['found'][$name]), basename($file) . ' asks for ' . $name . ', there with the frame file alone');
 		}
 	}

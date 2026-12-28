@@ -35,6 +35,11 @@ $commerce_on = ($ecommerce_on_or_off == 1);
 // end in pg_commerce_fold_order().
 $commerce_parts = array();
 
+// The lines to what is set on another screen: both screens answer only while
+// the store is on and are changed by a Manager and above.
+$commerce_may_lead = pg_customer_rhythm_may_change($user);
+$commerce_folder = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
+
 // ── Enable Commerce ──
 // The module's switch stands above the rows, with its line while the store
 // is off: the rows' settings are kept but nothing on the site uses them.
@@ -60,6 +65,28 @@ $commerce_method_set = ($ecommerce_shipping != 1) || (bool) db_value(pg_shipping
 $commerce_method_protected = !$commerce_method_set && pg_shipping_method_protected_reaches();
 
 // ── Store ──
+// The barcode label's template: a drawer with the form the product screen's
+// "Edit Template" opens (pgLabelTemplateForm() in backend.src.js, which draws
+// it as the drawer opens). It saves by itself, not with the pane.
+$label_template_button = '';
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_label.php');
+
+if (pg_product_label_template_may_save($user)) {
+    $pg_settings_modals[] = pg_settings_drawer(
+        'pgset-label-template',
+        h(lang('Label Designer')),
+        '<p class="pg-field-help pg-text-meta fg-secondary mb-5">' . h(lang('One template for every product\'s barcode label. The values shown are samples.')) . '</p>
+        <div data-pg-label-form data-pg-label-template="' . h($barcode_label_template) . '" data-pg-label-lib="' . h($commerce_folder . '/assets/lib/JsBarcode/JsBarcode.all.min.js') . '"></div>',
+        !empty($pg_settings_in_dialog),
+        '<button type="button" class="pg-button pg-button-fill" data-pg-label-save disabled>' . h(lang('Save Template')) . '</button>
+        <button type="button" class="pg-button pg-button-quiet" data-pg-label-reset>' . h(lang('Reset to Default')) . '</button>'
+    );
+
+    $label_template_button = '
+                            <button type="button" class="pg-button pg-button-quiet pg-button-sm text-nowrap" data-bs-toggle="drawer" data-bs-target="#pgset-label-template" aria-controls="pgset-label-template"><i class="bi bi-pencil-square" aria-hidden="true"></i>' . h(lang('Edit label template')) . '</button>';
+}
+
 // The checked pack before a label (includes/fn/shipment_labels.php), a
 // config_text row; drawn once the pick and pack tables exist, and saved only
 // when drawn (pack_before_label_card).
@@ -94,6 +121,12 @@ if (pg_schema_has('config_text')) {
     );
 }
 
+// Prices that hold their tax (includes/fn/prices_with_tax_setting.php): a
+// config_text row under Tax, saved only when turned on the screen itself; the
+// column of the orders it is written to comes with the same version.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/prices_with_tax_setting.php');
+$prices_with_tax_row = (pg_schema_has('config_text') && pg_schema_has('orders', 'prices_include_tax')) ? pg_prices_with_tax_row() : '';
+
 // Tax-exempt for customers with a certificate only (tax_exemption.php): a
 // config_text row under Allow tax-exempt, drawn and saved the same way.
 $tax_exempt_certificate_row = pg_schema_has('config_text')
@@ -120,8 +153,14 @@ $free_products_alone_row = pg_schema_has('config_text')
                         <input type="hidden" name="ecommerce_free_products_alone_card" value="1"/>')
     : '';
 
+// The shop's low-stock threshold (pg_product_stock_threshold()): a
+// config_text row, shown but not changeable where config.php sets it.
+$low_stock_row = (pg_schema_has('config_text') || pg_product_stock_threshold_fixed())
+    ? pg_low_stock_threshold_field(pg_product_stock_threshold(), pg_product_stock_threshold_fixed())
+    : '';
+
 // What a customer may do with an order from their account
-// (includes/fn/customer_order_switches.php): two config_text rows, saved only
+// (includes/fn/customer_order_switches.php): config_text rows, saved only
 // when drawn (customer_order_switches_card). The return period
 // (includes/fn/return_period.php) follows them, with a mark of its own.
 $customer_order_rows = '';
@@ -131,6 +170,7 @@ if (pg_schema_has('config_text')) {
                     <input type="hidden" name="customer_order_switches_card" value="1"/>'
         . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the return period ends. You answer each request on Returns.'))
         . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('Only while nothing of the order has been handed over, used or begun. You can cancel an order from the panel either way.'))
+        . pg_commerce_settings_switch('return_exchange_delivery', trim((string) pg_config_text('return_exchange_delivery')) === '1', lang('Charge the delivery of an exchange order'), lang('Off, what you send in exchange for a return is delivered free. On, it costs what the checkout charges for that delivery.'))
         . pg_return_period_settings_html();
 }
 
@@ -180,8 +220,9 @@ $commerce_parts['store'] = array('html' => '
                     . pg_commerce_settings_switch('ecommerce_tax', $ecommerce_tax_checked !== '', lang('Tax'))
                     . ($commerce_tax_set ? '' : '
                     <div class="col-12 form-text mt-0">' . lang('No tax zone covers a country yet, so no tax is charged, not even a product\'s own rate.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php') . '">' . lang('All Tax Zones') . '</a></div>')
+                    . $prices_with_tax_row
                     . $tax_by_country_row
-                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt'))
+                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt'), lang('Turning this off takes the box away and ends nothing that runs: a subscription sold without tax goes on so while its certificate holds.'))
                     . $tax_exempt_certificate_row . '
                     <div class="pg-f-md">
                         <label for="ecommerce_tax_exempt_label" class="form-label">' . lang('Tax-exempt label') . '</label>
@@ -190,17 +231,21 @@ $commerce_parts['store'] = array('html' => '
                     . pg_commerce_settings_switch('ecommerce_show_product_images', $ecommerce_show_product_images_checked !== '', lang('Show product images in tables'))
                     . ($review_photos_ready ? pg_commerce_settings_switch('review_photos', $review_photos_checked !== '', lang('Photo reviews'), lang('A customer may add one image (JPG, PNG, GIF or WebP) to a product review. Other files are never taken on a review, whatever the page allows.')) : '')
                     . $free_products_alone_row
+                    . $low_stock_row
                     . pg_commerce_settings_switch('barcode_enabled', $barcode_enabled_checked !== '', lang('Barcodes')) . '
-                    <div class="pg-f-sm">
+                    <div class="col-12">
                         <label class="form-label" for="barcode_default_type">' . lang('Default barcode type') . '</label>
-                        <select name="barcode_default_type" id="barcode_default_type" class="form-control">
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <div class="pg-f-sm"><select name="barcode_default_type" id="barcode_default_type" class="form-control">
                             <option value="CODE128"' . ($barcode_default_type === 'CODE128' ? ' selected' : '') . '>Code 128</option>
                             <option value="EAN13"'   . ($barcode_default_type === 'EAN13'   ? ' selected' : '') . '>EAN-13</option>
                             <option value="CODE39"'  . ($barcode_default_type === 'CODE39'  ? ' selected' : '') . '>Code 39</option>
                             <option value="UPC"'     . ($barcode_default_type === 'UPC'     ? ' selected' : '') . '>UPC-A</option>
-                        </select>
+                            </select></div>' . $label_template_button . '
+                        </div>
                     </div>' . $store_custom_fields
                     . $customer_order_rows
+                    . pg_commerce_settings_rhythm_lead($commerce_on && $commerce_may_lead && pg_customer_rhythm_ready(), $commerce_folder)
                     . (($pack_before_label_row !== '') ? pg_commerce_settings_group(lang('Labels')) . $pack_before_label_row : '') . '
                 </div>
             </div>
@@ -268,10 +313,12 @@ $commerce_parts['shipping'] = array('html' => '
                         array('single recipient', 'single_recipient', lang('Single recipient'), $ecommerce_recipient_mode_single_recipient),
                         array('multi-recipient', 'multirecipient', lang('Several recipients'), $ecommerce_recipient_mode_multirecipient),
                     ))) . '
-                    </div>' . (pg_schema_has('config', 'ecommerce_metric_units') ? pg_commerce_settings_choice('ecommerce_metric_units', lang('Units of measure'), array(
-                        array('value' => '1', 'label' => lang('Kilograms and centimetres'), 'line' => '', 'on' => $ecommerce_metric_units),
-                        array('value' => '0', 'label' => lang('Pounds and inches'), 'line' => '', 'on' => !$ecommerce_metric_units),
-                    ), lang('Figures are stored in pounds and inches; this changes what the panel shows and takes.')) : '') . pg_commerce_settings_group('USPS') . '
+                    </div>' . (pg_schema_has('config', 'ecommerce_metric_units') ? '
+                    <div class="col-12">' . pg_commerce_settings_seg(lang('Units of measure'), 'ecommerce_metric_units', array(
+                        array('value' => '1', 'id' => 'ecommerce_metric_units_1', 'label' => lang('Kilograms and centimetres'), 'on' => $ecommerce_metric_units),
+                        array('value' => '0', 'id' => 'ecommerce_metric_units_0', 'label' => lang('Pounds and inches'), 'on' => !$ecommerce_metric_units),
+                    ), lang('Figures are stored in pounds and inches; this changes what the panel shows and takes.')) . '
+                    </div>' : '') . pg_commerce_settings_group('USPS') . '
                     ' . pg_carrier_api_settings_fields('usps', $usps_legacy_set)
                     . pg_commerce_settings_switch('ecommerce_address_verification', $ecommerce_address_verification_checked !== '', lang('Verify US addresses'), lang('Uses the USPS Addresses API with the consumer key and secret on USPS\'s page of Connections.')) . '
                     <div class="col-12">' . pg_commerce_settings_seg(lang('Enforcement'), 'ecommerce_address_verification_enforcement_type', $commerce_seg_options('ecommerce_address_verification_enforcement_type', array(
@@ -293,6 +340,7 @@ $commerce_parts['shipping'] = array('html' => '
                         <input type="text" name="fedex_account" id="fedex_account" class="form-control" value="' . h($fedex_account) . '" maxlength="100"/>
                     </div>' . pg_carrier_api_test_button('fedex')
                     . pg_label_settings_rows()
+                    . pg_commerce_settings_delivery_lead($commerce_on && $commerce_may_lead && pg_delivery_tower_ready(), $commerce_folder)
                     . pg_commerce_settings_group(lang('Messages')) . '
                     <div class="col-12">
                         <label for="ecommerce_product_restriction_message" class="form-label">' . lang('Product restriction message') . '</label>
@@ -462,7 +510,7 @@ $commerce_parts['giftcards'] = array('html' => '
                         <label for="ecommerce_gift_card_validity_days" class="form-label">' . lang('Validity length') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
-                            <input type="text" name="ecommerce_gift_card_validity_days" id="ecommerce_gift_card_validity_days" class="form-ghost text-end" value="' . $ecommerce_gift_card_validity_days . '" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="decimal" aria-describedby="ecommerce_gift_card_validity_days_help"/>
+                            <input type="text" name="ecommerce_gift_card_validity_days" id="ecommerce_gift_card_validity_days" class="form-ghost text-end" value="' . $ecommerce_gift_card_validity_days . '" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="integer" aria-describedby="ecommerce_gift_card_validity_days_help"/>
                         </label>
                         <div class="form-text" id="ecommerce_gift_card_validity_days_help">' . lang('Leave blank for no expiry.') . '</div>
                     </div>'
@@ -497,7 +545,7 @@ $commerce_parts['rewards'] = array('html' => '
                         <label for="ecommerce_reward_program_points" class="form-label">' . lang('Goal') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('point(s)') . '</span>
-                            <input value="' . $ecommerce_reward_program_points . '" type="text" name="ecommerce_reward_program_points" id="ecommerce_reward_program_points" class="form-ghost text-end" size="6" maxlength="6" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="0" />
+                            <input value="' . $ecommerce_reward_program_points . '" type="text" name="ecommerce_reward_program_points" id="ecommerce_reward_program_points" class="form-ghost text-end" size="6" maxlength="6" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-placeholder="0" />
                         </label>
                     </div>
                     <div class="pg-f-xs">
@@ -520,7 +568,7 @@ $commerce_parts['rewards'] = array('html' => '
                         <label for="ecommerce_reward_program_membership_days" class="form-label">' . lang('Membership length') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
-                            <input value="' . $ecommerce_reward_program_membership_days . '" type="text" name="ecommerce_reward_program_membership_days" id="ecommerce_reward_program_membership_days" class="form-ghost text-end" size="5" maxlength="5" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="0" aria-describedby="ecommerce_reward_program_membership_days_help"/>
+                            <input value="' . $ecommerce_reward_program_membership_days . '" type="text" name="ecommerce_reward_program_membership_days" id="ecommerce_reward_program_membership_days" class="form-ghost text-end" size="5" maxlength="5" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-placeholder="0" aria-describedby="ecommerce_reward_program_membership_days_help"/>
                         </label>
                         <div class="form-text" id="ecommerce_reward_program_membership_days_help">' . lang('Leave blank for lifetime membership.') . '</div>
                     </div>'
@@ -550,6 +598,11 @@ $commerce_parts['rewards'] = array('html' => '
 // line then asks for the first such one to be connected.
 $commerce_methods = array();
 
+// What the checkout asks before it offers either (pg_payment_builtin_offered()):
+// a stored secret this site's key cannot open is no key to it.
+$commerce_paypal_express_readable = pg_payment_builtin_keys_stored('PayPal Express Checkout');
+$commerce_iyzico_readable = pg_payment_builtin_keys_stored('Pay With Iyzico');
+
 if ($ecommerce_credit_debit_card == 1) {
     $commerce_gateway_page = pg_payment_gateway_connection_for($ecommerce_payment_gateway);
     $commerce_gateway_driver = pg_payment_driver_for_gateway($ecommerce_payment_gateway);
@@ -571,14 +624,14 @@ if ($ecommerce_credit_debit_card == 1) {
 
 if ($ecommerce_paypal_express_checkout == 1) {
     $commerce_method_definitions = pg_payment_method_connections();
-    $commerce_methods[] = array('PayPal Express Checkout', pg_payment_gateway_connected($commerce_method_definitions['paypal_express'], $ecommerce_method_connection_stored));
+    $commerce_methods[] = array('PayPal Express Checkout', $commerce_paypal_express_readable && pg_payment_gateway_connected($commerce_method_definitions['paypal_express'], $ecommerce_method_connection_stored));
 }
 
 // Pay with iyzico charges with the keys on iyzico's page, the card
 // gateway's.
 if ($ecommerce_pay_with_iyzico == 1) {
     $commerce_iyzico_definitions = pg_payment_gateway_connections();
-    $commerce_methods[] = array(lang('Pay with iyzico'), pg_payment_gateway_connected($commerce_iyzico_definitions['iyzico'], pg_payment_gateway_connection_stored()));
+    $commerce_methods[] = array(lang('Pay with iyzico'), $commerce_iyzico_readable && pg_payment_gateway_connected($commerce_iyzico_definitions['iyzico'], $ecommerce_gateway_connection_stored));
 }
 
 foreach (pg_payment_drivers() as $commerce_driver_key => $commerce_driver) {
@@ -627,7 +680,7 @@ $commerce_parts['payments'] = array('html' => '
                             <option value="PayPal Payments Pro"' . $ecommerce_payment_gateway_paypal_payments_pro . '>PayPal Payments Pro</option>
                             <option value="Sage"' . $ecommerce_payment_gateway_sage . '>Sage</option>
                             <option value="Stripe"' . $ecommerce_payment_gateway_stripe . '>' . h(lang('Stripe (classic)')) . '</option>
-                            <option value="Iyzipay"' . $ecommerce_payment_gateway_iyzipay . '>Iyzipay</option>' . pg_payment_settings_gateway_options($ecommerce_payment_gateway) . '
+                            <option value="Iyzipay"' . $ecommerce_payment_gateway_iyzipay . '>iyzico</option>' . pg_payment_settings_gateway_options($ecommerce_payment_gateway) . '
                         </select>' . pg_subscription_left_drivers_html($ecommerce_payment_gateway) . '
                     </div>
                     <div class="col-12" id="ecommerce_payment_gateway_transaction_type_row" style="' . $ecommerce_payment_gateway_transaction_type_row_style . '">' . pg_commerce_settings_seg(lang('Transaction type'), 'ecommerce_payment_gateway_transaction_type', $commerce_seg_options('ecommerce_payment_gateway_transaction_type', array(
@@ -662,7 +715,7 @@ $commerce_parts['payments'] = array('html' => '
                         </div>
                     </div>
                     <div class="col-12" id="ecommerce_iyzipay_protected_currency_row" style="' . $ecommerce_iyzipay_protected_currency_row_style . '">
-                        <div class="row gy-5">' . pg_commerce_settings_switch('enable_iyzipay_protected_currency', $enable_iyzipay_protected_currency_checked !== '', lang('Iyzipay protected currency')) . (($output_iyzipay_protected_currency_select !== '') ? '
+                        <div class="row gy-5">' . pg_commerce_settings_switch('enable_iyzipay_protected_currency', $enable_iyzipay_protected_currency_checked !== '', lang('iyzico protected currency')) . (($output_iyzipay_protected_currency_select !== '') ? '
                             <div class="pg-f-md">
                                 <label class="form-label" for="iyzipay_protected_currency_code">' . lang('Currency to be converted in submiting order for currency protection') . '</label>
                                 ' . $output_iyzipay_protected_currency_select . '
@@ -670,6 +723,7 @@ $commerce_parts['payments'] = array('html' => '
                         </div>
                     </div>' . pg_payment_settings_card_rows($ecommerce_payment_gateway, ($ecommerce_credit_debit_card == 1))
                     . pg_commerce_settings_group_switch('ecommerce_pay_with_iyzico', $ecommerce_pay_with_iyzico_checked !== '', lang('Pay with iyzico'))
+                    . pg_payment_pay_with_iyzico_connection_html($ecommerce_gateway_connection_stored, $ecommerce_pay_with_iyzico == 1, $commerce_iyzico_readable)
                     . pg_commerce_settings_group_switch('ecommerce_paypal_express_checkout', $ecommerce_paypal_express_checkout_checked !== '', 'PayPal Express Checkout') . '
                     <div class="col-12">' . pg_commerce_settings_seg(lang('Transaction type'), 'ecommerce_paypal_express_checkout_transaction_type', $commerce_seg_options('ecommerce_paypal_express_checkout_transaction_type', array(
                         array('Authorize', 'authorize', lang('Authorize'), $ecommerce_paypal_express_checkout_transaction_type_authorize),
@@ -680,7 +734,7 @@ $commerce_parts['payments'] = array('html' => '
                         array('sandbox', 'sandbox', lang('Sandbox'), $ecommerce_paypal_express_checkout_mode_sandbox),
                         array('live', 'live', lang('Live'), $ecommerce_paypal_express_checkout_mode_live),
                     ))) . '
-                    </div>' . pg_payment_method_connection_html('paypal_express', $ecommerce_method_connection_stored)
+                    </div>' . pg_payment_method_connection_html('paypal_express', $ecommerce_method_connection_stored + array('ecommerce_paypal_express_checkout' => $ecommerce_paypal_express_checkout), $commerce_paypal_express_readable)
                     . pg_payment_settings_redirect_rows()
                     . pg_commerce_settings_group_switch('ecommerce_offline_payment', $ecommerce_offline_payment_checked !== '', lang('Offline payments'))
                     . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders'), '',
@@ -737,6 +791,53 @@ if ($reference_price_rule_ready) {
             </div>
         </div>
     </div>') + pg_commerce_fold_reference($commerce_on, $ecommerce_reference_price_rule);
+}
+
+// ── Proofs ──
+// The reminder of a proof the buyer has not answered
+// (includes/fn/order_proofs_reminder.php): two config_text rows, drawn once
+// the table exists and saved only when drawn (order_proof_reminder_card).
+if (pg_schema_has('config_text')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_reminder.php');
+    $order_proof_reminder = pg_order_proof_reminder_settings();
+
+    $commerce_parts['proofs'] = array('html' => '
+    <div id="pgset-proofs" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Proofs') . '
+            </div>
+            <div class="card-body">
+                <div class="row gy-5">' . pg_order_proof_reminder_fields_html() . '
+                </div>
+            </div>
+        </div>
+    </div>') + pg_commerce_fold_state($commerce_on, pg_order_proof_reminder_line($order_proof_reminder), pg_commerce_fold_pill(true, $order_proof_reminder['on']));
+}
+
+// ── Withdrawal online ──
+// The online right of withdrawal (includes/fn/withdrawal_online.php): a
+// config_text row, drawn once its tables exist and saved only when drawn
+// (withdrawal_online_card).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+
+if (pg_schema_has('config_text') && pg_withdrawals_ready()) {
+    $withdrawal_online = (pg_config_text('withdrawal_online') === '1');
+    $withdrawal_days = pg_return_period()['legal'];
+
+    $commerce_parts['withdrawal'] = array('html' => '
+    <div id="pgset-withdrawal" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Withdrawal online') . '
+            </div>
+            <div class="card-body">
+                <div class="row gy-5">' . pg_withdrawal_online_fields_html($withdrawal_online, $withdrawal_days) . '
+                </div>
+            </div>
+        </div>
+    </div>') + pg_commerce_fold_state($commerce_on, pg_withdrawal_online_line($withdrawal_online, $withdrawal_days),
+        pg_commerce_fold_pill(true, $withdrawal_online && ($withdrawal_days > 0)), $withdrawal_online && ($withdrawal_days <= 0));
 }
 
 // ── Affiliate Program ──
@@ -951,6 +1052,9 @@ foreach ($product_feeds_settings['formats'] as $commerce_feed_format => $commerc
     }
 }
 
+// What the build takes for a seller box left empty.
+$product_feeds_fallback = pg_product_feed_seller_fallback();
+
 $commerce_parts['feeds'] = array('html' => '
     <div id="pgset-feeds" class="pg-set-card">
         <div class="card">
@@ -963,14 +1067,15 @@ $commerce_parts['feeds'] = array('html' => '
                         <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('Publishes the products of your catalog as files that shopping platforms and AI shopping assistants read. Each feed has its own private address and is built again every day.') . '</p>' . (($product_feeds_notice !== '') ? '
                         <p class="pg-field-help pg-text-meta fg-warning mb-0">' . h($product_feeds_notice) . '</p>' : '') . '
                     </div>' . $product_feeds_rows . pg_commerce_settings_group(lang('Seller')) . '
+                    <div class="col-12 form-text mt-0">' . lang('Left empty, the name is your organization\'s and the website is this site\'s address, as shown in the boxes.') . '</div>
                     <div class="pg-f-md">
                         <label for="product_feed_seller_name" class="form-label">' . lang('Seller name') . '</label>
-                        <input type="text" name="product_feed_seller_name" id="product_feed_seller_name" class="form-control" maxlength="255" value="' . h(($product_feeds_settings['seller_name'] !== '') ? $product_feeds_settings['seller_name'] : (defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '')) . '" aria-describedby="product_feed_seller_name_help"/>
+                        <input type="text" name="product_feed_seller_name" id="product_feed_seller_name" class="form-control" maxlength="255" value="' . h($product_feeds_settings['seller_name']) . '" placeholder="' . h($product_feeds_fallback['seller_name']) . '" aria-describedby="product_feed_seller_name_help"/>
                         <div class="form-text" id="product_feed_seller_name_help">' . lang('The name shoppers see as the seller. The OpenAI feed needs it.') . '</div>
                     </div>
                     <div class="pg-f-lg">
                         <label for="product_feed_seller_url" class="form-label">' . lang('Seller website') . '</label>
-                        <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" name="product_feed_seller_url" id="product_feed_seller_url" class="form-control" maxlength="2000" value="' . h($product_feeds_settings['seller_url']) . '" placeholder="https://"/>
+                        <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" name="product_feed_seller_url" id="product_feed_seller_url" class="form-control" maxlength="2000" value="' . h($product_feeds_settings['seller_url']) . '" placeholder="' . h(($product_feeds_fallback['seller_url'] !== '') ? $product_feeds_fallback['seller_url'] : 'https://') . '"/>
                     </div>
                     <div class="pg-f-lg">
                         <label for="product_feed_privacy_policy_url" class="form-label">' . lang('Privacy policy address') . '</label>

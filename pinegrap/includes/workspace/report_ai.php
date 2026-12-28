@@ -11,7 +11,7 @@
  * Pinegrap AI's key narrowed to what that person may delegate
  * (api_effective_scopes(), api_owner_scopes()), the panel rights the
  * report's screen opens to. A report out of their reach is refused in
- * words. A request asked in a channel closed to Pinegrap AI reads none.
+ * words. A request asked where whoever answers may not be asked reads none.
  *
  * Figures only: the rows that name a customer, an account or a visitor's
  * referring address are taken out of the answer (ws_report_ai_figures()).
@@ -37,11 +37,12 @@ function ws_report_ai_catalogue()
 {
     return array(
         'sales'          => array('route' => 'reports.sales', 'scope' => 'orders:read', 'about' => 'orders and sales totals by day or month, or by offer, country or source (by), as charged: refunds not taken off'),
+        'products_sold'  => array('route' => 'reports.sales', 'scope' => 'orders:read', 'about' => 'best sellers: units and revenue of each product sold, invoiced or not'),
         'visitors'       => array('route' => 'reports.visitors', 'scope' => 'visitors:read', 'about' => 'visits split by one dimension (by)'),
         'traffic'        => array('route' => 'reports.traffic', 'scope' => 'visitors:read', 'about' => 'visits and page views by day'),
         'search'         => array('route' => 'reports.search', 'scope' => 'visitors:read', 'about' => 'search engine clicks, impressions, queries and pages'),
         'top_content'    => array('route' => 'reports.top_content', 'scope' => 'visitors:read', 'about' => 'the most viewed pages and items'),
-        'page_clicks'    => array('route' => 'reports.page_clicks', 'scope' => 'visitors:read', 'about' => 'clicks and scroll depth per page'),
+        'page_clicks'    => array('route' => 'reports.page_clicks', 'scope' => 'visitors:read', 'about' => 'clicks, scroll depth and where visitors get stuck, per page'),
         'page'           => array('route' => 'reports.pages', 'scope' => 'visitors:read', 'about' => 'one page (page_id): the visits that began on it, its page views by day and busiest day, Google Search clicks'),
         'lead_sources'   => array('route' => 'reports.lead_sources', 'scope' => 'visitors:read', 'about' => 'where leads and customers came from (by)'),
         'cart_recovery'  => array('route' => 'reports.cart_recovery', 'scope' => 'orders:read', 'about' => 'carts left, reached, returned and recovered'),
@@ -49,10 +50,10 @@ function ws_report_ai_catalogue()
         'delivery'       => array('route' => 'reports.delivery', 'scope' => 'orders:read', 'about' => 'parcels, on-time share and problems per carrier'),
         'vitals'         => array('route' => 'reports.vitals', 'scope' => 'visitors:read', 'about' => 'page speed measured in visitors\' browsers'),
         'seo_issues'     => array('route' => 'seo.issues', 'scope' => 'seo:read', 'about' => 'SEO findings on pages and products (no period)'),
-        'not_found'      => array('route' => 'seo.not_found', 'scope' => 'seo:read', 'about' => 'addresses that answered "not found", most requested first'),
+        'not_found'      => array('route' => 'seo.not_found', 'scope' => 'seo:read', 'about' => 'addresses that answered "not found" (404), most requested first; their ids are those of the change kind redirect (search)'),
         'aging'          => array('route' => 'erp.reports.aging', 'scope' => 'erp:read', 'about' => 'open invoices by age at the period\'s end (by: sales or purchase)'),
         'vat'            => array('route' => 'erp.reports.vat', 'scope' => 'erp:read', 'about' => 'VAT calculated and deductible'),
-        'profit'         => array('route' => 'erp.reports.profit', 'scope' => 'erp:read', 'about' => 'revenue, cost and profit by month and product'),
+        'profit'         => array('route' => 'erp.reports.profit', 'scope' => 'erp:read', 'about' => 'revenue, cost and profit by month and product, from the invoices issued'),
         'cash_flow'      => array('route' => 'erp.reports.cashflow', 'scope' => 'erp_cash:read', 'about' => 'money in and out of the tills and bank accounts'),
         'erp_dashboard'  => array('route' => 'erp.dashboard', 'scope' => 'erp:read', 'about' => 'the accounting\'s first screen: what customers owe and the store owes, this month\'s profit, expenses to pay, low stock, open quotes (no period)'),
         'cash_forecast'  => array('route' => 'erp.reports.cash_forecast', 'scope' => 'erp_cash:read', 'about' => 'money expected in and out of the tills over the next 90 days (no period)'),
@@ -112,7 +113,7 @@ function ws_report_ai_offered($row, $asker)
     $keys = $app ? ws_report_ai_keys_for((array) ($app['scopes'] ?? array()), ws_report_ai_erp_on()) : array();
 
     // A request of the Studio reads its page's figures alone.
-    if (((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row)) {
+    if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
         $keys = array_values(array_intersect($keys, array('page')));
     }
 
@@ -132,6 +133,8 @@ function ws_report_ai_tools($tool, $keys)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai_lists.php');
+
     $catalogue = ws_report_ai_catalogue();
     $about = array();
 
@@ -144,8 +147,11 @@ function ws_report_ai_tools($tool, $keys)
             'report' => array('type' => 'string', 'enum' => array_values($keys)),
             'period' => array('type' => 'string', 'description' => 'last_7_days, last_30_days, this_month, last_month, this_year, last_year, or a month as YYYY-MM. last_30_days when left out. The two years are the firm\'s fiscal years in profit, cash_flow and aging, calendar years elsewhere.'),
             'by'     => array('type' => 'string', 'description' => 'Optional. sales: offer, offer_code, referral_source, payment_method, country, region, currency, status, utm_source, utm_medium, utm_campaign, utm_term or utm_content (by day or month when left out; one row a currency, never add two). visitors: referrer_host, search_engine, search_terms, channel (when left out), landing_page, utm_source, utm_campaign, country, city, device or another of the report\'s splits. lead_sources: channel, campaign or landing_page. aging: sales (what customers owe, when left out) or purchase.'),
+            'order'  => array('type' => 'string', 'description' => 'Optional: the figure a list is ranked by. ' . ws_report_ai_orders_told($keys) . '. The first is used when left out.'),
             'page_id' => array('type' => 'integer', 'description' => 'The page\'s id, for the page report only.'),
-        ), array('report')),
+        ) + (in_array('not_found', $keys, true) ? array(
+            'search' => array('type' => 'string', 'description' => 'Optional, not_found only: a part of the address.'),
+        ) : array()), array('report')),
     );
 }
 
@@ -267,27 +273,30 @@ function ws_report_ai_query($key, $period, $by, $page_id = 0)
             return $window + array('interval' => ($days > 62) ? 'month' : 'day');
 
         case 'visitors':
-            return $window + array('by' => ($by !== '') ? $by : 'channel', 'limit' => '20');
+            return $window + array('by' => ($by !== '') ? $by : 'channel', 'limit' => '21');
 
         case 'lead_sources':
             return $window + (($by !== '') ? array('by' => $by) : array());
 
         case 'search':
-            return $window + array('limit' => '15');
+            return $window + array('limit' => '16');
 
         case 'page_clicks':
-            return $window + array('limit' => '20');
+            return $window + array('limit' => '21');
 
         case 'page':
             return $window + array('page_id' => (string) (int) $page_id, 'limit' => '1');
 
-        case 'traffic':
         case 'top_content':
-        case 'cart_recovery':
         case 'vitals':
+            return $window + array('limit' => '11');
+
+        case 'traffic':
+        case 'cart_recovery':
         case 'vat':
             return $window;
 
+        case 'products_sold':
         case 'profit':
             return $window + array('limit' => '20');
 
@@ -437,6 +446,58 @@ function ws_report_ai_seen_tags($body)
 }
 
 /**
+ * Notes the addresses of the 404 log an answer lists as read, so a redirect
+ * of one may be proposed by its id.
+ *
+ * @param array $state the conversation, by reference
+ * @param array $body  ws_report_ai_figures() of not_found
+ */
+function ws_report_ai_seen_addresses(&$state, $body)
+{
+    foreach ((array) ($body['data'] ?? array()) as $row) {
+        ws_ai_seen_record($state, 'redirect', is_array($row) ? (int) ($row['id'] ?? 0) : 0);
+    }
+}
+
+/**
+ * The first day the 404 log still holds.
+ *
+ * @return string
+ */
+function ws_report_ai_log_start()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/not_found_log.php');
+
+    return date('Y-m-d', pg_not_found_log_since());
+}
+
+/**
+ * What the route is asked for the tool's search: a part of an address of the
+ * 404 log, looked for in the whole log unless a period is asked for.
+ *
+ * @param string $key    a key of ws_report_ai_catalogue()
+ * @param mixed  $search as the model wrote it
+ * @param mixed  $period as the model wrote it
+ * @return array query (besides ws_report_ai_query()); or error
+ */
+function ws_report_ai_search($key, $search, $period)
+{
+    $search = is_scalar($search) ? mb_substr(trim((string) $search), 0, 2048) : '';
+
+    if ($search === '') {
+        return array('query' => array());
+    }
+
+    if ($key !== 'not_found') {
+        return array('error' => 'Only the not_found report is searched: leave search out.');
+    }
+
+    $whole = !is_scalar($period) || (trim((string) $period) === '');
+
+    return array('query' => array('q' => $search) + ($whole ? array('since' => ws_report_ai_log_start()) : array()));
+}
+
+/**
  * The channel a request was asked in, as stored, whether or not it is open
  * to Pinegrap AI: a task's channel for a request on a task, none for a
  * note or a task kept in no channel.
@@ -460,8 +521,11 @@ function ws_report_ai_request_channel($row)
 }
 
 /**
- * Whether a request's channel lets a report be read: none (a note), or one
- * open to Pinegrap AI and to the model assistant that answers.
+ * Whether a request's channel lets the site be read: none (a note), or one
+ * whoever answers may be asked in (ws_ai_loop_channel_allowed()). A model
+ * assistant's own talk and a private channel its people added it to are
+ * closed to Pinegrap AI but not to it; a channel closed on purpose is
+ * closed to both (ws_model_channel_verdict()).
  *
  * @param array|null $channel
  * @return bool
@@ -472,7 +536,7 @@ function ws_report_ai_channel_passes($channel)
         return true;
     }
 
-    return ws_ai_channel_allowed($channel) && ws_ai_loop_channel_allowed($channel);
+    return ws_ai_loop_channel_allowed($channel);
 }
 
 /**
@@ -484,7 +548,7 @@ function ws_report_ai_channel_passes($channel)
  */
 function ws_report_ai_scopes($owner)
 {
-    $app = ws_ai_app();
+    $app = ws_ai_tool_app();
 
     return api_effective_scopes((array) ($app['scopes'] ?? array()), $owner);
 }
@@ -548,38 +612,178 @@ function ws_report_ai_runner_takes_viewer($runner)
 }
 
 /**
+ * The routes read_site, read_module and read_report run with their handler as
+ * it is: it reads no calling application, so there is nobody to give it. Any
+ * other route is run with its handler's row function or refused
+ * (ws_report_ai_route_for()). A new report or record kind whose handler has
+ * no row function is added here. Pure.
+ *
+ * @return string[] route ids
+ */
+function ws_report_ai_plain_routes()
+{
+    return array(
+        'erp.accounts.transactions',
+        'erp.invoices.list',
+        'erp.invoices.get',
+        'erp.invoice_recurrences.list',
+        'erp.waybills.list',
+        'erp.waybills.get',
+        'erp.quotes.list',
+        'erp.quotes.get',
+        'erp.purchase_orders.list',
+        'erp.purchase_orders.get',
+        'erp.expenses.list',
+        'erp.expenses.get',
+        'erp.expense_categories.list',
+        'erp.stock.levels',
+        'erp.stock.moves',
+        'erp.stock_plan.list',
+        'erp.stock_counts.list',
+        'erp.stock_counts.get',
+        'erp.orders.profit',
+        'erp.profitability',
+        'erp.receipts.list',
+        'erp.receipts.get',
+        'erp.cash_accounts.list',
+        'erp.cheques.list',
+        'erp.cheques.get',
+        'translations.languages.list',
+        'translations.pages.get',
+        'translations.strings.list',
+        'translations.glossary.list',
+        'translations.updates.list',
+        'translations.updates.get',
+        'reports.sales',
+        'reports.visitors',
+        'reports.traffic',
+        'reports.search',
+        'reports.top_content',
+        'reports.page_clicks',
+        'reports.pages',
+        'reports.lead_sources',
+        'reports.cart_recovery',
+        'reports.customer_value',
+        'reports.delivery',
+        'reports.vitals',
+        'seo.issues',
+        'seo.not_found',
+        'erp.reports.aging',
+        'erp.reports.vat',
+        'erp.reports.profit',
+        'products.list',
+        'products.get',
+        'product_groups.list',
+        'product_groups.get',
+        'product_attributes.list',
+        'product_attributes.get',
+        'inventory.list',
+        'inventory.moves',
+        'inventory.locations',
+        'supplier_feeds.list',
+        'orders.list',
+        'returns.list',
+        'returns.get',
+        'withdrawals.list',
+        'withdrawals.get',
+        'orders.proofs.waiting',
+        'pick_waves.list',
+        'pick_waves.get',
+        'shipments.problems',
+        'cart_quotes.list',
+        'cart_quotes.get',
+        'commissions.list',
+        'commissions.get',
+        'commissions.recurring_profiles.list',
+        'commissions.recurring_profiles.get',
+        'offers.list',
+        'offers.get',
+        'gift_cards.list',
+        'gift_cards.get',
+        'store.shipping_methods',
+        'store.shipping_method_get',
+        'store.zones',
+        'store.zones.get',
+        'store.tax_zones',
+        'store.tax_zones.get',
+        'store.countries',
+        'store.countries.get',
+        'store.currencies',
+        'store.currencies.get',
+        'store.markets',
+        'store.arrival_dates.list',
+        'store.arrival_dates.get',
+        'store.ship_date_adjustments.list',
+        'store.ship_date_adjustments.get',
+        'store.referral_sources.list',
+        'store.referral_sources.get',
+        'store.verified_addresses.list',
+        'store.verified_addresses.get',
+        'pages.list',
+        'pages.get',
+        'pages.content',
+        'menus.list',
+        'menus.get',
+        'short_links.list',
+        'short_links.get',
+        'comments.list',
+        'comments.get',
+        'files.list',
+        'files.get'
+    );
+}
+
+/**
  * A route whose handler is run with the person who asked as its owner
  * (ws_report_ai_runner()): a request of the panel has no application, and
  * none is made up for it. A Workspace row function is given the asker's
  * viewer, refused as the route refuses one who is no member, and the
- * assistant's channel gate (ws_report_ai_channel_passes()) where it reads
- * lines of several channels.
+ * assistant's channel gate (ws_ai_loop_channel_told()) where it reads
+ * lines of several channels. A handler with no row function runs as it is
+ * only when the route is one of ws_report_ai_plain_routes(), else it is
+ * refused, as every route is for an asker who is not known.
  *
  * @param array $route
  * @param array $owner api_load_owner() of the asker
+ * @param array $asker ws_ai_asker(): where the answer is written
  * @return array
  */
-function ws_report_ai_route_for($route, $owner)
+function ws_report_ai_route_for($route, $owner, $asker)
 {
+    api_route_load($route);
+
     $runner = ws_report_ai_runner((string) $route['handler']);
 
-    if ($runner === $route['handler']) {
+    $known = api_owner_known($owner);
+
+    if (!$known || ($runner === $route['handler'])) {
+        if (!$known || !in_array((string) ($route['id'] ?? ''), ws_report_ai_plain_routes(), true)) {
+            $route['handler'] = function () {
+                api_fail(403, 'forbidden', 'This cannot be read for the person who asked.');
+            };
+        }
+
         return $route;
     }
 
     if (ws_report_ai_runner_takes_viewer($runner)) {
-        $route['handler'] = function ($params) use ($runner, $owner) {
-            $viewer = ws_viewer((array) $owner);
+        $route['handler'] = function ($params) use ($runner, $owner, $asker) {
+            $viewer = array_intersect_key($asker, array('answers_in' => 1)) + ws_viewer((array) $owner);
 
             if (empty($viewer['member'])) {
                 api_fail(403, 'forbidden', 'The person who asked is not a member of the workspace.');
             }
 
-            call_user_func($runner, $viewer, $params, 'ws_report_ai_channel_passes');
+            call_user_func($runner, $viewer, $params, function ($channel) use ($viewer) {
+                return ws_ai_loop_channel_told($channel, $viewer);
+            });
         };
 
         return $route;
     }
+
+    // With the place the answer is read in, for a row function that asks it.
+    $owner = array_intersect_key((array) $asker, array('answers_in' => 1, 'both' => 1)) + $owner;
 
     $route['handler'] = function ($params) use ($runner, $owner) {
         call_user_func($runner, $owner, $params);
@@ -626,6 +830,7 @@ function ws_report_ai_route_run($route, $query, $scopes)
             api_fail(403, 'insufficient_scope', 'The person who asked may not open this report.');
         }
 
+        api_route_load($route);
         call_user_func($route['handler'], api_validate_input($route, $query));
         api_fail_server();
     } catch (ApiAnswerCaptured $answer) {
@@ -648,7 +853,11 @@ function ws_report_ai_route_run($route, $query, $scopes)
         }
     }
 
-    return array('status' => (int) $status, 'body' => $body);
+    // An assistant reads the site's day and hour; an application's call is
+    // answered in UTC.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
+    return array('status' => (int) $status, 'body' => is_array($body) ? ws_ai_times_tell($body) : $body);
 }
 
 /**
@@ -703,7 +912,7 @@ function ws_report_ai_refusal($status, $body, $key)
  * @param array $row   ws_ai_requests row
  * @param array $asker ws_ai_viewer()
  * @param array $state by reference
- * @param array $args  report, period, by, page_id
+ * @param array $args  report, period, by, order, page_id, search
  * @return array
  */
 function ws_report_ai_read($row, $asker, &$state, $args)
@@ -731,11 +940,25 @@ function ws_report_ai_read($row, $asker, &$state, $args)
         return array('error' => 'The page report needs page_id, the page\'s id.');
     }
 
-    $query = ws_report_ai_query($key, $period, $by, $page_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai_lists.php');
+    $order = ws_report_ai_order($key, $args['order'] ?? '', $by);
+
+    if (!empty($order['error'])) {
+        return array('error' => $order['error']);
+    }
+
+    $search = ws_report_ai_search($key, $args['search'] ?? '', $args['period'] ?? '');
+
+    if (!empty($search['error'])) {
+        return array('error' => $search['error']);
+    }
+
+    $query = array_merge(ws_report_ai_query($key, $period, $by, $page_id), $order['query'], $search['query']);
 
     ws_report_ai_api_load();
 
-    $owner = api_load_owner((int) $asker['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+    $owner = ws_ai_asker_owner($asker);
 
     if ($owner === null) {
         return array('error' => 'The person who asked is no longer an active user.');
@@ -755,18 +978,28 @@ function ws_report_ai_read($row, $asker, &$state, $args)
         $done = array('status' => 404, 'body' => null);
     } elseif ($key === 'cash_flow') {
         $done = ws_report_ai_cash_flow($owner, $query);
+    } elseif ($key === 'products_sold') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai_products.php');
+        $done = ws_report_ai_products($query);
     } else {
-        $done = ws_report_ai_route_run(ws_report_ai_route_for($route, $owner), $query, $scopes);
+        $done = ws_report_ai_route_run(ws_report_ai_route_for($route, $owner, $asker), $query, $scopes);
     }
 
     if ($done['status'] !== 200) {
         return array('error' => ws_report_ai_refusal($done['status'], $done['body'], $key));
     }
 
-    $figures = ws_report_ai_figures($key, (array) $done['body']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    $cut = ws_report_ai_lists_cut($key, ws_report_ai_figures($key, (array) $done['body']), $query);
+    $figures = ws_ai_money_tell($cut['figures'], 'report:' . $key);
+    $told = ws_report_ai_told($key, $figures, $cut['more'], $order['word'], $query, api_has_scope($scopes, $catalogue['products_sold']['scope']));
 
     if ($key === 'seo_issues') {
         ws_ai_seen_add($state, ws_report_ai_seen_tags($figures));
+    }
+
+    if ($key === 'not_found') {
+        ws_report_ai_seen_addresses($state, $figures);
     }
 
     // A question answered with figures: a Studio request that read them is
@@ -776,7 +1009,7 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     return array(
         'report'  => $key,
         'period'  => ws_report_ai_period_read($key, $period, $query),
-        'note'    => 'Money is in minor units (cents) of the currency given.',
+        'note'    => implode(' ', array_merge($told, array('Money is written as the site shows it, with its currency: tell it as it is written.'))),
         'figures' => $figures,
     );
 }

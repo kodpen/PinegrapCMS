@@ -35,7 +35,7 @@ function _speaks_load()
 	$source = '';
 
 	foreach (array('ws_mail_sender_records', 'pg_privacy_request_account_person', 'pg_privacy_request_account_proof',
-		'pg_support_request_account_proven', 'pg_support_request_account_rows', 'pg_support_request_find') as $name) {
+		'pg_support_request_account_addresses', 'pg_support_request_account_where', 'pg_support_request_account_rows', 'pg_support_request_find') as $name) {
 		$source .= pg_test_function_source($name) . "\n";
 	}
 
@@ -45,6 +45,7 @@ function _speaks_load()
 			return (((int) $user_id > 0) && ($email !== "") && \pg_email_verified_at_counts($GLOBALS["_speaks"]["verified_at"])) ? $email : "";
 		}
 		function pg_email_address_sql($column, $email) { return $column; }
+		function pg_email_addresses_sql($column, array $addresses) { return $addresses ? "(" . $column . " = " . implode(" OR ", $addresses) . ")" : \pg_email_addresses_sql($column, $addresses); }
 		function pg_contact_of_person($email, $name, $user_id) { $GLOBALS["_speaks"]["asked"] = $user_id; return 31; }
 		function pg_schema_has($table, $column = null) { return true; }
 		function pg_support_request_ready() { return true; }
@@ -165,17 +166,18 @@ function test_a_support_mail_is_tied_to_a_proven_account()
 	pg_assert_contains('ws_mail_sender_records($auth, $from_email, $from_name)', pg_test_function_source('ws_mail_ingest'), 'the intake asks it');
 }
 
-function test_my_account_lists_mail_requests_while_the_address_is_proven()
+function test_my_account_lists_mail_requests_of_a_proven_address()
 {
 	foreach (_speaks_counting() as $label => $verified_at) {
 		_speaks($verified_at);
 		\PgAccountSpeaks\pg_support_request_account_rows(7);
-		pg_assert_false(strpos($GLOBALS['_speaks']['sql'], 'c.source') !== false, $label . ': every request');
+		pg_assert_contains("(c.customer_email = ", $GLOBALS['_speaks']['sql'], $label . ': those of the address');
+		pg_assert_contains('ana@example.com', $GLOBALS['_speaks']['sql'], $label);
 	}
 
 	_speaks(0);
 	\PgAccountSpeaks\pg_support_request_account_rows(7);
-	pg_assert_contains("AND c.source IN ('form', 'chat')", $GLOBALS['_speaks']['sql'], 'the ones it sent itself');
+	pg_assert_contains("AND ((1 = 0) OR c.source IN ('form', 'chat'))", $GLOBALS['_speaks']['sql'], 'the ones it sent itself');
 	pg_assert_same(array(), array_diff(pg_support_request_own_sources(), ws_mail_sources()), 'doors the Workspace knows');
 }
 

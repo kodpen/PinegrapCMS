@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 // With no source set, the sentence is the one written for Claude's proposal;
 // a scheduled action names itself instead, and clearing the source brings
@@ -85,7 +86,7 @@ function test_workspace_changes_money_stays_within_the_column()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 
-	pg_assert_contains("'price'                   => array('money', 2147483647, pg_typed_price_label(lang('Price'), lang('Price (with tax)')), 'price'),", $source, 'products.price carries the INT ceiling');
+	pg_assert_contains("'price'                   => array('money', 2147483647, pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')), 'price'),", $source, 'products.price carries the INT ceiling');
 	pg_assert_contains("'extra_shipping_cost'     => array('money', 2147483647, lang('Extra Shipping Cost'), 'extra_shipping_cost'),", $source, 'and so does the shipping cost');
 	pg_assert_contains("'credit_limit' => array('money', 0, lang('Credit limit'), 'credit_limit'),", $source, 'the BIGINT credit limit has none');
 }
@@ -107,7 +108,7 @@ function test_workspace_changes_refusal_names_a_value_out_of_range()
 	pg_assert_same($range, ws_change_value_refusal($price, -1, 'price'), 'a negative amount');
 	pg_assert_same($range, ws_change_value_refusal($price, '1e30', 'price'), 'far beyond any integer');
 	pg_assert_same($kind, ws_change_value_refusal($price, 'ucuz', 'price'), 'a word is the wrong kind');
-	pg_assert_same($kind, ws_change_value_refusal($price, 125.5, 'price'), 'so is a fraction of a minor unit');
+	pg_assert_contains(' 3100', ws_change_value_refusal($price, 125.5, 'price'), 'a fraction is told how an amount is sent');
 	pg_assert_same($kind, ws_change_value_refusal($price, array(1), 'price'), 'and a list');
 	pg_assert_same($kind, ws_change_value_refusal($price, true, 'price'), 'and a yes/no');
 
@@ -129,7 +130,7 @@ function test_workspace_changes_writers_use_the_refusal_sentence()
 	foreach (array('changes.php' => 'return $refuse(ws_change_value_refusal(', 'bulk.php' => 'return $fail(ws_change_value_refusal(', 'scheduled.php' => 'return $fail(ws_change_value_refusal(') as $file => $call) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 
-		pg_assert_same(($file === 'bulk.php') ? 2 : 1, substr_count($source, $call), $file . ' names the refusal');
+		pg_assert_same(($file === 'bulk.php') ? 3 : 1, substr_count($source, $call), $file . ' names the refusal');
 	}
 }
 
@@ -171,8 +172,8 @@ function test_workspace_changes_order_writer_uses_the_helpers()
 
 	pg_assert_contains('$move = ($status === null) ? \'none\' : pg_order_status_move((string) $record[\'status\'], (string) $status);', $writer, 'the move is the rule\'s');
 	pg_assert_contains("if (\$move === 'refuse') {", $writer, 'a refused move fails');
-	pg_assert_contains('process_order_cancellation((int) $record[\'id\'], $reason, true, (int) $viewer[\'id\'], null, null, null, false,', $writer, 'a cancel through the cancellation');
-	pg_assert_contains("array_key_exists('cancel_booking', \$values) ? (bool) \$values['cancel_booking'] : null)", $writer, 'the booking goes with it only when the change says so');
+	pg_assert_contains('process_order_cancellation((int) $record[\'id\'], $reason, true, (int) $viewer[\'id\'], null, $stock[\'here\'], null, false,', $writer, 'a cancel through the cancellation');
+	pg_assert_contains("array_key_exists('cancel_booking', \$values) ? (bool) \$values['cancel_booking'] : null, array('sent_stock_back' => \$stock['sent']))", $writer, 'the booking goes with it only when the change says so');
 	pg_assert_contains('pg_order_restore_cancelled((int) $record[\'id\'], $status, $restore_refusal)', $writer, 'a restore through the restore');
 
 	preg_match_all('/UPDATE\s+orders\s+SET[^"]*\bstatus\s*=[^;]*;/', $writer, $writes);
@@ -293,7 +294,7 @@ function test_workspace_changes_name_carries_no_message_tag()
 }
 
 // The value of a field that names the record is shown whole on the card and
-// in the decision too; a description still shows its words without markup.
+// in the decision too, and so is a plain text; a rich one shows its words.
 function test_workspace_changes_show_keeps_a_name_whole()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
@@ -302,7 +303,9 @@ function test_workspace_changes_show_keeps_a_name_whole()
 	pg_assert_same(0, substr_count(pg_test_function_source('ws_change_record_name'), 'strip_tags('), 'the name is never stripped');
 
 	pg_assert_same('Kablo <5 m', ws_change_show('calendar_event', 'name', 'Kablo <5 m'), 'an event by its name');
-	pg_assert_same('Soft wire', ws_change_show('calendar_event', 'short_description', '<p>Soft <em>wire</em></p>'), 'a description');
+	pg_assert_same('Soft wire', ws_change_show('product', 'full_description', '<p>Soft <em>wire</em></p>'), 'a description');
+	pg_assert_same('5 < 7, size <M> & <script>x</script>', ws_change_show('calendar_event', 'short_description', '5 < 7, size <M> & <script>x</script>'), 'a plain text is shown as it is stored');
+	pg_assert_same('Ask', ws_change_show('calendar_event', 'short_description', 'Ask <@user:5>'), 'but mentions nobody in a decision');
 	pg_assert_same(lang('(empty)'), ws_change_show('calendar_event', 'name', ''), 'no name');
 	pg_assert_same('Size <M>', ws_change_show('calendar_event', 'name', 'Size <M>'), 'a size');
 	pg_assert_same('Size <b>', ws_change_show('calendar_event', 'name', 'Size <b>'), 'a name that reads as markup');

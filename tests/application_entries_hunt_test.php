@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for faults found in the application review desk's Entries and
+ * Tests for faults found in the application review desk's Applications and
  * Decisions tabs (includes/fn/application_ranking.php,
  * includes/fn/application_decisions.php): the shortlist cut judged on the
  * score the screen shows, and a declined place saved together with other

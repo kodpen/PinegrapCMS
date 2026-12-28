@@ -262,7 +262,7 @@ pg_page_shell([
 					<h4 class="fg-success text-center"><i class="bi bi-cloud-arrow-down d-block fs-6xl lh-1" aria-hidden="true"></i>' . lang('A new update has been found!') . '</h4>
                     <div class="text-center"><span class="fg-secondary h4">' . h($old_version) . '</span> <i class="bi bi-arrow-right h2" aria-hidden="true"></i> <span class="fw-bold h2 fg-success">' . h($new_version) . '</span></div>
                     
-                    <div class="progress">
+                    <div class="progress mt-3">
                       <div class="progress-bar progress-bar-striped" role="progressbar" aria-label="' . h(lang('Update')) . '" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width: 0%"></div>
                     </div>
                     <div class="logbox form-text" role="status"></div>

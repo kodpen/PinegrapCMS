@@ -17,7 +17,7 @@ description: How shipping works today (checked 2026-10-20): tracking tables and 
 
 ## What does "shipped" mean?
 - To staff (pills, quick filters, menu count, Shipping Report): a parcel, or every line's shipped quantity full (`order-shipped-from-facts.md`, with who reads something else).
-- A non-empty tracking number: `_order_has_shipped()`, the external API and the customer cancel gate (order-cancel-shipping-gate.md).
+- A non-empty tracking number: `pg_order_parcels_left()`, the external API and the customer cancel gate (order-cancel-shipping-gate.md).
 - The n11 package status. (`erp_order_shipment()` reads parcels and sent units: `erp/erp-shipment-date-from-facts.md`.)
 - The order timeline: a parcel or a shipped quantity (`pg_shipment_timeline_steps()`).
 

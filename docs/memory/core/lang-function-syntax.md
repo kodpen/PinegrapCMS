@@ -49,4 +49,4 @@ log_activity(lang([
 ## How is the language key written?
 - Key is the English source string character for character, spaces, punctuation and placeholders included: `"{var:1|c} is required": "{var:1|c} gereklidir"`.
 
-Related: docs/memory/core/translation-rules.md
+Related: docs/memory/core/translation-rules.md, docs/memory/core/lang-count-in-scripts.md

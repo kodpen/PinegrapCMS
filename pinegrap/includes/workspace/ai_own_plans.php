@@ -5,7 +5,8 @@
  * Workspace: Pinegrap AI reads a person's own plans (My calendar) in that
  * person's own talk with it, only while their switch "Read my plans" is on
  * (the head menu of the panel's Assistant column and of the talk in the
- * Workspace, assets/js/pg_assistant_plans.js).
+ * Workspace, Context in the Studio's Assistant tab;
+ * assets/js/pg_assistant_plans.js).
  *
  * The switch is off for everybody and lives in the person's session. The
  * process that runs a request cannot read a session, so a line sent while
@@ -22,9 +23,11 @@
  *
  * What was read stays in the talk: from the request that read a plan until
  * New conversation, no request of the talk may propose something a channel's
- * members get (each is told the answers before it), and a channel request
+ * members get (each is told the answers before it), nor write at once where
+ * others read (ws_request_writes_shared_at_once()), and a channel request
  * reading the asker's talk ("Remember") gets no answer given after the line
- * that had a plan read. Files only: no table or column.
+ * that had a plan read (assistant_talk_kept.php; a record of the person's
+ * memory is marked the same way). Files only: no table or column.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -122,15 +125,29 @@ function ws_ai_own_plans_view($assistant)
 }
 
 /**
+ * What a request's work file says of the person's own it knows: a plan, a
+ * record of their memory. Pure.
+ *
+ * @return string[]
+ */
+function ws_ai_own_marks()
+{
+    return array('own_plans_read', 'own_memory_read');
+}
+
+/**
  * Marks the requests a line just made: own_plans while the switch is on,
- * and own_plans_read, switch or not, where a plan was read earlier in the
- * talk's conversation, whose answers they are told.
+ * and each of ws_ai_own_marks(), switch or not, where that was read earlier
+ * in the talk's conversation, whose answers they are told.
  *
  * @param int $message_id
  * @param int $user_id
+ * @param int $continues  the request whose conversation is carried over
+ *                        ("Go on" in the Studio), maybe one from before New
+ *                        conversation; 0 for none
  * @return void
  */
-function ws_ai_own_plans_keep($message_id, $user_id)
+function ws_ai_own_plans_keep($message_id, $user_id, $continues = 0)
 {
     if ((int) $message_id <= 0) {
         return;
@@ -141,12 +158,14 @@ function ws_ai_own_plans_keep($message_id, $user_id)
     foreach (db_items("SELECT id, channel_id, status FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status IN ('queued', 'sent', 'running')") as $request) {
         $talk = (int) $request['channel_id'];
 
-        if (!isset($since[$talk])) {
-            $since[$talk] = ws_ai_own_plans_since(array('id' => $talk));
-        }
+        foreach (ws_ai_own_marks() as $mark) {
+            if (!isset($since[$talk][$mark])) {
+                $since[$talk][$mark] = ws_ai_own_plans_told($continues, $mark) ? 1 : ws_ai_own_plans_since(array('id' => $talk), array($mark));
+            }
 
-        if ($since[$talk] > 0) {
-            ws_ai_own_plans_mark_read((int) $request['id']);
+            if ($since[$talk][$mark] > 0) {
+                ws_ai_own_plans_mark_read((int) $request['id'], $mark);
+            }
         }
 
         if (ws_ai_own_plans_on() && ((string) $request['status'] === 'queued')) {
@@ -163,16 +182,52 @@ function ws_ai_own_plans_keep($message_id, $user_id)
  * Marks a request as one that knows what a plan says: it read one, or is
  * told the answers of one that did.
  *
- * @param int $request_id
+ * @param int    $request_id
+ * @param string $mark       one of ws_ai_own_marks()
  * @return void
  */
-function ws_ai_own_plans_mark_read($request_id)
+function ws_ai_own_plans_mark_read($request_id, $mark = 'own_plans_read')
 {
-    ws_talk_work_file_change((int) $request_id, function ($file) {
-        $file['own_plans_read'] = 1;
+    ws_talk_work_file_change((int) $request_id, function ($file) use ($mark) {
+        $file[$mark] = 1;
 
         return $file;
     });
+}
+
+/**
+ * Marks the request that just read something of the person's own, and those
+ * of theirs waiting in the talk after it, which are told its answer.
+ *
+ * @param int    $request_id
+ * @param int    $talk_id
+ * @param int    $user_id
+ * @param string $mark       one of ws_ai_own_marks()
+ * @return void
+ */
+function ws_ai_own_plans_mark_run($request_id, $talk_id, $user_id, $mark = 'own_plans_read')
+{
+    ws_ai_own_plans_mark_read((int) $request_id, $mark);
+
+    foreach (db_values("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $talk_id . "' AND requested_by = '" . (int) $user_id . "' AND id > '" . (int) $request_id . "' AND status IN ('queued', 'sent', 'running')") as $waiting) {
+        ws_ai_own_plans_mark_read((int) $waiting, $mark);
+    }
+}
+
+/**
+ * Does a request know what a plan says (ws_ai_own_plans_mark_read())?
+ *
+ * @param int    $request_id
+ * @param string $mark       one of ws_ai_own_marks()
+ * @return bool
+ */
+function ws_ai_own_plans_told($request_id, $mark = 'own_plans_read')
+{
+    if ((int) $request_id <= 0) {
+        return false;
+    }
+
+    return !empty(ws_talk_work_file((int) $request_id)[$mark]);
 }
 
 /**
@@ -259,6 +314,11 @@ function ws_ai_own_plans_tools($tool, $row, $asker)
  */
 function ws_ai_own_plans_rule()
 {
+    // A model assistant's talk has no such switch (ws_ai_own_plans_talk()).
+    if (function_exists('ws_model_running') && ws_model_running()) {
+        return 'A person\'s own plans (My calendar) are not given to you, and you propose no change to them: asked for one, say so and that the person reads and changes it on My calendar.';
+    }
+
     return 'A person\'s own plans (My calendar) are read only in their own talk with Pinegrap AI, while they have turned on "Read my plans" in its head menu; asked for them anywhere else, say so. What a plan says stays in that talk. There a plan is added or changed with propose_change (type own_plan); a delete is the person\'s own, on My calendar.';
 }
 
@@ -444,12 +504,7 @@ function ws_ai_own_plans_tool_run($row, $asker, $args, &$state = null)
         return array('days' => $told['days'], 'plans' => 'None on these days.');
     }
 
-    // The lines waiting after this one are told its answer.
-    ws_ai_own_plans_mark_read((int) $row['id']);
-
-    foreach (db_values("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $row['channel_id'] . "' AND requested_by = '" . $me . "' AND id > '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')") as $waiting) {
-        ws_ai_own_plans_mark_read((int) $waiting);
-    }
+    ws_ai_own_plans_mark_run((int) $row['id'], (int) $row['channel_id'], $me);
 
     // A change may name only a plan read here.
     if (is_array($state)) {
@@ -470,23 +525,64 @@ function ws_ai_own_plans_tool_run($row, $asker, $args, &$state = null)
  */
 function ws_ai_own_plans_channel_kinds()
 {
-    return array('channel', 'channel_file', 'channel_note', 'memory', 'message_file', 'note_word');
+    return array('channel', 'channel_file', 'channel_note', 'channel_message', 'memory', 'message_file', 'note_word');
 }
 
 /**
- * Why a call may not be made by a request marked own_plans_read: it would
- * carry words into a channel, or onto a task with no card to approve. ''
- * when it may. Pure.
+ * Whether a request may still write at once, with no card, into a place
+ * others read: not once something of the person's own (ws_ai_own_marks())
+ * was opened in its conversation, whose words it could carry there. Every
+ * such write asks this. Pure.
  *
- * @param array  $file the request's work file
- * @param string $name the tool
+ * @param array $file the request's work file (ws_talk_work_file())
+ * @return bool
+ */
+function ws_request_writes_shared_at_once($file)
+{
+    return !array_filter(array_intersect_key((array) $file, array_flip(ws_ai_own_marks())));
+}
+
+/**
+ * Of an answer's changes, those written at once under the job's leave: all,
+ * or what nobody else reads, a plan of the person's opened to nobody. Pure
+ * but for $plan.
+ *
+ * @param array    $file the request's work file
+ * @param array[]  $rows ws_ai_changes
+ * @param callable $plan plan id => the person's own plan, or null
+ * @return array[]
+ */
+function ws_ai_own_rows_at_once($file, $rows, $plan)
+{
+    return ws_request_writes_shared_at_once($file) ? $rows : array_values(array_filter((array) $rows, function ($row) use ($plan) {
+        return ((string) $row['record_type'] === 'own_plan')
+            && (((int) $row['record_id'] === 0) || ((string) ($plan((int) $row['record_id'])['visibility'] ?? '') === 'me'));
+    }));
+}
+
+/**
+ * Why a call may not be made by a request that opened something of the
+ * person's own: it would write at once where others read, or, after a plan,
+ * carry words into a channel. '' when it may. Pure.
+ *
+ * @param array  $file   the request's work file
+ * @param string $name   the tool
  * @param array  $args
+ * @param bool   $studio asked in the Page Design Studio, whose pictures lie
+ *                       in the design's public folder
  * @return string
  */
-function ws_ai_own_plans_kept_in($file, $name, $args)
+function ws_ai_own_plans_kept_in($file, $name, $args, $studio = false)
 {
-    if (!empty($file['own_plans_read']) && ($name === 'add_task_note')) {
-        return 'The person\'s own plans were read in this conversation, so a note is not written on a task at once: everybody who sees the task reads it. Propose it with propose_change, type task_note, for the person to apply.';
+    $instead = array(
+        'add_task_note' => 'a note is not written on a task at once: everybody who sees the task reads it. Propose it with propose_change, type task_note, for the person to apply.',
+        'draft_post'    => 'a post is not drafted at once: others who work on the site read its drafts. Give the text in your answer, for the person to save themselves.',
+    ) + ($studio ? array(
+        'draw_picture'  => 'no picture is saved in the design\'s folder at once: everybody can open it there. Nothing was drawn. Propose the page without it, or with an illustration, which is kept only when the person applies the page.',
+    ) : array());
+
+    if (isset($instead[$name]) && !ws_request_writes_shared_at_once($file)) {
+        return (empty($file['own_plans_read']) ? 'The person\'s own memory was opened in this conversation, so ' : 'The person\'s own plans were read in this conversation, so ') . $instead[$name];
     }
 
     if (empty($file['own_plans_read']) || !in_array($name, array('propose_change', 'propose_bulk_change'), true)
@@ -499,15 +595,35 @@ function ws_ai_own_plans_kept_in($file, $name, $args)
 
 /**
  * The line of a talk's current conversation whose request read a plan
- * first, answered or not; 0 when none did.
+ * first, answered or not; 0 when none did. The parts it goes on from count,
+ * whichever assistant held them: their answers are told on.
  *
- * @param array $talk id
+ * @param array    $talk  id
+ * @param string[] $marks some of ws_ai_own_marks(): what counts as read
  * @return int message id
  */
-function ws_ai_own_plans_since($talk)
+function ws_ai_own_plans_since($talk, $marks = array('own_plans_read'))
 {
-    return ws_ai_own_plans_first(db_items("SELECT id, message_id FROM ws_ai_requests
-        WHERE channel_id = '" . (int) $talk['id'] . "' AND message_id > '" . ws_channel_floor((int) $talk['id']) . "' ORDER BY message_id, id"), 'ws_talk_work_file');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+    return ws_ai_own_plans_in(ws_talk_parts_all((int) $talk['id']), $marks);
+}
+
+/**
+ * The first line of these parts of a conversation whose request read a plan,
+ * 0 for none.
+ *
+ * @param array[]  $parts ws_talk_parts_all()
+ * @param string[] $marks as ws_ai_own_plans_since()
+ * @return int message id
+ */
+function ws_ai_own_plans_in($parts, $marks = array('own_plans_read'))
+{
+    $spans = array_map(function ($part) {
+        return "(channel_id = '" . (int) $part['talk'] . "' AND message_id >= '" . (int) $part['first'] . "' AND message_id <= '" . (int) $part['last'] . "')";
+    }, (array) $parts);
+
+    return $spans ? ws_ai_own_plans_first(db_items("SELECT id, message_id FROM ws_ai_requests WHERE " . implode(' OR ', $spans) . " ORDER BY message_id, id"), 'ws_talk_work_file', $marks) : 0;
 }
 
 /**
@@ -516,35 +632,16 @@ function ws_ai_own_plans_since($talk)
  *
  * @param array[]  $requests id, message_id
  * @param callable $file_of  request id => its work file
+ * @param string[] $marks    as ws_ai_own_plans_since()
  * @return int its line's message id, 0 for none
  */
-function ws_ai_own_plans_first($requests, $file_of)
+function ws_ai_own_plans_first($requests, $file_of, $marks = array('own_plans_read'))
 {
     foreach ((array) $requests as $request) {
-        if (!empty($file_of((int) $request['id'])['own_plans_read'])) {
+        if (array_filter(array_intersect_key((array) $file_of((int) $request['id']), array_flip((array) $marks)))) {
             return (int) $request['message_id'];
         }
     }
 
     return 0;
-}
-
-/**
- * A read of the asker's talk for a channel request, without the answers
- * from $since on: any of them may carry a plan's words. The person's own
- * lines stay. Pure.
- *
- * @param array $read  ws_talk_read_lines()
- * @param int   $since ws_ai_own_plans_since()
- * @return array the same read
- */
-function ws_ai_own_plans_left_out($read, $since)
-{
-    if ((int) $since > 0) {
-        $read['lines'] = array_values(array_filter((array) ($read['lines'] ?? array()), function ($line) use ($since) {
-            return ($line['from'] === 'person') || ((int) $line['id'] < (int) $since);
-        }));
-    }
-
-    return $read;
 }

@@ -33,6 +33,9 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM product_attributes WHERE 
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_product_attribute');
 
 $product_attribute = db_item(
@@ -46,10 +49,12 @@ $stored_options = db_items(
     "SELECT
         id,
         label,
-        no_value
+        no_value" . (pg_product_attribute_kinds_ready() ? ", color, color2, image_name" : "") . (pg_product_attribute_meaning_value_ready() ? ", meaning_value" : "") . "
     FROM product_attribute_options
     WHERE product_attribute_id = '" . $id . "'
     ORDER BY sort_order");
+
+$now = array('name' => (string) $product_attribute['name'], 'label' => (string) $product_attribute['label']);
 
 // If the form has not just been submitted, then output form.
 if (!$_POST) {
@@ -66,8 +71,8 @@ if (!$_POST) {
 
     // The mark as stored and, while it is off, the variant sets that would
     // lose the attribute's selector with it.
-    $several_on = in_array($id, pg_product_attribute_several_ids(), true);
-    $several_losing = (pg_product_attribute_several_ready() && !$several_on) ? pg_product_attribute_several_sets($id, 'db_items', false) : array();
+    $several_on = in_array($id, pg_product_attribute_marked_ids(), true);
+    $several_losing = (pg_product_attribute_several_ready() && (pg_product_attribute_setting($id)['role'] === PG_ATTRIBUTE_ROLE_CHOICE)) ? pg_product_attribute_several_sets($id, 'db_items', false) : array();
 
     echo
     pg_page_shell([
@@ -87,11 +92,12 @@ if (!$_POST) {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 
-                <form  method="post" class="product_attribute_form">
-                    ' . get_token_field() . '
+                <form  method="post" class="product_attribute_form"' . pg_record_form_attributes('product_attribute', $id, (bool) $liveform->check_form_errors()) . '>
+                    ' . get_token_field() . pg_form_opened_fields($now, array(), $liveform->get_field_value('opened_values')) . '
+                    <input type="hidden" name="options_was" value="' . h(($liveform->get_field_value('options_was') != '') ? $liveform->get_field_value('options_was') : encode_json($stored_options)) . '" autocomplete="off">
                     ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'id', 'value' => $id)) . '
                     ' . pg_product_attribute_form_layout(
-                        pg_product_attribute_form_cards($liveform, $usage, pg_product_attribute_form_option_products($id), $several_on, $several_losing),
+                        pg_product_attribute_form_cards($liveform, $usage, pg_product_attribute_form_option_products($id), $several_on, $several_losing, $id),
                         '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1  btn-solid theme-danger " data-confirm-content="' . h(implode(' ', array_map('lang', pg_product_attribute_form_delete_confirm(...$usage)))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>
@@ -100,7 +106,7 @@ if (!$_POST) {
             </div>
         </div>
     
-</main>' .
+</main>' . (pg_product_attribute_kinds_ready() ? pg_picker_script() : '') .
         output_footer();
     
     $liveform->remove_form();
@@ -113,6 +119,11 @@ if (!$_POST) {
     // reaches the session.
     pg_request_refuse_lists($liveform, 'edit_product_attribute.php?id=' . $id);
     
+    // Name, label and options as they are stored now where nobody changed
+    // them here: an option added meanwhile is not taken off its products.
+    $_REQUEST = pg_form_opened_post($_POST, $now) + array_diff_key($_REQUEST, $_POST);
+    $_REQUEST['options'] = pg_product_attribute_form_options_kept($_POST['options'] ?? '', $_POST['options_was'] ?? null, $stored_options);
+    $_REQUEST['options_was'] = encode_json($stored_options);
     $liveform->add_fields_to_session();
     
     // If the user selected to delete this product attribute, then delete it.
@@ -131,6 +142,22 @@ if (!$_POST) {
 
         go(PATH . SOFTWARE_DIRECTORY . '/view_product_attributes.php');
         
+    // The button beside the refusal of leaving "A way to look at the
+    // product": the products lose their pictures by the attribute, and the
+    // form comes back as it was filled in.
+    } elseif ((string) $liveform->get_field_value('submit_take_pictures') === '1') {
+        $pictured = pg_product_attribute_kinds_ready() ? pg_product_attribute_pictured_products($id) : 0;
+        $problem = ($pictured > 0) ? pg_product_attribute_pictures_take_off($id) : null;
+
+        if ($problem !== null) {
+            $liveform->mark_error('role', h($problem['text']));
+        } elseif ($pictured > 0) {
+            log_activity(lang(array('string' => 'the pictures of the {var:1} ({var:2}) were taken off {var:3} product(s)', 'vars' => array(lang('product attribute'), $product_attribute['name'], $pictured))), $_SESSION['sessionusername']);
+            $liveform->add_notice(h(lang(array('string' => 'The pictures were taken off {var:1} product(s). Save the attribute to change what it is for.', 'vars' => array($pictured)))));
+        }
+
+        go($_SERVER['PHP_SELF'] . '?id=' . $id);
+
     // Otherwise the user selected to save the product attribute, so save it.
     } else {
         $liveform->validate_required_field('name', lang('Name is required.'));
@@ -142,15 +169,25 @@ if (!$_POST) {
             go($_SERVER['PHP_SELF'] . '?id=' . $id);
         }
 
-        // The mark first: refused here (another person saved meanwhile),
-        // nothing else is written.
-        $several = pg_product_attribute_form_several_posted($liveform);
-        $several_refusal = ($several === null) ? '' : pg_product_attribute_several_save($id, $several);
+        // The settings first: refused here (another person saved meanwhile),
+        // nothing else is written. The lock is held until the options are.
+        $settings = pg_product_attribute_form_settings_posted($liveform);
+        $options = pg_product_attribute_form_final_options($options, $stored_options);
+        $attribute_locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+        $attribute_problem = (!$attribute_locked && pg_product_attribute_several_ready())
+            ? array('field' => '', 'text' => lang('Another change to the attributes of the shop is being saved. Please try again in a moment.'))
+            : pg_product_attribute_settings_write($id, $settings, $options);
 
-        if ($several_refusal !== '') {
-            $liveform->mark_error('several', h($several_refusal));
+        if ($attribute_problem !== null) {
+            if ($attribute_locked) {
+                pg_product_attribute_several_unlock();
+            }
+
+            $liveform->mark_error(pg_product_attribute_form_problem_field($attribute_problem, $settings, pg_product_attribute_setting($id)), h($attribute_problem['text']));
             go($_SERVER['PHP_SELF'] . '?id=' . $id);
         }
+
+        $attribute_kind = pg_product_attribute_setting($id)['kind'];
         
         db(
             "UPDATE product_attributes
@@ -201,6 +238,8 @@ if (!$_POST) {
 
                 $kept_ids[] = (int) mysqli_insert_id(db::$con);
             }
+
+            pg_product_attribute_option_fields_write(end($kept_ids), $option, $attribute_kind);
         }
 
         // Remove the options that were taken off: their product links go, and
@@ -220,6 +259,10 @@ if (!$_POST) {
             db_q("DELETE FROM product_attribute_options WHERE (id IN (" . $in . ")) AND (product_attribute_id = ?)", array($attribute_id));
             db("DELETE FROM products_attributes_xref WHERE option_id IN (" . $in . ")");
             db_q("UPDATE product_groups_attributes_xref SET default_option_id = 0 WHERE (attribute_id = ?) AND (default_option_id IN (" . $in . "))", array($attribute_id));
+        }
+
+        if ($attribute_locked) {
+            pg_product_attribute_several_unlock();
         }
 
         // The log names the attribute by its new name, with the old one when

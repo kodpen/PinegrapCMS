@@ -15,9 +15,11 @@ module: layouts
 
 ## Where do the facts come from?
 - `pg_classic_type_facts($page_ids)` (`layouts.php`): per page of a widget type, `type`, `kind`, `modified` (`page.layout_modified`), `cfg`, `tree`, `held`. `_pg_widget_offers()` builds the editor's offers from the same reader.
-- `pg_ltd_type_target($name, $facts, $hosted)`: `convert`, `held`, or `file` (own layout file that drops pieces or was not read; never on a hosted site). A file the converter takes whole is `convert` with `file` true ([[layout-type-converter]]).
+- `pg_ltd_type_target($name, $facts, $hosted)`: `file` (own layout file that drops pieces or was not read; never on a hosted site), `held`, `convert` (a kind in `pg_ltd_type_kinds_measured()`, none in 2026.11.0) or `look` (every other kind: its widget would change the look, [[legacy-types-measured]]). A page whose file the converter takes whole has `file` true ([[layout-type-converter]]).
 - `pg_ltd_plan_facts()` gives `types` for the pages still holding their own System region: a tree with an unnamed `system` node (`pg_ltd_tree_has_own_system()`), or no tree and a System region the frame tree leaves in the page: the frame split at its page regions with the System region between the first and the last of them (`pg_ltd_frame_page_system()`). Elsewhere it sits in a shared part and the run leaves it.
 
 ## What does the dry run show?
 - Under "Stays code, drawn as on the site": a row per held setting, its pages behind the count, reason "The page type's widget has no setting for it: these pages stay System regions."
-- `convert` pages: the "Page types" row under Becomes editable; the run's `types` step makes them ([[legacy-types-step]]).
+- `look` pages: the "Page types" row in the same group, reason "Its widget would change how the page looks: these pages stay System regions."
+- Below the group, once: how to convert a page type by hand.
+- `convert` pages: a "Page types" row under Becomes editable; the run's `types` step makes them ([[legacy-types-step]]).

@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_note_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The kinds as ws_ai_nk_kinds() makes them, without the notes tables.
@@ -126,7 +127,7 @@ function test_ws_ai_nk_lock_and_checks()
 	$group = pg_test_function_source('ws_ai_nk_group');
 	pg_assert_contains("empty(\$group['locked'])", $group, 'a locked group is refused');
 
-	foreach (array('note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group') as $kind) {
+	foreach (array('note_keep', 'note_copy', 'channel_note', 'channel_message', 'note_word', 'note_group') as $kind) {
 		$writer = pg_test_function_source('ws_change_write_' . $kind);
 		pg_assert_contains("ws_ai_nk_check(\$viewer, '" . $kind . "'", $writer, $kind . ': checked before it is written');
 	}

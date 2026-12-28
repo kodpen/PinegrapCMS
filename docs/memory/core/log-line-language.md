@@ -7,7 +7,7 @@ module: lang, forms
 ## Which helper does a stored staff text take?
 - A text is stored as it was worded, so it is worded for its reader at that moment. Plain `lang()` speaks the language of the page the visitor is on (`FRONTEND_LANGUAGE`, `pg_lang`).
 - One line: `pg_log_lang(array('string' => …, 'vars' => …))`. Its values are worded before it is called: a value that is a `lang()` text itself needs `pg_staff_lang(function () { … })` round the whole.
-- What another customer reads (the referrer's "Referral: order #…" on their store credit): `pg_site_lang()`. What the customer who sends the request reads later (points turned into credit) stays plain `lang()`.
+- What another customer reads (the referrer's "Referral: order #…" on their store credit): `pg_site_lang()`. What the customer who sends the request reads later (points turned into credit): `pg_site_lang($build, true)`; plain `lang()` speaks the panel's language on a page in the site's own (#21540).
 - Right as they are: a panel screen, a job, the installer, the external API, a marketplace, carrier or payment message. None of them has a page language.
 
 ## What was wrong until 2026-12-24 (PR #20021)?

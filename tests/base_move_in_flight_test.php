@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
 
@@ -343,7 +345,7 @@ function test_base_move_in_flight_sealed_note()
 	}
 
 	// The proof of acceptance the documents are stored with never has it.
-	pg_assert_same(array('types', 'ip', 'user_agent', 'at', 'language', 'shown'), array_keys(pg_order_legal_acceptance_read($kept, '', 900, array('tr'))));
+	pg_assert_same(array('types', 'ip', 'user_agent', 'at', 'language', 'shown', 'source'), array_keys(pg_order_legal_acceptance_read($kept, '', 900, array('tr'))));
 
 	pg_assert_same($json, pg_base_move_sealed_strip($kept), 'the data export prints the acceptance as it was given');
 	pg_assert_same($json, pg_base_move_sealed_strip($json));
@@ -396,7 +398,7 @@ function test_base_move_in_flight_late_renewal_waits()
 // The preview and the express order ask before a payment, a payment's return never.
 function test_base_move_in_flight_submit_asks_before_the_payment()
 {
-	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$submit = pg_test_checkout_source('submit_order.php');
 	$asked = strpos($submit, 'if (!$payment_returned && pg_base_move_cart_confirm(');
 
 	pg_assert_true(($asked !== false) && ($asked < strpos($submit, "pg_payment_call(\$payment_driver, 'authorize'")), 'before the payment');

@@ -14,7 +14,7 @@ module: legacy_to_designer
 - A design moved alone or in a set counts the same; a page of a non-Legacy design is not in the measure.
 
 ## What does the move screen show?
-- Move to the Page Design Studio (`legacy_to_designer.php`), under the toolbar, a figure row (`pg-figures`, as Auto Dialogs): "Pages fully editable" (N / M), "Pages with a classic part" (its note names the three kinds left on most pages), "Styles still classic" (the report's styles), "Designs moved" (Legacy designs). `pg_ltd_closed_figures()` (pure) builds them.
+- Move to the Page Design Studio (`legacy_to_designer.php`), under the toolbar, a figure row (`pg-figures`, as Auto Dialogs): "Pages fully editable" (N / M), "Pages with a classic part" (its note names the three kinds left on most pages), "Styles still classic" (the report's styles less the moved ones, `pg_ltd_moved_styles()`, whose number its note gives), "Designs moved" (Legacy designs). `pg_ltd_closed_figures()` (pure) builds them.
 - They replaced the Ready / Needs attention / Cannot be opened / Pages tiles; each style's state stays in the Styles table.
 
 ## What is it for?

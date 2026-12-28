@@ -994,7 +994,7 @@ $skill = function ($label, $cols, $tone) use ($el, $span, $attr) {
             $span($label, '', lang('Name')),
             $span($value, 'text-body-secondary', lang('Value')),
         )),
-        $el('div', 'progress rounded-pill border border-2 pl-ink', lang('Progress'), array(
+        $el('div', 'progress pg-progress-fill rounded-pill border border-2 pl-ink', lang('Progress'), array(
             $el('div', 'progress-bar rounded-pill col-' . $cols . ' text-bg-' . $tone, lang('Progress Bar')),
         ), array('_attrs' => array(
             $attr('role', 'progressbar'),
@@ -2698,7 +2698,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Playground'),
-    'version'     => '1.2.7',
+    'version'     => '1.2.9',
     'framework'   => 'bootstrap5',
     'order'       => 15,
     'icon'        => 'bi-emoji-smile',
@@ -2740,7 +2740,7 @@ return array(
     // The template's own look: the blocks' rules its pages use and its pl-
     // rules in one User Styles entry.
     'assets'      => array(
-        'css' => pg_design_template_user_styles(array('pg-marquee', 'pg-tilt', 'pg-ratio-1x1'), $playground_css),
+        'css' => pg_design_template_user_styles(array('pg-marquee', 'pg-tilt', 'pg-ratio-1x1', 'pg-progress-fill'), $playground_css),
     ),
 
     'widgets'     => $widgets,

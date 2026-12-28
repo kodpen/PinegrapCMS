@@ -233,6 +233,8 @@ function ws_api_channel_join($params)
         api_fail(403, 'forbidden', $result['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     api_ok(ws_api_channel_present(ws_api_channel_brief($viewer, ws_channel($channel['id']))));
 }
 

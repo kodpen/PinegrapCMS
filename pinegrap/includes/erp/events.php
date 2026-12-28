@@ -24,6 +24,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Queue one event for the applications subscribed to it.
  *
@@ -108,7 +110,10 @@ function erp_event_invoice($invoice_id, $event, $extra = array())
 {
     $invoice = db_item("SELECT id, full_number, direction, doc_type, status, account_id, order_id,
             parent_invoice_id, issue_date, due_date, currency, grand_total, paid_total,
-            edoc_provider, edoc_status, gib_number, gib_uuid
+            edoc_provider, edoc_status, gib_number, gib_uuid,
+            (SELECT order_number FROM orders WHERE orders.id = erp_invoices.order_id) AS order_number,
+            (SELECT parent.full_number FROM erp_invoices parent WHERE parent.id = erp_invoices.parent_invoice_id) AS parent_number"
+        . (pg_schema_has('erp_invoices', 'quote_id') ? ", quote_id, (SELECT full_number FROM erp_quotes WHERE erp_quotes.id = erp_invoices.quote_id) AS quote_number" : "") . "
         FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
 
     if (!is_array($invoice)) {
@@ -143,7 +148,11 @@ function erp_event_invoice($invoice_id, $event, $extra = array())
         'status' => (string) $invoice['status'],
         'account_id' => (int) $invoice['account_id'],
         'order_id' => (int) $invoice['order_id'],
+        'order_number' => pg_event_number($invoice['order_number'] ?? ''),
         'parent_invoice_id' => (int) $invoice['parent_invoice_id'],
+        'parent_invoice_number' => pg_event_number($invoice['parent_number'] ?? ''),
+        'quote_id' => (int) ($invoice['quote_id'] ?? 0),
+        'quote_number' => pg_event_number($invoice['quote_number'] ?? ''),
         'issue_date' => erp_event_date($invoice['issue_date']),
         'due_date' => erp_event_date($invoice['due_date']),
         'currency' => (string) $invoice['currency'],
@@ -169,7 +178,8 @@ function erp_event_invoice($invoice_id, $event, $extra = array())
 function erp_event_receipt($cash_id, $event, $invoice_id = 0)
 {
     $receipt = db_item("SELECT id, doc_type, doc_date, amount, currency, amount_base, account_id,
-            cash_account_id, payment_method, description
+            cash_account_id, payment_method, description, " . erp_receipt_number_select('erp_cash_transactions') . " AS full_number,
+            (SELECT full_number FROM erp_invoices WHERE erp_invoices.id = '" . (int) $invoice_id . "') AS invoice_number
         FROM erp_cash_transactions
         WHERE id = '" . (int) $cash_id . "' AND doc_type IN ('collection', 'payment') LIMIT 1");
 
@@ -179,6 +189,7 @@ function erp_event_receipt($cash_id, $event, $invoice_id = 0)
 
     return erp_event($event, array(
         'id' => (int) $receipt['id'],
+        'number' => (string) $receipt['full_number'],
         'direction' => (string) $receipt['doc_type'],
         'date' => erp_event_date($receipt['doc_date']),
         'amount' => (int) $receipt['amount'],
@@ -188,6 +199,7 @@ function erp_event_receipt($cash_id, $event, $invoice_id = 0)
         'cash_account_id' => (int) $receipt['cash_account_id'],
         'payment_method' => (string) $receipt['payment_method'],
         'invoice_id' => (int) $invoice_id,
+        'invoice_number' => pg_event_number($receipt['invoice_number'] ?? ''),
         'description' => (string) $receipt['description'],
     ));
 }
@@ -213,7 +225,7 @@ function erp_event_account($account_id)
         'title' => (string) $account['title'],
         'tax_number' => (string) $account['tax_number'],
         'contact_id' => (int) $account['contact_id'],
-        'currency' => (string) $account['currency'],
+        'currency' => erp_account_own_currency($account['currency']),
     ));
 }
 
@@ -226,7 +238,9 @@ function erp_event_account($account_id)
  */
 function erp_event_waybill($waybill_id, $event = 'erp.waybill.created')
 {
-    $waybill = db_item("SELECT id, full_number, status, account_id, order_id, invoice_id, issue_date, ship_date, carrier_title
+    $waybill = db_item("SELECT id, full_number, status, account_id, order_id, invoice_id, issue_date, ship_date, carrier_title,
+            (SELECT order_number FROM orders WHERE orders.id = erp_waybills.order_id) AS order_number,
+            (SELECT full_number FROM erp_invoices WHERE erp_invoices.id = erp_waybills.invoice_id) AS invoice_number
         FROM erp_waybills WHERE id = '" . (int) $waybill_id . "' LIMIT 1");
 
     if (!is_array($waybill)) {
@@ -244,7 +258,9 @@ function erp_event_waybill($waybill_id, $event = 'erp.waybill.created')
         'status' => (string) $waybill['status'],
         'account_id' => (int) $waybill['account_id'],
         'order_id' => (int) $waybill['order_id'],
+        'order_number' => pg_event_number($waybill['order_number'] ?? ''),
         'invoice_id' => (int) $waybill['invoice_id'],
+        'invoice_number' => pg_event_number($waybill['invoice_number'] ?? ''),
         'issue_date' => erp_event_date($waybill['issue_date']),
         'ship_date' => erp_event_date($waybill['ship_date']),
         'carrier_title' => (string) $waybill['carrier_title'],
@@ -264,7 +280,7 @@ function erp_event_expense($expense_id, $event)
 {
     $expense = db_item("SELECT e.id, e.expense_date, e.category_id, c.name AS category_name, e.supplier, e.supplier_tax_number,
             e.document_no, e.description, e.currency, e.net_amount, e.tax_amount, e.total_amount, e.total_base,
-            e.tax_deductible, e.due_date, e.status, e.paid_date, e.cash_account_id, e.cash_id
+            e.tax_deductible," . (erp_on_behalf_ready('erp_expenses') ? ' e.on_behalf,' : '') . " e.due_date, e.status, e.paid_date, e.cash_account_id, e.cash_id
         FROM erp_expenses e
         LEFT JOIN erp_expense_categories c ON c.id = e.category_id
         WHERE e.id = '" . (int) $expense_id . "' LIMIT 1");
@@ -288,6 +304,7 @@ function erp_event_expense($expense_id, $event)
         'total_amount' => (int) $expense['total_amount'],
         'total_base' => (int) $expense['total_base'],
         'tax_deductible' => ((int) $expense['tax_deductible'] === 1),
+        'on_behalf' => erp_on_behalf_marked($expense),
         'due_date' => erp_event_date($expense['due_date']),
         'status' => (string) $expense['status'],
         'paid_date' => erp_event_date($expense['paid_date']),
@@ -312,7 +329,7 @@ function erp_event_expense($expense_id, $event)
 function erp_event_quote($quote_id, $event, $extra = array())
 {
     $quote = db_item("SELECT q.id, q.full_number, q.status, q.account_id, q.invoice_id, q.issue_date, q.valid_until,
-            q.currency, q.grand_total, i.status AS invoice_status
+            q.currency, q.grand_total, i.status AS invoice_status, i.full_number AS invoice_number
         FROM erp_quotes q
         LEFT JOIN erp_invoices i ON i.id = q.invoice_id
         WHERE q.id = '" . (int) $quote_id . "' LIMIT 1");
@@ -328,6 +345,7 @@ function erp_event_quote($quote_id, $event, $extra = array())
         'state' => function_exists('erp_quote_state') ? erp_quote_state($quote) : (string) $quote['status'],
         'account_id' => (int) $quote['account_id'],
         'invoice_id' => (int) $quote['invoice_id'],
+        'invoice_number' => pg_event_number($quote['invoice_number'] ?? ''),
         'issue_date' => erp_event_date($quote['issue_date']),
         'valid_until' => erp_event_date($quote['valid_until']),
         'currency' => (string) $quote['currency'],

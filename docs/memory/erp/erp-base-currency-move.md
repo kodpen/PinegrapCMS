@@ -8,7 +8,7 @@ description: What a base currency move does in the ERP (BC4; architect, 2026-12-
 - Every `*_base` figure becomes `round(old × rate)`, row by row, and every `exchange_rate` becomes `old × rate`; a rate of 1 becomes the move's rate. Rows: the count's ERP file, `base-currency-amounts-past-erp.md` in `commerce/` (#18340).
 - No row is treated apart by its code. A document in the new base's code keeps the base figure it was booked at, so its rate is not 1; when it is paid later its exchange difference is real and is posted. A test pins it.
 - A ledger or till row is rounded plainly, also to 0: a balance is the sum of its rows. Stored balances are built again from the rows, never multiplied.
-- Figures with no code (average and last cost, a stock move's costs, a reconciliation's balance) are converted; a unit cost that is not zero becomes at least the smallest step.
+- Figures with no code (average and last cost, a stock move's costs and the average it kept, a reconciliation's balance) are converted; a unit cost that is not zero becomes at least the smallest step.
 - `erp_order_costs` and `erp_order_profit` follow their order and are not rewritten.
 
 ## What happens to tills?

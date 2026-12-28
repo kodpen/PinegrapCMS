@@ -84,6 +84,7 @@ if ($period['error'] !== '') {
 $accounts = $ready ? erp_profitability_accounts() : array();
 $report = $ready ? erp_profitability_report($period['from'], $period['to'], $channel) : array(
     'groups' => array(), 'totals' => erp_profitability_totals(array()), 'orders' => 0, 'capped' => false,
+    'on_behalf' => array('count' => 0, 'invoiced' => 0),
     'products' => array(), 'uncomputed' => 0, 'from' => $period['from'], 'to' => $period['to'], 'channel' => $channel,
 );
 $target = $ready ? erp_profitability_target() : null;
@@ -165,7 +166,7 @@ foreach ($report['totals']['channels'] as $key => $figures) {
 }
 
 if ($output_channels === '') {
-    $output_channels = '<tr data-pg-sort-fixed><td colspan="10" class="text-center fg-secondary py-7">' . lang('No order of this period has its profit worked out yet.') . '</td></tr>';
+    $output_channels = pg_table_empty_row(10, lang('No order of this period has its profit worked out yet.'));
 } else {
     $output_channels .= '
         <tr class="pg-report-total" data-pg-sort-fixed>
@@ -176,6 +177,15 @@ if ($output_channels === '') {
             <td class="text-end">' . $money($all['net']) . '</td>
             <td class="text-end">' . $margin($all['margin']) . '</td>
         </tr>';
+
+    if ((int) $report['on_behalf']['count'] > 0) {
+        $output_channels .= '
+        <tr class="pg-report-detail" data-pg-sort-fixed>
+            <td class="fg-secondary text-wrap" colspan="2">' . h(lang('Paid on the customer\'s behalf')) . '<div class="pg-text-meta fg-secondary text-wrap">' . h(erp_profit_on_behalf_invoiced_words()) . ' <a href="erp_profit.php?' . h(http_build_query(array('range' => 'dates', 'from' => $period['from'], 'to' => $period['to']))) . '">' . h(lang('Profit and loss')) . '</a></div></td>
+            <td class="text-end fg-secondary">' . $money($report['on_behalf']['invoiced']) . '</td>
+            <td colspan="7"></td>
+        </tr>';
+    }
 }
 
 // A break-even cell: the price, the price at the target margin under it.
@@ -226,7 +236,7 @@ foreach (array_slice($report['groups'], 0, $shown_groups) as $group) {
 }
 
 if ($output_products === '') {
-    $output_products = '<tr data-pg-sort-fixed><td colspan="13" class="text-center fg-secondary py-7">' . lang('No order of this period has its profit worked out yet.') . '</td></tr>';
+    $output_products = pg_table_empty_row(13, lang('No order of this period has its profit worked out yet.'));
 }
 
 // What the reader should know about the figures.
@@ -458,7 +468,7 @@ pg_page_shell([
 
             ' . $output_settings . '
 
-            <p class="pg-text-meta fg-secondary my-5">' . lang('Orders by the date they were placed, finished orders only. An order\'s revenue and costs are split over its lines by each line\'s share of the order; a line with its own product cost keeps it. Refunds lower revenue.') . ' ' . lang('Units are the ones sold; returned units are not taken off.') . '</p>
+            <p class="pg-text-meta fg-secondary my-5">' . lang('Orders by the date they were placed, finished orders only. An order\'s revenue and costs are split over its lines by each line\'s share of the order; a line with its own product cost keeps it. Refunds lower revenue.') . ' ' . lang('Units are the ones sold, less those a return invoice took back and those refunded before they were sent.') . '</p>
         </div>
     </div>
 </main>

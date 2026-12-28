@@ -157,6 +157,11 @@ function test_booking_agenda_staff_filter_keeps_to_the_scope()
 	pg_assert_same(0, pg_booking_agenda_staff_filter('9', null, array(4, 7)));
 	pg_assert_same(7, pg_booking_agenda_staff_filter('', 7, array(4, 7)));
 	pg_assert_same(7, pg_booking_agenda_staff_filter('4', 7, array(4, 7)));
+	pg_assert_same(PG_BOOKING_AGENDA_UNSTAFFED, pg_booking_agenda_staff_filter('-1', null, array(4, 7)), 'the bookings no staff member takes');
+	pg_assert_same(7, pg_booking_agenda_staff_filter('-1', 7, array(4, 7)), 'not for who sees only their own');
+	pg_assert_same('view_bookings.php?staff=-1', pg_booking_agenda_link(array('staff' => PG_BOOKING_AGENDA_UNSTAFFED)), 'the choice stays in the links');
+	pg_assert_contains("bookings.staff_id = '0'", pg_booking_agenda_rows_where(1, 2, PG_BOOKING_AGENDA_UNSTAFFED, false)['sql']);
+	pg_assert_same(false, strpos(pg_booking_agenda_rows_where(1, 2, 0, false)['sql'], 'staff_id'), 'every booking');
 }
 
 function test_booking_agenda_cancel_reason_goes_into_the_notes()
@@ -366,7 +371,7 @@ function test_booking_agenda_edit_loads_any_non_zero_id()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
 
-	pg_assert_contains('if ($booking_id !== 0) {' . "\n" . '    $booking = db_item("SELECT * FROM bookings', $source, 'a negative id is looked up too');
+	pg_assert_contains('if ($booking_id !== 0) {' . "\n" . '    $booking = pg_booking_agenda_with_rooms(db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings', $source, 'a negative id is looked up too');
 	pg_assert_false(strpos($source, '$booking_id > 0') !== false, 'no branch reads only the ids above zero');
 }
 
@@ -400,7 +405,7 @@ function test_booking_agenda_edit_keeps_typed_values_of_a_final_booking()
 	$at = strpos($source, '// An existing booking.');
 
 	pg_assert_true($at !== false, 'the existing booking part is there');
-	pg_assert_contains("if (!\$liveform->field_in_session('name')) {", substr($source, $at, 300), 'the stored values wait for a field every form posts');
+	pg_assert_contains("\$typed = \$liveform->field_in_session('name');\n\nif (!\$typed) {", substr($source, $at, 300), 'the stored values wait for a field every form posts');
 }
 
 // In a zone whose clock skips midnight (Santiago, 7 September 2025, 00:00 to
@@ -455,8 +460,8 @@ function test_booking_agenda_form_stale()
 	pg_assert_true(pg_booking_agenda_form_stale(array('1700000500'), $booking), 'a list');
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
-	pg_assert_contains('name="updated_at"', $page, 'the form carries it');
-	pg_assert_contains('pg_booking_agenda_form_stale($_POST[\'updated_at\'] ?? null, $booking)', $page, 'the save checks it');
+	pg_assert_contains('name="updated_at_was"', $page, 'the form carries it');
+	pg_assert_contains('pg_booking_agenda_form_stale($_POST[\'updated_at_was\'] ?? $_POST[\'updated_at\'] ?? null, $booking)', $page, 'the save checks it');
 }
 
 // A refused status write tells a taken start (1062), a failed query and a
@@ -469,7 +474,12 @@ function test_booking_agenda_write_error()
 	pg_assert_same('The booking was changed meanwhile. Check it and save again.', pg_booking_agenda_write_error(0));
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
-	pg_assert_contains('pg_booking_agenda_write_error(mysqli_errno(db::$con))', $page, 'the screen uses it');
+	pg_assert_contains('pg_booking_agenda_write_error(pg_booking_agenda_write_errno())', $page, 'the screen uses it');
+
+	foreach (array('ok' => 0, 'changed' => 0, 'taken' => 1062) as $answer => $errno) {
+		pg_booking_agenda_write_errno($answer);
+		pg_assert_same($errno, pg_booking_agenda_write_errno(), $answer . ' is kept for the reader after it');
+	}
 }
 
 // No-show and Done wait for the start: one minute before it they are not
@@ -615,25 +625,25 @@ function test_booking_agenda_range_in_the_site_formats()
 	}
 }
 
-// On the night the clocks go back an hour comes twice: a range that would
-// read backwards, and two times that would read the same, name the zone.
+// On the night the clocks go back an hour comes twice: what touches
+// it names its zone.
 function test_booking_agenda_range_in_the_repeated_hour()
 {
 	booking_agenda_test_in_zone('America/Chicago', function () {
 		// 1:00 CDT, 1:30 CDT, 1:00 CST, 1:30 CST, 2:00 CST.
 		$first = gmmktime(6, 0, 0, 11, 7, 2027);
 		$clock = function ($start, $end) {
-			return pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time($end);
+			return date(pg_time_format_code(), $start) . ' – ' . date(pg_time_format_code(), $end);
 		};
 
-		pg_assert_same(pg_booking_agenda_time($first) . ' CDT – ' . pg_booking_agenda_time($first + 3600) . ' CST', pg_booking_agenda_range($first, $first + 3600), 'an hour that ends at the clock time it starts');
+		pg_assert_same(str_replace(' – ', ' CDT – ', $clock($first, $first + 3600)) . ' CST', pg_booking_agenda_range($first, $first + 3600), 'an hour that ends at the clock time it starts');
 
 		$starts = array($first - 1800, $first, $first + 1800, $first + 3600, $first + 5400);
 		$labels = pg_booking_agenda_slot_labels($starts, 30);
 
 		pg_assert_same($starts, array_keys($labels));
 		pg_assert_same(5, count(array_unique($labels)), 'no two times read the same');
-		pg_assert_same($clock($first - 1800, $first), $labels[$first - 1800], 'a time that comes once');
+		pg_assert_same($clock($first - 1800, $first) . ' CDT', $labels[$first - 1800], 'an end that comes twice');
 		pg_assert_same($clock($first, $first + 1800) . ' CDT', $labels[$first]);
 		pg_assert_same($clock($first + 3600, $first + 5400) . ' CST', $labels[$first + 3600]);
 	});
@@ -754,6 +764,6 @@ function test_booking_agenda_rows_under_way_sql()
 	pg_assert_same(array(1000000 - 172800, 1086400, 1000000, 1000000), $running['params'], 'bounded below, so the index on start_at serves it');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_bookings.php');
-	pg_assert_same(1, substr_count($screen, '$bookings_staff_id, $bookings_statuses, true)'), 'the day and week views');
-	pg_assert_same(1, substr_count($screen, '$bookings_staff_id, $bookings_statuses)'), 'the month\'s list names a booking once');
+	pg_assert_same(1, substr_count($screen, '$bookings_staff_id, $bookings_statuses, true, $bookings_resource_id)'), 'the day and week views');
+	pg_assert_same(1, substr_count($screen, '$bookings_staff_id, $bookings_statuses, false, $bookings_resource_id)'), 'the month\'s list names a booking once');
 }

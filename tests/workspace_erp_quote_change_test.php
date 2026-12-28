@@ -56,7 +56,8 @@ function test_workspace_erp_quote_lines_are_read_in_one_shape()
 	), workspace_erp_quote_change_test_limit());
 
 	pg_assert_true(is_array($lines), 'the lines are taken');
-	pg_assert_same(ws_change_erp_line_fields(), array_keys($lines[0]), 'every field, in order');
+	$fields = array_values(array_diff(ws_change_erp_line_fields(), array('on_behalf')));
+	pg_assert_same($fields, array_keys($lines[0]), 'every field, in order; on_behalf only when it was sent');
 
 	pg_assert_same(12, $lines[0]['product_id'], 'the product');
 	pg_assert_same('', $lines[0]['description'], 'its description is left to the product');
@@ -146,7 +147,8 @@ function test_workspace_erp_quote_lines_read_back_from_a_quote()
 
 	$lines = ws_change_erp_lines_from_built($built);
 
-	pg_assert_same(ws_change_erp_line_fields(), array_keys($lines[0]), 'the fields a change takes, and only those');
+	pg_assert_same(array_values(array_diff(ws_change_erp_line_fields(), array('on_behalf'))), array_keys($lines[0]), 'the fields a change takes, and only those');
+	pg_assert_same(true, ws_change_erp_lines_from_built(array($built[0] + array('on_behalf' => 1)))[0]['on_behalf'], 'a marked line says so');
 	pg_assert_same('C62', $lines[0]['unit'], 'unit_code is the unit');
 	pg_assert_same(5.0, $lines[0]['discount_rate'], 'the typed discount');
 	pg_assert_same(array(), ws_change_erp_lines_from_built(null), 'no lines stored');
@@ -156,6 +158,20 @@ function test_workspace_erp_quote_lines_read_back_from_a_quote()
 	pg_assert_same(array(7), ws_change_current_value(array('ids', 'erp_account', 'Current account', 'account_id'), array('account_id' => '7')), 'the account');
 	pg_assert_same(array(), ws_change_current_value(array('ids', 'erp_account', 'Current account', 'account_id'), array('account_id' => '0')), 'no account');
 	pg_assert_same('Masa', ws_change_current_value(array('erp_lines', array(100, 255), 'Lines', 'line_data'), array('line_data' => json_encode($built)))[0]['description'], 'the lines');
+}
+
+// A line paid on the customer's behalf needs no VAT rate and keeps none.
+function test_workspace_erp_quote_line_on_behalf()
+{
+	$line = array('description' => 'Customs duty', 'unit_price' => 5000, 'on_behalf' => true);
+	$lines = ws_change_erp_lines(array($line, array('on_behalf' => false, 'tax_rate' => 20) + $line, array('tax_rate' => 20, 'tax2_rate' => 5) + $line), workspace_erp_quote_change_test_limit());
+
+	pg_assert_true(is_array($lines), 'the lines are taken');
+	pg_assert_same(array(true, 0.0), array($lines[0]['on_behalf'], $lines[0]['tax_rate']));
+	pg_assert_same(array(false, 20.0), array($lines[1]['on_behalf'], (float) $lines[1]['tax_rate']));
+	pg_assert_same(array(0.0, 0.0), array($lines[2]['tax_rate'], $lines[2]['tax2_rate']), 'a rate sent with the mark is taken off');
+	pg_assert_true(is_string(ws_change_erp_lines(array(array('on_behalf' => 'yes') + $line), workspace_erp_quote_change_test_limit())), 'only true or false');
+	pg_assert_contains("Paid on the customer's behalf", ws_change_erp_line_text($lines[0], ''));
 }
 
 // A line in words: quantity and description, the unit price, the VAT and
@@ -187,7 +203,7 @@ function test_workspace_erp_quote_kind_in_the_catalogue()
 	$types = pg_test_ws_change_types();
 
 	pg_assert_true(isset($types['erp_quote']), 'erp_quote is a kind of change');
-	pg_assert_same(array('create', 'invoice'), $types['erp_quote']['actions'], 'added, or turned into an invoice draft');
+	pg_assert_same(array('create', 'invoice', 'accept', 'reject', 'reopen', 'email'), $types['erp_quote']['actions'], 'added, turned into an invoice draft, moved or e-mailed');
 	pg_assert_same(array(), ws_change_fields_for($types['erp_quote'], 'invoice'), 'the invoice action takes no field');
 	pg_assert_same('erp', $types['erp_quote']['right'], 'with the ERP right');
 	pg_assert_same('erp_quote', $types['erp_quote']['tag'], 'tagged as a sales quote');
@@ -230,7 +246,7 @@ function test_workspace_erp_quote_is_checked_and_written_by_the_erp()
 	pg_assert_false(stripos($writer, 'INSERT') !== false, 'no row written by hand');
 	pg_assert_false(strpos($writer, 'erp_invoice') !== false, 'never an invoice');
 
-	pg_assert_contains("case 'erp_quote':\n            return (\$action === 'invoice') ? ws_change_erp_quote_invoice_refusal(\$record) : ws_change_erp_quote_refusal(\$values);",
+	pg_assert_contains("case 'erp_quote':\n            return (\$action === 'create') ? ws_change_erp_quote_refusal(\$values) : ws_change_erp_quote_move_refusal(\$action, \$record, (array) \$values);",
 		workspace_erp_quote_change_test_source('ws_change_check'), 'asked at proposal and at apply');
 	pg_assert_contains('ws_change_erp_quote_fill(', workspace_erp_quote_change_test_source('ws_changes_input'), 'laid out when proposed');
 }
@@ -269,10 +285,9 @@ function test_workspace_erp_quote_invoice_is_checked_and_written_by_the_erp()
 
 	pg_assert_contains('erp_quote_invoice_refusal($quote)', $to_invoice, 'the quote screen asks the shared rule');
 
-	$refusal = workspace_erp_quote_change_test_source('ws_change_erp_quote_invoice_refusal');
-
-	pg_assert_contains('erp_quote(', $refusal, 'the quote as erp_quote() reads it');
-	pg_assert_contains('erp_quote_invoice_refusal(', $refusal, 'the shared rule');
+	pg_assert_contains('ws_quote_refusal($action, ws_quote_as_left($record), $values)', workspace_erp_quote_change_test_source('ws_change_erp_quote_move_refusal'));
+	pg_assert_contains('= erp_quote(', pg_test_function_text('includes/workspace/change_quote_moves.php', 'ws_quote_as_left'), 'the quote as erp_quote() reads it');
+	pg_assert_contains('erp_quote_invoice_refusal(', pg_test_function_text('includes/workspace/change_quote_moves.php', 'ws_quote_refusal'), 'the shared rule');
 
 	$writer = workspace_erp_quote_change_test_source('ws_change_write_erp_quote');
 
@@ -281,7 +296,7 @@ function test_workspace_erp_quote_invoice_is_checked_and_written_by_the_erp()
 
 	$inputs = workspace_erp_quote_change_test_source('ws_changes_input');
 
-	pg_assert_contains("\$action === 'invoice'", $inputs, 'the invoice action is proposed with no field');
+	pg_assert_contains("array('invoice', 'edocument', 'unbill', 'return_inv', 'issue', 'accept', 'reject', 'reopen', 'remind')", $inputs, 'the invoice action is proposed with no field');
 	pg_assert_contains('<#invoice:', workspace_erp_quote_change_test_source('ws_change_decision_text'), 'the decision tags the invoice draft');
 }
 
@@ -293,7 +308,7 @@ function test_workspace_erp_quote_invoice_is_offered_to_every_proposer()
 	$claude = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
 	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
-	pg_assert_contains('invoice (erp_quote only', $api, 'the API\'s changes parameter');
-	pg_assert_contains('erp_quote (create, invoice)', $claude, 'Claude\'s guide');
-	pg_assert_contains("array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship')", $ai, 'Pinegrap AI\'s propose_change');
+	pg_assert_contains('invoice (of an erp_quote', $api, 'the API\'s changes parameter');
+	pg_assert_contains('erp_quote (create, invoice, accept, reject, reopen, email)', $claude, 'Claude\'s guide');
+	pg_assert_contains("array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', ", $ai, 'Pinegrap AI\'s propose_change');
 }

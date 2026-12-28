@@ -186,13 +186,15 @@ function test_workspace_assistant_talk_told_compress_mark()
 
 function test_workspace_assistant_talk_told_nothing_before_a_new_conversation()
 {
-	pg_assert_contains("AND id > '\" . ws_channel_floor((int) \$channel['id']) . \"'", pg_test_function_source('ws_talk_lines'), 'turns and reads start after the last version');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+	pg_assert_contains("AND id > '\" . ws_channel_floor((int) \$channel['id']) . \"'", pg_test_function_source('ws_talk_lines_sql'), 'turns and reads start after the last version');
+	pg_assert_contains('ws_talk_lines_sql($channel)', pg_test_function_source('ws_talk_lines'));
 	pg_assert_contains('ws_talk_lines(', pg_test_function_source('ws_talk_told_turns'));
 	pg_assert_contains('ws_talk_lines(', pg_test_function_source('ws_talk_read_lines'));
 
 	$new = pg_test_function_source('ws_talk_new');
 	pg_assert_contains('ws_channel_clear_span(', $new, 'no line since the last version: no second one');
-	pg_assert_contains('ws_channel_clear($viewer, $channel)', $new);
+	pg_assert_contains('ws_channel_clear($viewer, $channel, ws_conversation_name_now($viewer, $channel))', $new, 'kept under its first words');
 	pg_assert_contains('ws_channel_is_assistant_talk($channel)', pg_test_function_source('ws_can_clear_channel'), 'its person clears a talk');
 }
 
@@ -213,7 +215,8 @@ function test_workspace_assistant_talk_told_read_only_for_its_asker()
 
 	$route = pg_test_function_source('ws_api_claude_talk');
 	pg_assert_contains("ws_api_claude_guard('workspace.claude.requests.talk')", $route, 'Claude\'s key, through the request it answers');
-	pg_assert_contains('ws_talk_read_refused($row, $channel)', $route);
+	pg_assert_contains('ws_api_claude_talk_open($row, true)', $route);
+	pg_assert_contains('ws_talk_read_refused($row, $channel)', pg_test_function_source('ws_api_claude_talk_open'));
 	pg_assert_false(in_array('workspace.claude.requests.talk', ws_api_claude_session_routes(), true));
 
 	$read = ws_talk_read_pick(array(
@@ -285,11 +288,11 @@ function test_workspace_assistant_talk_told_a_reply_tells_the_answered_line_whol
 	pg_assert_same('', ws_talk_reply_told(null), 'no reply, nothing told');
 }
 
-function test_workspace_assistant_talk_told_a_reply_reads_its_line_however_old()
+function test_workspace_assistant_talk_told_a_reply_reads_its_line_of_this_conversation()
 {
 	$line = pg_test_function_source('ws_talk_reply_line');
 	pg_assert_contains("channel_id = '\" . (int) \$channel['id'] . \"'", $line, 'only a line of the same talk');
-	pg_assert_false(strpos($line, 'ws_channel_floor') !== false, 'a line before a New conversation is told too');
+	pg_assert_contains("id > '\" . ws_channel_floor((int) \$channel['id'])", $line, 'a line before the last New conversation is told to nobody');
 	pg_assert_contains('ws_ai_text(', $line);
 
 	$parts = pg_test_function_source('ws_talk_told_parts');

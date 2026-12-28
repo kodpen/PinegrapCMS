@@ -261,6 +261,127 @@ function pg_maintenance_until_refused($on, $until, $now, $was_on, $was_until)
 }
 
 /**
+ * The settings text (config_text) that marks a mode turned on by a change of
+ * the Workspace, so its Undo knows the mode is still that one. Pure.
+ *
+ * @return string
+ */
+function pg_maintenance_mark_name()
+{
+    return 'maintenance_mark';
+}
+
+/**
+ * The switch and the end time as they are stored now, not as the request
+ * began with them (MAINTENANCE_*).
+ *
+ * @return array|null on (0 or 1), until (unix time, 0 for none); null where
+ *                    the upgrade that made the columns has not run
+ */
+function pg_maintenance_state()
+{
+    $row = pg_schema_has('config', 'maintenance_mode') ? db_item("SELECT maintenance_mode, maintenance_until FROM config LIMIT 1") : null;
+
+    return is_array($row) ? array('on' => (int) $row['maintenance_mode'] ? 1 : 0, 'until' => (int) $row['maintenance_until']) : null;
+}
+
+/**
+ * Writes maintenance mode, for the Maintenance Mode card and for the change
+ * of the Workspace (includes/workspace/change_maintenance.php). The caller
+ * writes the Site Log line of a switch.
+ *
+ * A mark goes with a mode a change turned on. Whoever chooses the switch or
+ * the end time anew takes it off, so an Undo pressed later finds that
+ * somebody chose since. With $guarded the row is written only while it still
+ * holds $was, its mark too when it names one, asked in the one statement.
+ *
+ * @param array $set     on, until, allow (the address list, left as it is
+ *                       without it), mark (with a mode a change turns on)
+ * @param array $was     on, until as they were read; mark: the one it must carry
+ * @param int   $user_id
+ * @param bool  $guarded
+ * @return array ok, moved (nothing written: the row is not as $was any
+ *               more), switched (true on, false off, null when neither the
+ *               switch nor whether it holds changed)
+ */
+function pg_maintenance_write(array $set, array $was, $user_id, $guarded = false)
+{
+    $fail = function ($moved) {
+        return array('ok' => false, 'moved' => $moved, 'switched' => null);
+    };
+    $on = $set['on'] ? 1 : 0;
+    $until = max(0, (int) $set['until']);
+    $chosen = ($on !== (int) $was['on']) || ($until !== (int) $was['until']);
+    $marks = $chosen && pg_schema_has('config_text');
+    $mark = (string) ($set['mark'] ?? '');
+    $name = pg_maintenance_mark_name();
+    $kept = $marks ? (string) db_value("SELECT value FROM config_text WHERE name = '" . $name . "'") : '';
+
+    // A mode that could not be taken back is not turned on.
+    if (($mark !== '') && !$marks) {
+        return $fail(false);
+    }
+
+    // The mark goes first, so no mode stands under one that is not its own.
+    // An Undo asks for its mark in the statement and takes it off after.
+    if ($marks && !isset($was['mark']) && ($mark !== $kept) && !pg_config_text_save($name, $mark)) {
+        return $fail(false);
+    }
+
+    $sql = "UPDATE config SET maintenance_mode = ?, maintenance_until = ?, last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP()";
+    $params = array($on, $until, (int) $user_id);
+
+    if (isset($set['allow'])) {
+        $sql .= ', maintenance_allow_ips = ?';
+        $params[] = (string) $set['allow'];
+    }
+
+    if ($guarded) {
+        $sql .= ' WHERE maintenance_mode = ? AND maintenance_until = ?';
+        array_push($params, (int) $was['on'], (int) $was['until']);
+
+        if (isset($was['mark'])) {
+            $sql .= ' AND EXISTS (SELECT 1 FROM config_text WHERE name = ? AND value = ?)';
+            array_push($params, $name, (string) $was['mark']);
+        }
+    }
+
+    $written = db_q($sql, $params) !== false;
+
+    if (!$written || ($guarded && (mysqli_affected_rows(db::$con) < 1))) {
+        if ($marks && !isset($was['mark']) && ($mark !== $kept)) {
+            pg_config_text_save($name, $kept);
+        }
+
+        return $fail($written);
+    }
+
+    if ($marks && isset($was['mark'])) {
+        pg_config_text_save($name, '');
+    }
+
+    if (!$chosen) {
+        return array('ok' => true, 'moved' => false, 'switched' => null);
+    }
+
+    $now = time();
+    $holds = pg_maintenance_holds($on, $until, $now);
+    $switched = (($on !== (int) $was['on']) || ($holds !== pg_maintenance_holds($was['on'], $was['until'], $now))) ? $holds : null;
+
+    // System Status is told at once rather than after its ten-minute cache.
+    pg_system_status_forget();
+
+    // Turned on by a person, the mode is theirs: a new site waiting for its
+    // first design no longer ends it when that design comes
+    // (includes/fn/design_later.php).
+    if ($switched) {
+        pg_config_text_save(pg_install_design_later_name(), '');
+    }
+
+    return array('ok' => true, 'moved' => false, 'switched' => $switched);
+}
+
+/**
  * What a visitor reads while the mode holds: the site being set up (a new
  * site waiting for its first design, pg_design_later_settle()), or the
  * maintenance message.
@@ -273,6 +394,22 @@ function pg_maintenance_message($setting_up)
     return $setting_up
         ? lang('This site is being set up and will open soon.')
         : lang('This site is undergoing maintenance and will be back shortly.');
+}
+
+/**
+ * What a visitor kept off the site's pages sees: the site's name and the
+ * message on a card, nothing else of the site. The caller gives the name, so
+ * nothing is asked of the database here.
+ *
+ * @param string $message HTML
+ * @param string $name    the site's name; '' gives the maintenance heading
+ * @return string HTML for the panel's frame
+ */
+function pg_maintenance_card($message, $name)
+{
+    $name = trim((string) $name);
+
+    return pg_secure_card('bi-cone-striped', ($name !== '') ? $name : lang('Down for Maintenance'), '<div>' . $message . '</div>');
 }
 
 /**
@@ -405,10 +542,11 @@ function pg_upgrade_post_field_kind($name)
  * what an earlier submit left in the session is cleared by
  * add_fields_to_session().
  *
- * @param string $form liveform name
+ * @param string $form  liveform name
+ * @param int    $index liveform index
  * @return array card (bool): card details had been typed
  */
-function pg_upgrade_keep_post($form)
+function pg_upgrade_keep_post($form, $index = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
 
@@ -428,7 +566,7 @@ function pg_upgrade_keep_post($form)
         unset($_REQUEST[$name], $_POST[$name]);
     }
 
-    $liveform = new liveform($form);
+    $liveform = new liveform($form, $index);
     $liveform->add_fields_to_session();
 
     return array('card' => $card);
@@ -466,6 +604,7 @@ function pg_upgrade_post_has_file(array $files)
  */
 function pg_upgrade_cart_figures_changed(array $lines, $quantities, $donations, $separators = null)
 {
+    pg_widget_load('express_order');
     if (pg_express_order_quantities_changed($lines, $quantities, $separators)) {
         return true;
     }

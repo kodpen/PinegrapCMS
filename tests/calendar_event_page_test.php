@@ -136,15 +136,15 @@ function test_calendar_event_page_dates_in_the_site_language()
 		return;
 	}
 
-	pg_assert_same('Çarşamba, 16 Aralık, 2026 10:00 - 12:30', $result['timed']['date_and_time_range'], 'one day');
+	pg_assert_same('Çarşamba, 16 Aralık 2026 10:00 - 12:30', $result['timed']['date_and_time_range'], 'one day');
 	pg_assert_same('10:00 - 12:30', $result['timed']['time_range'], 'one day, times');
-	pg_assert_same('Çarşamba, 16 Aralık, 2026 21:00 - Perşembe, 17 Aralık, 2026 02:00', $result['days']['date_and_time_range'], 'two days');
-	pg_assert_same('Perşembe, 31 Aralık, 2026 - Cuma, 1 Ocak, 2027', $result['all_day']['date_and_time_range'], 'all day over the new year');
+	pg_assert_same('Çarşamba, 16 Aralık 2026 21:00 - Perşembe, 17 Aralık 2026 02:00', $result['days']['date_and_time_range'], 'two days');
+	pg_assert_same('Perşembe, 31 Aralık 2026 - Cuma, 1 Ocak 2027', $result['all_day']['date_and_time_range'], 'all day over the new year');
 	pg_assert_same('', $result['all_day']['time_range'], 'all day, no times');
 }
 
 // An English site keeps the words it always had.
-function test_calendar_event_page_dates_in_english_unchanged()
+function test_calendar_event_page_dates_in_english()
 {
 	$result = calendar_event_page_test_ranges('en');
 
@@ -159,9 +159,9 @@ function test_calendar_event_page_dates_in_english_unchanged()
 		return;
 	}
 
-	pg_assert_same('Wednesday, 16 December, 2026 10:00 - 12:30', $result['timed']['date_and_time_range'], 'one day');
-	pg_assert_same('Wednesday, 16 December, 2026 21:00 - Thursday, 17 December, 2026 02:00', $result['days']['date_and_time_range'], 'two days');
-	pg_assert_same('Thursday, 31 December, 2026 - Friday, 1 January, 2027', $result['all_day']['date_and_time_range'], 'all day over the new year');
+	pg_assert_same('Wednesday, 16 December 2026 10:00 - 12:30', $result['timed']['date_and_time_range'], 'one day');
+	pg_assert_same('Wednesday, 16 December 2026 21:00 - Thursday, 17 December 2026 02:00', $result['days']['date_and_time_range'], 'two days');
+	pg_assert_same('Thursday, 31 December 2026 - Friday, 1 January 2027', $result['all_day']['date_and_time_range'], 'all day over the new year');
 }
 
 // The notice a calendar event view page shows in the panel's preview is

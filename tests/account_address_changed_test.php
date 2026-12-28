@@ -25,7 +25,7 @@ function _account_address_run(array $input)
 	$seen = json_decode((string) $output, true);
 	pg_assert_true(is_array($seen), 'the helper answered: ' . (is_array($seen) ? '' : (string) $output));
 
-	return (is_array($seen) ? $seen : array()) + array('changed' => null, 'sessions' => null, 'devices' => null, 'mails' => array(), 'language' => null, 'log' => array());
+	return (is_array($seen) ? $seen : array()) + array('changed' => null, 'sessions' => null, 'devices' => null, 'mails' => array(), 'language' => null, 'log' => array(), 'requests' => array());
 }
 
 function _account_address_source($file)
@@ -42,6 +42,7 @@ function test_account_address_own_change_keeps_the_present_session()
 	pg_assert_same(true, $seen['changed']);
 	pg_assert_same('ad', $seen['sessions'], 'the present browser and the other account\'s');
 	pg_assert_same(array(21), $seen['devices'], 'the account\'s devices end');
+	pg_assert_same(array('lines 1 ana@example.com', 'follow 1'), $seen['requests'], 'its support requests keep a line, then follow when proven');
 }
 
 function test_account_address_staff_change_ends_every_session()
@@ -167,7 +168,7 @@ function test_account_address_every_writer_is_a_door()
 	}
 
 	sort($writers);
-	pg_assert_same(array('affiliate_sign_up_form.php', 'email_preferences.php', 'includes/fn/user_list_edit.php', 'includes/fn/user_write.php', 'includes/workspace/changes.php'), $writers, 'the doors');
+	pg_assert_same(array('affiliate_sign_up_form.php', 'email_preferences.php', 'includes/fn/account_address_link.php', 'includes/fn/user_list_edit.php', 'includes/fn/user_write.php', 'includes/workspace/changes.php'), $writers, 'the doors');
 
 	foreach (array('includes/fn/privacy.php', 'import_users.php', 'includes/import/write_user.php') as $silent) {
 		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $silent), 'pg_account_address_changed('), $silent . ' is silent');

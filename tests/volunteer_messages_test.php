@@ -131,7 +131,7 @@ function test_volunteer_calls_form()
 	pg_assert_true(strpos($html, '<option value="sms" selected>') !== false, 'the channel chosen');
 
 	$html = pg_volunteer_calls_form_html($form, $c, array('id' => 4, 'calls' => '1', 'call_channel' => 'email'), array('whatsapp'));
-	pg_assert_true(strpos($html, '<select') === false && strpos($html, 'name="channel" value="whatsapp"') !== false, 'one channel: no list');
+	pg_assert_true(strpos($html, '<select') === false && strpos($html, 'name="channel"') === false, 'one channel: no list, and the choice stored is kept');
 	pg_assert_true(strpos($html, ' checked') !== false);
 	pg_assert_same(array(lang('Your shift calls choice was saved.'), true), pg_volunteer_answer_text('calls_saved'));
 }

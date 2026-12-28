@@ -30,6 +30,7 @@ if (!defined('PG_ERP_ENTRY')) {
     define('PG_ERP_ENTRY', true);
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/api/record_numbers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profitability.php');
 
 /**
@@ -73,13 +74,15 @@ function erp_api_profit_figures_out_schema()
  * @param int        $order_id
  * @param array|null $profit  erp_order_profit row
  * @param array      $costs   erp_order_costs rows: kind, source, source_ref, amount
+ * @param mixed      $order_number  orders.order_number
  * @return array
  */
-function erp_api_order_profit_present($order_id, $profit, $costs)
+function erp_api_order_profit_present($order_id, $profit, $costs, $order_number = '')
 {
     $computed = is_array($profit);
     $out = array(
         'order_id' => (int) $order_id,
+        'order_number' => api_record_number($order_number, 'orders:read'),
         'computed' => $computed,
         'currency' => function_exists('erp_base_currency') ? erp_base_currency() : '',
         'channel' => $computed ? (string) $profit['channel'] : null,
@@ -95,6 +98,7 @@ function erp_api_order_profit_present($order_id, $profit, $costs)
         $out = array_merge($out, erp_api_profit_figures_out($profit));
     }
 
+    $out['on_behalf_invoiced'] = $computed ? api_money($profit['on_behalf_invoiced'] ?? 0) : null;
     $out['costs'] = array();
 
     foreach ((array) $costs as $cost) {
@@ -132,6 +136,7 @@ function erp_api_order_profit_schema()
 {
     return array(
         'order_id' => 'integer',
+        'order_number' => 'string?',
         'computed' => 'boolean',
         'currency' => 'string',
         'channel' => 'string?',
@@ -145,6 +150,7 @@ function erp_api_order_profit_schema()
         'cost_other' => 'integer?',
         'net' => 'integer?',
         'margin' => 'number?',
+        'on_behalf_invoiced' => 'integer?',
         'costs' => array(array(
             'kind' => 'string',
             'source' => 'string',
@@ -219,6 +225,8 @@ function erp_api_profitability_present($report, $evens, $limit, $target, $accoun
         // and a group counts it once, so its groups add up to them.
         'orders' => ((int) $product_id > 0) ? (int) $report['totals']['all']['orders'] : (int) $report['orders'],
         'capped' => (bool) $report['capped'],
+        // Of the whole period: no product row holds it.
+        'on_behalf_invoiced' => ((int) $product_id > 0) ? null : api_money($report['on_behalf']['invoiced'] ?? 0),
         'uncomputed' => (int) $report['uncomputed'],
         'totals' => array_merge(array(
             'units' => (float) $report['totals']['all']['units'],
@@ -265,6 +273,7 @@ function erp_api_profitability_schema()
         'target_margin' => 'number?',
         'orders' => 'integer',
         'capped' => 'boolean',
+        'on_behalf_invoiced' => 'integer?',
         'uncomputed' => 'integer',
         'totals' => array_merge(array('units' => 'number'), $figures),
         'channels' => array(array_merge(array(
@@ -308,7 +317,7 @@ function erp_api_orders_profit($params)
 
     $order_id = (int) $params['id'];
 
-    $order = db_item("SELECT id, status" . pg_order_card_rate_select_sql() . " FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+    $order = db_item("SELECT id, order_number, status" . pg_order_card_rate_select_sql() . " FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
 
     if (!is_array($order)) {
         api_fail_not_found(lang('Order'));
@@ -325,14 +334,16 @@ function erp_api_orders_profit($params)
 
     // The figures are answered in the base currency, as `currency` says.
     if (is_array($profit)) {
-        $profit = erp_order_profit_in_base($profit + $order);
+        $unit = erp_home_unit();
+        $profit = erp_order_profit_whole(erp_order_profit_in_base($profit + $order), $unit);
+        $profit['on_behalf_invoiced'] = pg_round_to_step(erp_profit_on_behalf_orders(array($order_id)), $unit);
 
         foreach ($costs as $index => $cost) {
-            $costs[$index]['amount'] = pg_order_base_amount((int) $cost['amount'], $order);
+            $costs[$index]['amount'] = pg_round_to_step(pg_order_base_amount((int) $cost['amount'], $order), $unit);
         }
     }
 
-    api_ok(erp_api_order_profit_present($order_id, $profit, $costs));
+    api_ok(erp_api_order_profit_present($order_id, $profit, $costs, $order['order_number']));
 }
 
 function erp_api_profitability($params)

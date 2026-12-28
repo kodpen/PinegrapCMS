@@ -402,6 +402,16 @@ function pg_short_link_options_list($options)
     return $out;
 }
 
+// Where the product choice of a short link is searched while typing, '' in a
+// catalogue short enough to be printed whole. The address answers whoever may
+// open the short links (pg_short_link_visible()).
+function pg_short_link_product_source()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choice_search.php');
+
+    return pg_product_choice_is_long() ? 'view_short_links.php?request=products' : '';
+}
+
 // Checks a wizard submission and hands back either the columns to write or the
 // field that is wrong.  Shared by create; the classic edit screen keeps its
 // own copy because it also has to deal with liveform's session round trip.

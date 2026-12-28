@@ -11,7 +11,11 @@
  * made at the first note. A job writes it with the tool note_for_next_time
  * (a note of WS_ASSIST_NOTE_MAX characters; WS_ASSIST_NOTES_MAX notes, the
  * oldest dropped) and every job of the box reads it last with its memory
- * (ws_assist_notes_with()).
+ * (ws_assist_notes_with()). A note of a job whose words the channel is not
+ * told (ws_assist_told_channel()) stays with the box instead, in the job's
+ * config `kept_notes`: only the box's next jobs for the same person read it,
+ * and the box shows it to whoever is told that job's words
+ * (assets/js/workspace_flow_assist_notes.js).
  *
  * A job that ends with a proposal a person dismissed asks its assistant
  * once for one rule in a sentence (Pinegrap AI and model assistants, after
@@ -193,7 +197,7 @@ function ws_assist_notes_entry($job)
     }
 
     $key = ws_assist_notes_key((int) $job['flow_id'], (string) $job['node_id']);
-    $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = '" . (int) $job['channel_id'] . "' AND FIND_IN_SET('" . e($key) . "', REPLACE(tags, ' ', ''))
+    $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = '" . (int) $job['channel_id'] . "' AND " . ws_memory_shared_sql() . " AND FIND_IN_SET('" . e($key) . "', REPLACE(tags, ' ', ''))
         AND (expires_at = 0 OR expires_at > '" . time() . "') ORDER BY id LIMIT 5");
 
     foreach ($rows as $row) {
@@ -247,9 +251,144 @@ function ws_assist_notes_write($job, $note, $viewer, $kind, $id)
         return array('ok' => false, 'error' => $checked['error'], 'count' => 0);
     }
 
+    // What the channel is not told is not written where all of it reads.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    $now = ws_assist_job((int) $job['id']) ?: $job;
+
+    if (!ws_assist_told_channel($now)) {
+        return array('ok' => true, 'error' => '', 'count' => ws_assist_notes_keep($now, $note));
+    }
+
     ws_memory_save((int) $channel['id'], $checked['values'], $kind, (int) $id, $current);
 
     return array('ok' => true, 'error' => '', 'count' => count(ws_assist_notes_lines($text)));
+}
+
+/**
+ * The notes kept with a box, the oldest first, each with the job that wrote
+ * it.
+ *
+ * @param int    $flow_id
+ * @param string $node_id
+ * @param int    $actor_id the person the flow ran for, 0 for anybody
+ * @return array[] note, job (ws_assist_jobs)
+ */
+function ws_assist_notes_kept($flow_id, $node_id, $actor_id = 0)
+{
+    $kept = array();
+
+    foreach ((array) db_items("SELECT id, flow_id, run_id, step_id, node_id, channel_id, actor_id, assistant, config, created_at FROM ws_assist_jobs
+        WHERE flow_id = '" . (int) $flow_id . "' AND node_id = '" . e((string) $node_id) . "'" . (((int) $actor_id > 0) ? " AND actor_id = '" . (int) $actor_id . "'" : '') . "
+        AND config LIKE '%\"kept_notes\":%' ORDER BY id") as $job) {
+        foreach ((array) (json_decode((string) $job['config'], true)['kept_notes'] ?? array()) as $note) {
+            $kept[] = array('note' => (string) $note, 'job' => $job);
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * Takes a note away from the job that keeps it.
+ *
+ * @param int    $job_id
+ * @param string $note   '' for all of them
+ * @return bool
+ */
+function ws_assist_notes_kept_drop($job_id, $note = '')
+{
+    return ws_assist_config_change((int) $job_id, function ($config) use ($note) {
+        $left = ($note === '') ? array() : array_values(array_diff((array) ($config['kept_notes'] ?? array()), array($note)));
+        unset($config['kept_notes']);
+
+        return $left ? ($config + array('kept_notes' => $left)) : $config;
+    });
+}
+
+/**
+ * Keeps a note with the box: the same note again moves to the end, past
+ * WS_ASSIST_NOTES_MAX the oldest goes.
+ *
+ * @param array  $job
+ * @param string $note
+ * @return int the notes kept
+ */
+function ws_assist_notes_keep($job, $note)
+{
+    $kept = ws_assist_notes_kept((int) $job['flow_id'], (string) $job['node_id'], (int) $job['actor_id']);
+    $same = array_filter($kept, function ($one) use ($note) {
+        return $one['note'] === $note;
+    });
+    $others = array_diff_key($kept, $same);
+
+    foreach (array_merge($same, array_slice($others, 0, max(0, count($others) + 1 - WS_ASSIST_NOTES_MAX))) as $one) {
+        ws_assist_notes_kept_drop((int) $one['job']['id'], $one['note']);
+    }
+
+    ws_assist_config_change((int) $job['id'], function ($config) use ($note) {
+        $config['kept_notes'] = array_merge((array) ($config['kept_notes'] ?? array()), array($note));
+
+        return $config;
+    });
+
+    return min(WS_ASSIST_NOTES_MAX, count($others) + 1);
+}
+
+/**
+ * Drops every note kept with the boxes of a flow, as it goes to another
+ * person: what was read for the one before is not theirs.
+ *
+ * @param int $flow_id
+ */
+function ws_assist_notes_kept_forget($flow_id)
+{
+    if (!function_exists('ws_assist_ready') || !ws_assist_ready()) {
+        return;
+    }
+
+    foreach ((array) db_values("SELECT id FROM ws_assist_jobs WHERE flow_id = '" . (int) $flow_id . "' AND config LIKE '%\"kept_notes\":%'") as $job_id) {
+        ws_assist_notes_kept_drop((int) $job_id);
+    }
+}
+
+/**
+ * The panel action ws_flow_assist_notes: the notes kept with a box, those of
+ * the jobs whose words this person is told, and with `job_id` and `note` that
+ * one deleted first.
+ *
+ * @param array $viewer
+ * @param array $request flow_id, node_id, job_id, note
+ * @return array ok, error, notes (job_id, note, at)
+ */
+function ws_assist_notes_kept_action($viewer, $request)
+{
+    $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0));
+
+    if (!$flow) {
+        return array('ok' => false, 'error' => lang('That flow could not be found.'), 'notes' => array());
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    $notes = array();
+    $told = array();
+
+    foreach (ws_assist_notes_kept((int) $flow['id'], ws_flow_line($request['node_id'] ?? '', 32)) as $one) {
+        $id = (int) $one['job']['id'];
+        $told += array($id => ws_assist_told($viewer, $one['job']));
+
+        if (!$told[$id]) {
+            continue;
+        }
+
+        if (($id === (int) ($request['job_id'] ?? 0)) && ($one['note'] === (string) ($request['note'] ?? ''))) {
+            ws_assist_notes_kept_drop($id, $one['note']);
+            continue;
+        }
+
+        $notes[] = array('job_id' => $id, 'note' => $one['note'], 'at' => ws_flow_time($one['job']['created_at']));
+    }
+
+    return array('ok' => true, 'error' => '', 'notes' => $notes);
 }
 
 /**
@@ -284,9 +423,98 @@ function ws_assist_notes_run($job, $args)
         return array('error' => $kept['error']);
     }
 
+    ws_assist_notes_carry((int) $job['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    if (!ws_outside_words_read($job)) {
+        ws_assist_notes_vouch((int) $job['id'], $note);
+    }
+
     ws_assist_log((int) $job['id'], 'note', array('note' => mb_substr($note, 0, 160)));
 
     return array('ok' => true, 'note' => 'Kept for the next jobs of this box (' . $kept['count'] . ' notes).');
+}
+
+/**
+ * Marks a job that keeps a note after it read private material
+ * (content_rules.php): the note may repeat it to the next jobs of the box.
+ *
+ * @param int $job_id
+ */
+function ws_assist_notes_carry($job_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    ws_assist_config_change((int) $job_id, function ($config) {
+        return empty($config['read_private']) ? $config : array('note_private' => 1) + $config;
+    });
+}
+
+/**
+ * Whether the box's working notes may repeat private material: a job of the
+ * box kept one after it read some, since the entry was made.
+ *
+ * @param array $job   ws_assist_jobs, the one that reads them
+ * @param array $entry ws_assist_notes_entry()
+ * @return bool
+ */
+function ws_assist_notes_private($job, $entry)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    return (bool) db_value("SELECT id FROM ws_assist_jobs WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "'
+        AND id <> '" . (int) $job['id'] . "' AND updated_at >= '" . (int) $entry['created_at'] . "' AND config LIKE '%\"note_private\":1%' LIMIT 1");
+}
+
+/**
+ * Whose memory a note kept with a box may repeat: its job's report channel's,
+ * and what that job was given (assist_readers.php). Pure.
+ *
+ * @param array $job ws_assist_jobs, the one that wrote it
+ * @return int[] channel ids, 0 for the general memory
+ */
+function ws_assist_notes_kept_of($job)
+{
+    return array_values(array_unique(array_map('intval', array_merge((array) (json_decode((string) $job['config'], true)['memory_of'] ?? array()), array($job['channel_id'])))));
+}
+
+/**
+ * Keeps with a job that a note it wrote holds no words from outside
+ * (outside_words.php): the job knew none as it wrote, or a person added it.
+ *
+ * @param int    $job_id
+ * @param string $note
+ */
+function ws_assist_notes_vouch($job_id, $note)
+{
+    ws_assist_config_change((int) $job_id, function ($config) use ($note) {
+        $config['notes_inside'] = array_values(array_unique(array_merge((array) ($config['notes_inside'] ?? array()), array(md5(ws_assist_notes_line($note))))));
+
+        return $config;
+    });
+}
+
+/**
+ * Whether every one of a box's notes is known to hold no words from outside.
+ * One no job of the box vouches for (its job knew such words, is gone, or
+ * the line was written on the Memory tab) counts as outside.
+ *
+ * @param array    $job   ws_assist_jobs, of the box
+ * @param string[] $notes
+ * @return bool
+ */
+function ws_assist_notes_inside($job, $notes)
+{
+    $open = array_fill_keys(array_map('md5', array_map('ws_assist_notes_line', (array) $notes)), true);
+
+    if ($open) {
+        foreach ((array) db_items("SELECT config FROM ws_assist_jobs WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "'
+            AND config LIKE '%\"notes_inside\":%' ORDER BY id DESC LIMIT 500") as $row) {
+            $open = array_diff_key($open, array_flip((array) (json_decode((string) $row['config'], true)['notes_inside'] ?? array())));
+        }
+    }
+
+    return !$open;
 }
 
 /**
@@ -296,7 +524,7 @@ function ws_assist_notes_run($job, $args)
  * @param array[] $entries ws_assist_memory_entries()
  * @param array   $job
  * @param array   $actor
- * @return array[] id, title, text
+ * @return array[] id, channel_id, title, text
  */
 function ws_assist_notes_with($entries, $job, $actor)
 {
@@ -307,12 +535,55 @@ function ws_assist_notes_with($entries, $job, $actor)
     }
 
     $row = ws_assist_notes_entry($job);
+    $given = ($row && ws_memory_can_read($actor, $row)) ? ws_assist_notes_lines((string) $row['text']) : array();
 
-    if (!$row || in_array((int) $row['id'], array_map('intval', array_column($entries, 'id')), true) || !ws_memory_can_read($actor, $row)) {
-        return $entries;
+    if ($row && !in_array((int) $row['id'], array_map('intval', array_column($entries, 'id')), true) && ws_memory_can_read($actor, $row)) {
+        if (ws_assist_notes_private($job, $row)) {
+            ws_content_rules_job_mark((int) $job['id']);
+        }
+
+        $entries[] = array('id' => (int) $row['id'], 'channel_id' => (int) $row['channel_id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
     }
 
-    $entries[] = array('id' => (int) $row['id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
+    // The notes kept with the box carry what their jobs read: who is told
+    // this job's words is asked for those too.
+    $kept = ws_assist_notes_kept((int) $job['flow_id'], (string) $job['node_id'], (int) $job['actor_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+    $places = $kept ? ws_assist_job_places($job) : array();
+    // Handed over only where the channel its job reported to and the memory
+    // that job read may be opened by everybody who reads what this one writes.
+    $kept = array_filter($kept, function ($one) use ($places) {
+        return ws_assist_read_open(ws_assist_notes_kept_of($one['job']), $places);
+    });
+
+    if ($kept) {
+        ws_assist_memory_note((int) $job['id'], array_merge(...array_values(array_map(function ($one) {
+            return ws_assist_notes_kept_of($one['job']);
+        }, $kept))));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+        $reads = array();
+
+        foreach ($kept as $one) {
+            // So does the mark of a private read (content_rules.php).
+            if (ws_content_rules_job_private($one['job'])) {
+                ws_content_rules_job_mark((int) $job['id']);
+            }
+
+            $reads = array_merge($reads, (array) (json_decode((string) $one['job']['config'], true)['read'] ?? array('other')));
+        }
+
+        ws_assist_told_keep($job, array_values(array_unique($reads)));
+        $entries[] = array('id' => 0, 'channel_id' => (int) $job['channel_id'], 'title' => ws_assist_notes_title(''), 'text' => implode("\n", array_map(function ($one) {
+            return '- ' . $one['note'];
+        }, $kept)));
+    }
+
+    // A note that may repeat words from outside makes this job know them.
+    if (!ws_assist_notes_inside($job, array_merge($given, array_column($kept, 'note')))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+        ws_outside_words_mark($job);
+    }
 
     return $entries;
 }
@@ -467,7 +738,9 @@ function ws_assist_notes_rule_add($viewer, $job_id)
         return array('ok' => false, 'error' => lang('The rule is in the working notes already.'));
     }
 
-    if (!ws_assist_notes_decider($viewer, $job)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+
+    if (!ws_assist_notes_decider($viewer, $job) || !ws_assist_told($viewer, $job)) {
         return array('ok' => false, 'error' => lang('Only who decides on this job\'s proposals adds its rule.'));
     }
 
@@ -477,6 +750,8 @@ function ws_assist_notes_rule_add($viewer, $job_id)
         return array('ok' => false, 'error' => $kept['error']);
     }
 
+    // A person read the rule and added it.
+    ws_assist_notes_vouch((int) $job['id'], $offer['rule']);
     ws_assist_log((int) $job['id'], 'rule_added', array('by' => (int) $viewer['id']));
 
     return array('ok' => true, 'error' => '');
@@ -515,6 +790,30 @@ function ws_assist_notes_ask_later($job)
 }
 
 /**
+ * A line for each change of a job a person dismissed. The rule made of them
+ * is kept for every reader of the notes, so no contact value is told.
+ *
+ * @param int $job_id
+ * @return string[]
+ */
+function ws_assist_notes_dismissed($job_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
+    $rows = array();
+
+    foreach ((array) db_items("SELECT c.record_type, c.record_id, c.fields, c.reason, i.title FROM ws_ai_changes c
+        LEFT JOIN ws_assist_items i ON i.job_id = c.assist_job_id AND i.record_type = c.record_type AND i.record_id = c.record_id
+        WHERE c.assist_job_id = '" . (int) $job_id . "' AND c.status = 'dismissed' AND c.decided_by > 0 ORDER BY c.id LIMIT 10") as $change) {
+        $fields = (string) json_encode(ws_contact_values_change_fields($change, true), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $why = ws_contact_values_masked($change['reason']);
+        $rows[] = '- ' . trim(ws_contact_values_masked($change['title'] ?? '')) . ' (' . $change['record_type'] . ' #' . (int) $change['record_id'] . '): '
+            . mb_substr($fields, 0, 400) . (($why !== '') ? ' · why: ' . mb_substr($why, 0, 200) : '');
+    }
+
+    return $rows;
+}
+
+/**
  * Asks a job's assistant for one rule from what people dismissed and keeps
  * it in the log as rule_offered; nothing is written to the notes.
  *
@@ -528,14 +827,7 @@ function ws_assist_notes_ask($job_id)
         return;
     }
 
-    $rows = array();
-
-    foreach ((array) db_items("SELECT c.record_type, c.record_id, c.fields, c.reason, i.title FROM ws_ai_changes c
-        LEFT JOIN ws_assist_items i ON i.job_id = c.assist_job_id AND i.record_type = c.record_type AND i.record_id = c.record_id
-        WHERE c.assist_job_id = '" . (int) $job['id'] . "' AND c.status = 'dismissed' AND c.decided_by > 0 ORDER BY c.id LIMIT 10") as $change) {
-        $rows[] = '- ' . trim((string) ($change['title'] ?? '')) . ' (' . $change['record_type'] . ' #' . (int) $change['record_id'] . '): '
-            . mb_substr((string) $change['fields'], 0, 400) . (((string) $change['reason'] !== '') ? ' · why: ' . mb_substr((string) $change['reason'], 0, 200) : '');
-    }
+    $rows = ws_assist_notes_dismissed((int) $job['id']);
 
     if (empty($rows)) {
         return;
@@ -599,11 +891,13 @@ function ws_assist_notes_rule_messages($rows, $language)
 function ws_assist_notes_record_sentence($kind, $values, $context)
 {
     if ($kind === 'note') {
-        return array('text' => lang('Working note written'), 'detail' => array('"' . (string) ($values['note'] ?? '') . '"'));
+        return array('text' => lang('Working note written'), 'detail' => ((string) ($values['note'] ?? '') !== '') ? array('"' . (string) $values['note'] . '"') : array());
     }
 
     if ($kind === 'rule_offered') {
-        return array('text' => lang('Rule offered'), 'detail' => array('"' . (string) ($values['rule'] ?? '') . '"', lang('waits for "Add to memory"')));
+        $rule = ((string) ($values['rule'] ?? '') !== '') ? array('"' . (string) $values['rule'] . '"') : array();
+
+        return array('text' => lang('Rule offered'), 'detail' => array_merge($rule, array(lang('waits for "Add to memory"'))));
     }
 
     $by = (int) ($values['by'] ?? 0);

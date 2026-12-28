@@ -8,7 +8,7 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 - Its jobs: `workspace-flows-assist-jobs.md`; its work card: `workspace-flows-assist-card.md`; its record in the run view: `workspace-flows-assist-record.md`. Claude: `workspace-flows-assist-claude.md`.
 
 ## Is it offered?
-- Yes: in the palette and Pinegrap AI's catalogue while `ws_assist_ready()`; not in Quick setup's groups (`ws_flow_quick_kinds_left_out()`: its Job tab is set on the canvas). Templates: `workspace-flows-assist-ready.md`.
+- Yes: in the palette and Pinegrap AI's catalogue while `ws_assist_ready()`; in Quick setup only as a step a ready setup brings ([[workspace-flows-recipe-assistant]]). Templates: `workspace-flows-assist-ready.md`.
 
 ## Which settings? (`ws_step_assist_normalize()` reads them)
 - `assistant` `ai`, `claude` or `model:<id>` ('' none), `mode` single|list, `instruction` (4,000, values), `memory` {kind none|general|selected|one|tag, ids (20 at most, one for one), tag}, `channel_id` (report), `source` (a source key), `filters` ({kind, days}), `resume` true, `per_run` 20 (1-50), `skip_same` true, `closes_in` 24 (1-720), `notes` true. The list: `workspace-flows-assist-list.md`.
@@ -24,7 +24,7 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 
 ## How does the canvas show it?
 - Meta "<assistant> · One job · Proposes" (a list: "· N records ·"). The side panel's tabs are Job, Permissions, Limits and approval, Outputs (`sideTabs(canTry, kind)`); the outline shows the parts one under the other.
-- Job: Who should do it (select; Pinegrap AI's "used / limit tokens today" as its end text), Instruction (value field), Memory (`pg-seg` None/General/Chosen/One/Tag, chosen entries as quiet chips with ×, the add row of the leave rules). Report to and a list's Most records are on the Limits and approval tab. Outputs: `pg-code-chip` rows, the arrows as toned `pg-pill`s.
+- Job: Who should do it (select; Pinegrap AI's "used / limit tokens today" in a line under it), Instruction (value field), Memory (`pg-seg` None/General/Chosen/One/Tag, chosen entries as quiet chips with ×, the add row of the leave rules). Report to and a list's Most records are on the Limits and approval tab. Outputs: `pg-code-chip` rows, the arrows as toned `pg-pill`s.
 
 ## Which tables hold it?
 - `ws_assist_jobs` (one row a run of a box: step, node, card, actor, assistant, mode, status, outcome, `config`, `log`, `summary`, counts, tokens, cursor, times; states queued, running, waiting, done, stopped, failed) and `ws_assist_items` (one a record: position, record, status, hash, request, note, question, answer; `idx_record` finds a record's last look). `assist_job_id` on `ws_ai_requests` and `ws_ai_changes` (0 none). VARCHAR states, never ENUM.

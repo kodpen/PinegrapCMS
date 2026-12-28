@@ -156,3 +156,15 @@ function test_offer_quick_edit_answers_before_the_screen()
 	pg_assert_contains("new CustomEvent('pg-list-table:saved'", $js, 'a saved quick edit is announced to the screen');
 	pg_assert_contains("root.addEventListener('pg-list-table:saved'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/view_offers.php'), 'the screen follows the row\'s groups');
 }
+
+// A chip names products: on a phone a long one wraps inside the card.
+function test_offer_flow_chips_wrap()
+{
+	$html = pg_offer_list_flow_html(array(
+		'condition_chips' => array('A <b> / B × 3'),
+		'action_chips'    => array(array('icon' => 'bi-gift', 'text' => '1 × C gift')),
+		'upsell'          => false));
+
+	pg_assert_same(2, preg_match_all('/<span class="badge [^"]*\btext-wrap text-break text-start"/', $html), 'the condition and the result wrap');
+	pg_assert_contains('A &lt;b&gt; / B × 3', $html, 'the name is escaped');
+}

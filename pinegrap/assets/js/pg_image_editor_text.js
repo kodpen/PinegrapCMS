@@ -78,6 +78,55 @@
         return M.textLayout(l, measure, metrics);
     }
 
+    // Whether this computer has a font family: a text set in it is not as
+    // wide as in each of three generic families alone. Asked once a page.
+    var installed = {};
+
+    function hasFamily(name) {
+        if (installed[name] === undefined) {
+            installed[name] = ['monospace', 'serif', 'sans-serif'].some(function (generic) {
+                return measure('72px "' + name + '", ' + generic, 'mmMWQ@ilfj1') !== measure('72px ' + generic, 'mmMWQ@ilfj1');
+            });
+        }
+
+        return installed[name];
+    }
+
+    // The weights a layer's font has here (M.textWeightDrawn()): a system
+    // stack's from the families installed, a web font's from the faces its
+    // stylesheet brought; those are read again after each load.
+    var ranges = {};
+
+    M.textRangeFrom(function (font, italic) {
+        var key = font + (italic ? '|i' : ''), faces;
+
+        if (!ranges[key]) {
+            if (font.slice(0, 2) === 'g:') {
+                faces = [];
+
+                if (document.fonts && document.fonts.forEach) {
+                    document.fonts.forEach(function (f) { faces.push(f); });
+                }
+
+                ranges[key] = M.textFaceRange(faces, M.textFamilyName(font.slice(2)), italic);
+            } else {
+                return M.textStackRange(font, hasFamily);
+            }
+        }
+
+        return ranges[key];
+    });
+
+    // Whether every one of layers is in a font with one weight, so that a
+    // choice of weight changes nothing that is seen.
+    function oneWeight(layers) {
+        return layers.length > 0 && layers.every(function (l) {
+            var range = M.textRange(l);
+
+            return !!range && (range.min === range.max);
+        });
+    }
+
     // The layout the stage draws, for other parts (outlines).
     Editor.prototype.textLayout = function (l) {
         return layout(l);
@@ -136,15 +185,25 @@
 
         face.asked += letters;
         face.ready = face.ready.then(function () {
+            // The stylesheet is in: the font's weights can be told.
+            ranges = {};
+
             return (document.fonts && document.fonts.load) ? document.fonts.load(font, letters) : null;
         }).catch(function () {
             // A face that does not load falls back to the next family.
             return null;
         }).then(function (faces) {
+            ranges = {};
+
             if (faces && faces.length) {
                 metricsCache = {};
                 self.layersDirty = true;
                 self.renderView();
+            }
+
+            // The panel's Bold and weight follow a font told only now.
+            if (self.textOneShown && (self.textOneShown.on !== oneWeight(self.textOneShown.layers)) && self.textOneShown.body.isConnected) {
+                self.renderPanel();
             }
         });
 
@@ -281,15 +340,22 @@
         }
 
         var fill = M.textFill(l), paint = (fill.kind === 'grad') || (fill.kind === 'pic');
+        // A saved SVG is shown on computers with other fonts: it keeps the
+        // weight chosen and forbids a made-up bold itself (svgText()).
+        var inFile = !!this.svgWriting;
         var letterNode = function (extra) {
             var n = svg('text', Object.assign({
-                'font-family': M.textFamily(l.font), 'font-size': lay.size, 'font-weight': Number(l.weight) || 400,
+                'font-family': M.textFamily(l.font), 'font-size': lay.size, 'font-weight': inFile ? (Number(l.weight) || 400) : M.textWeightDrawn(l),
                 'font-style': l.italic ? 'italic' : null, fill: (fill.kind === 'color') ? fill.color : 'none',
                 stroke: fx.outline ? fx.outline.color : null, 'stroke-width': fx.outline ? fx.outline.width * 2 : null,
                 'stroke-linejoin': fx.outline ? 'round' : null, 'paint-order': fx.outline ? 'stroke' : null
             }, extra || {}));
 
             n.style.whiteSpace = 'pre';
+
+            if (inFile) {
+                n.style.setProperty('font-synthesis-weight', 'none');
+            }
 
             return n;
         };
@@ -835,7 +901,7 @@
         s.width = Math.ceil(lay.w * k + 2) + 'px';
         s.height = Math.ceil(lay.h * k) + 'px';
         s.padding = (lay.pad * k) + 'px';
-        s.font = (l.italic ? 'italic ' : '') + (Number(l.weight) || 400) + ' ' + (lay.size * k) + 'px ' + M.textFamily(l.font);
+        s.font = (l.italic ? 'italic ' : '') + M.textWeightDrawn(l) + ' ' + (lay.size * k) + 'px ' + M.textFamily(l.font);
         s.lineHeight = (lay.lineHeight * k) + 'px';
         s.letterSpacing = ((Number(l.spacing) || 0) * lay.size * k) + 'px';
         s.textAlign = l.align || 'left';
@@ -978,10 +1044,12 @@
     // size, format and alignment, background, then Details folded.
     Editor.prototype.textControls = function (body, layers) {
         var self = this, l = (layers && layers[0]) || this.textStyle, size = Number(l.size) || this.textSize(), weight = Number(l.weight) || 400;
+        var texts = (layers && layers.length) ? layers : [l], one = oneWeight(texts);
         var set = function (patch, key, viewOnly) { self.setTextStyle(patch, key, viewOnly); };
         var fonts = el('div', { class: 'pgie-fonts', role: 'group', 'aria-label': t('textFont') }), chosen = '';
         var align = l.align || 'left';
 
+        this.textOneShown = { on: one, layers: texts, body: body };
         this.textFillParts(l, set).forEach(function (node) { body.appendChild(node); });
 
         var site = this.siteFonts();
@@ -1024,13 +1092,13 @@
 
         body.appendChild(part(t('textStyle'), [el('div', { class: 'pgie-two' }, [
             iconRow(t('textStyle'), [
-                { icon: 'textBold', label: t('textBold'), on: weight >= 600, onClick: function () { set({ weight: (weight >= 600) ? 400 : 700 }); } },
+                { icon: 'textBold', label: t('textBold'), on: (one ? M.textRange(l).max : weight) >= 600, off: one, title: one ? t('textOneWeight') : '', onClick: function () { set({ weight: (weight >= 600) ? 400 : 700 }); } },
                 { icon: 'textItalic', label: t('textItalic'), on: !!l.italic, onClick: function () { set({ italic: !l.italic }); } }
             ]),
             iconRow(t('textStyle'), [['left', 'textAlignLeft', 'textLeft'], ['center', 'textAlignCenter', 'textCenter'], ['right', 'textAlignRight', 'textRight']].map(function (a) {
                 return { icon: a[2], label: t(a[1]), on: align === a[0], onClick: function () { set({ align: a[0] }); } };
             }))
-        ])]));
+        ]), one ? el('p', { class: 'pgie-note', text: t('textOneWeight') }) : null]));
 
         // The background is the Fill part (pg_image_editor_fill.js): none,
         // a colour or a gradient (bgGrad over the colour kept in bg).
@@ -1057,7 +1125,7 @@
         body.appendChild(part(null, [el('button', { type: 'button', class: 'pgie-fold' + (this.textMore ? ' on' : ''), 'aria-expanded': this.textMore ? 'true' : 'false', onclick: function () {
             self.textMore = !self.textMore;
             self.renderPanel();
-        } }, [el('span', { text: t('details') }), icon('chev')])].concat(this.textMore ? this.textDetails(l, set) : [])));
+        } }, [el('span', { text: t('details') }), icon('chev')])].concat(this.textMore ? this.textDetails(l, set, one) : [])));
 
         if (this.textMore) {
             this.textEffects(body, l, set);
@@ -1134,14 +1202,16 @@
 
     // Under Details, in its part: weight, line height, letter spacing, the
     // background's padding and corners. Lengths are kept in parts of the
-    // size and shown in px.
-    Editor.prototype.textDetails = function (l, set) {
+    // size and shown in px. A font with one weight (one) shows that weight
+    // and offers no other.
+    Editor.prototype.textDetails = function (l, set, one) {
         var size = Number(l.size) || this.textSize(), rows = [];
-        var weights = el('select', { class: 'pgie-input pgie-textweight', 'aria-label': t('textWeight') });
+        var weights = el('select', { class: 'pgie-input pgie-textweight', 'aria-label': t('textWeight'), disabled: !!one, title: one ? t('textOneWeight') : null });
+        var shown = one ? M.textRange(l).max : (Number(l.weight) || 400);
         var inSize = function (field) { return function (n) { var o = {}; o[field] = n / size; return o; }; };
 
         M.TEXT_WEIGHTS.forEach(function (w) {
-            weights.appendChild(el('option', { value: String(w), text: t('textWeight' + w), selected: (Number(l.weight) || 400) === w }));
+            weights.appendChild(el('option', { value: String(w), text: t('textWeight' + w), selected: shown === w }));
         });
         weights.addEventListener('change', function () { set({ weight: Number(weights.value) }); });
         rows.push(el('div', { class: 'pgie-slide' }, [el('span', { text: t('textWeight') }), weights]));

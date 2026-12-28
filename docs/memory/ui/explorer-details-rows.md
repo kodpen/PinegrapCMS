@@ -7,6 +7,7 @@ description: File Manager details panel rows for pages, files, archived pages, b
 - Folder (both kinds): a link that opens the folder (`exitAllFiles(item.folder_id)`); the flat Pages and Files views list items without their folders.
 - Address: the full address as selectable text (`fullAddress()`, origin + `item.url` without the `?from=control_panel` a system page carries).
 - Page: Home page row when `item.home`. File: Design file when `item.design`, Optimized (yes/no) for an image, Form attachment with a note when `item.attachment` (`files.attachment = 1`: refused to visitors even in a public folder unless a view shows its record, `workflow/decisions-made-files.md`).
+- File made in the Artifact Canvas: a row of that name with the kind and the count of versions ([[explorer-artifacts-list]]).
 - Last Modified: exact time (`modified_exact`, `pg_explorer_exact_time()`) · relative time "by" `modifiedByHtml()`.
 - A style taken from the parent folder reads "(Inherited from parent folder)", not the imperative "inherit".
 

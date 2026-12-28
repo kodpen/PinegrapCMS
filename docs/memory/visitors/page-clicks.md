@@ -5,10 +5,10 @@ module: page_clicks
 ---
 
 ## What does the table hold?
-- `page_click_daily` (`upgrade_2026_11_0_page_click_daily()`): `id` CHAR(40) key, `day`, `page_id`, `device` (desktop, mobile, tablet), `kind` (view, depth, element, other), `depth` 0-10, `area`, `role` (ascii_bin), `url` (255), `label` (60) utf8mb4_bin, `hits`, `elements`.
+- `page_click_daily` (`upgrade_2026_11_0_page_click_daily()`): `id` CHAR(40) key, `day`, `page_id`, `device` (desktop, mobile, tablet), `kind` (view, depth, element, other; rage, dead, left: `page-trouble-counts.md`), `depth` 0-10, `area`, `role` (ascii_bin), `url` (255), `label` (60) utf8mb4_bin, `hits`, `elements`.
 - Keys: (`kind`, `day`, `page_id`) for the period's page list and the sweep, (`page_id`, `day`) for one page. Architect (2026-11-16, message 6041): no third key; binary comparison, so case or accent never merges two elements.
 - Per page, day and device: a `view` row (`hits` views, `elements` element rows made), a `depth` row per deepest tenth, an `element` row per element, one `other` row past the bound. `id` = sha1 of the parts, one per line (`pg_page_clicks_key()`).
-- A deleted page's rows run out with the 400 days; readers join `page`. A wrong day is deleted, not repaired.
+- A deleted page's rows run out with the 400 days; readers join `page`.
 
 ## How does a beacon reach it?
 - `page_view.php`: `isset($_POST['c'])` before the speed part (`vp`); `pg_page_clicks_beacon()`, then exit unless the post carries `vp`.
@@ -34,7 +34,6 @@ module: page_clicks
 
 ## What did the bug hunts find?
 - Message 10214 (#10604): counted with the switch off; `telegram:` and the other kinds folded to ''; a part over 8 KB. Clean: bound, signature, forged body, figures, sweep, API.
-- Message 10776: bug hunt #10784.
 - 2026-12-18 (#16504): the section's elements table on a phone; the rest read clean (`page-clicks-hunt.md`).
 
 ## Tested?

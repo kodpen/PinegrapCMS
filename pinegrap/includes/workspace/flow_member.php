@@ -100,7 +100,7 @@ function ws_flow_member_kinds()
         'manual', 'schedule', 'event', 'no_order', 'end',
         'task', 'approval', 'delay', 'condition', 'constants', 'value', 'set_variable',
         'post', 'notify', 'task_open', 'report', 'task_digest',
-        'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'change',
+        'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'records_find', 'change',
     );
 }
 
@@ -108,7 +108,8 @@ function ws_flow_member_kinds()
  * Does a change box of this owner's flow propose its change instead of
  * writing it? A role-3 member's does: the box asks its owner to approve the
  * change in a channel and writes it only once approved (steps.php,
- * ws_step_change_ask()). Staff's change boxes write as publishing decided.
+ * ws_step_change_ask()). Staff's change boxes write as publishing decided,
+ * but for one that completes a submission (ws_step_check()).
  * Asked with the owner as they stand now, so a flow built on the staff takes
  * this path once its owner is role 3. Pure.
  *

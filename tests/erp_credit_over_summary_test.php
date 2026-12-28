@@ -31,8 +31,8 @@ function test_erp_credit_over_summary_has_no_cap()
 	$sql = erp_credit_over_summary_sql();
 
 	pg_assert_contains('COUNT(*) AS count', $sql);
-	pg_assert_contains('SUM(balance - credit_limit)', $sql);
-	pg_assert_contains("credit_limit > 0 AND balance > credit_limit AND status = 'active'", $sql);
+	pg_assert_contains('SUM(' . erp_credit_owed_sql() . ' - credit_limit)', $sql);
+	pg_assert_contains("credit_limit > 0 AND status = 'active' AND " . erp_credit_owed_sql() . ' > credit_limit', $sql);
 	pg_assert_false(strpos($sql, 'LIMIT 1') !== false, 'no cap');
 }
 

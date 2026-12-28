@@ -1102,7 +1102,7 @@ function pg_comments_recent_sources($ids, $show, $viewer, $fetch = 'db_items', $
         $folder = (int) $row['page_folder'];
         $row = pg_comments_page_override($row, $preview);
         $settings = pg_comments_settings($row);
-        $staff = $live && (check_edit_access($folder) == true);
+        $staff = $live && (pg_page_edit_access($page_id, $folder) == true);
         $widget = pg_sw_page_widget($page_id, 'form_item_view');
         $view_cfg = ($widget !== null) ? $widget['cfg'] : array();
         $form_id = 0;
@@ -1171,10 +1171,10 @@ function pg_comments_recent_sources($ids, $show, $viewer, $fetch = 'db_items', $
 
             if (($access_type === 'submitter_only') && $live) {
                 $form_folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . $form_id . "' LIMIT 1");
-                $form_staff = ($form_folder !== null) && ($form_folder !== '') && (check_edit_access($form_folder) == true);
+                $form_staff = ($form_folder !== null) && ($form_folder !== '') && (pg_page_edit_access($form_id, $form_folder) == true);
             }
 
-            $clause = pg_sw_list_record_filter_clause($form_id, array('filters' => $list_filters), $view_cfg, $page_id, pg_sw_filter_request());
+            $clause = pg_sw_list_record_filter_clause($form_id, array('filters' => $list_filters, 'cancelled_tickets' => true), $view_cfg, $page_id, pg_sw_filter_request());
             $source += array(
                 'form_id' => $form_id,
                 'view_cfg' => $view_cfg,
@@ -1492,7 +1492,7 @@ function _render_system_widget_comments_recent($tree, $widget_id, $cfg, $mode = 
         return '';
     }
 
-    $background = function_exists('pg_seo_rendering') && pg_seo_rendering();
+    $background = pg_seo_rendering();
     $as = pg_preview_as_viewer();
     $audience = pg_comments_widget_audience(false, $background, false, _pg_acct_signed_in());
     // A Preview widget draws for the visitor the operator chose; the sample

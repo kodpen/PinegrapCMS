@@ -180,7 +180,7 @@ function test_reviews_purchase_change_refreshes()
 
 	pg_assert_contains('pg_review_refresh_order(', $source('process_order_cancellation_locked'), 'cancellation');
 	pg_assert_contains('pg_review_refresh_order(', $source('pg_order_restore_cancelled_locked'), 'restore');
-	pg_assert_contains('pg_review_order_refunded(', $source('pg_return_refund'), 'a refunded return');
+	pg_assert_contains('pg_review_order_refunded(', $source('pg_return_refund_book'), 'a refunded return');
 }
 
 // The markup carries a rating only when real reviews stand behind it.
@@ -452,7 +452,7 @@ function test_reviews_request_paths()
 
 	$comments = (string) file_get_contents($root . '/view_comments.php');
 
-	pg_assert_contains('pg_review_verified_filter_sql(', $comments, 'Comment Moderation filters verified purchases');
+	pg_assert_contains('pg_review_verified_filter_sql(', (string) file_get_contents($root . '/includes/fn/comment_list.php'), 'Comment Moderation filters verified purchases');
 	pg_assert_contains("pg_filter_select('verified'", $comments, 'with the toolbar\'s filter select');
 }
 

@@ -120,9 +120,9 @@ function test_shipment_later_arrives_alone()
 	$at = strpos($shipping, 'function pg_shipment_delivered(');
 	$body = substr($shipping, $at, strpos($shipping, "\nfunction ", $at + 10) - $at);
 
-	pg_assert_contains('$later = pg_shipment_later_ids(pg_shipment_later_parcels($ship_to_id));', $body);
+	pg_assert_contains('$later = (pg_delivery_told($ship_to_id) > 0) ? array() : pg_shipment_later_ids($parcels);', $body);
 	pg_assert_contains("(\$later ? \" AND (id IN (\" . implode(',', \$later) . \"))\" : '')", $body);
-	pg_assert_contains("((int) \$parcels['delivered'] === 0) && !\$later;", $body);
+	pg_assert_contains('$announce = !$later && (', $body);
 }
 
 // The old invoice keeps the day its own goods left.

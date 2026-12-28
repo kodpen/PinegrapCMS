@@ -21,7 +21,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The price struck through beside a line an offer lowered. An order stores
  * the price the line was sold at and not the one before the offer, so for a
  * placed order it is the product's price recorded at the time; products.price
- * is what the product costs today. A cart is priced today and keeps it. Pure.
+ * is what the product costs today. A cart is priced today and keeps it. In a
+ * currency without decimals it is the whole price the shop asked, unless the
+ * line itself was sold at a fraction. Pure.
  *
  * @param string           $status        orders.status
  * @param int|float|string $product_minor products.price
@@ -32,17 +34,21 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_order_line_original_from($status, $product_minor, $line_minor, $recorded, $base)
 {
+    $line = (int) round((float) $line_minor);
+    $step = pg_currency_minor_step($base);
+    $step = ($line % $step === 0) ? $step : 1;
+
     if ((string) $status === 'incomplete') {
-        return (int) round((float) $product_minor);
+        return (int) pg_round_to_step((int) round((float) $product_minor), $step);
     }
 
     if (!is_array($recorded) || !isset($recorded['price']) || pg_price_history_row_other_currency($recorded, $base)) {
         return null;
     }
 
-    $original = (int) $recorded['price'];
+    $original = (int) pg_round_to_step((int) $recorded['price'], $step);
 
-    return ($original > (int) round((float) $line_minor)) ? $original : null;
+    return ($original > $line) ? $original : null;
 }
 
 /**

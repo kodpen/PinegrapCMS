@@ -354,11 +354,16 @@ function pg_credit_points_convert($user_id, $points)
         return $answer;
     }
 
+    // On a page in the site's own language lang() speaks the panel's.
+    $reason = pg_site_lang(function () use ($points) {
+        return lang(array('string' => '{var:1} reward points converted', 'vars' => array(pg_format_number($points, 0))));
+    }, true);
+
     $card_id = pg_credit_issue(
         $user_id,
         $value,
         'points',
-        lang(array('string' => '{var:1} reward points converted', 'vars' => array(pg_format_number($points, 0)))),
+        $reason,
         0,
         0);
 
@@ -580,17 +585,20 @@ function pg_credit_points_card_cuts(array $cards, $value)
 
 /**
  * An order's lines with their products' reward points (the lines saved for
- * later left out, as the completion reads them).
+ * later left out, as the completion reads them). Goods sent again gave none.
  *
  * @param int $order_id
  * @return array  order_item_id, product_id, reward_points, quantity
  */
 function pg_credit_points_order_lines($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     $rows = db_items(
         "SELECT order_items.id AS order_item_id, order_items.product_id, order_items.quantity, COALESCE(products.reward_points, 0) AS reward_points
         FROM order_items
-        LEFT JOIN products ON products.id = order_items.product_id
+        LEFT JOIN orders ON orders.id = order_items.order_id
+        LEFT JOIN products ON (products.id = order_items.product_id)" . pg_order_gave_sql() . "
         WHERE order_items.order_id = '" . (int) $order_id . "'" . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
@@ -598,9 +606,48 @@ function pg_credit_points_order_lines($order_id)
 }
 
 /**
- * The quantities of an order's lines its refunded returns gave back (a
- * return closed after its refund included), and the notes of the order
- * screen's refunds by lines that took points back.
+ * The units of an order's lines whose money went back, a unit both a refund
+ * by lines and a return recorded with 0 name once
+ * (pg_credit_points_units_taken()). Pure.
+ *
+ * @param array $counts pg_credit_points_lines_counted()
+ * @return array  order item id => units
+ */
+function pg_credit_points_units_back(array $counts)
+{
+    $units = array();
+
+    foreach ($counts as $item_id => $count) {
+        $units[(int) $item_id] = pg_credit_points_units_taken(PHP_INT_MAX, (array) $count);
+    }
+
+    return $units;
+}
+
+/**
+ * Units a screen asks about before their refund:
+ * pg_credit_points_order_refunded() counts them as given back until they are
+ * set to none.
+ *
+ * @param int        $order_id
+ * @param array|null $units    order item id => units to set, null to read
+ * @return array
+ */
+function pg_credit_points_units_asked($order_id, $units = null)
+{
+    static $asked = array();
+
+    if ($units !== null) {
+        $asked[(int) $order_id] = $units;
+    }
+
+    return $asked[(int) $order_id] ?? array();
+}
+
+/**
+ * The quantities of an order's lines its refunds gave back, by returns (one
+ * closed after its refund included) and by lines on the order screen, and
+ * the notes of the order screen's refunds by lines that took points back.
  *
  * @param int $order_id
  * @return array  returned (order item id => quantity), notes
@@ -608,19 +655,10 @@ function pg_credit_points_order_lines($order_id)
 function pg_credit_points_order_refunded($order_id)
 {
     $order_id = (int) $order_id;
-    $returned = array();
+    $returned = pg_credit_points_units_back(pg_credit_points_lines_counted($order_id));
 
-    if (pg_returns_ready()) {
-        $rows = db_items(
-            "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity
-            FROM order_return_items
-            JOIN order_returns ON order_returns.id = order_return_items.return_id
-            WHERE order_returns.order_id = '" . $order_id . "' AND order_returns.refunded_at > 0
-            GROUP BY order_return_items.order_item_id");
-
-        foreach ((array) $rows as $row) {
-            $returned[(int) $row['order_item_id']] = (int) $row['quantity'];
-        }
+    foreach (pg_credit_points_units_asked($order_id) as $item_id => $units) {
+        $returned[(int) $item_id] = ($returned[(int) $item_id] ?? 0) + (int) $units;
     }
 
     $notes = pg_schema_has('order_refunds', 'notes')
@@ -1073,37 +1111,83 @@ function pg_credit_points_screen_noted(array $notes)
  */
 function pg_credit_points_lines_counted($order_id, $except_return_id = 0)
 {
-    $order_id = (int) $order_id;
+    return pg_credit_points_orders_counted(array((int) $order_id), $except_return_id)[(int) $order_id] ?? array();
+}
+
+/**
+ * pg_credit_points_lines_counted() of many orders, in two queries for every
+ * 500 of them. An order whose lines no refund names is not in the answer.
+ *
+ * @param int[] $order_ids
+ * @param int   $except_return_id  the return being refunded, 0 for none
+ * @return array  order id => order item id => screen, paid, recorded
+ */
+function pg_credit_points_orders_counted(array $order_ids, $except_return_id = 0)
+{
     $counts = array();
 
-    if (pg_returns_ready()) {
-        // Before the refund columns (11.0.34) a return's amount is unknown;
-        // it counts as paid, which takes its points as before.
-        $kept = pg_schema_has('order_returns', 'refund_amount');
-        $rows = db_items(
-            "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity, "
-            . ($kept ? "(order_returns.refund_amount = 0)" : "0") . " AS recorded
-            FROM order_return_items
-            JOIN order_returns ON order_returns.id = order_return_items.return_id
-            WHERE order_returns.order_id = '" . $order_id . "' AND order_returns.refunded_at > 0
-                AND order_returns.id <> '" . (int) $except_return_id . "'
-            GROUP BY order_return_items.order_item_id, recorded");
+    foreach (array_chunk(array_unique(array_map('intval', $order_ids)), 500) as $chunk) {
+        $in = implode(',', $chunk);
 
-        foreach ((array) $rows as $row) {
-            $kind = ((int) $row['recorded'] === 1) ? 'recorded' : 'paid';
-            $counts[(int) $row['order_item_id']][$kind] = ($counts[(int) $row['order_item_id']][$kind] ?? 0) + (int) $row['quantity'];
+        if (pg_returns_ready()) {
+            // Before the refund columns (11.0.34) a return's amount is unknown;
+            // it counts as paid, which takes its points as before.
+            $kept = pg_schema_has('order_returns', 'refund_amount');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+            $rows = db_items(
+                "SELECT order_returns.order_id, order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity, "
+                . ($kept ? pg_return_only_recorded_sql() : "0") . " AS recorded
+                FROM order_return_items
+                JOIN order_returns ON order_returns.id = order_return_items.return_id
+                WHERE order_returns.order_id IN (" . $in . ") AND order_returns.refunded_at > 0
+                    AND order_returns.id <> '" . (int) $except_return_id . "'
+                GROUP BY order_returns.order_id, order_return_items.order_item_id, recorded
+                ORDER BY order_returns.order_id, order_return_items.order_item_id, recorded");
+
+            foreach (is_array($rows) ? $rows : array() as $row) {
+                $kind = ((int) $row['recorded'] === 1) ? 'recorded' : 'paid';
+                $counts[(int) $row['order_id']][(int) $row['order_item_id']][$kind] = (int) $row['quantity'];
+            }
         }
-    }
 
-    if (pg_schema_has('order_refunds', 'notes')) {
-        $notes = db_values("SELECT notes FROM order_refunds WHERE order_id = '" . $order_id . "' AND refund_type = 'refund' AND notes LIKE '%lines:%'");
+        if (pg_schema_has('order_refunds', 'notes')) {
+            $rows = db_items("SELECT order_id, notes FROM order_refunds WHERE order_id IN (" . $in . ") AND refund_type = 'refund' AND notes LIKE '%lines:%'");
+            $notes = array();
 
-        foreach (pg_credit_points_screen_noted(is_array($notes) ? $notes : array()) as $item_id => $quantity) {
-            $counts[$item_id]['screen'] = ($counts[$item_id]['screen'] ?? 0) + $quantity;
+            foreach (is_array($rows) ? $rows : array() as $row) {
+                $notes[(int) $row['order_id']][] = $row['notes'];
+            }
+
+            foreach ($notes as $order_id => $noted) {
+                foreach (pg_credit_points_screen_noted($noted) as $item_id => $quantity) {
+                    $counts[$order_id][$item_id]['screen'] = $quantity;
+                }
+            }
         }
     }
 
     return $counts;
+}
+
+/**
+ * The points of these units, without those of the parts of a set the buyer
+ * kept. Pure.
+ *
+ * @param array $lines  pg_credit_points_order_lines()
+ * @param array $units  order item id => units
+ * @param array $shares order item id => the part of the units' price that was kept, 0 to 1
+ * @return int
+ */
+function pg_credit_points_without_kept(array $lines, array $units, array $shares)
+{
+    $points = pg_credit_points_of_lines($lines, $units, true);
+
+    foreach (array_intersect_key($shares, $units) as $item_id => $share) {
+        $of_line = pg_credit_points_of_lines($lines, array($item_id => $units[$item_id]), true);
+        $points -= (int) round($of_line * min(1, max(0, (float) $share)));
+    }
+
+    return $points;
 }
 
 /**
@@ -1117,7 +1201,9 @@ function pg_credit_points_lines_counted($order_id, $except_return_id = 0)
  * @param int        $order_id
  * @param array      $quantities  order item id => quantity refunded
  * @param array|null $return      the return being refunded: id, amount
- *                                (minor units); null for the order screen
+ *                                (minor units); the points of what the buyer
+ *                                kept of a returned set stay; null for the
+ *                                order screen
  * @return array  pg_credit_points_take_back()'s
  */
 function pg_credit_points_lines_refunded($order_id, array $quantities, $return = null)
@@ -1135,7 +1221,8 @@ function pg_credit_points_lines_refunded($order_id, array $quantities, $return =
         return $none;
     }
 
-    $kind = !is_array($return) ? 'screen' : (((int) ($return['amount'] ?? 0) > 0) ? 'paid' : 'recorded');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $kind = pg_return_refund_kind($return);
     $add = array();
 
     foreach ($quantities as $item_id => $quantity) {
@@ -1144,7 +1231,14 @@ function pg_credit_points_lines_refunded($order_id, array $quantities, $return =
 
     $lines = pg_credit_points_order_lines($order['id']);
     $before = pg_credit_points_lines_counted($order['id'], is_array($return) ? (int) ($return['id'] ?? 0) : 0);
-    $points = pg_credit_points_of_lines($lines, pg_credit_points_units_to_take($lines, $before, $add), true);
+    $shares = array();
+
+    if (is_array($return)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+        $shares = pg_return_kept_shares($order['id'], (int) ($return['id'] ?? 0));
+    }
+
+    $points = pg_credit_points_without_kept($lines, pg_credit_points_units_to_take($lines, $before, $add), $shares);
 
     return pg_credit_points_take_back($user_id, $points, pg_order_log_number($order));
 }

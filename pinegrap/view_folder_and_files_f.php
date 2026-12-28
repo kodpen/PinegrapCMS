@@ -87,10 +87,10 @@ function pg_explorer_folder_map()
             }
         }
 
-        // A direct message's folder is its two people's: staff, who pass
-        // every private folder, never meet it in the tree, the listing or a
-        // move.
-        foreach (pg_explorer_direct_folders_hidden() as $folder_id) {
+        // A channel's or a note's folder is shown to whoever may open its
+        // files: staff, who pass every private folder, do not meet another
+        // one in the tree, the listing or a move.
+        foreach (pg_folders_hidden_ids() as $folder_id) {
             unset($map[$folder_id]);
         }
     }
@@ -105,21 +105,6 @@ function pg_explorer_own_name($name, $id)
     $original = pg_recycle_parked_original($name, $id);
 
     return ($original !== '') ? $original : (string) $name;
-}
-
-// The folders of the Workspace's direct messages (includes/workspace/direct.php)
-// and talks with an assistant (includes/workspace/assistant_talk.php) the
-// signed-in account is not one of the people of. Empty until
-// ws_channels.kind knows "direct" (step 11.0.294).
-function pg_explorer_direct_folders_hidden()
-{
-    if (!defined('USER_ID') || (strpos(pg_schema_column_type('ws_channels', 'kind'), "'direct'") === false)) {
-        return array();
-    }
-
-    return array_map('intval', (array) db_values("SELECT c.folder_id FROM ws_channels c
-        LEFT JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . (int) USER_ID . "'
-        WHERE c.kind IN ('direct', 'assistant') AND c.folder_id > 0 AND m.user_id IS NULL"));
 }
 
 // True when the folder is visible to the current backend user. Managers and
@@ -359,16 +344,25 @@ function pg_explorer_seo_payload($row)
         return array('scored' => false);
     }
 
+    // Kept by score and flags: the pages of a long listing share them.
+    static $kept = array();
+
     $score = (int) $row['seo_score'];
+    $flags = (int) ($row['seo_flags'] ?? 0);
+
+    if (isset($kept[$score . '|' . $flags])) {
+        return $kept[$score . '|' . $flags];
+    }
+
     $color = pg_seo_score_color($score);
 
-    return array(
+    return $kept[$score . '|' . $flags] = array(
         'scored' => true,
         'score' => $score,
         'class' => (string) $color['class'],
         'style' => (string) $color['style'],
         'hex' => pg_seo_score_hex($score),
-        'labels' => pg_seo_flag_labels((int) ($row['seo_flags'] ?? 0), 3));
+        'labels' => pg_seo_flag_labels($flags, 3));
 }
 
 // Whether the user may copy pages: designers and managers always, a user
@@ -429,7 +423,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
         FROM folder
         WHERE folder_id = '" . e($source_id) . "'");
 
-    if (!$folder) {
+    if (!$folder || pg_folder_hidden($source_id)) {
         $errors[] = lang('Sorry, the folder could not be found.');
         return 0;
     }
@@ -516,6 +510,8 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     // Files. A language's picture is not copied: it belongs to its source
     // through file_translation, and a copy would be a stray visible file.
     $files = db_items(
@@ -596,7 +592,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
     // Sub-folders, bottom of the recursion.
     $children = db_items("SELECT folder_id FROM folder WHERE folder_parent = '" . e($source_id) . "' ORDER BY folder_order, folder_name");
 
-    foreach (pg_explorer_copy_child_ids($children, pg_explorer_direct_folders_hidden()) as $child_id) {
+    foreach (pg_explorer_copy_child_ids($children, pg_folders_hidden_ids()) as $child_id) {
         $copied += pg_explorer_copy_folder($child_id, $new_folder_id, $user, $errors, $created, $depth + 1, $copies, $left_out);
     }
 
@@ -604,7 +600,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
 }
 
 // The ids of the subfolder rows a folder copy takes along: all but $hidden,
-// other people's direct-message folders. They stay behind without a word,
+// the folders this person is not shown. They stay behind without a word,
 // as the listing does not show that they exist. Pure.
 function pg_explorer_copy_child_ids($children, $hidden)
 {
@@ -614,6 +610,7 @@ function pg_explorer_copy_child_ids($children, $hidden)
 }
 
 // Archives: the backup browser, zip creation and zip extraction.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/explorer/archives.php');
 
 // What Files shows of the description of a file sent with an order.
@@ -907,6 +904,25 @@ function pg_explorer_item_address($path, $name)
     return $path . encode_url_path($name);
 }
 
+// The presentations the ERP module keeps (pg_files_include_erp_document()),
+// id => true, read once: a listing asks for each of its presentations.
+function pg_explorer_erp_presentations()
+{
+    static $ids = null;
+
+    if ($ids === null) {
+        $ids = array();
+        $rows = (function_exists('waf_table_has_column') && waf_table_has_column('files', 'erp_doc_type'))
+            ? db_items("SELECT id FROM files WHERE (erp_doc_type != '') AND ((name LIKE '%.pptx') OR (type = 'pptx'))") : array();
+
+        foreach (($rows ? $rows : array()) as $row) {
+            $ids[(int) $row['id']] = true;
+        }
+    }
+
+    return $ids;
+}
+
 function pg_explorer_file_payload($file, $user)
 {
     $access_control_type = get_access_control_type($file['folder']);
@@ -924,6 +940,17 @@ function pg_explorer_file_payload($file, $user)
     // size once the first frame has read them (includes/fn/video_frame.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
     $video = pg_video_list_details($file['name'], $file['id'], $attachment);
+
+    // Made in the Artifact Canvas: its kind and how many versions it keeps.
+    // Read once for all the rows of a list.
+    static $artifacts = null;
+
+    if ($artifacts === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/explorer_artifacts.php');
+        $artifacts = pg_artifacts_map();
+    }
+
+    $artifact = $artifacts[(int) $file['id']] ?? array('kind' => '', 'versions' => 0);
 
     return array(
         'kind' => 'file',
@@ -961,7 +988,9 @@ function pg_explorer_file_payload($file, $user)
         // The right-click menu's "Edit in Artifact Canvas" for a
         // presentation, under the file window's rule
         // (pg_explorer_office_canvas_door()).
-        'pptx_canvas' => ($type === 'pptx') && pg_explorer_office_copy_allowed($file) && !pg_files_include_erp_document(array($file['id'])),
+        'pptx_canvas' => ($type === 'pptx') && pg_explorer_office_copy_allowed($file) && !isset(pg_explorer_erp_presentations()[(int) $file['id']]),
+        'artifact' => $artifact['kind'],
+        'artifact_versions' => $artifact['versions'],
         'edit_url' => PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . (int) $file['id'] . '&window=1');
 }
 
@@ -1011,7 +1040,7 @@ function pg_explorer_folder_counts()
 {
     $counts = array();
 
-    $rows = db_items("SELECT folder_parent AS id, COUNT(*) AS total FROM folder WHERE folder_parent != '0' GROUP BY folder_parent");
+    $rows = db_items("SELECT folder_parent AS id, COUNT(*) AS total FROM folder WHERE folder_parent != '0'" . pg_folders_hidden_sql('folder_id') . " GROUP BY folder_parent");
     if ($rows) {
         foreach ($rows as $row) {
             $counts[(int) $row['id']]['folders'] = (int) $row['total'];
@@ -1115,7 +1144,7 @@ function pg_explorer_folder_totals($counts, $parents, $bin_id = 0)
 }
 
 // Of the folder rows a listing read, the ones it may show: a row must be in
-// the folder map, which leaves out other people's direct-message folders, and
+// the folder map, which leaves out what this person is not shown, and
 // must not be in $binned, a set of folder ids (id => true) in the Recycle
 // Bin that the listing leaves out: outside the bin, the bin is reached
 // through its own toolbar entry and a binned folder through the bin, never

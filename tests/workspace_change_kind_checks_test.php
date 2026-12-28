@@ -21,6 +21,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Every kind an assistant's own files add is sent to the check of its file.
@@ -28,7 +29,7 @@ function test_workspace_change_kind_checks_are_asked()
 {
 	$source = pg_test_function_source('ws_change_check');
 	$checks = array(
-		'ws_ai_nk_check'       => array('note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group'),
+		'ws_ai_nk_check'       => array('note_keep', 'note_copy', 'channel_note', 'channel_message', 'note_word', 'note_group'),
 		'ws_ai_wf_check'       => array('channel_file', 'message_file'),
 		'ws_ai_pk_check'       => array('own_status', 'own_quiet_hours', 'own_plan'),
 		'ws_ai_campaign_check' => array('campaign', 'contact_group', 'event_location'),

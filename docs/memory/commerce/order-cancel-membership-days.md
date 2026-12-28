@@ -5,7 +5,7 @@ module: order_membership_back
 ---
 
 ## What happens to the membership days of a cancelled order?
-- `process_order_cancellation()` calls `pg_order_membership_take_back($order_id)` after the folder access; `pg_return_refund()` calls it with the returned units. Rule: `workflow/decisions-made-product-281.md`, the one of `order-cancel-folder-access.md`, whose pure functions it calls (`pg_order_folder_access_revoked()`, `_left()`, `_bought_until()`, `_held()`).
+- `process_order_cancellation()` calls `pg_order_membership_take_back($order_id)` after the folder access; a return's refund and a refund by lines call it with their units (`order-refund-by-lines-gives-back.md`). Rule: `workflow/decisions-made-product-281.md`, the one of `order-cancel-folder-access.md`, whose pure functions it calls (`pg_order_folder_access_revoked()`, `_left()`, `_bought_until()`, `_held()`).
 - The lines' days x units, less what refunded returns took, come off the end in calendar days (`pg_order_membership_back_plan()`, pure). An end that is today stays: the last day counts.
 - Days other orders paid for stay: `pg_order_membership_bought_lines()` reads the live orders of every contact with the member id, by the contact each renewed (`order-access-contact.md`). A used-up January order cancelled in June leaves June's days. Days staff added stay as well.
 - An end in the past closes the membership as an expiry does: the end is yesterday, the member id stays, the contact leaves the membership contact group at once (not a row a rule wrote, as `membership_job.php`).
@@ -28,7 +28,7 @@ module: order_membership_back
 - `view_order.php` puts it before the event places with `pg_order_membership_cancel_effects_with()`; the line is built in the module, not in `pg_order_cancel_effects()`.
 
 ## Which cancels go through it?
-- All: the order screen, the list and its bulk cancel, the customer's own, the API, the Workspace, the unpaid transfer job and the marketplace sync call `process_order_cancellation()`. A refund on the order screen that is not the full amount takes nothing back, as for folder access.
+- All: the order screen, the list and its bulk cancel, the customer's own, the API, the Workspace, the unpaid transfer job and the marketplace sync call `process_order_cancellation()`. A refund of an amount on the order screen that is not the full amount names no line and takes nothing back, as for folder access.
 
 ## Tests?
 - `tests/order_membership_back_test.php`.

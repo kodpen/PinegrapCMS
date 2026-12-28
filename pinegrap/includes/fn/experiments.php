@@ -360,7 +360,9 @@ function pg_experiment_request_excluded(array $r)
  */
 function pg_experiment_request_context($mode = '')
 {
-    $staff = defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ROLE') && ((int) USER_ROLE < 3);
+    // Staff who act as a customer too: they get the live page, uncounted.
+    $staff = (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ROLE') && ((int) USER_ROLE < 3))
+        || pg_consent_staff_session($_SESSION['software'] ?? null);
 
     return array(
         'bot' => function_exists('pg_request_is_automated') && pg_request_is_automated(),

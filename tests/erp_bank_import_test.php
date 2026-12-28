@@ -619,7 +619,7 @@ function test_erp_bank_line_hashes_count_repeats_per_file()
 // left once its returns are taken off.
 function test_erp_bank_open_invoice_query_invoices_only()
 {
-	$sql = erp_bank_open_invoice_query('sales', 'TRY', true, 30000);
+	$sql = erp_bank_open_invoice_query('sales', 'TRY', true, array(30000, 500));
 
 	pg_assert_contains("i.doc_type = 'invoice'", $sql, 'invoices only');
 	pg_assert_contains("i.direction = 'sales'", $sql, 'money in closes a sale');
@@ -627,10 +627,11 @@ function test_erp_bank_open_invoice_query_invoices_only()
 	pg_assert_contains("COALESCE(ret.returned, 0)", $sql, 'by what they gave back');
 	pg_assert_contains("r.doc_type = 'return'", $sql, 'returns only');
 	pg_assert_contains("r.status <> 'cancelled'", $sql, 'a cancelled return gives nothing back');
-	pg_assert_contains("= '30000'", $sql, 'the amount');
-	pg_assert_contains("LIMIT 2", $sql, 'one is told from several');
+	pg_assert_contains("IN (30000, 500)", $sql, 'the amounts');
+	pg_assert_contains("AS open_amount", $sql, 'what each still asks for');
+	pg_assert_true(strpos($sql, 'LIMIT') === false, 'every invoice of the amounts, so one is told from several');
 
-	pg_assert_contains("i.direction = 'purchase'", erp_bank_open_invoice_query('purchase', 'TRY', true, 850), 'money out closes a purchase');
+	pg_assert_contains("i.direction = 'purchase'", erp_bank_open_invoice_query('purchase', 'TRY', true, array(850)), 'money out closes a purchase');
 }
 
 // The currency rule is the one erp_post_receipt() applies: with foreign
@@ -639,13 +640,13 @@ function test_erp_bank_open_invoice_query_invoices_only()
 // booked one to one among them.
 function test_erp_bank_open_invoice_query_currency()
 {
-	$home = erp_bank_open_invoice_query('sales', 'try', true, 100);
+	$home = erp_bank_open_invoice_query('sales', 'try', true, array(100));
 
 	pg_assert_contains("i.currency = 'TRY'", $home, 'the line currency, upper case');
 	pg_assert_true(strpos($home, "i.currency = ''") === false, 'no blank-currency alternative');
-	pg_assert_contains("i.currency = 'USD'", erp_bank_open_invoice_query('sales', 'USD', true, 100), 'foreign currency');
-	pg_assert_contains("i.currency = 'USD'", erp_bank_open_invoice_query('sales', "US'D", true, 100), 'letters only');
-	pg_assert_contains("(i.currency IN ('', 'TRY') OR i.exchange_rate = 1)", erp_bank_open_invoice_query('sales', 'TRY', false, 100), 'FX off: only what is in the store currency');
+	pg_assert_contains("i.currency = 'USD'", erp_bank_open_invoice_query('sales', 'USD', true, array(100)), 'foreign currency');
+	pg_assert_contains("i.currency = 'USD'", erp_bank_open_invoice_query('sales', "US'D", true, array(100)), 'letters only');
+	pg_assert_contains("(i.currency IN ('', 'TRY') OR i.exchange_rate = 1)", erp_bank_open_invoice_query('sales', 'TRY', false, array(100)), 'FX off: only what is in the store currency');
 }
 
 // With foreign currencies off (ERP_FX_ENABLED undefined under the runner) a

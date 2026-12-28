@@ -252,10 +252,11 @@ function pg_stock_waiting_plan_now($product_id, $total = null)
 }
 
 /**
- * One line's take: the units leave the stock by the guarded writer, then the
- * line is raised only while it still holds the figure it was read with and
- * its order still stands. A line that another writer changed meanwhile (a
- * cancel) gives the units back at once.
+ * One line's take: the line is locked first, so it still holds the figure it
+ * was read with and its order still stands, then the units leave the stock by
+ * the guarded writer and the line is raised. All in one transaction: a server
+ * that stops in between leaves no unit that is neither in the stock nor on
+ * the line, and none is taken twice when the line is served again.
  *
  * @param int   $product_id
  * @param array $line  pg_stock_waiting_plan()'s line
@@ -264,35 +265,34 @@ function pg_stock_waiting_plan_now($product_id, $total = null)
  */
 function pg_stock_waiting_take($product_id, array $line, $units)
 {
-    $ref = (string) $line['order_number'];
-    $options = array('note' => pg_log_lang(array('string' => 'Taken for an order that waited for the goods.')));
+    $table = ($line['row_table'] === 'order_item_components') ? 'order_item_components' : 'order_items';
 
-    $taken = pg_stock_change_from_row($product_id, $line['location_id'],
+    db("START TRANSACTION");
+
+    $waits = db_value("SELECT " . $table . ".id FROM " . $table . "
+        INNER JOIN orders ON orders.id = " . $table . ".order_id
+        WHERE (" . $table . ".id = '" . (int) $line['row_id'] . "')
+            AND (" . $table . ".stock_taken = '" . (int) $line['taken'] . "')
+            AND (orders.status IN ('complete', 'exported'))
+        FOR UPDATE");
+
+    $taken = $waits ? pg_stock_change_from_row($product_id, $line['location_id'],
         function ($at_location) use ($units) {
             return -pg_stock_sale_amount($units, $at_location);
         },
-        'checkout', $ref, $options);
+        'checkout', (string) $line['order_number'],
+        array('note' => pg_log_lang(array('string' => 'Taken for an order that waited for the goods.')), 'transaction' => false)) : array('ok' => false);
 
     $got = $taken['ok'] ? -(int) $taken['delta'] : 0;
 
     if ($got <= 0) {
-        return 0;
-    }
-
-    $table = ($line['row_table'] === 'order_item_components') ? 'order_item_components' : 'order_items';
-
-    db("UPDATE " . $table . "
-        INNER JOIN orders ON orders.id = " . $table . ".order_id
-        SET " . $table . ".stock_taken = '" . ((int) $line['taken'] + $got) . "'
-        WHERE (" . $table . ".id = '" . (int) $line['row_id'] . "')
-            AND (" . $table . ".stock_taken = '" . (int) $line['taken'] . "')
-            AND (orders.status IN ('complete', 'exported'))");
-
-    if (mysqli_affected_rows(db::$con) < 1) {
-        pg_stock_change($product_id, $line['location_id'], $got, 'checkout', $ref, $options);
+        db("ROLLBACK");
 
         return 0;
     }
+
+    db("UPDATE " . $table . " SET stock_taken = '" . ((int) $line['taken'] + $got) . "' WHERE id = '" . (int) $line['row_id'] . "'");
+    db("COMMIT");
 
     return $got;
 }
@@ -324,8 +324,8 @@ function pg_stock_waiting_serve($product_id, $was_out)
     $given = 0;
     $orders = array();
 
-    // Another pass only when a line was lost to another writer: its units
-    // are back and the next line may take them.
+    // Another pass only when a line was lost to another writer: the next line
+    // may take its units.
     for ($pass = 0; $pass < 3; $pass++) {
         $lost = false;
 

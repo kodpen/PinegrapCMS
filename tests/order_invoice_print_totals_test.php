@@ -77,3 +77,15 @@ function test_order_print_totals_missing_columns()
 	pg_assert_same(array('subtotal', 'total'), _order_print_totals_keys($rows));
 	pg_assert_same(500, $rows[1]['amount']);
 }
+
+function test_order_print_totals_names_the_store_credit()
+{
+	$rows = pg_order_print_totals(
+		array('subtotal' => 5000, 'gift_card_discount' => 3000, 'total' => 2000),
+		array(array('key' => 'credit', 'label' => 'Store credit', 'amount' => 1000), array('key' => 'cards', 'label' => 'Gift Card', 'amount' => 2000))
+	);
+
+	pg_assert_same(array(null, 'Store credit', 'Gift Card', null), array_map(function ($row) { return $row['label'] ?? null; }, $rows));
+	pg_assert_same(array(5000, 1000, 2000, 2000), array_column($rows, 'amount'));
+	pg_assert_true($rows[1]['negative'] && $rows[2]['negative'], 'both taken off');
+}

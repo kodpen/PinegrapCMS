@@ -321,7 +321,7 @@ function ws_wtable_flow_notes($compiled)
     }
 
     if (!empty($compiled['left_out'])) {
-        $notes[] = lang(array('string' => 'A flow holds at most {var:1} boxes: {var:2} rows were left out.', 'vars' => array((defined('WS_FLOW_MAX_NODES') ? WS_FLOW_MAX_NODES : 100), (int) $compiled['left_out'])));
+        $notes[] = lang(array('string' => 'A flow holds at most {var:1} boxes; rows left out: {var:2}.', 'vars' => array((defined('WS_FLOW_MAX_NODES') ? WS_FLOW_MAX_NODES : 100), (int) $compiled['left_out'])));
     }
 
     return $notes;

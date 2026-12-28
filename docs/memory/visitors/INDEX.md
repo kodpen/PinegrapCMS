@@ -32,14 +32,17 @@
 - lead-touch-hunt.md: Bug hunt of the first and last touch (lead_touch.php, its save paths) and the Lead sources screen (PR #16393): what was fixed, what read clean, what was left and why
 - lead-touch-repair-step.md: Upgrade step 11.0.336 writes the lead and customer rows of the contacts passed over before #16460 and #16487: which act, its moment, the indexed reads, the walk and its pauses, safe to run twice
 - lead-touch-save-paths.md: The save paths that call pg_lead_became(): form, site order, payment callback, counter sale, marketplace order, booking, deposit booking, paid invoice
+- llms-pages-kept.md: The page list of llms.txt kept an hour in data/cache/llms-pages.txt: what makes it again, who makes it, what the others get meanwhile, what is never kept, figures
 - page-canonical-robots-directives.md: A page's own canonical address and noarchive / max-snippet (page.canonical_url, noarchive, max_snippet; 11.0.22, #802): storage, where it applies, languages, editors, PHP/JS twin.
-- page-clicks-designer-layer.md: The designer's Clicks layer (part clicks #10056, wired #10715): View menu row, palette row and panel, the read page_clicks, sdDesign.clicks, badges, tenth lines, side list, empty state [decision: here]
+- page-clicks-designer-layer.md: The designer's Clicks layer (part clicks #10056, wired #10715): View menu row, palette row and panel, the read page_clicks, sdDesign.clicks, badges, tenth lines, side list, empty state
 - page-clicks-hunt.md: Bug hunt of Visitors › Clicks and scrolling (2026-12-18, #16504): section, Turn on button, script, page_clicks.php, the API route; what was fixed, read clean, left
 - page-clicks-scope.md: What the clicks and scroll depth counter is for and where it stops: the owner's and the architect's lines of 2026-11-16 (polls 67 and 75, messages 5763, 5774), the bounds, what is left out, whose look [decision: here]
 - page-clicks-script.md: The clicks and scroll depth script (pg_clicks.src.js, CM2 #9946): who gets it, how it names and folds an element, the depth, the one request it shares with the speed beacon, the consent check
 - page-clicks-switch.md: The Clicks and scrolling switch (CM3 #9913): the page_clicks settings text, its one reader and one saver in page_clicks.php, who may turn it on and from where [decision: here]
 - page-clicks.md: Clicks and scroll depth counter (page_click_daily, #9902): row kinds, the beacon in page_view.php and its gate, the fold, the 200-element bound, figures, 400-day sweep, the hunt of 10214 [decision: decisions-made-schema-23.md]
 - page-noindex-switch.md: What the per-page noindex/nofollow switch does (meta tag, header, sitemap; no robots.txt line), its four screens, the sitemap query rule, the PHP/JS lockstep (2026.4.3). [decision: decisions-made-product-167.md]
+- page-trouble-counts.md: Three counts beside Clicks and scrolling (SK18a): rage clicks, dead clicks, forms left; what counts, what cannot, whose words are kept, the bounds [decision: here]
+- page-trouble-field-names.md: "Form left" names a field by its label where the beacon sent the number of its form_fields row (system layouts draw no label): which names are read, the page's own rows only, joined rows, what stays
 - page-view-beacon-session-wait.md: Why page_view.php had slow hits (PR #17289): beacons waited for the session lock behind the next page; the speed beacon alone opens no session now; what still waits
 - page-view-beacon.md: How a visit answered from the page file cache is still counted (PR #1402): the signed beacon in the stored copy, page_view.php, what it counts and what it cannot
 - page-vitals-beacon.md: Real-user LCP/INP/CLS beacon into page_vitals_hourly (11.0.149, #5040): which pages carry it, day-signed page id, rate limit, validation, buckets, upsert, 400-day sweep
@@ -72,8 +75,10 @@
 - site-search-term-turkish-i.md: How a site search term is lower-cased for the rollup on a Turkish page (I becomes ı, İ becomes i) and elsewhere; why the four letters are not folded to one key (#13804) [decision: decisions-made-product-170.md]
 - site-search-terms-on-visit.md: Who writes visitors.site_search_terms, and why the search widget writes it only on the first results page
 - sitemap-cache.md: sitemap.xml kept in data/cache/sitemap.txt under config.page_cache_generation with a one-hour lifetime (#2054): what redraws it, what waits for the lifetime, the lock, the wait with no copy, the purge
+- sitemap-designed-calendar-events.md: Calendar events in sitemap.xml (#20824), of a designed page's calendar widget and of a classic calendar page: which are listed, under which address, how doubles are avoided
 - sitemap-listed-pages.md: Which pages sitemap.xml lists bare: the page types (pg_sitemap_page_types()), designed pages whose system widget stands in for an unlisted type, the home page exception, detail pages vs their records
 - sitemap-noindex-hunt.md: Bug hunt of sitemap.xml and the noindex rules (2026-12-17): the 50 MB file limit a translated sitemap broke, and what read clean (queries, folders, bin, drafts, escaping, lastmod, robots.txt)
+- staff-session-counts-nothing.md: Staff who browse as a customer ("Log in as User", ghost) run no Google tag, no script marked for the cookie notice and none of the site's statistics; which doors ask, what still goes out, the price [decision: here]
 - translation-head-alternates.md: When a drawn page names its language versions (hreflang links) in its head: own address, none named yet, and not noindex under any language policy
 - translation-index-verdict.md: The "reviewed" policy's one rule for a translated page's robots meta, alternates and sitemap.xml: only the page's own words count; no kept answer means not offered; what drops or keeps it [decision: decisions-made-product-38.md, decisions-made-schema-66.md]
 - translation-item-verdict.md: The reviewed policy's kept answer for an item address below a page (/blog-detay/<item>): page_item_translations, who writes, reads and drops it, the schema probe (#13081) [decision: decisions-made-schema-66.md]
@@ -106,6 +111,7 @@
 - visitor-rollup-backfill-runtime.md: Backfill runtime rules for visitor rollups: MySQL time zone sync, interruptible steps split across versions, ceiling read order, rollup_ready recheck.
 - visitor-rollup-consistency.md: Keeping the two visitor summary tables consistent: both must SUM(page_views), running-total race with backfill, and rebuilding derived data (2026.3.8).
 - visitor-rollup-tables.md: The hourly visitor summary tables (visitor_stats_hourly, visitor_content_hourly), bucket_key hashing, and how content items are identified (2026.3.4).
+- visitor-screens-measured-large.md: Seconds of every visitor screen, report and export with a million visits over two years on MariaDB and MySQL (2026-12-26): what was over 1 s, its slowest query, what was mended
 - visitor-statistics-hunt.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - visitor-table-size-figures.md: Where the visitor card, the System Status line and the shrink/move before-after sizes get their record count and file size, and how each figure says its source
 - visitor-texts-hunt.md: Hunt of the referring address and user agent list (visitor_texts): writer, readers, prune, Database Engine count; what was fixed, what read clean, what was left
@@ -114,6 +120,8 @@
 - visitors-content.md: The content section of visitors.php: most viewed pages with records among them, products and groups from the content rollup, landing pages with the home folded, each with its earlier figure
 - visitors-conversions.md: The conversions section of the Visitors overview (includes/visitors/conversions.php): which tiles, the conversion rate, the funnel, the chart by grain, commerce off, the empty state
 - visitors-google.md: The Google search section of visitors.php: its window ending on the latest day with figures, tiles, top lists, the two opportunity rules, the unlinked card
+- visitors-large-site.md: Visitors and Content review on a site with 50,000 pages and 6.5 million hourly content rows: what took the time, how the views are read now, the figures on MariaDB and MySQL
+- visitors-late-sections.md: The costly sections of the Visitors overview fetch themselves after the page over a long period of a large site: which, when, the request, its rights, one at a time, no script, seconds
 - visitors-pages-window.md: The days the Visitors "Pages and Google" table counts: the Google window, its clip to the first downloaded day, the heading over the Google columns and the note [decision: here]
 - visitors-pages.md: The pages section of visitors.php and the visitor_pages module: Google figures joined per page to visits, views, forms, orders and SEO score on pg_visitor_page_key()
 - visitors-places.md: The places and devices section of the Visitors overview (includes/visitors/places.php): country and city top lists, device and first/return split bars, where a place comes from

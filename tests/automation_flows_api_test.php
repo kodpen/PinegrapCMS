@@ -23,6 +23,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/modules.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows_alone.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
 
 // Merged alone only with the Workspace off and the flow tables there.
 function test_automation_flows_api_module_switch()

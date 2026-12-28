@@ -337,7 +337,8 @@ function pg_user_list_view($user, $filter)
             contacts.first_name as contact_first_name,
             contacts.last_name as contact_last_name,
             contacts.company as contact_company,
-            contacts.email_address as contact_email_address';
+            contacts.email_address as contact_email_address,
+            contacts.business_country as contact_country';
     }
 
     // The default view sorts by the member id, so it joins the contact too.
@@ -347,7 +348,7 @@ function pg_user_list_view($user, $filter)
         . ($is_default ? '' : ' LEFT JOIN page AS start_page ON start_page.page_id = user.user_home');
 
     // The search box looks in the columns the row shows as text.
-    $search_columns = array('user.user_username');
+    $search_columns = array(pg_name_search_column('user.user_username'));
     $search_labels = array();
 
     if ($is_default) {
@@ -355,12 +356,12 @@ function pg_user_list_view($user, $filter)
     } else {
         $search_columns[] = 'user.user_email';
         $search_columns[] = 'start_page.page_name';
-        $search_columns[] = 'user_2.user_username';
+        $search_columns[] = pg_name_search_column('user_2.user_username');
     }
 
     if ($shows_contact) {
         foreach (array('nickname', 'salutation', 'first_name', 'last_name', 'suffix') as $contact_column) {
-            $search_columns[] = 'contacts.' . $contact_column;
+            $search_columns[] = pg_name_search_column('contacts.' . $contact_column);
         }
     }
 
@@ -408,6 +409,7 @@ function pg_user_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_users',
+        'records' => 'user_account',
         'columns' => $view['columns'],
         'from' => $view['from'],
         'where' => $view['where'],
@@ -703,6 +705,7 @@ function pg_user_list_row($row, $view, $providers)
             'last_name'     => $row['contact_last_name'] ?? '',
             'company'       => $row['contact_company'] ?? '',
             'email_address' => $row['contact_email_address'] ?? '',
+            'business_country' => $row['contact_country'] ?? '',
         )));
 
         $cells['user_contact'] = ($contact_name != '')
@@ -710,6 +713,7 @@ function pg_user_list_row($row, $view, $providers)
             : pg_list_cell('&nbsp;');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
     $all = pg_list_cell(lang('All'), 'align-middle text-center');
 
     switch ($filter) {
@@ -720,7 +724,7 @@ function pg_user_list_row($row, $view, $providers)
                 "SELECT folder.folder_id, folder.folder_name
                 FROM folder
                 LEFT JOIN aclfolder ON aclfolder.aclfolder_folder = folder.folder_id
-                WHERE ((aclfolder_user = ?) AND (aclfolder_rights = '1'))
+                WHERE ((aclfolder_user = ?) AND (aclfolder_rights = '1'))" . pg_folders_hidden_sql('folder.folder_id') . "
                 ORDER BY folder_name ASC", array((string) $id))), 'folder', lang('Folders'));
             break;
 
@@ -733,7 +737,7 @@ function pg_user_list_row($row, $view, $providers)
                     "SELECT folder.folder_id, folder.folder_name, folder.folder_parent
                     FROM folder
                     LEFT JOIN aclfolder ON aclfolder.aclfolder_folder = folder.folder_id
-                    WHERE ((aclfolder_user = ?) AND (aclfolder_rights = '2'))
+                    WHERE ((aclfolder_user = ?) AND (aclfolder_rights = '2'))" . pg_folders_hidden_sql('folder.folder_id') . "
                     ORDER BY folder_name ASC", array((string) $id));
 
                 // The list stops at the top folder: below it, every folder is in.

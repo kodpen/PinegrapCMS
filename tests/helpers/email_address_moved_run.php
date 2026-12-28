@@ -23,6 +23,7 @@ define('PATH', '/');
 define('SOFTWARE_DIRECTORY', 'pinegrap');
 
 $pg_moved_input = json_decode((string) $argv[1], true);
+$_SESSION = array();
 $pg_moved_seen = array('writes' => array(), 'audit' => array());
 
 require_once(__DIR__ . '/email_sql.php');
@@ -57,6 +58,12 @@ function pg_schema_has($table, $column = '')
 	global $pg_moved_input;
 	return !in_array($table . '.' . $column, $pg_moved_input['missing'] ?? array(), true);
 }
+
+// The account that makes a visitor's change (input user), whose stored
+// address and proof the values answer.
+function pg_session_signed_in() { global $pg_moved_input; return !empty($pg_moved_input['user']); }
+function pg_session_user_id($session) { global $pg_moved_input; return $pg_moved_input['user']; }
+function pg_user_email_verified_at_column() { return true; }
 
 function db_item($sql) { return null; }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }

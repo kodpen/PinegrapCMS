@@ -68,7 +68,9 @@
  * pg_site_session_zone_set() of includes/fn/site_time_sql.php (which needs
  * nothing else and is loaded where it is used), the pure functions of
  * includes/fn/duration_field.php (the same), pg_form_payment_ended_sql() of
- * includes/fn/form_payments.php (the same), and PHP itself. Queries go
+ * includes/fn/form_payments.php (the same), pg_cf_option_answers() and
+ * pg_cf_option_answers_sql() of includes/fn/form_option_answers.php (the
+ * same), and PHP itself. Queries go
  * through pg_record_file_rows(), which answers a failed query with no rows,
  * so a database without the visual editor's tables keeps the file closed
  * instead of ending the request.
@@ -518,8 +520,24 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false, $page = n
             }
         }
 
+        // A renamed option finds the answers under every value it had, as the
+        // list does it, so the list and its files open for the same records.
+        $option = null;
+        if ($own === null && $reference === null && $value !== '' && !empty($row['rules'])
+            && ($operator === 'is equal to' || $operator === 'is not equal to')
+            && in_array($type, array('pick list', 'radio button', 'check box'), true)) {
+            require_once(dirname(__FILE__) . '/fn/form_option_answers.php');
+            $option = pg_cf_option_answers(array('rules' => $row['rules']), array_column(pg_record_file_rows(
+                "SELECT value FROM form_field_options WHERE form_field_id = '" . $field_id . "'"), 'value'), $value);
+        }
+
         if ($own !== null) {
             $operand_1 = $own['sql'];
+        } elseif ($option !== null) {
+            $operand_1 = pg_cf_option_answers_sql($option, $field_id, 'escape');
+            $operator  = ($operator === 'is equal to') ? 'is greater than' : 'is equal to';
+            $value     = '0';
+            $dynamic   = '';
         } elseif (($type === 'pick list' && $multiple === 1) || $type === 'check box') {
             if ($operator === 'is equal to' || $operator === 'is not equal to') {
                 $operand_1 = "(SELECT COUNT(*) FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') AND (form_data.data = '" . escape($value) . "'))";
@@ -1189,6 +1207,96 @@ function pg_record_file_page_view_passes($cfg, $page_id, $form_id, $viewer)
 }
 
 /**
+ * Whether a filter of a record view compares a field with the person reading
+ * (pg_sw_filters_compare_viewer()).
+ *
+ * @param array $cfg
+ * @return bool
+ */
+function pg_record_file_view_compares_reader($cfg)
+{
+    foreach (pg_record_file_merge_filters(array(), $cfg) as $filter) {
+        if (is_array($filter) && in_array($filter['dynamic_value'] ?? '', array('viewer', 'viewers email address'), true)) return true;
+    }
+    return false;
+}
+
+/**
+ * Whether a record view keeps one record of its form out for everybody: its
+ * filters can be read, none compares the person reading, and the record does
+ * not pass them. The twin of pg_comment_record_refuses().
+ *
+ * @param array $cfg
+ * @param int   $page_id
+ * @param int   $form_id
+ * @return bool
+ */
+function pg_record_file_page_view_refuses($cfg, $page_id, $form_id)
+{
+    if (pg_record_file_page_view_access($cfg) === 'submitter_only') return false;
+    if (pg_record_file_view_compares_reader($cfg)) return false;
+    $filters = pg_record_file_merge_filters(array(), $cfg);
+    $form_page_id = pg_record_file_page_view_form($cfg);
+    if ($filters) {
+        pg_record_file_site_zone();
+        $clause = pg_record_file_filter_sql($filters, pg_record_file_form_fields($form_page_id), true, array(
+            'viewer'       => array('username' => '', 'email_address' => ''),
+            'form_page_id' => $form_page_id,
+        ));
+        if ($clause['closed']) return false;
+    }
+    return !pg_record_file_page_view_passes($cfg, $page_id, $form_id, array('username' => '', 'email_address' => ''));
+}
+
+/**
+ * Whether a record view has a filter about the record itself, so its page
+ * takes the comments of pages the record left (pg_comment_record_takes()).
+ *
+ * @param array $cfg
+ * @return bool
+ */
+function pg_record_file_view_filters_records($cfg)
+{
+    foreach (pg_record_file_merge_filters(array(), $cfg) as $filter) {
+        if (is_array($filter) && (string)($filter['field'] ?? '') !== ''
+            && !in_array($filter['dynamic_value'] ?? '', array('viewer', 'viewers email address'), true)) return true;
+    }
+    return false;
+}
+
+/**
+ * The live pages that carry a record view of a form and have their comments
+ * on, and whether this visitor may view each.
+ *
+ * @param int $form_page_id
+ * @return array page id => bool
+ */
+function pg_record_file_view_pages($form_page_id)
+{
+    $sids = array();
+    foreach (pg_record_file_rows(
+        "SELECT id, system_region_config FROM shared_components
+         WHERE system_region_config LIKE '%\"regionType\":\"form_item_view\"%'") as $row) {
+        $cfg = json_decode((string)$row['system_region_config'], true);
+        if (is_array($cfg) && pg_record_file_page_view_form($cfg) === (int)$form_page_id) $sids[] = (int)$row['id'];
+    }
+    $ids = array();
+    foreach (pg_record_file_widget_pages($sids) as $pages) {
+        foreach ($pages as $page) {
+            if (!$page['binned'] && !$page['draft']) $ids[$page['page_id']] = (bool)$page['viewable'];
+        }
+    }
+    if (!$ids) return array();
+    $live = array_column(pg_record_file_rows(
+        "SELECT page_id FROM page
+         INNER JOIN folder ON page.page_folder = folder.folder_id
+         WHERE page_id IN (" . implode(',', array_keys($ids)) . ") AND comments = 1"
+            . (pg_auth_column_exists('folder', 'folder_archived') ? " AND folder.folder_archived = '0'" : '')
+            . (pg_auth_column_exists('page', 'unpublish_at') ? " AND ((unpublish_at = 0) OR (unpublish_at > '" . time() . "'))" : '')), 'page_id');
+    return array_intersect_key($ids, array_flip(array_map('intval', $live)));
+}
+
+/**
  * A form's fields as pg_record_file_filter_sql() takes them.
  *
  * @param int $form_page_id
@@ -1199,6 +1307,7 @@ function pg_record_file_form_fields($form_page_id)
     $fields = array();
     $kinds  = (pg_auth_column_exists('form_fields', 'collection_kind') && pg_auth_column_exists('form_fields', 'reference_page_id'))
         ? ', collection_kind, reference_page_id' : '';
+    if (pg_auth_column_exists('form_fields', 'rules')) $kinds .= ", IF(rules LIKE '%\"earlier\"%', rules, '') AS rules";
     foreach (pg_record_file_rows(
         "SELECT id, name, type, multiple" . $kinds . " FROM form_fields
          WHERE page_id = '" . (int)$form_page_id . "'
@@ -1603,7 +1712,9 @@ function pg_record_file_classic_standard_sql()
         'submitted_date_and_time'       => pg_site_datetime_sql('forms.submitted_timestamp'),
         'last_modifier'                 => 'last_modifier.user_username',
         'last_modified_date_and_time'   => pg_site_datetime_sql('forms.last_modified_timestamp'),
-        'number_of_views'               => 'submitted_form_info.number_of_views',
+        'number_of_views'               => "(SELECT ROUND(SUM(pg_seen.number_of_views / (SELECT COUNT(*) FROM submitted_form_info AS pg_twin
+                WHERE pg_twin.submitted_form_id = pg_seen.submitted_form_id AND pg_twin.page_id = pg_seen.page_id)))
+            FROM submitted_form_info AS pg_seen WHERE pg_seen.submitted_form_id = forms.id)",
         'number_of_comments'            => 'submitted_form_info.number_of_comments',
         'newest_comment_name'           => 'newest_comment.name',
         'newest_comment'                => 'newest_comment.message',
@@ -1908,6 +2019,13 @@ function pg_record_file_anonymous_access($file_id)
     if ($file_id <= 0) return false;
     if (isset($cache[$file_id])) return $cache[$file_id];
     $cache[$file_id] = false;
+
+    // A picture's copy in a language of the site is as open as its source.
+    $copy = pg_record_file_rows(
+        "SELECT files.id AS source_id FROM file_translation
+         LEFT JOIN files ON files.id = file_translation.file_id
+         WHERE file_translation.picture_file_id = '" . $file_id . "' LIMIT 1");
+    if ($copy) return $cache[$file_id] = pg_record_file_anonymous_access((int)$copy[0]['source_id']);
 
     $file = pg_record_file_rows("SELECT folder, attachment FROM files WHERE id = '" . $file_id . "' LIMIT 1");
     if (!$file || !pg_record_file_folder_public($file[0]['folder'])) return false;

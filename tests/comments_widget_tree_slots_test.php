@@ -213,7 +213,7 @@ function test_comments_tree_slots_editor()
 function test_comments_tree_slots_rating_stars()
 {
 	$html = pg_comments_rating_input_html(3);
-	pg_assert_contains('role="radiogroup" aria-label="Rating" data-pg-comment-stars', $html, 'a labelled radio group');
+	pg_assert_contains('role="radiogroup" aria-label="Rating" aria-required="true" data-pg-comment-stars', $html, 'a labelled radio group');
 	pg_assert_same(5, substr_count($html, 'type="radio" class="btn-check" name="rating"'), 'five radios named rating');
 	for ($i = 1; $i <= 5; $i++) {
 		pg_assert_contains('id="comment_rating_' . $i . '" value="' . $i . '"', $html, 'radio ' . $i);
@@ -226,7 +226,7 @@ function test_comments_tree_slots_rating_stars()
 	pg_assert_false((bool) preg_match('#<span aria-hidden="true">\d</span>#', $html), 'no number shown');
 	pg_assert_contains('<span class="visually-hidden">3 out of 5</span>', $html, 'each star said in words');
 	pg_assert_false(strpos($html, 'style='), 'no inline style');
-	pg_assert_same(5, substr_count(pg_comments_rating_input_html(null), 'data-pg-star-on>'), 'five filled by default');
+	pg_assert_same(5, substr_count(pg_comments_rating_input_html(null), '<span class="text-body-tertiary" data-pg-star-off>'), 'five outlines by default');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
 	pg_assert_contains("form.find('[data-pg-comment-stars]')", $js, 'the stars refill on a change');

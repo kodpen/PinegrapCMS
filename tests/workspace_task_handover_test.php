@@ -17,6 +17,10 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
@@ -96,6 +100,7 @@ function workspace_task_handover_test_not_here()
 		'ws_api_task_labels_set'     => array('neither', 'labels'),
 		'ws_task_field_panel_action' => array('neither', 'a field\'s value'),
 		'ws_task_item_add'           => array('neither', 'a checklist item'),
+		'pg_feedback_followup_comment' => array('neither', 'a survey\'s later comment in the description'),
 
 		// No person's hand-over.
 		'ws_flow_step_task'   => array('job', 'a flow'),

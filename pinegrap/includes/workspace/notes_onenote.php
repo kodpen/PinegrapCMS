@@ -205,7 +205,7 @@ function ws_note_onenote_get($connection_id, $url, $max_body = 1048576, $call = 
         $out['wait'] = ws_note_onenote_retry_after($result);
 
         if (($attempt > 0) || ($out['wait'] > WS_NOTE_ONENOTE_WAIT_MAX)) {
-            $out['error'] = lang(array('string' => 'OneNote is busy and asks to wait {var:1} seconds. Try again then.', 'vars' => $out['wait']));
+            $out['error'] = lang(array('string' => 'OneNote is busy and asks to wait {var:1} second{suffix:1}. Try again then.', 'vars' => $out['wait'], 'suffix' => (((int) $out['wait']) === 1) ? '' : 's'));
 
             return $out;
         }

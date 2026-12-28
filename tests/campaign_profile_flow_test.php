@@ -51,7 +51,7 @@ function campaign_profile_flow_test_facts($profiles, $stats = array())
 
 	foreach ($profiles as $id => $profile) {
 		$facts['texts'][$id] = array($profile['subject'], $profile['body']);
-		$event = pg_profile_flow_event($profile['action']);
+		$event = pg_profile_flow_profile_event($profile);
 
 		if ($event !== '') {
 			$facts['outputs'][$event] = array_map(function ($output) {
@@ -384,6 +384,31 @@ function test_campaign_profile_flow_item_never_fired()
 	pg_assert_true(pg_profile_flow_item_fires(array('action' => 'calendar_event_reserved', 'action_item_id' => 5)));
 }
 
+// A form with a fee starts its profile at the payment, and so does the flow;
+// one that may ask for no fee has two moments, which no start box has.
+function test_campaign_profile_flow_form_with_a_fee()
+{
+	$form = array('action' => 'custom_form_submitted', 'action_item_id' => 9);
+	$profiles = array(
+		1 => campaign_profile_flow_test_row(1, array('name' => 'Paid', 'form_fee' => 'always', 'schedule_length' => 3) + $form),
+		2 => campaign_profile_flow_test_row(2, array('name' => 'Sometimes', 'form_fee' => 'maybe') + $form),
+		3 => campaign_profile_flow_test_row(3, array('name' => 'After sometimes', 'action' => 'email_campaign_sent', 'action_item_id' => 2)),
+		4 => campaign_profile_flow_test_row(4, array('name' => 'Free', 'form_fee' => '') + $form),
+		5 => campaign_profile_flow_test_row(5, array('name' => 'No form', 'form_fee' => '', 'action_item_id' => 0) + $form),
+	);
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+	$start = function ($id) use ($plan) {
+		return array($plan['flows'][$id]['graph']['nodes'][0]['config']['event'], $plan['flows'][$id]['graph']['nodes'][0]['config']['page_id']);
+	};
+
+	pg_assert_same(array(1, 4), array_keys($plan['flows']));
+	pg_assert_same(array('form.paid', 9), $start(1));
+	pg_assert_same(array('form.submitted', 9), $start(4));
+	pg_assert_contains('does not always ask for a fee', pg_profile_flow_reason_text($plan['left'][2]));
+	pg_assert_contains('Sometimes', pg_profile_flow_reason_text($plan['left'][3]), 'its follower stays with it');
+	pg_assert_contains('never fires', pg_profile_flow_reason_text($plan['left'][5]));
+}
+
 // A profile counted from its action but set "before" it with a send time
 // (a row from before the form forced "after") moves its moment to that time
 // on the action's day or the day before, always past: it makes no campaign.
@@ -441,4 +466,21 @@ function test_campaign_profile_flow_publish_problems()
 	pg_assert_contains('From address', pg_profile_flow_reason_text($plan['left'][2]));
 	pg_assert_contains('Bad sender', pg_profile_flow_reason_text($plan['left'][3]), 'its follower stays with it');
 	pg_assert_same(array(), ws_flow_problems($plan['flows'][4]['graph']), 'what becomes a flow publishes');
+}
+
+// Both columns of the difference can be unsigned, and an unsigned difference
+// below zero fails the query (error 1690) before GREATEST(0, …) reads it: the
+// larger of the two has to be taken before the subtraction.
+function test_campaign_profile_flow_ahead_never_below_zero()
+{
+	$sql = pg_profile_flow_ahead_sql();
+
+	pg_assert_same(1, preg_match('/^\(GREATEST\((.+), ([a-z_]+)\) - ([a-z_]+)\)$/', $sql, $parts), 'the larger is taken before the subtraction: ' . $sql);
+	pg_assert_same('UNIX_TIMESTAMP(start_time)', $parts[1]);
+	pg_assert_same('created_timestamp', $parts[2]);
+	pg_assert_same($parts[2], $parts[3], 'what is taken off is one of the two compared');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_flow.php');
+	pg_assert_same(0, preg_match('/UNIX_TIMESTAMP\([a-z_.]+\) - /', $source), 'no bare difference is left in the file');
+	pg_assert_same(2, preg_match_all('/\(" \. pg_profile_flow_ahead_sql\(\) \. "\)/', $source), 'the average and the farthest both read it');
 }

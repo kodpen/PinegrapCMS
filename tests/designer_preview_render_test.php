@@ -228,7 +228,7 @@ function test_preview_render_wiring()
 
 	$panel = designer_preview_render_test_source('includes/panel/designer.php');
 	$case  = substr($panel, (int) strpos($panel, "case 'preview_records':"), 1600);
-	pg_assert_contains('pg_designer_page_access(', $case, 'a hidden page filters as unsaved');
+	pg_assert_contains('pg_designer_page_opens(', $case, 'a hidden page filters as unsaved');
 	pg_assert_contains('pg_preview_as_record_search(', $case);
 	pg_assert_contains('$user', $case, 'the search is the operator\'s');
 	$wstart = (int) strpos($panel, "case 'preview_widgets':");
@@ -486,7 +486,8 @@ function test_preview_render_visitor_wiring()
 {
 	$census = array(
 		'includes/fn/widgets.php' => array('pg_sw_submitted_form_visible', '_render_system_widget_my_account', '_render_system_widget_order_view', 'pg_sw_auto_catalog_detail_page'),
-		'includes/fn/widgets_account.php' => array('_pg_acct_signed_in', '_pg_member_session_signed_in', 'pg_sw_page_type_widget_url', '_render_system_widget_logout',
+		'includes/fn/widget_helpers.php' => array('_pg_acct_signed_in', '_pg_member_session_signed_in', 'pg_sw_page_type_widget_url'),
+		'includes/fn/widgets_account.php' => array('_render_system_widget_logout',
 			'_render_system_widget_change_password', '_render_system_widget_account_profile', '_render_system_widget_email_preferences',
 			'_render_system_widget_address_book', '_pg_my_account_extras', '_render_system_widget_login_region', '_pg_acct_staff_url'),
 		'includes/fn/widgets_billing_information.php' => array('_render_system_widget_billing_information'),
@@ -637,7 +638,7 @@ function designer_preview_render_test_calls($body, $calls)
 function test_preview_render_cart_widgets_leave_the_order_alone()
 {
 	$cart  = designer_preview_render_test_source('includes/fn/widgets_cart.php');
-	$calls = array('initialize_order()', 'check_inventory(', 'update_order_item_prices()', 'apply_offers_to_cart()', 'pg_express_order_tax_pass(');
+	$calls = array('initialize_order(true)', 'check_inventory(', 'update_order_item_prices()', 'apply_offers_to_cart()', 'pg_express_order_tax_pass(');
 	foreach (array('_render_system_widget_shopping_cart' => '$_pg_cart_write', '_render_system_widget_express_order' => '$_eo_write') as $fn => $flag) {
 		$start = (int) strpos($cart, 'function ' . $fn . '(');
 		$body  = substr($cart, $start, (int) strpos($cart, "\nfunction ", $start + 10) - $start);

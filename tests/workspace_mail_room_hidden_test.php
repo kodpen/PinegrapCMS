@@ -67,34 +67,58 @@ function workspace_mail_room_hidden_test_readers()
 		// Every channel's folder is one, the room's as well.
 		'includes/fn/image.php::pg_image_warmup_fetch'                     => array('key:folder_id'),
 		'includes/fn/privacy_export.php::pg_privacy_export_collect'        => array('key:contact_id'),
+		// Whether the channel a note is shared with is still there.
+		'includes/fn/privacy_own_notes.php::pg_privacy_own_notes_where'    => array('id'),
+		'includes/fn/privacy_own_tables.php::pg_privacy_own_tables_where'  => array('id', 'id'),
+		'includes/fn/privacy_own_talks.php::pg_privacy_own_talks_erase' => array('talk'),
+		'includes/fn/privacy_own_talks.php::pg_privacy_own_talks_erasure' => array('talk'),
+		'includes/fn/privacy_own_talks.php::pg_privacy_own_talks_export' => array('talk'),
+		'includes/fn/privacy_own_talks.php::pg_privacy_own_talks_sweep' => array('by:the talks of an account that is gone (pg_privacy_own_talks_gone_sql())'),
+		'includes/fn/privacy_own_talks.php::_pg_privacy_own_talks_delete' => array('key:folder_id'),
+		// The channels tied to the person whose data is erased.
+		'includes/fn/privacy_workspace_names.php::pg_privacy_ws_names_scope' => array('by:the channels tied to the contact, account or current account erased'),
+		// Every channel's folder, to know a file moved out of them.
+		'includes/fn/privacy_mail_conversations.php::_pg_privacy_mail_files_kept' => array('key:folder_id'),
+		// The customer's own channels, for the line about a conversation.
+		'includes/fn/privacy_mail_conversations.php::_pg_privacy_mail_customer_lines' => array("by:the channels of the conversation's contact or account"),
 		'includes/fn/content_proposals.php::pg_content_proposals_channel_offered' => array('kinds'),
 		// The public channels a survey's low scores may be told in.
 		'includes/fn/feedback_surveys.php::pg_feedback_survey_choices'      => array('kinds'),
+		// The channels a deleted account's Data tables are shared with.
+		'includes/fn/user_tables_left.php::pg_user_tables_read'            => array('id'),
 		// The channel a waiting content change is also asked in.
 		'includes/settings/features.php::(file)'                           => array('kinds'),
 		'includes/workspace/access.php::ws_channel'                        => array('id'),
 		'includes/workspace/access.php::ws_channels_by_ids'                => array('id'),
 		'includes/workspace/agent_activity.php::ws_agent_activity_open'    => array('id'),
+		'includes/workspace/agent_door_ask.php::ws_agent_door_ask_channels' => array('hidden'),
 		'includes/workspace/agent_instructions.php::ws_agent_instructions_channels' => array('id'),
 		// The channels a scheduled wake reaches and its brief lists.
 		'includes/workspace/agent_wake.php::ws_agent_wake_channels_from'   => array('id'),
 		'includes/workspace/ai.php::ws_ai_latest_requests'                 => array('id'),
 		'includes/workspace/api_resources.php::ws_api_channel_groups_delete' => array('key:group_id'),
 		'includes/workspace/api_resources.php::ws_api_message_threads'     => array('id'),
-		'includes/workspace/api_threads.php::ws_api_threads_list'          => array('kinds', 'id'),
+		'includes/workspace/api_threads.php::ws_api_threads_list'          => array('kinds'),
 		// The channel of a call that may ring, by the call's channel.
+		// Where a guest room's history starts, of the rooms the lines name.
+		'includes/workspace/bell_words_ahead.php::ws_bell_words_guests'     => array('id'),
 		'includes/workspace/calls.php::ws_call_rings_for'                  => array('id'),
 		'includes/workspace/calendar.php::ws_calendar'                     => array('hidden'),
 		'includes/workspace/channel_memory.php::ws_memory_sweep'           => array('id'),
+		'includes/workspace/poll_anonymous.php::ws_polls_anonymous_sweep'  => array('id'),
 		// A gone person's channels: the deleted one's by their memberships
 		// (the room's membership goes too, with no line); the owned ones
 		// that pass on leave the room, direct messages and talks out.
 		'includes/workspace/channel_gone.php::ws_channels_user_deleted'    => array('id'),
 		'includes/workspace/channel_gone.php::ws_channels_user_left_team'  => array('hidden'),
 		'includes/workspace/channel_gone.php::ws_channels_owner_gone_pass' => array('hidden', 'hidden'),
+		// Every channel a kept sentence names, to take a name its reader may
+		// not open out of it; no row is shown.
+		'includes/workspace/channel_names.php::ws_channel_names_held'      => array('by:the names a kept sentence already holds, taken out where ws_can_read_channel() refuses'),
 		'includes/workspace/channels.php::ws_channel_name_taken'           => array('hidden'),
 		'includes/workspace/channels.php::ws_channel_place'                => array('hidden'),
 		'includes/workspace/channels.php::ws_channels_for'                 => array('hidden'),
+		'includes/workspace/channels.php::ws_channel_ids_for'              => array('hidden'),
 		'includes/workspace/channels.php::ws_contact_channels'             => array('key:contact_id'),
 		'includes/workspace/channels.php::ws_ensure_first_channel'         => array('hidden'),
 		'includes/workspace/channels.php::ws_private_channels_for_audit'   => array('kinds'),
@@ -125,6 +149,23 @@ function workspace_mail_room_hidden_test_readers()
 		// The Workspace list's group "Assistants": the person's own talks,
 		// by the kind.
 		'includes/workspace/assistant_talk_side.php::ws_talk_side_talks'   => array('talk'),
+		// The person's conversations with their assistants, by the kind.
+		'includes/workspace/assistant_conversations.php::ws_conversation_talks' => array('talk'),
+		// Those the conversation of now goes on from, by the kind.
+		'includes/workspace/assistant_talk_continue.php::ws_talk_parts_all' => array('talk'),
+		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_talks' => array('talk'),
+		// The person's own talks a message search leaves out, by the kind.
+		'includes/workspace/search_ai.php::ws_search_ai_talks_sql'         => array('talk'),
+		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_talk' => array('talk', 'key:folder_id', 'talk'),
+		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_files_free' => array('talk'),
+		'includes/workspace/assistant_talk_continue.php::ws_conversation_continue_in' => array('talk', 'talk'),
+		// The files in a talk folder of the person's own, by the kind; the
+		// line New conversation wrote, by the talk's rows already read.
+		'includes/workspace/assistant_conversations_view.php::ws_conversation_files_seen' => array('talk'),
+		'includes/workspace/assistant_talk_view.php::ws_talk_marks'        => array('id'),
+		// The Assistant column's picker: when each of the person's own talks
+		// had its last line, by the kind.
+		'includes/fn/assistant_panel.php::pg_assistant_panel_lasts'        => array('talk'),
 		// A picture drawn in the person's own talk: its folder, by the kind
 		// (assistant_talk_picture.php); the File Manager's send from it.
 		'includes/workspace/assistant_talk_picture.php::ws_talk_picture_named' => array('talk'),
@@ -136,11 +177,14 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/assistant_talk_ask.php::ws_talk_request_ids'    => array('talk'),
 		// Whether the person's talk holds a line, by the id ws_talk_ids() found.
 		'includes/workspace/assistant_talk_channel.php::ws_talk_has_history' => array('id'),
+		// A person's own talks, searched for a title before its record goes.
+		'includes/workspace/assistant_talk_kept.php::ws_talk_kept_before'    => array('talk'),
 		'includes/workspace/direct.php::ws_direct_event_quiet'             => array('id'),
 		// Moving a chat talk: its direct message locked by its id.
 		'includes/workspace/direct_move.php::ws_direct_move_conversation'  => array('id'),
 		'includes/workspace/digest.php::ws_digest_channels'                => array('kinds'),
 		'includes/workspace/customer.php::ws_customer_channels'            => array('by:the customer a channel is about (contact_id, customer_id), which a room never has'),
+		'includes/workspace/bell_words_ahead.php::ws_bell_words_approvals' => array('id'),
 		'includes/workspace/eras.php::ws_channel_floor'                    => array('id'),
 		'includes/workspace/eras.php::ws_live_messages_join_sql'           => array('id'),
 		'includes/workspace/eras.php::ws_cleared_approvals_close'          => array('id'),
@@ -171,18 +215,17 @@ function workspace_mail_room_hidden_test_readers()
 		// a parent ws_channels_for() lists (ws_notice_thread_rows()).
 		'includes/workspace/notice_places.php::ws_notice_apply'            => array('id'),
 		'includes/workspace/refs.php::ws_ref_search'                       => array('hidden'),
-		'includes/workspace/refs.php::ws_refs_resolve'                     => array('id'),
-		'includes/workspace/scheduled.php::ws_scheduled_execute'           => array('id'),
-		'includes/workspace/scheduled.php::ws_scheduled_fill'              => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_lead'              => array('key:contact_id'),
 		'includes/workspace/scheduled_draft.php::ws_scheduled_draft_lists' => array('kinds'),
 		'includes/workspace/share_links.php::ws_share_links_sweep'         => array('id'),
-		'includes/workspace/steps.php::ws_step_trigger_values_for'         => array('id'),
 		// The agent channels a task can sit in.
 		'includes/workspace/tasks.php::ws_tasks_agent_channels'            => array('kinds'),
 		// The channels of the counted tasks, each asked ws_can_read_channel().
 		'includes/workspace/my_tasks_over_limit.php::ws_my_tasks_visible_sql'               => array('id'),
 		'includes/workspace/tasks.php::ws_tasks_view_counts'               => array('id'),
+		// The rooms, direct messages and talks with a task in them that the
+		// flow's owner is a member of, for the tasks a box finds.
+		'includes/workspace/flow_records_find.php::ws_step_records_find_task_reach' => array('by:each asked ws_can_read_channel(), only the tasks of it are read'),
 		// The agent channels whose posters keep the general memory.
 		'includes/workspace/channel_memory.php::ws_memory_general_can'     => array('kinds'),
 		// The memory note: the entry's channel's last message by id, and the
@@ -193,7 +236,7 @@ function workspace_mail_room_hidden_test_readers()
 		// room, so none starts there.
 		'includes/workspace/threads.php::ws_threads_for'                   => array('kinds', 'kinds'),
 		'includes/workspace/threads.php::ws_threads_map'                   => array('id'),
-		'includes/workspace/threads.php::ws_threads_purge'                 => array('id', 'id'),
+		'includes/workspace/threads.php::ws_threads_purge'                 => array('id', 'id', 'id'),
 		'includes/workspace/timeline.php::ws_timeline_channels'            => array('hidden'),
 		'includes/workspace/timeline.php::ws_timeline_hidden'              => array('kinds'),
 		'includes/workspace/watch.php::ws_events_channels'                 => array('kinds'),
@@ -204,9 +247,6 @@ function workspace_mail_room_hidden_test_readers()
 		// A table whose channel_id names no public or private channel stays
 		// its maker's: the room is no home for a table.
 		'includes/workspace/wtables.php::ws_wtable_own_sql'                => array('kinds'),
-		// The File Manager drops the folders of the direct messages and
-		// talks the signed-in account is not one of the people of.
-		'view_folder_and_files_f.php::pg_explorer_direct_folders_hidden'   => array('own'),
 	);
 }
 

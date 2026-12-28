@@ -203,6 +203,7 @@ function pg_sw_template_page_map_of($tpl, $rows)
  */
 function pg_sw_starter_layouts($kind)
 {
+    pg_widget_load('starters');
     if (!is_string($kind) || !in_array($kind, pg_sw_starter_kinds(), true)) return array();
     $out = array();
     foreach (pg_sw_starters($kind) as $s) {

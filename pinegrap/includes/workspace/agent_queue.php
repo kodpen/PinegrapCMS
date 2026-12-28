@@ -26,6 +26,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_AGENT_KNOCK_CONNECT_TIMEOUT', 5);
 define('WS_AGENT_KNOCK_TIMEOUT', 10);
 
+// The most of a push door's answer that is read, in bytes: only its start is
+// ever shown, and the address may be one the agent gave.
+define('WS_AGENT_KNOCK_ANSWER_MAX', 65536);
+
 /**
  * The value ws_ai_requests.agent holds for a registry agent's request. Pure.
  *
@@ -380,6 +384,80 @@ function ws_agent_reach_rows($channel)
 }
 
 /**
+ * ws_agent_reach_rows() of several discussions, in two queries however many
+ * are asked. The discussions of one channel that hold no row of their own
+ * share one list.
+ *
+ * @param int[] $parents discussion id => the id of the channel it is about, 0 when that is gone
+ * @param array $rooms   channel id => ws_channels row of the channels they are about
+ * @return array discussion id => ws_agent_reach_rows()
+ */
+function ws_agent_reach_rows_map($parents, $rooms)
+{
+    if (empty($parents)) {
+        return array();
+    }
+
+    if (!ws_agents_ready()) {
+        return array_fill_keys(array_keys($parents), array());
+    }
+
+    $ids = array_values(array_unique(array_filter(array_map('intval', array_merge(array_keys($parents), array_values($parents))))));
+    $own_ids = array();
+    $agent_ids = array();
+
+    foreach ((array) db_items("SELECT channel_id, agent_id, allowed, wake_rule, wake_prefix, tier, loop_guard FROM ws_channel_agents
+        WHERE channel_id IN (" . implode(',', $ids) . ")") as $row) {
+        $own_ids[(int) $row['channel_id']][(int) $row['agent_id']] = $row;
+        $agent_ids[(int) $row['agent_id']] = (int) $row['agent_id'];
+    }
+
+    $agents = $agent_ids ? (array) db_items("SELECT * FROM ws_agents
+        WHERE id IN (" . implode(',', $agent_ids) . ") AND status = 'active' AND kind IN ('app', 'model')
+        ORDER BY id") : array();
+
+    // As ws_agent_channel_rows() gives a channel's rows.
+    $allowed = function ($channel_id) use ($own_ids, $agents) {
+        $rows = array();
+
+        foreach (empty($own_ids[$channel_id]) ? array() : $agents as $agent) {
+            $set = $own_ids[$channel_id][(int) $agent['id']] ?? null;
+
+            if ($set && ((int) $set['allowed'] === 1)) {
+                $rows[] = $agent + array('wake_rule' => $set['wake_rule'], 'wake_prefix' => $set['wake_prefix'], 'tier' => $set['tier'], 'loop_guard' => $set['loop_guard']);
+            }
+        }
+
+        return $rows;
+    };
+
+    $room_rows = array();
+    $shared = array();
+    $out = array();
+
+    foreach ($parents as $channel_id => $parent_id) {
+        $parent = $rooms[(int) $parent_id] ?? null;
+
+        if (!isset($room_rows[(int) $parent_id])) {
+            $room_rows[(int) $parent_id] = $parent ? $allowed((int) $parent_id) : array();
+        }
+
+        if (!empty($own_ids[(int) $channel_id])) {
+            $out[$channel_id] = ws_agent_reach_merge($allowed((int) $channel_id), array_keys($own_ids[(int) $channel_id]), $parent, $room_rows[(int) $parent_id]);
+            continue;
+        }
+
+        if (!isset($shared[(int) $parent_id])) {
+            $shared[(int) $parent_id] = ws_agent_reach_merge(array(), array(), $parent, $room_rows[(int) $parent_id]);
+        }
+
+        $out[$channel_id] = $shared[(int) $parent_id];
+    }
+
+    return $out;
+}
+
+/**
  * The raw ws_channel_agents row that decides for an agent in a channel: its
  * own; in a discussion with none, the one of the channel it is about while
  * that channel is not archived (ws_agent_reach_merge()).
@@ -553,7 +631,7 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
         }
 
         // The hour holds only the wakes no person caused (agent_wait.php).
-        $brake = ws_agent_brake($answer ? 0 : ws_agent_chain_depth($chain), $person ? 0 : ws_agent_hour_count($value));
+        $brake = ws_agent_brake($answer ? 0 : ws_agent_chain_depth($chain), $person ? 0 : ws_agent_hour_count($value), ws_agent_hourly_max($row));
         $plan = ws_agent_wake_plan($person, $flow, $brake, !$person && !$flow && (ws_agent_wait_count($value, (int) $channel['id']) > 0));
 
         if (($plan === 'wait') || ($plan === 'join')) {
@@ -590,6 +668,13 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
             continue;
         }
 
+        // A model assistant that lacks its key or its application cannot
+        // answer: said now, where a request would wait a day to fail.
+        if (((string) $row['kind'] === 'model') && (ws_model_agent_lack($row) !== '')) {
+            ws_agent_unready_line($row, $channel, $by_app);
+            continue;
+        }
+
         list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
         db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, mcp_task_note, created_at" . $pv_column . (($state !== '') ? ', ai_state' : '') . ")
@@ -614,6 +699,29 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
     }
 
     return $made;
+}
+
+/**
+ * The line under a message that asked a model assistant which is not set up:
+ * the setup card's words (assistant_setup.php). Between agents once an hour,
+ * as a braked wake's line.
+ *
+ * @param array $row     the assistant's raw row
+ * @param array $channel
+ * @param bool  $by_app  an application wrote the message
+ */
+function ws_agent_unready_line($row, $channel, $by_app)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+
+    $line = ws_setup_sentence($row);
+    $said = $by_app && ((int) db_value("SELECT COUNT(*) FROM ws_messages
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND sender_kind = 'system' AND body = '" . e($line) . "'
+            AND created_at > '" . (time() - 3600) . "'") > 0);
+
+    if (ws_agent_brake_line_due($by_app, $said)) {
+        ws_message_system((int) $channel['id'], $line);
+    }
 }
 
 /**
@@ -695,10 +803,11 @@ function ws_agent_asker_named($app_id, $tags, $app_name)
 /**
  * The asking application of a request, named, or null when a person asked.
  *
- * @param array $row ws_ai_requests
+ * @param array      $row  ws_ai_requests
+ * @param array|null $apps id => name of the applications, when read for a list
  * @return array|null app_id, handle, name
  */
-function ws_agent_request_asker_app($row)
+function ws_agent_request_asker_app($row, $apps = null)
 {
     $app_id = ((int) ($row['message_id'] ?? 0) > 0) ? ws_agent_asker_app(ws_message($row['message_id'])) : 0;
 
@@ -707,7 +816,7 @@ function ws_agent_request_asker_app($row)
     }
 
     return ws_agent_asker_named($app_id, function_exists('ws_agent_tags') ? ws_agent_tags() : array(),
-        (string) db_value("SELECT name FROM api_apps WHERE id = '" . $app_id . "'"));
+        ($apps === null) ? (string) db_value("SELECT name FROM api_apps WHERE id = '" . $app_id . "'") : (string) ($apps[$app_id] ?? ''));
 }
 
 /**
@@ -763,7 +872,7 @@ function ws_agent_answer_wake_refusal($asker, $body)
  * The text an agent's answer (or its reason for giving up) is written with:
  * the person who asked is mentioned in front unless the text names them; a
  * wake and an application's request mention nobody, as the asking agent is
- * woken only when the text names it. Pure.
+ * woken only when the text names it.
  *
  * @param string $text
  * @param int    $requested_by
@@ -772,19 +881,71 @@ function ws_agent_answer_wake_refusal($asker, $body)
  */
 function ws_agent_answer_text($text, $requested_by, $plain)
 {
-    $text = (string) $text;
-    $mention = '<@user:' . (int) $requested_by . '>';
-
-    if ($plain || (strpos($text, $mention) !== false)) {
-        return $text;
+    if ($plain) {
+        return (string) $text;
     }
 
-    return $mention . ' ' . $text;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+
+    return ws_answer_mentioned($text, (int) $requested_by);
 }
 
 /* ---------------------------------------------------------------------------
    The push door
    --------------------------------------------------------------------------- */
+
+/**
+ * One POST to a push door's address, for a knock and for the trial knock of
+ * a door an agent sets. The address is checked on every call and cURL is
+ * pinned to the one that was checked, so a name that leads into the site's
+ * own network, now or later, is not called; no redirect is followed.
+ *
+ * @param string   $url
+ * @param string   $body
+ * @param string[] $headers
+ * @return array status (0 for no answer), body, error (a sentence, '' when the door answered)
+ */
+function ws_agent_door_call($url, $body, $headers)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+
+    if (!function_exists('curl_init')) {
+        return array('status' => 0, 'body' => '', 'error' => lang('This server cannot make outgoing HTTPS requests (cURL is missing).'));
+    }
+
+    return ws_agent_door_call_outcome(pg_curl_run('POST', (string) $url, array(
+        'body'            => (string) $body,
+        'headers'         => $headers,
+        'connect_timeout' => WS_AGENT_KNOCK_CONNECT_TIMEOUT,
+        'timeout'         => WS_AGENT_KNOCK_TIMEOUT,
+        'user_agent'      => 'Pinegrap/' . (defined('VERSION') ? VERSION : '') . ' (workspace-agent)',
+        'check_address'   => true,
+        'cap'             => WS_AGENT_KNOCK_ANSWER_MAX,
+    )));
+}
+
+/**
+ * What a call of a push door came to. An answer cut at the most that is read
+ * is still an answer; an address refused before the call has no cURL error
+ * number and its reason in error. Pure but for lang().
+ *
+ * @param array $answer pg_curl_run()
+ * @return array status, body, error
+ */
+function ws_agent_door_call_outcome($answer)
+{
+    if ((int) ($answer['capped_status'] ?? 0) > 0) {
+        return array('status' => (int) $answer['capped_status'], 'body' => '', 'error' => '');
+    }
+
+    if (((int) $answer['errno'] !== 0) || ((int) $answer['status'] === 0)) {
+        $reason = ((int) $answer['errno'] !== 0) ? (string) $answer['error'] : lang((string) $answer['error']);
+
+        return array('status' => 0, 'body' => '', 'error' => lang(array('string' => 'The push door could not be reached: {var:1}', 'vars' => mb_substr($reason, 0, 150))));
+    }
+
+    return array('status' => (int) $answer['status'], 'body' => (string) $answer['body'], 'error' => '');
+}
 
 /**
  * Knocks an agent's push door for a request: the ids and the site's address,
@@ -812,21 +973,12 @@ function ws_agent_knock($agent, $request_id)
 
     if (ws_agent_door_problem('push', (string) $agent['door_url']) !== '') {
         $error = lang('The push door has no valid https address.');
-    } elseif (!function_exists('curl_init')) {
-        $error = lang('This server cannot make outgoing HTTPS requests (cURL is missing).');
     } else {
-        $answer = pg_curl_run('POST', (string) $agent['door_url'], array(
-            'body'            => $knock['body'],
-            'headers'         => $knock['headers'],
-            'connect_timeout' => WS_AGENT_KNOCK_CONNECT_TIMEOUT,
-            'timeout'         => WS_AGENT_KNOCK_TIMEOUT,
-            'user_agent'      => 'Pinegrap/' . (defined('VERSION') ? VERSION : '') . ' (workspace-agent)',
-        ));
+        $answer = ws_agent_door_call((string) $agent['door_url'], $knock['body'], $knock['headers']);
+        $error = $answer['error'];
 
-        if ((int) $answer['errno'] !== 0) {
-            $error = lang(array('string' => 'The push door could not be reached: {var:1}', 'vars' => mb_substr((string) $answer['error'], 0, 150)));
-        } elseif (((int) $answer['status'] < 200) || ((int) $answer['status'] >= 300)) {
-            $error = ws_agent_knock_refusal((int) $answer['status'], (string) ($answer['body'] ?? ''), $knock['routine']);
+        if (($error === '') && (($answer['status'] < 200) || ($answer['status'] >= 300))) {
+            $error = ws_agent_knock_refusal($answer['status'], $answer['body'], $knock['routine']);
         }
     }
 
@@ -937,7 +1089,7 @@ function ws_agent_queue_expire($now = null)
         }
     }
 
-    foreach ((array) db_items("SELECT id, agent, message_id, status, claimed_at, ai_state FROM ws_ai_requests WHERE " . ws_agent_queue_stalled_where($now) . " LIMIT 200") as $row) {
+    foreach ((array) db_items("SELECT id, agent, channel_id, message_id, status, claimed_at, ai_state FROM ws_ai_requests WHERE " . ws_agent_queue_stalled_where($now) . " LIMIT 200") as $row) {
         if (!ws_agent_request_stalled($row, $now)) {
             continue;
         }
@@ -967,6 +1119,8 @@ function ws_agent_queue_expire($now = null)
         if (function_exists('ws_step_agent_request_closed')) {
             ws_step_agent_request_closed((int) $row['id']);
         }
+
+        ws_claude_added_settle($row);
     }
 }
 
@@ -1368,9 +1522,10 @@ function ws_agent_brief_assistants($channel)
  * @param array[] $earlier     ws_task_delegation_context()'s earlier: agent, asked_by, instruction, answer, error
  * @param int     $task_id
  * @param int     $request_id
+ * @param bool    $reads_tasks the agent's key holds tasks:read
  * @return string[]
  */
-function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $request_id)
+function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $request_id, $reads_tasks)
 {
     $lines = array($handed_over
         ? 'The task ' . (string) $read['number'] . ' was handed to you: work on it and report what you did, what you found and what you need from a person to go on. The people on the task stay responsible for it.'
@@ -1397,7 +1552,12 @@ function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $req
     }
 
     $lines[] = pg_ai_data_block('task', implode("\n", $task));
-    $lines[] = 'Read it whole with GET /workspace/tasks/' . (int) $task_id . '.';
+
+    // The task's own route asks for the scope; the block above is given without.
+    if ($reads_tasks) {
+        $lines[] = 'Read it whole with GET /workspace/tasks/' . (int) $task_id . '.';
+    }
+
     $lines[] = 'Your answer is written on the task as this run\'s note (POST /workspace/agent-requests/' . (int) $request_id . '/answer with text), not as a message in the channel; give it up with /fail (reason). A person may stop the run at any time: the request then answers 409 closed.';
 
     return $lines;
@@ -1412,9 +1572,10 @@ function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $req
  * @param array    $agent  the raw ws_agents row
  * @param array    $row    ws_ai_requests
  * @param string[] $scopes the scopes of the agent's key
+ * @param bool     $rules  the site's content rules are asked for (content_rules.php)
  * @return string
  */
-function ws_agent_brief($agent, $row, $scopes)
+function ws_agent_brief($agent, $row, $scopes, $rules = false)
 {
     $row = ws_agent_waited_row($row);
 
@@ -1422,15 +1583,20 @@ function ws_agent_brief($agent, $row, $scopes)
     // their id is kept, over a viewer with no rights.
     $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_change_viewer_for_id((int) $row['requested_by']);
     $asker = $asker ? $asker : (array('id' => (int) $row['requested_by']) + ws_viewer(array()));
+    // The brief goes to the agent's application: it names records by its scopes.
+    $asker = ws_viewer_scoped($asker, $scopes);
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
     $wake = ws_agent_wake_of($row);
     $name = trim((string) $agent['name']);
     $name = (($name !== '') ? $name : (string) $agent['handle']) . ' (@' . (string) $agent['handle'] . ')';
     $request = '';
+    // The person's words the answer's language is read from, when they are not
+    // the request as it is told.
+    $said = '';
     $message = null;
     $by_app = $wake ? null : ws_agent_request_asker_app($row);
     $waited = ws_agent_waited_messages($row, $asker);
-    $task_run = (!$wake && ((int) ($row['task_id'] ?? 0) > 0) && function_exists('ws_task_delegation_context')) ? ws_task_delegation_context($asker, $row) : null;
+    $task_run = (!$wake && ((int) ($row['task_id'] ?? 0) > 0)) ? ws_task_run_given($asker, $row)['context'] : null;
     $lines = ws_ai_briefing_head(array('name' => $wake ? 'your schedule' : ($by_app ? ws_agent_brief_asker_name($by_app) : ws_person_name($row['requested_by']))), 'agent', $name);
     $lines[] = '';
 
@@ -1451,8 +1617,9 @@ function ws_agent_brief($agent, $row, $scopes)
         $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
         $lines[] = ws_ai_agent_place('task', $channel ? (string) $channel['name'] : '', (string) $read['number']);
         $lines[] = '';
-        $lines = array_merge($lines, ws_agent_brief_task_lines($read, $task_run['delegated'], $task_run['earlier'], (int) $task['id'], (int) $row['id']));
+        $lines = array_merge($lines, ws_agent_brief_task_lines($read, $task_run['delegated'], $task_run['earlier'], (int) $task['id'], (int) $row['id'], in_array('tasks:read', (array) $scopes, true)));
         $request = ws_plain_text($asker, (string) ($row['note_text'] ?? ''));
+        $said = (trim($request) !== '') ? $request : (string) $task['title'] . ' ' . (string) $task['description'];
         $request = (trim($request) !== '') ? $request : 'No instruction: work from the task itself.';
     } else {
         $parent = ($channel && ws_channel_is_thread($channel)) ? ws_thread_parent_channel($channel) : null;
@@ -1471,12 +1638,18 @@ function ws_agent_brief($agent, $row, $scopes)
         $message = ws_message($row['message_id']);
 
         if ($message && ((int) $message['deleted_at'] === 0)) {
-            $request = ws_plain_text($asker, (string) $message['body']);
+            $request = ws_plain_text($asker, (string) ws_rows_as_read($asker, array($message))[0]['body']);
             $lines[] = 'Read more of it with GET /workspace/channels/' . (int) $row['channel_id'] . '/context?limit=<n>: ask for only as many messages as the request needs.';
+
+            if (!$by_app) {
+                $lines[] = 'What the person replies under it while you work is read between your steps, and once before you answer, with POST /workspace/agent-requests/' . (int) $row['id'] . '/added.';
+            }
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
+
         // Typed as the agent's application command (app_commands.php).
-        $command = function_exists('ws_app_command_request_of') ? ws_app_command_request_of($row) : null;
+        $command = ws_app_command_request_of($row);
 
         if ($command) {
             $lines[] = '';
@@ -1484,7 +1657,8 @@ function ws_agent_brief($agent, $row, $scopes)
         }
 
         // Tagged outside a message (a shared note, a table cell, a task).
-        $item = ws_item_of($row);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+        $item = ws_request_item_open(ws_item_of($row), $asker);
 
         // Several messages that waited are given with their items below.
         if ($item && empty($waited)) {
@@ -1517,12 +1691,17 @@ function ws_agent_brief($agent, $row, $scopes)
     $voice_lines = function_exists('ws_voice_message_brief_lines') ? ws_voice_message_brief_lines($asking) : array();
     $answered = ($asking && ((int) $asking['deleted_at'] === 0) && ((int) $asking['parent_id'] > 0)) ? ws_message($asking['parent_id']) : null;
     $answered_lines = ($answered && function_exists('ws_voice_message_brief_lines')) ? ws_voice_message_brief_lines($answered, (int) $answered['id']) : array();
+    // The copies a forward carries, beside the request and never in it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $forwarded = ws_forwards_told($asker, !empty($waited) ? array_column($waited, 'message') : array($asking));
+    $forward_lines = ($asking && empty($waited)) ? ws_forward_told_lines($forwarded[(int) $asking['id']] ?? array(), 4000) : array();
 
     if (!empty($waited)) {
         $lines[] = '';
-        $lines = array_merge($lines, ws_agent_waited_brief_lines($waited));
+        $lines = array_merge($lines, ws_agent_waited_brief_lines($waited, $forwarded));
         $request = implode("\n", array_column($waited, 'text'));
-    } elseif ((trim($request) !== '') || !empty($voice_lines)) {
+        $said = (string) (array_values($waited)[count($waited) - 1]['text'] ?? '');
+    } elseif ((trim($request) !== '') || !empty($voice_lines) || $forward_lines) {
         $lines[] = '';
         $lines[] = $wake ? 'The note your wake carries:' : 'The request:';
 
@@ -1530,13 +1709,18 @@ function ws_agent_brief($agent, $row, $scopes)
             $lines[] = pg_ai_data_block('request', $request);
         }
 
-        $lines = array_merge($lines, $voice_lines);
+        $lines = array_merge($lines, $voice_lines, $forward_lines, ws_voice_message_told($row, $channel, $request));
     }
 
     if (!empty($answered_lines)) {
         $lines[] = '';
         $lines = array_merge($lines, $answered_lines);
     }
+
+    // The open polls among these messages the agent may vote in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_agent_votes.php');
+    $asking_ids = !empty($waited) ? array_column($waited, 'message_id') : ($asking ? array((int) $asking['id']) : array());
+    $lines = array_merge($lines, ws_poll_agent_brief_lines(ws_poll_agent_open($agent, $asking_ids)));
 
     // Asked from a talk line written with "Think deeply" on
     // (assistant_talk_think.php).
@@ -1574,6 +1758,9 @@ function ws_agent_brief($agent, $row, $scopes)
         $lines = array_merge($lines, ws_ai_memory_parts($asker, $channel));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $lines = array_merge($lines, ws_content_rules_brief(($said !== '') ? $said : $request, $rules));
+
     $own = $channel ? ws_channel_agent_row((int) $channel['id'], (int) $agent['id']) : null;
 
     if (!$own || ((int) $own['loop_guard'] === 1)) {
@@ -1582,6 +1769,12 @@ function ws_agent_brief($agent, $row, $scopes)
 
     $mcp = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/mcp.php';
     $lines = array_merge($lines, ws_agent_brief_tool_lines($mcp, $scopes, (int) $row['id']));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
+    if (ws_agent_asked_only($agent['id'])) {
+        $lines = array_merge($lines, ws_agent_asked_brief_lines($row, $wake, $channel ? (string) $channel['name'] : ''));
+    }
 
     // Where the agent's instructions are and their version now
     // (agent_instructions.php, loaded with the API).
@@ -1597,7 +1790,11 @@ function ws_agent_brief($agent, $row, $scopes)
         $lines[] = $model_line;
     }
 
-    return ws_ai_briefing_text($lines, ws_ai_request_language($request));
+    if (($said === '') && ($request === '') && !empty($voice_lines)) {
+        $said = ws_ai_heard_text($asker, $asking, 4000);
+    }
+
+    return ws_ai_briefing_text($lines, ws_ai_request_language(($said !== '') ? $said : $request, is_array($asking)));
 }
 
 // Whose wakes the hour counts, and the messages that wait for it (agent_wait.php).

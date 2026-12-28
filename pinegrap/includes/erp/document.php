@@ -219,7 +219,8 @@ function erp_template_scalar($value)
 /**
  * A DATE column for the page: an unset date prints nothing rather than a
  * formatted zero. While a language is held for an outsider the day is
- * written that language's way.
+ * written that language's way, with the month as a word where that is
+ * another order than the site's (pg_paper_date()).
  *
  * @param string $value
  * @param string $type  'date' or 'date and time'
@@ -234,6 +235,13 @@ function erp_document_date($value, $type = 'date')
     }
 
     if (pg_tr_held_language() !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+        $worded = pg_paper_date($value, $type);
+
+        if ($worded !== '') {
+            return $worded;
+        }
+
         return (string) prepare_form_data_for_output($value, $type, false, pg_sw_default_date_format($type));
     }
 
@@ -321,6 +329,48 @@ function erp_document_seller_kept($issued)
 }
 
 /**
+ * The company as a document names it. Every constant is guarded: a document
+ * must still render on an installation that has not filled in its
+ * organization settings.
+ *
+ * @param array|null $kept  what it was when the document was issued
+ *                          (erp_document_seller_kept()), null for today's
+ * @return array  The template's seller
+ */
+function erp_document_seller($kept = null)
+{
+    $constant = function ($name) {
+        return defined($name) ? trim((string) constant($name)) : '';
+    };
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+    $logo = erp_document_logo();
+
+    $seller = (array) $kept + array(
+        'title' => $constant('ORGANIZATION_NAME'),
+        'address_1' => $constant('ORGANIZATION_ADDRESS_1'),
+        'address_2' => $constant('ORGANIZATION_ADDRESS_2'),
+        'city' => $constant('ORGANIZATION_CITY'),
+        'state' => $constant('ORGANIZATION_STATE'),
+        'zip_code' => $constant('ORGANIZATION_ZIP_CODE'),
+        'country' => $constant('ORGANIZATION_COUNTRY'),
+        'vkn' => $constant('ERP_SELLER_VKN'),
+        'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
+        'web_address' => $constant('ERP_WEB_ADDRESS'),
+        'email' => $constant('ECOMMERCE_EMAIL_ADDRESS'),
+        'phone' => pg_organization_phone(),
+        'logo_url' => $logo['url'],
+        'logo_data_uri' => $logo['data_uri'],
+    );
+
+    $seller['phone'] = pg_organization_phone_unbroken($seller['phone']);
+    $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
+
+    return $seller;
+}
+
+/**
  * The seller an issued sales invoice was drawn with, when the company's
  * details changed since. The moment is the movement the issue posted on the
  * account, or the end of the invoice's own day where that is later: an
@@ -372,6 +422,8 @@ function erp_invoice_document_labels()
         'returned_invoice' => lang('Returned Invoice'),
         'order_no' => lang('Order No'),
         'po_no' => lang('PO Number'),
+        'place_of_supply' => lang('Place of Supply'),
+        'hs_code' => lang('HS Code'),
         'waybill_no' => lang('Delivery Note No'),
         'order' => lang('Order'),
         'currency' => lang('Currency'),
@@ -394,6 +446,8 @@ function erp_invoice_document_labels()
         'total' => lang('Total'),
         'no_lines' => lang('This document has no lines.'),
         'subtotal' => lang('Subtotal'),
+        // Above and below the lines grouped at the end (erp_on_behalf_paper()).
+        'on_behalf' => lang('Paid on the customer\'s behalf'),
         'shipping' => lang('Shipping'),
         'surcharge' => lang('Surcharge'),
         'vat_total' => erp_tax_label('calculated'),
@@ -525,9 +579,7 @@ function erp_invoice_reads_live_account($invoice)
  * Everything the printed invoice says, as one nested array for the template.
  *
  * The figures are formatted here with the same helpers the invoice screen
- * uses, so the document and the screen cannot disagree on a rounding. Every
- * seller constant is guarded: the document must still render on an
- * installation that has not filled in its organization settings. The
+ * uses, so the document and the screen cannot disagree on a rounding. The
  * captions travel with the data under `label`, and `language` is the site
  * language code for the html lang attribute.
  *
@@ -565,42 +617,10 @@ function erp_invoice_document_data($invoice_id, $source = null)
         return false;
     }
 
-    $constant = function ($name) {
-        return defined($name) ? trim((string) constant($name)) : '';
-    };
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
-    $logo = erp_document_logo();
-
-    $seller = array(
-        'title' => $constant('ORGANIZATION_NAME'),
-        'address_1' => $constant('ORGANIZATION_ADDRESS_1'),
-        'address_2' => $constant('ORGANIZATION_ADDRESS_2'),
-        'city' => $constant('ORGANIZATION_CITY'),
-        'state' => $constant('ORGANIZATION_STATE'),
-        'zip_code' => $constant('ORGANIZATION_ZIP_CODE'),
-        'country' => $constant('ORGANIZATION_COUNTRY'),
-        'vkn' => $constant('ERP_SELLER_VKN'),
-        'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
-        'web_address' => $constant('ERP_WEB_ADDRESS'),
-        'email' => $constant('ECOMMERCE_EMAIL_ADDRESS'),
-        'phone' => pg_organization_phone(),
-        'logo_url' => $logo['url'],
-        'logo_data_uri' => $logo['data_uri'],
-    );
-
     // An invoice drawn again after the company changed its details (a
     // cancelled one, one whose kept copy is gone) names the seller it was
     // issued by.
-    $seller_kept = is_array($source) ? null : erp_invoice_seller_kept($invoice);
-
-    if ($seller_kept !== null) {
-        $seller = $seller_kept + $seller;
-    }
-
-    $seller['phone'] = pg_organization_phone_unbroken($seller['phone']);
-    $seller['locality'] = erp_seller_locality($seller);
-    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
+    $seller = erp_document_seller(is_array($source) ? null : erp_invoice_seller_kept($invoice));
 
     // The counterparty is the copy taken when the document was issued. An
     // invoice written before the copy existed reads the live card instead,
@@ -643,6 +663,10 @@ function erp_invoice_document_data($invoice_id, $source = null)
     $account['locality'] = erp_address_locality($account, $account['country']);
     $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
 
+    // A seller in India names the state the goods go to and each line's HS code.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+    $in_india = !is_array($source) && erp_seller_in_india();
+
     $doc_type = (string) $invoice['doc_type'];
     $is_return = ($doc_type === 'return');
 
@@ -658,6 +682,13 @@ function erp_invoice_document_data($invoice_id, $source = null)
 
         if ($country_title !== '') {
             $titles[$doc_type] = $country_title;
+        }
+
+        // In India the title follows why the goods were sold without tax.
+        $goods_title = $in_india ? (erp_india_invoice_titles(array($invoice_id))[$invoice_id] ?? '') : '';
+
+        if ($goods_title !== '') {
+            $titles[$doc_type] = ($goods_title === 'bill') ? lang('BILL OF SUPPLY') : lang('INVOICE-CUM-BILL OF SUPPLY');
         }
     }
 
@@ -713,6 +744,8 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'waybills' => erp_template_text_rows($waybills),
         // The buyer's own number for the purchase, by which its books find the invoice.
         'po_number' => trim((string) ($invoice['po_number'] ?? '')),
+        // Empty but for a seller in India.
+        'place_of_supply' => $in_india ? erp_india_place_of_supply($invoice, $account, $seller) : '',
         'against_number' => $against_number,
         'currency' => $currency,
         'is_foreign' => $is_foreign,
@@ -759,6 +792,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
             'description' => (string) $row['description'],
             // Empty when the line has no product or its description says it.
             'product_code' => erp_line_code_shown($codes[(int) ($row['product_id'] ?? 0)] ?? '', $row['description']),
+            'hs_code' => ($in_india && ((string) $invoice['direction'] !== 'purchase')) ? trim((string) ($row['gtip'] ?? '')) : '',
             'withholding' => ($withholding_code !== '')
                 ? lang(array('string' => 'VAT withholding {var:1}: {var:2}', 'vars' => array(
                     erp_withholding_label($withholding_code, (float) $row['withholding_rate'], false),
@@ -769,7 +803,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
             // The unit as a person reads it ("kilogram" for KGM); a code the
             // list does not know is printed as it is.
             'unit_name' => function_exists('erp_waybill_unit_label') ? erp_waybill_unit_label((string) $row['unit_code']) : (string) $row['unit_code'],
-            'unit_price' => $money((int) $row['unit_price']),
+            'unit_price' => erp_price_out(erp_price_exact($row, 'unit_price'), $currency),
             'discount' => ($discount > 0) ? $money($discount) : '',
             'has_discount' => ($discount > 0),
             'base' => $money($base),
@@ -781,7 +815,33 @@ function erp_invoice_document_data($invoice_id, $source = null)
         );
     }
 
+    // Lines paid on the customer's behalf are printed together at the end,
+    // with a subtotal.
+    $on_behalf = array();
+
+    if (array_filter(array_column($rows, 'on_behalf'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf_paper.php');
+
+        $grouped = erp_on_behalf_paper($lines, $rows, $money);
+        $lines = $grouped['lines'];
+        $on_behalf = $grouped['group'];
+    }
+
+    // The taxes by name, where the document keeps names: a row each, and the
+    // whole tax under them unless one name carries it all.
+    $tax_rows = array();
+
+    if (!is_array($source)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+        $tax_rows = erp_document_tax_rows($invoice);
+    }
+
     $totals = array(
+        'taxes' => array_map(function ($row) use ($money) {
+            return array('tax_label' => $row['label'], 'tax_amount' => $money($row['amount']));
+        }, (count($tax_rows) > 1) ? array_slice($tax_rows, 0, -1) : $tax_rows),
+        'has_one_tax' => (count($tax_rows) === 1),
         'subtotal' => $money((int) $invoice['subtotal']),
         'discount_total' => $money((int) $invoice['discount_total']),
         'shipping_total' => $money((int) $invoice['shipping_total']),
@@ -810,7 +870,8 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'account' => $account,
         'invoice' => $document,
         'lines' => $lines,
-        'lines_size' => erp_document_lines_size($lines),
+        'on_behalf' => $on_behalf,
+        'lines_size' => erp_document_lines_size(array_merge($lines, array($on_behalf))),
         'totals' => $totals,
         'signature' => is_array($source) ? (array) ($source['signature'] ?? array()) : array(),
         // A line's tax amount holds both taxes on a document that carries
@@ -1013,13 +1074,25 @@ function erp_invoice_pdf($html)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_long_table.php');
 
-    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
     $html = erp_invoice_pdf_prepare_html((string) $html);
-    pg_pdf_rtl_prepare($dompdf, $html);
-    $dompdf->loadHtml($html, 'UTF-8');
-    $dompdf->setPaper(erp_paper_size(), 'portrait');
-    $dompdf->render();
+
+    // Its rows are given to a page as it needs them; a table that does not
+    // take it is drawn a second time, laid out whole at each page.
+    foreach (array(true, false) as $by_page) {
+        $hold = null;
+        $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
+        pg_pdf_rtl_prepare($dompdf, $html);
+        $rows = $by_page ? pg_pdf_long_table_prepare($dompdf) : null;
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper(erp_paper_size(), 'portrait');
+        $dompdf->render();
+
+        if (($rows === null) || !pg_pdf_long_table_failed($rows)) {
+            break;
+        }
+    }
 
     return $dompdf->output();
 }

@@ -88,6 +88,7 @@
         close.insertAdjacentHTML('beforebegin', answer.head || '');
         body.removeAttribute('aria-busy');
         body.innerHTML = answer.body || '';
+        keepChoices(body);
 
         if (!answer.body) {
             body.appendChild(diff.h.el('p', 'pg-text-2', diff.h.t('assist_gone')));
@@ -175,11 +176,39 @@
         }
     }
 
+    // What the person set before this drawing is set again
+    // (pg_assistant_cards.js).
+    function keepChoices(place) {
+        if (window.pgAssistantCards) {
+            window.pgAssistantCards.choices(place);
+        }
+    }
+
+    // What the person set beside the button (change_choices.php), or null
+    // while a tick the change needs is not set.
+    function chosen(place) {
+        var missing = place ? place.querySelector('[data-ws-choice]:invalid') : null;
+
+        if (missing) {
+            missing.reportValidity();
+            return null;
+        }
+
+        return Array.prototype.map.call(place ? place.querySelectorAll('[data-ws-choice]:checked, [data-ws-choice][type=email]') : [], function (box) {
+            return box.getAttribute('data-ws-choice') + (box.type === 'email' ? '=' + box.value : '');
+        });
+    }
+
     function decide(button, action) {
         var shown = diff;
+        var choices = (action === 'ws_ai_change_apply') ? chosen(shown.node) : [];
+
+        if (!choices) {
+            return;
+        }
 
         button.disabled = true;
-        shown.h.api(action, { change_id: shown.change }).then(function (answer) {
+        shown.h.api(action, (action === 'ws_ai_change_apply') ? { change_id: shown.change, choices: choices } : { change_id: shown.change }).then(function (answer) {
             bookingsSaid(shown.h, answer);
         }).catch(function (error) {
             shown.h.fail(error);
@@ -300,6 +329,7 @@
 
         // Server-drawn: every word was escaped in assist_card.php.
         wrap.innerHTML = card.html || '';
+        keepChoices(wrap);
 
         var all = function () {
             return Array.prototype.slice.call(wrap.querySelectorAll('button[data-ws-assist]'));
@@ -323,12 +353,22 @@
                 answer(wrap, button, view, h, card.job_id, itemId, what);
             } else if (what === 'diff') {
                 openDiff(message, view, h, changeId);
-            } else if (what === 'apply') {
-                send([button], view, h, 'ws_ai_change_apply', { change_id: changeId }, function (answer) { bookingsSaid(h, answer); });
+            } else if ((what === 'apply') || (what === 'for-good')) {
+                // for-good: applied, and not asked again.
+                var row = button.closest('.ws-assist-row');
+                var choices = chosen(row);
+
+                if (choices) {
+                    send(Array.prototype.slice.call(row.querySelectorAll('[data-ws-assist="apply"], [data-ws-assist="for-good"], [data-ws-assist="dismiss"]')), view, h, 'ws_ai_change_apply', { change_id: changeId, choices: choices, for_good: (what === 'for-good') ? 1 : 0 }, function (answer) { bookingsSaid(h, answer); });
+                }
             } else if (what === 'dismiss') {
                 send([button], view, h, 'ws_ai_change_dismiss', { change_id: changeId });
             } else if (what === 'apply-all') {
-                h.ask(h.t('assist_apply_ask', button.getAttribute('data-count')), h.t('assist_apply_all')).then(function (yes) {
+                // "Approve all" carries no choice: one that is set is said to stay behind.
+                var set = wrap.querySelector('[data-ws-choice]:checked');
+                var left = set ? ' ' + set.getAttribute('data-alone') : '';
+
+                h.ask(h.t('assist_apply_ask', button.getAttribute('data-count')) + left, h.t('assist_apply_all')).then(function (yes) {
                     if (yes) {
                         send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'apply' }, function (answer) {
                             // An approval that waits for the other deciders wrote nothing yet.
@@ -340,6 +380,9 @@
                 send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'dismiss' }, function (answer) {
                     h.toast(answer.text, answer.left ? 'warning' : 'success');
                 });
+            } else if (what === 'open-flow') {
+                // A scheduled action opens as a flow of the one it waits for.
+                send([button], view, h, 'ws_flow_from_draft', { change_id: changeId }, function (answer) { h.flowOpened(answer); });
             } else if (what === 'undo') {
                 send([button], view, h, 'ws_agent_change_undo', { change_id: changeId }, function () {
                     h.toast(h.t('assist_undone'), 'success');

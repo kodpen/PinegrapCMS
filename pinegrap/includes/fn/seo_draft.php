@@ -134,6 +134,94 @@ function pg_seo_check_draft_context($row, $page_type)
 }
 
 /**
+ * The plain shared components among a request's widget rows, as the draft
+ * draws them: a designer's tree as sent, a content-level operator's only for
+ * a component opened to them, merged into the stored one as their save is
+ * (shared_component/content_update). System widgets are left out: they are
+ * drawn through pg_sw_preview_overrides().
+ *
+ * @param array $widgets [{id, tree_json, system_region_config}]
+ * @param array $user    validate_user() row
+ * @return array component id => tree
+ */
+function pg_seo_draft_components($widgets, $user)
+{
+    $sent = array();
+    foreach ((array)$widgets as $w) {
+        if (!is_array($w) || count($sent) >= 40) continue;
+        $sid  = isset($w['id']) ? (int)$w['id'] : 0;
+        $tree = (isset($w['tree_json']) && is_string($w['tree_json'])) ? json_decode($w['tree_json'], true) : null;
+        if ($sid > 0 && empty($w['system_region_config']) && is_array($tree)) $sent[$sid] = $tree;
+    }
+    if (!$sent) return array();
+
+    $rows = db_items(
+        "SELECT id, tree_json FROM shared_components
+         WHERE id IN (" . implode(',', array_keys($sent)) . ")
+         AND (system_region_config IS NULL OR system_region_config = '')");
+    $full = pg_designer_is_full($user);
+    $may  = $full ? array() : pg_shared_component_content_editable_ids($user, array_keys($sent));
+
+    $drafts = array();
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        $sid = (int)$row['id'];
+        if ($full) {
+            $drafts[$sid] = $sent[$sid];
+        } elseif (!empty($may[$sid])) {
+            $stored = json_decode((string)$row['tree_json'], true);
+            if (is_array($stored)) $drafts[$sid] = pg_designer_merge_restricted_tree($stored, $sent[$sid]);
+        }
+    }
+
+    return $drafts;
+}
+
+/**
+ * A tree with the drafts of the shared components it places standing where
+ * their shared_ref nodes were, nested ones included, each with its place's
+ * variant, choices and values as the page draws them
+ * (_expand_shared_refs()). A component without a draft keeps its node and is
+ * drawn from its row. Pure.
+ *
+ * @param array $node   the tree
+ * @param array $drafts component id => tree
+ * @param array $open   the components being placed, id => true (a loop ends)
+ * @return array
+ */
+function pg_seo_draft_place_components($node, $drafts, $open = array())
+{
+    if (!$drafts || !is_array($node) || empty($node['children']) || !is_array($node['children'])) {
+        return $node;
+    }
+
+    $children = array();
+    foreach ($node['children'] as $child) {
+        $props = (is_array($child) && isset($child['props']) && is_array($child['props'])) ? $child['props'] : array();
+        $sid = (is_array($child) && isset($child['type']) && $child['type'] === 'shared_ref' && isset($props['sharedId']))
+            ? (int)$props['sharedId'] : 0;
+        if ($sid <= 0 || !isset($drafts[$sid]) || isset($open[$sid])) {
+            $children[] = pg_seo_draft_place_components($child, $drafts, $open);
+            continue;
+        }
+        $marker = pg_co_place_marker(
+            isset($props['_place']) ? $props['_place'] : null,
+            isset($props['_variant']) ? $props['_variant'] : '',
+            isset($props['_choices']) ? $props['_choices'] : null
+        );
+        $place = preg_match('/<!--pg-place:([A-Za-z0-9_-]*)-->/', $marker, $m) ? pg_co_place_decode($m[1]) : array();
+        $tree  = pg_co_place_tree($drafts[$sid], $place);
+        $holder = (isset($tree['type']) && $tree['type'] === 'root') ? $tree : array('children' => array($tree));
+        $placed = pg_seo_draft_place_components($holder, $drafts, $open + array($sid => true));
+        foreach ((isset($placed['children']) && is_array($placed['children'])) ? $placed['children'] : array() as $part) {
+            $children[] = $part;
+        }
+    }
+    $node['children'] = $children;
+
+    return $node;
+}
+
+/**
  * Render the editor's draft of a saved page as the structure pass renders
  * the saved one. Returns NULL when the draft cannot be rendered here (a page
  * not saved yet, one the user may not edit, a type the pass does not render,
@@ -151,7 +239,8 @@ function pg_seo_check_draft_context($row, $page_type)
  *                       page_search_keywords, noindex, nofollow
  * @param string $tree_json the editor's tree
  * @param array $widgets [{id, tree_json, system_region_config}], as
- *                       designer/preview_widgets takes them
+ *                       designer/preview_widgets takes them; a row of a
+ *                       plain shared component is drawn in its place
  * @param array $user    validate_user() row
  * @return array|null
  */
@@ -186,6 +275,9 @@ function pg_seo_check_draft_render($page_id, $fields, $tree_json, $widgets, $use
     }
     $tree = $gate['tree'];
     _sanitize_dynamic_placeholders($tree);
+    // The shared components changed in the editor, in place of the stored ones.
+    $components = pg_seo_draft_components($widgets, $user);
+    $tree = pg_seo_draft_place_components($tree, $components);
 
     $abc = (string)db_value("SELECT additional_body_classes FROM style WHERE style_id = '" . (int)$page_row['page_style'] . "' LIMIT 1");
     // Elements carry their node ids in this render (data-pg-node), so a
@@ -204,6 +296,12 @@ function pg_seo_check_draft_render($page_id, $fields, $tree_json, $widgets, $use
     }
 
     $overrides = pg_designer_is_full($user) ? pg_designer_preview_override_rows($widgets) : array();
+    foreach ($components ? $overrides : array() as $sid => $override) {
+        $widget_tree = json_decode($override['tree_json'], true);
+        if (!is_array($widget_tree)) continue;
+        $widget_tree = pg_seo_draft_place_components($widget_tree, $components);
+        $overrides[$sid]['tree_json'] = json_encode($widget_tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
 
     // seo.php gives the page types the structure half may render; without
     // it a standard page counts as one it cannot draw.

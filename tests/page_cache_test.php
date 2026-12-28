@@ -123,6 +123,8 @@ function test_page_cache_decide_lets_an_anonymous_page_through()
 {
 	pg_assert_same(array('cacheable' => true, 'reason' => ''), pg_page_cache_decide(page_cache_test_request()));
 	pg_assert_true(pg_page_cache_decide(page_cache_test_request(array('method' => 'HEAD')))['cacheable'], 'HEAD');
+	pg_assert_true(pg_page_cache_decide(page_cache_test_request(array('cookies' => array('pg_consent' => '1.a1.m0'))))['cacheable'], 'the cookie notice is answered');
+	pg_assert_same('', pg_page_cache_serve_check(page_cache_test_serve(array('cookies' => array('pg_consent' => '1.a1.m0')))), 'and the router serves the copy');
 	pg_assert_true(pg_page_cache_decide(page_cache_test_request(array('get' => array(), 'set_cookies' => array(), 'cookies' => array())))['cacheable'], 'home, first visit');
 }
 
@@ -142,7 +144,6 @@ function test_page_cache_decide_reasons()
 		// must not keep that page and hand it to everyone else.
 		'maintenance' => array('maintenance' => true),
 		'marker' => array('cookies' => array('pg_nc' => '1')),
-		'consent' => array('cookies' => array('pg_consent' => '1.a1.m0')),
 		'signed_in' => array('cookies' => array('software' => array('auth' => 'x'))),
 		'session' => array('session' => array('software' => array('token' => 'x'), 'ecommerce' => array('currency_id' => 2))),
 		'set_cookie' => array('set_cookies' => array('PHPSESSID', 'software[number_of_visits]')),
@@ -208,6 +209,101 @@ function test_page_cache_marker_action()
 	pg_assert_same('', pg_page_cache_marker_action(true, false, false), 'anonymous without it');
 	pg_assert_same('', pg_page_cache_marker_action(false, false, true), 'cacheable answer');
 	pg_assert_same('', pg_page_cache_marker_action(true, true, true), 'cacheable answer, stale marker');
+	pg_assert_same('set', pg_page_cache_marker_action(false, true, false, true), 'another value');
+	pg_assert_same('', pg_page_cache_marker_action(false, true, true, true), 'cacheable answer, another value');
+}
+
+// The mark says whether the visit's pages look different (1) or only a form
+// was sent and a message waits (2), and nothing more.
+function test_page_cache_session_mark()
+{
+	$key = str_repeat('a1', 16);
+
+	foreach (array(
+		'nobody' => array('', array('software' => array('token' => 'x'))),
+		'a question drawn' => array('', array('software' => array('token' => 'x', 'form_captcha' => array($key => array('answer' => 7, 'issued' => 5))))),
+		'a form sent' => array('2', array('software' => array('token' => 'x', 'form_sent' => 1, 'submitted_form_reference_codes' => array('AB'), 'forms_sent_once' => array('k' => array()), 'liveforms' => array('12' => array())))),
+		'a message waits' => array('2', array('software' => array('token' => 'x', 'liveforms' => array('login' => array(array('notices' => array('x'))))))),
+		'a cart' => array('1', array('software' => array('token' => 'x'), 'ecommerce' => array('order_id' => 4))),
+		'a cart and a form sent' => array('1', array('software' => array('token' => 'x', 'form_sent' => 1), 'ecommerce' => array('order_id' => 4))),
+		'signed in' => array('1', array('sessionusername' => 'x', 'software' => array('token' => 'x', 'form_sent' => 1))),
+		'a key added later' => array('1', array('software' => array('token' => 'x', 'new_key' => 1))),
+		'software not an array' => array('1', array('software' => 'x')),
+	) as $label => $case) {
+		pg_assert_same($case[0], pg_page_cache_session_mark($case[1]), $label);
+	}
+}
+
+// The page's script has to read the mark, so its cookie is not HttpOnly.
+function test_page_cache_marker_is_read_by_the_page()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$cookie = pg_test_function_source('pg_page_cache_marker_cookie');
+
+	pg_assert_contains("'httponly' => false", $cookie);
+	pg_assert_contains("'; samesite=Lax', '', \$secure, false)", $cookie);
+	pg_assert_contains('return pg_page_cache_back_inject($stripped);', pg_test_function_source('pg_page_cache_apply'));
+}
+
+// The rules we give for a cache in front (docs/memory/platform/
+// page-cache-proxy-rules.md) and our own router pass a marked visit whatever
+// the mark's value is.
+function test_page_cache_marker_passes_a_proxy_with_either_value()
+{
+	$rules = (string) file_get_contents(dirname(__DIR__) . '/docs/memory/platform/page-cache-proxy-rules.md');
+	pg_assert_same(1, preg_match('/map \$http_cookie \$pg_skip \{ default 0; ~(\S+) 1; /', $rules, $nginx), 'nginx');
+	pg_assert_same(1, preg_match('/req\.http\.Cookie ~ "([^"]+)"/', $rules, $varnish), 'Varnish');
+	pg_assert_same(1, preg_match('/Cookie header contains neither `([^`]+)`/', $rules, $cloudflare), 'Cloudflare');
+
+	foreach (array('1', '2') as $value) {
+		$cookie = 'a=b; ' . PG_PAGE_CACHE_MARKER . '=' . $value;
+		pg_assert_same(1, preg_match('~' . $nginx[1] . '~', $cookie), 'nginx, ' . $value);
+		pg_assert_same(1, preg_match('~' . $varnish[1] . '~', $cookie), 'Varnish, ' . $value);
+		pg_assert_contains($cloudflare[1], $cookie, 'Cloudflare, ' . $value);
+		pg_assert_same('marker', pg_page_cache_serve_check(page_cache_test_serve(array('cookies' => array(PG_PAGE_CACHE_MARKER => $value)))), 'the router, ' . $value);
+		pg_assert_same('marker', pg_page_cache_decide(page_cache_test_request(array('cookies' => array(PG_PAGE_CACHE_MARKER => $value))))['reason'], 'the gate, ' . $value);
+	}
+}
+
+// A kept page brought back by Back loads anew only when the visit's pages
+// look different now; never when it is opened or loaded again, or a cache in
+// front that ignores the mark would send it round for ever.
+function test_page_cache_back_script()
+{
+	pg_assert_same('<p>x</p>', pg_page_cache_back_inject('<p>x</p>'), 'no body to end');
+	$page = pg_page_cache_back_inject('<body><p>x</p></body></html>');
+	pg_assert_same(1, substr_count($page, '<script>'));
+	pg_assert_same(true, substr($page, -14) === '</body></html>', 'before the end of the body');
+
+	$out = array();
+	$code = 1;
+
+	if (function_exists('exec')) {
+		@exec('node --version 2>&1', $out, $code);
+	}
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgback');
+	file_put_contents($file, '
+		var show, loads, r = {};
+		var document = { cookie: "" }, location = { reload: function () { loads++; } }, kind = "navigate";
+		var performance = { getEntriesByType: function () { return [{ type: kind }]; } };
+		function addEventListener(t, f) { show = f; }
+		function back(cookie, persisted, type) { document.cookie = cookie; kind = type; loads = 0; show({ persisted: persisted }); return loads; }
+		' . preg_replace('~^.*<script>|</script>.*$~s', '', $page) . '
+		[["nothing", "", 1], ["cart", "a=1; pg_nc=1; b=2", 1], ["form", "pg_nc=2", 1], ["other cookie", "xpg_nc=1", 1]].forEach(function (c) { r[c[0]] = [back(c[1], true, "navigate"), back(c[1], false, "back_forward")]; });
+		r.opened = back("pg_nc=1", false, "navigate"); r.reloaded = back("pg_nc=1", false, "reload");
+		performance = null; r.old = [back("pg_nc=1", true), back("pg_nc=1", false)];
+		console.log(JSON.stringify(r));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(array('nothing' => array(0, 0), 'cart' => array(1, 1), 'form' => array(0, 0), 'other cookie' => array(0, 0),
+		'opened' => 0, 'reloaded' => 0, 'old' => array(1, 0)), json_decode(implode("\n", $out), true), implode("\n", $out));
 }
 
 // The first reason given is kept, cleaned to a header-safe word.
@@ -280,7 +376,6 @@ function test_page_cache_serve_check_bypass_reasons()
 		'authorization' => array('authorization' => true),
 		'marker' => array('cookies' => array('pg_nc' => '1')),
 		'signed_in' => array('cookies' => array('software' => array('auth' => 'x'))),
-		'consent' => array('cookies' => array('pg_consent' => 'a')),
 		'mobile' => array('mobile' => true),
 		'maintenance' => array('maintenance' => true),
 	);
@@ -529,7 +624,7 @@ function test_page_cache_request_dirties()
 	pg_assert_false(pg_page_cache_request_dirties('OPTIONS', 'integration.php', false, true));
 	pg_assert_false(pg_page_cache_request_dirties('POST', 'submit_form.php', false, false), 'a visitor');
 
-	foreach (array('page_view.php', 'api.php', 'chat.php', 'workspace_tasks.php', 'workspace.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'consent_answer.php', 'track_shipment.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php') as $script) {
+	foreach (array('page_view.php', 'api.php', 'chat.php', 'workspace_tasks.php', 'workspace.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'consent_answer.php', 'track_shipment.php', 'withdraw.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php', 'form_values.php') as $script) {
 		pg_assert_false(pg_page_cache_request_dirties('POST', $script, true, false), $script);
 	}
 }
@@ -709,7 +804,7 @@ function test_page_cache_panel_and_mcp_wiring()
 	$tools = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 	$hook = strpos($tools, 'api_send_hook(function');
 	$dirty = strpos($tools, 'pg_page_cache_mcp_dirties($route[\'method\'], $split[\'dry_run\'], $status_code)');
-	$answer = strpos($tools, 'call_user_func($answer, $status_code, $body);');
+	$answer = strpos($tools, 'call_user_func($answer, $status_code, $body,');
 	pg_assert_true(($hook !== false) && ($dirty !== false) && ($answer !== false) && ($hook < $dirty) && ($dirty < $answer), 'in the send hook, before the answer is written');
 }
 
@@ -732,7 +827,7 @@ function test_page_cache_ws_change_dirties()
 	// A comment published, hidden or answered by an assistant, and a form's
 	// page taken back to the bin, stayed as before on the stored pages: the
 	// writers of the assistant modules were sorted nowhere.
-	$dirty = array('page', 'file', 'product', 'product_group', 'variant_set', 'product_attribute', 'offer', 'form', 'calendar_event', 'calendar', 'event_location',
+	$dirty = array('page', 'file', 'product', 'product_group', 'variant_set', 'product_attribute', 'offer', 'form', 'calendar_event', 'calendar', 'calendar_day', 'event_location',
 		'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link',
 		'page_restore', 'page_times', 'bundle_publish', 'ad', 'ad_region', 'auto_dialog', 'common_region');
 
@@ -751,13 +846,14 @@ function test_page_cache_ws_change_dirties()
 	// asked for as the visitor picks a day), a file of a channel or a message,
 	// a commission and a quote made of a cart; a glossary term and an update
 	// started change no translation yet, and a page's texts mark the pages when
-	// they are written.
-	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'task_file', 'note',
+	// they are written. The maintenance page is asked for before a stored page
+	// is served.
+	$clean = array('maintenance_page', 'stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'task', 'task_note', 'task_file', 'note',
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
 		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'mail_state', 'folder',
-		'booking', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
-		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan',
-		'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer', 'message_mark', 'message_task', 'approval',
+		'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
+		'note_keep', 'note_copy', 'channel_note', 'channel_message', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan',
+		'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer', 'message_mark', 'message_task', 'approval', 'memory_record',
 		'board_column', 'board_statuses', 'board_field', 'board_import',
 		'glossary_term', 'translation_update', 'group_members');
 
@@ -785,7 +881,7 @@ function test_page_cache_ws_change_dirties()
 
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/changes.php');
 
-	$write = substr($source, (int) strpos($source, 'function ws_change_write('), 4000);
+	$write = strstr(substr($source, (int) strpos($source, 'function ws_change_write(')), "\n}\n", true);
 	pg_assert_true(strpos($write, 'pg_page_cache_ws_change_dirties($type, $done)') !== false, 'ws_change_write() asks the rule');
 }
 

@@ -36,7 +36,7 @@ function ws_agent_start_text($base, $way = '')
     $base = rtrim(trim((string) $base), '/');
 
     $chosen = array(
-        'computer' => "The person who set you up chose the first: on a computer, by a knock. Set it\nup, tell them what to enter, and until the site knocks wait as your\ninstructions say.\n",
+        'computer' => "The person who set you up chose the first: on a computer, by a knock. Set it\nup and tell them what to enter; once that guide says that you set the door\nyourself, do so and tell them it is done. Until the site knocks wait as your\ninstructions say.\n",
         'cloud'    => "The person who set you up chose the second: in the cloud, by polling.\n",
     );
     $chosen = isset($chosen[$way]) ? $chosen[$way] : '';
@@ -61,7 +61,8 @@ them; never guess or search for a key.
 
 There are two ways to wait for requests:
 - On a computer, by a knock: the site calls an address of yours when a request
-  waits. GET {$base}/workspace/agent-door says how it is set up.
+  waits. GET {$base}/workspace/agent-door says how it is set up, and
+  whether you may set it yourself: only after this site's security test.
 - In the cloud, by polling: nobody calls you; you read the request list at the
   intervals your instructions name, or once in each scheduled run.
 {$chosen}If the person who set you up did not say which way, ask them; never guess.

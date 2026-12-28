@@ -44,6 +44,7 @@ function test_preloader_leaving_has_no_curtain_and_no_timer_exit()
 	pg_assert_contains("nav.addEventListener('navigate'", $html, 'script navigations raise the bar');
 	pg_assert_contains('}, 150);', $html, 'the bar waits 150 ms');
 	pg_assert_contains('e.defaultPrevented', $html, 'a cancelled navigation shows nothing');
+	pg_assert_contains("window.dispatchEvent(new Event('pg:file-came'))", $html, 'a download that began is told to the page');
 }
 
 function test_preloader_is_left_out_of_the_edit_toolbar()

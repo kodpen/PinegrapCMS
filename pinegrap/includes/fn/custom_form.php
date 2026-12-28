@@ -129,13 +129,31 @@ function pg_cf_contact_fields()
     return $out;
 }
 
-// Bindings in pg_cf_contact_fields() that are no contacts column: opt_in_sms
-// is the SMS marketing answer, kept only as a consent_log row, so every path
-// that reads or writes contacts.<contact_field> skips it.
+/**
+ * Whether a field's binding is the name of a contacts column: one of
+ * pg_cf_contact_fields() but the SMS question. Every path that reads or writes
+ * contacts.<contact_field> asks; any other value is no binding.
+ *
+ * @param mixed $contact_field form_fields.contact_field
+ * @return bool
+ */
 function pg_cf_contact_column($contact_field)
 {
-    $contact_field = (string)$contact_field;
-    return $contact_field !== '' && $contact_field !== 'opt_in_sms';
+    static $columns = null;
+    if ($columns === null) $columns = array_diff_key(pg_cf_contact_fields(), array('' => 1, 'opt_in_sms' => 1));
+    return is_string($contact_field) && isset($columns[$contact_field]);
+}
+
+/**
+ * Whether a field is the SMS marketing question, whose answer is kept only as
+ * a consent_log row.
+ *
+ * @param mixed $contact_field form_fields.contact_field
+ * @return bool
+ */
+function pg_cf_contact_sms($contact_field)
+{
+    return $contact_field === 'opt_in_sms';
 }
 
 /**
@@ -237,8 +255,7 @@ function pg_cf_drop_sms_question($fields, $contact, $query = array())
     $number = (is_array($contact) && isset($contact['mobile_phone'])) ? $contact['mobile_phone'] : '';
     $drawn  = null;
     foreach ($fields as $key => $field) {
-        if (!is_array($field) || !isset($field['contact_field']) || pg_cf_contact_column($field['contact_field'])
-            || (string)$field['contact_field'] === '') continue;
+        if (!is_array($field) || !isset($field['contact_field']) || !pg_cf_contact_sms($field['contact_field'])) continue;
         if ($drawn === null) $drawn = pg_cf_sms_question_drawn(pg_cf_fields_ask_mobile($fields, $query), $number, null, pg_sms_contact_countries($contact));
         if (!$drawn) unset($fields[$key]);
     }
@@ -255,12 +272,8 @@ function pg_cf_drop_sms_question($fields, $contact, $query = array())
  */
 function pg_cf_sms_start_value($contact)
 {
-    if (!is_array($contact) || empty($contact['id'])) return '';
-    $person = array(
-        'email'      => isset($contact['email_address']) ? (string)$contact['email_address'] : '',
-        'contact_id' => (int)$contact['id'],
-    );
-    return pg_consent_sms_start_for($person) ? '1' : '0';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+    return pg_marketing_box_start('sms', $contact);
 }
 
 /**
@@ -771,7 +784,7 @@ function pg_cf_adopt_form($from_page_id, $to_page_id, $user)
 
     $target = db_item("SELECT page_id, page_folder, page_name, page_title FROM page WHERE page_id = '$to' LIMIT 1");
     if (!is_array($target)) return false;
-    if (function_exists('check_edit_access') && !check_edit_access($target['page_folder'])) return false;
+    if (!pg_page_edit_access($target['page_id'], $target['page_folder'])) return false;
 
     // The destination must not already have a form of its own — merging two
     // field sets by name would silently join two histories of submissions.
@@ -2174,6 +2187,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_folder.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_save.php');
 
     $valid_types    = pg_cf_field_types();
     $valid_rss      = pg_cf_rss_fields();
@@ -2190,7 +2204,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $existing = array();
     $old_list = array();
     foreach ((array)db_items(
-        "SELECT id, name, label, type, wysiwyg, rss_field, office_use_only"
+        "SELECT id, name, label, type, wysiwyg, contact_field, rss_field, office_use_only"
          . ($has_translate ? ", translate_values" : "") . ($has_rules ? ", rules" : "") . " FROM form_fields
          WHERE page_id = '$page_id' AND form_type = 'custom'
          ORDER BY sort_order ASC, id ASC") as $row) {
@@ -2241,8 +2255,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
                                                        ($id > 0 && isset($existing[$id])) ? $existing[$id] : null),
             'rss_field'                         => (isset($f['rss_field']) && isset($valid_rss[(string)$f['rss_field']]))
                                                        ? (string)$f['rss_field'] : '',
-            'contact_field'                     => (isset($f['contact_field']) && isset($valid_contact[(string)$f['contact_field']]))
-                                                       ? (string)$f['contact_field'] : '',
+            'contact_field'                     => pg_cf_contact_field_save_value($f, (string)($existing[$id]['contact_field'] ?? ''), $valid_contact),
             'default_value'                     => mb_substr((string)(isset($f['default_value']) ? $f['default_value'] : ''), 0, 255),
             'use_folder_name_for_default_value' => !empty($f['folder_default']) ? 1 : 0,
             'size'                              => max(0, (int)(isset($f['size']) ? $f['size'] : 0)),
@@ -3114,10 +3127,10 @@ function pg_cf_field_initial_value($field, $lf, $folder_id = 0, $url_value = '')
     if (!empty($field['contact_field'])) {
         $contact = pg_cf_submitter_contact();
         $key     = (string)$field['contact_field'];
-        if (!pg_cf_contact_column($key)) {
+        if (pg_cf_contact_sms($key)) {
             $start = pg_cf_sms_start_value($contact);
             if ($start !== '') return $start;
-        } elseif (isset($contact[$key]) && $contact[$key] !== '') {
+        } elseif (pg_cf_contact_column($key) && isset($contact[$key]) && $contact[$key] !== '') {
             return (string)$contact[$key];
         }
     }
@@ -3754,33 +3767,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 'html' => ($rows_kind && $shown) ? pg_coll_rows_site_editor($map[$ck], $lf, $staff) : '');
         }
         if (!empty($drop_ids)) {
-            $labels_for = array();
-            foreach ($drop_ids as $d) if ($d['id'] !== '') $labels_for[$d['id']] = true;
-            $kept = array();
-            foreach ($tree['children'] as $child) {
-                if (!is_array($child)) { $kept[] = $child; continue; }
-                $skip = false;
-                foreach ($drop_ids as $d) {
-                    if ($child !== $d['node']) continue;
-                    $skip = true;
-                    if ($d['html'] !== '') {
-                        $kept[] = array('type' => 'content', 'children' => array(),
-                            'props' => array('contentType' => 'custom_html', 'html' => $d['html']));
-                    }
-                    break;
-                }
-                if (!$skip && isset($child['props']['tag'])
-                    && strtolower((string)$child['props']['tag']) === 'label') {
-                    $la = _pg_cf_node_attrs($child);
-                    if (isset($la['for']) && isset($labels_for[(string)$la['for']])) $skip = true;
-                }
-                if (!$skip) $kept[] = $child;
-            }
-            // Its help text goes too; a rows editor drawn in the control's place
-            // keeps the one written for it.
-            $tree['children'] = pg_cf_drop_field_hints($kept, array_filter($drop_ids, function ($d) {
-                return $d['html'] === '';
-            }));
+            $tree['children'] = pg_cf_drop_control_nodes($tree['children'], $drop_ids);
             if (empty($tree['children']) && isset($tree['type']) && $tree['type'] === 'semantic') {
                 $tree['props']['_pg_cf_empty'] = true;   // parent prunes it below
             }
@@ -3803,6 +3790,48 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             return !(is_array($c) && !empty($c['props']['_pg_cf_empty']));
         }));
     }
+}
+
+/**
+ * The children of an element without the controls a visitor does not get:
+ * each goes with the label naming it and its help text
+ * (pg_cf_drop_field_hints()); one with `html` has that in its place. The site
+ * and a template's preview (_pg_tpl_preview_form_tree()) leave a field out
+ * by this one rule. Pure.
+ *
+ * @param array $children the element's children
+ * @param array $dropped  the controls taken out: rows with `node`, `id` and `html`
+ * @return array an empty list when nothing is left
+ */
+function pg_cf_drop_control_nodes($children, $dropped)
+{
+    $labels_for = array();
+    foreach ($dropped as $d) if ($d['id'] !== '') $labels_for[$d['id']] = true;
+    $kept = array();
+    foreach ($children as $child) {
+        if (!is_array($child)) { $kept[] = $child; continue; }
+        $skip = false;
+        foreach ($dropped as $d) {
+            if ($child !== $d['node']) continue;
+            $skip = true;
+            if ($d['html'] !== '') {
+                $kept[] = array('type' => 'content', 'children' => array(),
+                    'props' => array('contentType' => 'custom_html', 'html' => $d['html']));
+            }
+            break;
+        }
+        if (!$skip && isset($child['props']['tag'])
+            && strtolower((string)$child['props']['tag']) === 'label') {
+            $la = _pg_cf_node_attrs($child);
+            if (isset($la['for']) && isset($labels_for[(string)$la['for']])) $skip = true;
+        }
+        if (!$skip) $kept[] = $child;
+    }
+    // Its help text goes too; a rows editor drawn in the control's place
+    // keeps the one written for it.
+    return pg_cf_drop_field_hints($kept, array_filter($dropped, function ($d) {
+        return $d['html'] === '';
+    }));
 }
 
 /**
@@ -4724,7 +4753,9 @@ function pg_cf_rules_json($rules, $type = '')
  * The private access expiry date a custom form grants: $days calendar days
  * after $today (Y-m-d). Counted on the date itself, not in 86400-second
  * steps, so a 25-hour day at the autumn clock change does not end the access
- * a day early.
+ * a day early. It ends on 9999-12-30 at the latest: a date column holds no
+ * year after 9999, and its last day marks a deleted note's author
+ * (PG_FILE_AUTHOR_KEPT).
  *
  * @param string $today Y-m-d
  * @param int    $days  the form's private access length in days
@@ -4739,7 +4770,7 @@ function pg_cf_private_expiry_date($today, $days)
         return '';
     }
 
-    return gmdate('Y-m-d', gmmktime(0, 0, 0, (int) $m[2], (int) $m[3] + $days, (int) $m[1]));
+    return gmdate('Y-m-d', min(gmmktime(0, 0, 0, (int) $m[2], (int) $m[3] + $days, (int) $m[1]), gmmktime(0, 0, 0, 12, 30, 9999)));
 }
 
 /**
@@ -5541,6 +5572,36 @@ function _pg_cf_node_record($node)
 }
 
 /**
+ * The fields standing under a fieldset's own legend: name key => number of
+ * its visible controls, in document order; a fieldset inside it has its own. The
+ * first is the question the legend names. Twin of `guest` in _cfControls()
+ * (style_designer.src.js). Pure.
+ */
+function _pg_cf_legend_names($fieldset)
+{
+    $names = array();
+    $walk  = function ($n) use (&$walk, &$names) {
+        foreach ((is_array($n) && !empty($n['children']) && is_array($n['children'])) ? $n['children'] : array() as $c) {
+            $tag = (is_array($c) && isset($c['type']) && $c['type'] === 'semantic' && isset($c['props']['tag']))
+                ? strtolower((string)$c['props']['tag']) : '';
+            if ($tag === 'fieldset') continue;
+            if (in_array($tag, array('input', 'select', 'textarea'), true) && !pg_cf_other_is_text($c)) {
+                $a    = _pg_cf_node_attrs($c);
+                $type = ($tag === 'input' && isset($a['type'])) ? strtolower((string)$a['type']) : '';
+                $name = pg_cf_clean_field_name(isset($a['name']) ? $a['name'] : '');
+                if ($name !== '' && !in_array($type, array('submit', 'reset', 'button', 'image', 'hidden'), true)) {
+                    $key = mb_strtolower($name, 'UTF-8');
+                    $names[$key] = isset($names[$key]) ? $names[$key] + 1 : 1;
+                }
+            }
+            $walk($c);
+        }
+    };
+    $walk($fieldset);
+    return $names;
+}
+
+/**
  * Every field a widget tree defines, keyed by lower-cased name, in document
  * order, with everything the writer needs.
  *
@@ -5606,7 +5667,8 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
     // outermost first. Only the first container holding step breaks is
     // stepped, as pg_cf_apply_steps() draws it.
     $stepped = false;
-    $walk = function ($n, $legend, $with) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, $labels, $by_input, $skip, $tag_of, $page_id) {
+    // $names: the fields the legend stands over (_pg_cf_legend_names()).
+    $walk = function ($n, $legend, $with, $names) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, $labels, $by_input, $skip, $tag_of, $page_id) {
         if (!is_array($n)) return;
         $tag = $tag_of($n);
 
@@ -5618,6 +5680,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
             foreach ((array)(isset($n['children']) ? $n['children'] : array()) as $c) {
                 if ($tag_of($c) === 'legend') { $legend = _pg_cf_node_text($c); break; }
             }
+            $names = ($legend !== '') ? _pg_cf_legend_names($n) : array();
         }
 
         // The text box beside an "Other" option is part of its group,
@@ -5637,7 +5700,11 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                     // A table question's row is "Table · Row" (pg_cf_table_row_label()).
                     $label = pg_cf_table_row_label($legend, $cf['rules']);
                     if ($label === '') {
-                        if ($legend !== '')                         $label = $legend;
+                        // The legend names the fieldset's first question: a
+                        // lone box beside it is a field with a label of its own.
+                        $own = $legend !== '' && isset($names[$key]) && $names[$key] === 1 && (string)key($names) !== $key
+                            && ($cf['label'] !== '' || ($id !== '' && isset($labels[$id]) && $labels[$id] !== ''));
+                        if ($legend !== '' && !$own)                $label = $legend;
                         elseif ($cf['label'] !== '')                $label = $cf['label'];
                         elseif ($id !== '' && isset($labels[$id]))  $label = $labels[$id];
                     }
@@ -5717,7 +5784,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                         'regex_message'   => $cf['validation_message'],
                         // The rules on a day are for a day picker, not a
                         // month or week control that is stored as a date.
-                        'rules'           => pg_cf_rules_clean(_pg_cf_rules_with($cf['rules'], $with), ($type === 'date' && $it !== 'date') ? 'month' : $type),
+                        'rules'           => pg_cf_rules_clean(pg_cf_rules_number_box(_pg_cf_rules_with($cf['rules'], $with), $it), ($type === 'date' && $it !== 'date') ? 'month' : $type),
                         'options'         => array(),
                     );
                     if ($type === 'date' && $it !== 'date') $not_a_day[] = $key;
@@ -5771,11 +5838,11 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                     $step_rule = pg_cf_node_group_rule($c);
                     continue;
                 }
-                $walk($c, $legend, ($step_rule !== null) ? array_merge($with, array($step_rule)) : $with);
+                $walk($c, $legend, ($step_rule !== null) ? array_merge($with, array($step_rule)) : $with, $names);
             }
         }
     };
-    $walk($widget_tree, '', array());
+    $walk($widget_tree, '', array(), array());
     foreach ($others as $key => $other_label) {
         $out[$key]['rules'] = pg_cf_rules_clean(array_merge($out[$key]['rules'], array('other' => array('label' => $other_label))), $out[$key]['type']);
     }
@@ -7709,6 +7776,11 @@ function pg_cf_new_account_email($form_id)
 {
     $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id);
 
+    // A note that says the same for every address names one to staff alone.
+    if (!empty($entry['one_answer']) && !pg_tr_suspend()) {
+        return '';
+    }
+
     return (is_array($entry) && isset($entry['email_address'])) ? (string) $entry['email_address'] : '';
 }
 
@@ -7764,7 +7836,7 @@ function pg_cf_new_account_link($form_id)
 {
     $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id);
 
-    if (!is_array($entry) || empty($entry['user_id']) || !pg_cf_new_account_for_submitter()) {
+    if (!is_array($entry) || empty($entry['user_id']) || !empty($entry['one_answer']) || !pg_cf_new_account_for_submitter()) {
         return '';
     }
 
@@ -8808,17 +8880,19 @@ function pg_cf_quiz_passed($score, $need)
 }
 
 /**
- * Whether a contact comes from submissions of a quiz that did not pass: it
- * was made by at least one, and by none that passed. Pure.
+ * Whether a contact comes from submissions of a form that gave nothing: it was
+ * made by at least one, and each did not pass the quiz or waits for its fee.
+ * Pure.
  *
- * @param array $makers the submissions that made the contact (quiz_score)
+ * @param array $makers the submissions that made the contact (quiz_score, and
+ *                      waits when the fee is owed)
  * @param int   $need   the form's pass percentage, 0 for none
  * @return bool
  */
 function pg_cf_quiz_only_failed($makers, $need)
 {
     foreach ((array) $makers as $maker) {
-        if (pg_cf_quiz_passed($maker['quiz_score'], $need)) {
+        if (empty($maker['waits']) && pg_cf_quiz_passed($maker['quiz_score'], $need)) {
             return false;
         }
     }
@@ -8828,9 +8902,9 @@ function pg_cf_quiz_only_failed($makers, $need)
 
 /**
  * Whether an e-mail address is a contact already, for an offer given to new
- * or to existing contacts. A contact that only a failed submission of the
- * same quiz made does not count, so failing first changes nothing for the
- * submission that passes. The audit trail tells which submission made a
+ * or to existing contacts. A contact that only failed or unpaid submissions of
+ * the same form made does not count, so trying first changes nothing for the
+ * submission that passes and is paid. The audit trail tells which submission made a
  * contact; without its line the contact counts.
  *
  * @param string $email_address
@@ -8842,14 +8916,19 @@ function pg_cf_quiz_address_known($email_address, $page_id, $need)
 {
     $contacts = (array) db_items("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $email_address));
 
-    if (((int) $need <= 0) || !pg_audit_ready()) {
+    $paid = pg_form_payment_ready() && pg_schema_has('forms', 'gives_waiting');
+
+    if ((((int) $need <= 0) && !$paid) || !pg_audit_ready()) {
         return (bool) $contacts;
     }
+
+    // An unpaid submission keeps what it gives (pg_form_gives_keep()).
+    $waits = $paid ? "((forms.paid_at = 0) AND (forms.gives_waiting IS NOT NULL))" : "0";
 
     foreach ($contacts as $contact) {
         // The contact is made within the request that stored the submission.
         $makers = (array) db_items(
-            "SELECT forms.quiz_score FROM audit_log
+            "SELECT forms.quiz_score, " . $waits . " AS waits FROM audit_log
             INNER JOIN forms ON (forms.contact_id = audit_log.entity_id)
                 AND (audit_log.created_at BETWEEN forms.submitted_timestamp AND forms.submitted_timestamp + 60)
             WHERE (audit_log.entity_type = 'contact')

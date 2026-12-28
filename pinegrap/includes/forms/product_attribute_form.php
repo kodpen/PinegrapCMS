@@ -19,10 +19,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+
 /**
  * The options the options card starts with: the posted or stored JSON
  * list, or two empty options when there is none. The list is decoded and
- * encoded again with only id, label and no value, and with <, >, &, ' and
+ * encoded again with only id, label, no value and, where given, the colors,
+ * the picture and the value of its meaning, and with <, >, &, ' and
  * " written as \u escapes, so a posted label that holds </script> cannot
  * close the script it is printed in.
  *
@@ -44,7 +47,7 @@ function pg_product_attribute_form_output_options($options)
                 'id' => isset($option['id']) && is_scalar($option['id']) ? (string) $option['id'] : '',
                 'label' => isset($option['label']) && is_scalar($option['label']) ? (string) $option['label'] : '',
                 'no_value' => !empty($option['no_value']) ? '1' : '',
-            );
+            ) + array_map('strval', array_filter(array_intersect_key($option, array('color' => true, 'color2' => true, 'image_name' => true, 'meaning_value' => true)), 'is_scalar'));
         }
     }
 
@@ -58,12 +61,15 @@ function pg_product_attribute_form_output_options($options)
 /**
  * The posted options ready to save: labels trimmed, rows without a label
  * dropped (the form starts with two empty rows and filling only one is
- * normal), the id an integer (0 for a new option), no value '1' or ''.
+ * normal), the id an integer (0 for a new option), no value '1' or ''. Of
+ * the colors, the picture and the value of its meaning only those the named columns ask for are kept,
+ * as they were typed: a row whose kind shows no such field changes none.
  *
- * @param mixed $options  Decoded options list
+ * @param mixed    $options  Decoded options list
+ * @param string[] $columns  color, color2, image_name, meaning_value
  * @return array
  */
-function pg_product_attribute_form_clean_options($options)
+function pg_product_attribute_form_clean_options($options, $columns = array())
 {
     $clean = array();
 
@@ -86,10 +92,62 @@ function pg_product_attribute_form_clean_options($options)
             'id' => isset($option['id']) && is_scalar($option['id']) ? (int) $option['id'] : 0,
             'label' => $label,
             'no_value' => !empty($option['no_value']) ? '1' : '',
-        );
+        ) + array_map(function ($value) {
+            return is_scalar($value) ? trim((string) $value) : '';
+        }, array_intersect_key($option, array_flip($columns)));
     }
 
     return $clean;
+}
+
+/**
+ * The posted options with what changed elsewhere since the form was opened:
+ * a row nobody touched is the option as it is stored now, or goes with one
+ * that was deleted, and an option added meanwhile is put at the end instead
+ * of being taken off the products that have it. An option the person took
+ * out of the list stays out. Pure.
+ *
+ * @param mixed      $posted JSON list of options
+ * @param mixed      $was    JSON list of the options the form opened with; a
+ *                           form without it is taken as posted
+ * @param array      $stored the options as they are now
+ * @return mixed JSON list, or $posted
+ */
+function pg_product_attribute_form_options_kept($posted, $was, array $stored)
+{
+    $options = is_string($posted) ? json_decode($posted, true) : null;
+    $was = is_string($was) ? json_decode($was, true) : null;
+
+    if (!is_array($options) || !is_array($was)) {
+        return $posted;
+    }
+
+    // Compared by the parts the form sends; the picture and the colors only
+    // where the kind of the attribute shows them.
+    $same = function ($option, $before) {
+        foreach (array_intersect_key($option, $before) as $part => $value) {
+            if (!is_scalar($value) || (($part === 'no_value') ? (empty($value) !== empty($before[$part])) : (trim((string) $value) !== trim((string) $before[$part])))) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+    $was = array_column($was, null, 'id');
+    $stored = array_column($stored, null, 'id');
+    $kept = array();
+
+    foreach ($options as $option) {
+        $id = (is_array($option) && is_scalar($option['id'] ?? null)) ? (int) $option['id'] : 0;
+
+        if (!isset($was[$id]) || !$same($option, $was[$id])) {
+            $kept[] = $option;
+        } elseif (isset($stored[$id])) {
+            $kept[] = $stored[$id];
+        }
+    }
+
+    return json_encode(array_merge($kept, array_values(array_diff_key($stored, $was))), JSON_UNESCAPED_UNICODE);
 }
 
 /**
@@ -331,10 +389,40 @@ function pg_product_attribute_form_several($liveform, $stored, $losing = array()
  *                                question Save asks when such an option was removed
  * @param bool $several  the mark "A product can have several of these" as stored
  * @param string[] $losing the variant sets that lose the selector with the mark
+ * @param int $id  the edited attribute, 0 on create
  * @return string
  */
-function pg_product_attribute_form_cards($liveform, $usage = null, $option_products = array(), $several = false, $losing = array())
+function pg_product_attribute_form_cards($liveform, $usage = null, $option_products = array(), $several = false, $losing = array(), $id = 0)
 {
+    // The screens' part of this file; the API reads the rest of it alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_kind_cards.php');
+
+    $output_role = '';
+    $output_kind = '';
+    $output_site = '';
+    $output_parts = '';
+    $output_script = '';
+    $output_no_thanks = '';
+    $output_meaning = '';
+
+    // A site without the columns has the mark's switch alone.
+    if (pg_product_attribute_kinds_ready()) {
+        $stored = pg_product_attribute_setting($id);
+        $now = pg_product_attribute_form_settings($liveform, $stored);
+        $pictured = ($stored['role'] === PG_ATTRIBUTE_ROLE_VIEW)
+            ? pg_product_attribute_change_refusal($id, $stored, array('role' => PG_ATTRIBUTE_ROLE_CHOICE, 'several' => true) + $stored) : '';
+        $output_role = pg_product_attribute_form_role($liveform, $now, $stored, $losing, $pictured);
+        $output_kind = pg_product_attribute_form_kind($liveform, $now);
+        $output_site = pg_product_attribute_form_site($liveform, $now);
+        $output_no_thanks = pg_product_attribute_form_only(array_values(array_diff(pg_product_attribute_roles(), array(PG_ATTRIBUTE_ROLE_VIEW))), null, $now);
+        $output_parts = pg_product_attribute_form_row_parts();
+        $output_meaning = pg_product_attribute_form_meaning_lines();
+        $output_script = '
+                                            kinds: ' . json_encode(pg_product_attribute_form_script((array) json_decode((string) $liveform->get_field_value('options'), true), pg_product_attribute_form_pictured(($stored['role'] === PG_ATTRIBUTE_ROLE_VIEW) ? $id : 0)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ',';
+    } else {
+        $output_role = pg_product_attribute_form_several($liveform, $several, $losing);
+    }
+
     $output_options = pg_product_attribute_form_output_options($liveform->get_field_value('options'));
     $option_count = count(pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true)));
 
@@ -384,24 +472,24 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
                                                 'aria-describedby' => 'label_hint',
                                                 'maxlength' => '255')) . '
                                             <div class="pg-field-help" id="label_hint">' . h(lang('Shown to the customer on the product page. Left empty, the name is shown.')) . '</div>
-                                        </div>' . pg_product_attribute_form_several($liveform, $several, $losing) . '
+                                        </div>' . $output_role . '
                                     </div>
                                 </div>
-                            </div>
-                            <div class="card mb-7">
+                            </div>' . $output_kind . '
+                            <div class="card mb-7" data-pg-records-own>
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
                                     ' . lang('Attribute Options') . '
                                 </h2>
                                 <div class="card-body pt-0">
                                     <div class="options">
                                         <div class="option_list d-flex flex-column gap-3" role="list" aria-label="' . h(lang('Attribute Options')) . '"></div>
-                                        <div class="pg-field-help">' . h(lang('Turn on \'No Thanks\' Option for the choice that means none of the others, such as "No gift wrap". The shop offers it when a product of the group has no option of this attribute.')) . '</div>
-                                        <button type="button" class="add_option btn btn-outline theme-primary mt-5"><span class="bi bi-plus-circle me-3" aria-hidden="true"></span>' . lang('Add Option') . '</button>
-                                    </div>
+                                        <div class="pg-field-help"' . $output_no_thanks . '>' . h(lang('Turn on \'No Thanks\' Option for the choice that means none of the others, such as "No gift wrap". The shop offers it when a product of the group has no option of this attribute.')) . '</div>' . pg_product_attribute_form_error($liveform, 'options') . '
+                                        <button type="button" class="add_option pg-button pg-button-quiet mt-5"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add Option')) . '</button>' . $output_meaning . '
+                                    </div>' . $output_parts . '
                                     <script>
                                         init_product_attribute_options({
                                             options: ' . $output_options . ',
-                                            products: ' . json_encode((object) $option_products) . ',
+                                            products: ' . json_encode((object) $option_products) . ',' . $output_script . '
                                             labels:{
                                                 "\'No Thanks\' Option":"' . lang('\'No Thanks\' Option') . '",
                                                 "Option":"' . lang('Option') . '",
@@ -413,7 +501,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
                                         });
                                     </script>
                                 </div>
-                            </div>
+                            </div>' . $output_site . '
                         </div>
                         <div class="col-12 lg:col-4 2xl:col-3 order-2">
                             <!-- 3.3rem: the fixed control panel header covers the top of the window. -->
@@ -459,6 +547,23 @@ function pg_product_attribute_form_layout($cards, $buttons)
 }
 
 /**
+ * The options a save of the form leaves, each with whether it is new or
+ * renamed, as pg_product_attribute_options_refusal() takes them. Pure.
+ *
+ * @param array $options pg_product_attribute_form_clean_options()
+ * @param array $stored  the attribute's options now (id, label)
+ * @return array $options, each with touched
+ */
+function pg_product_attribute_form_final_options($options, $stored)
+{
+    $labels = array_column((array) $stored, 'label', 'id');
+
+    return array_map(function ($option) use ($labels) {
+        return $option + array('touched' => !isset($labels[(int) $option['id']]) || ((string) $labels[(int) $option['id']] !== (string) $option['label']));
+    }, (array) $options);
+}
+
+/**
  * Checks the posted name is free, the name, label and option labels fit
  * their columns, at least one option has a label, no label is given twice
  * and the mark can change as asked; errors are marked on the form. The required check stays in the
@@ -470,6 +575,8 @@ function pg_product_attribute_form_layout($cards, $buttons)
  */
 function pg_product_attribute_form_check($liveform, $id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_kind_cards.php');
+
     // The columns are varchar(100) and varchar(255): a longer text would be
     // cut on save without an error, and a name cut to an existing one would
     // pass the uniqueness check below.
@@ -498,29 +605,58 @@ function pg_product_attribute_form_check($liveform, $id)
         }
     }
 
-    $several = pg_product_attribute_form_several_posted($liveform);
+    // What the save would make of the attribute and why it cannot: the use,
+    // the mark, the kind and what it asks of the options.
+    $sent = pg_product_attribute_form_settings_posted($liveform);
+    $before = pg_product_attribute_setting((int) $id);
+    $columns = pg_product_attribute_kinds_ready() ? (pg_product_attribute_form_kind_fields()[$sent['kind'] ?? $before['kind']] ?? array()) : array();
+    $meaning = $sent['meaning'] ?? $before['meaning'];
+    $allowed = pg_product_attribute_meaning_value_ready() ? pg_product_attribute_meaning_allowed($meaning) : array();
+    $options = pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true), $allowed ? array_merge($columns, array('meaning_value')) : $columns);
+    $stored = ($id === null) ? array() : db_items("SELECT id, label" . ($columns ? ", image_name" : "") . " FROM product_attribute_options WHERE product_attribute_id = '" . (int) $id . "'");
+    $refusal = '';
 
-    if (($several !== null) && ($id !== null)) {
-        $refusal = pg_product_attribute_several_refusal((int) $id, $several);
+    foreach ($options as $index => $option) {
+        // One of the meaning the attribute had is none of the new one's.
+        if (isset($option['meaning_value']) && !in_array($option['meaning_value'], $allowed, true)) {
+            $options[$index]['meaning_value'] = '';
+        }
 
-        if ($refusal !== '') {
-            $liveform->mark_error('several', h($refusal));
+        foreach (array_intersect_key($option, array('color' => true, 'color2' => true)) as $column => $typed) {
+            $options[$index][$column] = pg_product_attribute_color($typed);
+
+            if (($options[$index][$column] === null) && ($refusal === '')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_write.php');
+                $refusal = pg_product_attribute_options_problem_text(array('kind' => 'color', 'index' => $index, 'label' => $option['label']), false);
+            }
         }
     }
 
-    $options = pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true));
+    if (($refusal === '') && in_array('image_name', $columns, true)) {
+        $refusal = pg_product_attribute_form_pictures_refusal($options, $stored, array('id' => USER_ID, 'role' => USER_ROLE));
+    }
+
+    if ($refusal !== '') {
+        $liveform->mark_error('options', h($refusal));
+    }
+
+    $problem = pg_product_attribute_settings_plan((int) $id, $before, $sent, pg_product_attribute_form_final_options($options, $stored))['problem'];
+
+    if ($problem !== null) {
+        $liveform->mark_error(pg_product_attribute_form_problem_field($problem, $sent, $before), h($problem['text']));
+    }
 
     if (count($options) == 0) {
-        $liveform->mark_error('', lang('Please add an option.'));
+        $liveform->mark_error('options', lang('Please add an option.'));
     } else {
         $duplicate = pg_product_attribute_form_duplicate_label($options);
 
         if ($duplicate !== '') {
-            $liveform->mark_error('', lang(array('string' => 'The option {var:1} is entered more than once.', 'vars' => array(h($duplicate)))));
+            $liveform->mark_error('options', lang(array('string' => 'The option {var:1} is entered more than once.', 'vars' => array(h($duplicate)))));
         }
 
         if (pg_product_attribute_form_long_label($options) !== '') {
-            $liveform->mark_error('', lang(array('string' => 'An option can be at most {var:1} characters long.', 'vars' => array(255))));
+            $liveform->mark_error('options', lang(array('string' => 'An option can be at most {var:1} characters long.', 'vars' => array(255))));
         }
     }
 

@@ -29,4 +29,4 @@ module: order_completion
 ## What is not covered?
 - A visitor's checkout and the payment message completing the same order at the same moment can both run auto-registration before the lock; the second finds the account by e-mail unless both insert at once. Not run against a database here.
 
-Related: commerce/order-access-account.md, commerce/order-completion-from-payment.md, commerce/order-completion-before-lock.md, workflow/decisions-made-product-2.md
+Related: core/account-opening-one-answer.md, commerce/order-access-account.md, commerce/order-completion-from-payment.md, commerce/order-completion-before-lock.md, workflow/decisions-made-product-2.md

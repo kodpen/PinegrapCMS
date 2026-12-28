@@ -304,8 +304,8 @@ function pg_search_index_changed_files_sql()
 
 /**
  * Take out of the index the rows of files whose folder alone does not say who
- * may open them (pg_files_beyond_folder()): the search knows no more of a
- * reader than the folders they may view. Every run starts with it, so a row
+ * may open them (pg_files_beyond_folder()). A search asks the file gate as well
+ * (pg_search_items_files_open()). Every run starts with it, so a row
  * from before this rule, or of a file that became one since, goes within the
  * hour.
  *
@@ -514,6 +514,51 @@ function pg_search_page_record_views($page_id)
 }
 
 /**
+ * The rows of a search without the files the request's visitor may not open,
+ * by the rule of the place a file lies in (pg_files_open()): the search's
+ * folder fence knows only the folders. All files are asked in one question.
+ * What the folder's own access refuses is left to that fence, which lists a
+ * member's or a guest's page and file so the visitor can sign in to it. A row
+ * that no file has the name of goes.
+ *
+ * @param array $items search_items rows with 'page_id' and 'title'
+ * @return array
+ */
+function pg_search_items_files_open(array $items)
+{
+    $names = array();
+
+    foreach ($items as $item) {
+        if (empty($item['page_id'])) {
+            $names[(string) $item['title']] = "'" . e((string) $item['title']) . "'";
+        }
+    }
+
+    if (!$names) {
+        return $items;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+
+    $files = db_items("SELECT id, name, folder AS folder_id, attachment FROM files WHERE name IN (" . implode(',', $names) . ") AND design = '0' AND attachment = '0'");
+    $files = is_array($files) ? $files : array();
+    $answers = pg_files_open($files);
+    $by_folder = array('private', 'private_ended', 'guest', 'registration', 'membership', 'membership_none', 'membership_ended');
+    $open = array();
+
+    // Files of one name: the row stays only when none of them is refused.
+    foreach ($files as $file) {
+        $answer = $answers[(int) $file['id']];
+        $name = mb_strtolower((string) $file['name'], 'UTF-8');
+        $open[$name] = ($open[$name] ?? true) && ($answer['open'] || in_array($answer['reason'], $by_folder, true));
+    }
+
+    return array_values(array_filter($items, function ($item) use ($open) {
+        return !empty($item['page_id']) || !empty($open[mb_strtolower((string) $item['title'], 'UTF-8')]);
+    }));
+}
+
+/**
  * The rows of a search without the records deleted, taken off the site or
  * filtered out of their record page since the index was built: the index
  * lets them go only with its next full pass, a day later at most, and until
@@ -526,6 +571,7 @@ function pg_search_page_record_views($page_id)
  */
 function pg_search_items_open(array $items)
 {
+    $items = pg_search_items_files_open($items);
     $page_ids = array();
     foreach ($items as $item) {
         if (!empty($item['page_id'])) $page_ids[(int) $item['page_id']] = (int) $item['page_id'];
@@ -1158,6 +1204,8 @@ function pg_search_index_delta_named(array $rows, array $live, array $old)
  */
 function pg_search_index_delta_named_targets()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+
     $pages = array();
 
     foreach (db_items(
@@ -1196,7 +1244,7 @@ function pg_search_index_delta_named_targets()
             $names = implode(', ', $names);
             $found = pg_search_index_delta_named(
                 $rows,
-                (array) db_items("SELECT reference_code, address_name, last_modified_timestamp FROM forms WHERE $in_forms AND (address_name IN ($names))"),
+                pg_search_rows_dated(db_items("SELECT reference_code, address_name, last_modified_timestamp FROM forms WHERE $in_forms AND (address_name IN ($names))"), pg_search_rows_changed()),
                 $old_ready ? (array) db_items(
                     "SELECT form_old_address.address_name AS old_name, forms.reference_code, forms.address_name
                     FROM form_old_address
@@ -1417,16 +1465,31 @@ function pg_search_index_delta_new_targets()
     $codes = array();
 
     foreach (pg_search_open_lists() as $open) {
-        foreach (array_chunk(pg_search_open_list_records($open, isset($open['ids']) ? max(1, count($open['ids'])) : 500), 500) as $records) {
-            $urls = array();
+        $codes += pg_search_index_delta_new_of_list($open);
+    }
 
-            foreach ($records as $record) {
-                $urls[] = "'" . e($record['url']) . "'";
-            }
+    return $codes;
+}
 
-            $rows = (array) db_values("SELECT url FROM search_items WHERE url IN (" . implode(', ', $urls) . ")");
-            $codes += pg_search_index_delta_new($records, $rows);
+/**
+ * The records one of those lists shows that have no row in the index yet.
+ *
+ * @param array $open an entry of pg_search_open_lists()
+ * @return array reference code => true
+ */
+function pg_search_index_delta_new_of_list(array $open)
+{
+    $codes = array();
+
+    foreach (array_chunk(pg_search_open_list_records($open, isset($open['ids']) ? max(1, count($open['ids'])) : 500), 500) as $records) {
+        $urls = array();
+
+        foreach ($records as $record) {
+            $urls[] = "'" . e($record['url']) . "'";
         }
+
+        $rows = (array) db_values("SELECT url FROM search_items WHERE url IN (" . implode(', ', $urls) . ")");
+        $codes += pg_search_index_delta_new($records, $rows);
     }
 
     return $codes;
@@ -1461,14 +1524,16 @@ function pg_search_index_delta_new(array $records, array $urls)
 /**
  * What the delta stage re-indexes now: the pages of the index's scope whose
  * own row is older than the page's last change, and the reference codes of
- * the records whose row is older than the record's last change, and of
- * those on the site that have no row yet.
+ * the records whose row is older than the last change of the record or of
+ * one of its Record rows (site_search_rows.php), and of those on the site
+ * that have no row yet.
  *
  * @return array pages (int[]), records (reference code => true)
  */
 function pg_search_index_delta_targets()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/background_render.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
 
     $types = array();
 
@@ -1513,14 +1578,14 @@ function pg_search_index_delta_targets()
     $forms = array();
 
     foreach (array_chunk(array_values($codes), 500) as $chunk) {
-        foreach (db_items("SELECT reference_code, last_modified_timestamp FROM forms WHERE reference_code IN (" . implode(', ', $chunk) . ")") as $form) {
+        foreach (pg_search_rows_dated(db_items("SELECT reference_code, last_modified_timestamp FROM forms WHERE reference_code IN (" . implode(', ', $chunk) . ")"), pg_search_rows_changed()) as $form) {
             $forms[$form['reference_code']] = (int) $form['last_modified_timestamp'];
         }
     }
 
     return array(
         'pages'   => pg_search_index_delta_pages($pages, $page_rows),
-        'records' => pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets() + pg_search_index_delta_new_targets(),
+        'records' => pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets() + pg_search_index_delta_new_targets() + pg_search_rows_due(),
     );
 }
 

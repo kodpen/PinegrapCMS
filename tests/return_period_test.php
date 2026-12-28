@@ -246,7 +246,7 @@ function test_return_period_said_where_the_goods_are_sent_back()
 	$free = pg_return_shipping_text('shop');
 	$return = array('carrier' => '', 'carrier_code' => '', 'send_to' => 'Dock Road 5', 'shipping' => $free);
 
-	pg_assert_same('Your return was approved. You can send the goods back now. Send it to: Dock Road 5 ' . $free, pg_return_how($return)['text']);
+	pg_assert_same('Your return was approved. You can send the goods back now. Send it to: Dock Road 5. ' . $free, pg_return_how($return)['text']);
 	pg_assert_same(array('text' => $free . ' Give the carrier this return code:', 'code' => 'A1'), pg_return_how(array('carrier_code' => 'A1') + $return));
 }
 

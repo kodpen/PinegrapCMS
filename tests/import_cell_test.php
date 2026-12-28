@@ -216,7 +216,7 @@ function import_cell_test_check_form($result, $order)
 	$allowed = array(
 		// A year-first date with slashes, and a midnight after a date.
 		'date|now read' => '#^\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:$|[ T])|[ ]0?0:00(?::00)?$| 12:00 AM$#',
-		'date and time|now read' => '#^\d{4}[-/]\d{1,2}/\d{1,2}[ T]#',
+		'date and time|now read' => '#^\d{4}[-/]\d{1,2}/\d{1,2}[ T]|^ 00:00(?::00)?$#',
 		// Two times are no time; the first was taken and the second lost.
 		'date and time|now refused' => '# - 6:00 PM$#',
 		'time|now refused' => '# - 6:00 PM$#',

@@ -71,7 +71,8 @@ function ws_ai_wf_scope_refusal($type, $scopes)
         return '';
     }
 
-    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+    $hint = pg_agent_guide_hint('insufficient_scope');
 
     return 'Pinegrap AI\'s application lacks the permission ' . implode(' and ', $lacking) . ' for a ' . $type . ' change. '
         . 'Tell the person who asked that an administrator grants it on the Pinegrap AI row of Site Settings > Assistants and agents, and propose nothing of this kind.'
@@ -97,12 +98,15 @@ function ws_ai_wf_kinds()
     return array(
         'channel_file' => array(
             'label'    => lang('File in a channel'),
+            'area'     => 'channels', 'hint' => 'post one',
             'right'    => '',
             'tag'      => '',
             'scope'    => 'workspace:write',
             'table'    => 'ws_messages',
             'actions'  => array('create'),
             'required' => array('channel_id'),
+            // The channel's members may open the file.
+            'tier3'    => array('channel_id'),
             'names'    => array('name'),
             'fields'   => array(
                 'channel_id' => array('int', $id, lang('Channel'), ''),
@@ -117,6 +121,7 @@ function ws_ai_wf_kinds()
         ),
         'message_file' => array(
             'label'    => lang('File of a message'),
+            'area'     => 'channels', 'hint' => 'edit one',
             'right'    => '',
             'tag'      => '',
             'scope'    => 'workspace:write',
@@ -311,6 +316,8 @@ function ws_ai_wf_office_api()
  */
 function ws_ai_wf_office_bytes($message, $what, $values)
 {
+    pg_office_load();
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'bytes' => '');
     };
@@ -372,6 +379,8 @@ function ws_ai_wf_office_bytes($message, $what, $values)
  */
 function ws_ai_wf_xls_bytes($message)
 {
+    pg_office_load();
+
     if (pg_office_preview_kind((string) $message['file_name']) !== 'xls') {
         return array('ok' => false, 'error' => lang('Only an .xls file is saved as a copy here.'), 'bytes' => '');
     }
@@ -450,6 +459,8 @@ function ws_ai_wf_text_version_refusal($replace, $read, $now)
  */
 function ws_ai_wf_message_plan($viewer, $record, $values)
 {
+    pg_office_load();
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error);
     };
@@ -528,6 +539,8 @@ function ws_ai_wf_message_plan($viewer, $record, $values)
  */
 function ws_ai_wf_channel_plan($viewer, $values)
 {
+    pg_office_load();
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error);
     };
@@ -646,9 +659,11 @@ function ws_ai_wf_check($viewer, $type, $action, $record, $values)
  */
 function ws_ai_wf_read_extra($path, $name, $read)
 {
-    $kind = function_exists('pg_office_kind') ? pg_office_kind((string) $name) : '';
+    pg_office_load();
 
-    if (($kind === '') || !function_exists('pg_office_version')) {
+    $kind = pg_office_kind((string) $name);
+
+    if ($kind === '') {
         return array();
     }
 

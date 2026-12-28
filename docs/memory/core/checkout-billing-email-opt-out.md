@@ -10,7 +10,7 @@ module: email_address_moved
 - Before, the buyer's contact took the address and kept its own yes, so a campaign was sent to a person who had unsubscribed.
 
 ## When is the opt-out not looked at?
-- The box was drawn: its answer is written and stands (`pg_consent_contact_opt_in()` is not null). A yes stays with the buyer's own contact; a no goes to every contact of the address (#19035): before, another opted-in contact kept the address on the campaigns.
+- The box was answered: what it writes, and to which contacts, is in [[checkout-marketing-boxes]].
 - The contact was made by this order: it starts at 0 and the other contacts of the address are not written ([[opt-in-not-asked]]).
 - The same address in another letter case, or "update my contact" left off: the contact has no new address.
 

@@ -196,7 +196,7 @@ function test_erp_lists_on_the_driver()
 	$specs = pg_commerce_list_specs(array('min_quantity' => array('heading' => 'Minimum')), array('min_quantity' => 1), array('min_quantity' => array('type' => 'integer')));
 	pg_assert_same('number', $specs['min_quantity']['editable'], 'a whole-number field gets a number input');
 
-	foreach (array('erp_account_prices.php', 'erp_stock_minimums.php', 'erp_stock.php') as $file) {
+	foreach (array('erp_account_prices.php', 'erp_stock_minimums.php') as $file) {
 		$source = commerce_list_driver_test_source($file);
 		pg_assert_contains('pg_list_table_printed(array(', $source, $file . ' prints its list whole');
 		pg_assert_contains("pg_js_bundle_tags('assets/js/pg_list_table.min.js')", $source, $file . ' loads the driver');

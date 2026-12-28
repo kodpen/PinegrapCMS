@@ -504,8 +504,9 @@ function pg_oss_euro_rate($date)
 }
 
 /**
- * Reads a period's completed and exported orders, order by order, into the
- * report's groups (base currency, minor units).
+ * Reads a period's orders (pg_tax_report_orders_sql()), order by order, into
+ * the report's groups (base currency, minor units). One refunded in full later
+ * stays in the period of its own day, so a return filed for it stands.
  *
  * @param string $from Y-m-d
  * @param string $to   Y-m-d
@@ -513,6 +514,8 @@ function pg_oss_euro_rate($date)
  */
 function pg_oss_report_read($from, $to)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_report.php');
+
     $report = pg_oss_report_empty();
     $start = (int) strtotime($from . ' 00:00:00');
     $end = (int) strtotime($to . ' 23:59:59');
@@ -525,9 +528,9 @@ function pg_oss_report_read($from, $to)
     $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 
     $orders = (array) db_items(
-        "SELECT id, discount, tax, order_date, billing_country, tax_exempt" . ($charged ? ", charged_currency, charged_rate" : "") . (pg_schema_has('orders', 'prices_include_tax') ? ", prices_include_tax" : "") . "
+        "SELECT id, status, discount, tax, order_date, billing_country, tax_exempt" . ($charged ? ", charged_currency, charged_rate" : "") . (pg_schema_has('orders', 'prices_include_tax') ? ", prices_include_tax" : "") . "
          FROM orders
-         WHERE status IN ('complete', 'exported')
+         WHERE " . pg_tax_report_orders_sql() . "
            AND order_date >= '" . $start . "' AND order_date <= '" . $end . "'
          ORDER BY id");
 
@@ -563,13 +566,12 @@ function pg_oss_report_read($from, $to)
                     'country' => $where['country'],
                     'stored' => $where['stored'],
                     'goods' => pg_oss_line_goods($item['shippable'], $item['ship_to_id']),
-                    'donation' => ($item['selection_type'] === 'donation'),
+                    'donation' => ($item['selection_type'] === 'donation') && pg_order_discount_spares_donations($order['status'], $order['order_date'], pg_order_discount_donation_since()),
                 );
             }
 
             if ($lines) {
                 $order['day'] = $day;
-                $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
                 list($order, $lines) = pg_oss_order_in_base($order, $lines, $base);
                 $report = pg_oss_report_add($report, $order, $lines);
             }

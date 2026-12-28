@@ -20,5 +20,9 @@ description: A Data table's column menu (workspace_wtables.php?id=N, DM4): sorts
 - `row_move` posts `wt_row`, `position` and the page (`after`, `after_id`) to `ws_wtable_row_move()` and comes back to that page at `#ws-wt-row-N`.
 - Dragging the handle onto another row takes that row's place (`assets/js/workspace_wtable_order.js`, `dropPlace()` tested in Node, in the `workspace_wtable_grid.min.js` bundle); a line shows above the row when moving up, under it when moving down. The menu is the keyboard's and the phone's way.
 
+## Which form do the deletes and moves post?
+- `ws_wtable_screen_action_form()` (`wtable_screen.php`), drawn once on the list of tables and on a table's page. The click handler sets each field by name; one that stands outside the form's tags stops every delete, move and restore with "Cannot set properties of undefined" and no message (#20896: `wt_kept`, the import file's key, added above the form by #18140). A new field the handler sets goes into this function.
+- The page, filter and sort come back through `wt_back`, not `wt_kept`.
+
 ## What pins it?
-- `tests/workspace_wtable_grid_test.php`, `tests/workspace_wtables_test.php`, `tests/workspace_wtable_order_js_test.php`.
+- `tests/workspace_wtable_action_form_test.php`, `tests/workspace_wtable_grid_test.php`, `tests/workspace_wtables_test.php`, `tests/workspace_wtable_order_js_test.php`.

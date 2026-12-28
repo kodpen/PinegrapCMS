@@ -17,6 +17,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(__FILE__) . '/customers.php');
 
 // The rows an owner with the user role (3) reaches: the subscriptions of the
 // customers in its contact groups, the rule of the customers routes

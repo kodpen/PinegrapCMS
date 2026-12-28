@@ -11,6 +11,7 @@ description: How a poll's vote is written: one writer under the poll's named loc
 - `ws_poll_vote_write()` (`includes/workspace/poll_vote_write.php`) is the only place that inserts into `ws_poll_votes`; `ws_poll_vote()` and `ws_guest_vote()` call it, so the panel, the API and the guest page share it.
 - It takes the poll's lock, reads the poll again and refuses a closed, expired or withdrawn one with the usual sentence and field.
 - `ws_poll_close()` marks the poll closed, then waits for the lock (`ws_poll_votes_wait()`) before it counts.
+- In an anonymous poll the voter is replaced once it closes (`poll-anonymous-voters.md`).
 - An agent question is closed by its own first answer, so that answer is written without the lock and without the second look.
 
 Tests: `tests/workspace_poll_vote_write_test.php`.

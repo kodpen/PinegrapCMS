@@ -300,9 +300,11 @@ function pg_booking_deposit_outcome($row, $now, $free)
  * @param int    $now
  * @param bool   $short_known orders.gift_card_short exists: a part the
  *                            order's gift cards left unpaid holds it too
+ * @param int    $lane        the first room or device of a booking no staff
+ *                            member takes, 0 to leave the lane
  * @return array|null sql, params; null for no order or an unknown outcome
  */
-function pg_booking_deposit_mark_paid_query($order_id, $from, $outcome, $now, $short_known = false)
+function pg_booking_deposit_mark_paid_query($order_id, $from, $outcome, $now, $short_known = false, $lane = 0)
 {
     $order_id = (int) $order_id;
     $sets = array(
@@ -320,7 +322,7 @@ function pg_booking_deposit_mark_paid_query($order_id, $from, $outcome, $now, $s
 
     return array(
         'sql'    => 'UPDATE bookings INNER JOIN orders ON orders.id = bookings.order_id'
-            . ' SET ' . $sets[(string) $outcome] . 'bookings.hold_until = 0, bookings.paid_at = ?, bookings.updated_at = ?'
+            . ' SET ' . $sets[(string) $outcome] . (((int) $lane > 0) ? 'bookings.lane = ' . (int) $lane . ', ' : '') . 'bookings.hold_until = 0, bookings.paid_at = ?, bookings.updated_at = ?'
             . ' WHERE bookings.order_id = ? AND bookings.status = ? AND bookings.paid_at = 0 AND ' . pg_order_payment_settled_sql()
             . pg_order_gift_card_short_none_sql('orders', (bool) $short_known),
         'params' => array($now, $now, $order_id, (string) $from),
@@ -359,6 +361,7 @@ function pg_booking_deposit_event($from, $to)
  */
 function pg_booking_deposit_time_free($row, $now)
 {
+    pg_widget_load('booking');
     $policy = pg_booking_widget_policy();
     $policy['lead_minutes'] = 0;
 
@@ -375,7 +378,10 @@ function pg_booking_deposit_time_free($row, $now)
  * It runs under the staff member's lock, as pg_booking_insert() does: a
  * hold that ran out is booked again only when its time is free, and no
  * other booking can take the time between that check and the write. Without
- * the lock the time is not checked and the booking becomes a request.
+ * the lock the time is not checked and the booking becomes a request. The
+ * room or device its service needs is taken again in the same lock; where
+ * none is free the time is gone too, and a lost booking keeps none. A live
+ * booking made before its service needed one stands as it was made.
  *
  * A booking that was never announced (a hold) gets its manage link here, as
  * pg_booking_confirm() gives it, and is announced with its mails
@@ -395,22 +401,50 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
     }
 
     $now = ($now === null) ? time() : (int) $now;
-    $staff_id = (int) db_value("SELECT staff_id FROM bookings WHERE order_id = '$order_id' AND paid_at = 0 LIMIT 1");
+    $staff_id = db_value("SELECT staff_id FROM bookings WHERE order_id = '$order_id' AND paid_at = 0 LIMIT 1");
 
-    if ($staff_id <= 0) {
+    // 0 is a booking no staff member takes, no value an order without one.
+    if (!is_numeric($staff_id)) {
         return false;
     }
 
-    $lock = pg_booking_lock_name($staff_id);
-    $locked = ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") === 1);
-    $before = db_item("SELECT id, service_id, staff_id, start_at, status, hold_until FROM bookings WHERE order_id = '$order_id' AND paid_at = 0 LIMIT 1");
+    $locked = pg_booking_staff_lock($staff_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+    $before = db_item("SELECT id, service_id, staff_id, start_at, status, hold_until, " . pg_booking_row_takes_sql() . " AS takes FROM bookings WHERE order_id = '$order_id' AND paid_at = 0 LIMIT 1");
     $outcome = '';
     $result = false;
 
     if ($before) {
         $free = $locked && pg_booking_deposit_lapsed($before, $now) && pg_booking_deposit_time_free($before, $now);
         $outcome = pg_booking_deposit_outcome($before, $now, $free);
-        $query = pg_booking_deposit_mark_paid_query($order_id, (string) $before['status'], $outcome, $now, pg_order_gift_card_short_ready());
+        $claim = null;
+        $lane = 0;
+
+        // Without a staff member and without a room or device nothing says
+        // that the time is still free.
+        if (((int) $staff_id <= 0) && ($outcome === 'rebook') && ((int) $before['takes'] !== 1)) {
+            $outcome = 'lost';
+        }
+
+        if ((int) $before['takes'] === 1) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
+
+            if (in_array($outcome, array('confirm', 'rebook'), true)) {
+                $claim = pg_booking_resource_claim_own($before['id'], $now, $outcome === 'confirm');
+
+                if (($claim['answer'] !== 'ok') && (($outcome === 'rebook') || (($claim['answer'] === 'taken') && $claim['had']))) {
+                    $outcome = 'lost';
+                }
+
+                $lane = ($claim['answer'] === 'ok') ? pg_booking_resource_lane($claim, $staff_id) : 0;
+
+                if (((int) $staff_id <= 0) && ($lane <= 0) && ($outcome === 'rebook')) {
+                    $outcome = 'lost';
+                }
+            }
+        }
+
+        $query = pg_booking_deposit_mark_paid_query($order_id, (string) $before['status'], $outcome, $now, pg_order_gift_card_short_ready(), $lane);
         $result = db_q($query['sql'], $query['params']);
 
         // The start was taken by a write that does not take the lock: the
@@ -424,8 +458,18 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
 
     $changed = $result ? mysqli_affected_rows(db::$con) : 0;
 
+    if ($before && ((int) $before['takes'] === 1)) {
+        if (($claim !== null) && ($claim['answer'] === 'ok')) {
+            pg_booking_resource_settle($claim, $changed > 0);
+        }
+
+        if (($changed > 0) && ($outcome === 'lost')) {
+            pg_booking_resource_drop($before['id']);
+        }
+    }
+
     if ($locked) {
-        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+        pg_booking_staff_unlock($staff_id);
     }
 
     if ($before && !$result) {
@@ -602,6 +646,8 @@ function pg_booking_deposit_receipt_words($facts)
  */
 function pg_booking_deposit_line_html($facts, $opens)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     $words = h(implode(' · ', array_filter(array($facts['service'], $facts['when'], $facts['staff']), 'strlen')));
 
     if ($opens) {

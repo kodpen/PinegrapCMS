@@ -16,7 +16,7 @@ module: product_insights
 - `pg_product_insights_window()`, PHP's time zone: 30 days from midnight 29 days ago, by day; 12 months from the first of the month 11 months ago, by month; All with no start, the chart over the last ten years (older sales count in the figures, in no bar). The earlier period is the same length right before; All has none.
 
 ## How is a read kept fast?
-- Every read starts from `order_items.product_id` (indexed) and reaches `orders` by its key; views use `visitor_content_hourly.idx_item`, favourites `wishlist_items.idx_product`, waiting `stock_notify.idx_product_sent`. No index was added.
+- Every read starts from `order_items.product_id` (indexed) and reaches `orders` by its key; views use `visitor_content_hourly.idx_item_date_views`, favourites `wishlist_items.idx_product`, waiting `stock_notify.idx_product_sent`. No index was added.
 - Sales are one query grouped by MySQL `INTERVAL(orders.order_date, bounds…)`: slot 1 the earlier period, then one slot per bucket (`pg_product_insights_bounds()`, folded by `pg_product_insights_sales_fold()`).
 - Revenue sums `CAST(price AS SIGNED) * CAST(quantity AS SIGNED)` (an unsigned product would fail on a negative price) through `pg_product_insights_revenue_sql()`: `pg_order_base_sql_build()` with the charged columns, else base-unit orders only. A `web_orders` count beside `orders` feeds the conversion.
 

@@ -26,10 +26,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The corrected rules: the rule's selector and every old text of it, as the
- * editor and pg_designer_block_css() wrote it into User Styles (one line,
- * both write the same bytes; a text only one of them wrote is one more entry
- * of 'old'). The new text is not kept here: it is read from the block's
- * source, so a rule corrected twice goes straight to its last text.
+ * editor and pg_designer_block_css() wrote it into User Styles (on as many
+ * lines as the source has, both write the same bytes; a text only one of
+ * them wrote is one more entry of 'old'). The new text is not kept here: it
+ * is read from the block's source, so a rule corrected twice goes straight
+ * to its last text.
  *
  * 'with' names a rule, in a row above, that took over a part of this one: the
  * old text goes only where that rule's text of today is, or the part would be
@@ -123,6 +124,13 @@ function pg_designer_block_rule_fixes()
         // A place card is never wider than its list: a narrow phone with a large text size.
         array('selector' => '.pg-map-list', 'old' => array(
             '.pg-map-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; padding: 0; margin: 0; list-style: none; } .pg-map-list .pg-map-card { padding: 1rem; border: var(--bs-border-width) solid var(--bs-border-color); border-radius: var(--bs-border-radius-lg); background: var(--bs-body-bg); }',
+        )),
+        // The bar's fill keeps the track open where a theme file sets its height to auto.
+        array('selector' => '.pg-progress-8', 'old' => array(
+            '.pg-progress-8 { height: 8px; }',
+        )),
+        array('selector' => '.pg-scroll-progress', 'old' => array(
+            ".pg-scroll-progress { --bs-progress-height: .25rem; z-index: 1035; }\n.pg-scroll-progress .progress-bar { transition: none; }",
         )),
     );
 }
@@ -248,38 +256,35 @@ function pg_designer_block_rule_fixes_template_json($json)
  * entry without the editor: the designs, the per-page copy designs saved
  * before 2026.4.4 still render from, and the design templates made from a
  * design. Data only, called by an upgrade step (the install_* helpers are
- * the upgrade runner's). A row without an old rule is read, not written, so
- * it can run any number of times and by any number of steps.
+ * the upgrade runner's).
+ *
+ * Several steps call it, and a version's steps run from the first one in
+ * every pass, so the designs are walked once for all of them: the
+ * config_text row block_rule_fixes keeps the place reached and, at the end,
+ * that this list is done. The row belongs to the database: a restored backup
+ * brings back the place that fits its designs. A list with another rule in
+ * it is another list and is walked again.
  */
 function pg_designer_block_rule_fixes_run()
 {
-    // Kept in memory for the next pass of the same request, so the walk moves
-    // on even where data/temp cannot be written.
-    static $progress = null;
+    $list = md5(serialize(pg_designer_block_rule_fixes_map()));
+    $progress = json_decode(install_place('block_rule_fixes'), true);
 
-    $saved = null;
-
-    if ($progress === null) {
-        $progress = array();
-        $saved = @json_decode((string) @file_get_contents(pg_designer_block_rule_fixes_progress_file()), true);
+    if (!is_array($progress) || !isset($progress['list']) || $progress['list'] !== $list) {
+        $progress = array('list' => $list, 'done' => 0, 'rows' => array());
     }
 
-    // A file older than ten minutes belongs to a run that was given up on:
-    // the rows may have been restored from a backup since.
-    if (is_array($saved) && isset($saved['time'], $saved['rows']) && is_array($saved['rows']) && (time() - (int) $saved['time']) < 600) {
-        foreach ($saved['rows'] as $key => $row) {
-            if (is_array($row) && isset($row['last'], $row['changed'])) {
-                $progress[(string) $key] = array('last' => (int) $row['last'], 'changed' => (int) $row['changed']);
-            }
-        }
+    if (!empty($progress['done'])) {
+        install_skipped('Visual designer: the corrected style rules of the ready-made blocks are already in the saved designs.');
+        return;
     }
 
-    $designs = pg_designer_block_rule_fixes_rows($progress, 'style', 'style_id', 'style_custom_css', 'pg_designer_block_rule_fixes_assets_json');
-    $pages = pg_designer_block_rule_fixes_rows($progress, 'page', 'page_id', 'page_custom_css', 'pg_designer_block_rule_fixes_assets_json');
-    $templates = pg_designer_block_rule_fixes_rows($progress, 'design_template', 'id', 'template_json', 'pg_designer_block_rule_fixes_template_json');
+    $since = install_pass_seconds();
+    $designs = pg_designer_block_rule_fixes_rows($progress, $since, 'style', 'style_id', 'style_custom_css', 'pg_designer_block_rule_fixes_assets_json');
+    $pages = pg_designer_block_rule_fixes_rows($progress, $since, 'page', 'page_id', 'page_custom_css', 'pg_designer_block_rule_fixes_assets_json');
+    $templates = pg_designer_block_rule_fixes_rows($progress, $since, 'design_template', 'id', 'template_json', 'pg_designer_block_rule_fixes_template_json');
 
-    @unlink(pg_designer_block_rule_fixes_progress_file());
-    $progress = null;
+    install_place_keep('block_rule_fixes', json_encode(array('list' => $list, 'done' => 1)));
 
     if (($designs + $pages + $templates) === 0) {
         install_skipped('Visual designer: no saved design keeps the old style rule of a corrected ready-made block.');
@@ -292,12 +297,15 @@ function pg_designer_block_rule_fixes_run()
 /**
  * One table's rows with a User Styles entry, one at a time in id order (a
  * design's assets can be megabytes), each rewritten when $rewrite gives a
- * new text. Past the pass budget the place reached is written to the
- * progress file and the version pauses; the next pass goes on after it.
+ * new text. Once the pass has used its time (install_slice_spent()) the
+ * place reached is kept and the version pauses; the next pass goes on after
+ * it. Every pass gets further, so the passes come to an end.
  *
+ * @param array $progress list, done, rows: table.column => last (id), changed
+ * @param float $since    the pass's second the walk began at
  * @return int  rows rewritten, in this pass and the ones before it
  */
-function pg_designer_block_rule_fixes_rows(&$progress, $table, $id_column, $column, $rewrite)
+function pg_designer_block_rule_fixes_rows(&$progress, $since, $table, $id_column, $column, $rewrite)
 {
     if (!install_table_exists($table) || !install_column_exists($table, $column)) {
         return 0;
@@ -305,14 +313,16 @@ function pg_designer_block_rule_fixes_rows(&$progress, $table, $id_column, $colu
 
     $key = $table . '.' . $column;
 
-    if (!isset($progress[$key])) {
-        $progress[$key] = array('last' => 0, 'changed' => 0);
+    if (!isset($progress['rows'][$key]['last'], $progress['rows'][$key]['changed'])) {
+        $progress['rows'][$key] = array('last' => 0, 'changed' => 0);
     }
+
+    $place = &$progress['rows'][$key];
 
     while (true) {
         $row = db_item(
             "SELECT `$id_column` AS id, `$column` AS value FROM `$table`
-            WHERE (`$id_column` > '" . (int) $progress[$key]['last'] . "') AND (`$column` LIKE '%user-styles%')
+            WHERE (`$id_column` > '" . (int) $place['last'] . "') AND (`$column` LIKE '%user-styles%')
             ORDER BY `$id_column`
             LIMIT 1");
 
@@ -320,7 +330,7 @@ function pg_designer_block_rule_fixes_rows(&$progress, $table, $id_column, $colu
             break;
         }
 
-        $progress[$key]['last'] = (int) $row['id'];
+        $place['last'] = (int) $row['id'];
         $new = $rewrite((string) $row['value']);
 
         if (is_string($new) && $new !== (string) $row['value']) {
@@ -331,36 +341,19 @@ function pg_designer_block_rule_fixes_rows(&$progress, $table, $id_column, $colu
             // was, so a stored page would keep the old rule. Raised at a
             // table's first change, so a pass cut short has done it too; until
             // the steps end, pages are stored under the version before.
-            if (($progress[$key]['changed'] === 0) && function_exists('pg_page_cache_bump')) {
+            if (($place['changed'] === 0) && function_exists('pg_page_cache_bump')) {
                 pg_page_cache_bump();
             }
 
-            $progress[$key]['changed']++;
+            $place['changed']++;
         }
 
-        if (install_pass_seconds() >= install_pause_budget()) {
-            $file = pg_designer_block_rule_fixes_progress_file();
-
-            if (!is_dir(dirname($file))) {
-                @mkdir(dirname($file), 0755, true);
-            }
-
-            @file_put_contents($file, json_encode(array('time' => time(), 'rows' => $progress)), LOCK_EX);
+        if (install_slice_spent($since)) {
+            install_place_keep('block_rule_fixes', json_encode($progress));
 
             install_pause('Visual designer: putting the corrected block rules into saved designs, ' . $table . ' up to id ' . (int) $row['id'] . '.');
         }
     }
 
-    return $progress[$key]['changed'];
-}
-
-/**
- * Where the walk got to when a pass ran out of time. Named after the
- * database, as the upgrade lock is: sites can share one software directory.
- */
-function pg_designer_block_rule_fixes_progress_file()
-{
-    $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
-
-    return PG_FUNCTIONS_DIR . '/data/temp/upgrade_block_rule_fixes_' . md5($database) . '.json';
+    return $place['changed'];
 }

@@ -28,6 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
 
@@ -137,6 +139,8 @@ function pg_order_proof_file_rows($file_ids, $read)
             order_item_proofs.order_item_id AS id,
             order_item_proofs.order_id,
             orders.reference_code,
+            orders.billing_email_address,
+            orders.billing_first_name,
             orders.status AS order_status,
             orders.user_id,
             orders.contact_id,
@@ -265,7 +269,10 @@ function pg_order_proof_answer_text(array $proof, $date)
  * @param int  $line_id one line alone, 0 for all
  * @return array rows: line_id, proof_id, product, version (0 for none sent),
  *               newest, state, label, sent, file_name, file_url, note, answer,
- *               answer_note, page_url
+ *               answer_note, page_url; waits (the line's), sent_at and
+ *               answered_at (Unix seconds), answered_by
+ *               (pg_order_proof_answered_by()), answer_name (the buyer's
+ *               alone, never a member of staff's) and file_id
  */
 function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
 {
@@ -279,7 +286,7 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
     $products = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.product_name, products.short_description
+        "SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.id IN (" . implode(',', array_map('intval', array_keys($lines))) . ")") as $row) {
@@ -306,6 +313,7 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
             'line_id' => (int) $id, 'proof_id' => 0, 'product' => $products[$id] ?? '', 'version' => 0, 'newest' => true,
             'state' => $line['state'], 'label' => pg_order_proof_state_label($line['state']), 'sent' => '', 'file_name' => '', 'file_url' => '',
             'note' => '', 'answer' => '', 'answer_note' => '', 'page_url' => '',
+            'waits' => $line['waits'], 'sent_at' => 0, 'answered_at' => 0, 'answered_by' => '', 'answer_name' => '', 'file_id' => 0,
         );
 
         if (!$line['proofs']) {
@@ -315,6 +323,7 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
         foreach (array_values($line['proofs']) as $at => $proof) {
             $name = $files[(int) $proof['file_id']] ?? '';
             $state = (string) $proof['status'];
+            $by = pg_order_proof_answered_by($proof);
             $rows[] = array(
                 'proof_id' => (int) $proof['id'],
                 'version' => (int) $proof['version'],
@@ -328,6 +337,11 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
                 'answer' => pg_order_proof_answer_text($proof, pg_order_proof_date($proof['answered_at'])),
                 'answer_note' => (string) $proof['answer_note'],
                 'page_url' => ($owner && ($at === 0)) ? pg_order_proof_page_url(array('id' => $id), false) : '',
+                'sent_at' => (int) $proof['sent_at'],
+                'answered_at' => (int) $proof['answered_at'],
+                'answered_by' => $by,
+                'answer_name' => ($by === 'buyer') ? (string) $proof['answer_name'] : '',
+                'file_id' => (int) $proof['file_id'],
             ) + $base;
         }
     }
@@ -358,19 +372,19 @@ function pg_order_proof_page_rows(array $line)
 }
 
 /**
- * Takes the buyer's answer from the page and tells the shop. Only the version
- * the page shows now can be answered, and not while its file is gone: nobody
- * approves what they cannot see. The same answer sent twice, by a double
- * click or a second tab, is no fault and is told once.
+ * Whether the buyer's answer would be taken now; nothing is written. Only the
+ * version the page shows now can be answered, and not while its file is gone:
+ * nobody approves what they cannot see. The same answer given before is no
+ * fault: ok, with repeat.
  *
  * @param array  $rows     pg_order_proof_page_rows()
  * @param int    $proof_id the version the form was drawn for
  * @param string $answer   approved or changes
  * @param string $name
  * @param string $note
- * @return array pg_order_proof_answer()
+ * @return array pg_order_proof_answer(), repeat when it was given before
  */
-function pg_order_proof_buyer_answer(array $rows, $proof_id, $answer, $name, $note)
+function pg_order_proof_buyer_check(array $rows, $proof_id, $answer, $name, $note)
 {
     if (!in_array((int) $proof_id, array_column($rows, 'proof_id'), true) || ((int) $proof_id <= 0)) {
         return pg_order_proof_refused('gone');
@@ -384,6 +398,40 @@ function pg_order_proof_buyer_answer(array $rows, $proof_id, $answer, $name, $no
         return array('error' => pg_order_proof_file_gone_text()) + pg_order_proof_refused('gone');
     }
 
+    $result = pg_order_proof_answer_check($proof_id, $answer, $name, $note, 0, time());
+
+    if ($result['code'] === 'answered') {
+        $stored = db_item("SELECT status, answered_by, answer_name, answer_note FROM order_item_proofs WHERE id = '" . (int) $proof_id . "'");
+
+        if ($stored && ((string) $stored['status'] === (string) $answer) && ((int) $stored['answered_by'] === 0)
+            && ((string) $stored['answer_name'] === mb_substr(trim((string) $name), 0, PG_ORDER_PROOF_NAME_MAX, 'UTF-8'))
+            && ((string) $stored['answer_note'] === trim((string) $note))) {
+            $result = array('ok' => true, 'code' => '', 'error' => '', 'repeat' => true) + $result;
+        }
+    }
+
+    return $result;
+}
+
+/**
+ * Takes the buyer's answer and tells the shop. The same answer sent twice, by
+ * a double click or a second tab, is told once.
+ *
+ * @param array  $rows     pg_order_proof_page_rows()
+ * @param int    $proof_id
+ * @param string $answer
+ * @param string $name
+ * @param string $note
+ * @return array pg_order_proof_buyer_check()
+ */
+function pg_order_proof_buyer_answer(array $rows, $proof_id, $answer, $name, $note)
+{
+    $checked = pg_order_proof_buyer_check($rows, $proof_id, $answer, $name, $note);
+
+    if (!$checked['ok'] || !empty($checked['repeat'])) {
+        return $checked;
+    }
+
     $result = pg_order_proof_answer($proof_id, $answer, $name, $note);
 
     if ($result['ok']) {
@@ -391,13 +439,8 @@ function pg_order_proof_buyer_answer(array $rows, $proof_id, $answer, $name, $no
         pg_order_proof_mail_answer($proof_id);
 
     } elseif ($result['code'] === 'answered') {
-        $stored = db_item("SELECT status, answered_by, answer_name, answer_note FROM order_item_proofs WHERE id = '" . (int) $proof_id . "'");
-
-        if ($stored && ((string) $stored['status'] === (string) $answer) && ((int) $stored['answered_by'] === 0)
-            && ((string) $stored['answer_name'] === mb_substr(trim((string) $name), 0, PG_ORDER_PROOF_NAME_MAX, 'UTF-8'))
-            && ((string) $stored['answer_note'] === trim((string) $note))) {
-            $result = array('ok' => true, 'code' => '', 'error' => '') + $result;
-        }
+        // The other of two clicks was written since the check.
+        return pg_order_proof_buyer_check($rows, $proof_id, $answer, $name, $note);
     }
 
     return $result;

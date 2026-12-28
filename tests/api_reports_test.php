@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -52,9 +54,11 @@ function api_reports_test_sales_rows($count)
 
 function test_api_reports_window_defaults_to_thirty_days_ending_today()
 {
-	$window = api_visitors_window(array(), 400);
+	list($today, $window) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(date('Y-m-d'), api_visitors_window(array(), 400));
+	});
 
-	pg_assert_same(date('Y-m-d'), $window['last'], 'ends today');
+	pg_assert_same($today, $window['last'], 'ends today');
 	pg_assert_same(30, $window['days'], 'thirty days, today included');
 }
 
@@ -159,7 +163,7 @@ function test_api_reports_sales_tally_adds_up_every_period()
 	pg_assert_same($max * 18, $tally['totals']['tax'], 'tax too');
 	pg_assert_same(array('period' => '2015-01-01', 'orders' => 1, 'subtotal' => 100, 'discount' => 0,
 		'tax' => 18, 'shipping' => 0, 'gift_card_discount' => 0, 'surcharge' => 0,
-		'installment_charges' => 0, 'total' => 100, 'gift_cards_sold' => 0, 'net_sales' => 100), $tally['periods'][0], 'one period');
+		'installment_charges' => 0, 'return_paid' => 0, 'total' => 100, 'gift_cards_sold' => 0, 'returned_goods' => 0, 'net_sales' => 100), $tally['periods'][0], 'one period');
 }
 
 // A period's figures add up to its total: the gift card and the installment

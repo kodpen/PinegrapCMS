@@ -1070,6 +1070,8 @@ function ws_customer_card($viewer, $channel)
     // add_cart_quote.php refuses to open before the tables are there.
     $card['cart_quote_url'] = (($url !== '') && pg_cart_quotes_ready()) ? $url : '';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
+
     // The visits on the Work Calendar that name the customer: on the card
     // only, the API's summary keeps its sections.
     $visits = ws_customer_card_visits(ws_customer_history_visit_rows($identity, 0, WS_CUSTOMER_SUMMARY_ROWS), $base);
@@ -1086,17 +1088,17 @@ function ws_customer_card($viewer, $channel)
         $card['sections']['table_rows'] = $table_rows;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+
     // The reader's roadmaps for the customer, and those opened to them
     // (personal_plan_contact.php): nobody else learns of a plan here.
-    if (function_exists('ws_personal_plans_of_contact')) {
-        $roadmaps = ws_customer_card_roadmaps(ws_personal_plans_listed($viewer, ws_personal_plans_of_contact($viewer, $identity['contact_id'], 0, WS_PERSONAL_PLAN_CARD_ROWS)), $base);
+    $roadmaps = ws_customer_card_roadmaps(ws_personal_plans_listed($viewer, ws_personal_plans_of_contact($viewer, $identity['contact_id'], 0, WS_PERSONAL_PLAN_CARD_ROWS)), $base);
 
-        if (!empty($roadmaps)) {
-            $card['sections']['roadmaps'] = $roadmaps;
-        }
-
-        $card['roadmap'] = ws_customer_card_roadmap_offer($viewer, $identity, $base);
+    if (!empty($roadmaps)) {
+        $card['sections']['roadmaps'] = $roadmaps;
     }
+
+    $card['roadmap'] = ws_customer_card_roadmap_offer($viewer, $identity, $base);
 
     // The contact's journey (includes/fn/lead_journey_view.php), folded under
     // the history; only for a contact the reader may open.
@@ -1560,6 +1562,7 @@ function ws_customer_sales_quote_rows($identity, $limit)
     $rows = array();
 
     foreach ($ids as $account_id) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         $count += erp_quote_open_count($account_id);
         $rows = array_merge($rows, erp_quote_rows(array('state' => 'open', 'account_id' => $account_id, 'limit' => $limit)));
     }
@@ -1617,7 +1620,7 @@ function ws_customer_form_rows($viewer, $identity, $limit)
         return array();
     }
 
-    $rows = (array) db_items("SELECT f.id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name
+    $rows = (array) db_items("SELECT f.id, f.page_id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name
         FROM forms f
         LEFT JOIN page p ON p.page_id = f.page_id
         LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
@@ -1625,8 +1628,10 @@ function ws_customer_form_rows($viewer, $identity, $limit)
         ORDER BY f.id DESC
         LIMIT " . (max(1, (int) $limit) * 3));
 
+    $judged = $rows ? pg_page_draft_judged_folders() : array();
+
     foreach ($rows as $index => $row) {
-        $rows[$index]['open'] = ws_viewer_folder_open($viewer, (int) $row['page_folder']);
+        $rows[$index]['open'] = ws_viewer_folder_open($viewer, (int) ($judged[(int) $row['page_id']] ?? $row['page_folder']));
     }
 
     return $rows;

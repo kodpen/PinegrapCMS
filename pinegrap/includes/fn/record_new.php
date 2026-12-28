@@ -360,7 +360,7 @@ function pg_rec_new_form($user, $form, $io)
         return array('status' => 'missing', 'message' => lang('This collection could not be found.'));
     }
 
-    if (!pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || $io['folder_edit']((int) $row['folder_id']))) {
+    if (!pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || $io['folder_edit']((int) $row['folder_id'], (int) $row['page_id']))) {
         return array('status' => 'denied', 'message' => lang('Access denied.'));
     }
 
@@ -550,14 +550,18 @@ function pg_rec_new_create($user, $req, $io)
  */
 function pg_rec_new_io($user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     return array(
         'form' => 'pg_rec_new_form_row',
         'fields' => 'pg_rec_new_fields',
-        'folder_edit' => function ($folder_id) {
-            return check_edit_access((int) $folder_id) === true;
+        'folder_edit' => function ($folder_id, $page_id) {
+            return pg_page_edit_access((int) $page_id, (int) $folder_id) === true;
         },
         'approval' => function () {
-            return function_exists('pg_content_proposals_on') && pg_content_proposals_on();
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+
+            return pg_content_proposals_on();
         },
         'taken' => function ($form, $name) {
             return (int) db_value("SELECT COUNT(*) FROM forms WHERE page_id = '" . (int) $form . "' AND address_name = '" . e($name) . "'") > 0;
@@ -686,9 +690,11 @@ function pg_rec_new_fields($form)
  * @param int   $form
  * @param array $fields  pg_rec_new_fields()
  * @param array $values  field id => value
+ * @param array $files   field id => array(name, file_id), a file of the site
+ *                       for an upload field
  * @return array field id => plain-text message
  */
-function pg_rec_new_check($form, $fields, $values)
+function pg_rec_new_check($form, $fields, $values, $files = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
@@ -699,7 +705,7 @@ function pg_rec_new_check($form, $fields, $values)
         $fields[$i]['number_read'] = true;
     }
 
-    pg_submitted_form_create_check($liveform, $fields, $form, false, true, check_if_pretty_urls_are_enabled($form) == true, array());
+    pg_submitted_form_create_check($liveform, $fields, $form, false, true, check_if_pretty_urls_are_enabled($form) == true, $files);
 
     $errors = array();
 
@@ -748,15 +754,16 @@ function pg_rec_new_liveform($fields, $values)
  * @param array  $values    field id => value
  * @param bool   $complete  false: saved for later, not live
  * @param string $source    the revision's source
+ * @param array  $files     field id => array(name, file_id)
  * @return array|false id, reference_code, address_name
  */
-function pg_rec_new_write($user, $form, $fields, $values, $complete, $source)
+function pg_rec_new_write($user, $form, $fields, $values, $complete, $source, $files = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
     $page_id = (int) $form['page_id'];
     $liveform = pg_rec_new_liveform($fields, $values);
-    $created = pg_submitted_form_create($liveform, $fields, $page_id, $complete, (int) $user['id'], true, !empty($form['pretty']), array(), false);
+    $created = pg_submitted_form_create($liveform, $fields, $page_id, $complete, (int) $user['id'], true, !empty($form['pretty']), $files, false);
 
     unset($_SESSION['software']['liveforms'][PG_REC_NEW_LIVEFORM]);
 

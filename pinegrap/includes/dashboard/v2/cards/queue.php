@@ -37,6 +37,27 @@ if (!defined('PG_DASHBOARD_V2_QUEUE_ROWS')) {
 }
 
 /**
+ * The note under "running low": what the products are low by. Pure but for
+ * lang().
+ *
+ * @param int  $threshold the shop's threshold, 0 for none
+ * @param bool $minimums  whether products have a minimum of their own
+ * @return string
+ */
+function pg_dashboard_v2_queue_low_note($threshold, $minimums)
+{
+    $left = pg_format_number((int) $threshold, 0);
+
+    if (!$minimums) {
+        return lang(array('string' => '{var:1} or fewer left', 'vars' => $left));
+    }
+
+    return ((int) $threshold > 0)
+        ? lang(array('string' => 'At or under their minimum, or {var:1} or fewer left', 'vars' => $left))
+        : lang('At or under their minimum');
+}
+
+/**
  * The rows from the counts, most urgent first. Pure.
  *
  * @param array $counts source => array of its numbers and url, or null when
@@ -171,7 +192,7 @@ function pg_dashboard_v2_queue_rows($counts, $limit = PG_DASHBOARD_V2_QUEUE_ROWS
         $count = $n('stock', 'low');
         $rows[] = $row('shop',
             lang(array('string' => '{var:1} product{suffix:1} running low', 'vars' => $number($count), 'suffix' => $suffix($count))),
-            lang(array('string' => '{var:1} or fewer left', 'vars' => $number($n('stock', 'threshold')))),
+            pg_dashboard_v2_queue_low_note($n('stock', 'threshold'), $n('stock', 'minimums') > 0),
             'warn', lang('Add stock'), 'view_products.php?filter=low_stock_products&quick=1');
     }
 
@@ -309,7 +330,8 @@ function pg_dashboard_v2_queue_counts($user)
         $counts['stock'] = array(
             'out'       => $stock['out'],
             'low'       => $stock['low'],
-            'threshold' => defined('ECOMMERCE_LOW_STOCK_THRESHOLD') ? (int) ECOMMERCE_LOW_STOCK_THRESHOLD : 0,
+            'threshold' => pg_product_stock_threshold(),
+            'minimums'  => pg_product_stock_minimums_used(),
         );
     }
 

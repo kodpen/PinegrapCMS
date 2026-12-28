@@ -298,7 +298,7 @@ function pg_design_ai_browser_tree($user, $id, $tree_json)
     }
 
     $tree = pg_design_ai_tree((string) $tree_json);
-    $result = $tree ? pg_design_ai_apply_ops($tree, pg_design_ai_ops_in($row['ops'])) : array('ok' => false);
+    $result = $tree ? pg_design_ai_apply_ops($tree, pg_design_ai_ops_kept($row, pg_design_ai_ops_in($row['ops']), $tree)) : array('ok' => false);
 
     if (empty($result['ok'])) {
         return array('ok' => false, 'error' => lang('The proposal no longer fits the page as it is now; ask again.'), 'tree' => null);
@@ -325,11 +325,22 @@ function pg_design_ai_browser_save($user, $id, $result_json)
         return array('ok' => false, 'error' => lang('This proposal cannot be checked in the browser.'), 'proposal' => null);
     }
 
+    pg_design_ai_browser_write($row, $b);
+
+    return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($id)));
+}
+
+/**
+ * Writes a result on an open proposal's row (steps.browser).
+ *
+ * @param array $row design_proposals
+ * @param array $b   pg_design_ai_browser_clean()
+ */
+function pg_design_ai_browser_write($row, $b)
+{
     $steps = json_decode((string) $row['steps'], true);
     $steps = is_array($steps) ? $steps : array();
     $steps['browser'] = $b;
 
     db("UPDATE design_proposals SET steps = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . (int) $row['id'] . "' AND status = 'pending'");
-
-    return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($id)));
 }

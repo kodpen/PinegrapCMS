@@ -1,6 +1,6 @@
 ---
 name: ci-outdated-runs
-description: A newer push to a pull request or merge train cancels the CI runs of its older push; pushes, drafts and edited bodies never cancel; what each reader makes of a cancelled run
+description: A newer push cancels the CI runs of a pull request's older push; what readers make of a cancelled run; when the merging session cancels a middle train's runs
 ---
 
 ## Which runs are cancelled for a newer one?
@@ -23,6 +23,12 @@ description: A newer push to a pull request or merge train cancels the CI runs o
 ## What does each reader make of a cancelled run?
 - `tools/merge_train.php`: not green, but it reads the current head only, and a cancelled run is on an older one.
 - `pg_github_line()` (`github_links.php`): a cancelled workflow run writes no line.
+
+## When does the merging session cancel a train's runs by hand?
+- When trains stand on each other and GitHub's queue is long: a train on top contains the ones below, so its green run proves them and its landing lands them all. The merging session then cancels the runs of the middle trains that have not started (`gh api -X POST …/actions/runs/<id>/cancel`), keeps the lowest one's, which are first in the queue, and the top one's.
+- First the whole unit suite, and with a schema or installer change the install check, is green on the top train locally: a red top train is searched by halving, and the middle ones have no run left to tell where.
+- 2026-12-26: 110 waiting runs became 63 within half an hour with four trains' runs taken out.
+- `tools/merge_train.php --wait` then reports those trains as red: cancelled, not failed. The runs of single pull requests are left alone; one that has to come off a train needs them.
 
 ## What must not be done?
 - Do not re-run an older push's run: a re-run keeps its first event, `synchronize`, joins the group and cancels the newest push's run.

@@ -8,7 +8,7 @@ module: booking_move
 - An update of the kind `booking` (`includes/workspace/ai_agenda_kinds.php`): `staff_id` (the new staff member), `start_at` (the new time; the day alone for a whole-day service) or both, and `notify`, on when left out. Code: `includes/workspace/change_booking_move.php`.
 - The card is headed by number, service, time and staff member; old and new stand side by side by name and as "from – to" times. `ws_booking_move_fill()` always puts "Tell the customer" on it.
 - While the tick is on it says how the customer is told (`ws_booking_move_warning()`): by e-mail, text message, both, or that no message reaches them; it asks `pg_booking_message_ways_now()`, as Edit Booking does. Apply asks with the same sentence.
-- A status and a move are two changes; a reason goes with a cancellation only; a new booking takes no `notify`.
+- A status and a move are two changes; a reason goes with a cancellation only; a new booking takes no `notify`, and neither does a cancellation: its customer is always told.
 
 ## Whose rights count, and who writes?
 - The person's who applies: `ws_booking_move_laid()` reads `pg_booking_move_targets()` with their agenda scope, at the proposal and again at Apply. A member who sees only their own bookings moves them in time and hands none over.
@@ -24,7 +24,7 @@ module: booking_move
 ## How are the free times found?
 - Claude: `GET /bookings/slots?booking=&day=`. Pinegrap AI: `read_module` kind `booking_times`, the same route run for the asker (`api_bookings_slots_for()`): `from` the day, `of_id` the booking, or `search` a service's id for a new one. Its starts are told in the site's zone (`ws_booking_move_times_told()`), as `start_at` takes them.
 - A `datetime` field of any kind also takes a moment with its offset ("…Z") and keeps the site's local time (`ws_change_local_moment()`); of an hour the clocks repeat, the one the site would not read back is refused.
-- Pinegrap AI names one field a call: a hand-over whose hour is taken waits for `start_at` (`ws_booking_move_half()`), `notify` alone waits for the move.
+- Pinegrap AI gives both in one call (`fields`); given one field alone, a hand-over whose hour is taken waits for `start_at` (`ws_booking_move_half()`), `notify` alone waits for the move; beside a status it is refused at once (assistant-refused-field-leaves.md).
 
 Test: `tests/workspace_change_booking_move_test.php`.
 

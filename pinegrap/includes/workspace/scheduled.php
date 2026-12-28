@@ -66,6 +66,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * The most addresses one e-mail action writes to.
  */
@@ -558,7 +560,7 @@ function ws_scheduled_webhook_formats()
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'message_mark', 'message_task', 'approval',
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
         'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
         'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
@@ -578,7 +580,7 @@ function ws_scheduled_record_types()
     foreach (ws_change_types() as $type => $info) {
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'message_mark', 'message_task', 'approval',
+        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
             'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
             'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
@@ -586,9 +588,12 @@ function ws_scheduled_record_types()
 
         // A form's answers, a product's pictures, options, prices by market,
         // zones, stock and shelves by location, a bundle's contents and the
-        // values of its Submit Form are sets, not one value to wait on.
-        $fields = array_filter($info['fields'], function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values'), true);
+        // values of its Submit Form are sets, not one value to wait on. What
+        // only a kind's card sets (`card`) is not offered either. The staff's note
+        // of an order goes into no run: a run's messages may reach the buyer.
+        $fields = array_filter(array_diff_key($info['fields'], array_flip($info['card'] ?? array())), function ($field) {
+            return !in_array($field[0], array('answers', 'images', 'image_alts', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'record_files', 'page_picture'), true)
+                && !in_array($field[3] ?? '', array('staff_note'), true);
         });
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
@@ -612,15 +617,15 @@ function ws_scheduled_record_types()
 /**
  * The counts a rule can wait on and a summary can list. Each is one indexed
  * read of a table the site keeps anyway; the visitor counts come from the
- * hourly rollup, never from the raw log. "Since the last run" counts from the
- * action's previous run, or the last day for one that has not run.
+ * hourly rollup, never from the raw log. since: the count is of what came
+ * "since the last run", in the bounds ws_scheduled_count_bounds() gives.
  *
  * kind: count | money | minutes. scope: '' | channel (a channel's tasks only) |
  * threshold (a number the count is measured against). right: what the
  * creator must be able to see. help: what is counted, for a count its label
  * does not tell.
  *
- * @return array key => label, kind, scope, right, group, help (optional)
+ * @return array key => label, kind, scope, right, group, since, help (both optional)
  */
 function ws_scheduled_metrics()
 {
@@ -635,7 +640,7 @@ function ws_scheduled_metrics()
         'tasks_overdue'     => array('label' => lang('Overdue tasks'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
         'tasks_due_today'   => array('label' => lang('Tasks due today'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
         'tasks_done_today'  => array('label' => lang('Tasks done today'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
-        'forms_new'         => array('label' => lang('New form submissions since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'forms', 'group' => 'web',
+        'forms_new'         => array('label' => lang('New form submissions since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'forms', 'group' => 'web', 'since' => true,
             'help' => lang('What visitors and customers sent. A record staff made or imported is not counted, unless it was made for a customer.')),
         'comments_pending'  => array('label' => lang('Comments waiting for approval'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
         'visitors_yesterday' => array('label' => lang('Visitors yesterday'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
@@ -649,7 +654,7 @@ function ws_scheduled_metrics()
 
     if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
         $metrics += array(
-            'orders_new'    => array('label' => lang('New orders since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'ecommerce', 'group' => 'shop'),
+            'orders_new'    => array('label' => lang('New orders since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'ecommerce', 'group' => 'shop', 'since' => true),
             'orders_today'  => array('label' => lang('Orders today'), 'kind' => 'count', 'scope' => '', 'right' => 'ecommerce', 'group' => 'shop'),
             'sales_today'   => array('label' => lang('Sales today'), 'kind' => 'money', 'scope' => '', 'right' => 'ecommerce', 'group' => 'shop'),
             'stock_low'     => array('label' => lang('Products low in stock'), 'kind' => 'count', 'scope' => 'threshold', 'right' => 'ecommerce', 'group' => 'shop'),
@@ -716,16 +721,39 @@ function ws_scheduled_metric_channel_sql($metric, $param, $agents)
 }
 
 /**
+ * The moments a "since the last run" count is counted between. A box of a
+ * flow counts in its run's window (ws_flow_count_window()); anything else
+ * from the second after the action's previous run on, or the last day for one
+ * that has not run.
+ *
+ * @param array $row the action, or what a box writes as (ws_step_action_row())
+ * @return int[] the first second in; the first one past the end, 0 for no end
+ */
+function ws_scheduled_count_bounds($row)
+{
+    $window = !empty($row['count_of']) ? ws_flow_count_window($row['count_of']) : null;
+
+    if ($window !== null) {
+        return array($window['from'], $window['before']);
+    }
+
+    $last = (int) ($row['last_run_at'] ?? 0);
+
+    return array((($last > 0) ? $last : time() - 86400) + 1, 0);
+}
+
+/**
  * One count now.
  *
  * @param array  $viewer the creator: a count they may not see, or one of a
  *                       channel they do not read, is refused
  * @param string $key
  * @param int    $param  a channel (scope channel) or a threshold
- * @param int    $since  the action's previous run, 0 for the last day
+ * @param array  $row    what counts, for a count since its last run
+ *                       (ws_scheduled_count_bounds())
  * @return array ok, value (int: a number, or minor units for money), text, error
  */
-function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
+function ws_scheduled_metric_value($viewer, $key, $param = 0, $row = array())
 {
     $metrics = ws_scheduled_metrics();
     $metric = $metrics[$key] ?? null;
@@ -748,7 +776,7 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
         }
     }
 
-    $since = ((int) $since > 0) ? (int) $since : time() - 86400;
+    list($from, $before) = !empty($metric['since']) ? ws_scheduled_count_bounds((array) $row) : array(0, 0);
     $today = date('Y-m-d');
     $midnight = strtotime($today . ' 00:00:00');
     $channel = ws_scheduled_metric_channel_sql($metric, $param, function_exists('ws_tasks_agent_channels') ? ws_tasks_agent_channels() : array());
@@ -778,9 +806,9 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
             break;
 
         case 'forms_new':
-            // What visitors sent, counted from the second after the last run.
+            // What visitors sent.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
-            $value = pg_form_visitor_count($since + 1)['count'];
+            $value = pg_form_visitor_count($from, 0, $before)['count'];
             break;
 
         case 'comments_pending':
@@ -795,7 +823,8 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
             break;
 
         case 'orders_new':
-            $value = (int) db_value("SELECT COUNT(*) FROM orders WHERE status IN ('complete', 'exported') AND order_date > '" . $since . "'");
+            $value = (int) db_value("SELECT COUNT(*) FROM orders WHERE status IN ('complete', 'exported') AND order_date >= '" . $from . "'"
+                . (($before > 0) ? " AND order_date < '" . $before . "'" : ''));
             break;
 
         case 'orders_today':
@@ -804,7 +833,8 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
 
         case 'sales_today':
             // In base: a market's order keeps its total in its own currency.
-            $value = (int) db_value("SELECT COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) FROM orders WHERE status IN ('complete', 'exported') AND order_date >= '" . $midnight . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+            $value = (int) db_value("SELECT COALESCE(SUM(" . pg_order_revenue_base_sql() . "), 0) FROM orders WHERE status IN ('complete', 'exported') AND order_date >= '" . $midnight . "'");
             break;
 
         case 'stock_low':
@@ -856,9 +886,11 @@ function ws_scheduled_metric_show($key, $value)
  *
  * @param string $key
  * @param int    $param
+ * @param array|null $viewer who reads it, null for a text many read
+ * @param int        $home   the channel it is written in, whose readers read its name
  * @return string
  */
-function ws_scheduled_metric_label($key, $param = 0)
+function ws_scheduled_metric_label($key, $param = 0, $viewer = null, $home = 0)
 {
     $metric = ws_scheduled_metrics()[$key] ?? null;
 
@@ -869,7 +901,7 @@ function ws_scheduled_metric_label($key, $param = 0)
     if (($metric['scope'] === 'channel') && ((int) $param > 0)) {
         $channel = ws_channel((int) $param);
 
-        return $metric['label'] . ($channel ? ' (#' . $channel['name'] . ')' : '');
+        return $metric['label'] . ($channel ? ' (' . (((int) $param === (int) $home) ? '#' . $channel['name'] : ws_scheduled_channel_said($viewer, $channel)) . ')' : '');
     }
 
     if ($metric['scope'] === 'threshold') {
@@ -966,6 +998,7 @@ function ws_scheduled_fill($text, $context)
         return $text;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
     $row = $context['row'] ?? array();
     $names = function_exists('ws_recurrence_weekday_names') ? ws_recurrence_weekday_names() : array();
     $values = array(
@@ -980,7 +1013,7 @@ function ws_scheduled_fill($text, $context)
         '{{source_result}}' => (string) ($context['source_result'] ?? ''),
         '{{newcomer}}'      => ((int) ($context['newcomer'] ?? 0) > 0) ? '<@user:' . (int) $context['newcomer'] . '>' : '',
         '{{newcomer_name}}' => ((int) ($context['newcomer'] ?? 0) > 0) ? ws_person_name((int) $context['newcomer']) : '',
-        '{{channel}}'       => ((int) ($context['join_channel_id'] ?? 0) > 0) ? '#' . (string) db_value("SELECT name FROM ws_channels WHERE id = '" . (int) $context['join_channel_id'] . "'") : '',
+        '{{channel}}'       => ws_channel_filled($context['viewer'] ?? null, (int) ($context['join_channel_id'] ?? 0)),
     );
 
     // An action started by an event: the record and what is known of it,
@@ -1006,7 +1039,7 @@ function ws_scheduled_fill($text, $context)
                 continue;
             }
 
-            $count = ws_scheduled_metric_value($viewer, $match[1], (int) ($match[2] ?? 0), (int) ($row['last_run_at'] ?? 0));
+            $count = ws_scheduled_metric_value($viewer, $match[1], (int) ($match[2] ?? 0), $row);
             $values[$match[0]] = $count['ok'] ? $count['text'] : '?';
         }
     }
@@ -1090,7 +1123,7 @@ function ws_scheduled_js_config($viewer, $flows = false)
             'label'   => $info['label'],
             'tag'     => $info['tag'],
             'actions' => array_values(array_intersect($info['actions'], array('update', 'delete'))),
-            'fields'  => $describe($type, $info['fields']),
+            'fields'  => $describe($type, ws_scheduled_change_fields($info['fields'], $info['card'] ?? array())),
         );
     }
 
@@ -1124,6 +1157,24 @@ function ws_scheduled_js_config($viewer, $flows = false)
 }
 
 // ─── Reading what was sent ──────────────────────────────────────────────
+
+/**
+ * The fields a flow or a scheduled action may look at and write: not those
+ * only the kind's card sets, nor the picture of a post or a page
+ * (change_picture.php): what happens to the old file and whether visitors
+ * see the new one is read on the card. Nor the staff's note of an order: it
+ * holds people's words, which a run would write over unread. Pure.
+ *
+ * @param array    $fields name => field
+ * @param string[] $card   the kind's `card`
+ * @return array the same without them
+ */
+function ws_scheduled_change_fields($fields, $card = array())
+{
+    return array_filter(array_diff_key((array) $fields, array('staff_note' => true), array_flip((array) $card)), function ($field) {
+        return !in_array($field[0], array('record_files', 'page_picture'), true);
+    });
+}
 
 /**
  * Checks and tidies a scheduled action as the form sends it.
@@ -1205,6 +1256,10 @@ function ws_scheduled_input($viewer, $data, $existing = null)
         return $fail($action['error'], 'action');
     }
 
+    if (ws_scheduled_completes_form($action['action'])) {
+        return $fail(ws_change_form_scheduled_refusal(), 'action');
+    }
+
     // What follows, by how the action went. The one "then" of 5.81 is a
     // follow-up done when it went well.
     $given = $data['follow'] ?? null;
@@ -1241,6 +1296,10 @@ function ws_scheduled_input($viewer, $data, $existing = null)
 
         if (!$checked['ok']) {
             return $fail($checked['error'], 'follow');
+        }
+
+        if (ws_scheduled_completes_form($checked['action'])) {
+            return $fail(ws_change_form_scheduled_refusal(), 'follow');
         }
 
         $follow[] = array('on' => $on, 'do' => $checked['action']);
@@ -1356,6 +1415,22 @@ function ws_scheduled_money_refusal($label, $typed)
     }
 
     return is_string($typed) ? pg_money_thousandth_refusal($label, $typed, pg_shop_currency_code()) : '';
+}
+
+/**
+ * The delivery problem kinds a rule of shipment.problem and
+ * shipment.problem_resolved may be narrowed to (pg_delivery_tower_kinds()).
+ *
+ * @return array kind => label
+ */
+function ws_events_problem_kinds()
+{
+    return array(
+        'stuck'           => lang('Stuck in transit'),
+        'not_handed_over' => lang('Not handed over'),
+        'problem'         => lang('Delivery problem'),
+        'returned'        => lang('Returned'),
+    );
 }
 
 /**
@@ -1510,7 +1585,7 @@ function ws_scheduled_rule_input($viewer, $rule)
                 'task_status' => ws_task_statuses(),
                 'outcome'     => function_exists('ws_events_approval_outcomes') ? ws_events_approval_outcomes() : array(),
                 'transport'   => function_exists('ws_mail_transport_labels') ? ws_mail_transport_labels() : array(),
-                'problem_kind' => function_exists('ws_events_problem_kinds') ? ws_events_problem_kinds() : array(),
+                'problem_kind' => ws_events_problem_kinds(),
                 'rhythm_stage' => function_exists('ws_events_rhythm_stages') ? ws_events_rhythm_stages() : array(),
             );
 
@@ -1736,7 +1811,9 @@ function ws_scheduled_address_ok($address)
 
     $at = strrpos($address, '@');
 
-    if (($at === false) || !function_exists('ws_mail_rule_host_ok') || !mb_check_encoding($address, 'UTF-8')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');
+
+    if (($at === false) || !mb_check_encoding($address, 'UTF-8')) {
         return false;
     }
 
@@ -2197,22 +2274,30 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
                 return $fail(lang(array('string' => 'A {var:1} takes the actions {var:2}.', 'vars' => array($record_type, implode(', ', $types[$record_type]['actions'])))));
             }
 
-            if (!ws_change_allowed($viewer, $record_type, $id)) {
+            $allowed = ws_change_allowed($viewer, $record_type, $id);
+            $gone = ws_scheduled_change_gone($viewer, $record_type, $id, $allowed);
+
+            if (!$allowed && !$gone) {
                 return $fail(lang('You may not change a record of this kind.'));
             }
 
-            if (!$later && (($id <= 0) || (ws_change_record($record_type, $id) === null))) {
+            if (!$later && ($id <= 0)) {
                 return $fail(lang('Choose the record to change.'));
+            }
+
+            if ($gone) {
+                return $fail(lang(array('string' => 'The record to change is not there: {var:1} #{var:2}. It may have been deleted.', 'vars' => array($types[$record_type]['label'], $id))));
             }
 
             $fields = array();
 
             if ($verb === 'update') {
-                $allowed = ws_change_fields_for($types[$record_type], 'update');
+                $allowed = ws_change_fields_off_card($types[$record_type], 'update');
 
                 // Who goes on seeing a submitted form is a person's answer,
                 // given with the address they change.
                 unset($allowed['remove_sender']);
+                $allowed = ws_scheduled_change_fields($allowed);
 
                 foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
                     $name = (string) $name;
@@ -2555,6 +2640,20 @@ function ws_scheduled_days_text($days)
 }
 
 /**
+ * A channel in the words of a rule or an action (ws_channel_said()).
+ *
+ * @param array|null $viewer
+ * @param array|null $channel ws_channels row, null when it is gone
+ * @return string
+ */
+function ws_scheduled_channel_said($viewer, $channel)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+
+    return ws_channel_said($viewer, $channel);
+}
+
+/**
  * A rule in words.
  *
  * @param array $viewer
@@ -2631,14 +2730,27 @@ function ws_scheduled_rule_text($viewer, $rule)
             $join_channel = ((int) ($rule['channel_id'] ?? 0) > 0) ? ws_channel((int) $rule['channel_id']) : null;
 
             return ((int) ($rule['channel_id'] ?? 0) > 0)
-                ? lang(array('string' => 'When somebody joins {var:1}', 'vars' => $join_channel ? '#' . $join_channel['name'] : lang('a channel that is gone')))
+                ? lang(array('string' => 'When somebody joins {var:1}', 'vars' => ws_scheduled_channel_said($viewer, $join_channel)))
                 : lang('When somebody joins a public channel');
 
         case 'event':
+            // A box on the canvas whose event is still to be picked.
+            if ((string) ($rule['event'] ?? '') === '') {
+                return lang('When something happens: not chosen yet');
+            }
+
             $info = function_exists('ws_events_catalog') ? (ws_events_catalog()[$rule['event'] ?? ''] ?? null) : null;
 
             if ($info === null) {
                 return lang('When something happens that this site no longer tells');
+            }
+
+            // The form or the contact group it waits for is named to an
+            // application by the scope that reads it, as in the choices.
+            $kind = ((int) ($rule['page_id'] ?? 0) > 0) ? 'form_page' : (((string) ($rule['status'] ?? '') !== '') ? ws_change_event_filter_kind($info['filter']) : '');
+
+            if (($kind !== '') && !ws_change_kind_read($kind, $viewer['record_scopes'] ?? null)) {
+                return lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $info['when'], lang('A record'))));
             }
 
             if ((int) ($rule['page_id'] ?? 0) > 0) {
@@ -2693,7 +2805,7 @@ function ws_scheduled_rule_text($viewer, $rule)
 
             if ((int) ($rule['channel_id'] ?? 0) > 0) {
                 $event_channel = ws_channel((int) $rule['channel_id']);
-                $text = lang(array('string' => '{var:1}, in {var:2}', 'vars' => array($text, $event_channel ? '#' . $event_channel['name'] : lang('a channel that is gone'))));
+                $text = lang(array('string' => '{var:1}, in {var:2}', 'vars' => array($text, ws_scheduled_channel_said($viewer, $event_channel))));
             }
 
             return $text;
@@ -2713,7 +2825,7 @@ function ws_scheduled_rule_text($viewer, $rule)
             $value = ($metric && ($metric['kind'] === 'money')) ? ws_money_out((int) $rule['value']) : (($metric && ($metric['kind'] === 'minutes')) ? ws_minutes_label((int) $rule['value']) : (string) (int) $rule['value']);
 
             return lang(array('string' => 'If {var:1} {var:2} {var:3}', 'vars' => array(
-                ws_scheduled_metric_label($rule['metric'], (int) ($rule['param'] ?? 0)), $operators[$rule['op']] ?? $rule['op'], $value)));
+                ws_scheduled_metric_label($rule['metric'], (int) ($rule['param'] ?? 0), $viewer), $operators[$rule['op']] ?? $rule['op'], $value)));
 
         case 'record':
             $types = ws_scheduled_record_types();
@@ -2725,7 +2837,7 @@ function ws_scheduled_rule_text($viewer, $rule)
             if (in_array($rule['op'], array('empty', 'not_empty', 'overdue'), true)) {
                 $value = '';
             } elseif ($rule['op'] === 'within') {
-                $value = ' ' . lang(array('string' => '({var:1} days)', 'vars' => (int) $rule['value']));
+                $value = ' ' . lang(array('string' => '({var:1} day{suffix:1})', 'vars' => (int) $rule['value'], 'suffix' => ((int) $rule['value'] === 1) ? '' : 's'));
             } else {
                 $value = ' “' . ws_scheduled_value_label($rule['record'], $rule['field'], $rule['value']) . '”';
             }
@@ -2856,7 +2968,7 @@ function ws_scheduled_action_text($viewer, $action)
             }
 
             return lang(array('string' => 'Write in {var:1}: “{var:2}”', 'vars' => array(
-                $channel ? '#' . $channel['name'] : lang('a channel that is gone'), ws_plain_excerpt($viewer, (string) $action['body'], 140))));
+                ws_scheduled_channel_said($viewer, $channel), ws_plain_excerpt($viewer, (string) $action['body'], 140))));
 
         case 'task_digest':
             $channel = ((int) ($action['channel_id'] ?? 0) > 0) ? ws_channel((int) $action['channel_id']) : null;
@@ -2872,8 +2984,8 @@ function ws_scheduled_action_text($viewer, $action)
             }
 
             return (($action['mode'] ?? '') === 'channel')
-                ? lang(array('string' => 'E-mail the tasks of {var:1} ({var:2}) to {var:3}', 'vars' => array($channel ? '#' . $channel['name'] : lang('a channel that is gone'), $what, $who)))
-                : lang(array('string' => 'E-mail each person their tasks ({var:1}{var:2}) · {var:3}', 'vars' => array($what, $channel ? ', #' . $channel['name'] : '', $who)));
+                ? lang(array('string' => 'E-mail the tasks of {var:1} ({var:2}) to {var:3}', 'vars' => array(ws_scheduled_channel_said($viewer, $channel), $what, $who)))
+                : lang(array('string' => 'E-mail each person their tasks ({var:1}{var:2}) · {var:3}', 'vars' => array($what, $channel ? ', ' . ws_scheduled_channel_said($viewer, $channel) : '', $who)));
 
         case 'email':
             $to = implode(', ', (array) $action['to']);
@@ -2902,10 +3014,10 @@ function ws_scheduled_action_text($viewer, $action)
 
         case 'web_check':
             if (($action['mode'] ?? '') === 'ssl') {
-                return lang(array('string' => 'Check that the certificate of {var:1} has at least {var:2} days left', 'vars' => array(ws_scheduled_host($action['url']), (int) $action['days'])));
+                return lang(array('string' => 'Check that the certificate of {var:1} has at least {var:2} day{suffix:2} left', 'vars' => array(ws_scheduled_host($action['url']), (int) $action['days']), 'suffix' => array('', ((int) $action['days'] === 1) ? '' : 's')));
             }
 
-            return lang(array('string' => 'Check that {var:1} answers', 'vars' => $action['url']))
+            return lang(array('string' => 'Check that {var:1} answers', 'vars' => ws_scheduled_page($action['url'])))
                 . (((string) ($action['contains'] ?? '') !== '') ? ' · ' . lang(array('string' => 'with “{var:1}” on it', 'vars' => $action['contains'])) : '')
                 . (((int) ($action['max_ms'] ?? 0) > 0) ? ' · ' . lang(array('string' => 'within {var:1} ms', 'vars' => (int) $action['max_ms'])) : '');
 
@@ -2913,14 +3025,14 @@ function ws_scheduled_action_text($viewer, $action)
             $names = array();
 
             foreach ((array) $action['metrics'] as $item) {
-                $names[] = ws_scheduled_metric_label($item['key'], (int) ($item['param'] ?? 0));
+                $names[] = ws_scheduled_metric_label($item['key'], (int) ($item['param'] ?? 0), $viewer);
             }
 
             $where = array();
             $channel = ((int) $action['channel_id'] > 0) ? ws_channel((int) $action['channel_id']) : null;
 
             if ($channel) {
-                $where[] = '#' . $channel['name'];
+                $where[] = ws_scheduled_channel_said($viewer, $channel);
             }
 
             if (!empty($action['to'])) {
@@ -2935,18 +3047,18 @@ function ws_scheduled_action_text($viewer, $action)
             return lang(array('string' => 'Ask {var:1} to approve “{var:2}” in {var:3}', 'vars' => array(
                 implode(', ', array_filter(array_map('ws_person_name', (array) ($action['approvers'] ?? array())))),
                 (string) ($action['title'] ?? ''),
-                $channel ? '#' . $channel['name'] : lang('a channel that is gone'))));
+                ws_scheduled_channel_said($viewer, $channel))));
 
         case 'checkin':
             $channel = ((int) ($action['channel_id'] ?? 0) > 0) ? ws_channel((int) $action['channel_id']) : null;
 
             return lang(array('string' => 'Ask for a check-in in {var:1}: “{var:2}”', 'vars' => array(
-                $channel ? '#' . $channel['name'] : lang('a channel that is gone'),
+                ws_scheduled_channel_said($viewer, $channel),
                 (string) ($action['question'] ?? ''))));
 
         case 'trigger':
             return ((int) ($action['delay'] ?? 0) > 0)
-                ? lang(array('string' => 'Start {var:1} {var:2} minutes later', 'vars' => array(ws_scheduled_name($action['target_id']), (int) $action['delay'])))
+                ? lang(array('string' => 'Start {var:1} {var:2} minute{suffix:2} later', 'vars' => array(ws_scheduled_name($action['target_id']), (int) $action['delay']), 'suffix' => array('', ((int) $action['delay'] === 1) ? '' : 's')))
                 : lang(array('string' => 'Start {var:1}', 'vars' => ws_scheduled_name($action['target_id'])));
 
         case 'change':
@@ -2987,6 +3099,19 @@ function ws_scheduled_host($url)
     $host = parse_url((string) $url, PHP_URL_HOST);
 
     return is_string($host) ? $host : '';
+}
+
+/**
+ * The page a web check asks for, for the words: its host and path. Pure.
+ *
+ * @param string $url
+ * @return string
+ */
+function ws_scheduled_page($url)
+{
+    $url = (string) preg_replace('/[?#].*$/s', '', (string) $url);
+
+    return (string) preg_replace('#^([a-z][a-z0-9+.-]*://)[^/]*@#i', '$1', $url);
 }
 
 /**
@@ -3057,22 +3182,27 @@ function ws_scheduled_present($viewer, $row, $full = false)
 {
     $staff = ws_can_schedule($viewer);
     $states = ws_scheduled_states();
+    $history = ($full && $staff) ? (array) db_items("SELECT * FROM ws_scheduled_runs WHERE action_id = '" . (int) $row['id'] . "' AND finished_at > 0 ORDER BY id DESC LIMIT 20") : array();
     $time = ws_scheduled_time_rule($row);
     $trigger_only = ws_scheduled_trigger_only($row);
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
     $note = (((int) $row['note_id'] > 0) && function_exists('ws_note')) ? ws_note($row['note_id']) : null;
     $last = null;
+    $waits = ws_scheduled_waits($row);
 
     if ((int) $row['last_run_at'] > 0) {
         $last = db_item("SELECT status, detail, finished_at FROM ws_scheduled_runs
             WHERE action_id = '" . (int) $row['id'] . "' AND finished_at > 0 ORDER BY id DESC LIMIT 1");
     }
 
+    $said = $staff ? ws_scheduled_runs_said($viewer, $row, array_merge(array((array) $last), $history)) : array('');
+
     $out = array(
         'id'          => (int) $row['id'],
         'name'        => (string) $row['name'],
         'status'      => (string) $row['status'],
-        'status_label' => $states[$row['status']] ?? $row['status'],
+        'status_label' => $waits ? lang('Waits for a person') : ($states[$row['status']] ?? $row['status']),
+        'waits'       => $waits,
         'next'        => (((string) $row['status'] === 'active') && ((int) $row['next_run_at'] > 0)) ? ws_scheduled_moment($row['next_run_at']) : '',
         'when'        => $time ? ws_scheduled_rule_text($viewer, $time) : ($trigger_only ? ws_scheduled_rule_text($viewer, ws_scheduled_event_rule($row)) : ''),
         'joins'       => (($event = ws_scheduled_event_rule($row)) !== null) && ($event['type'] === 'join'),
@@ -3084,7 +3214,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
             'status' => (string) $last['status'],
             'label'  => ws_scheduled_run_label($last['status']),
             'time'   => ws_scheduled_moment($last['finished_at']),
-            'text'   => $staff ? ws_scheduled_run_summary($last) : '',
+            'text'   => $said[0],
         ) : null,
         'staff'       => $staff,
     );
@@ -3132,7 +3262,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
         'follow'      => $follow,
         'then_text'   => '',
         'starters'    => $starters,
-        'channel'     => $channel ? array('id' => (int) $channel['id'], 'name' => (string) $channel['name']) : null,
+        'channel'     => $channel ? array('id' => (int) $channel['id'], 'name' => ltrim(ws_scheduled_channel_said($viewer, $channel), '#')) : null,
         'note'        => $note ? array('id' => (int) $note['id'], 'name' => ws_note_lock_name($viewer, $note)) : null,
         'message_id'  => (int) $row['message_id'],
         'creator'     => current(ws_people(array((int) $row['created_by']))) ?: null,
@@ -3157,12 +3287,12 @@ function ws_scheduled_present($viewer, $row, $full = false)
     if ($full) {
         $out['history'] = array();
 
-        foreach ((array) db_items("SELECT * FROM ws_scheduled_runs WHERE action_id = '" . (int) $row['id'] . "' AND finished_at > 0 ORDER BY id DESC LIMIT 20") as $run) {
+        foreach (array_values($history) as $n => $run) {
             $out['history'][] = array(
                 'status'  => (string) $run['status'],
                 'label'   => ws_scheduled_run_label($run['status']),
                 'time'    => ws_scheduled_moment($run['finished_at'] ?: $run['started_at']),
-                'text'    => ws_scheduled_run_summary($run),
+                'text'    => $said[$n + 1],
                 'by_hand' => !empty($run['by_hand']),
                 'source'  => ((int) ($run['source_action_id'] ?? 0) > 0) ? ws_scheduled_unquote(ws_scheduled_name($run['source_action_id'])) : '',
             );
@@ -3406,6 +3536,41 @@ function ws_scheduled_run_summary($run)
     }
 
     return implode(' · ', array_filter($parts));
+}
+
+/**
+ * What runs of an action did, each in a line as its reader reads it: a
+ * channel is named to those who may open it (ws_channel_names_read()).
+ *
+ * @param array   $viewer
+ * @param array   $row  the action, decoded
+ * @param array[] $runs status, detail (JSON)
+ * @return string[] in the order of the runs
+ */
+function ws_scheduled_runs_said($viewer, $row, $runs)
+{
+    $details = array();
+
+    foreach ($runs as $n => $run) {
+        $steps = json_decode((string) ($run['detail'] ?? ''), true);
+        $details[$n] = array_map('strval', array_column(is_array($steps) ? $steps : array(), 'text'));
+    }
+
+    $texts = array_merge(array(), ...array_values($details));
+
+    if (strpos(implode('', $texts), '#') === false) {
+        return array_map('ws_scheduled_run_summary', $runs);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+    $ids = ws_channel_ids_in(array($row['rules'], $row['action'], $row['follow']));
+    $held = ws_channel_names_held($viewer, $texts, $ids);
+
+    return array_map(function ($texts) use ($held, $ids) {
+        return implode(' · ', array_filter(array_map(function ($text) use ($held, $ids) {
+            return (string) ws_channel_names_read($text, $held, $ids);
+        }, $texts)));
+    }, $details);
 }
 
 /**
@@ -3708,6 +3873,11 @@ function ws_scheduled_set_status($viewer, $row, $to)
             updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "'");
 
+    // A cancelled action asks nothing any more.
+    if (($to === 'cancelled') && ws_scheduled_waits($row)) {
+        ws_approval_settle(ws_scheduled_asked_open($row['id']), 'withdrawn', (int) $viewer['id']);
+    }
+
     if (($to === 'cancelled') && ws_scheduled_chains_ready()) {
         db("UPDATE ws_scheduled_queue SET status = 'dropped' WHERE action_id = '" . (int) $row['id'] . "' AND status = 'waiting'");
     }
@@ -3814,9 +3984,11 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
     $result = array('ran' => 0, 'skipped' => 0, 'failed' => 0);
     $workspace = ws_enabled();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_convert.php');
+
     // Scheduled actions not yet converted into flows become flows first
     // (scheduled_convert.php), so they run below as converted anchors.
-    if ($workspace && function_exists('ws_scheduled_convert_due')) {
+    if ($workspace) {
         ws_scheduled_convert_due();
     }
 
@@ -4188,6 +4360,18 @@ function ws_scheduled_queue_take($item)
         $context['run_id'] = (int) $begun['id'];
     }
 
+    // A duty of the Site keeper takes no start by event while it works: one
+    // is kept (site_keeper_wakes.php).
+    if ($target && ((int) $target['created_by'] === PG_SITE_KEEPER_ID) && ($target['status'] === 'active') && !is_array($begun)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
+
+        $flow = ws_flow((int) $target['flow_id']);
+
+        if ($flow && ws_site_keeper_start_kept($item, $target, ws_site_keeper_start_until($flow, time()), time())) {
+            return '';
+        }
+    }
+
     // Asked with the row taken, so two runs at once do not both use the last
     // start of the hour. A row that began its run is past its turn.
     if ($joined && !is_array($begun)) {
@@ -4292,7 +4476,7 @@ function ws_scheduled_run_end($run_id, $status, $steps, $message_id, $finished)
  *
  * @param int   $id
  * @param bool  $by_hand run at once, whatever its time
- * @param array $context trigger, depth, source_action_id, source_run_id (a start from a chain); start_key (a flow's anchor run now from its canvas, or started from the queue); queue_id (the queue row it was taken from), run_id (the run that row began before)
+ * @param array $context approved (a person's press on what it asked for, scheduled_ask.php); trigger, depth, source_action_id, source_run_id (a start from a chain); start_key (a flow's anchor run now from its canvas, or started from the queue); queue_id (the queue row it was taken from), run_id (the run that row began before)
  * @return string ran | skipped | failed | '' (not run: somebody else has it)
  */
 function ws_scheduled_execute($id, $by_hand = false, $context = array())
@@ -4300,7 +4484,12 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     $now = time();
     $triggered = !empty($context['trigger']);
 
-    if ($by_hand) {
+    // The press on the request it left (ws_scheduled_asked_settled()).
+    $approved = !empty($context['approved']);
+
+    if ($approved) {
+        $claim = " AND status IN ('active', 'paused', 'failed', 'done')";
+    } elseif ($by_hand) {
         $claim = " AND status IN ('active', 'paused', 'failed')";
     } elseif ($triggered) {
         $claim = " AND status = 'active'";
@@ -4339,6 +4528,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     $status = 'done';
     $posted = 0;
     $flow_run = 0;
+    $waits = false;
     $viewer = ws_change_viewer_for_id($row['created_by']);
 
     // What placeholders and follow-ups read: this action, and the run that
@@ -4353,10 +4543,11 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     }
 
     if ($triggered && ((int) ($context['newcomer'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
         $fill['newcomer'] = (int) $context['newcomer'];
         $fill['join_channel_id'] = (int) ($context['join_channel_id'] ?? 0);
         $steps[] = array('step' => 'source', 'ok' => true, 'text' => lang(array('string' => '{var:1} joined {var:2}', 'vars' => array(
-            ws_person_name($fill['newcomer']), '#' . (string) db_value("SELECT name FROM ws_channels WHERE id = '" . $fill['join_channel_id'] . "'")))));
+            ws_person_name($fill['newcomer']), ws_channel_filled($viewer, $fill['join_channel_id'])))));
     }
 
     if ($triggered && ((string) ($context['event'] ?? '') !== '')) {
@@ -4400,7 +4591,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
         $status = 'failed';
         $steps[] = array('step' => 'rules', 'ok' => false, 'text' => lang('The one who wrote it is no longer on the staff.'));
     } else {
-        $hold = ws_scheduled_rules_hold($viewer, $row['rules'], $row);
+        $hold = ws_scheduled_rules_hold($viewer, $approved ? ws_scheduled_rules_at_press($row['rules']) : $row['rules'], $approved ? ws_scheduled_before_asking($row) : $row);
         $outcome = 'done';
 
         if (!$hold['ok']) {
@@ -4413,16 +4604,19 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
             // it is no step a scheduled action takes. A Run now on the
             // canvas names the run's start key (ws_flow_run_now()).
             $done = (((int) ($row['flow_id'] ?? 0) > 0) && function_exists('ws_flow_anchor_start'))
-                ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'start_key' => (string) ($context['start_key'] ?? '')))
-                : ws_scheduled_do($viewer, $row, $row['action'], $fill);
+                ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'by_user' => (int) ($context['by_user'] ?? 0), 'start_key' => (string) ($context['start_key'] ?? '')))
+                : ws_scheduled_do_or_ask($viewer, $row, $row['action'], $fill, -1, $approved);
             $flow_run = (int) ($done['run_id'] ?? 0);
             $steps[] = array('step' => 'action', 'ok' => $done['ok'], 'text' => $done['text']);
             $posted = (int) $done['message_id'];
             $outcome = $done['ok'] ? 'done' : 'failed';
             $fill['result'] = $done['text'];
+            $waits = !empty($done['waits']);
 
             if (!$done['ok']) {
                 $status = 'failed';
+            } elseif ($waits) {
+                $status = 'skipped';
             } elseif (ws_scheduled_flow_run_left($flow_run)) {
                 $status = 'skipped';
                 $outcome = 'skipped';
@@ -4432,15 +4626,17 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
         $fill['status'] = ws_scheduled_run_label($outcome);
 
         // The follow-ups whose outcome matches, in their order. One that
-        // fails after an action that went well makes the run a failure.
-        foreach ((array) $row['follow'] as $item) {
+        // fails after an action that went well makes the run a failure. An
+        // action that waits for a person has no outcome yet: they follow the
+        // press.
+        foreach ($waits ? array() : array_values((array) $row['follow']) as $place => $item) {
             $on = (string) ($item['on'] ?? 'done');
 
             if (($on !== 'always') && ($on !== $outcome)) {
                 continue;
             }
 
-            $then = ws_scheduled_do($viewer, $row, $item['do'], $fill);
+            $then = ws_scheduled_do_or_ask($viewer, $row, $item['do'], $fill, $place, false);
             $steps[] = array('step' => 'follow', 'ok' => $then['ok'], 'text' => $then['text']);
 
             if (!$then['ok'] && ($status === 'done')) {
@@ -4469,7 +4665,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     // flow's run ends (ws_flow_anchor_run_ended()), and so does one taken
     // again whose flow was started already.
     if ((($flow_run === 0) && !($resumed && ($status === 'done'))) || !ws_scheduled_anchor_converted($row)) {
-        ws_scheduled_report($row, $status, $steps, ws_scheduled_run_news($row, $run_id, $status, $by_hand));
+        ws_scheduled_report($row, $status, $steps, !$waits && ws_scheduled_run_news($row, $run_id, $status, $by_hand));
     }
 
     return ($status === 'done') ? 'ran' : $status;
@@ -4697,7 +4893,7 @@ function ws_scheduled_rules_hold($viewer, $rules, $row = array())
                     return array('ok' => false, 'reason' => lang('The shop is moving to another base currency; amounts are compared again when it is complete.'));
                 }
 
-                $count = ws_scheduled_metric_value($viewer, $rule['metric'], (int) ($rule['param'] ?? 0), (int) ($row['last_run_at'] ?? 0));
+                $count = ws_scheduled_metric_value($viewer, $rule['metric'], (int) ($rule['param'] ?? 0), $row);
 
                 if (!$count['ok']) {
                     return array('ok' => false, 'reason' => $count['error']);
@@ -4788,6 +4984,8 @@ function ws_scheduled_compare($current, $operator, $value, $kind)
             return !$empty;
 
         case 'contains':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return ((string) $value !== '') && ws_text_contains($text, (string) $value);
 
         // A date, today or within so many days from today.
@@ -4825,14 +5023,109 @@ function ws_scheduled_compare($current, $operator, $value, $kind)
             return $a <= $b;
 
         case 'neq':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return ws_fold($text) !== ws_fold(trim((string) $value));
 
         default:
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return ws_fold($text) === ws_fold(trim((string) $value));
     }
 }
 
 // ─── Doing ──────────────────────────────────────────────────────────────
+
+/**
+ * Does one step of an action, or asks the person who set the action up to
+ * approve it where it completes a submitted form (scheduled_ask.php).
+ *
+ * @param array $viewer   the creator
+ * @param array $row
+ * @param array $action
+ * @param array $context  ws_scheduled_do()
+ * @param int   $place    -1 for the action's own step, else the follow-up's place
+ * @param bool  $approved that person has approved the step
+ * @return array ws_scheduled_do(); waits where a person is asked
+ */
+function ws_scheduled_do_or_ask($viewer, $row, $action, $context, $place, $approved)
+{
+    if (!ws_scheduled_completes_form($action)) {
+        return ws_scheduled_do($viewer, $row, $action, $context);
+    }
+
+    if ($approved) {
+        return ws_scheduled_do($viewer, $row, array('approved' => true) + $action, $context);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+
+    return ws_scheduled_ask($viewer, $row, $action, $place);
+}
+
+/**
+ * Does the action wait for a person's answer?
+ *
+ * @param array $row decoded
+ * @return bool
+ */
+function ws_scheduled_waits($row)
+{
+    if (!ws_scheduled_completes_any($row)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+
+    return ws_scheduled_asked_open($row['id']) !== null;
+}
+
+/**
+ * Whether a step of the action, its own or a follow-up, completes a
+ * submitted form. Pure.
+ *
+ * @param array $row
+ * @return bool
+ */
+function ws_scheduled_completes_any($row)
+{
+    foreach (array_merge(array((array) ($row['action'] ?? array())), array_column((array) ($row['follow'] ?? array()), 'do')) as $action) {
+        if (ws_scheduled_completes_form($action)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The conditions asked again when a person approves what an action asked for:
+ * those about records and counts. Its days and hours say when it may run by
+ * itself, and held when it asked. Pure.
+ *
+ * @param array $rules
+ * @return array
+ */
+function ws_scheduled_rules_at_press($rules)
+{
+    return array_values(array_filter((array) $rules, function ($rule) {
+        return !in_array($rule['type'] ?? '', array('workday', 'weekdays', 'hours'), true);
+    }));
+}
+
+/**
+ * The action with its last run read as the last one that did not only ask or
+ * skip: a count "since the last run" would else begin at the asking.
+ *
+ * @param array $row
+ * @return array
+ */
+function ws_scheduled_before_asking($row)
+{
+    return array('last_run_at' => (int) db_value("SELECT MAX(finished_at) FROM ws_scheduled_runs
+        WHERE action_id = '" . (int) $row['id'] . "' AND status <> 'skipped' AND finished_at > 0
+            AND started_at < '" . (int) $row['running_at'] . "'")) + $row;
+}
 
 /**
  * Does one action.
@@ -4864,10 +5157,11 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
             }
 
             $body = mb_substr(ws_scheduled_fill((string) $action['body'], $context), 0, WS_MESSAGE_MAX);
-            $sent = ws_message_send($viewer, $channel, $body, array('app_id' => 0));
+            $sent = ws_message_send($viewer, $channel, $body, array('app_id' => 0, 'unattended' => true));
 
             if (!$sent['ok']) {
-                return $fail(lang(array('string' => 'Could not write in #{var:1}: {var:2}', 'vars' => array($channel['name'], $sent['error']))));
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+                return $fail(lang(array('string' => 'Could not write in {var:1}: {var:2}', 'vars' => array(ws_channel_said($viewer, $channel), $sent['error']))));
             }
 
             // A tag in it asks as in the flow owner's own message; the
@@ -4896,15 +5190,20 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
                 $data = is_array($action['data'] ?? null) ? $action['data'] : array();
-                $body = (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, $data);
+                $marketing = !empty($action['marketing']);
+                $body = ws_flow_mail_in_language($action, function () use ($page, $data) {
+                    return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
+                });
                 $format = 'html';
 
                 // A flow's page goes as a campaign's page: a base tag and
                 // absolute addresses; marketing adds the ?t= codes and the
                 // commercial footer.
                 if (!empty($context['flow']['id'])) {
-                    $body = ws_flow_mail_page_html($body, !empty($action['marketing']), URL_SCHEME . HOSTNAME_SETTING, pg_mail_page_tracking_code((string) $page['page_name'], time()), HOSTNAME_SETTING,
-                        pg_mail_organization(), URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . ws_flow_mail_preferences_placeholder());
+                    $body = ws_flow_mail_in_language($action, function () use ($marketing, $page, $body) {
+                        return ws_flow_mail_page_html($body, $marketing, URL_SCHEME . HOSTNAME_SETTING, pg_mail_page_tracking_code((string) $page['page_name'], time()), HOSTNAME_SETTING,
+                            pg_mail_organization(), URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . ws_flow_mail_preferences_placeholder());
+                    });
                 }
 
                 if ($subject === '') {
@@ -4917,11 +5216,23 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 $body = replace_variables(array('content' => $body, 'fields' => $fields, 'format' => $format));
             }
 
+            if ((string) ($action['withdrawal_url'] ?? '') !== '') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+                $withdrawal_url = (string) $action['withdrawal_url'];
+                $body = pg_mail_body_ended($body, $format, ws_flow_mail_in_language($action, function () use ($withdrawal_url, $format) {
+                    return pg_withdrawal_mail_line($withdrawal_url, $format);
+                }));
+            }
+
             // A flow's box hands its mail to the queue under the flow's id,
             // so Communication › Sends lists it with the flow as source.
             $flow_source = !empty($context['flow']['id']) ? 'flow:' . (int) $context['flow']['id'] : '';
             $sender = is_array($action['sender'] ?? null) ? ws_flow_mail_sender_properties($action['sender']) : array();
-            $sent = ws_scheduled_mail((array) $action['to'], $subject, $body, $format, !empty($action['marketing']), $flow_source, $sender);
+            $to = (array) $action['to'];
+            $marketing = !empty($action['marketing']);
+            $sent = ws_flow_mail_in_language($action, function () use ($to, $marketing, $subject, $body, $format, $flow_source, $sender) {
+                return ws_scheduled_mail($to, $subject, $body, $format, $marketing, $flow_source, $sender);
+            });
 
             if ($sent === 0) {
                 return $fail(lang(array('string' => 'The e-mail to {var:1} could not be sent.', 'vars' => implode(', ', (array) $action['to'])))) + array('data' => array('sent' => 0));
@@ -4973,7 +5284,7 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 'rule'      => (string) $action['rule'],
                 // A flow's approval box gives its request a deadline.
                 'closes_at' => (int) ($action['closes_at'] ?? 0),
-            ), 0, false);
+            ), 0, false, true);
 
             if (!$created['ok']) {
                 return $fail(lang(array('string' => 'Could not ask for approval in #{var:1}: {var:2}', 'vars' => array($channel['name'], $created['error']))));
@@ -4990,7 +5301,7 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 return $fail(lang('The channel to write in is gone.'));
             }
 
-            $started = ws_checkin_start($viewer, $channel, (string) $action['question']);
+            $started = ws_checkin_start($viewer, $channel, (string) $action['question'], 0, 0, true);
 
             if (!$started['ok']) {
                 return $fail(lang(array('string' => 'Could not write in #{var:1}: {var:2}', 'vars' => array($channel['name'], $started['error']))));
@@ -5117,6 +5428,12 @@ function ws_scheduled_notice($inbox_id)
         return null;
     }
 
+    $ahead = ws_row_ahead('notice', $inbox_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT n.text, a.name, a.channel_id, a.message_id
         FROM ws_scheduled_notices n
         LEFT JOIN ws_scheduled_actions a ON a.id = n.action_id
@@ -5207,7 +5524,9 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
     $sent = 0;
     $tried = 0;
     $listed = 0;
-    $missed = !empty($action['missed']) && function_exists('ws_recap_person');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
+
+    $missed = !empty($action['missed']);
     $ai_until = ($missed && !empty($action['ai']) && pg_cron_is_background_run() && function_exists('ws_ai_ready') && ws_ai_ready())
         ? time() + WS_RECAP_MAIL_AI_BUDGET : 0;
 
@@ -5254,7 +5573,7 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
         return array('ok' => false, 'text' => lang('The task e-mail could not be sent.'), 'message_id' => 0, 'data' => $data);
     }
 
-    return array('ok' => true, 'text' => lang(array('string' => 'task e-mail sent to {var:1} people ({var:2} tasks listed)', 'vars' => array($sent, $listed))), 'message_id' => 0, 'data' => $data);
+    return array('ok' => true, 'text' => (((int) $sent === 1) ? lang(array('string' => 'task e-mail sent to 1 person ({var:1} task{suffix:1} listed)', 'vars' => $listed, 'suffix' => ((int) $listed === 1) ? '' : 's')) : lang(array('string' => 'task e-mail sent to {var:1} people ({var:2} task{suffix:2} listed)', 'vars' => array($sent, $listed), 'suffix' => array('', ((int) $listed === 1) ? '' : 's')))), 'message_id' => 0, 'data' => $data);
 }
 
 /**
@@ -5492,11 +5811,30 @@ function ws_scheduled_webhook($viewer, $row, $action, $context)
     );
 
     if (!$answer['ok']) {
-        return array('ok' => false, 'text' => lang(array('string' => 'the webhook {var:1} did not take it: {var:2}', 'vars' => array(
-            $host, ($answer['status'] > 0) ? 'HTTP ' . $answer['status'] : lang((string) $answer['error'])))), 'message_id' => 0, 'data' => $data);
+        // Without a status nothing says that the receiver refused it: it may
+        // have taken the call and answered late.
+        $refused = ws_scheduled_redirect((int) $answer['status'])
+            ? 'the webhook {var:1} did not take it: {var:2} sends the call on to another address, which is not followed. Enter that final address instead.'
+            : 'the webhook {var:1} did not take it: {var:2}';
+        $text = ($answer['status'] > 0)
+            ? lang(array('string' => $refused, 'vars' => array($host, 'HTTP ' . $answer['status'])))
+            : lang(array('string' => 'no answer from the webhook {var:1}: {var:2}', 'vars' => array($host, api_http_failure_text($answer, true))));
+
+        return array('ok' => false, 'text' => $text, 'message_id' => 0, 'data' => $data);
     }
 
     return array('ok' => true, 'text' => lang(array('string' => 'webhook {var:1} called (HTTP {var:2}, {var:3} ms)', 'vars' => array($host, $answer['status'], $answer['duration_ms']))), 'message_id' => 0, 'data' => $data);
+}
+
+/**
+ * Whether an answer sends the caller to another address. Pure.
+ *
+ * @param int $status the HTTP status
+ * @return bool
+ */
+function ws_scheduled_redirect($status)
+{
+    return in_array((int) $status, array(301, 302, 303, 307, 308), true);
 }
 
 /**
@@ -5562,7 +5900,7 @@ function ws_scheduled_web_check($action)
     };
 
     if ($status === 0) {
-        return $fail(lang(array('string' => '{var:1} did not answer: {var:2}', 'vars' => array($url, lang((string) $answer['error'])))));
+        return $fail(lang(array('string' => '{var:1} did not answer: {var:2}', 'vars' => array($url, api_http_failure_text($answer)))));
     }
 
     $good = ($status >= 200) && ($status < 300);
@@ -5572,7 +5910,9 @@ function ws_scheduled_web_check($action)
     }
 
     if (!$good) {
-        return $fail(lang(array('string' => '{var:1} answered HTTP {var:2}', 'vars' => array($url, $status))));
+        return $fail(lang(array('string' => ws_scheduled_redirect($status)
+            ? '{var:1} answered HTTP {var:2}, which sends on to another address. Enter that final address, or let a redirect count as an answer.'
+            : '{var:1} answered HTTP {var:2}', 'vars' => array($url, $status))));
     }
 
     if (($contains !== '') && ($status < 300) && (mb_stripos((string) $answer['body'], $contains) === false)) {
@@ -5651,10 +5991,10 @@ function ws_scheduled_ssl_check($action)
     }
 
     if ($left < (int) $action['days']) {
-        return $fail(lang(array('string' => 'The certificate of {var:1} ends in {var:2} days ({var:3})', 'vars' => array($host, $left, pg_short_time_text($ends, 'date'))))) + array('data' => $data);
+        return $fail(lang(array('string' => 'The certificate of {var:1} ends in {var:2} day{suffix:2} ({var:3})', 'vars' => array($host, $left, pg_short_time_text($ends, 'date')), 'suffix' => array('', ((int) $left === 1) ? '' : 's')))) + array('data' => $data);
     }
 
-    return array('ok' => true, 'text' => lang(array('string' => 'the certificate of {var:1} has {var:2} days left ({var:3})', 'vars' => array($host, $left, pg_short_time_text($ends, 'date')))), 'message_id' => 0, 'data' => $data);
+    return array('ok' => true, 'text' => lang(array('string' => 'the certificate of {var:1} has {var:2} day{suffix:2} left ({var:3})', 'vars' => array($host, $left, pg_short_time_text($ends, 'date')), 'suffix' => array('', ((int) $left === 1) ? '' : 's'))), 'message_id' => 0, 'data' => $data);
 }
 
 /**
@@ -5672,7 +6012,7 @@ function ws_scheduled_summary($viewer, $row, $action, $context)
 
     foreach ((array) $action['metrics'] as $item) {
         $param = (int) ($item['param'] ?? 0);
-        $count = ws_scheduled_metric_value($viewer, $item['key'], $param, (int) ($row['last_run_at'] ?? 0));
+        $count = ws_scheduled_metric_value($viewer, $item['key'], $param, $row);
 
         // A refused count of a channel is named without the channel; a
         // threshold is still given.
@@ -5680,12 +6020,13 @@ function ws_scheduled_summary($viewer, $row, $action, $context)
             $param = 0;
         }
 
-        $label = ws_scheduled_metric_label($item['key'], $param);
+        // The summary's channel is named to its own readers; an e-mail has none.
+        $label = ws_scheduled_metric_label($item['key'], $param, null, (int) ($action['channel_id'] ?? 0));
         $value = $count['ok'] ? $count['text'] : '—';
         $counts[] = $count['ok'] ? (int) $count['value'] : null;
 
         $lines[] = '• ' . $label . ': **' . $value . '**';
-        $plain[] = '- ' . $label . ': ' . $value;
+        $plain[] = '- ' . ws_scheduled_metric_label($item['key'], $param) . ': ' . $value;
     }
 
     $now = time();
@@ -5699,7 +6040,7 @@ function ws_scheduled_summary($viewer, $row, $action, $context)
             return array('ok' => false, 'text' => lang('The channel to write in is gone.'), 'message_id' => 0);
         }
 
-        $sent = ws_message_send($viewer, $channel, mb_substr($heading . "\n" . implode("\n", $lines), 0, WS_MESSAGE_MAX), array('app_id' => 0));
+        $sent = ws_message_send($viewer, $channel, mb_substr($heading . "\n" . implode("\n", $lines), 0, WS_MESSAGE_MAX), array('app_id' => 0, 'unattended' => true));
 
         if (!$sent['ok']) {
             return array('ok' => false, 'text' => lang(array('string' => 'Could not write in #{var:1}: {var:2}', 'vars' => array($channel['name'], $sent['error']))), 'message_id' => 0);
@@ -5845,15 +6186,117 @@ function ws_scheduled_change_said($types, $type, $action, $fields, $values, $rec
 }
 
 /**
+ * Is the record a change step names gone, as far as this person may be told?
+ * Whoever may change it is told; a page or a file that is gone has no folder
+ * left to ask for the right, so for those roles 0 to 2, who reach every
+ * folder, are told too. A member hears the same of a record that is gone and
+ * of one they do not reach, and everybody of a file they may not open.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int    $id      0 for a record not named (yet)
+ * @param bool   $allowed ws_change_allowed() of the record
+ * @return bool
+ */
+function ws_scheduled_change_gone($viewer, $type, $id, $allowed)
+{
+    if ((int) $id <= 0) {
+        return false;
+    }
+
+    if (!$allowed && (!in_array((string) $type, array('page', 'file'), true) || ((int) ($viewer['role'] ?? 9) > 2) || !ws_change_allowed($viewer, $type))) {
+        return false;
+    }
+
+    if (((string) $type === 'file') && !$allowed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+
+        if (!ws_file_ids_opened($viewer, array($id))) {
+            return true;
+        }
+    }
+
+    return ws_change_record($type, (int) $id) === null;
+}
+
+/**
+ * What a change step says where the record already holds every value it would
+ * set, '' where it would change something or may not be made (the step says
+ * why itself). In a channel the record is named as a decision names it
+ * (ws_change_decision_named()).
+ *
+ * @param array $viewer
+ * @param int   $channel_id the channel the sentence is read in, 0 for none
+ * @param array $action     record, action, id, fields
+ * @param array $input      ws_changes_input() of the change, read here when
+ *                          it is not given
+ * @return string
+ */
+function ws_scheduled_change_held($viewer, $channel_id, $action, $input = null)
+{
+    $type = (string) $action['record'];
+    $id = (int) $action['id'];
+
+    if ($input === null) {
+        $input = ws_changes_input(array(array(
+            'type'   => $type,
+            'action' => (string) $action['action'],
+            'id'     => $id,
+            'fields' => (array) $action['fields'],
+        )), (int) $viewer['id'], (int) $channel_id, 0, false, false, array(), null, array(), true);
+    }
+
+    $record = empty($input['same']) ? null : ws_change_record($type, $id);
+
+    if ($record === null) {
+        return '';
+    }
+
+    $name = '“' . ws_change_record_name($type, $record) . '”';
+
+    if ((int) $channel_id > 0) {
+        $kind = ws_change_types()[$type];
+        $channel = ws_channel((int) $channel_id);
+        $label = (($kind['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $id) : '';
+        $named = ws_change_decision_named($viewer, $type, $record, $channel, array('action' => 'update', 'id' => $id, 'values' => array()));
+        $name = ws_change_said_name($kind, $type, 'update', array(), $record, $id, $label, $named, ws_ai_pk_own_talk($channel, (int) $viewer['id']));
+        // The run's line is plain text: a tag goes by its number.
+        $name = (strpos($name, '<#') === 0) ? ws_change_decision_unnamed($kind, $type, $id) : $name;
+    }
+
+    return lang(array('string' => '{var:1} already held these values: nothing was changed', 'vars' => $name));
+}
+
+/**
+ * Whether a checked step completes a submitted form, which no action does by
+ * itself (change_form_complete.php). Pure.
+ *
+ * @param array $action ws_scheduled_action_input()
+ * @return bool
+ */
+function ws_scheduled_completes_form($action)
+{
+    if (((string) ($action['type'] ?? '') !== 'change') || ((string) ($action['record'] ?? '') !== 'form')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    return ws_change_form_finishes($action['record'] ?? '', $action['action'] ?? 'update', (array) ($action['fields'] ?? array()));
+}
+
+/**
  * A change to a record, through the same checks and writers as a change
  * Claude proposes: checked again as the record is now, written with the
  * creator's rights, and - when the action was written in a channel - kept
  * there as a locked decision, like every other change to a record the
- * workspace makes.
+ * workspace makes. A record that already holds the values ends it well, with
+ * nothing written and no decision.
  *
  * @param array $viewer
  * @param array $row
- * @param array $action record, action, id, fields
+ * @param array $action record, action, id, fields; approved: a person has
+ *                      approved this change (ws_step_change_approved_write())
  * @return array ok, text, message_id
  */
 function ws_scheduled_change($viewer, $row, $action)
@@ -5874,17 +6317,30 @@ function ws_scheduled_change($viewer, $row, $action)
         'action' => (string) $action['action'],
         'id'     => (int) $action['id'],
         'fields' => (array) $action['fields'],
-    )), (int) $viewer['id'], (int) $row['channel_id']);
+    )), (int) $viewer['id'], (int) $row['channel_id'], 0, false, false, array(), null, array(), true);
+
+    $held = $input['ok'] ? '' : ws_scheduled_change_held($viewer, (int) $row['channel_id'], $action, $input);
+
+    if ($held !== '') {
+        return array('ok' => true, 'text' => $held, 'message_id' => 0, 'data' => array('record_id' => (int) $action['id']));
+    }
 
     if (!$input['ok'] || empty($input['rows'])) {
         return $fail(preg_replace('/^changes\[0\]: /', '', (string) $input['error']));
     }
 
     $change = $input['rows'][0];
+    $unread = empty($action['approved']) ? ws_flow_unread_turned_on(array('record_type' => $type, 'record_id' => (int) $action['id'], 'fields' => json_encode($change['fields']))) : '';
+
+    // Nobody presses here either.
+    if ($unread !== '') {
+        return $fail(ws_flow_unread_refusal($unread));
+    }
 
     // Nobody reads a card here: the booking of a cancelled order goes with it
     // only when the action itself says so.
-    $change['fields'] = ws_order_booking_unasked($change['fields'], (array) $action['fields']);
+    // So is what the Cancel window asks about the stock.
+    $change['fields'] = ws_order_restock_unasked(ws_order_booking_unasked($change['fields'], (array) $action['fields']), (array) $action['fields']);
 
     $record = ws_change_record($type, (int) $action['id']);
 
@@ -5907,7 +6363,7 @@ function ws_scheduled_change($viewer, $row, $action)
     // the note on a deleted offer) name this action instead (ws_change_source()).
     $GLOBALS['ws_change_log_quiet'] = true;
     ws_change_source(array('kind' => 'scheduled', 'name' => (string) $row['name']));
-    $done = ws_change_write($viewer, $type, $change['action'], $record, $values, true);
+    $done = ws_change_write($viewer, $type, $change['action'], $record, $values, empty($action['approved']) ? true : 'approved');
     ws_change_source(false);
     $GLOBALS['ws_change_log_quiet'] = false;
 
@@ -5918,11 +6374,13 @@ function ws_scheduled_change($viewer, $row, $action)
     $name = ws_change_record_name($type, $record);
     $lines = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+
     foreach ($change['fields'] as $item) {
         $field = ws_change_field($types[$type], (string) $item['name']);
 
         if ($field !== null) {
-            $lines[] = $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120) . '” → “' . ws_change_show($type, $item['name'], $item['to'], 120) . '”';
+            $lines[] = $field[2] . ': “' . implode('” → “', ws_change_pair_said($type, $field, $item, 120)) . '”';
         }
     }
 
@@ -5980,7 +6438,7 @@ function ws_scheduled_change($viewer, $row, $action)
 
     if ($channel && ws_can_post_channel($viewer, $channel)) {
         $body = $said['body'] . (($goes_on !== '') ? "\n" . $goes_on : '') . ($ways_in_shown ? "\n" . $ways_in : '');
-        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $row['message_id']));
+        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $row['message_id'], 'unattended' => true));
 
         if ($sent['ok']) {
             $decision_id = (int) $sent['message_id'];
@@ -6081,7 +6539,7 @@ function ws_scheduled_lead($viewer, $action, $context)
 
     $channel = ws_channel($made['channel_id']);
     ws_message_system($made['channel_id'], lang(array('string' => 'Opened for the customer who sent the form “{var:1}”.', 'vars' => $form_name)));
-    $applied = ws_template_apply($viewer, $channel, $template, array('new_channel' => true));
+    $applied = ws_template_apply($viewer, $channel, $template, array('new_channel' => true, 'unattended' => true));
     $text = lang(array('string' => '#{var:1} opened for the customer', 'vars' => $channel['name']));
 
     if (!$applied['ok']) {
@@ -6108,6 +6566,7 @@ function ws_scheduled_js_strings()
         'sa_resume'         => lang('Resume'),
         'sa_cancel'         => lang('Cancel it'),
         'sa_cancel_confirm' => lang('Cancel this scheduled action? It will not run again.'),
+        'sa_cancel_no'      => lang('Do Not Cancel'),
         'sa_run_now'        => lang('Run now'),
         'sa_run_now_confirm' => lang('Run this scheduled action now? Its rules are checked first, as on its time.'),
         'sa_history'        => lang('History'),

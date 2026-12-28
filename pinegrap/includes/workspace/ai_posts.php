@@ -33,6 +33,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_pages.php');
 
 /** Homes find_post_homes lists at most. */
@@ -163,10 +164,10 @@ function ws_ai_posts_homes_note($count)
     }
 
     if ((int) $count === 1) {
-        return 'Read the earlier posts of this home with read_posts, then write the new one in their shape with draft_post.';
+        return 'Read the earlier posts of this home with read_posts, then write a new one in their shape with draft_post. A post that is there already is changed in place: read_posts says how.';
     }
 
-    return 'The site keeps posts in more than one place. Unless the request names one, name them in your answer and ask which one to write in; do not draft before you know.';
+    return 'The site keeps posts in more than one place. Unless the request names one, name them in your answer and ask which one to write in; do not draft before you know. A post that is there already is changed in place: read_posts says how.';
 }
 
 /**
@@ -206,9 +207,9 @@ function ws_ai_posts_body_shape($html)
 }
 
 /**
- * A post as read_posts gives it: its id, when it was written, its address,
- * and every field's value, a rich text field as its shape, a picture as its
- * address, a long value cut. Pure.
+ * A post as read_posts gives it: the date it stands by, its id, when it was
+ * written, its address, and every field's value, a rich text field as its
+ * shape, a picture as its address, a long value cut. Pure.
  *
  * @param array   $post   a FormSubmission (api_form_submission_present())
  * @param array[] $fields api_form_fields_present()
@@ -250,7 +251,7 @@ function ws_ai_posts_post_present($post, $fields)
         }
     }
 
-    return array(
+    return ((($post['post_date'] ?? '') !== '') ? array('date' => (string) $post['post_date']) : array()) + array(
         'id'      => (int) ($post['id'] ?? 0),
         'written' => (string) ($post['submitted_at'] ?? ''),
         'url'     => (string) ($post['url'] ?? ''),
@@ -422,7 +423,7 @@ function ws_ai_posts_scope_refusal($scope, $app_has)
  * the record gets no Open and a line saying where the draft is kept. Pure
  * but for lang().
  *
- * @param array $post  id, title, home, url
+ * @param array $post  id, title, home, url, near (the article the site had on its subject)
  * @param bool  $opens whether the reader may open the post's address
  * @return array
  */
@@ -432,15 +433,23 @@ function ws_ai_posts_card($post, $opens = true)
     $line = (!$opens && (ws_ai_posts_record_id((string) ($post['url'] ?? '')) > 0))
         ? lang('Saved as a draft in Submitted Forms. It is opened there by someone who manages this form\'s records.')
         : lang('Saved as a draft. It is published only from its own screen.');
+    $rows = array(array('label' => lang('Where'), 'from' => '', 'to' => (string) ($post['home'] ?? ''), 'html' => ''));
+
+    if (preg_match('~^https?://~i', (string) ($post['near']['url'] ?? ''))) {
+        $rows[] = array('label' => lang('Already on the site'), 'from' => '', 'to' => (string) $post['near']['title'],
+            'html' => '<a href="' . h($post['near']['url']) . '" target="_blank" rel="noopener">' . h($post['near']['title']) . '</a>');
+    }
 
     return array(
         'id'          => 0,
+        // Nothing is asked: the draft is there.
+        'ask'         => '',
         'icon'        => 'bi-journal-text',
         'kind'        => lang('Post'),
         'action'      => lang('Draft'),
         'name'        => ((string) ($post['title'] ?? '') !== '') ? (string) $post['title'] : lang('Untitled'),
         'record_html' => '',
-        'rows'        => array(array('label' => lang('Where'), 'from' => '', 'to' => (string) ($post['home'] ?? ''), 'html' => '')),
+        'rows'        => $rows,
         'more'        => 0,
         'hidden'      => false,
         'warning'     => '',
@@ -539,9 +548,9 @@ function ws_ai_posts_reader_opens($viewer, $url)
         return false;
     }
 
-    $folder = (int) db_value("SELECT page.page_folder FROM forms LEFT JOIN page ON forms.page_id = page.page_id WHERE forms.id = '" . $id . "'");
+    $page = db_item("SELECT forms.page_id, page.page_folder FROM forms LEFT JOIN page ON forms.page_id = page.page_id WHERE forms.id = '" . $id . "'");
 
-    return ($folder > 0) && pg_folder_edit_access($folder, (int) ($viewer['id'] ?? 0), (int) ($viewer['role'] ?? 3));
+    return !empty($page['page_folder']) && pg_page_person_edit_access($page['page_id'], $page['page_folder'], (int) ($viewer['id'] ?? 0), (int) ($viewer['role'] ?? 3));
 }
 
 /**
@@ -559,7 +568,7 @@ function ws_ai_posts_offered($row, $asker)
         return false;
     }
 
-    if (((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row)) {
+    if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
         return false;
     }
 
@@ -576,13 +585,16 @@ function ws_ai_posts_offered($row, $asker)
  */
 function ws_ai_posts_tools($tool, $row, $asker)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+    $tool = ws_content_look_tool($tool);
+
     if (!ws_ai_posts_offered($row, $asker)) {
         return array();
     }
 
     return array(
         $tool('find_post_homes', 'Find where the site keeps its posts (blog articles, news, collection records shown on a page, or article pages: a folder of pages made with one design): each home\'s id, name, kind, its fields and whether it holds a status and a date. Use it before writing a post.', array(), array()),
-        $tool('read_posts', 'Read the newest live posts of one home: every field\'s value, a body as its shape (headings, length, pictures). Write a new post in the same shape and language.', array(
+        $tool('read_posts', 'Read the newest live posts of one home: every field\'s value, a body as its shape (headings, length, pictures), the record each post is, and how one that is there is changed. Write a new post in the same shape and language.', array(
             'home'  => array('type' => 'integer', 'description' => 'The home\'s id, from find_post_homes.'),
             'count' => array('type' => 'integer', 'description' => 'How many, 1 to ' . WS_AI_POSTS_READ_MAX . '. ' . WS_AI_POSTS_READ_MAX . ' when left out.'),
         ), array('home')),
@@ -605,13 +617,14 @@ function ws_ai_posts_caller($asker, $scope)
 {
     ws_report_ai_api_load();
 
-    $app = ws_ai_app();
+    $app = ws_ai_tool_app();
 
     if (!$app || !api_has_scope((array) ($app['scopes'] ?? array()), $scope)) {
         return array('error' => ws_ai_posts_scope_refusal($scope, false), 'lacks' => 'app');
     }
 
-    $owner = api_load_owner((int) $asker['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+    $owner = ws_ai_asker_owner($asker);
 
     if ($owner === null) {
         return array('error' => 'The person who asked is no longer an active user.', 'lacks' => 'person');
@@ -687,6 +700,7 @@ function ws_ai_posts_route_run($id, $path, $input, $caller)
     $_SESSION['sessionusername'] = (string) ($caller['owner']['username'] ?? '');
 
     try {
+        api_route_load($route);
         call_user_func($route['handler'], api_validate_input($route, $input));
         api_fail_server();
     } catch (ApiAnswerCaptured $answer) {
@@ -752,6 +766,7 @@ function ws_ai_posts_homes($caller)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 
     $blog = (int) pg_blog_form_page_id();
     $reach = api_form_owner_filter($caller['owner'], 'page.page_id');
@@ -857,6 +872,8 @@ function ws_ai_posts_keep($row, $post)
  */
 function ws_ai_posts_write($caller, $home, $values, $live = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+
     $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields'], $live);
 
     if (is_string($input)) {
@@ -893,6 +910,43 @@ function ws_ai_posts_write($caller, $home, $values, $live = false)
 }
 
 /**
+ * Whether a new post may be written in a home, for a request that is a dry
+ * run: the checks of ws_ai_posts_save(), without the write. The form route
+ * run inside such a request stops above its own write, as whether a request
+ * is one is read once (api_dry_run_requested()); in any other request it
+ * would write, so nothing is asked there.
+ *
+ * @param array $viewer
+ * @param array $caller ws_ai_posts_all_homes() caller, unused for article pages
+ * @param array $home   ws_ai_posts_all_homes() home
+ * @param mixed $values name => value
+ * @return string '' or the refusal
+ */
+function ws_ai_posts_check($viewer, $caller, $home, $values)
+{
+    if ($home['kind'] === 'page') {
+        return ws_ai_post_pages_check($viewer, $home, $values)['error'];
+    }
+
+    if (!api_dry_run_requested()) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+
+    $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields']);
+
+    if (is_string($input)) {
+        return $input;
+    }
+
+    unset($input['id']);
+    $done = ws_ai_posts_route_run('forms.submission_create', array('id' => (int) $home['home']), $input, $caller);
+
+    return ($done['status'] === 200) ? '' : ws_ai_posts_refusal($done, 'The draft was not written');
+}
+
+/**
  * Writes a new post in a home of any kind, as the viewer: the one writer
  * of draft_post, of a document card's "Save as a draft post" and of a
  * flow's "Write a post" box, which alone may pass $live.
@@ -912,35 +966,35 @@ function ws_ai_posts_save($viewer, $caller, $home, $values, $live = false)
 }
 
 /**
- * The newest live posts of one home, newest first, as read_posts gives
- * them.
+ * The newest live posts of one home, newest first by the date the site's own
+ * list is ordered by (ai_post_dates.php), as read_posts gives them.
  *
  * @param array $caller ws_ai_posts_caller(), unused for article pages
  * @param array $home   ws_ai_posts_all_homes() home
  * @param int   $count
- * @return array posts; or error
+ * @return array posts, by (the date field they stand by, '' for none); or error
  */
 function ws_ai_posts_read($caller, $home, $count)
 {
     if ($home['kind'] === 'page') {
-        return array('posts' => ws_ai_post_pages_read($home, $count));
+        return array('posts' => ws_ai_post_pages_read($home, $count), 'by' => '');
     }
 
-    $done = ws_ai_posts_route_run('forms.submissions', array('id' => (int) $home['home']), array('complete' => 'true', 'sort' => 'newest', 'limit' => '30'), $caller);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_dates.php');
 
-    if ($done['status'] !== 200) {
-        return array('error' => ws_ai_posts_refusal($done, 'The posts could not be read'));
+    $read = ws_ai_pd_read($caller, $home, $count);
+
+    if (!empty($read['error'])) {
+        return array('error' => $read['error']);
     }
 
     $posts = array();
 
-    foreach ((array) ($done['body']['data'] ?? array()) as $post) {
-        if (!empty($post['visible']) && (count($posts) < $count)) {
-            $posts[] = ws_ai_posts_post_present($post, $home['__fields']);
-        }
+    foreach ($read['posts'] as $post) {
+        $posts[] = ws_ai_posts_post_present($post, $home['__fields']);
     }
 
-    return array('posts' => $posts);
+    return array('posts' => $posts, 'by' => $read['by']);
 }
 
 /**
@@ -963,6 +1017,8 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         return array('error' => 'Posts are not read or written for a channel closed to the assistant.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
+
     $all = ws_ai_posts_all_homes($asker, $name === 'draft_post');
 
     if ($all['error'] !== '') {
@@ -981,7 +1037,10 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
             }, ARRAY_FILTER_USE_KEY);
         }
 
-        return array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+        $cover = ws_change_cover_homes_told($homes);
+
+        return array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list))) + (($cover !== '') ? array('cover' => $cover) : array());
     }
 
     $id = is_scalar($args['home'] ?? null) ? (int) $args['home'] : 0;
@@ -1002,45 +1061,78 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => $read['error']);
         }
 
-        $posts = $read['posts'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_dates.php');
+        $posts = array();
+
+        foreach (ws_ai_rt_posts($asker, $home['kind'], $read['posts']) as $post) {
+            $posts[] = array('mark' => 'Live') + $post;
+        }
+
+        $unsent = array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+        $beside = empty($args['drafts']) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE);
+
+        if (ws_ai_draft_reads_asked($row, $args)) {
+            $unsent = ws_ai_draft_reads_fit(ws_ai_rt_posts($asker, $home['kind'], ws_ai_draft_reads_posts($asker, $caller, $home, $count)));
+            $beside = array('drafts' => $unsent, 'drafts_note' => $unsent ? 'These are not on the site: never tell one as live.' : WS_AI_DRAFT_READS_NONE);
+        }
+
+        $beside += array('order' => ws_ai_pd_told($home['kind'], $read['by'] ?? ''), 'to_change' => ws_ai_rt_posts_told($home['kind'], array_merge($posts, $unsent)));
 
         if ($home['kind'] === 'page') {
-            return array(
+            return ws_ai_rt_seen($state, $beside + array(
                 'home'  => $home['name'],
                 'posts' => $posts,
                 'note'  => 'Each post is a page of this folder. Write the new one in the same shape: its headings, its length, its language.',
-            );
+            ));
         }
 
-        return array(
+        return ws_ai_rt_seen($state, $beside + array(
             'home'  => $home['name'],
             'posts' => $posts,
             'note'  => empty($posts) ? 'No live post yet: write the new one by the fields alone.' : 'Write the new post in the same shape: its headings, its length, the fields it fills, its language.',
-        );
+        ));
     }
 
     $values = is_array($args['values'] ?? null) ? $args['values'] : null;
+    $apart = null;
+
+    // A picture the form does not take is proposed for the draft below.
+    if ($home['kind'] !== 'page') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+        $apart = ws_change_cover_apart($asker, $caller, $home, $values);
+        $values = $apart['values'];
+    }
+
     $written = ws_ai_posts_save($asker, $caller, $home, $values);
 
     if (!empty($written['error'])) {
         return array('error' => $written['error']);
     }
 
-    $post = $written['post'];
+    $post = $written['post'] + (empty($state['content_look_near']) ? array() : array('near' => $state['content_look_near'][0]));
 
     ws_ai_posts_keep($row, $post);
     $state['post_drafted'] = (int) ($state['post_drafted'] ?? 0) + 1;
 
-    return array(
-        'drafted' => true,
-        'id'      => $post['id'],
+    $record = ws_ai_rt_posts($asker, $home['kind'], array(array('id' => $post['id'])))[0];
+    ws_ai_rt_seen($state, $record);
+    $cover = '';
+
+    if ($apart && isset($record['change'])) {
+        $cover = ws_change_cover_drafted($row, $state, $home['__fields'], $apart, (int) $post['id']);
+    } elseif ($apart && ($apart['pictures'] || $apart['lost'])) {
+        $cover = 'The draft was saved without its picture, and the person may not change it here: say so, and that whoever may sets the picture on the draft\'s screen.';
+    }
+
+    return array('drafted' => true) + $record + array(
         'visible' => $written['visible'],
         'open'    => $post['url'],
         'removed' => $written['removed'],
         'note'    => ($home['kind'] === 'page')
             ? 'Made as a draft page, a copy of the folder\'s newest article with its title and body written; nothing is live. Say so in one or two sentences, that its other texts (a date, an author, a lead) are still that article\'s to look over, that the person publishes it from the page editor, and name what removed lists, if anything.'
             : 'Saved as a draft for later; nothing is live. Say so in one or two sentences, that the person publishes it from its screen, and name what removed lists, if anything.',
-    );
+    ) + (isset($record['change']) ? array('to_change' => ws_ai_rt_posts_told($home['kind'], array($record))) : array()) + (($cover !== '') ? array('cover' => $cover) : array());
 }
 
 /* ---------------------------------------------------------------------------

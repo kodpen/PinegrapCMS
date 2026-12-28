@@ -36,6 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_parts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 // The most components one bundle holds, and the most of one component.
 define('PG_BUNDLE_MAX_ITEMS', 50);
@@ -326,12 +327,29 @@ function pg_bundle_part_rows(array $contents)
  */
 function pg_bundle_quantity_at($product_id, $location_id)
 {
-    if (!$location_id || !pg_stock_has_locations() || !pg_bundle_ids_among(array($product_id))) {
-        return null;
+    return pg_bundles_quantity_at(array($product_id), $location_id)[(int) $product_id] ?? null;
+}
+
+/**
+ * pg_bundle_quantity_at() of several products, their contents and the parts'
+ * stock read once.
+ *
+ * @param int[] $product_ids
+ * @param int   $location_id
+ * @return array product id => units; a product that is no bundle is left out
+ */
+function pg_bundles_quantity_at(array $product_ids, $location_id)
+{
+    $bundle_ids = ($location_id && pg_stock_has_locations()) ? array_keys(pg_bundle_ids_among($product_ids)) : array();
+
+    if (!$bundle_ids) {
+        return array();
     }
 
-    $components = pg_bundle_items($product_id);
+    $contents = pg_bundle_items_of($bundle_ids);
+    $rows = pg_bundle_part_rows($contents);
     $here = array();
+    $units = array();
 
     foreach (pg_stock_locations() as $location) {
         if (((int) $location['id'] === (int) $location_id) && !pg_stock_location_is_closed($location)) {
@@ -339,7 +357,11 @@ function pg_bundle_quantity_at($product_id, $location_id)
         }
     }
 
-    return pg_bundle_stock_by_location($components, pg_bundle_part_rows(array($components)), $here, pg_stock_default_location())[(int) $location_id] ?? 0;
+    foreach ($bundle_ids as $bundle_id) {
+        $units[$bundle_id] = pg_bundle_stock_by_location($contents[$bundle_id] ?? array(), $rows, $here, pg_stock_default_location())[(int) $location_id] ?? 0;
+    }
+
+    return $units;
 }
 
 /**
@@ -1185,9 +1207,51 @@ function pg_bundle_sale_ref($line)
 }
 
 /**
+ * A part's own selling price as the order it is sold in keeps it
+ * (order_item_components.unit_price): products.price, the field a bundle
+ * priced as its products' total adds up (pg_bundle_price()), in the currency
+ * the order's lines are stored in. Tax is in it or not as the shop typed it,
+ * the same for every part of one bundle, so the parts of a line compare with
+ * each other. A priced part never comes out as 0, which stands for "not
+ * kept"; an order whose rate is not known keeps none. Pure but for
+ * pg_order_in_move().
+ *
+ * @param int         $price  products.price, base minor units
+ * @param array|null  $order  charged_currency, charged_rate, and for an order
+ *                            a move of the base has not reached id, status
+ *                            and order_date
+ * @param string|null $base   BASE_CURRENCY_CODE when omitted
+ * @return int minor units of the order's currency
+ */
+function pg_bundle_part_unit_price($price, $order, $base = null)
+{
+    $price = max(0, (int) $price);
+    $order = pg_order_in_move(is_array($order) ? $order : array());
+    $base = pg_order_currency_code(($base === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $base);
+    $code = pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '');
+
+    if (($price === 0) || ($code === '') || ($code === $base)) {
+        return $price;
+    }
+
+    $rate = isset($order['charged_rate']) ? (float) $order['charged_rate'] : 0.0;
+
+    if ($rate <= 0) {
+        return 0;
+    }
+
+    $step = pg_currency_minor_step($code);
+
+    return max($step, (int) pg_round_to_step((int) round($price / $rate), $step));
+}
+
+/**
  * Take a sold bundle line off its components' stock and keep the contents
- * it was sold with in order_item_components, so a later edit of the bundle
- * never changes this order, its return or its invoice.
+ * it was sold with in order_item_components, each with its cost and its own
+ * selling price, so a later edit of the bundle or of a part's price never
+ * changes this order, its return or its invoice. The name each was sold
+ * under, in the language the order was made in, is written here and never
+ * again: a part renamed or deleted since keeps it (pg_order_part_name()).
  *
  * Each tracked component with stock left goes down by its quantity per
  * bundle times the line's quantity (pg_stock_order_take(), as a plain line)
@@ -1207,7 +1271,8 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
     $order_item_id = (int) $order_item_id;
     $quantity = max(0, (int) $quantity);
     $order = db_item(
-        "SELECT order_items.order_id, orders.order_number
+        "SELECT order_items.order_id, orders.order_number, orders.id, orders.status, orders.order_date"
+            . (pg_order_charged_ready() ? ', orders.charged_currency, orders.charged_rate' : '') . "
         FROM order_items
         LEFT JOIN orders ON orders.id = order_items.order_id
         WHERE order_items.id = '" . $order_item_id . "'
@@ -1217,16 +1282,37 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
     // While the shop moves to another base currency the averages are still in
     // the old one: a part kept without a cost is worked out at its average
     // later.
+    // The row keeps hundredths; order_profit.php takes the decimals of a finer
+    // cost from the average that still rounds to them.
     $costs = pg_schema_has('erp_product_costs') && !pg_base_move_waits('erp');
+    $prices = pg_schema_has('order_item_components', 'unit_price');
+    // The same for the prices of the catalogue, which nothing works out
+    // later: such a sale keeps none.
+    $priced = $prices && !pg_base_move_waits('catalogue');
+    $titled = pg_order_part_title_ready();
+    $language = $titled ? pg_auto_campaign_order_language($order_id) : '';
 
     foreach (pg_bundle_items($bundle_id) as $component) {
         $product_id = (int) $component['product_id'];
         $per_bundle = max(1, (int) $component['quantity']);
         $unit_cost = $costs ? (int) db_value("SELECT avg_cost FROM erp_product_costs WHERE product_id = '" . $product_id . "'") : 0;
 
+        $values = array($order_id, $order_item_id, $product_id, $per_bundle, $unit_cost);
+
+        if ($prices) {
+            $values[] = $priced ? pg_bundle_part_unit_price($component['price'], $order) : 0;
+        }
+
+        if ($titled) {
+            $values[] = pg_tr_in_language($language, function () use ($component) {
+                return pg_order_line_title_seen($component['short_description']);
+            });
+        }
+
         db_q(
-            "INSERT INTO order_item_components (order_id, order_item_id, product_id, quantity, unit_cost) VALUES (?, ?, ?, ?, ?)",
-            array($order_id, $order_item_id, $product_id, $per_bundle, $unit_cost));
+            "INSERT INTO order_item_components (order_id, order_item_id, product_id, quantity, unit_cost" . ($prices ? ', unit_price' : '') . ($titled ? ', product_title' : '') . ")
+            VALUES (?, ?, ?, ?, ?" . ($prices ? ', ?' : '') . ($titled ? ', ?' : '') . ")",
+            $values);
 
         // The component row keeps what this sale took (stock_taken), so a
         // cancel puts back only that; an untracked component took nothing and
@@ -1464,10 +1550,12 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
  * @param int    $quantity bundles to put back
  * @param string $source   the writer, for pg_product_stock_changed()
  * @param string $note     the stock moves' note
- * @param int    $sent     bundles that left the shop and stay out
+ * @param int    $sent     bundles that left the shop
+ * @param int    $settled  bundles a return said where they went
+ * @param array  $parts    which units go back (pg_order_stock_put_back())
  * @return int|false the units put back; false when the line was not sold as a bundle
  */
-function pg_bundle_return_stock($order_item_id, $quantity, $source, $note = '', $sent = 0)
+function pg_bundle_return_stock($order_item_id, $quantity, $source, $note = '', $sent = 0, $settled = 0, array $parts = array('here' => true, 'sent' => false))
 {
     if (!pg_bundles_ready()) {
         return false;
@@ -1497,13 +1585,14 @@ function pg_bundle_return_stock($order_item_id, $quantity, $source, $note = '', 
 
         // Only what the sale took goes back (stock_taken); nothing taken,
         // nothing written and nothing announced.
-        $units = pg_stock_put_back_here(pg_stock_taken_put_back($component['stock_taken'], max(1, (int) $component['quantity']) * max(0, (int) $quantity)), $component['quantity'], $sent);
+        $held = pg_stock_taken_put_back($component['stock_taken'], max(1, (int) $component['quantity']) * max(0, (int) $quantity));
+        $units = pg_stock_put_back_asked(pg_stock_put_back_parts($held, $component['quantity'], $sent, $settled), $parts);
 
         if ($units === 0) {
             continue;
         }
 
-        $put_back += pg_stock_put_back_units('order_item_components', $component['id'], $component['product_id'], $units, $location_id, $source, $ref, $note);
+        $put_back += pg_stock_put_back_units('order_item_components', $component['id'], $component['product_id'], $units, $location_id, $source, $ref, $note, $held);
     }
 
     return $put_back;
@@ -1542,8 +1631,10 @@ function pg_bundle_saving($components, $price, $visitor_prices = array())
 /**
  * The contents of several bundles in one query, for a catalog page: what a
  * storefront shows of each component and the price its saving is read from,
- * in each bundle's order. A component switched off is left out of what is
- * shown but still counts in the saving (it is still taken from stock).
+ * in each bundle's order: the components a sale takes (pg_bundle_items_of()).
+ * One switched off, in the Recycle Bin too, comes without its address and
+ * its image: its page is not open to the visitor. Its price is for the
+ * saving alone.
  *
  * @param array $bundle_ids
  * @return array bundle id => list of rows with product_id, quantity, name,
@@ -1582,6 +1673,11 @@ function pg_bundle_contents_of($bundle_ids)
     $contents = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
+        if ((string) $row['enabled'] !== '1') {
+            $row['address_name'] = '';
+            $row['image_name'] = '';
+        }
+
         $contents[(int) $row['bundle_id']][] = $row;
     }
 

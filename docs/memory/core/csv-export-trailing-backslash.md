@@ -12,7 +12,7 @@ module: core
 - `pg_csv_export_line($cells, $text_indexes)` (`includes/fn/core.php`): the cells at `$text_indexes` take `pg_csv_formula_guard()`, then `pg_sheet_import_csv_line()` (`includes/fn/sheet_import.php`) quotes every cell: a quote after a backslash is left undoubled, and an unpaired trailing backslash goes after the closing quote, where `fgetcsv()` adds it back to the cell.
 - `view_email_campaign_profiles.php` guards the eleven text cells (name, action item, subject, body, page name, from name, the three addresses, both usernames); the import takes the guard off with `pg_csv_formula_unguard()`.
 - The Forms export (`view_submitted_forms.php`) writes its headings and records so too: a title ending in a backslash took the author's cell into itself on Import Submitted Forms.
-- Left: a CSV a spreadsheet wrote itself with a cell ending in a backslash is still misread by Import Submitted Forms; its reader is shared with the restore files, written in this form.
+- A CSV a spreadsheet wrote itself with a cell ending in a backslash (`"C:\"`) is read right by Import Submitted Forms, for new records and corrections: `pg_submitted_form_import_row()` tells the two ways of writing apart by the row (`ui/submitted-form-import-headings.md`).
 - The escape character did not change on either side: switching to `''` is a change of its own (`csv-escape-argument.md`).
 
 ## How is it held?

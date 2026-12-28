@@ -10,7 +10,7 @@
 
 // Several entries of one person in an application programme: which entries
 // share an e-mail address, an account or a contact, the mark that names and
-// opens them on the Entries and Decisions tabs, and the addresses the send
+// opens them on the Applications and Decisions tabs, and the addresses the send
 // drawer would write both an acceptance and a refusal to. It tells who else
 // an applicant is, so no reviewer's or juror's page may load it. Loaded with
 // require_once by application_decisions.php.
@@ -332,19 +332,19 @@ function pg_application_repeat_html($repeat)
     switch ($repeat['by']) {
         case 'address':
             $label = lang(array('string' => 'Same address: {var:1} more', 'vars' => $vars));
-            $title = lang('Other entries with the same address');
+            $title = lang('Other applications with the same address');
             break;
         case 'account':
             $label = lang(array('string' => 'Same account: {var:1} more', 'vars' => $vars));
-            $title = lang('Other entries with the same account');
+            $title = lang('Other applications with the same account');
             break;
         case 'contact':
             $label = lang(array('string' => 'Same contact: {var:1} more', 'vars' => $vars));
-            $title = lang('Other entries with the same contact');
+            $title = lang('Other applications with the same contact');
             break;
         default:
             $label = lang(array('string' => 'Same applicant details: {var:1} more', 'vars' => $vars));
-            $title = lang('Other entries with the same address, account or contact');
+            $title = lang('Other applications with the same address, account or contact');
     }
 
     $summary = array();

@@ -1099,5 +1099,5 @@ function ws_board_rule_last_runs($viewer, $channel, $rules, $flows)
         }
     }
 
-    return ws_board_rule_run_lines(array_values($runs), ws_flow_runs_results($runs), $titles, $names);
+    return ws_board_rule_run_lines(array_values($runs), ws_flow_runs_results($viewer, $runs), $titles, $names);
 }

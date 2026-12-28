@@ -208,6 +208,19 @@ if (!$_POST) {
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
                     $on_sale_before = ($_POST['edit_enabled'] == '0') ? pg_products_on_sale_among($product_ids) : array();
 
+                    // And those whose price it changes: how many
+                    // subscriptions follow the new one.
+                    $price_renewed = array();
+
+                    if ($edit_change_price_method !== '') {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+                        $price_renewed = pg_product_price_renewed($product_ids);
+                    }
+
+                    // The products whose status is written, for the search
+                    // pages' tag clouds.
+                    $cloud_product_ids = array();
+
                     // Loop through selected products in order to edit them.
                     foreach ($product_ids as $product_id) {
                         // A product in the Recycle Bin is not changed, as on
@@ -247,41 +260,7 @@ if (!$_POST) {
 						
                         // If the status pick list was selected, then update status for product.
                         if ($_POST['edit_enabled'] != '') {
-                            // Delete any existing tag cloud data for this product.
-                            db("DELETE FROM tag_cloud_keywords WHERE (item_id = '" . escape($product_id) . "') AND (item_type = 'product')");
-
-                            // If products are being enabled, and there are xref records for this product,
-                            // then deal with adding keywords for tag clouds.
-                            if (
-                                ($_POST['edit_enabled'] == '1')
-                                && (db_value("SELECT COUNT(*) FROM tag_cloud_keywords_xref WHERE (item_id = '" . escape($product_id) . "') AND (item_type = 'product')") > 0)
-                            ) {
-                                // Create an array of keywords.
-                                $keywords = explode(',', db_value("SELECT keywords FROM products WHERE id = '" . escape($product_id) . "'"));
-
-                                // Remove spaces from the beginning and end of all keywords.
-                                $keywords = array_map('trim', $keywords);
-
-                                // Remove blank keywords.
-                                $keywords = array_filter($keywords, 'strlen');
-
-                                // Remove duplicate keywords.
-                                $keywords = array_unique($keywords);
-
-                                // Loop through the keywords in order to add them to database.
-                                foreach ($keywords as $keyword) {
-                                    db(
-                                        "INSERT INTO tag_cloud_keywords 
-                                        (
-                                            keyword, 
-                                            item_id, 
-                                            item_type
-                                        ) VALUES (
-                                            '" . escape($keyword) . "',
-                                            '" . escape($product_id) . "',
-                                            'product')");
-                                }
-                            }
+                            $cloud_product_ids[] = $product_id;
 
                             // The SEO keyword check applies only to an enabled product
                             // and only stale rows are recalculated, as the product
@@ -469,6 +448,11 @@ if (!$_POST) {
                                 user = '" . USER_ID . "'
                             WHERE id = '" . escape($product_id) . "'");
 
+                        if ($sql_tax_rate !== '') {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+                            pg_products_on_behalf_untax(array($product_id));
+                        }
+
                         pg_audit_record('update', 'products', $product_id, $audit_before);
 
                         // Stock locations: rows follow the tracking chosen.
@@ -540,6 +524,9 @@ if (!$_POST) {
                         }
                     }
                     
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+                    pg_tag_cloud_follow_products($cloud_product_ids);
+
                     // A history row for each product whose price moved, none
                     // for one left as it was (a decrease that would have gone
                     // to zero or below keeps its price).
@@ -636,6 +623,12 @@ if (!$_POST) {
 
                         if ($off_sale_warning !== '') {
                             $liveform->add_warning($off_sale_warning);
+                        }
+
+                        $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user)['html'] : '';
+
+                        if ($price_told !== '') {
+                            $liveform->add_warning($price_told);
                         }
 
                         $stock_forgotten = pg_stock_closed_forgotten_text();
@@ -788,6 +781,7 @@ if (!$_POST) {
                 }
 
                 // The subscriptions that go on renewing the deleted products.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
                 $off_sale_warning = pg_product_off_sale_sentence(pg_product_off_sale_facts_named($deleted_ids));
 
                 if ($off_sale_warning !== '') {

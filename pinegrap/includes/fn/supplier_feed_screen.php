@@ -345,6 +345,9 @@ function pg_supplier_feed_mapping_decode($json)
         'records'     => isset($mapping['records']) ? (int) $mapping['records'] : 0,
         'read_at'     => isset($mapping['read_at']) ? (int) $mapping['read_at'] : 0,
         'draft_group' => isset($mapping['draft_group']) ? (int) $mapping['draft_group'] : 0,
+        // The "Character set" chosen for a CSV feed, and what it was read as.
+        'encoding'    => (isset($mapping['encoding']) && is_string($mapping['encoding'])) ? $mapping['encoding'] : '',
+        'set'         => array_intersect_key((isset($mapping['set']) && is_array($mapping['set'])) ? $mapping['set'] : array(), pg_csv_read_state()) + pg_csv_read_state(),
     );
 }
 
@@ -1260,11 +1263,22 @@ function pg_supplier_feed_runs_drawer_html($runs)
 /**
  * A text for a reader's or a download's error code.
  *
- * @param string $error
+ * @param string     $error
+ * @param array|null $read  pg_supplier_feed_text_ready()'s, which names the
+ *                          set and the line of a pick the feed cannot be in
  * @return string
  */
-function pg_supplier_feed_error_text($error)
+function pg_supplier_feed_error_text($error, $read = null)
 {
+    if (($error === 'letters') || ($error === 'set')) {
+        return pg_csv_open_message($error, $read);
+    }
+
+    // A feed whose rows a spreadsheet kept in one cell each.
+    if ($error === 'rows') {
+        $error = 'parse';
+    }
+
     $texts = array(
         'open'       => lang('The downloaded feed could not be opened.'),
         'write'      => lang('The server could not write a temporary file.'),
@@ -1309,8 +1323,10 @@ function pg_supplier_feed_list()
         FROM supplier_feeds
         ORDER BY supplier_feeds.name, supplier_feeds.id");
 
+    $runs = $feeds ? pg_supplier_feed_last_runs() : array();
+
     foreach ($feeds as $index => $feed) {
-        $feeds[$index]['run'] = pg_supplier_feed_last_run($feed['id']);
+        $feeds[$index]['run'] = $runs[(int) $feed['id']] ?? null;
     }
 
     return $feeds;
@@ -1327,6 +1343,33 @@ function pg_supplier_feed_last_run($id)
     $run = db_item("SELECT status, started_at, ended_at, detail FROM supplier_feed_runs WHERE feed_id = '" . (int) $id . "' ORDER BY started_at DESC, id DESC LIMIT 1");
 
     return is_array($run) ? $run : null;
+}
+
+/**
+ * The last run of every feed, read in one query: the run
+ * pg_supplier_feed_last_run() gives for each. The newest run of a feed is
+ * looked up on the key (feed_id, started_at), so the pull history is not
+ * read through.
+ *
+ * @return array feed id => run (a feed never pulled is left out)
+ */
+function pg_supplier_feed_last_runs()
+{
+    $runs = array();
+
+    foreach ((array) db_items(
+        "SELECT supplier_feeds.id AS feed_id, last_run.status, last_run.started_at, last_run.ended_at, last_run.detail
+        FROM supplier_feeds
+        INNER JOIN supplier_feed_runs AS last_run ON last_run.id =
+            (SELECT newest.id FROM supplier_feed_runs AS newest
+                WHERE newest.feed_id = supplier_feeds.id
+                ORDER BY newest.started_at DESC, newest.id DESC LIMIT 1)") as $run) {
+        $feed_id = (int) $run['feed_id'];
+        unset($run['feed_id']);
+        $runs[$feed_id] = $run;
+    }
+
+    return $runs;
 }
 
 /**
@@ -1436,9 +1479,8 @@ function pg_supplier_feed_delete($id)
         }
     }
 
-    if (function_exists('pg_supplier_feed_spool_clear')) {
-        pg_supplier_feed_spool_clear($id);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_drafts.php');
+    pg_supplier_feed_spool_clear($id);
 }
 
 /**
@@ -1461,7 +1503,8 @@ function pg_supplier_feed_temp_file($id)
  * @param bool        $allow_http
  * @param string|null $file where to write; null for the screen's file
  *                          (pg_supplier_feed_temp_file()), a pull names its own
- * @return array 'ok', 'error' (text), 'file'
+ * @return array 'ok', 'error' (text), 'file', 'charset' (the set the answer
+ *               names, pg_supplier_feed_answer_set())
  */
 function pg_supplier_feed_download($id, $secret, $allow_http, $file = null)
 {
@@ -1473,7 +1516,7 @@ function pg_supplier_feed_download($id, $secret, $allow_http, $file = null)
             @unlink($file);
         }
 
-        return array('ok' => false, 'error' => $error, 'file' => '');
+        return array('ok' => false, 'error' => $error, 'file' => '', 'charset' => '');
     };
 
     if (!pg_dir_writable(dirname($file))) {
@@ -1497,6 +1540,7 @@ function pg_supplier_feed_download($id, $secret, $allow_http, $file = null)
         'agent'      => 'supplier-feed',
         'allow_http' => (bool) $allow_http,
         'decode'     => true,
+        'response_headers' => true,
         'write'      => function ($chunk) use ($handle, &$written, &$over) {
             $written += strlen($chunk);
 
@@ -1528,7 +1572,7 @@ function pg_supplier_feed_download($id, $secret, $allow_http, $file = null)
         return $fail(lang('The supplier sent an empty answer.'));
     }
 
-    return array('ok' => true, 'error' => '', 'file' => $file);
+    return array('ok' => true, 'error' => '', 'file' => $file, 'charset' => pg_supplier_feed_answer_set($result['headers']['content-type'] ?? ''));
 }
 
 /**
@@ -1539,10 +1583,14 @@ function pg_supplier_feed_download($id, $secret, $allow_http, $file = null)
  *
  * @param array       $feed        the saved row
  * @param string|null $record_path a place the person chose, null to find it
+ * @param string|null $encoding    the set the person chose for a CSV feed, ''
+ *                                 to find it, null for the saved one
  * @return array 'ok', 'error', 'mapping'
  */
-function pg_supplier_feed_first_read($feed, $record_path = null)
+function pg_supplier_feed_first_read($feed, $record_path = null, $encoding = null)
 {
+    $old = pg_supplier_feed_mapping_decode($feed['mapping']);
+    $encoding = ($encoding === null) ? $old['encoding'] : (string) $encoding;
     $download = pg_supplier_feed_download($feed['id'], pg_supplier_feed_secret_decode($feed['secret']), !empty($feed['allow_http']));
 
     if (!$download['ok']) {
@@ -1551,6 +1599,14 @@ function pg_supplier_feed_first_read($feed, $record_path = null)
 
     $file = $download['file'];
     $format = ((string) $feed['format'] !== '') ? (string) $feed['format'] : pg_supplier_feed_format_detect_file($file);
+    $error = pg_supplier_feed_text_ready($file, $format, $encoding, $download['charset'], $set);
+
+    if ($error !== '') {
+        @unlink($file);
+
+        return array('ok' => false, 'error' => pg_supplier_feed_error_text($error, $set), 'mapping' => null);
+    }
+
     $paths = pg_supplier_feed_record_paths($file, $format);
     $path = (($record_path !== null) && in_array($record_path, $paths, true)) ? $record_path : (($paths !== array()) ? $paths[0] : '');
     $read = pg_supplier_feed_read($file, $format, $path, array(), PG_SUPPLIER_FEED_SAMPLE_RECORDS);
@@ -1561,7 +1617,6 @@ function pg_supplier_feed_first_read($feed, $record_path = null)
         return array('ok' => false, 'error' => pg_supplier_feed_error_text(($read['error'] !== '') ? $read['error'] : 'no_records'), 'mapping' => null);
     }
 
-    $old = pg_supplier_feed_mapping_decode($feed['mapping']);
     $keys = pg_supplier_feed_sample($read['records']);
     $fields = pg_supplier_feed_propose_fields($read['records']);
 
@@ -1581,6 +1636,8 @@ function pg_supplier_feed_first_read($feed, $record_path = null)
         'records'     => count($read['records']),
         'read_at'     => time(),
         'draft_group' => $old['draft_group'],
+        'encoding'    => ($format === 'csv') ? $encoding : '',
+        'set'         => $set,
     ));
 }
 
@@ -1602,19 +1659,19 @@ function pg_supplier_feed_test_pull($feed)
 
     $records = array();
     $cursor = array();
-    $error = '';
+    $error = pg_supplier_feed_text_ready($download['file'], $mapping['format'], $mapping['encoding'], $download['charset'], $set);
 
-    do {
+    while (($error === '') && ($cursor !== null) && (count($records) < PG_SUPPLIER_FEED_TEST_RECORDS)) {
         $read = pg_supplier_feed_read($download['file'], $mapping['format'], $mapping['record_path'], $cursor, 1000);
         $error = $read['error'];
         $records = array_merge($records, $read['records']);
         $cursor = $read['cursor'];
-    } while (($error === '') && ($cursor !== null) && (count($records) < PG_SUPPLIER_FEED_TEST_RECORDS));
+    }
 
     @unlink($download['file']);
 
     if (($error !== '') || ($records === array())) {
-        return array('ok' => false, 'error' => pg_supplier_feed_error_text(($error !== '') ? $error : 'no_records'), 'diff' => null, 'cut' => false);
+        return array('ok' => false, 'error' => pg_supplier_feed_error_text(($error !== '') ? $error : 'no_records', $set), 'diff' => null, 'cut' => false);
     }
 
     $codes = array();

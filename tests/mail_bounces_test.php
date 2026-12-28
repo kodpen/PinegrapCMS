@@ -185,7 +185,7 @@ function test_mail_bounce_proving_sources()
 {
 	$proving = pg_consent_log_proving_sources();
 
-	foreach (array('account', 'panel') as $source) {
+	foreach (array('account', 'signup_link', 'panel') as $source) {
 		pg_assert_true(in_array($source, $proving, true), $source);
 	}
 

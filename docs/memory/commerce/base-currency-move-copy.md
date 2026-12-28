@@ -6,7 +6,7 @@ module: base_move_copy
 
 ## How does the job know that an amount is still in the old base?
 - `pg_base_move_copy_take()` copies the amounts into `config_text` rows inside `pg_base_move_start()`, before the record is opened and the new base is written. No copy, no move: the start answers why. Architect (2026-12-23): no table for it.
-- Equal to the copy: converted. Not equal: saved since, in the new base, untouched. Not in the copy: made since, untouched. Values are compared as the text the column holds.
+- Equal to the copy: converted. Not equal: saved since, in the new base, untouched. Not in the copy: made since, untouched. A column an update added after the copy was taken counts as 0 in it. Values are compared as the text the column holds.
 - Value by value, not row by row: a form posts every amount of its row back, so a saved row's date says nothing of the amounts nobody touched (a new name moves `products.timestamp` too).
 
 ## How does a part use it?

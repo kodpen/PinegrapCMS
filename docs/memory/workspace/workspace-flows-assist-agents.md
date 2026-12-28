@@ -8,7 +8,7 @@ description: App agents (agent:<id>) and agent-mode MCP servers (mcp:<server id>
 
 ## Which agents does the box offer?
 - `ws_step_assist_assistants()` adds `ws_assist_agents_offered()` after Claude: each active app agent allowed in a channel the person may write in (`ws_step_agent_form_list()`), and each MCP server in agent mode with no `ws_mcp_agent_problem()`.
-- An app agent's line: `@handle`, end text "tier N · on" or "tier N · asleep" (its highest tier in those channels). An MCP agent's: the server's name (its alias without one), "agent mode". Each carries `group` ("App agents", "MCP agents"); the canvas puts them under an `optgroup` of that name.
+- An app agent's line: `@handle`, under the field "tier N · on" or "tier N · asleep" (its highest tier in those channels). An MCP agent's: the server's name (its alias without one), "agent mode". Each carries `group` ("App agents", "MCP agents"); the canvas puts them under an `optgroup` of that name.
 - Asleep (`ws_assist_agent_state()`): a poll agent unseen for `WS_AGENT_NOT_SEEN_AFTER` or never, a push agent whose door answered an error last. It may still be chosen: the job waits in its queue. The reason (`why`) shows under the select.
 
 ## Which channel may it report in?

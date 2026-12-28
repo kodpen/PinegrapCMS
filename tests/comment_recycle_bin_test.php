@@ -73,7 +73,7 @@ function test_comment_recycle_bin_counts_use_fragment()
 // it no link; the edit screen shows the page's own name.
 function test_comment_recycle_bin_screens_mark_comment()
 {
-	foreach (array('view_comments.php', 'edit_comment.php') as $file) {
+	foreach (array('includes/fn/comment_list.php', 'edit_comment.php') as $file) {
 		pg_assert_contains('pg_recycle_bin_folder_ids()', comment_recycle_bin_test_source($file), $file);
 	}
 

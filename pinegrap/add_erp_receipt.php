@@ -199,7 +199,7 @@ if ($preset_refusal !== '') {
         foreach (($preset_invoice !== null && $preset_currency !== erp_base_currency()) ? array($preset_currency) : erp_fx_currencies() as $code) {
             $known = erp_fx_rate_for($code, date('Y-m-d'));
             $rate_hints[] = $code . ': ' . (is_array($known)
-                ? (erp_fx_rate_out($known['rate']) . ' (' . prepare_form_data_for_output($known['rate_date'], 'date') . ')')
+                ? (erp_fx_rate_text($known['rate']) . ' (' . prepare_form_data_for_output($known['rate_date'], 'date') . ')')
                 : lang('no rate recorded'));
         }
         $output_rate_hints = h(implode(', ', $rate_hints));
@@ -240,7 +240,25 @@ if ($preset_refusal !== '') {
     $till_count = 0;
     $till_options[lang('Choose a till or bank account')] = '';
 
-    foreach ((array) db_items("SELECT id, name, currency, kind FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
+    $tills = (array) db_items("SELECT id, name, currency, kind FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC");
+    $output_no_till = '';
+
+    // The invoice, or the refund the form came with, fixes the currency: only
+    // the tills the save takes it into are listed.
+    if (($preset_invoice !== null) || $preset_foreign) {
+        $till_currency = ($preset_currency !== '') ? $preset_currency : erp_base_currency();
+        $till_allowed = erp_fx_currency_allowed($till_currency);
+        $offered_tills = erp_receipt_tills_offered($tills, $till_currency, erp_base_currency(), $fx_on, $till_allowed);
+
+        if (empty($offered_tills) && (!empty($tills) || ($till_currency !== erp_base_currency()))) {
+            $output_no_till = erp_receipt_no_till_hint($till_currency, $fx_on, $till_allowed,
+                ((int) $user['role'] < 3) ? pg_settings_link('accounting', 'pgset-erp-currency') : '');
+        }
+
+        $tills = $offered_tills;
+    }
+
+    foreach ($tills as $till) {
         // The till's currency on the label, since the money has to match it.
         $till_options[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), $show_till_currency))] = (string) (int) $till['id'];
         $till_methods[(int) $till['id']] = erp_till_usual_method($till['kind']);
@@ -308,6 +326,17 @@ if ($preset_refusal !== '') {
         }
     }
 
+    // Money to be given back pays no invoice, so the box is not offered where
+    // the form came to close one or to refund an order.
+    $output_held_deposit = (erp_held_deposit_ready() && ($preset_invoice === null) && ($back_order_id <= 0)) ? '
+                        <div class="form-field my-3">
+                            <div class="switch">' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'held_deposit', 'name' => 'held_deposit', 'value' => '1', 'class' => 'no-bs', 'aria-describedby' => 'held_deposit_help')) . '</div>
+                            <label for="held_deposit">' . lang('Deposit, to be given back') . '</label>
+                        </div>
+                        <div class="form-text" id="held_deposit_help">' . ($is_collection
+                            ? lang('It pays no invoice and stops no reminder until you give it back or set it against a document.')
+                            : lang('The supplier will give it back: it pays none of their invoices until you say so.')) . '</div>' : '';
+
     echo
     pg_page_shell([
         'title' => $page_title,
@@ -360,11 +389,13 @@ if ($preset_refusal !== '') {
                                     . erp_account_quick_link('#account_id', $is_collection ? 'customer' : 'supplier')) . '
                             </div>
                             <div class="col-12 md:col-6 my-3">
-                                <label for="cash_account_id" class="form-label">' . lang('Till or Bank Account') . '</label>
+                                ' . (($output_no_till !== '')
+                                    ? '<div class="form-label">' . lang('Till or Bank Account') . '</div>' . $output_no_till
+                                    : '<label for="cash_account_id" class="form-label">' . lang('Till or Bank Account') . '</label>
                                 ' . $liveform->output_field(array(
                                     'type' => 'select', 'id' => 'cash_account_id', 'name' => 'cash_account_id',
                                     'class' => 'form-control', 'options' => $till_options, 'required' => 'required'))
-                                . erp_no_till_hint($till_count) . '
+                                . erp_no_till_hint($till_count)) . '
                                 <script type="application/json" id="erp_receipt_till_methods">' . json_encode((object) $till_methods, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
                             </div>
                             <div class="col-12 md:col-3 my-3">
@@ -421,7 +452,7 @@ if ($preset_refusal !== '') {
                                     'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
                                 <div class="form-text">' . lang('The customer or supplier reads this on their statement.') . '</div>
                             </div>
-                        </div>
+                        </div>' . $output_held_deposit . '
                     </div>
                 </div>
                 </div>
@@ -472,7 +503,7 @@ if ($preset_refusal !== '') {
                 <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                     <div class="container">
                         <div class="btn-group flex-wrap justify-content-center">
-                            <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>
+                            <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"' . (($output_no_till !== '') ? ' disabled="disabled" aria-describedby="erp_receipt_no_till"' : '') . '><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>
                         </div>
                     </div>
                 </nav>
@@ -573,6 +604,7 @@ if ($preset_refusal !== '') {
     if (invoice && map && window.jQuery) {
         var owners = JSON.parse(map.textContent || "{}");
         var all = Array.prototype.slice.call(invoice.options);
+        var deposit = document.getElementById("held_deposit");
         var filter = function () {
             var account = document.getElementById("account_id");
             var chosen = account ? String(account.value) : "";
@@ -586,12 +618,16 @@ if ($preset_refusal !== '') {
                 }
             });
             invoice.value = (owners[keep] !== undefined && String(owners[keep]) === chosen) ? keep : "";
-            invoice.disabled = (invoice.options.length < 2);
+            // A deposit to be given back pays no invoice.
+            if (deposit && deposit.checked) {
+                invoice.value = "";
+            }
+            invoice.disabled = (invoice.options.length < 2) || !!(deposit && deposit.checked);
             follow();
         };
         // Delegated through jQuery: the account box is a combobox whose
         // change is a jQuery event, which a native listener never hears.
-        window.jQuery(document).on("change", "#account_id", filter);
+        window.jQuery(document).on("change", "#account_id, #held_deposit", filter);
         window.jQuery(document).on("change", "#invoice_id", follow);
         filter();
     }
@@ -610,7 +646,7 @@ if ($preset_refusal !== '') {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array account, till or invoice as record 1 and
     // posted the money there, (string) wrote "Array" into the description.
-    pg_request_single_values(array('account_id', 'cash_account_id', 'invoice_id', 'amount', 'doc_date', 'currency', 'exchange_rate', 'payment_method', 'description', 'cash_exact'));
+    pg_request_single_values(array('account_id', 'cash_account_id', 'invoice_id', 'amount', 'doc_date', 'currency', 'exchange_rate', 'payment_method', 'description', 'cash_exact', 'held_deposit'));
 
     $liveform->add_fields_to_session();
 
@@ -757,6 +793,7 @@ if ($preset_refusal !== '') {
         'description' => trim((string) $liveform->get_field_value('description')),
         'invoice_id' => (int) $liveform->get_field_value('invoice_id'),
         'order_id' => $back_order_id,
+        'held_deposit' => ((string) $liveform->get_field_value('held_deposit') === '1'),
         // A refund paid in coins names what it was rounded from.
         'rounded_from' => (!$is_collection && ($back_order_id > 0)) ? (int) $liveform->get_field_value('cash_exact') : 0,
         'created_by' => (int) $user['id'],
@@ -764,9 +801,9 @@ if ($preset_refusal !== '') {
 
     // A confirmed refund's money comes off the other invoice in the same
     // transaction as the payment.
-    if (!empty($refund_elsewhere['takes']) && (pg_refund_elsewhere_open($refund_elsewhere) !== array()) && pg_refund_elsewhere_chosen($_POST) && pg_refund_elsewhere_may_free()) {
+    if (!empty($refund_elsewhere['takes']) && pg_refund_elsewhere_chosen($_POST) && pg_refund_elsewhere_may_free()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
-        $result = erp_refund_elsewhere_pay(pg_refund_elsewhere_open($refund_elsewhere), (string) db_value("SELECT order_number FROM orders WHERE id = '" . $back_order_id . "'"), $receipt, $_SESSION['sessionusername']);
+        $result = erp_refund_elsewhere_pay($refund_elsewhere['takes'], (string) db_value("SELECT order_number FROM orders WHERE id = '" . $back_order_id . "'"), $receipt, $_SESSION['sessionusername']);
     } else {
         $result = erp_post_receipt($receipt);
     }

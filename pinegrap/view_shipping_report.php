@@ -97,8 +97,7 @@ while ($date <= $end_date) {
 // site, as the period text does.
 $month_day = (DATE_FORMAT == 'month_day');
 
-// The status choices (links: the screen keeps the status in the session)
-// and the SQL filter, so that we only get order items for that status.
+// The status choices (links: the screen keeps the status in the session).
 $output_status_items = '';
 
 foreach (array('any' => lang('Any'), 'unshipped' => lang('Unshipped'), 'shipped' => lang('Shipped')) as $status_value => $status_label) {
@@ -106,45 +105,11 @@ foreach (array('any' => lang('Any'), 'unshipped' => lang('Unshipped'), 'shipped'
     $output_status_items .= '<a class="pg-seg-item' . ($status_current ? ' is-active" aria-current="true"' : '"') . ' href="view_shipping_report.php?status=' . $status_value . '">' . h($status_label) . '</a>';
 }
 
-// What has left of a line, by the rule of the order's shipping pill.
-$sql_shipped_units = pg_order_line_shipped_units_sql();
-// What is still to be sent of it: a unit refunded before it was sent is not
-// to be made or packed.
-$sql_units_to_send = pg_order_item_units_to_send_sql();
-$sql_status_filter = "AND (($sql_shipped_units > 0) OR ($sql_units_to_send > 0))";
-
-switch (($_SESSION['software']['ecommerce']['view_shipping_report']['status'] ?? '')) {
-    case 'unshipped':
-        $sql_status_filter = "AND ($sql_units_to_send > 0)";
-        break;
-    
-    case 'shipped':
-        $sql_status_filter = "AND ($sql_shipped_units > 0)";
-        break;
-}
-
-$order_items = db_items(
-    "SELECT
-        order_items.quantity,
-        $sql_shipped_units AS shipped_quantity,
-        $sql_units_to_send AS units_to_send,
-        order_items.product_id,
-        order_items.product_name,
-        products.id AS live_product_id,
-        products.name,
-        products.short_description,
-        orders.order_date,
-        ship_tos.ship_date
-    FROM order_items
-    LEFT JOIN orders ON order_items.order_id = orders.id
-    LEFT JOIN products ON order_items.product_id = products.id
-    LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
-    WHERE
-        (order_items.ship_to_id != '0')
-        $sql_status_filter
-        AND (orders.status IN ('complete', 'exported'))
-        AND (ship_tos.id IS NOT NULL)
-    ORDER BY COALESCE(products.name, order_items.product_name) ASC");
+// The units of the status, summed by product and column: a unit that left by
+// the rule of the order's shipping pill, or one still to send, a unit
+// refunded before it was sent being neither.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_report.php');
+$order_items = (array) db_items(pg_shipping_report_sql((string) ($_SESSION['software']['ecommerce']['view_shipping_report']['status'] ?? ''), $start_date, $end_date));
 
 // The units of each product by the column its address's ship date falls in,
 // and the Grand Total row (includes/fn/store_lookups.php).

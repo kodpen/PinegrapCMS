@@ -9,6 +9,7 @@ module: order_page_facts
 - Beside a line an offer lowered, the struck-through price is `pg_order_line_original()`. The order stores no price before the offer, so for a placed order it is the product's price recorded in the price history at the order's date, offer rows left out (`product-price-history.md`).
 - Nothing is struck through when the history has no row that old, the row is in another currency than the base, or it is not above the line's price. `products.price` of today is never used for a placed order.
 - An open cart (`incomplete`) keeps today's `products.price`: its offer is worked out on it.
+- In a currency without decimals it is the whole price the shop asked: `struck-price-whole-units.md`.
 - Symptom (#18430): a product made dearer after the sale showed the new price struck through on every old receipt.
 
 ## What does My Account's order page say of a cancelled or refunded order?

@@ -82,5 +82,5 @@ function test_product_customs_hunt_label_line_declares_the_product_name()
 	pg_assert_same(array('title' => 'MUG-01', 'quantity' => 2), $shipment['items'][0], 'the packing lines are unchanged');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
-	pg_assert_same(2, substr_count($source, 'products.short_description AS description,'), 'both line queries read the product name');
+	pg_assert_same(2, substr_count($source, 'pg_order_line_title_sql() . " AS description,'), 'both line queries read the line name');
 }

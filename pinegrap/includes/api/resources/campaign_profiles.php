@@ -520,6 +520,8 @@ function api_campaign_profile_prepare($params, $row) {
 
 function api_campaign_profile_commit($prepared) {
 
+	require_once(dirname(__FILE__) . '/store_regions.php');
+
 	$app = api_current_app();
 
 	$saved = pg_email_campaign_profile_save($prepared['id'], $prepared['values'], (int)$app['owner']['id']);
@@ -562,6 +564,8 @@ function api_campaign_profiles_update($params) {
 
 // DELETE /campaigns/profiles/{id} and its POST twin
 function api_campaign_profiles_delete($params) {
+
+	require_once(dirname(__FILE__) . '/store_regions.php');
 
 	$row = api_campaign_profile_load_or_fail($params['id'], api_current_app()['owner']);
 

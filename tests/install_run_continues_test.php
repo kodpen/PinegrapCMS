@@ -107,7 +107,7 @@ function test_install_run_continues_installer_wiring()
 {
 	$source = install_run_continues_test_source('install/index.php');
 
-	pg_assert_contains('$install_upgrade_continues = pg_restore_upgrade_continues(', $source, 'the lock asks whether the post continues the installation');
+	pg_assert_contains('$install_upgrade_continues = install_cut_run_continues();', $source, 'the lock asks whether the post continues the installation');
 	pg_assert_contains("&& (\$automated_upgrade == false) && (\$install_upgrade_continues == false)) {", $source, 'that post skips the lock screen');
 	pg_assert_contains("(!isset(\$_REQUEST['install_action']))", $source, 'no other action of the installer is opened');
 	pg_assert_contains("\$install_restore['phase'] = 'upgrade';", $source, 'the state says the site is in place before the versions run');

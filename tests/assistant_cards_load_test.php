@@ -26,7 +26,7 @@ function assistant_cards_load_names()
 {
 	$names = array();
 
-	foreach (array('assistant_channel_cards.php', 'assistant_task_cards.php', 'assistant_note_cards.php') as $file) {
+	foreach (array('assistant_channel_cards.php', 'assistant_task_cards.php', 'assistant_note_cards.php', 'assistant_page_proposals.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 		preg_match_all('/^function\s+(\w+)\s*\(/m', $source, $functions);
 		preg_match_all('/^\s*define\(\'(\w+)\'/m', $source, $constants);
@@ -133,13 +133,13 @@ function test_assistant_cards_load_before_each_call()
 	foreach ($files as $file) {
 		$path = $file->getPathname();
 
-		if ((substr($path, -4) !== '.php') || in_array(basename($path), array('assistant_channel_cards.php', 'assistant_task_cards.php', 'assistant_note_cards.php'), true)) {
+		if ((substr($path, -4) !== '.php') || in_array(basename($path), array('assistant_channel_cards.php', 'assistant_task_cards.php', 'assistant_note_cards.php', 'assistant_page_proposals.php'), true)) {
 			continue;
 		}
 
 		$code = (string) file_get_contents($path);
 
-		if (!preg_match('/ws_ai_(made|task|note)_|ws_claude_(task|note)_made/i', $code)) {
+		if (!preg_match('/ws_ai_(made|task|note|pages?)_|ws_claude_(task|note)_made/i', $code)) {
 			continue;
 		}
 

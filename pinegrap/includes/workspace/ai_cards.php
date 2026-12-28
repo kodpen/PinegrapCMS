@@ -13,6 +13,8 @@
  *   file (assistant_talk_results.php, assistant_talk_picture.php,
  *   assistant_talk_pieces.php, assistant_talk_design.php): a document's
  *   whole text, a picture's, video's or design's file.
+ * - s<id>: a change to a page the Studio proposed (a design_proposals row),
+ *   in the person's own windows alone (ai_draft_reads.php).
  *
  * Pinegrap AI reads it with its tool read_card, Claude with
  * GET /workspace/claude/requests/{id}/talk/cards/{handle}; both only for
@@ -59,9 +61,9 @@ function ws_ai_card_work_kinds()
 /**
  * A card's handle. Pure.
  *
- * @param string $letter c for a change, t for a proposed task, else a letter
- *                       of ws_ai_card_work_kinds()
- * @param int    $id     the change's or the task proposal's id, or the request's
+ * @param string $letter c for a change, t for a proposed task, s for a
+ *                       Studio proposal, else a letter of ws_ai_card_work_kinds()
+ * @param int    $id     the change's or the proposal's id, or the request's
  * @param int    $n      the place in the request's list, from 1; 0 for a change
  * @return string '' when it cannot be one
  */
@@ -73,7 +75,7 @@ function ws_ai_card_handle($letter, $id, $n = 0)
         return '';
     }
 
-    if (($letter === 'c') || ($letter === 't')) {
+    if (in_array($letter, array('c', 't', 's'), true)) {
         return $letter . $id;
     }
 
@@ -90,12 +92,8 @@ function ws_ai_card_handle_parse($handle)
 {
     $handle = is_scalar($handle) ? strtolower(trim((string) $handle)) : '';
 
-    if (preg_match('/^t([1-9][0-9]{0,9})$/', $handle, $m)) {
-        return array('letter' => 't', 'id' => (int) $m[1], 'n' => 0);
-    }
-
-    if (preg_match('/^c([1-9][0-9]{0,9})$/', $handle, $m)) {
-        return array('letter' => 'c', 'id' => (int) $m[1], 'n' => 0);
+    if (preg_match('/^([cts])([1-9][0-9]{0,9})$/', $handle, $m)) {
+        return array('letter' => $m[1], 'id' => (int) $m[2], 'n' => 0);
     }
 
     if (preg_match('/^([dpvg])([1-9][0-9]{0,9})\.([1-9][0-9]?)$/', $handle, $m)) {
@@ -106,22 +104,24 @@ function ws_ai_card_handle_parse($handle)
 }
 
 /**
- * Is a card's row of the talk, since its last New conversation, and made
- * for its person? Pure.
+ * Is a card's row of the talk, since its last New conversation or in a part
+ * of it that the talk goes on from, and made for its person? Pure.
  *
  * @param array $owner   channel_id, message_id (the line it belongs to), requested_by
- * @param array $channel the talk: id, created_by
+ * @param array $channel the talk: id, created_by, parts (ws_talk_whole())
  * @param int   $floor   ws_channel_floor() of the talk
  * @return bool
  */
 function ws_ai_card_in_talk($owner, $channel, $floor)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
     $talk = (int) ($channel['id'] ?? 0);
     $person = (int) ($channel['created_by'] ?? 0);
 
     return ($talk > 0) && ($person > 0)
         && ((int) ($owner['channel_id'] ?? 0) === $talk)
-        && ((int) ($owner['message_id'] ?? 0) > (int) $floor)
+        && (((int) ($owner['message_id'] ?? 0) > (int) $floor) || ws_talk_holds($channel, (int) ($owner['message_id'] ?? 0)))
         && ((int) ($owner['requested_by'] ?? 0) === $person);
 }
 
@@ -203,6 +203,8 @@ function ws_ai_card_work_told($request_id, $file)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
     // A message to Kodpen, sent or not (ai_feedback.php).
     return array_merge($out, function_exists('ws_ai_feedback_told') ? ws_ai_feedback_told((array) $file) : array());
 }
@@ -250,17 +252,33 @@ function ws_ai_card_change_whole($change, $asker = null)
         return ws_ai_card_view('c' . $id, 'flow', 'Flow draft' . (($name !== '') ? ' "' . $name . '"' : ''), (string) ($change['status'] ?? ''), (string) ($change['reason'] ?? ''), $rows);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
 
-    foreach (is_array($fields) ? $fields : array() as $field => $value) {
+    // A card of many records tells which and how many first
+    // (bulk_work_told.php).
+    if ((string) ($change['action'] ?? '') === 'bulk') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_work_told.php');
+        $rows = ws_bulk_card_told_lines($change, true)['lines'];
+    }
+
+    // An amount is told with its currency, a field by its label (ai_money.php,
+    // change_fields.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+
+    foreach (is_array($fields) ? ws_ai_money_card($type, $fields) : array() as $field => $value) {
+        $field = (is_array($value) && is_scalar($value['name'] ?? null)) ? (string) $value['name'] : $field;
+
         if (is_array($value) && array_key_exists('to', $value) && is_scalar($value['to'])) {
             $value = $value['to'];
         }
 
-        $rows[] = $field . ': ' . (is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $rows[] = ws_change_card_row_told($type, $field, is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
-    return ws_ai_card_view('c' . $id, 'change', $title, (string) ($change['status'] ?? ''), (string) ($change['reason'] ?? ''), $rows);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
+
+    return ws_ai_card_view('c' . $id, 'change', $title, (string) ($change['status'] ?? '') . ws_order_money_state_told($change), (string) ($change['reason'] ?? ''), $rows);
 }
 
 /**
@@ -357,14 +375,88 @@ function ws_ai_card_talk_of($row)
 }
 
 /**
+ * A card as this request may read it: one asked in a channel, whose members
+ * read the answer, is not given what stays in the asker's talk
+ * (assistant_talk_kept.php), as if there were none; that is asked of the
+ * whole card, the contact values are left out after it, and the key
+ * values_left_out says that some were (ws_contact_values_read()).
+ *
+ * @param array  $row     the request
+ * @param array  $asker
+ * @param array  $channel ws_ai_card_talk_of()
+ * @param string $handle
+ * @return array|null ws_ai_card_view()
+ */
+function ws_ai_card_read_for($row, $asker, $channel, $handle)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $others = ws_change_told_to_others($row);
+
+    if ((int) $channel['id'] === (int) ($row['channel_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+        return ws_ai_card_read($asker, ws_talk_whole($asker, $channel, $row), $handle, $others);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_kept.php');
+
+    $card = ws_talk_kept_card_read($asker, $channel, $handle);
+
+    if (!$card || !$others) {
+        return $card;
+    }
+
+    $told = ws_ai_card_read($asker, $channel, $handle, true);
+
+    return ($told && ($told !== $card)) ? $told + array('values_left_out' => true) : $told;
+}
+
+/**
+ * A change as its card is read back: where others read the answer, a contact
+ * field by the kind of change and the reason without contact values.
+ *
+ * @param array $change ws_ai_changes row
+ * @param bool  $others
+ * @return array
+ */
+function ws_ai_card_told($change, $others)
+{
+    $fields = $others ? json_decode((string) $change['fields'], true) : null;
+
+    if (!$others) {
+        return $change;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
+
+    // The records of a card of many are named from its snapshot, and one
+    // without a name is called by its address.
+    $state = ((string) ($change['action'] ?? '') === 'bulk') ? json_decode((string) ($change['snapshot'] ?? ''), true) : null;
+
+    if (is_array($state['sample'] ?? null)) {
+        foreach ($state['sample'] as $at => $shown) {
+            foreach (array_intersect_key((array) $shown, array('label' => 1, 'to' => 1)) as $name => $text) {
+                $state['sample'][$at][$name] = ws_contact_values_masked($text);
+            }
+        }
+
+        $change['snapshot'] = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    return array_replace($change, array('reason' => ws_contact_values_masked($change['reason'])),
+        is_array($fields) ? array('fields' => json_encode(ws_contact_values_card((string) $change['record_type'], $fields, (int) $change['record_id']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) : array());
+}
+
+/**
  * A card of the talk read back whole, as the asker reads it.
  *
  * @param array  $asker   ws_ai_viewer()
  * @param array  $channel the talk
  * @param string $handle
+ * @param bool   $others  others read the answer it is read for
  * @return array|null the card (ws_ai_card_view()); null when the talk has none by that handle
  */
-function ws_ai_card_read($asker, $channel, $handle)
+function ws_ai_card_read($asker, $channel, $handle, $others = false)
 {
     $parsed = ws_ai_card_handle_parse($handle);
 
@@ -377,7 +469,18 @@ function ws_ai_card_read($asker, $channel, $handle)
     if ($parsed['letter'] === 'c') {
         $change = db_item("SELECT id, channel_id, message_id, requested_by, record_type, action, record_id, fields, reason, snapshot, status FROM ws_ai_changes WHERE id = '" . (int) $parsed['id'] . "'");
 
-        return (is_array($change) && ws_ai_card_in_talk($change, $channel, $floor)) ? ws_ai_card_change_whole($change, $asker) : null;
+        if (!is_array($change) || !ws_ai_card_in_talk($change, $channel, $floor)) {
+            return null;
+        }
+
+        // Of a record the asker no longer opens, its kind, number and state.
+        if (!is_array($asker) || !ws_change_values_read($asker, $change)) {
+            // A flow draft holds the number of its flow in its snapshot.
+            $about = ((string) $change['record_type'] === 'flow') ? ws_flow_draft_about(json_decode((string) $change['snapshot'], true)) : (int) $change['record_id'];
+            $change = array('fields' => '', 'reason' => '', 'snapshot' => '', 'record_id' => $about) + $change;
+        }
+
+        return ws_ai_card_change_whole(ws_ai_card_told($change, $others), $asker);
     }
 
     // A task proposed under an answer (ws_ai_drafts).
@@ -391,6 +494,12 @@ function ws_ai_card_read($asker, $channel, $handle)
         $card = ws_ai_card_task_told($draft);
 
         return ws_ai_card_view($card['handle'], 'task', (string) $draft['title'], $card['state'], (string) $draft['description'], $card['rows']);
+    }
+
+    if ($parsed['letter'] === 's') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+
+        return ws_ai_draft_reads_proposal_read($asker, $channel, $floor, (int) $parsed['id']);
     }
 
     $request = db_item("SELECT id, channel_id, message_id, requested_by FROM ws_ai_requests WHERE id = '" . (int) $parsed['id'] . "'");
@@ -468,19 +577,32 @@ function ws_ai_card_tool_run($row, $asker, $args)
         return array('error' => ($refused === 'closed') ? 'The request is no longer open.' : 'Only the cards of the talk of the person who asked, from a request asked in it, are read.');
     }
 
-    if (!ws_ai_card_handle_parse($args['handle'] ?? null)) {
+    $parsed = ws_ai_card_handle_parse($args['handle'] ?? null);
+    $none = array('error' => 'There is no card by that handle in this talk since its last New conversation.');
+
+    if (!$parsed) {
         return array('error' => 'A handle is a card\'s name as the talk shows it, like c12 or d34.1.');
     }
 
-    // Asked in a channel: a card made after the person's own plans were
-    // read may hold their words (ai_own_plans.php).
-    if (((int) $channel['id'] !== (int) ($row['channel_id'] ?? 0)) && (ws_ai_own_plans_since($channel) > 0)) {
-        return array('error' => 'The cards of this talk are not read in a channel: the person\'s own plans were read in it.');
+    $card = ws_ai_card_read_for($row, $asker, $channel, (string) $args['handle']);
+
+    if (!$card) {
+        return $none;
     }
 
-    $card = ws_ai_card_read($asker, $channel, (string) $args['handle']);
+    $left_out = !empty($card['values_left_out']);
+    unset($card['values_left_out']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
 
-    return $card ? ws_ai_card_answer($card, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0) : array('error' => 'There is no card by that handle in this talk since its last New conversation.');
+    // Before it is cut into parts: a value may stand on both sides of a cut.
+    if (ws_contact_values_guest($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+        $whole = $card;
+        $card = ws_contact_values_past($card);
+        $left_out = $left_out || ($card !== $whole);
+    }
+
+    return ws_ai_card_answer($card, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0) + ($left_out ? array('values_left_out' => true) : array());
 }
 
 /**

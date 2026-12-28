@@ -237,8 +237,11 @@ function pg_product_pictures_with_file($names, $condition)
             $rows[] = 'SELECT ' . $number . " AS n, '" . e($name) . "' AS name";
         }
 
-        foreach ((array) db_values('SELECT wanted.n FROM (' . implode(' UNION ALL ', $rows) . ') AS wanted
-            INNER JOIN files ON files.name = wanted.name WHERE ' . $condition) as $number) {
+        $query = 'SELECT wanted.n FROM (' . implode(' UNION ALL ', $rows) . ') AS wanted
+            INNER JOIN files ON files.name = wanted.name WHERE ' . $condition;
+        $numbers = pg_page_read($query, function () use ($query) { return db_values($query); });
+
+        foreach ((array) $numbers as $number) {
             $found[mb_strtolower($chunk[(int) $number], 'UTF-8')] = true;
         }
     }

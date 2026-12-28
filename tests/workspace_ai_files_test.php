@@ -25,6 +25,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_workspace_ai_file_read_as()
@@ -259,4 +260,71 @@ function test_workspace_ai_file_docx_paragraphs_are_numbered()
 	$missing = ws_ai_file_office_read('', 'letter.docx');
 	pg_assert_same(false, $missing['ok'], 'a file that is gone');
 	pg_assert_contains('ws_ai_file_office_read($path, $name)', pg_test_function_source('ws_ai_file_tool_run'));
+}
+
+// read_file as it runs, its rows standing in: file 7362 is carried by
+// message 812 of a channel the asker reads and by 900 of one they do not,
+// 7363 by 900 alone, 7364 is a picture of message 813, 7365 is in Files.
+function workspace_ai_file_number_run($number, $known, $set = array())
+{
+	static $loaded = false;
+
+	if (!$loaded) {
+		$loaded = true;
+		$source = "namespace ws_ai_file_number_test;\n"
+			. 'function ws_ai_app() { return array("scopes" => array("workspace:read")); }'
+			. 'function ws_messages() { return array(812 => array(7362, 1, "note.txt"), 813 => array(7364, 1, "photo.png"), 900 => array(7362, 2, "note.txt"), 901 => array(7363, 2, "note.txt")); }'
+			. 'function ws_message($id) { $row = ws_messages()[$id] ?? null; return $row ? array("id" => $id, "file_id" => $row[0], "channel_id" => $row[1], "file_name" => $row[2], "deleted_at" => 0) : null; }'
+			. 'function ws_channel($id) { return array("id" => $id); }'
+			. 'function ws_talk_whole($asker, $channel, $row) { return $channel; }'
+			. 'function ws_talk_message_put_away($message, $channel) { return false; }'
+			. 'function ws_ai_file_channel_reached($asker, $channel) { return $channel["id"] === 1; }'
+			. 'function ws_ai_readable_types($asker) { return $GLOBALS["waf_types"]; }'
+			. 'function ws_refs_resolve($asker, $tags) { return array("file:" . $tags[0]["id"] => array("known" => empty($asker["answers_in"]) && in_array($tags[0]["id"], $GLOBALS["waf_known"], true))); }'
+			. 'function db_values($sql) { preg_match("/file_id = \'([0-9]+)\'/", $sql, $match); return array_reverse(array_keys(array_filter(ws_messages(), function ($row) use ($match) { return $row[0] === (int) $match[1]; }))); }'
+			. 'function ws_file_text_read($id) { return "the words of " . $id; }'
+			. 'function ws_ai_file_path($id) { return ""; }'
+			. 'function ws_ai_file_read_mark($row, &$state, $id) { }';
+
+		foreach (array('ws_ai_file_tool_run', 'ws_ai_file_message', 'ws_ai_file_number_says') as $function) {
+			$source .= "\n" . pg_test_function_source($function);
+		}
+
+		eval($source);
+	}
+
+	$GLOBALS['waf_known'] = $known;
+	$GLOBALS['waf_types'] = $set['types'] ?? array('file' => 'File');
+	$state = array();
+	$answer = ws_ai_file_number_test\ws_ai_file_tool_run(array('id' => 9, 'channel_id' => 1) + ($set['row'] ?? array()), $state, array('id' => 5) + ($set['asker'] ?? array()), array('message' => $number));
+	unset($GLOBALS['waf_known'], $GLOBALS['waf_types']);
+
+	return $answer;
+}
+
+function test_workspace_ai_file_number_names_the_way()
+{
+	$plain = 'No file you may read is carried by message 7362.';
+	$answer = workspace_ai_file_number_run(7362, array(7362));
+	pg_assert_same($plain . ' 7362 is a file\'s number, not a message\'s: call read_file with message 812.', $answer['error'], 'the message of the asker\'s channel, not the other one');
+	pg_assert_contains('the words of 7362', (string) json_encode(workspace_ai_file_number_run(812, array(7362))), 'and that way leads to the file');
+
+	foreach (array(7363 => 'its message is in a channel the asker does not read', 7364 => 'a picture is no matter of read_file', 7365 => 'in Files, in no message') as $number => $why) {
+		pg_assert_contains(' call read_record with type file, id ' . $number . '.', workspace_ai_file_number_run($number, array($number))['error'], $why);
+	}
+}
+
+// One sentence for a file that is not there and for one that is kept from
+// the asker or from this answer, so the refusal tells nothing.
+function test_workspace_ai_file_number_tells_nothing_of_others()
+{
+	$plain = 'No file you may read is carried by message 7362.';
+
+	pg_assert_same(array('error' => $plain), workspace_ai_file_number_run(7362, array()), 'a file the asker may not open');
+	pg_assert_same(array('error' => 'No file you may read is carried by message 999999.'), workspace_ai_file_number_run(999999, array()), 'no such file');
+	pg_assert_same(array('error' => $plain), workspace_ai_file_number_run(7362, array(7362), array('asker' => array('answers_in' => array('channel' => 1)))), 'a file the asker opens on their own, but not for an answer others read');
+	pg_assert_same(array('error' => 'No file you may read is carried by message 7363.'), workspace_ai_file_number_run(7363, array(7363), array('types' => array())), 'files are no kind this application reads');
+	pg_assert_contains(' call read_file with message 812.', workspace_ai_file_number_run(7362, array(7362), array('types' => array()))['error'], 'the message is read without that permission');
+	pg_assert_same(array('error' => $plain), workspace_ai_file_number_run(7362, array(7362), array('row' => array('assist_job_id' => 3))), 'a flow\'s job has its own list of records');
+	pg_assert_same(array('error' => 'No file you may read is carried by message 0.'), workspace_ai_file_number_run(0, array(0)), 'no number');
 }

@@ -78,16 +78,31 @@ function test_workspace_flow_assist_trial_one_guard_for_writing_tools()
 		'propose_record'    => workspace_flow_assist_trial_test_source('ws_assist_rn_tool_run'),
 		'mark_checks'       => workspace_flow_assist_trial_test_source('ws_assist_rn_tool_run'),
 		'propose_page'      => workspace_flow_assist_trial_test_source('ws_assist_pn_tool_run'),
+		'propose_task'      => workspace_flow_assist_trial_test_source('ws_assist_work_change'),
+		'add_task_note'     => workspace_flow_assist_trial_test_source('ws_assist_work_change'),
 	);
 
 	foreach ($kinds as $name => $kind) {
+		// A page tool writes the answer's list, which a trial keeps nothing of.
+		if (isset(ws_assist_design_tool_kinds()[$name])) {
+			$keep = workspace_flow_assist_trial_test_source('ws_assist_design_keep');
+			pg_assert_true(strpos($keep, "empty(\$job['trial'])") < strpos($keep, 'pg_design_ai_store_proposals('), $name . ' is kept by no trial');
+			continue;
+		}
+
 		if (($kind === 'propose') && ($name !== 'propose_change')) {
 			pg_assert_true(isset($ends[$name]), $name . ' is a known writing tool');
 			pg_assert_contains("'propose_change'", $ends[$name], $name . ' ends in propose_change');
 		}
 
 		// A tool that sends or writes on its own counts and returns at its case.
-		if ($kind === 'send') {
+		if (in_array($name, array('draw_picture', 'draw_canvas', 'edit_canvas', 'draw_3d', 'write_document'), true)) {
+			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source('ws_assist_making_run'), $name . ' is held where it is made');
+		} elseif (in_array($name, array('make_live_page', 'edit_live_page'), true)) {
+			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source('ws_assist_live_run'), $name . ' is held where it is made');
+		} elseif (in_array($name, array('draft_post', 'propose_scheduled_action'), true)) {
+			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source(($name === 'draft_post') ? 'ws_assist_work_post' : 'ws_assist_work_schedule'), $name . ' is held where it is made');
+		} elseif ($kind === 'send') {
 			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_case($name), $name . ' is held at its own case');
 		}
 	}

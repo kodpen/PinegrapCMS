@@ -71,7 +71,7 @@ StyleDesigner.definePart('bglayers', function (K) {
     }
 
     function sizeName(v) {
-        return !v || v === 'auto' ? _sdT('Original') : v === 'cover' ? _sdT('Cover') : v === 'contain' ? _sdT('Contain') : v;
+        return !v || v === 'auto' ? _sdT('Original') : v === 'cover' ? _sdT('Cover (fill the box)', null, 'Cover') : v === 'contain' ? _sdT('Contain') : v;
     }
 
     function summary(l) {
@@ -179,7 +179,7 @@ StyleDesigner.definePart('bglayers', function (K) {
             h += row(_sdT('Picture'), '<div class="sd-bgl-pic"><span class="sd-bgl-sw" style="background-image:url(&quot;' + esc(String(l.url).replace(/["\\]/g, '')) + '&quot;)"></span>' +
                     '<span title="' + esc(l.url) + '">' + esc(fileName(l.url)) + '</span>' +
                     '<button type="button" class="btn btn-sm btn-outline theme-secondary" data-bgl-file title="' + esc(_sdT('Choose a picture')) + '" aria-label="' + esc(_sdT('Choose a picture')) + '"><i class="bi bi-folder2-open"></i></button></div>') +
-                row(_sdT('Size'), select('size', [['cover', _sdT('Cover')], ['contain', _sdT('Contain')], ['', _sdT('Original')], ['custom', _sdT('Custom')]], custom ? 'custom' : (l.size === 'auto' ? '' : l.size || '')) +
+                row(_sdT('Size'), select('size', [['cover', _sdT('Cover (fill the box)', null, 'Cover')], ['contain', _sdT('Contain')], ['', _sdT('Original')], ['custom', _sdT('Custom')]], custom ? 'custom' : (l.size === 'auto' ? '' : l.size || '')) +
                     (custom ? '<div class="sd-bgl-wh"><input type="text" class="form-control form-control-sm" data-bgl="sw" value="' + esc(wh[0] || 'auto') + '" aria-label="' + esc(_sdT('Width')) + '">' +
                         '<input type="text" class="form-control form-control-sm" data-bgl="sh" value="' + esc(wh[1] || 'auto') + '" aria-label="' + esc(_sdT('Height')) + '"></div>' : ''));
             // One picture alone that its box cuts takes the Focus control.

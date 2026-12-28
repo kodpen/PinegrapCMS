@@ -44,7 +44,7 @@ function test_user_screens_create_contact_runs_after_the_save()
 	pg_assert_true($first_read !== false, 'Create Contact is still handled');
 	pg_assert_true($first_read > $save, 'the button is read only after the user has been saved');
 
-	$insert = strpos($source, 'INSERT INTO contacts');
+	$insert = strpos($source, 'pg_user_contact_make(');
 	pg_assert_true($insert > $save, 'the contact is created after the save');
 	pg_assert_true(strpos($source, 'name="submit_create_contact"') !== false, 'the button stays in the form');
 }

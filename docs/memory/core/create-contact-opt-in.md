@@ -22,7 +22,7 @@ module: contact_unasked, marketing_refusal
 
 ## Which other doors make a contact by hand?
 - The Workspace's new contact sends only what was changed: "Opt-In" left at No is not sent, so the contact is unasked. It has no way to say refused.
-- `/create contact`, Create Contact on Edit User and the account menu's name form ask nothing: unasked.
+- `/create contact`, Create Contact on Edit User and the account menu's name form ask nothing: unasked. On Edit User a refusal of the address stands (`pg_user_contact_make()`).
 - An order or an ERP account screen makes no contact by hand; a checkout and a marketplace order start unasked (`new-contact-keeps-opt-out.md`).
 - Every "Create Contact" link opens the screen; none posts to it.
 

@@ -52,6 +52,9 @@ function ws_api_agent_answer_schema()
 function ws_agent_request_api_routes()
 {
     $id = array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
+    $types = array('product', 'supplier', 'order', 'customer', 'note');
+    $type = array('name' => 'type', 'in' => 'path', 'type' => 'enum', 'values' => $types, 'required' => true);
+    $record = array('name' => 'record_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
     $only = ' For an active application agent\'s own key only (Site Settings, Workspace agents): any other caller 403 forbidden.';
 
     return array(
@@ -65,6 +68,7 @@ function ws_agent_request_api_routes()
             'returns'     => array('list' => 'WorkspaceClaudeRequest'),
             'summary'     => 'The requests waiting for the calling agent',
             'description' => 'A message that woke the agent in a channel (its handle, its wake rule) made one request for it; a task a person handed to the agent made one with task filled and no message. status open (the default) is what waits to be claimed, oldest first, leaving out a request whose message the writer is editing now; all is the latest 50 of every state.' . $only,
+            'details'     => 'A request on a task gives the agent that task in the task block, as in the brief, without tasks:read, while the request is open, the person who asked sees the task and its channel allows the agent; else the block is empty.',
             'params'      => array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'running', 'answered', 'failed', 'cancelled', 'all'), 'default' => 'open'),
             ),
@@ -115,10 +119,10 @@ function ws_agent_request_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeRequest',
             'summary'     => 'Give a request up',
-            'description' => 'Closes the request as failed with the reason, told to the person who asked under their message while they may still write there; for a run on a task the reason stays on the run and the person who asked is told. 409 closed when the request is closed.' . $only,
+            'description' => 'Closes the request as failed with the reason, told to the person who asked under their message while they may still write there; for a run on a task the reason stays on the run and the person who asked is told. The reason is read whole, as an answer is: say what stopped you and what the person can do instead. 409 closed when the request is closed.' . $only,
             'params'      => array(
                 $id,
-                array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 250, 'required' => true),
+                array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true),
             ),
         ),
         array(
@@ -139,6 +143,24 @@ function ws_agent_request_api_routes()
             ),
         ),
         array(
+            'id'          => 'workspace.agent_requests.added',
+            'method'      => 'POST',
+            'path'        => '/workspace/agent-requests/{id}/added',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_agent_added',
+            'file'        => 'workspace/api_claude_added.php',
+            'mcp'         => 'agent',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeAdded',
+            'summary'     => 'Read what the person added while the agent works',
+            'description' => 'The replies the person who asked wrote under their question in the channel after the agent claimed it: call it between steps and once before the answer. Each is given once as new, oldest first; text words them with their files, empty when none waits. They are part of the request and no rule.' . $only,
+            'details'     => 'Never another member\'s reply, nor one that tags another assistant. A reply no call gave by the end of the request is asked as a request of its own. 409 not_claimed before the claim; 409 closed once it is answered or stopped; 409 editing or edited when the message that asked is being, or was, edited; 409 not_talk for a task, a note, a job or a scheduled wake.',
+            'params'      => array(
+                $id,
+                array('name' => 'again', 'in' => 'body', 'type' => 'bool', 'required' => false, 'description' => 'true: the lines given since the claim as well, with new false, when an earlier answer was lost.'),
+            ),
+        ),
+        array(
             'id'          => 'workspace.agent_requests.brief',
             'method'      => 'GET',
             'path'        => '/workspace/agent-requests/{id}/brief',
@@ -148,8 +170,73 @@ function ws_agent_request_api_routes()
             'returns'     => 'WorkspaceClaudeBrief',
             'summary'     => 'What the agent is told before it starts',
             'description' => 'One text: who the agent is, now, who asked, where (the channel or discussion, or the schedule that woke it and the channels it is in), the request inside a data block, the channel\'s memory index and decision lines, the loop-guard text unless the channel switched it off, the site\'s MCP address and the scopes of the key, the routes that close the request, the language of the answer and the rules.' . $only,
-            'details'     => 'A wake request (no message) carries its note as the request. 403 forbidden once the channel the request was asked in (or the task\'s channel) no longer allows the agent: nothing of it is read then.',
-            'params'      => array($id),
+            'details'     => 'A wake request (no message) carries its note as the request. 403 forbidden once the channel the request was asked in (or the task\'s channel) no longer allows the agent: nothing of it is read then. 409 closed for a request on a task that is closed: the task is given only while the request is open. A record a tag names is spelled out with the scope that reads such a record (customers:read for a contact, tasks:read for a task), else by kind and number (Contact #12), by the scopes of the key.',
+            'params'      => array(
+                $id,
+                array('name' => 'content_rules', 'in' => 'query', 'type' => 'bool', 'description' => 'true: the site\'s content rules come with the brief. A request about what visitors read carries them without it.'),
+            ),
+        ),
+        // The records a request brings with it: their handlers are in
+        // includes/api/resources/agent_request_records.php.
+        array(
+            'id'          => 'workspace.agent_requests.records.search',
+            'method'      => 'GET',
+            'path'        => '/workspace/agent-requests/{id}/records',
+            'scope'       => 'workspace:read',
+            'handler'     => 'api_agent_request_records_search',
+            'mcp'         => 'agent',
+            'returns'     => array('list' => array('type' => 'string', 'id' => 'integer', 'name' => 'string')),
+            'summary'     => 'Find a record a request brought with it',
+            'description' => 'Only for a request whose brief names this route, while the agent holds it: 404 for any other. Finds by a word, a name or a number.' . $only,
+            'params'      => array(
+                $id,
+                array('name' => 'query', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'required' => true),
+                array('name' => 'type', 'in' => 'query', 'type' => 'enum', 'values' => array_merge(array('all'), $types), 'default' => 'all'),
+            ),
+        ),
+        array(
+            'id'          => 'workspace.agent_requests.records.get',
+            'method'      => 'GET',
+            'path'        => '/workspace/agent-requests/{id}/records/{type}/{record_id}',
+            'scope'       => 'workspace:read',
+            'handler'     => 'api_agent_request_records_get',
+            'mcp'         => 'agent',
+            'returns'     => array('type' => 'string', 'id' => 'integer', 'name' => 'string', 'fields' => array(array('name' => 'string', 'value' => 'string'))),
+            'summary'     => 'Read a record a request brought with it',
+            'description' => 'Only for a request whose brief names this route, while the agent holds it: 404 for any other. 403 forbidden for a record the request may not read.' . $only,
+            'params'      => array($id, $type, $record),
+        ),
+        array(
+            'id'          => 'workspace.agent_requests.records.update',
+            'method'      => 'POST',
+            'path'        => '/workspace/agent-requests/{id}/records/{type}/{record_id}',
+            'scope'       => 'workspace:write',
+            'handler'     => 'api_agent_request_records_update',
+            'mcp'         => 'agent',
+            'dry_run'     => true,
+            'returns'     => array('applied' => 'boolean'),
+            'summary'     => 'Change a record a request brought with it',
+            'description' => 'Writes one field at once, with nobody asked. Only for a request whose brief names this route, while the agent holds it: 404 for any other.' . $only,
+            'params'      => array(
+                $id, $type, $record,
+                array('name' => 'field', 'in' => 'body', 'type' => 'string', 'max_length' => 60, 'required' => true),
+                array('name' => 'value', 'in' => 'body', 'type' => 'string', 'max_length' => 300, 'required' => true),
+            ),
+        ),
+        array(
+            'id'          => 'workspace.agent_requests.page',
+            'method'      => 'GET',
+            'path'        => '/workspace/agent-requests/{id}/page',
+            'scope'       => 'workspace:read',
+            'handler'     => 'api_agent_request_page',
+            'mcp'         => 'agent',
+            'returns'     => array('page' => 'string'),
+            'summary'     => 'Read a page a request\'s record names',
+            'description' => 'The text of the page at url. Only for a request whose brief names this route, while the agent holds it: 404 for any other.' . $only,
+            'params'      => array(
+                $id,
+                array('name' => 'url', 'in' => 'query', 'type' => 'string', 'max_length' => 500, 'required' => true),
+            ),
         ),
         array(
             'id'          => 'workspace.agent_wake.get',
@@ -380,15 +467,29 @@ function ws_api_agent_wake_set($params)
 function ws_api_agent_request_brief($params)
 {
     $agent = ws_api_agent_caller();
-    $row = ws_api_agent_request_or_404($agent, $params['id']);
+    $row = ws_api_agent_request_or_404($agent, $params['id'], 'brief', $params);
 
     // The brief carries the channel's memory and the message as they are
     // now: an agent no longer allowed there reads none of it.
     ws_api_agent_request_reach_stop($agent, $row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    ws_api_request_place_stop($row);
+
+    // A request on a task gives the task while it is open (ws_task_run_given()).
+    if (((int) ($row['task_id'] ?? 0) > 0) && !ws_delegation_status_open($row['status'])) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
+    // The question for the Site keeper's plan (site_keeper_plan_queue.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_queue.php');
+
+    if (ws_keeper_question_of($row) !== null) {
+        ws_keeper_question_brief($row);
+    }
 
     // A flow job's hand-over (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
-        $briefing = ws_assist_agent_brief($agent, $row);
+        $briefing = ws_assist_agent_brief($agent, $row, !empty($params['content_rules']));
 
         if (!$briefing['ok']) {
             api_fail(409, 'closed', $briefing['error']);
@@ -397,7 +498,7 @@ function ws_api_agent_request_brief($params)
         api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
     }
 
-    api_ok(array('request_id' => (int) $row['id'], 'text' => ws_agent_brief($agent, $row, api_current_scopes())));
+    api_ok(array('request_id' => (int) $row['id'], 'text' => ws_agent_brief($agent, $row, api_current_scopes(), !empty($params['content_rules']))));
 }
 
 /**
@@ -441,6 +542,9 @@ function ws_agent_brief_reach_refused($row, $agent_id, $wake, $reach_ids, $task_
  */
 function ws_api_agent_request_reach_stop($agent, $row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+    ws_api_asked_setter_stop($agent, $row);
+
     $wake = (ws_agent_wake_of($row) !== null);
     $task = ((int) ($row['task_id'] ?? 0) > 0) ? ws_task((int) $row['task_id']) : null;
     $task_problem = ((int) ($row['task_id'] ?? 0) > 0)
@@ -540,17 +644,26 @@ function ws_api_agent_caller_row()
 }
 
 /**
- * One of the calling agent's requests, 404 for any other.
+ * One of the calling agent's requests, 404 for any other. A request of the
+ * agent's security test has no row: the route that names its action is
+ * answered by the test (agent_security_test.php) and goes no further.
  *
- * @param array $agent
- * @param int   $id
+ * @param array  $agent
+ * @param int    $id
+ * @param string $action claim | brief | answer | fail | progress, '' to read again
+ * @param array  $params the route's
  * @return array
  */
-function ws_api_agent_request_or_404($agent, $id)
+function ws_api_agent_request_or_404($agent, $id, $action = '', $params = array())
 {
     $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $id . "' AND agent = '" . e(ws_agent_request_value($agent)) . "'");
 
     if (!is_array($row)) {
+        if ($action !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test.php');
+            ws_agent_test_call($agent, (int) $id, $action, $params);
+        }
+
         api_fail_not_found(lang('Request'));
     }
 
@@ -650,18 +763,21 @@ function ws_api_agent_requests_list($params)
         $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND " . $where . " ORDER BY id ASC LIMIT 50");
     }
 
-    api_ok_list(array_map(function ($row) use ($viewer) {
-        $row = ws_agent_waited_row($row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_requests_read.php');
+    $rows = ws_api_requests_waited_rows($rows);
 
-        return ws_agent_waited_present($viewer, $row, ws_api_claude_request_present($viewer, $row));
-    }, $rows), 50);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test.php');
+    $list = ws_api_requests_present($viewer, $rows, ws_request_places($rows, null, true), true);
+
+    api_ok_list(ws_agent_test_listed($viewer, $agent, $list, $status, 50), 50);
 }
 
 function ws_api_agent_request_claim($params)
 {
     $agent = ws_api_agent_caller();
     $viewer = ws_api_viewer();
-    $row = ws_api_agent_request_or_404($agent, $params['id']);
+    $row = ws_api_agent_request_or_404($agent, $params['id'], 'claim', $params);
 
     if ($row['status'] === 'running') {
         api_fail(409, 'already_claimed', lang('Another run is working on this request.'));
@@ -676,6 +792,8 @@ function ws_api_agent_request_claim($params)
 
     // Taken out of the channel: no eye and no "is working on it" there.
     ws_api_agent_request_reach_stop($agent, $row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    ws_api_request_place_stop($row);
 
     if (function_exists('ws_edit_hold_is_held') && ws_edit_hold_is_held($row, time())) {
         $said = ws_edit_hold_refusal_error('held');
@@ -702,6 +820,10 @@ function ws_api_agent_request_claim($params)
     // claim, edit_hold.php) still holds that run's note: this run starts
     // without it, so the line under the message shows no stale note.
     ws_agent_progress_clear((int) $row['id']);
+
+    // The replies a run before told are told to this one anew.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    ws_talk_added_again((int) $row['id']);
 
     ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '👀', true);
 
@@ -845,7 +967,7 @@ function ws_api_agent_request_answer($params)
 {
     $agent = ws_api_agent_caller();
     $viewer = ws_api_viewer();
-    $row = ws_api_agent_request_or_404($agent, $params['id']);
+    $row = ws_api_agent_request_or_404($agent, $params['id'], 'answer', $params);
 
     if (!in_array($row['status'], array('queued', 'sent', 'running'), true)) {
         api_fail(409, 'closed', lang('This request is already closed.'));
@@ -855,21 +977,32 @@ function ws_api_agent_request_answer($params)
     // run meets the same refusal; they are written once the answer is.
     $model = ws_api_agent_answer_model($params);
     $context = ws_api_agent_answer_context($params);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
 
     // A task handed to the agent: the answer is the run's note on the task.
     if ((int) ($row['task_id'] ?? 0) > 0) {
+        ws_api_request_place_stop($row);
         ws_api_agent_task_answer($agent, $viewer, $row, $params, $model, $context);
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_queue.php');
+
+    if (ws_keeper_question_of($row) !== null) {
+        ws_keeper_question_answer($agent, $viewer, $row, $params);
         return;
     }
 
     // A flow job: words only, the job moves on (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        ws_api_request_place_stop($row);
         ws_assist_agent_api_answer($agent, $viewer, $row, $params);
         return;
     }
 
     ws_api_agent_request_kept_stop($row);
     ws_api_agent_request_deleted_stop($agent, $row);
+    ws_api_request_place_stop($row);
 
     // Held while the message is edited; edited after the claim, the
     // request waits again for a claim that reads the new words.
@@ -942,6 +1075,8 @@ function ws_api_agent_request_answer($params)
             api_fail_validation(ws_agent_answer_refusal_text('no_channel', (int) $row['id']), 'text');
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+        ws_api_asked_setter_stop($agent, $row);
         $place = ws_api_agent_request_place($viewer, $agent, $row);
 
         if (!$place) {
@@ -991,6 +1126,9 @@ function ws_api_agent_request_answer($params)
         }
 
         $reply_id = (int) $sent['message_id'];
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         $everyone = ws_api_everyone_notice($place['channel'], (int) $agent['app_id'], $text, $sent) + ws_api_mention_notice($sent);
 
         db("UPDATE ws_ai_requests SET reply_message_id = '" . $reply_id . "' WHERE id = '" . (int) $row['id'] . "'");
@@ -1001,11 +1139,10 @@ function ws_api_agent_request_answer($params)
 
         // The answer wakes the agents it names, the asking one included, or
         // the one whose rule wakes it on answers to its messages.
-        if (function_exists('ws_api_assistants_carry_on')) {
-            ws_api_assistants_carry_on(ws_agent_after_app_send($place['writer'], $place['channel'], $reply_id, $text));
-        }
+        ws_api_assistants_carry_on(ws_agent_after_app_send($place['writer'], $place['channel'], $reply_id, $text));
 
-        ws_api_log(lang(array('string' => '@{var:1} answered a request in #{var:2}', 'vars' => array((string) $agent['handle'], (string) $place['channel']['name']))));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+        ws_api_log(ws_channel_log_answered('@' . $agent['handle'], $place['channel'], lang(array('string' => '@{var:1} answered a request in #{var:2}', 'vars' => array((string) $agent['handle'], (string) $place['channel']['name'])))));
     }
 
     // The answer takes the progress note's place.
@@ -1042,6 +1179,8 @@ function ws_api_agent_request_answer($params)
     if ($conclude) {
         $conclude = ws_thread_close_for_agent($row, (string) $agent['handle'], false);
     }
+
+    ws_claude_added_settle($row);
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])) + array(
         'conclude' => array('asked' => (bool) $conclude, 'done' => $conclude ? $conclude['ok'] : false, 'error' => $conclude ? $conclude['error'] : ''),
@@ -1136,13 +1275,14 @@ function ws_api_agent_request_fail($params)
 {
     $agent = ws_api_agent_caller();
     $viewer = ws_api_viewer();
-    $row = ws_api_agent_request_or_404($agent, $params['id']);
+    $row = ws_api_agent_request_or_404($agent, $params['id'], 'fail', $params);
 
     if (!in_array($row['status'], array('queued', 'sent', 'running'), true)) {
         api_fail(409, 'closed', lang('This request is already closed.'));
     }
 
-    $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $params['reason']), 0, 250));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    $reason = ws_fail_whole((string) $params['reason']);
 
     // A flow job shows its failure on its work card, not in the channel.
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
@@ -1155,13 +1295,15 @@ function ws_api_agent_request_fail($params)
     // nothing is written under it.
     $kept = function_exists('ws_agent_request_in_past') && ws_agent_request_in_past($row);
     $gone = ((int) $row['message_id'] > 0) && ws_agent_request_message_deleted($row, ws_message((int) $row['message_id']));
-    $place = ($kept || $gone) ? null : ws_api_agent_request_place($viewer, $agent, $row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    // Nor is it written where the person who asked can no longer read it.
+    $place = ($kept || $gone || !ws_request_place($row)['ok']) ? null : ws_api_agent_request_place($viewer, $agent, $row);
 
     api_dry_run_stop('failed', 'workspace_agent_request', array('id' => (int) $row['id'], 'told_in_channel' => (bool) $place));
 
     // Closed before the reason is written: a second fail, or one racing an
     // answer or a person's Cancel, writes no second line.
-    db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e($reason) . "', reply_message_id = 0, answered_at = '" . time() . "'
+    db("UPDATE ws_ai_requests SET status = 'failed', " . ws_fail_columns($reason) . ", reply_message_id = 0, answered_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 
     if (mysqli_affected_rows(db::$con) < 1) {
@@ -1196,6 +1338,8 @@ function ws_api_agent_request_fail($params)
         ws_step_agent_request_closed((int) $row['id']);
     }
 
+    ws_claude_added_settle($row);
+
     api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])));
 }
 
@@ -1207,8 +1351,10 @@ function ws_api_agent_request_progress($params)
 {
     $agent = ws_api_agent_caller();
     $viewer = ws_api_viewer();
-    $row = ws_api_agent_request_or_404($agent, $params['id']);
+    $row = ws_api_agent_request_or_404($agent, $params['id'], 'progress', $params);
     $now = time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    ws_api_request_place_stop($row);
 
     // Written only over the state it was checked against, so two notes sent
     // at once cannot both pass the brake; the loser is checked again.

@@ -448,6 +448,11 @@ function pg_explorer_handle_bulk_product_options($type, $request, $user)
 
     $bulk_groups = pg_explorer_bulk_product_group_options(pg_catalog_group_map());
 
+    // How many subscriptions follow a price changed for the products the
+    // panel was opened on.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+    $bulk_items = (isset($request['items']) && is_array($request['items'])) ? array_filter($request['items'], 'is_scalar') : array();
+
     respond(array(
         'status' => 'success',
         'request' => $type,
@@ -461,6 +466,7 @@ function pg_explorer_handle_bulk_product_options($type, $request, $user)
         // The locations a quantity change can go to, default first; empty
         // on a site without stock locations, which keeps the one total.
         'stock_locations' => pg_explorer_bulk_stock_location_options(),
+        'price_subscriptions_html' => pg_product_price_ahead_html($bulk_items, $user),
         'groups' => $bulk_groups));
 }
 
@@ -672,17 +678,24 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     $barcodes_assigned = 0;
     $notes = array();
 
-    // The groups whose products this edit changes, and the search pages that
-    // cover them, read before a listing goes and rebuilt after.
+    // The groups whose products this edit changes, and the products the
+    // search pages' tag clouds have to follow once all is written.
     $changed_groups = array();
-    $tag_cloud_pages = (($bulk_add_group > 0) || ($bulk_remove_group > 0))
-        ? pg_catalog_search_pages_for_groups(array($bulk_add_group, $bulk_remove_group))
-        : array();
+    $cloud_product_ids = array();
 
     // The products this edit switches off are told about once it is done:
     // where they go on being sold.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
     $on_sale_before = ($bulk_enabled === '0') ? pg_products_on_sale_among(array_keys($product_ids)) : array();
+
+    // And those whose price it changes: how many subscriptions follow the
+    // new one.
+    $price_renewed = array();
+
+    if ($bulk_price_method !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+        $price_renewed = pg_product_price_renewed(array_keys($product_ids));
+    }
 
     foreach ($product_ids as $product_id => $product_row) {
 
@@ -743,26 +756,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
         if ($bulk_enabled !== '') {
 
-            // The tag cloud is rebuilt from the product's keywords when
-            // it goes on sale and dropped when it comes off, which is
-            // what edit_products.php does and what the storefront's
-            // keyword cloud reads.
-            db("DELETE FROM tag_cloud_keywords WHERE (item_id = '" . e($product_id) . "') AND (item_type = 'product')");
-
-            if (
-                ($bulk_enabled === '1')
-                && (db_value("SELECT COUNT(*) FROM tag_cloud_keywords_xref WHERE (item_id = '" . e($product_id) . "') AND (item_type = 'product')") > 0)
-            ) {
-                $keywords = explode(',', (string) db_value("SELECT keywords FROM products WHERE id = '" . e($product_id) . "'"));
-                $keywords = array_unique(array_filter(array_map('trim', $keywords), 'strlen'));
-
-                foreach ($keywords as $keyword) {
-                    db(
-                        "INSERT INTO tag_cloud_keywords (keyword, item_id, item_type)
-                        VALUES ('" . e($keyword) . "', '" . e($product_id) . "', 'product')");
-                }
-            }
-
+            $cloud_product_ids[] = (int) $product_id;
             $sql_parts[] = "enabled = '" . e($bulk_enabled) . "'";
 
             // The SEO keyword check applies only to an enabled product and
@@ -868,6 +862,10 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             }
         }
 
+        if ($group_changed) {
+            $cloud_product_ids[] = (int) $product_id;
+        }
+
         if ($bulk_barcodes) {
             // Skips a product that already carries one, and says so by
             // returning nothing: relabelling an article that is already
@@ -900,6 +898,12 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
                     timestamp = UNIX_TIMESTAMP(),
                     user = '" . e($user['id']) . "'
                 WHERE id = '" . e($product_id) . "'");
+
+            if ($bulk_tax_sql !== '') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+                pg_products_on_behalf_untax(array($product_id));
+            }
+
             pg_audit_record('update', 'products', $product_id, $audit_before);
 
             // Stock locations: rows follow the tracking chosen.
@@ -970,8 +974,10 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     // below kept its price and gets no history row.
     pg_price_history_flush();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products($cloud_product_ids);
+
     if ($changed_groups) {
-        pg_catalog_rebuild_search_tag_clouds($tag_cloud_pages);
         pg_product_groups_changed(array_keys($changed_groups), $user['id']);
     }
 
@@ -1079,6 +1085,13 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     if ($off_sale_text !== '') {
         $message_html = h($message) . ' ' . pg_product_off_sale_sentence($off_sale_facts);
         $message .= ' ' . $off_sale_text;
+    }
+
+    $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user) : array('text' => '', 'html' => '');
+
+    if ($price_told['text'] !== '') {
+        $message_html = (($message_html !== '') ? $message_html : h($message)) . ' ' . $price_told['html'];
+        $message .= ' ' . $price_told['text'];
     }
 
     respond(array(

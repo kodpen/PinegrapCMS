@@ -24,10 +24,10 @@ module: backup, backup_restore, update
 - dompdf with a full `data/cache/dompdf` throws an `Error`; a cut-off PDF is never sent. Each try leaves an empty `cpdf_subset_*` file in that folder.
 
 ## What was read and is right?
-- The update download, its unpacking (`pg_extract_archive()`), the update backup's units, the restore's file placement and archive copy, the installer's backup upload.
+- The update download, its unpacking (`pg_extract_archive()`), the update backup's units, the archive copy, the installer's backup upload. The restore was tried on a full disk later: `disk-full-restore-trial.md`.
 - The Word, PowerPoint, Excel, notes and product exports: each checks `close()` or its last write.
 
 ## What is left?
 - Site Migration says a design file that did not fit "already uses" its name: #18225.
 
-Related: docs/memory/platform/disk-full-hunt.md, docs/memory/platform/backup-restore-4-hunt.md
+Related: docs/memory/platform/backup-full-disk-doors.md, docs/memory/platform/disk-full-hunt.md, docs/memory/platform/backup-restore-4-hunt.md

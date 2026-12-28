@@ -80,7 +80,7 @@ function test_returns_gift_card_refund_plan_reads_owed()
 // payment part only.
 function test_returns_gift_card_refund_writes_rows()
 {
-	$body = returns_gift_card_refund_body('includes/fn/returns.php', 'pg_return_refund');
+	$body = returns_gift_card_refund_body('includes/fn/returns.php', 'pg_return_refund') . returns_gift_card_refund_body('includes/fn/returns.php', 'pg_return_refund_book');
 
 	pg_assert_contains('pg_return_refund_split(', $body, 'splits the amount');
 	pg_assert_contains("'return_gift_card'", $body, 'writes the gift card row');

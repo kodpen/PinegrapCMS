@@ -228,10 +228,10 @@ function ws_palette_cut($text, $at, $length)
  * @param int    $limit
  * @return array[] rows of ws_messages, each with _channel (the channel row)
  */
-function ws_palette_message_rows($viewer, $where, $channel_id, $limit)
+function ws_palette_message_rows($viewer, $where, $channel_id, $limit, $query = '')
 {
     // A few more than shown: some may be hidden from this person.
-    $visible = ws_message_readable_rows($viewer, $where . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit * 2);
+    $visible = ws_message_readable_rows($viewer, $where . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit * 2, $query);
 
     $hidden = ws_message_hidden_ids($viewer['id'], array_map(function ($row) { return (int) $row['id']; }, $visible));
     $out = array();
@@ -312,7 +312,7 @@ function ws_palette_message_items($viewer, $rows, $type, $query)
     $wheres = array();
     $out = array();
 
-    foreach ($rows as $row) {
+    foreach (ws_rows_as_read($viewer, $rows) as $row) {
         $channel = $row['_channel'];
         $link = $base . 'workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $row['id'];
         $text = ws_plain_text($viewer, (string) $row['body']);
@@ -382,9 +382,9 @@ function ws_palette_channels($viewer, $query, $limit)
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $out = array();
 
-    $channels = array_merge(ws_channels_for($viewer), array_map(function ($channel) {
+    $channels = array_merge(ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP), array_map(function ($channel) {
         return array('_archived' => true) + $channel;
-    }, ws_channels_for($viewer, true)));
+    }, ws_channels_for($viewer, true, WS_SIDE_UNREAD_CAP)));
 
     foreach ($channels as $channel) {
         if (!ws_search_holds($channel['name'] . "\n" . $channel['topic'], $query)) {
@@ -416,21 +416,6 @@ function ws_palette_channels($viewer, $query, $limit)
 }
 
 /**
- * The task a search asks for by its number, as the screens write it: "T-41",
- * in the language of the screen or in English, since a number copied into an
- * e-mail keeps the letter it was written with. Pure but for the language.
- *
- * @param string $query
- * @return int 0 when the words are no task number
- */
-function ws_task_number_asked($query)
-{
-    $letters = array_unique(array('T', 'G', 'A', lang('T')));
-
-    return preg_match('/^(?:' . implode('|', array_map('preg_quote', $letters)) . ')-([1-9][0-9]{0,8})$/iu', trim((string) $query), $match) ? (int) $match[1] : 0;
-}
-
-/**
  * The tasks whose title holds the words, and the task whose number was typed
  * before them, of those the person may see
  * (ws_tasks_list() asks ws_can_see_task() of each).
@@ -443,6 +428,7 @@ function ws_task_number_asked($query)
  */
 function ws_palette_tasks($viewer, $query, $channel_id, $limit)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_numbers.php');
     $number = ws_task_number_asked($query);
     $tasks = array();
     $after = null;
@@ -590,6 +576,8 @@ function ws_palette_record_type($types, $query)
     $words = explode(' ', trim((string) $query), 2);
 
     if ((count($words) === 2) && (trim($words[1]) !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
         $prefix = ws_lower($words[0]);
 
         foreach ($types as $key => $info) {
@@ -677,6 +665,8 @@ function ws_palette_people_order($people, $members)
     // "{" sorts after every lower-case letter, so "c{" stands between c and d.
     $letters = array('ç' => 'c{', 'ğ' => 'g{', 'ı' => 'h{', 'ö' => 'o{', 'ş' => 's{', 'ü' => 'u{', 'â' => 'a', 'î' => 'i', 'û' => 'u');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ($people as $index => $person) {
         $keys[$index] = array(isset($members[(int) $person['id']]) ? 0 : 1, strtr(ws_lower((string) $person['name']), $letters), $index);
     }
@@ -713,7 +703,7 @@ function ws_palette_people($viewer, $query, $channel_id, $limit)
     $people = array();
 
     foreach (ws_team_members() as $person) {
-        if (($query === '') || ws_text_contains($person['name'], $query) || ws_text_contains($person['username'], $query)) {
+        if (($query === '') || pg_name_search_matches($person['name'], $query) || pg_name_search_matches($person['username'], $query)) {
             $people[] = $person;
         }
     }
@@ -768,6 +758,8 @@ function ws_palette_people($viewer, $query, $channel_id, $limit)
  */
 function ws_palette_commands($query, $viewer = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $typed = ws_lower((string) $query);
     $folded = ws_command_fold((string) $query);
     $out = array();
@@ -827,6 +819,8 @@ function ws_palette_commands($query, $viewer = null)
  */
 function ws_palette_create_matches($query, $words)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $typed = array_values(array_filter(preg_split('/\s+/u', ws_command_fold(trim((string) $query))), 'strlen'));
     $known = array_values(array_filter(preg_split('/\s+/u', ws_command_fold((string) $words)), 'strlen'));
 
@@ -979,8 +973,8 @@ function ws_palette_search($viewer, $q, $options = array())
 
     // The rows that hold the whole phrase, then the ones that hold its words.
     $messages = function ($where, $fields, $limit) use ($viewer, $query, $channel_id) {
-        return ws_search_phrase_first($query, $fields, $limit, function ($found, $limit) use ($viewer, $where, $channel_id) {
-            return ws_palette_message_rows($viewer, $where . ' AND ' . $found, $channel_id, $limit);
+        return ws_search_phrase_first($query, $fields, $limit, function ($found, $limit) use ($viewer, $where, $channel_id, $query) {
+            return ws_palette_message_rows($viewer, $where . ' AND ' . $found, $channel_id, $limit, $query);
         });
     };
 

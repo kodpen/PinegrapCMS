@@ -132,7 +132,8 @@ if (($item_type === 'submitted_form') && ((string) $row['reference_code'] !== ''
 
 // The comment's place on the site, as the comment mails link it.
 $output_reference_button = '';
-$comment_path = pg_comment_site_path(get_page_name($page_id), $row);
+// One on a page its record left is read on the page that shows it now.
+$comment_path = pg_comment_site_path(get_page_name(pg_comment_read_elsewhere($row)[0] ?? $page_id), $row);
 
 if ($comment_path !== '') {
     $output_reference_button = '<a class="btn btn-sm btn-text theme-secondary" href="' . h(OUTPUT_PATH . $comment_path . '#c-' . $comment_id) . '"><i class="bi bi-link me-2" aria-hidden="true"></i>' . lang('Go To Comment') . '</a>';
@@ -149,7 +150,7 @@ if ($binned) {
 
 
 // if user does not have access then output error
-if (check_edit_access($folder_id) == false) {
+if (pg_page_edit_access($row['page_id'], $folder_id) == false) {
     log_activity(lang('access denied to edit comment because user does not have access to modify folder that the page is in'), $_SESSION['sessionusername']);
     output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
@@ -162,6 +163,7 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_moderation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/comment_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_comment', $_REQUEST['id']);
 
 // A verified buyer's review keeps their stars and words: drawn as text and
@@ -180,7 +182,9 @@ if (!$_POST) {
     }
 
     // if edit comment screen has not been submitted already, pre-populate fields with data
-    if (isset($_SESSION['software']['liveforms']['edit_comment'][$_GET['id']]) == false) {
+    $typed = isset($_SESSION['software']['liveforms']['edit_comment'][$_GET['id']]);
+
+    if (!$typed) {
         $liveform->assign_field_value('send_to', ($_GET['send_to'] ?? ''));
         $liveform->assign_field_value('id', $_GET['id']);
         $liveform->assign_field_value('name', $name);
@@ -446,7 +450,7 @@ if (!$_POST) {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 ' . pg_screen_toolbar(array('secondary' => $output_reference_button)) . '
-                <form name="form" action="edit_comment.php" method="post">
+                <form name="form" action="edit_comment.php" method="post"' . pg_record_form_attributes('comment', $id, $typed) . '>
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to')) . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id')) . '
@@ -492,7 +496,9 @@ if (!$_POST) {
                                                     'name' => 'publish_date_and_time',
                                                     'maxlength' => '19',
                                                     'class' => 'form-control',
-                                                    'data-pg-datetime' => '')) . '
+                                                    'data-pg-datetime' => '')
+                                                    // An hour from now, no value of the comment.
+                                                    + (($publish_date_and_time == '0000-00-00 00:00:00') ? array('data-pg-records-time' => '') : array())) . '
 
                                                 <div class="form-field ms-1 mt-3">
                                                     <div class="switch">' . $liveform->output_field(array(
@@ -573,7 +579,9 @@ if (!$_POST) {
         $liveform->remove_form();
         $liveform_view_comments = new liveform('view_comments');
 
-        if ($blocked['ok']) {
+        if ($blocked['ok'] && !$blocked['written']) {
+            $liveform_view_comments->add_notice(lang(array('string' => '{var:1} was already blocked; what the site kept of it has been deleted.', 'vars' => array(h($blocked['value'])))));
+        } elseif ($blocked['ok']) {
             log_activity(lang(array('string' => 'Fediverse {var:1} was blocked', 'vars' => array($blocked['value']))), $_SESSION['sessionusername']);
             $liveform_view_comments->add_notice(lang(array('string' => '{var:1} is blocked; what the site kept of it has been deleted.', 'vars' => array(h($blocked['value'])))));
         } else {

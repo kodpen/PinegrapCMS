@@ -596,7 +596,12 @@ function test_workspace_flow_runs_writes_are_conditional()
 
 	pg_assert_contains('INSERT IGNORE INTO ws_flow_run_steps', $refresh, 'a box is written once per run and pass');
 	pg_assert_contains("status IN ('running', 'waiting')", $refresh);
-	pg_assert_true(strpos($refresh, 'mysqli_affected_rows(') < strpos($refresh, 'ws_flow_run_tell_owner('), 'the owner is told after the run was taken');
+	pg_assert_contains('ws_flow_run_end($run, $state, $now);', $refresh);
+
+	$end = ws_flow_runs_test_source('ws_flow_run_end');
+
+	pg_assert_contains("status IN ('running', 'waiting')", $end);
+	pg_assert_true(strpos($end, 'mysqli_affected_rows(') < strpos($end, 'ws_flow_run_tell_owner('), 'the owner is told after the run was taken');
 
 	// The task's id is kept in the same write that makes the box wait.
 	$task = ws_flow_runs_test_source('ws_flow_step_task');

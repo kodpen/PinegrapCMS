@@ -147,8 +147,7 @@ function test_design_templates_account_emails_trees_bound()
 		pg_assert_true(in_array('__user_first_name', _test_dtae_bindings($welcome['tree'], 'text'), true), $id . ' welcome greeting');
 		pg_assert_same(array(), array_diff(_test_dtae_bindings($welcome['tree'], 'href'), array('__my_account_url', '__login_url', '__confirm_address_url')), $id . ' welcome links');
 		pg_assert_true(count(_test_dtae_bindings($welcome['tree'], 'href')) > 0, $id . ' welcome button bound');
-		// Craft Brewery's welcome e-mail has no confirm link yet.
-		pg_assert_same($id === 'pinegrap-brewery' ? array() : array('can_confirm_address'), _test_dtae_bindings($welcome['tree'], 'eo_visible_if'), $id . ' the confirm link alone has a flag');
+		pg_assert_same(array('can_confirm_address'), _test_dtae_bindings($welcome['tree'], 'eo_visible_if'), $id . ' the confirm link alone has a flag');
 		pg_assert_same(array(), _test_dtae_bindings($reset['tree'], 'eo_visible_if'), $id . ' reset: no flags');
 	}
 }

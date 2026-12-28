@@ -18,7 +18,7 @@ module: design_preview_samples
 
 ## What does Add to Cart do in a preview?
 - It opens the template's cart page when the cart has a layout of its own (`pg_design_template_cart_page()`), else a line says the preview takes no order. Every shipped template leaves the cart to the editor, so all of them show the line.
-- Nothing is submitted: `_pg_tpl_preview_foot()` stops every submit, and the frame keeps `sandbox="allow-scripts"`.
+- Nothing is submitted: `_pg_tpl_preview_foot()` (`design_preview_forms.php`) stops every submit, and the frame keeps `sandbox="allow-scripts"`. What a form's button says: [[design-preview-forms]].
 
 ## Why does a link in the tour not open by itself?
 - A page in a frame without `allow-same-origin` has an opaque origin: a page it opens gets no session cookie, and `design_preview.php` answered "Access denied" to every link pressed in the panel's tour. The page now asks the tour (`{pgDesignPreviewOpen: key}`), which opens only a key of its list ([[design-tour-page]]).

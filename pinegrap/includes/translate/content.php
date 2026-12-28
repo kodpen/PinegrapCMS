@@ -46,7 +46,7 @@ function pg_tr_owner_groups()
         'catalog' => array(
             'label' => lang('Products, product groups and offers'),
             'icon'  => 'bi-bag',
-            'types' => array('product', 'product_group', 'attribute', 'offer'),
+            'types' => array('product', 'product_picture', 'product_group', 'attribute', 'offer'),
         ),
         // The rows a visitor reads by name and description
         // (pg_tr_named_row_specs()): the services of the booking widget, the
@@ -85,6 +85,12 @@ function pg_tr_owner_groups()
             'label' => lang('Forms'),
             'icon'  => 'bi-ui-checks',
             'types' => array('form', 'form_records'),
+        ),
+        // What a photo gallery shows (photo_gallery.php).
+        'gallery' => array(
+            'label' => lang('Photo Gallery'),
+            'icon'  => 'bi-images',
+            'types' => array('gallery_album', 'gallery_photo'),
         ),
         // The texts of Design Canvas pictures (owner type 'file',
         // includes/fn/picture_translation.php): only those of a picture a
@@ -1344,9 +1350,9 @@ function pg_tr_has_column($table, $column)
 
 /**
  * The catalog: every enabled product and product group (the name as the
- * visitor reads it - short_description; name itself is the stock code -
- * descriptions, details, keywords, SEO title and description) and every attribute
- * with its options.
+ * visitor reads it - short_description, and a group's name -
+ * descriptions, details, keywords, SEO title and description) and every
+ * attribute with its options.
  *
  * @return array('owners' => int, 'segments' => int)
  */
@@ -1370,6 +1376,9 @@ function pg_tr_extract_catalog()
         $summary['segments'] += pg_tr_store_owner_type($owner_type, $by_owner, 'content', $seo);
     }
 
+    // The alt texts of the products' pictures; the products are counted.
+    $summary['segments'] += pg_tr_store_owner_type('product_picture', pg_tr_product_picture_segments());
+
     // Attributes: the label (or the name, when there is no label) and every
     // option.
     if (pg_tr_has_column('product_attributes', 'id')) {
@@ -1380,6 +1389,18 @@ function pg_tr_extract_catalog()
             $position = 0;
             $label = pg_product_attribute_title($row['label'], $row['name']);
             $by_owner[(int) $row['id']] = pg_tr_field_segments('label', $label, $position);
+        }
+
+        // The unit a page prints after a number (pg_product_attribute_value_text()).
+        if (pg_tr_has_column('product_attributes', 'unit')) {
+            foreach ((array) db_items("SELECT id, unit FROM product_attributes WHERE unit != '' ORDER BY id") as $row) {
+                $position = count($by_owner[(int) $row['id']]);
+
+                foreach (pg_tr_field_segments('unit', (string) $row['unit'], $position) as $segment) {
+                    $segment['node_id'] = 'option';
+                    $by_owner[(int) $row['id']][] = $segment;
+                }
+            }
         }
 
         if (pg_tr_has_column('product_attribute_options', 'product_attribute_id')) {
@@ -1420,8 +1441,10 @@ function pg_tr_catalog_seo_kinds()
 
 /**
  * The columns of a product or a product group that hold words a visitor
- * reads, in the order the Translations screen lists them. A group has no
- * out of stock message.
+ * reads, in the order the Translations screen lists them. A group's name
+ * is one of them (the tree of groups and the breadcrumb print it); a
+ * product's name is its unique stock code. A group has no out of stock
+ * message.
  *
  * @param string $owner_type product | product_group
  * @return string[]
@@ -1432,6 +1455,8 @@ function pg_tr_catalog_text_fields($owner_type)
 
     if ($owner_type === 'product') {
         $fields[] = 'out_of_stock_message';
+    } else {
+        array_unshift($fields, 'name');
     }
 
     return $fields;
@@ -1470,8 +1495,10 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
         return $by_owner;
     }
 
-    // name is the unique stock code of a product and a group; what the
-    // visitor reads as the name is short_description.
+    // A product is shown by its short_description; its name is a unique stock
+    // code and is never offered. A group is shown by both: its card and
+    // heading print short_description (the name where that is empty), the tree
+    // of groups and the breadcrumb print name.
     $tables = array('product' => 'products', 'product_group' => 'product_groups');
 
     if (!isset($tables[$owner_type])) {
@@ -1500,6 +1527,8 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
     $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
     $offset = 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     do {
         $rows = db_items("SELECT id, " . implode(', ', $fields) . " FROM $table$where ORDER BY id LIMIT $offset, 1000");
         $rows = is_array($rows) ? $rows : array();
@@ -1514,6 +1543,11 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
             $position = 0;
             $segments = array();
 
+            // The same words in both boxes are one text.
+            if (isset($row['name'], $row['short_description']) && (pg_tr_normalize($row['name']) === pg_tr_normalize($row['short_description']))) {
+                $row['name'] = '';
+            }
+
             foreach ($fields as $field) {
                 $segments = array_merge($segments, pg_tr_field_segments($field, (string) $row[$field], $position));
             }
@@ -1527,6 +1561,65 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
     } while (count($rows) === 1000);
 
     return $by_owner;
+}
+
+/**
+ * The alt texts of the enabled products' pictures, or of the one with
+ * $owner_id (none when it is disabled or gone): an owner type of their own,
+ * so that the shop's search, which reads a product's translated texts, finds
+ * no product by its pictures.
+ *
+ * @param int $owner_id 0 for all of them
+ * @return array product id => segments, the main picture first
+ */
+function pg_tr_product_picture_segments($owner_id = 0)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_text.php');
+
+    $by_owner = array();
+
+    if (!pg_product_pictures_ready()) {
+        return $by_owner;
+    }
+
+    $ids = (array) db_values("SELECT id FROM products WHERE enabled = '1'" . (((int) $owner_id > 0) ? " AND id = '" . (int) $owner_id . "'" : '') . " ORDER BY id");
+
+    foreach (array_chunk($ids, 1000) as $chunk) {
+        $alts = pg_product_image_alts($chunk);
+
+        if (!$alts) {
+            continue;
+        }
+
+        $more_images = pg_product_more_images(array_keys($alts));
+
+        foreach ((array) db_items("SELECT id, image_name FROM products WHERE id IN (" . implode(',', array_keys($alts)) . ") ORDER BY id") as $row) {
+            $id = (int) $row['id'];
+            $position = 0;
+
+            foreach (array_merge(array($row['image_name']), $more_images[$id] ?? array()) as $name) {
+                $key = pg_product_picture_key($name);
+
+                // By the picture, so another order of the pictures changes no text.
+                foreach (pg_tr_plain_segments('image_alt:' . substr(md5($key), 0, 16), $alts[$id][$key] ?? '', $position) as $segment) {
+                    $by_owner[$id][] = $segment;
+                }
+            }
+        }
+    }
+
+    return $by_owner;
+}
+
+/**
+ * Lets go of the picture texts of products deleted since they were read.
+ *
+ * @return int uses removed
+ */
+function pg_tr_product_pictures_prune()
+{
+    return db("DELETE FROM translation_uses WHERE owner_type = 'product_picture' AND owner_id NOT IN (SELECT id FROM products)")
+        ? (int) mysqli_affected_rows(db::$con) : 0;
 }
 
 /**
@@ -1658,7 +1751,8 @@ function pg_tr_extract_named_rows($owner_type, $owner_id = 0)
 
 /**
  * Reads one product, product group, offer, form, bookable service, shipping
- * method, mailing list, automatic e-mail, calendar event or menu again, as
+ * method, mailing list, automatic e-mail, calendar event, photo gallery
+ * album or photo, or menu again, as
  * its save left it, and replaces only its own uses: the rest of its group is not read. A
  * disabled or deleted one keeps no uses. A menu no translatable page shows
  * is not read (pg_tr_menu_shown()).
@@ -1683,7 +1777,12 @@ function pg_tr_extract_owner($owner_type, $owner_id)
         return pg_tr_menu_shown($owner_id) ? pg_tr_extract_menu($owner_id) : 0;
     }
 
+    if (in_array($owner_type, array('gallery_album', 'gallery_photo'), true)) {
+        return pg_tr_extract_gallery($owner_type, $owner_id)['segments'];
+    }
+
     if ($owner_type === 'calendar_event') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
         return pg_tr_extract_calendar_events($owner_id)['segments'];
     }
 
@@ -1700,8 +1799,10 @@ function pg_tr_extract_owner($owner_type, $owner_id)
     }
 
     $kinds = ($owner_type === 'offer') ? array() : pg_tr_catalog_seo_kinds();
+    $pictures = ($owner_type === 'product')
+        ? pg_tr_store_owner_type('product_picture', pg_tr_product_picture_segments($owner_id), 'content', array(), array($owner_id)) : 0;
 
-    return pg_tr_store_owner_type($owner_type, pg_tr_catalog_owner_segments($owner_type, $owner_id), 'content', $kinds, array($owner_id));
+    return $pictures + pg_tr_store_owner_type($owner_type, pg_tr_catalog_owner_segments($owner_type, $owner_id), 'content', $kinds, array($owner_id));
 }
 
 /**

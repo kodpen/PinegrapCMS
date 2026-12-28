@@ -112,9 +112,11 @@ function test_calendar_event_back_words_for_staff()
 // are kept before it goes.
 function test_calendar_event_back_screen()
 {
+	$remove = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_remove.php');
+	$keep = strpos($remove, 'pg_calendar_event_back_keep(');
+	pg_assert_true(($keep !== false) && ($keep < strpos($remove, 'INSERT INTO calendar_event_exceptions')));
+
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
-	$keep = strpos($source, 'pg_calendar_event_back_keep(');
-	pg_assert_true(($keep !== false) && ($keep < strpos($source, 'INSERT INTO calendar_event_exceptions')));
 
 	$found = strpos($source, 'pg_calendar_event_back_found(');
 	$back = strpos($source, 'DELETE FROM calendar_event_exceptions');

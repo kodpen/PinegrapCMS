@@ -367,7 +367,7 @@ $public_pages[] = array(
     'name'             => lang('how-it-works'),
     'folder'           => 'public',
     'title'            => lang('How it works'),
-    'meta_description' => lang('How the market works: one cart for every maker, one payment, tracked delivery and 30 days to return.'),
+    'meta_description' => lang('How the market works: one cart for every maker, one payment, tracked delivery and easy returns.'),
     'tree'             => $page(array(
         $page_header(lang('How it works'), lang('Many makers, one cart: we sell, pack and send everything, so you pay once and follow one order.')),
         $el('section', 'py-5', lang('Steps'), array(
@@ -393,8 +393,8 @@ $public_pages[] = array(
             lang('Makers send their pieces to us; we check them, pack your whole order together and send it with tracking.'),
             array(lang('Orders usually leave within three working days'), lang('A tracking link by e-mail when it leaves'), lang('Paper and card packing, no plastic')),
             $photo('packing', 1200, 900), lang('Hands wrapping a ceramic cup in paper'), false, lang('delivery, shipping, tracking, packaging')),
-        $market_band('returns', lang('Returns'), lang('30 days to change your mind'),
-            lang('Send a piece back within 30 days, whichever shop it came from; ask from your account and we tell you how.'),
+        $market_band('returns', lang('Returns'), lang('If you change your mind'),
+            lang('Send a piece back, whichever shop it came from; ask from your account and we tell you how.'),
             array(lang('One return address for every shop'), lang('Refunds go back the way you paid'), lang('Food and made-to-measure pieces are not returnable once opened or made')),
             $photo('returns', 1200, 900), lang('A parcel being taped shut for its return'), true, lang('returns, refund, exchange, money back'), 'py-5 bg-body-tertiary'),
         $market_band('reviews', lang('Customer reviews'), lang('Tell the maker what you think'),
@@ -505,7 +505,7 @@ $about_figures = array(
     array((string)count($sellers), lang('makers')),
     array((string)count($categories), lang('product categories')),
     array((string)count($cities), lang('cities')),
-    array('30', lang('days to return')),
+    array('1', lang('cart for every shop')),
 );
 $figure_cols = array();
 foreach ($about_figures as $f) {
@@ -576,7 +576,7 @@ $public_pages[] = array(
                         $faq_group('mk-faq-delivery', lang('Delivery and returns'), array(
                             array(lang('How long does delivery take?'), lang('Orders usually leave within three working days and arrive two to five working days later; made-to-order pieces say their own time.'), lang('delivery, shipping, how long')),
                             array(lang('How do I track my order?'), lang('With the link in the e-mail we send when it leaves, or from your account.'), lang('tracking, where is my order')),
-                            array(lang('How do I return something?'), lang('Within 30 days of delivery: ask from Help with the order number and we send you the address and a label.'), lang('return, refund, exchange')),
+                            array(lang('How do I return something?'), lang('Ask from Help with the order number and we send you the address and a label.'), lang('return, refund, exchange')),
                             array(lang('My piece arrived damaged. What now?'), lang('We are sorry. Send a photo from Help with the order number: we replace it or refund it, and you keep nothing broken.'), lang('damaged, broken, faulty, replace')),
                         )),
                         $faq_group('mk-faq-makers', lang('The makers'), array(

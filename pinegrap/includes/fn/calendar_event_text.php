@@ -273,6 +273,33 @@ function pg_calendar_event_text_changed($store, $name, array $changes, array $be
 }
 
 /**
+ * The text to one person whose dates of several events on one day will not
+ * take place, in the language held while it is called. The day and what
+ * became of it come first: a long list of events ends in "…". Pure but for
+ * lang().
+ *
+ * @param string $store
+ * @param array  $parts       pg_calendar_event_notice_deliver_parts()
+ * @param string $date_format
+ * @param string $time_format
+ * @return string
+ */
+function pg_calendar_event_text_day($store, array $parts, $date_format, $time_format)
+{
+    $events = array();
+
+    foreach ($parts as $part) {
+        $change = reset($part['changes']);
+        $clock = (!$part['before']['all_day'] && $part['before']['show_start']) ? date($time_format, $change['was'][0][0]) . ' ' : '';
+        $events[] = $clock . pg_calendar_event_notice_line($part['before']['name']);
+    }
+
+    return pg_calendar_event_text_fit($store, array(pg_sms_message_render(
+        lang('Your reservations on ^^date^^ will not take place: ^^events^^'),
+        array('date' => pg_calendar_event_notice_day_of($parts, $date_format), 'events' => implode(', ', $events)))));
+}
+
+/**
  * The text to one person about a cancelled date that takes place after all,
  * with what each of their orders holds of it now. Pure but for lang().
  *

@@ -37,7 +37,8 @@ function test_form_subscription_token_needs_every_part()
 {
 	pg_assert_same('', pg_fs_token(5, 7, 'ali@example.com', 1760000000, ''), 'no key');
 	pg_assert_same('', pg_fs_token(0, 7, 'ali@example.com', 1760000000, 'k1'), 'no contact');
-	pg_assert_same('', pg_fs_token(5, 0, 'ali@example.com', 1760000000, 'k1'), 'no group');
+	pg_assert_same(64, strlen(pg_fs_token(5, 0, 'ali@example.com', 1760000000, 'k1')), 'no group: the yes to marketing e-mail alone');
+	pg_assert_same('', pg_fs_token(5, -1, 'ali@example.com', 1760000000, 'k1'), 'negative group');
 	pg_assert_same('', pg_fs_token(5, 7, 'ali@example.com', 0, 'k1'), 'no time');
 	pg_assert_same('', pg_fs_token(5, 7, 'not an address', 1760000000, 'k1'), 'no address');
 	pg_assert_same('', pg_fs_token(-5, 7, 'ali@example.com', 1760000000, 'k1'), 'negative contact');
@@ -63,15 +64,20 @@ function test_form_subscription_query_round_trip()
 	pg_assert_same(array('c' => 5, 'g' => 7, 't' => 1760000000, 's' => $sig), pg_fs_parse($source), 'parsed back');
 }
 
-// Only plain positive numbers and a 64-character lower-case hex signature are read.
+// Only plain positive numbers and a 64-character lower-case hex signature are read; the group may be 0.
 function test_form_subscription_parse_refuses_anything_else()
 {
 	$valid = array('c' => '5', 'g' => '7', 't' => '1760000000', 's' => str_repeat('0f', 32));
 
 	pg_assert_true(is_array(pg_fs_parse($valid)), 'valid');
+	pg_assert_same(0, pg_fs_parse(array('g' => '0') + $valid)['g'], 'no group');
 
 	foreach (array('c', 'g', 't') as $key) {
 		foreach (array('', '0', '-5', '+5', '05', '5.0', '5 ', ' 5', '1e3', '0x10', '99999999999', array('5'), null, 5) as $bad) {
+			if (($key === 'g') && ($bad === '0')) {
+				continue;
+			}
+
 			pg_assert_same(null, pg_fs_parse(array($key => $bad) + $valid), $key . ' ' . var_export($bad, true));
 		}
 	}

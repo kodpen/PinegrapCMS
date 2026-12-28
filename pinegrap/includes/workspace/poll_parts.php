@@ -137,6 +137,8 @@ function ws_poll_parts_list($items)
     $others = 0;
     $recommended = 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ((array) $items as $item) {
         $made = ws_poll_option_part($item);
 
@@ -346,14 +348,23 @@ function ws_poll_part_of_row($row, $ready = true)
 }
 
 /**
- * The voter's own words on the "Other" row, cleaned; '' when blank. Pure.
+ * The voter's own words on the "Other" row, cleaned; '' when blank. Their
+ * line breaks stay, each one character of the 255 as in the field: spaces
+ * inside a line fold into one, several empty lines into one. Pure.
  *
  * @param mixed $text
  * @return string
  */
 function ws_poll_other_text($text)
 {
-    return is_scalar($text) ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $text)), 0, 255) : '';
+    if (!is_scalar($text)) {
+        return '';
+    }
+
+    // Line ends of every kind, spaces within a line, then around a break.
+    $text = preg_replace(array('/\r\n?|[\x{2028}\x{2029}]/u', '/[^\S\n]+/u', '/ ?\n ?/u', '/\n{3,}/u'), array("\n", ' ', "\n", "\n\n"), (string) $text);
+
+    return trim(mb_substr(trim((string) $text), 0, 255));
 }
 
 /**

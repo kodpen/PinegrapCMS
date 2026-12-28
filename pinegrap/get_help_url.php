@@ -277,6 +277,9 @@ function get_help_url($properties = array())
         'view_orders'                        => 'commerce#orders',
         'view_order'                         => 'commerce#view-order',
         'edit_order_answers'                 => 'commerce#view-order',
+        'edit_order_tax_number'              => 'commerce#view-order',
+        'fewer_event_tickets'                => 'commerce#view-order',
+        'edit_order_staff_note'              => 'commerce#view-order',
         'order_proof'                        => 'commerce#view-order',
         'print_order'                        => 'commerce#view-order',
         'import_shipments'                   => 'commerce#import-tracking-numbers',
@@ -285,6 +288,7 @@ function get_help_url($properties = array())
         'view_parasut_inbox'                 => 'commerce#parasut-inbox',
         'view_returns'                       => 'commerce#returns',
         'view_return'                        => 'commerce#view-return',
+        'view_withdrawal'                    => 'commerce#view-return',
         'add_return'                         => 'commerce#returns',
         'view_delivery_problems'             => 'commerce#orders',
         'view_pick_waves'                    => 'commerce#pick-waves',
@@ -514,6 +518,7 @@ function get_help_url($properties = array())
         'messages_mail'           => 'workspace-cont#e-mails',
         'workspace_calendar_feed' => 'workspace#work-calendar-subscription',
         'workspace_mcp'           => 'api#mcp',
+        'site_keeper'             => 'workspace#workspace-settings',
         // The meeting link's page is written up with the bookings.
         'workspace_meeting_link'  => 'site-settings#bookings',
 

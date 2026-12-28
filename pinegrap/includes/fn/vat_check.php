@@ -20,6 +20,22 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The VIES REST check: one POST per id, a JSON body of countryCode and vatNumber.
 define('PG_VAT_VIES_URL', 'https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number');
 
+// What stands in orders.vat_id once an erasure took the number: not blank, as
+// an order without an id is no reverse charge, and no state's id.
+define('PG_VAT_ID_ERASED', '*erased*');
+
+/**
+ * Whether an erasure took this number: every reader of orders.vat_id and of
+ * a subscription's check asks here. Pure.
+ *
+ * @param mixed $vat_id
+ * @return bool
+ */
+function pg_vat_id_erased($vat_id)
+{
+    return trim((string) $vat_id) === PG_VAT_ID_ERASED;
+}
+
 // A VIES answer (valid or invalid) is kept this long; an unavailable answer is never kept.
 define('PG_VAT_CACHE_TTL', 86400);
 
@@ -118,6 +134,13 @@ function pg_vat_eu_member($country)
 function pg_vat_id_clean($id, $country = '')
 {
     $answer = array('id' => '', 'country' => '', 'number' => '', 'error' => '');
+
+    // The mark of an erased number is no id: nobody is asked about it.
+    if (pg_vat_id_erased($id)) {
+        $answer['error'] = 'empty';
+        return $answer;
+    }
+
     $raw = strtoupper(preg_replace('/[\s.\-\/_]+/u', '', (string) $id));
 
     if ($raw === '') {
@@ -481,6 +504,12 @@ function pg_vat_check($id, array $options = array())
             $kept['cached'] = true;
             return $kept;
         }
+
+        $kept = isset($options['http']) ? null : pg_vat_check_unanswered($clean['id']);
+
+        if ($kept !== null) {
+            return $kept;
+        }
     }
 
     $request = pg_vat_check_request($clean, (string) ($options['requester'] ?? ''));
@@ -502,5 +531,28 @@ function pg_vat_check($id, array $options = array())
 
     pg_vat_cache_put($result);
 
+    if ($result['status'] === 'unavailable') {
+        pg_vat_check_unanswered($clean['id'], $result);
+    }
+
     return $result;
+}
+
+/**
+ * The answer a request got when the service could not be reached, so that the
+ * same request does not wait for it a second time. A later request asks again.
+ *
+ * @param string     $id   the cleaned VAT id
+ * @param array|null $set  the answer to keep
+ * @return array|null
+ */
+function pg_vat_check_unanswered($id, $set = null)
+{
+    static $kept = array();
+
+    if ($set !== null) {
+        $kept[$id] = $set;
+    }
+
+    return $kept[$id] ?? null;
 }

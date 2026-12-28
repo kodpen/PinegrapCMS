@@ -19,7 +19,7 @@ module: google_reviews, connections_screen
 - The survey editor's "Set your Google place first" line links the page (`pg_grev_connections_url()`).
 
 ## What of Integrations stayed?
-- Application API and Uploads & Logs: the site's own API, nothing typed for an outside service. Related screens stays.
+- Application API and Uploads and logs: the site's own API, nothing typed for an outside service. Related screens stays.
 
 ## Registry?
 - `place` `connections.php`, `found_at` `#settings/api/pgset-google-reviews`, state `pg_grev_configured()`; no service added. No data step, table or column: the sealed `google_reviews` service entry is unchanged.

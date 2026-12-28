@@ -217,23 +217,50 @@ function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_co
  * account cannot tell an open invoice it has paid from one it has not. An
  * account that is both a customer and a supplier can be told of both sides.
  *
+ * A deposit to be given back is in the balance too and covers nothing: it has a
+ * sentence of its own, also when nothing is open.
+ *
  * It is part of letter.sentence, so a letter template saved by the shop says
  * it too.
  *
- * @param int    $account_id
- * @param string $as_of  Y-m-d
- * @return string  '' when the account holds none, or has nothing open
+ * @param int        $account_id
+ * @param string     $as_of  Y-m-d
+ * @param array|null $sums   erp_reconciliation_sums() of the same date
+ * @return string  '' when there is neither
  */
-function erp_reconciliation_held_sentence($account_id, $as_of)
+function erp_reconciliation_held_sentence($account_id, $as_of, $sums)
 {
     $open_rows = erp_aging_invoices('', $as_of, array('account_id' => (int) $account_id));
     $texts = array();
 
     foreach (array('sales', 'purchase') as $direction) {
-        $texts = array_merge($texts, erp_held_money_texts(erp_held_money($account_id, $as_of, $direction, $open_rows), $direction));
+        $held = erp_held_money($account_id, $as_of, $direction, $open_rows);
+        $texts = array_merge($texts, erp_held_money_texts($held, $direction), erp_reconciliation_later_texts($held),
+            erp_held_deposit_texts(erp_reconciliation_sums_held($sums, $direction), $direction));
     }
 
     return implode(' ', $texts);
+}
+
+/**
+ * What the balance has taken off beside the firm's due debt: its invoices that
+ * are not due yet. With it the figures of the letter add up: the open invoices
+ * less the money held, less what is due and less this is the balance. Pure.
+ *
+ * @param array $rows  erp_held_money()
+ * @return string[]  plain text
+ */
+function erp_reconciliation_later_texts($rows)
+{
+    $texts = array();
+
+    foreach ($rows as $row) {
+        if (((int) $row['own'] > 0) && ((int) $row['later'] > 0)) {
+            $texts[] = lang(array('string' => 'The balance also counts {var:1} we owe you on invoices that are not due yet.', 'vars' => erp_money_out_currency((int) $row['later'], (string) $row['currency'], false)));
+        }
+    }
+
+    return $texts;
 }
 
 /**
@@ -309,6 +336,10 @@ function erp_reconciliation_labels()
  * the running balance, the earliest rows folded into the opening figure when
  * there are more than ERP_RECONCILIATION_MAX_ROWS.
  *
+ * While a deposit to be given back is held, letter.sums lists what is asked
+ * for one by one (reconciliation_sums.php), and the sentence, the request and
+ * the reply terms speak of each sum. letter.balance stays the ledger's.
+ *
  * @param int   $account_id
  * @param array $options  From erp_reconciliation_options()
  * @return array|false  false when the account does not exist
@@ -320,6 +351,9 @@ function erp_reconciliation_data($account_id, $options)
     if (!is_array($account_row)) {
         return false;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/reconciliation_sums.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_fold.php');
 
     $options = erp_reconciliation_options($options);
     $account_id = (int) $account_row['id'];
@@ -369,28 +403,43 @@ function erp_reconciliation_data($account_id, $options)
     $amount_text = erp_money_out(abs($balance['base']), false);
 
     $show_fc = erp_fx_enabled() && ($balance['currency'] !== '') && ($balance['currency'] !== erp_base_currency());
-    $fc_sentence = $show_fc ? erp_reconciliation_fc_sentence($balance['fc'], $balance['base'], $balance['currency'], $balance['other']) : '';
     $amount_fc_text = $show_fc ? erp_reconciliation_fc_figure($balance['fc'], $balance['base'], $balance['currency']) : '';
+    $side = ($balance['base'] > 0) ? 'debit' : (($balance['base'] < 0) ? 'credit' : 'zero');
 
-    if ($balance['base'] > 0) {
-        $side = 'debit';
-        $sentence = lang(array('string' => 'As of {var:1}, your account in our records shows a debit balance of {var:2} in our favour.', 'vars' => array($as_of_text, $amount_text)));
-    } elseif ($balance['base'] < 0) {
-        $side = 'credit';
-        $sentence = lang(array('string' => 'As of {var:1}, your account in our records shows a credit balance of {var:2} in your favour.', 'vars' => array($as_of_text, $amount_text)));
+    // The sentence tells what is owed: the balance, or while a deposit is held
+    // the balance without it.
+    $sums = erp_reconciliation_sums($account_id, $options['as_of'], $balance);
+    $told = ($sums !== null) ? $sums['owed'] : $balance;
+    $told_text = erp_money_out(abs($told['base']), false);
+
+    if ($told['base'] > 0) {
+        $sentence = lang(array('string' => 'As of {var:1}, your account in our records shows a debit balance of {var:2} in our favour.', 'vars' => array($as_of_text, $told_text)));
+    } elseif ($told['base'] < 0) {
+        $sentence = lang(array('string' => 'As of {var:1}, your account in our records shows a credit balance of {var:2} in your favour.', 'vars' => array($as_of_text, $told_text)));
     } else {
-        $side = 'zero';
         $sentence = lang(array('string' => 'As of {var:1}, your account in our records shows a zero balance.', 'vars' => $as_of_text));
     }
 
-    if ($fc_sentence !== '') {
-        $sentence .= ' ' . $fc_sentence;
+    if ($show_fc) {
+        $sentence .= ' ' . erp_reconciliation_fc_sentence($told['fc'], $told['base'], $told['currency'], $told['other']);
     }
 
-    $held_sentence = erp_reconciliation_held_sentence($account_id, $options['as_of']);
+    $held_sentence = erp_reconciliation_held_sentence($account_id, $options['as_of'], $sums);
 
-    if ($held_sentence !== '') {
-        $sentence .= ' ' . $held_sentence;
+    if ($sums !== null) {
+        $sentence = erp_reconciliation_sums_sentence($sentence, $held_sentence, $balance['base'], $sums);
+    } else {
+        if ($held_sentence !== '') {
+            $sentence .= ' ' . $held_sentence;
+        }
+
+        // Nothing is held any more, but the rates of a deposit given back in
+        // another currency can still be in the balance.
+        $owed = erp_credit_owed(array('id' => $account_id, 'balance' => $balance['base'], 'held_position' => erp_held_deposit_position($account_id, '', $options['as_of'])));
+
+        if (($owed['deposit'] > 0) && ($owed['owed'] > 0)) {
+            $sentence .= ' ' . lang(array('string' => 'Without the deposit, {var:1} is owed in all.', 'vars' => erp_money_out($owed['owed'], false)));
+        }
     }
 
     // -------------------------------------------------------- the reply terms
@@ -399,21 +448,21 @@ function erp_reconciliation_data($account_id, $options)
 
     if ($options['reply_days'] > 0) {
         $reply_by = erp_document_date(erp_reconciliation_reply_by($options['as_of'], $options['reply_days'], date('Y-m-d')));
-        $reply_sentence = lang(array('string' => 'Please reply within {var:1} days, by {var:2}. If we receive no reply by that date, we will take the balance as agreed.', 'vars' => array($options['reply_days'], $reply_by)));
+        $reply_sentence = lang(array(
+            'string' => ($sums !== null)
+                ? 'Please reply within {var:1} days, by {var:2}. If we receive no reply by that date, we will take each of these sums as agreed.'
+                : 'Please reply within {var:1} days, by {var:2}. If we receive no reply by that date, we will take the balance as agreed.',
+            'vars' => array($options['reply_days'], $reply_by),
+        ));
     }
 
     // ---------------------------------------------------------- the movements
-    $statement = erp_account_statement($account_id, $options['from'], $options['as_of']);
+    $statement = erp_held_deposit_statement(erp_account_statement($account_id, $options['from'], $options['as_of']), $account_id, $options['from'], $options['as_of']);
     $rows = $statement['rows'];
     $opening = (int) $statement['opening'];
-    $folded = 0;
-
-    if (count($rows) > ERP_RECONCILIATION_MAX_ROWS) {
-        $folded = count($rows) - ERP_RECONCILIATION_MAX_ROWS;
-        $last_folded = $rows[$folded - 1];
-        $opening = (int) $last_folded['running_balance'];
-        $rows = array_slice($rows, $folded);
-    }
+    $fold = erp_statement_fold($rows, (int) ERP_RECONCILIATION_MAX_ROWS);
+    $rows = $fold['rows'];
+    $opening = $fold['opening'] ?? $opening;
 
     // The letter leaves the store: a reason staff typed stays in the books.
     $rows = erp_outsider_statement_rows($rows);
@@ -423,6 +472,12 @@ function erp_reconciliation_data($account_id, $options)
     $fx_enabled = erp_fx_enabled();
 
     foreach ($rows as $row) {
+        // The total owed, between the payments and the deposits.
+        if (!empty($row['heading'])) {
+            $movements[] = array('heading' => true, 'date' => '', 'description' => (string) $row['description'], 'debit' => '', 'credit' => '', 'balance' => erp_money_out((int) $row['running_balance']));
+            continue;
+        }
+
         $is_debit = ((string) $row['direction'] === 'debit');
         $amount = erp_money_out((int) $row['amount_base'], false);
 
@@ -462,17 +517,26 @@ function erp_reconciliation_data($account_id, $options)
         'reply_sentence' => $reply_sentence,
         'opening_balance' => erp_money_out($opening),
         'closing_balance' => erp_money_out((int) $statement['closing']),
-        'folded' => $folded,
-        'folded_sentence' => ($folded > 0) ? lang(array('string' => 'The opening balance includes {var:1} earlier movement(s) in this period that are not listed.', 'vars' => $folded)) : '',
+        'folded' => $fold['folded'] + $fold['folded_deposits'],
+        'folded_sentence' => erp_statement_fold_sentence($fold),
         'has_movements' => (count($movements) > 0),
+        'has_sums' => ($sums !== null),
+        'sums' => ($sums !== null) ? erp_reconciliation_sum_rows($sums, $show_fc) : array(),
     );
+
+    $label = array('account_tax_id' => erp_tax_id_label((string) ($account['country'] ?? ''))) + erp_reconciliation_labels();
+
+    if ($sums !== null) {
+        $label['intro'] = lang('Please compare each of these sums with your own records and let us know for each one whether you agree.');
+        $label['opening_balance'] = lang('Opening balance, without the deposits');
+    }
 
     return array(
         'seller' => $seller,
         'account' => $account,
         'letter' => $letter,
         'movements' => $movements,
-        'label' => array_merge(erp_reconciliation_labels(), array('account_tax_id' => erp_tax_id_label((string) ($account['country'] ?? '')))),
+        'label' => $label,
         'language' => defined('SOFTWARE_LANGUAGE') ? (string) SOFTWARE_LANGUAGE : 'en',
         'paper' => erp_paper_size(),
         'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
@@ -626,7 +690,7 @@ function erp_reconciliation_mail_html($data)
         <p style="' . $paragraph . '">' . h(lang(array('string' => 'Dear {var:1},', 'vars' => $data['account']['title']))) . '</p>
         <p style="' . $paragraph . '">' . h(lang(array('string' => 'Attached is our account reconciliation letter, reference {var:1}.', 'vars' => $data['letter']['reference']))) . '</p>
         <p style="' . $paragraph . ' font-weight: bold;">' . h($data['letter']['sentence']) . '</p>
-        <p style="' . $paragraph . '">' . h(lang('Please compare this balance with your own records and let us know whether you agree.')) . '</p>'
+        <p style="' . $paragraph . '">' . h($data['label']['intro']) . '</p>'
         . $output_reply . '
         <p style="' . $paragraph . ' margin-top: 12px;">' . h(lang('If you have a question about this letter, simply reply to this e-mail.')) . '</p>
         <p style="' . $paragraph . '">' . h($data['seller']['title']) . (($sender !== '') ? '<br>' . h($sender) : '') . '</p>

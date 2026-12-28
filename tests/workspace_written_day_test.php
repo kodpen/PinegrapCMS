@@ -28,7 +28,7 @@ function test_workspace_written_day_follows_the_language()
 		'de' => array('Tuesday, 22. December', 'Tuesday, 22. December 2026'),
 		'es' => array('Tuesday, 22 de December', 'Tuesday, 22 de December de 2026'),
 		'en' => array('22 December, Tuesday', '22 December 2026, Tuesday'),
-		'tr' => array('22 December, Tuesday', '22 December 2026, Tuesday'),
+		'tr' => array('22 December Tuesday', '22 December 2026 Tuesday'),
 	);
 
 	foreach ($expected as $language => $forms) {

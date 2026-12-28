@@ -471,9 +471,24 @@ function pg_volunteer_show_up_rate($rows)
 }
 
 /**
+ * The minutes that pass between two of the site's clock times: on a night
+ * the clocks change, 22:00 to 06:00 is seven or nine hours, not eight. Of a
+ * clock time that comes twice, the one PHP reads. Pure in the PHP zone.
+ *
+ * @param string $from a time pg_volunteer_minutes() reads
+ * @param string $to   the same, later on the clock
+ * @return int
+ */
+function pg_volunteer_minutes_passed($from, $to)
+{
+    return max(0, intdiv((int) strtotime(trim($to)), 60) - intdiv((int) strtotime(trim($from)), 60));
+}
+
+/**
  * A sign-up's minutes: the check-in to the check-out when both are there,
- * else the shift's length; a row with no shift (hours worked outside a
- * shift) carries its own 'minutes'. Pure.
+ * else the shift's length, both as time that passed
+ * (pg_volunteer_minutes_passed()); a row with no shift (hours worked outside
+ * a shift) carries its own 'minutes'.
  *
  * @param array      $signup check_in, check_out or minutes
  * @param array|null $shift
@@ -485,16 +500,27 @@ function pg_volunteer_signup_minutes($signup, $shift)
     $out = isset($signup['check_out']) ? pg_volunteer_minutes($signup['check_out']) : null;
 
     if (($in !== null) && ($out !== null) && ($out > $in)) {
-        return $out - $in;
+        return pg_volunteer_minutes_passed($signup['check_in'], $signup['check_out']);
     }
 
-    $span = is_array($shift) ? pg_volunteer_shift_span($shift) : null;
-
-    if ($span !== null) {
-        return $span[1] - $span[0];
+    if (is_array($shift) && (pg_volunteer_shift_span($shift) !== null)) {
+        return pg_volunteer_minutes_passed($shift['start'], $shift['end']);
     }
 
     return isset($signup['minutes']) ? max(0, (int) $signup['minutes']) : 0;
+}
+
+/**
+ * The minutes a sign-up shows: once approved those that were approved, as on
+ * the certificate, before it pg_volunteer_signup_minutes().
+ *
+ * @param array      $signup approved_at, minutes, check_in, check_out
+ * @param array|null $shift
+ * @return int
+ */
+function pg_volunteer_signup_minutes_shown($signup, $shift)
+{
+    return ((int) ($signup['approved_at'] ?? 0) > 0) ? max(0, (int) ($signup['minutes'] ?? 0)) : pg_volunteer_signup_minutes($signup, $shift);
 }
 
 /**

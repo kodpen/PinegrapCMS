@@ -459,3 +459,48 @@ function pg_install_seed_write($language, $site_name = '')
 
     return true;
 }
+
+// The custom product fields the seed names a shelf, as numbers 1 to 4: staff
+// read them, the buyer does not. Found by the seed's own text, so they are the
+// same in every language. Pure.
+function pg_install_seed_shelf_fields()
+{
+    $columns = pg_install_seed_rows()['config'][''];
+    $numbers = array();
+
+    for ($number = 1; $number <= 4; $number++) {
+        $column = 'ecommerce_custom_product_field_' . $number . '_label';
+
+        if (isset($columns[$column]) && ($columns[$column]['string'] === 'Inventory Location')) {
+            $numbers[] = $number;
+        }
+    }
+
+    return $numbers;
+}
+
+// Which custom product fields a new site prints on the packing slip and on
+// Print Order: all but the shelf (includes/fn/product_fields_printed.php).
+// Pure but for that file's text.
+function pg_install_seed_fields_printed_text()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
+
+    $ticks = array_fill(1, 4, true);
+
+    foreach (pg_install_seed_shelf_fields() as $number) {
+        $ticks[$number] = false;
+    }
+
+    return pg_product_fields_printed_text($ticks);
+}
+
+// Store those ticks on a new site, once; ticks already stored stay. It runs
+// with the last steps, when the versions have made config_text on the classic
+// sample site too. A running site and a restored backup keep what they have.
+function pg_install_seed_fields_printed_write()
+{
+    $text = pg_install_seed_fields_printed_text();
+
+    return pg_config_text_claim(PG_PRODUCT_FIELDS_PRINTED, '', $text);
+}

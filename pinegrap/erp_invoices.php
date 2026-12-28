@@ -121,11 +121,26 @@ if ($_POST && $edoc_bulk && in_array((string) ($_POST['erp_action'] ?? ''), arra
         if ($bulk_action === 'edoc_bulk_send') {
             $gate = erp_edoc_invoice_can_send($invoice);
 
-            return $gate['ok'] ? null : (string) $gate['reason'];
+            if (!$gate['ok']) {
+                return (string) $gate['reason'];
+            }
+
+            // Asked, and answered, on the invoice's own screen.
+            return erp_edoc_invoice_send_unclear($invoice) ? erp_edoc_invoice_unclear_text('send', $gate['provider']) : null;
         }
 
         if ($bulk_action === 'edoc_bulk_submit') {
-            return ((string) $invoice['edoc_status'] !== 'created') ? '' : ((erp_edoc_invoice_submit_refusal($invoice) === '') ? null : (string) erp_edoc_invoice_submit_refusal($invoice));
+            if ((string) $invoice['edoc_status'] !== 'created') {
+                return '';
+            }
+
+            $refusal = (string) erp_edoc_invoice_submit_refusal($invoice);
+
+            if (($refusal === '') && erp_edoc_invoice_hand_over_unclear($invoice)) {
+                $refusal = erp_edoc_invoice_unclear_text('hand_over', (string) $invoice['edoc_provider']);
+            }
+
+            return ($refusal === '') ? null : $refusal;
         }
 
         return ((string) ($invoice['edoc_external_id'] ?? '') !== '') ? null : '';
@@ -240,10 +255,16 @@ $period_text = erp_invoice_list_period_text($period);
 $parts = ($period_text !== '') ? array($period_text) : array();
 $output_filter_note = '';
 
+// The overdue view names the invoices it leaves out: paid on delivery and
+// still on the road. They come with the overdue ones, from one reading.
+$names_on_road = ($filter === 'overdue') && ($filter_direction !== 'purchase') && ($filter_bucket === '');
+$on_road_count = 0;
+
 if ($filter !== '') {
     $aged = erp_aging_invoices($filter_direction, $filter_as_of, array(
         'account_id' => $filter_account_id,
-        'overdue' => ($filter === 'overdue'),
+        'overdue' => ($filter === 'overdue') && !$names_on_road,
+        'overdue_or_on_road' => $names_on_road,
         'on_road' => ($filter === 'on_road'),
         'due_within' => ($filter === 'due_week') ? 7 : 0,
         'bucket' => $filter_bucket,
@@ -255,6 +276,11 @@ if ($filter !== '') {
 
     $ids = array();
     foreach ($aged as $aged_row) {
+        if ($names_on_road && ($aged_row['on_road'] === 1)) {
+            $on_road_count++;
+            continue;
+        }
+
         $ids[] = (int) $aged_row['id'];
     }
 
@@ -269,8 +295,8 @@ if ($filter !== '') {
         $parts[] = ($filter_direction === 'purchase') ? lang('Purchase') : lang('Sales');
     }
     if ($filter_account_id > 0) {
-        $account_title = (string) db_value("SELECT title FROM erp_accounts WHERE id = '" . $filter_account_id . "' LIMIT 1");
-        $parts[] = ($account_title !== '') ? $account_title : ('#' . $filter_account_id);
+        $account_label = trim((string) (erp_account_labels(array($filter_account_id))[$filter_account_id] ?? ''));
+        $parts[] = ($account_label !== '') ? $account_label : ('#' . $filter_account_id);
     }
     if ($filter_as_of !== date('Y-m-d')) {
         $parts[] = lang(array('string' => 'as of {var:1}', 'vars' => prepare_form_data_for_output($filter_as_of, 'date', false)));
@@ -320,7 +346,9 @@ $search_labels = array(
 );
 
 if (!empty($edoc_filters)) {
-    $search_labels[] = array('expr' => 'i.edoc_status', 'labels' => array_map('reset', erp_edoc_status_labels()));
+    $search_labels[] = array('expr' => 'i.edoc_status', 'labels' => array_map(function ($label) {
+        return $label[0];
+    }, erp_edoc_status_labels()));
 }
 
 $search_where = erp_invoice_search_where($search, $search_labels);
@@ -359,11 +387,7 @@ $output_invoice_count = ($invoice_total > count($invoices))
 
 $output_cap_note = '';
 
-// The overdue view names the invoices it leaves out: paid on delivery and
-// still on the road.
-$output_on_road = (($filter === 'overdue') && ($filter_direction !== 'purchase') && ($filter_bucket === ''))
-    ? erp_on_road_line_html(count(erp_aging_invoices('sales', $filter_as_of, array('account_id' => $filter_account_id, 'on_road' => true))), $filter_account_id)
-    : '';
+$output_on_road = erp_on_road_line_html($on_road_count, $filter_account_id);
 
 if ($invoice_total > count($invoices)) {
     $output_cap_note = '

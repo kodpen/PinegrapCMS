@@ -5,7 +5,7 @@ module: widgets_catalog
 ---
 
 ## What names an attribute's control?
-- `_civ_expand_variant_attr_markers()` (`includes/fn/widgets_catalog.php`): the list style has the id `pg_civ_attr_<attribute>` and its `<label>` a `for`. The radio, button group and button list styles are `role="radiogroup"` with `aria-labelledby` naming the label's id `pg_civ_attr_<attribute>_label`.
+- `_civ_expand_variant_attr_markers()` (`includes/fn/widgets_catalog.php`): the list style has the id `pg_civ_attr_<attribute>` and its `<label>` a `for`. The radio, button group and button list styles, and an attribute drawn by its kind ([[product-choice-by-kind]]), are `role="radiogroup"` with `aria-labelledby` naming the label's id `pg_civ_attr_<attribute>_label`.
 - A design that places the attributes twice gets `_2`, `_3` … at the end of the ids and names in the later copies (a list: `pg_civ_attr_<attribute>_list_2`), the first copy keeps its own. A choice in one copy is shown in all of them, with one refresh (`showChoice()` in `pg_civ_variants.js`, #18588).
 - The canvas twin `_sdVariantAttrHtml()` (`style_designer.src.js`) prints the same, byte for byte: change both.
 - The names under which the choice is posted, `attribute_<id>`: [[designed-options-posted]].
@@ -15,7 +15,7 @@ module: widgets_catalog
 
 ## What is said when a variant is picked?
 - `pg_civ_variants.js` puts one empty `role="status"` at the end of the product form when it starts, and fills it after a pick: the short description (else the Product ID / SKU), the price to pay (`price_text` of the payload, plain text) and "Out of stock".
-- Nothing is said for the page as it was drawn. The background refresh says the variant again only when its stock differs from the payload's.
+- Nothing is said for the page as it was drawn; the chosen option's name beside the title is a live region of its own. The background refresh says the variant again only when its stock differs from the payload's.
 
 ## Where does "No products match this selection." show?
 - At the end of the attribute's block (`[data-pg-civ-attr-wrap]`), or of the picker the widget adds by itself, with `role="alert"`. It goes with the next choice, also when that choice is "Select...".

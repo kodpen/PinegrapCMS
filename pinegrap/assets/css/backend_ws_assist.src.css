@@ -64,6 +64,63 @@
   .ws-assist-rows {
     border-top: 1px solid var(--pg-border-color-translucent);
   }
+  /* "Made": the pictures and designs of the run over its proposals, each
+     with its thumbnail, or a tile where its reader may not open the file. */
+  .ws-assist-made-head {
+    display: block;
+    margin: 0 16px 6px;
+    font-weight: var(--pg-weight-strong);
+  }
+  .ws-assist-made-thumb {
+    flex: none;
+    width: 56px;
+    height: 40px;
+    border-radius: var(--pg-radius-sm);
+    object-fit: cover;
+  }
+  /* The pictures a proposal puts on its record, the ones that go before
+     them: on the card's row and in "See the difference". */
+  .ws-assist-pics,
+  .ws-assist-pics-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .ws-assist-pics {
+    margin: 6px 0 4px;
+  }
+  .ws-assist-pic {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 40px;
+    border-radius: var(--pg-radius-sm);
+    box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+    color: var(--pg-text-meta);
+    object-fit: cover;
+  }
+  .ws-diff-pics {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ws-diff-pic {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .ws-diff-pic-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .ws-assist-row-text {
     display: flex;
     flex: 1 1 8rem;
@@ -110,6 +167,9 @@
   .ws-assist-stats {
     margin: 10px 16px 0;
   }
+  .ws-assist-stats:last-child {
+    margin-bottom: 12px;
+  }
   .ws-assist-foot {
     display: flex;
     flex-wrap: wrap;
@@ -126,6 +186,16 @@
   .ws-assist-others {
     margin: -4px 16px 12px;
   }
+  /* A row with "Allow for good" has four buttons and a sentence: beside
+     them the name had room for one word, so they go below it. */
+  .ws-assist-card .ws-assist-row-long {
+    flex-wrap: wrap;
+  }
+  .ws-assist-card .ws-assist-row-long .ws-assist-row-side {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    padding-left: 38px;
+  }
   @container ws-assist (max-width: 26rem) {
     .ws-assist-card .ws-assist-row {
       flex-wrap: wrap;
@@ -135,6 +205,28 @@
       justify-content: flex-start;
       padding-left: 38px;
     }
+    .ws-assist-card .ws-assist-made-row .ws-assist-row-side {
+      padding-left: 0;
+    }
+  }
+  /* A page design the job proposes stands under its card (designNode() in
+     workspace.js): the same inner card, as wide. */
+  .ws-assist-designs {
+    max-width: 36rem;
+    margin-top: .75rem;
+  }
+  .ws-assist-designs > .ws-draft {
+    padding: 13px 16px;
+    border: 0;
+    border-radius: var(--pg-radius-card);
+    background: var(--pg-surface-inset);
+  }
+  /* A quiet button's words begin on the card's text line, on every row. */
+  .ws-assist-designs .ws-draft-actions {
+    margin-left: -12px;
+  }
+  .ws-assist-designs .ws-draft-actions > .pg-button-fill {
+    margin-left: 12px;
   }
 
   /* The job record of an assistant box in the run view (assistRecord() in
@@ -605,6 +697,11 @@
     border-bottom: 1px solid var(--pg-border-color);
     overflow-wrap: anywhere;
     vertical-align: middle;
+  }
+  /* A field's name is not cut inside a word beside a long value. */
+  .ws-fn-table td:first-child {
+    min-width: 5.5rem;
+    padding-inline-end: 8px;
   }
   .ws-fn-choices {
     display: block;

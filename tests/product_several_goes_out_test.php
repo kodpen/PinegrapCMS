@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
 
 // The gasket's shop asked in a process of its own; null without SQLite.
 function product_several_goes_out_test_shop($marked, $more = array())
@@ -111,7 +112,7 @@ function test_product_several_goes_out_lists_sent_by_api_and_workspace()
 	pg_assert_same(array(array(9, 93), array(9, 91), array(1, 10), array(9, 92)), $sent['as_read']['api'], 'the rows a product is read with are taken back');
 	pg_assert_same($sent['as_read']['api'], $sent['as_read']['workspace']);
 	pg_assert_same('', $sent['as_read']['refused']);
-	pg_assert_same('Fits: C, A, B · color-code: Red', $sent['as_read']['shown'], 'a card names the attribute once');
+	pg_assert_same('Fits: C, A, B · Color: Red', $sent['as_read']['shown'], 'a card names the attribute once, by its title');
 	pg_assert_same(array(array(9, 91)), $sent['again']['api'], 'the same option twice is one');
 	pg_assert_contains('attributes: Attribute 1 was sent twice', $sent['plain']['api']);
 	pg_assert_same(null, $sent['plain']['workspace']);

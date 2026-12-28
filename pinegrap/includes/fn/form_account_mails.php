@@ -326,23 +326,65 @@ function pg_form_account_known_mail($user_id, $email_address, array $form)
 }
 
 /**
- * The typed address of a paid form whose gift waits: it was sent signed out,
- * the address has an account, and that account does not have what the form
- * gives. A payment proves no more than the typed address does, so nothing is
- * given by itself. Read from the record as it is now: once staff gave it, or
- * the payment went back, nothing waits.
+ * Whether a paid membership would give the account's contact something: it is
+ * no member, or its membership ends earlier. Pure.
  *
- * @param int $form_id
- * @return string '' when nothing waits
+ * @param array  $has   member_id, expiration_date
+ * @param int    $days
+ * @param string $today Y-m-d
+ * @return bool
  */
-function pg_form_account_fee_waits($form_id)
+function pg_form_account_member_left_out(array $has, $days, $today)
 {
-    if (!pg_form_payment_ready()) {
-        return '';
+    $end = (string) ($has['expiration_date'] ?? '');
+
+    if ((string) ($has['member_id'] ?? '') === '') {
+        return true;
     }
 
+    return ($end !== '') && ($end !== '0000-00-00') && ($end < date('Y-m-d', strtotime($today . ' +' . (int) $days . ' days')));
+}
+
+/**
+ * Whether an end date shows that the paid days were given since the payment,
+ * also when it has passed. An access that ends earlier is no sign of it. Pure.
+ *
+ * @param mixed  $end      Y-m-d, '' or 0000-00-00 for none
+ * @param mixed  $days     the paid days, 0 for no end
+ * @param string $paid_day Y-m-d
+ * @return bool
+ */
+function pg_form_account_given_since($end, $days, $paid_day)
+{
+    $paid_end = pg_cf_private_expiry_date($paid_day, $days);
+
+    return ($paid_end !== '') && ((string) $end !== '0000-00-00') && ((string) $end >= $paid_end);
+}
+
+/**
+ * What a record whose fee is paid still gives to the account of the address
+ * typed in it, read as it is now. What was kept for that account at the
+ * payment (pg_form_gives_for_account()) counts as the form stood at the send;
+ * a record nothing was kept for goes by the form's settings of today.
+ *
+ * @param int $form_id
+ * @return array record, paid, paid_at, address, user_id (the account of the
+ *               address, 0 for none), owner_id (the record's own account), wait
+ *               (without a part the account was given since), kept, waits (the
+ *               account lacks it), had (it lacks nothing, or was given it
+ *               since), not_given (pg_form_gives_column()); empty without
+ *               such a record
+ */
+function pg_form_account_fee_gift($form_id)
+{
+    if (!pg_form_payment_ready()) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
+
     $row = db_item(
-        "SELECT forms.page_id, forms.user_id, forms.order_id, forms.paid_at, forms.quiz_score, " . pg_form_payment_ended_sql('forms') . " AS fee_ended,
+        "SELECT forms.id, forms.page_id, forms.reference_code, forms.contact_id, forms.user_id, forms.order_id, forms.paid_at, forms.quiz_score, " . pg_form_payment_ended_sql('forms') . " AS fee_ended, " . pg_form_payment_taken_back_sql('forms') . " AS taken_back,
             custom_form_pages.auto_registration, custom_form_pages.membership, custom_form_pages.membership_days,
             custom_form_pages.private, custom_form_pages.private_folder_id, custom_form_pages.private_days,
             custom_form_pages.quiz, custom_form_pages.quiz_pass_percentage
@@ -351,9 +393,8 @@ function pg_form_account_fee_waits($form_id)
         WHERE forms.id = '" . (int) $form_id . "'
         LIMIT 1");
 
-    if (!is_array($row) || ((int) $row['user_id'] > 0) || !$row['auto_registration'] || (pg_form_payment_state($row) !== 'paid')
-        || !pg_cf_quiz_passed($row['quiz_score'], $row['quiz'] ? $row['quiz_pass_percentage'] : 0)) {
-        return '';
+    if (!is_array($row)) {
+        return array();
     }
 
     $contact_value = '';
@@ -376,10 +417,88 @@ function pg_form_account_fee_waits($form_id)
 
     $address = trim(pg_cf_record_submitter_address($contact_value, '', $values));
     $user_id = ($address === '') ? 0 : (int) db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_email', $address));
+    $column = pg_form_gives_column($form_id);
+    $wait = $column['waits'];
+    $kept = !empty($wait['for_account']);
+    $had = false;
 
-    return (($user_id > 0) && pg_form_account_left_out($user_id, array(
-        'membership' => ((int) $row['membership'] === 1) && ((int) $row['membership_days'] > 0),
-    ) + $row)) ? $address : '';
+    if ($kept) {
+        $folder_id = (int) ($wait['folder'] ?? 0);
+
+        if (($folder_id > 0) && ((int) db_value("SELECT folder_id FROM folder WHERE folder_id = '" . $folder_id . "'") <= 0)) {
+            $folder_id = 0;
+        }
+
+        // Each part by itself: a member may still lack the folder, or paid for
+        // a later end.
+        $member = empty($wait['member_days']) ? null : db_item(
+            "SELECT contacts.member_id, contacts.expiration_date
+            FROM user
+            LEFT JOIN contacts ON contacts.id = user.user_contact
+            WHERE user.user_id = '" . $user_id . "'");
+        $member_waits = is_array($member) && pg_form_account_member_left_out($member, (int) $wait['member_days'], date('Y-m-d'));
+        $folder_days = (int) ($wait['folder_days'] ?? 0);
+        $folder_waits = pg_form_account_left_out($user_id, array('membership' => false, 'private' => 1, 'private_folder_id' => $folder_id, 'private_days' => $folder_days));
+        $folder_had = false;
+        $paid_day = date('Y-m-d', (int) $row['paid_at']);
+
+        if (is_array($member) && ((string) $member['member_id'] !== '') && pg_form_account_given_since($member['expiration_date'], $wait['member_days'], $paid_day)) {
+            $member_waits = false;
+            unset($wait['member_days'], $wait['member_page']);
+        }
+
+        if (($folder_id > 0) && pg_form_account_given_since(db_value(
+            "SELECT MAX(expiration_date) FROM aclfolder
+            WHERE (aclfolder_user = '" . $user_id . "') AND (aclfolder_folder = '" . $folder_id . "') AND (aclfolder_rights = 1)"), $folder_days, $paid_day)) {
+            $folder_waits = false;
+            $folder_had = true;
+            unset($wait['folder'], $wait['folder_days'], $wait['folder_page']);
+        }
+
+        $waits = $member_waits || $folder_waits;
+
+        if (!$waits && ($user_id > 0)) {
+            $had = ($folder_id > 0)
+                ? $folder_had || pg_folder_private_access($folder_id, $user_id, (int) db_value("SELECT user_role FROM user WHERE user_id = '" . $user_id . "'"))['access']
+                : is_array($member);
+        }
+    } else {
+        $waits = $row['auto_registration'] && pg_cf_quiz_passed($row['quiz_score'], $row['quiz'] ? $row['quiz_pass_percentage'] : 0)
+            && pg_form_account_left_out($user_id, array(
+                'membership' => ((int) $row['membership'] === 1) && ((int) $row['membership_days'] > 0),
+            ) + $row);
+    }
+
+    return array(
+        'record'   => $row,
+        'paid'     => (pg_form_payment_state($row) === 'paid') && empty($row['taken_back']),
+        'paid_at'  => (int) $row['paid_at'],
+        'address'  => $address,
+        'user_id'  => $user_id,
+        'owner_id' => (int) $row['user_id'],
+        'wait'     => $wait,
+        'kept'     => $kept || ($wait && ((int) $row['user_id'] > 0)),
+        'waits'    => ($user_id > 0) && $waits,
+        'had'      => $had,
+        'not_given' => $column['not_given'],
+    );
+}
+
+/**
+ * The typed address of a paid form whose gift waits: it was sent signed out,
+ * the address has an account, and that account does not have what the form
+ * gives. A payment proves no more than the typed address does, so nothing is
+ * given by itself. Read from the record as it is now: once staff gave it, or
+ * the payment went back, nothing waits.
+ *
+ * @param int $form_id
+ * @return string '' when nothing waits
+ */
+function pg_form_account_fee_waits($form_id)
+{
+    $gift = pg_form_account_fee_gift($form_id);
+
+    return ($gift && $gift['paid'] && ($gift['owner_id'] <= 0) && $gift['waits']) ? $gift['address'] : '';
 }
 
 /**
@@ -401,6 +520,27 @@ function pg_form_account_tell_paid(array $record)
 }
 
 /**
+ * The link that gives the account what waits for it
+ * (includes/fn/form_paid_link.php).
+ *
+ * @param int $form_id
+ * @return string '' when nothing is kept for the account, or the site has no
+ *                key of its own
+ */
+function pg_form_account_paid_link($form_id)
+{
+    $gift = pg_form_account_fee_gift($form_id);
+
+    if (!$gift || !$gift['kept']) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_paid_link.php');
+
+    return pg_form_paid_link_url($form_id, $gift['paid_at'], $gift['address']);
+}
+
+/**
  * The e-mail of pg_form_account_tell_paid(), when something waits.
  *
  * @param int   $form_id
@@ -415,11 +555,18 @@ function pg_form_account_paid_mail($form_id, array $order)
         return false;
     }
 
-    list($subject, $body) = pg_order_mail_lang($order, function () {
+    $has_days = pg_form_gives_has_days(pg_form_account_fee_gift($form_id)['wait']);
+
+    list($subject, $body) = pg_order_mail_lang($order, function () use ($form_id, $has_days) {
+        $url = pg_form_account_paid_link($form_id);
+
         return array(
             lang('Your form is paid'),
             lang('We received the payment for the form you sent.') . "\n\n" .
-            lang('The form was sent without signing in, and this e-mail address already has an account. What the form gives opens for that account once we have given it.'));
+            (($url !== '')
+                ? lang('The form was sent without signing in, and this e-mail address already has an account. Open this link and sign in to that account to get what the form gives:') . "\n" . $url
+                    . ($has_days ? "\n\n" . lang('The days of your access have not begun yet: they count from the day you open it.') : '')
+                : lang('The form was sent without signing in, and this e-mail address already has an account. What the form gives opens for that account once we have given it.')));
     });
 
     return (bool) email(array(
@@ -433,16 +580,133 @@ function pg_form_account_paid_mail($form_id, array $order)
 }
 
 /**
- * The same for staff, on the submission's screen and in their copy.
+ * Whether a paid record still keeps what its payment gives
+ * (pg_form_gives_kept()): the giving broke off. Once its account or contact
+ * has the folder and the membership, given by hand, nothing is missing.
  *
  * @param int $form_id
- * @return string plain text, '' when nothing waits
+ * @return bool
+ */
+function pg_form_account_gift_missing($form_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
+
+    $wait = pg_form_payment_ready() ? pg_form_gives_kept($form_id) : array();
+
+    if (!$wait) {
+        return false;
+    }
+
+    $row = db_item(
+        "SELECT forms.order_id, forms.paid_at, " . pg_form_payment_ended_sql('forms') . " AS fee_ended,
+            user.user_id, user.user_role, contacts.member_id
+        FROM forms
+        LEFT JOIN user ON user.user_id = forms.user_id
+        LEFT JOIN contacts ON contacts.id = IF(forms.contact_id > 0, forms.contact_id, user.user_contact)
+        WHERE forms.id = '" . (int) $form_id . "'
+        LIMIT 1");
+
+    if (!is_array($row) || (pg_form_payment_state($row) !== 'paid')) {
+        return false;
+    }
+
+    // It waits for the account of the typed address, which staff read as such,
+    // unless no account has that address any more.
+    if (!empty($wait['for_account']) && ((int) $row['user_id'] <= 0)) {
+        $gift = pg_form_account_fee_gift($form_id);
+
+        return $gift && ($gift['user_id'] <= 0);
+    }
+
+    $folder_id = (int) ($wait['folder'] ?? 0);
+    $folder = ($folder_id > 0) && ((int) $row['user_id'] > 0);
+    $member = !empty($wait['member_days']);
+
+    return (!$folder && !$member)
+        || ($folder && !pg_folder_private_access($folder_id, (int) $row['user_id'], (int) $row['user_role'])['access'])
+        || ($member && ((string) $row['member_id'] === ''));
+}
+
+/**
+ * What the payment or the link could not give, and why: an offer that was
+ * switched off or over, and a folder left behind, which nobody gives a right
+ * on. The folder is not named: its name is the note's or conversation's.
+ *
+ * @param array $gift pg_form_account_fee_gift()
+ * @return string plain text, '' when nothing was left out
+ */
+function pg_form_account_not_given_line(array $gift)
+{
+    if (!$gift || !$gift['paid']) {
+        return '';
+    }
+
+    $lines = array();
+    $offer_code = isset($gift['not_given']['offer_off'])
+        ? (string) db_value("SELECT code FROM offers WHERE id = '" . (int) $gift['not_given']['offer_off'] . "'")
+        : '';
+
+    if ($offer_code !== '') {
+        $lines[] = lang(array(
+            'string' => 'No key code was created: the offer {var:1} of this form was switched off or over when the fee was paid.',
+            'vars' => array($offer_code)));
+    }
+
+    // One that still waits for the account is asked now.
+    $folder_id = (int) ($gift['not_given']['folder_left'] ?? 0);
+    $waiting_id = ($gift['owner_id'] <= 0) ? (int) ($gift['wait']['folder'] ?? 0) : 0;
+
+    if (($folder_id > 0) || (($waiting_id > 0) && (pg_folders_right_refused_ids(array($waiting_id), array('id' => 0)) !== array()))) {
+        $lines[] = lang('No access to the private folder was given: the folder of this form belonged to a deleted note or conversation.');
+    }
+
+    return implode(' ', $lines);
+}
+
+/**
+ * The same for staff, on the submission's screen and in their copy, with
+ * what could not be given.
+ *
+ * @param int $form_id
+ * @return string plain text, '' when there is nothing to tell
  */
 function pg_form_account_staff_line($form_id)
 {
+    $gift = pg_form_account_fee_gift($form_id);
+
+    return trim(pg_form_account_waits_line($form_id, $gift) . ' ' . pg_form_account_not_given_line($gift));
+}
+
+/**
+ * The part of pg_form_account_staff_line() about what waits or broke off.
+ *
+ * @param int   $form_id
+ * @param array $gift    pg_form_account_fee_gift()
+ * @return string plain text, '' when nothing waits
+ */
+function pg_form_account_waits_line($form_id, array $gift)
+{
     $address = pg_form_account_fee_waits($form_id);
 
-    return ($address === '') ? '' : lang(array(
+    if ($address === '') {
+        if ($gift && $gift['paid'] && ($gift['owner_id'] <= 0) && $gift['had']) {
+            return lang(array(
+                'string' => 'The account of {var:1} was given what this form gives by hand, or had it already, even if it has ended since. The link in the e-mail to that address gives nothing more.',
+                'vars' => array($gift['address'])));
+        }
+
+        return pg_form_account_gift_missing($form_id)
+            ? lang('The fee is paid, but the sender did not get what this form gives. Give it by hand.')
+            : '';
+    }
+
+    if (pg_form_account_paid_link($form_id) !== '') {
+        return lang(array(
+            'string' => 'Paid on {var:2}, waits for the sender\'s sign-in: the form was sent without signing in, and {var:1} already has an account. The link in the e-mail to that address gives what the form gives. You can also give it by hand once you know that the account is the sender\'s.',
+            'vars' => array($address, get_absolute_time(array('timestamp' => $gift['paid_at'], 'type' => 'date', 'format' => 'plain_text')))));
+    }
+
+    return lang(array(
         'string' => 'What this form gives has not been given: it was sent without signing in, and {var:1} already has an account. Give it by hand once you know that the account is the sender\'s.',
         'vars' => array($address)));
 }

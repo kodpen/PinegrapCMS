@@ -35,7 +35,7 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 foreach (array(
     'imports (id INTEGER PRIMARY KEY, kind, file_name, status, mapping, counts, report, cursor, user_id INTEGER, created_at, started_at, finished_at)',
     'import_items (id INTEGER PRIMARY KEY, import_id INTEGER, kind, item_id INTEGER, source_key)',
-    'contacts (id INTEGER PRIMARY KEY, first_name, last_name, company, email_address, opt_in INTEGER)',
+    'contacts (id INTEGER PRIMARY KEY, first_name, last_name, company, email_address, opt_in INTEGER, business_country)',
     'consent_log (id INTEGER PRIMARY KEY, person_token, contact_id INTEGER, channel, purpose, status, source)',
     'audit_log (id INTEGER PRIMARY KEY, action, entity_type, entity_id INTEGER, after_json)',
     'contacts_contact_groups_xref (contact_id INTEGER)',
@@ -89,6 +89,7 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
     db("UPDATE contacts SET opt_in = 0 WHERE email_address = '" . e($address) . "'");
     return $ids;
 }
+function pg_catalog_product_binned($id) { return false; }
 function pg_import_column_lengths($rows) { return array(); }
 function pg_not_found_log_item_named($name) { return $name === 'news/hello'; }
 function pg_sw_request_segment($name) { return substr($name, strpos($name, '/') + 1); }
@@ -134,7 +135,7 @@ $customer = function ($email, $accepts) {
 };
 
 // ---- The file's no ----
-db("INSERT INTO contacts VALUES (1, 'Ann', 'B', '', 'ann@x.test', 1), (2, 'Bea', 'B', '', 'bea@x.test', 1), (3, 'Cid', 'B', '', 'cid@x.test', 1)");
+db("INSERT INTO contacts (id, first_name, last_name, company, email_address, opt_in) VALUES (1, 'Ann', 'B', '', 'ann@x.test', 1), (2, 'Bea', 'B', '', 'bea@x.test', 1), (3, 'Cid', 'B', '', 'cid@x.test', 1)");
 $out['no'] = pg_import_write($import, array(9), $customer('ann@x.test', 'no'));
 $out['no_opt_in'] = (int) pg_test_contact_of(1)['opt_in'];
 db("UPDATE contacts SET opt_in = 1 WHERE id = 1");
@@ -148,7 +149,7 @@ $out['seen_no'] = pg_import_write($import, array(8, 9), $customer('cid@x.test', 
 $out['seen_no_opt_in'] = (int) pg_test_contact_of(3)['opt_in'];
 
 // ---- Undo of a contact ----
-db("INSERT INTO contacts VALUES (10, 'Free', '', '', 'f@x.test', 1), (11, 'Form', '', '', 'g@x.test', 1), (12, 'Merged', '', '', 'h@x.test', 1), (13, 'Ref', '', '', 'i@x.test', 1), (14, 'Mailed', '', '', 'j@x.test', 1), (15, 'OtherRef', '', '', 'k@x.test', 1)");
+db("INSERT INTO contacts (id, first_name, last_name, company, email_address, opt_in) VALUES (10, 'Free', '', '', 'f@x.test', 1), (11, 'Form', '', '', 'g@x.test', 1), (12, 'Merged', '', '', 'h@x.test', 1), (13, 'Ref', '', '', 'i@x.test', 1), (14, 'Mailed', '', '', 'j@x.test', 1), (15, 'OtherRef', '', '', 'k@x.test', 1)");
 db("INSERT INTO forms VALUES (1, 5, 11, 'hello')");
 db("INSERT INTO audit_log VALUES (1, 'merge', 'contact', 12, '{}'), (2, 'update', 'contact', 10, '{}')");
 db("INSERT INTO ws_refs VALUES (1, 'contact', 13), (2, 'task', 15)");

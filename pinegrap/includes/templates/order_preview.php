@@ -252,6 +252,9 @@ if (!defined('PG_INIT_LOADED')) {
                                                 <?php if ($item['preorder_label']): ?>
                                                     <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
                                                 <?php endif ?>
+                                                <?php if ($item['customer_quantity_label']): ?>
+                                                <div class="customer_quantity_label"><?=h($item['customer_quantity_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -515,10 +518,16 @@ if (!defined('PG_INIT_LOADED')) {
                     </tr>
                 <?php endif ?>
 
-                <?php if ($gift_card_discount_info): ?>
+                <?php if ($store_credit_info): ?>
                     <tr>
-                        <th scope="row" class="text-right"><?=h($number_of_applied_gift_cards > 1 ? lang('Gift Cards') : lang('Gift Card'))?>:</th>
-                        <td class="text-right">-<?=$gift_card_discount_info?></td>
+                        <th scope="row" class="text-right"><?=h(lang('Store credit'))?>:</th>
+                        <td class="text-right">-<?=$store_credit_info?></td>
+                    </tr>
+                <?php endif ?>
+                <?php if ($plain_gift_card_info): ?>
+                    <tr>
+                        <th scope="row" class="text-right"><?=h($gift_card_label)?>:</th>
+                        <td class="text-right">-<?=$plain_gift_card_info?></td>
                     </tr>
                 <?php endif ?>
 
@@ -618,7 +627,7 @@ if (!defined('PG_INIT_LOADED')) {
                         <?php endif ?>
 
                         <?php if ($pay_with_iyzico): ?>
-                            data-iyzico-label="<?=h(lang('Continue to Iyzico'))?>"
+                            data-iyzico-label="<?=h(lang('Continue to iyzico'))?>"
                         <?php endif ?>
                     >
                         <?=h($purchase_now_button_label)?>
@@ -824,6 +833,9 @@ if (!defined('PG_INIT_LOADED')) {
                                                 <?php endif ?>
                                                 <?php if ($item['preorder_label']): ?>
                                                     <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
+                                                <?php if ($item['customer_quantity_label']): ?>
+                                                <div class="customer_quantity_label"><?=h($item['customer_quantity_label'])?></div>
                                                 <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
@@ -1153,7 +1165,7 @@ if (!defined('PG_INIT_LOADED')) {
         <?php if ($applied_gift_cards): ?>
 
             <h2>
-                <?=h($number_of_applied_gift_cards > 1 ? lang('Applied Gift Cards') : lang('Applied Gift Card'))?>
+                <?=h($applied_gift_cards_label)?>
             </h2>
 
             <?php if ($number_of_applied_gift_cards > 1): ?>
@@ -1406,7 +1418,7 @@ if (!defined('PG_INIT_LOADED')) {
                     // If this is the only payment method, then just show the Iyzico image.
                     if ($number_of_payment_methods == 1):
                 ?>
-                    <h3><img src="<?=h($pay_with_iyzico_image_url)?>" alt="<?=h(lang('Pay with Iyzico'))?>"></h3>
+                    <h3><img src="<?=h($pay_with_iyzico_image_url)?>" alt="<?=h(lang('Pay with iyzico'))?>"></h3>
 
                 <?php
                     // Otherwise there are multiple payment methods, so show radio button.
@@ -1415,7 +1427,7 @@ if (!defined('PG_INIT_LOADED')) {
                     <div class="radio">
                         <label>
                             <input type="radio" name="payment_method" value="Pay With Iyzico">
-                            <img src="<?=h($pay_with_iyzico_image_url)?>" alt="<?=h(lang('Pay with Iyzico'))?>">
+                            <img src="<?=h($pay_with_iyzico_image_url)?>" alt="<?=h(lang('Pay with iyzico'))?>">
                         </label>
                     </div>
                 <?php endif ?>
@@ -1505,7 +1517,7 @@ if (!defined('PG_INIT_LOADED')) {
                     <?php endif ?>
 
                     <?php if ($pay_with_iyzico): ?>
-                        data-iyzico-label="<?=h(lang('Continue to Iyzico'))?>"
+                        data-iyzico-label="<?=h(lang('Continue to iyzico'))?>"
                     <?php endif ?>
                 >
                     <?=h($purchase_now_button_label)?>

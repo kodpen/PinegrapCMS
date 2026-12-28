@@ -61,6 +61,9 @@ if ($_POST) {
             && waf_rate_exceeded('site', 'whatsapp-templates', 30, 3600)) {
             $liveform->add_warning(lang('The templates were not read: the limit of thirty reads an hour was reached. Try again in the next hour.'));
         } else {
+            // The browser's other requests do not wait for Meta.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+            $templates_session = pg_session_release();
             $templates_read = pg_whatsapp_templates_refresh();
 
             if ($templates_read['ok']) {
@@ -71,6 +74,8 @@ if ($_POST) {
             } else {
                 $liveform->add_warning($templates_read['error']);
             }
+
+            pg_session_settle($templates_session);
         }
     }
 

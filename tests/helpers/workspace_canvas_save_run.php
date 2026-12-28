@@ -30,6 +30,7 @@ function ws_message($id) { return array('id' => $id, 'file_id' => 5, 'channel_id
 function ws_channel($id) { return array('id' => $id); }
 function ws_can_read_channel($viewer, $channel) { return !empty($viewer['reads']); }
 function ws_change_log($text) {}
+function pg_picture_load() {}
 function pg_file_local_copy($id) { return '/canvas.png'; }
 
 function ws_canvas_open_doc($file_id)

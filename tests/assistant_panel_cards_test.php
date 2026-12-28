@@ -156,7 +156,11 @@ function test_assistant_cards_bulk_change_card()
 	pg_assert_false(ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applying'), array('progress' => $progress, 'mine' => false)), '')['step'], 'only the one who applied it carries it on');
 
 	$done = ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applied', 'decided' => '15:24', 'can_apply' => false, 'can_dismiss' => false), array('progress' => $progress)), '');
-	pg_assert_same('Applied · 15:24', $done['line']);
+	pg_assert_same('Applied · 15:24 · 2 could not be changed', $done['line'], 'the folded line says what was not done');
+	pg_assert_false($done['nothing']);
+	$none = ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applied', 'decided' => '15:24'), array('progress' => array('done' => 0, 'skipped' => 42, 'failed' => 0, 'total' => 42, 'errors' => array()))), '');
+	pg_assert_same('Applied · 15:24 · nothing was changed', $none['line'], 'never plainly applied when nothing was');
+	pg_assert_true($none['nothing'], 'and no tick beside it');
 	pg_assert_same('30 changed · 8 left as they were · 2 could not be changed', $done['note']);
 	pg_assert_false($done['step']);
 
@@ -164,8 +168,29 @@ function test_assistant_cards_bulk_change_card()
 	pg_assert_contains("'step' => 'ws_ai_bulk_step'", pg_test_function_source('ws_talk_decide_actions'));
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
-	pg_assert_contains('askQuestion(data.confirm, words)', $script, 'Apply asks with the look\'s confirm');
+	pg_assert_contains('askQuestion([data.confirm].concat(chosenWords(choices)).join(" "), words, data.yes, data.confirm === data.warning)', $script, 'Apply asks with the look\'s confirm');
 	pg_assert_contains('decide(data.id, "step")', $script, 'the card carries the work on');
+}
+
+function test_assistant_cards_warning_asks_once_more()
+{
+	// The question of Apply is the one a channel asks: the card's own warning.
+	$lasting = 'Takes 1 date off the calendar and tells 3 people by e-mail. No money is given back and it cannot be undone.';
+	$card = ws_talk_change_card(pg_test_talk_change(array('type' => 'calendar_day', 'action' => 'create', 'lasting' => true, 'warning' => $lasting)), '');
+	pg_assert_same($lasting, $card['confirm'], 'a card that cannot be undone');
+
+	$mild = 'The product goes on sale in the shop as soon as this is applied.';
+	$card = ws_talk_change_card(pg_test_talk_change(array('warning' => $mild)), '');
+	pg_assert_same($mild, $card['confirm'], 'a card with a mild warning');
+
+	$bin = 'This moves the record to the Recycle Bin, where it can be restored.';
+	pg_assert_same($bin, ws_talk_change_card(pg_test_talk_change(array('action' => 'delete', 'warning' => $bin)), '')['confirm'], 'a deletion');
+
+	pg_assert_same('', ws_talk_change_card(pg_test_talk_change(), '')['confirm'], 'a card with no warning is applied at one press');
+	pg_assert_same('', ws_talk_change_card(pg_test_talk_change(array('status' => 'applied', 'warning' => $mild)), '')['confirm'], 'a decided card asks nothing');
+
+	// A bulk change asks with its number, a warning beside it or not.
+	pg_assert_same('This changes 42 records at once. Go on?', ws_talk_change_card(pg_test_talk_bulk_change(array('warning' => $mild)), '')['confirm'], 'a bulk change');
 }
 
 function test_assistant_cards_mcp_call_card()
@@ -187,7 +212,7 @@ function test_assistant_cards_mcp_call_card()
 	pg_assert_same('Runs with your own account on @linear.', $card['note']);
 	pg_assert_same('This runs create_issue on @linear with your own account.', $card['warning']);
 	pg_assert_true($card['alone'], 'never taken by Apply all');
-	pg_assert_same('', $card['confirm']);
+	pg_assert_same($call['warning'], $card['confirm'], 'Apply asks with the card\'s own sentence, as in a channel');
 
 	$blocked = ws_talk_change_card(pg_test_talk_change(array_merge($call, array('can_apply' => false, 'account' => null, 'blocked' => 'Connect your own account to @linear to run it: the call runs with it.'))), '');
 	pg_assert_false($blocked['can_apply'], 'no Apply before the account is connected');
@@ -202,7 +227,7 @@ function test_assistant_cards_decided_through_the_workspace_card()
 	// Only a change of the person's own talk, and only through the
 	// Workspace card's actions: no second road writes a change.
 	pg_assert_contains("(int) \$row['channel_id'] !== (int) \$talk['id']", $decide, 'a change of another channel is refused');
-	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit'), ws_talk_decide_actions());
+	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'for_good' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit'), ws_talk_decide_actions());
 	pg_assert_contains('$actions = ws_talk_decide_actions();', $decide);
 	pg_assert_contains('ws_handle_action($actions[$decision]', $decide);
 	// Opened as a flow: the editor's address of the flow the Workspace's
@@ -263,7 +288,7 @@ function test_assistant_cards_decided_together()
 	pg_assert_contains('ws_handle_action($actions[$decision], array(\'change_id\' => (int) $card[\'id\']))', $all);
 	pg_assert_contains("!ws_talk_bulk_takes(\$card) || empty(\$card[\$key])", $all, 'only a card still waiting with that button, the set the row counts');
 	pg_assert_contains('ws_talk_answer_all_cards($viewer, (int) $message_id)', $all, 'every card of the answer comes back');
-	pg_assert_contains('ws_talk_answer_design_cards((int) $message_id)', pg_test_function_source('ws_talk_answer_all_cards'), 'the answer\'s design proposals stay in its list after Apply all');
+	pg_assert_contains('ws_talk_answer_design_cards($viewer, (int) $message_id)', pg_test_function_source('ws_talk_answer_all_cards'), 'the answer\'s design proposals stay in its list after Apply all');
 	pg_assert_false(strpos($all, 'UPDATE ') !== false, 'nothing written here');
 	pg_assert_false(strpos($all, 'break;') !== false || strpos($all, 'return array(\'ok\' => false', strpos($all, 'foreach')) !== false, 'a failure does not stop the rest');
 	pg_assert_contains("'trouble'", $all, 'what failed keeps its sentence on its card');
@@ -273,12 +298,12 @@ function test_assistant_cards_decided_together()
 	pg_assert_contains("'bulk' => \$done['bulk']", $panel, 'a single decision keeps the row up');
 	// Only the keys the decision answered: a design proposal's has no bulk,
 	// so the row stays as it is.
-	pg_assert_contains("array_intersect_key(\$done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left', 'flow_id', 'notes')))", $panel, 'a design proposal\'s decision leaves the row as it is');
+	pg_assert_contains("array_intersect_key(\$done, array_flip(array('card', 'cards', 'bulk', 'others', 'flow_url', 'left', 'flow_id', 'notes')))", $panel, 'a design proposal\'s decision leaves the row as it is');
 	pg_assert_contains('pg_design_ai_talk_decide($viewer, $talk, $proposal, $decision)', $panel, 'the design proposal\'s road stays');
 	pg_assert_contains("ws_talk_bulk(\$cards)", pg_test_function_source('ws_talk_extras'), 'each answer carries its row');
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
-	pg_assert_contains('askApply(words, bulk.apply)', $cards, 'Apply all asks first');
+	pg_assert_contains('askApply(words, bulk, list)', $cards, 'Apply all asks first, with the cards whose switch it would leave behind');
 	pg_assert_contains('run("dismiss");', $cards, 'Dismiss all does not');
 	pg_assert_contains('busy(true);', $cards, 'every button is off while it runs');
 	pg_assert_contains('message_id: messageId, all: 1', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
@@ -440,17 +465,17 @@ function test_assistant_cards_flow_draft()
 	pg_assert_same('', $bulk['flow_url'], 'nor links one');
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
-	pg_assert_contains('var open = data.can_open ? button("pg-button-fill", data.open_flow) : null;', $cards);
-	pg_assert_contains('act("open", deciding);', $cards);
+	pg_assert_contains('buttons.push({rank: "yes", text: data.open_flow, run: function () {', $cards);
+	pg_assert_contains('act("open", deciding());', $cards);
 	pg_assert_contains('window.location.href = after.go;', $cards, 'opened: the flow\'s editor');
-	pg_assert_contains('flow.href = data.flow_url;', $cards, 'the decided line links the flow');
+	pg_assert_contains('ways.push({text: data.flow_link, href: data.flow_url});', $cards, 'the decided line links the flow');
 	pg_assert_contains('after.go = answer.data.flow_url;', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
 }
 
 function test_assistant_cards_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
+	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_memory.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_chain.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_watch_switch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
 
@@ -461,8 +486,6 @@ function test_assistant_cards_script()
 	pg_assert_contains('open.setAttribute("aria-haspopup", "listbox");', $cards);
 	pg_assert_contains('if (assistants.length < 2) {', $cards, 'one assistant: no caret');
 
-	// A decided card keeps no Apply, Compare or Dismiss in the tab order.
-	pg_assert_contains('if (data.status === "pending") {', $cards);
 	pg_assert_contains('action: "assistant_talk_decide"', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
 
 	// The link buttons open the server's addresses, in the same tab.

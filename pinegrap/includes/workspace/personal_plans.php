@@ -110,6 +110,12 @@ function ws_personal_plan_people_ids($plan_id)
         return array();
     }
 
+    $ahead = ws_row_ahead('plan_people', $plan_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     return array_map('intval', (array) db_values("SELECT user_id FROM ws_personal_plan_people WHERE plan_id = '" . (int) $plan_id . "' ORDER BY user_id"));
 }
 
@@ -128,6 +134,31 @@ function ws_personal_plan_can_edit($user_id, $plan, $team = null)
 }
 
 /**
+ * Reads plans and the members chosen for them together, for
+ * ws_personal_plan() to answer from (rows_ahead.php). Whether a person may
+ * see one is asked of each as ever.
+ *
+ * @param int[] $plan_ids
+ */
+function ws_personal_plans_ahead($plan_ids)
+{
+    $plans = ws_personal_plans_ready() ? ws_rows_ahead_read('plan', "SELECT * FROM ws_personal_plans", 'id', $plan_ids) : array();
+
+    if (!$plans) {
+        return;
+    }
+
+    $people = array();
+
+    foreach ((array) db_items("SELECT plan_id, user_id FROM ws_personal_plan_people
+        WHERE plan_id IN (" . implode(',', array_keys($plans)) . ") ORDER BY user_id") as $row) {
+        $people[(int) $row['plan_id']][] = (int) $row['user_id'];
+    }
+
+    ws_rows_ahead_keep('plan_people', array_keys($plans), $people, array());
+}
+
+/**
  * One plan, if the reader may see it.
  *
  * @param int $user_id the reader
@@ -140,7 +171,11 @@ function ws_personal_plan($user_id, $plan_id)
         return null;
     }
 
-    $plan = db_item("SELECT * FROM ws_personal_plans WHERE id = '" . (int) $plan_id . "'");
+    $plan = ws_row_ahead('plan', $plan_id);
+
+    if ($plan === false) {
+        $plan = db_item("SELECT * FROM ws_personal_plans WHERE id = '" . (int) $plan_id . "'");
+    }
 
     return ws_personal_plan_can_see($user_id, $plan) ? $plan : null;
 }
@@ -901,6 +936,8 @@ function ws_personal_plan_for_reader($user_id, $plan, $viewer = null)
  */
 function ws_personal_plans_place($days, $plans, $reader = 0, $names = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
+
     foreach ($plans as $plan) {
         foreach (array_keys($days) as $date) {
             $day_start = strtotime($date . ' 00:00:00');
@@ -1036,6 +1073,18 @@ function ws_personal_plan_reminded_time($plan, $written_at, $skips = array())
 }
 
 /**
+ * The line of a reminder for an application: a person's own plan is read by no
+ * application, so it says only that a reminder of theirs came.
+ *
+ * @param string $base the panel's address, "/" at its end
+ * @return array
+ */
+function ws_personal_plan_app_words($base)
+{
+    return array('title' => lang('A reminder of your own plan'), 'body' => '', 'url' => $base . 'workspace_my_calendar.php', 'icon' => 'bi-alarm');
+}
+
+/**
  * What a reminder line says (ws_inbox_describe()): read through the gate, so
  * a line nobody may read any more says nothing of the plan.
  *
@@ -1046,6 +1095,12 @@ function ws_personal_plan_reminded_time($plan, $written_at, $skips = array())
  */
 function ws_personal_plan_inbox_describe($viewer, $row, $base)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+
+    if (ws_change_reader_scopes() !== null) {
+        return ws_personal_plan_app_words($base);
+    }
+
     $plan = ws_personal_plan((int) $viewer['id'], (int) ($row['plan_id'] ?? 0));
 
     if (!$plan) {
@@ -1056,7 +1111,9 @@ function ws_personal_plan_inbox_describe($viewer, $row, $base)
     $day = '';
 
     if (ws_personal_plan_repeat_ready() && ws_personal_plan_repeats($plan)) {
-        $time = ws_personal_plan_reminded_time($plan, (int) ($row['created_at'] ?? 0), ws_personal_plan_skips(array((int) $plan['id']))[(int) $plan['id']] ?? array());
+        $skips = ws_row_ahead('plan_skips', $plan['id']);
+        $skips = ($skips !== false) ? $skips : (ws_personal_plan_skips(array((int) $plan['id']))[(int) $plan['id']] ?? array());
+        $time = ws_personal_plan_reminded_time($plan, (int) ($row['created_at'] ?? 0), $skips);
 
         if ($time) {
             $plan = array_merge($plan, array('starts_at' => $time['starts_at'], 'ends_at' => $time['ends_at']));
@@ -1087,9 +1144,11 @@ function ws_personal_plan_inbox_describe($viewer, $row, $base)
  */
 function ws_personal_plan_drawer_js_strings()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+
     return ws_personal_plan_js_strings()
         + (function_exists('ws_personal_plan_steps_js_strings') ? ws_personal_plan_steps_js_strings() : array())
-        + (function_exists('ws_personal_plan_contact_js_strings') ? ws_personal_plan_contact_js_strings() : array());
+        + ws_personal_plan_contact_js_strings();
 }
 
 /**
@@ -1114,7 +1173,7 @@ function ws_personal_plan_js_strings()
         'plan_remind'    => lang('Reminder'),
         'plan_no_remind' => lang('No reminder'),
         // A lead the list does not offer, set over the API: its minutes.
-        'plan_remind_minutes' => ws_js_template('{var:1} minutes before', 1),
+        'plan_remind_minutes' => ws_js_template('{var:1} minute{suffix:1} before', 1),
         'plan_private'   => lang('Only you see this plan.'),
         'plan_saved'     => lang('The plan is saved.'),
         'plan_deleted'   => lang('The plan is deleted.'),

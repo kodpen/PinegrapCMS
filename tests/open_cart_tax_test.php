@@ -21,7 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/open_cart_tax.php');
 
 function open_cart_tax_test_columns()
 {
-	return array('tax_rate' => true, 'tax_country' => true, 'vat_id' => true);
+	return array('tax_rate' => true, 'tax_country' => true, 'tax_reason' => true, 'vat_id' => true);
 }
 
 // With Tax off nothing takes the lines' tax again and the pages print no tax
@@ -37,7 +37,8 @@ function test_open_carts_lose_their_tax_when_tax_is_off()
 
 	pg_assert_contains('UPDATE order_items', $sql);
 	pg_assert_contains("orders.status = 'incomplete'", $sql, 'a placed order keeps the tax it was charged');
-	foreach (array('order_items.tax_total = 0', 'order_items.tax = 0', 'order_items.tax_rate = 0', "order_items.tax_country = ''") as $set) {
+	pg_assert_contains("OR (order_items.tax_reason <> '')", $sql, 'a line without tax has only its reason to lose');
+	foreach (array('order_items.tax_total = 0', 'order_items.tax = 0', 'order_items.tax_rate = 0', "order_items.tax_country = ''", "order_items.tax_reason = ''") as $set) {
 		pg_assert_contains($set, $sql);
 	}
 	pg_assert_contains("COALESCE(orders.transaction_id, '') = ''", $sql, 'a cart sent to a payment service keeps the total it was sent with');
@@ -47,6 +48,7 @@ function test_open_carts_lose_their_tax_when_tax_is_off()
 	$sql = pg_open_cart_tax_statements(false, true, array(), 1800000000)[0][0];
 	pg_assert_false(strpos($sql, 'tax_rate') !== false, 'columns of a later step are left out before the upgrade');
 	pg_assert_false(strpos($sql, 'tax_country') !== false);
+	pg_assert_false(strpos($sql, 'tax_reason') !== false);
 }
 
 function test_open_carts_keep_their_tax_while_tax_is_on()

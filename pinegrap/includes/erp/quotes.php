@@ -28,6 +28,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_search.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 
 if (!defined('ERP_QUOTE_VALID_DAYS')) {
     define('ERP_QUOTE_VALID_DAYS', 30);
@@ -371,7 +372,11 @@ function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
     }
 
     $header = $built_header['header'];
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
+
+    // A caller that does not know the on-behalf mark leaves the stored one.
+    $stored_quote = ((int) $quote_id > 0) ? erp_quote((int) $quote_id) : null;
+    $data['lines'] = erp_on_behalf_fill_lines($data['lines'] ?? array(), is_array($stored_quote) ? erp_quote_lines($stored_quote) : array());
+    $built = erp_manual_lines_build($data['lines'], pg_currency_minor_step($header['currency']));
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
@@ -673,7 +678,7 @@ function erp_quote_invoice_data($quote, $user_id)
     $data['due_date'] = '';
     $data['series'] = defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF';
     $data['created_by'] = (int) $user_id;
-    $data['lines'] = erp_quote_lines_known(erp_quote_lines($quote))['lines'];
+    $data['lines'] = erp_on_behalf_as_stored(erp_quote_lines_known(erp_quote_lines($quote))['lines']);
     $data['quote_id'] = (int) $quote['id'];
 
     if (strtoupper((string) $quote['currency']) !== $base) {
@@ -908,6 +913,25 @@ function erp_quote_mail_defaults($quote)
 }
 
 /**
+ * Why the quote cannot be e-mailed now, whoever it would go to, or ''.
+ *
+ * @param array $quote
+ * @return string
+ */
+function erp_quote_mail_refusal($quote)
+{
+    if (in_array(erp_quote_state($quote), array('cancelled', 'rejected'), true)) {
+        return lang('A rejected or cancelled quote is not sent. Open it again first.');
+    }
+
+    if (!function_exists('erp_mail_ready') || !erp_mail_ready()) {
+        return lang('Sending documents by e-mail comes with the software update; run the update to use it.');
+    }
+
+    return (function_exists('erp_reconciliation_sender') && (erp_reconciliation_sender() !== '')) ? '' : lang('The store has no e-mail address to send from. Set one under Settings.');
+}
+
+/**
  * E-mail the quote, with its PDF, and record it with the quote.
  *
  * @param int    $quote_id
@@ -934,12 +958,10 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
         return $fail(lang('The quote could not be found.'));
     }
 
-    if (in_array(erp_quote_state($quote), array('cancelled', 'rejected'), true)) {
-        return $fail(lang('A rejected or cancelled quote is not sent. Open it again first.'));
-    }
+    $refusal = erp_quote_mail_refusal($quote);
 
-    if (!function_exists('erp_mail_ready') || !erp_mail_ready()) {
-        return $fail(lang('Sending documents by e-mail comes with the software update; run the update to use it.'));
+    if ($refusal !== '') {
+        return $fail($refusal);
     }
 
     $addresses = erp_mail_addresses($to);
@@ -951,11 +973,7 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
     $defaults = erp_quote_mail_defaults($quote);
     $subject = (trim((string) $subject) !== '') ? mb_substr(trim((string) $subject), 0, 255) : $defaults['subject'];
     $message = (trim((string) $message) !== '') ? mb_substr(trim((string) $message), 0, 5000) : $defaults['message'];
-    $sender = function_exists('erp_reconciliation_sender') ? erp_reconciliation_sender() : '';
-
-    if ($sender === '') {
-        return $fail(lang('The store has no e-mail address to send from. Set one under Settings.'));
-    }
+    $sender = erp_reconciliation_sender();
 
     $mail_id = erp_mail_record('quote', (int) $quote['id'], 'manual', implode(', ', $addresses['addresses']), $subject, $message, $user_id);
 
@@ -1026,8 +1044,16 @@ function erp_quote_mail_html($quote, $message, $sender, $link_url = '')
         array(lang('Sales quote'), (string) $quote['full_number']),
         array(lang('Date'), erp_document_date($quote['issue_date'])),
         array(lang('Valid until'), erp_document_date($quote['valid_until'])),
-        array(lang('Total'), erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency'])),
     );
+
+    // As on the attached paper: the part of the total passed on.
+    $on_behalf = erp_on_behalf_sums(erp_quote_lines($quote));
+
+    if ($on_behalf['count'] > 0) {
+        $rows[] = array(lang('Paid on the customer\'s behalf'), erp_money_out_currency($on_behalf['on_behalf'], (string) $quote['currency']));
+    }
+
+    $rows[] = array(lang('Total'), erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency']));
 
     $output_rows = '';
     foreach ($rows as $row) {

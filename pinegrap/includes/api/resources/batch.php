@@ -22,6 +22,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(dirname(__FILE__)) . '/route_files.php');
+
 // The most entries one batch takes.
 function api_batch_limit() {
 
@@ -314,9 +316,18 @@ function api_batch_entry_refusal($index, $error) {
 
 }
 
+// The permission an entry's route asks for, as a call of its own is asked
+// (api_require_route()).
+function api_batch_require_scope($scope, $route) {
+
+	api_require_scope(api_route_scope($route, api_current_scopes()));
+
+}
+
 // Runs one entry and answers array('status', 'etag', 'body'). $count_hit is
 // called first (the rate limit; it may refuse with 429), $require_scope with
-// the route's scope. Everything the entry sets is put back afterwards.
+// the route's scope and the route. Everything the entry sets is put back
+// afterwards.
 function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope) {
 
 	$saved = array(
@@ -326,6 +337,8 @@ function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope
 		'body_keys'     => api_request_body_keys(),
 		'route'         => api_current_route(),
 		'headers'       => api_extra_headers(),
+		'app'           => api_current_app(),
+		'scopes'        => api_current_scopes(),
 		'if_none_match' => api_header('If-None-Match'),
 		'fields_set'    => array_key_exists('fields', $_GET),
 		'fields'        => isset($_GET['fields']) ? $_GET['fields'] : null
@@ -394,11 +407,20 @@ function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope
 
 			if ($route['scope'] !== '') {
 
-				call_user_func($require_scope, $route['scope']);
+				call_user_func($require_scope, $route['scope'], $route);
 
 			}
 
 			$values = api_validate_input($route, $checked['query']);
+
+			api_route_load($route);
+
+			// As the router: a read of Claude's asks the asker's right.
+			if (function_exists('ws_api_claude_asker_stop')) {
+
+				ws_api_claude_asker_stop($route, $values);
+
+			}
 
 			call_user_func($route['handler'], $values);
 
@@ -456,6 +478,14 @@ function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope
 	} finally {
 
 		api_send_capture(false);
+
+		if ($saved['app'] !== null) {
+
+			api_current_app($saved['app']);
+
+		}
+
+		api_current_scopes($saved['scopes']);
 
 		api_request_method($saved['method']);
 
@@ -580,6 +610,6 @@ function api_batch_run($params) {
 	// An entry with a field it does not take is refused in its own row.
 	api_unread_take();
 
-	api_ok(array('responses' => api_batch_answers($entries, api_all_routes(), 'api_batch_count_hit', 'api_require_scope')));
+	api_ok(array('responses' => api_batch_answers($entries, api_all_routes(), 'api_batch_count_hit', 'api_batch_require_scope')));
 
 }

@@ -61,14 +61,14 @@ function ws_webhook_event_payloads()
 		'channel_id' => array('integer?', 'The channel the run belongs to, null for none: what a subscription narrowed to a group of channels is matched by.'),
 		'flow_id'    => array('integer', 'The flow.'),
 		'flow_name'  => array('string?', 'The flow\'s name; null for a run of a channel that is not public.'),
-		'run'        => array('object', 'The run: id, flow_id, version_id, version, status, started_by, actor_id, channel_id, contact_id, boxes_run, started_at, updated_at, finished_at.')
+		'run'        => array('object', 'The run: id, flow_id, version_id, version, status, started_by (0 for one that started on its own), actor_id, channel_id, contact_id, boxes_run, started_at, updated_at, finished_at.')
 	);
 
 	$run_sample = function ($status, $finished) {
 		return array('id' => 2048, 'channel_id' => 14, 'flow_id' => 9, 'flow_name' => 'New order follow-up', 'run' => array('id' => 2048, 'flow_id' => 9, 'version_id' => 31, 'version' => 4, 'status' => $status, 'started_by' => 0, 'actor_id' => 12, 'channel_id' => 14, 'contact_id' => 884, 'boxes_run' => 5, 'started_at' => '2026-11-17T09:00:00Z', 'updated_at' => '2026-11-17T09:02:10Z', 'finished_at' => $finished));
 	};
 
-	$box = 'The box: node_id, kind, name, status, outcome, task_id, attempt, finished_at, outputs and result (name, outputs and result null for a run of a channel that is not public); null when no box stands for it.';
+	$box = 'The box: node_id, kind, name, status, outcome, task_id, attempt, finished_at, outputs and result (name, outputs and result null for a run of a channel that is not public); null when no box stands for it. The body carries the flow\'s own values as the run kept them.';
 
 	$box_sample = function ($status, $outcome, $result) {
 		return array('node_id' => 'n7', 'kind' => 'webhook', 'name' => 'Tell the warehouse', 'status' => $status, 'outcome' => $outcome, 'task_id' => null, 'attempt' => 1, 'finished_at' => '2026-11-17T09:02:10Z', 'outputs' => array('status_code' => 200), 'result' => $result);
@@ -230,14 +230,15 @@ function ws_webhook_event_payloads()
 				'channel_id'        => array('integer', 'The public channel.'),
 				'channel'           => array('string', 'The channel\'s name.'),
 				'question'          => array('string', 'The question as plain text. A # tag reads as a word of its kind (a channel, a page, an order), never the record\'s name; a message tag as Message #N; an @ tag as the name.'),
-				'options'           => array('object[]', 'Each option: id, label and votes.'),
-				'voters'            => array('integer', 'How many people voted.'),
+				'options'           => array('object[]', 'Each option: id, label, votes and agent_votes (how many of them are agents\').'),
+				'voters'            => array('integer', 'How many voted, the agents of an agent channel among them.'),
+				'agent_voters'      => array('integer', 'How many of the voters are agents.'),
 				'winner'            => array('string?', 'The winning label, null for a tie or no vote.'),
 				'tie'               => array('boolean', 'Whether the top options tied.'),
 				'closed_by'         => array('integer', 'Who closed it, 0 when its time ran out.'),
 				'result_message_id' => array('integer', 'The message that tells the result.')
 			),
-			'sample' => array('id' => 41, 'message_id' => 90180, 'channel_id' => 14, 'channel' => 'orders', 'question' => 'Which courier for December?', 'options' => array(array('id' => 1, 'label' => 'Yurtiçi', 'votes' => 4), array('id' => 2, 'label' => 'Aras', 'votes' => 2)), 'voters' => 6, 'winner' => 'Yurtiçi', 'tie' => false, 'closed_by' => 0, 'result_message_id' => 90230)
+			'sample' => array('id' => 41, 'message_id' => 90180, 'channel_id' => 14, 'channel' => 'orders', 'question' => 'Which courier for December?', 'options' => array(array('id' => 1, 'label' => 'Yurtiçi', 'votes' => 4, 'agent_votes' => 0), array('id' => 2, 'label' => 'Aras', 'votes' => 2, 'agent_votes' => 0)), 'voters' => 6, 'agent_voters' => 0, 'winner' => 'Yurtiçi', 'tie' => false, 'closed_by' => 0, 'result_message_id' => 90230)
 		),
 
 		'workspace.template.applied' => array(
@@ -341,7 +342,7 @@ function ws_webhook_event_payloads()
 		),
 
 		'workspace.flow.run.waiting' => array(
-			'fields' => $run + array('waiting' => array('object', 'The box that waits (node_id, kind, name, status, attempt, outputs, result) and what for: for (task, approval, delay, retry, hours, assistant, agent or ai), task_id, approval_id, until, job_id (an assistant\'s job, GET /workspace/assist-jobs/{id}), request_id (an agent\'s request).')),
+			'fields' => $run + array('waiting' => array('object', 'The box that waits (node_id, kind, name, status, attempt, outputs, result) and what for: for (task, approval, delay, retry, hours, assistant, agent or ai), task_id, approval_id, until, job_id (an assistant\'s job, GET /workspace/assist-jobs/{id}), request_id (an agent\'s request). The body carries the flow\'s own values as the run kept them.')),
 			'sample' => $run_sample('waiting', null) + array('waiting' => array('node_id' => 'n4', 'kind' => 'task', 'name' => 'Check the parcel', 'status' => 'waiting', 'attempt' => 1, 'outputs' => array(), 'result' => '', 'for' => 'task', 'task_id' => 735, 'approval_id' => null, 'until' => null, 'job_id' => null, 'request_id' => null))
 		),
 
@@ -420,7 +421,7 @@ function ws_webhook_event_payloads()
 				'thread'       => array('object?', 'For a discussion, its channel_id and message_id; null otherwise.'),
 				'parent_id'    => $thread,
 				'user_id'      => array('integer', 'Who typed it.'),
-				'text'         => array('string', 'The words after the command, as plain text.'),
+				'text'         => array('string', 'The words after the command, as plain text; a record is named with the scope that reads it, else by kind and number (Contact #12).'),
 				'body'         => array('string', 'The words after the command, as stored.')
 			),
 			'sample' => array('command' => '/stock', 'app_id' => 7, 'channel_id' => 14, 'channel' => 'orders', 'channel_kind' => 'public', 'thread' => null, 'parent_id' => 0, 'user_id' => 12, 'text' => 'mug', 'body' => 'mug')
@@ -438,7 +439,7 @@ function ws_webhook_event_payloads()
 				'app_id'           => array('integer', 'The application that wrote it, 0 for a person.'),
 				'mentioned_app_id' => array('integer', 'The application mentioned; only its subscriptions hear the event.'),
 				'kind'             => array('string', 'The kind of message.'),
-				'text'             => array('string', 'The message as plain text, as the application\'s owner reads it.'),
+				'text'             => array('string', 'The message as plain text, as the application\'s owner reads it; a record is named with the scope that reads it, else by kind and number (Contact #12).'),
 				'body'             => array('string', 'The message as stored.'),
 				'task_id'          => array('integer', 'The task it is about, 0 for none.'),
 				'edited'           => array('boolean', 'Whether an edit added the mention.')

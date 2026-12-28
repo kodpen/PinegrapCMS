@@ -37,13 +37,18 @@ function ws_assist_record_tile($kind, $values)
     $tiles = array(
         'started'     => array('bi-stars', 'violet'),
         'memory_read' => array('bi-bookmark', ''),
+        'reads_left'  => array('bi-eye-slash', ''),
         'record_read' => array('bi-journal-text', ''),
+        'looked'      => array('bi-search', ''),
+        'made'        => array('bi-image', 'teal'),
         'skipped'     => array('bi-skip-forward', ''),
         'proposed'    => array('bi-pencil', 'amber'),
         'rule'        => array('bi-bookmark-check', ''),
         'edited'      => array('bi-pencil-square', 'amber'),
         'refused'     => array('bi-shield-x', 'rose'),
+        'not_done'    => array('bi-shield-x', 'amber'),
         'question'    => array('bi-question-lg', 'violet'),
+        'answered'    => array('bi-reply', ''),
         'waiting'     => array('bi-hourglass-split', ''),
         'queued'      => array('bi-hourglass', ''),
         'decided'     => array('bi-x-lg', ''),
@@ -127,7 +132,7 @@ function ws_assist_record_sentence($line, $context)
 
             if ((string) ($values['mode'] ?? '') === 'list') {
                 $taken = (int) ($values['taken'] ?? 0);
-                $detail[] = lang(array('string' => '{var:1} of {var:2} records in line', 'vars' => array($taken, $taken + (int) ($values['left_over'] ?? 0))));
+                $detail[] = lang(array('string' => '{var:1} of {var:2} record{suffix:2} in line', 'vars' => array($taken, $taken + (int) ($values['left_over'] ?? 0)), 'suffix' => array('', ((int) ($taken + (int) ($values['left_over'] ?? 0)) === 1) ? '' : 's')));
 
                 if (!empty($values['again'])) {
                     $detail[] = lang('from the start of the list');
@@ -142,11 +147,24 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Job started'), 'detail' => $detail);
 
+        case 'reads_left':
+            return array('text' => lang('Left out of what it reads'), 'detail' => array(((string) ($values['held'] ?? '') === 'guest')
+                ? lang('every channel: what the job writes goes to more than one place and a guest reads one of them')
+                : lang('the channel it reports to: not everybody who reads what the job writes may open it')));
+
         case 'memory_read':
             $count = count((array) ($values['ids'] ?? array()));
             $names = array_values((array) ($context['memory'] ?? array()));
-            $detail[] = !empty($names) ? implode(', ', $names) . ((count($names) < $count) ? ' (+' . ($count - count($names)) . ')' : '')
-                : lang(array('string' => '{var:1} memory entr{suffix:1}', 'vars' => $count, 'suffix' => ($count === 1) ? 'y' : 'ies'));
+            $left = (int) ($values['left'] ?? 0);
+
+            if (($count > 0) || ($left <= 0)) {
+                $detail[] = !empty($names) ? implode(', ', $names) . ((count($names) < $count) ? ' (+' . ($count - count($names)) . ')' : '')
+                    : lang(array('string' => '{var:1} memory entr{suffix:1}', 'vars' => $count, 'suffix' => ($count === 1) ? 'y' : 'ies'));
+            }
+
+            if ($left > 0) {
+                $detail[] = lang(array('string' => '{var:1} chosen record{suffix:1} left out: not everybody who reads what the job writes may open them, or the assistant is not let into their channel', 'vars' => $left, 'suffix' => ($left === 1) ? '' : 's'));
+            }
 
             if (!empty($values['cut'])) {
                 $detail[] = lang('the rest did not fit');
@@ -163,12 +181,27 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => $place . lang('Record read'), 'detail' => array($title($values['record_type'] ?? '', $values['record_id'] ?? 0)));
 
+        // A report, an e-mail, a file... read by its own tool (assist_reading.php).
+        case 'looked':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+
+            return array('text' => lang('Looked up'), 'detail' => ws_assist_reading_detail($values, (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '')));
+
+        // A picture or a design (assist_making.php): its name stays with the
+        // card, which asks the reader's right on the file.
+        case 'made':
+            $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'));
+            $detail[] = $things[(string) ($values['thing'] ?? '')] ?? lang('Picture');
+            $detail[] = (string) ($values['id'] ?? '');
+
+            return array('text' => $place . (empty($values['changed']) ? lang('Made') : lang('Made thing changed')), 'detail' => $detail);
+
         case 'skipped':
             return array('text' => $place . lang('Skipped'), 'detail' => array(lang('not changed since the last look')));
 
         case 'proposed':
             $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
-            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+            $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
 
             return array('text' => lang('Change proposed'), 'detail' => $detail);
 
@@ -187,9 +220,59 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('The proposal was edited'), 'detail' => $detail);
 
+        // The Site keeper's job: what its permission does not name, by name.
+        case 'not_done':
+            if ((string) ($values['why'] ?? '') === 'words') {
+                return array('text' => lang('Not done: words from outside were read'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'undone') {
+                return array('text' => lang('Not done: people undid this kind of change twice'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'site') {
+                return array('text' => lang('Not done: the site\'s settings'), 'detail' => array());
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
+
+            return array('text' => lang('Not done: outside the permission'), 'detail' => array_map('ws_keeper_named', array_map('strval', (array) ($values['names'] ?? array()))));
+
         case 'refused':
             $action = (string) ($values['action'] ?? '');
-            $record = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+
+            // A claim of the Site keeper that rests on nothing its run read.
+            if ((string) ($values['why'] ?? '') === 'unread') {
+                $about = array(
+                    'record' => $title($values['record_type'] ?? '', $values['record_id'] ?? 0),
+                    'link'   => (string) ($values['what'] ?? ''),
+                    'amount' => lang('a figure that stands in nothing it read'),
+                    'source' => lang('a text from the web without its source'),
+                    'found'  => lang('an address from a search that is not said to be unchecked'),
+                );
+
+                return array('text' => lang('Refused: not read in this run'), 'detail' => array_values(array_filter(array($about[(string) ($values['about'] ?? '')] ?? ''), 'strlen')));
+            }
+
+            // A making tool names no record (assist_making.php).
+            if (in_array((string) ($values['tool'] ?? ''), array('made_folder', 'find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'edit_live_page', 'read_live_page'), true)) {
+                return array('text' => lang('Outside its permission'), 'detail' => array(
+                    ((string) $values['tool'] === 'made_folder')
+                        ? (((string) ($values['why'] ?? '') === 'public') ? lang('wanted to save a file in a folder any visitor may open') : lang('wanted to save a file where the person the flow runs for may not'))
+                        : ((strpos((string) $values['tool'], 'live_page') === false) ? lang('wanted to make a picture or a design')
+                            : (((string) ($values['why'] ?? '') === 'guest') ? lang('wanted to put a live page where a guest reads') : lang('wanted to work on a live page'))),
+                    lang('not done'),
+                ));
+            }
+
+            // A reading that is no record is named by what it reads.
+            if (isset($values['reading'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+                $record = ws_assist_reading_label((string) ($values['tool'] ?? ''), (string) $values['reading']);
+            } else {
+                $record = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            }
 
             if ($action === 'other') {
                 $detail[] = lang('wanted to work on a record other than the one in hand');
@@ -199,12 +282,34 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = lang(array('string' => 'wanted to change {var:1}', 'vars' => $record));
             }
 
+            // The fields held, and the switch of the box that held them.
+            if ((string) ($values['held'] ?? '') === 'tier3') {
+                $kind = ws_change_types()[(string) ($values['record_type'] ?? '')] ?? array();
+                $detail[] = implode(', ', array_map(function ($name) use ($kind) {
+                    return (string) (ws_change_field($kind, (string) $name)[2] ?? $name);
+                }, (array) ($values['fields'] ?? array())));
+                $detail[] = lang(array('string' => '“{var:1}” is off', 'vars' => lang('Changes that cannot be undone')));
+            }
+
             $detail[] = lang('not done');
 
             return array('text' => lang('Outside its permission'), 'detail' => $detail);
 
         case 'question':
             return array('text' => lang('Question asked'), 'detail' => array($title($values['record_type'] ?? '', $values['record_id'] ?? 0)));
+
+        case 'answered':
+            $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+
+            if ($name !== '') {
+                $detail[] = $name;
+            }
+
+            // An erasure of personal data takes the question away with the
+            // record's words (_pg_privacy_erase_apply_ws_assist_items()).
+            return array('text' => !empty($values['erased']) ? lang('Question closed by a personal data erasure')
+                : (!empty($values['leave']) ? lang('Question left') : lang('Question answered')), 'detail' => $detail);
 
         case 'queued':
             return array('text' => lang('Queued behind the job before it'), 'detail' => array());
@@ -234,8 +339,10 @@ function ws_assist_record_sentence($line, $context)
 
             $change = (array) call_user_func($context['change'], (int) ($values['change'] ?? 0));
             $status = (string) ($values['status'] ?? '');
+            // A page's design is no change of the record's list (assist_design.php).
+            $change = isset($values['design']) ? array((string) $values['record_type'], (int) $values['record_id']) : $change;
             $detail[] = !empty($change) ? $title($change[0], $change[1]) : lang('A record');
-            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+            $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
             $text = ($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied'));
 
             return array('text' => $text, 'detail' => $detail);
@@ -255,10 +362,19 @@ function ws_assist_record_sentence($line, $context)
 
         case 'not_applied':
             $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
-            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+            $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
 
             if (trim((string) ($values['error'] ?? '')) !== '') {
                 $detail[] = trim((string) $values['error']);
+            }
+
+            // A publication kept for a person (ws_assist_pn_held_why()), and what
+            // the Site keeper's run was cut before (ws_keeper_job_stop()).
+            $why = array('ceiling' => lang('the run stopped at its ceiling first'), 'share' => lang('the Site keeper\'s share of the day was used up first'),
+                'paused' => lang('the Site keeper was paused first'), 'duty_held' => lang('a person paused this duty first'), 'not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
+
+            if (isset($why[(string) ($values['why'] ?? '')])) {
+                $detail[] = $why[(string) $values['why']];
             }
 
             return array('text' => lang('Not applied at once, left as a proposal'), 'detail' => $detail);
@@ -415,6 +531,51 @@ function ws_assist_record_item_tokens($lines, $tokens)
 }
 
 /**
+ * A line as its reader is told it: the assistant's words of a record they do
+ * not open (the rule it followed, why a change was not applied, a check
+ * missed, the second pair of eyes' reason) are left out, and so are its notes
+ * on the job as a whole unless the reader opens every record of it. Pure.
+ *
+ * @param array $line    ws_assist_log_lines()
+ * @param array $items   item id => record_type, record_id
+ * @param array $context change (callable: change id => array type, id), told
+ * @param array $reader  sees, closed
+ * @return array
+ */
+function ws_assist_record_line_told($line, $items, $context, $reader)
+{
+    $words = array('rule' => 'rule', 'not_applied' => 'error', 'failed' => 'error', 'checks' => 'missed', 'second' => 'reason', 'note' => 'note', 'rule_offered' => 'rule');
+    $kind = (string) ($line['kind'] ?? '');
+
+    if (!isset($words[$kind], $line['values'][$words[$kind]])) {
+        return $line;
+    }
+
+    $values = (array) $line['values'];
+
+    if (in_array($kind, array('note', 'rule_offered'), true)) {
+        $open = !empty($context['told']);
+    } else {
+        $item = $items[(int) ($line['item'] ?? 0)] ?? null;
+        $record = ($kind === 'second') ? (array) call_user_func($context['change'], (int) ($values['change'] ?? 0)) : array();
+
+        if (isset($values['record_type'])) {
+            $record = array((string) $values['record_type'], (int) ($values['record_id'] ?? 0));
+        } elseif (empty($record) && $item) {
+            $record = array((string) $item['record_type'], (int) $item['record_id']);
+        }
+
+        $open = empty($record) || ws_assist_record_open($reader, $record[0], $record[1]);
+    }
+
+    if (!$open) {
+        $line['values'][$words[$kind]] = '';
+    }
+
+    return $line;
+}
+
+/**
  * The log as rows: each line's time, kind, tile, sentence, details and
  * tokens; skipped records in a row read as one row ("[2–5/20] Skipped").
  * Pure but for lang().
@@ -423,17 +584,19 @@ function ws_assist_record_item_tokens($lines, $tokens)
  * @param array   $items   item id => position, record_type, record_id, title, tokens
  * @param int     $total   the job's items
  * @param array   $context ws_assist_record_sentence() context but title and place
- * @param array   $sees    record type => the reader may read it
+ * @param array   $reader  sees (record type => bool), closed (record type => ids),
+ *                         numbered (a closed record is told by kind and number)
  * @return array[] time, t, kind, icon, tone, text, detail, tokens, tokens_text
  */
-function ws_assist_record_rows($lines, $items, $total, $context, $sees)
+function ws_assist_record_rows($lines, $items, $total, $context, $reader)
 {
     $list = !empty($context['list']);
-    $context['title'] = function ($type, $id, $item) use ($items, $sees) {
+    $context['title'] = function ($type, $id, $item) use ($items, $reader) {
         $row = $items[$item] ?? null;
 
         if (is_array($row) && ((($type === '') && ($id === 0)) || (((string) $row['record_type'] === $type) && ((int) $row['record_id'] === $id)))) {
             $type = (string) $row['record_type'];
+            $id = (int) $row['record_id'];
             $title = (string) $row['title'];
         } else {
             $title = '';
@@ -445,8 +608,12 @@ function ws_assist_record_rows($lines, $items, $total, $context, $sees)
             }
         }
 
-        if (empty($sees[$type])) {
-            return lang('A record');
+        if (!ws_assist_record_open($reader, $type, $id)) {
+            if (!empty($reader['numbered']) && ($id > 0)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+            }
+
+            return (!empty($reader['numbered']) && ($id > 0)) ? ws_assist_record_numbered($type, $id) : lang('A record');
         }
 
         // A record the job never took (a refused one) is named by its kind.
@@ -482,7 +649,7 @@ function ws_assist_record_rows($lines, $items, $total, $context, $sees)
         }
 
         $run = (($kind === 'skipped') && $list && isset($items[$item])) ? array('first' => (int) $items[$item]['position'], 'last' => (int) $items[$item]['position']) : null;
-        $sentence = ws_assist_record_sentence($line, $context);
+        $sentence = ws_assist_record_sentence(ws_assist_record_line_told($line, $items, $context, $reader), $context);
         $tile = ws_assist_record_tile($kind, (array) ($line['values'] ?? array()));
 
         $rows[] = array(
@@ -529,7 +696,8 @@ function ws_assist_record_duration($seconds)
  * @param array   $job     ws_assist_jobs
  * @param array[] $items   ws_assist_items of the job
  * @param array[] $changes ws_ai_changes of the job (id, record_type, record_id, status)
- * @param array   $reader  sees (type => bool), assistant (name), memory
+ * @param array   $reader  sees (type => bool), closed (type => ids not theirs
+ *                         to open), assistant (name), memory
  *                         (titles), names (id => name), errors (bool),
  *                         card_url, tokens (the job's live sum, null: the
  *                         job's own)
@@ -564,7 +732,7 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
         'job_id'   => (int) $job['id'],
         'state'    => $state,
         'outcome'  => (string) ($job['outcome'] ?? ''),
-        'pill'     => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts),
+        'pill'     => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
         'title'    => (string) ($reader['assistant'] ?? ''),
         'figures'  => array(
             array('key' => 'looked', 'label' => lang('looked at'), 'value' => $number((int) $counts['looked'] + (int) $counts['skipped'])),
@@ -594,11 +762,12 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
         'memory'    => (array) ($reader['memory'] ?? array()),
         'names'     => (array) ($reader['names'] ?? array()),
         'errors'    => !empty($reader['errors']),
+        'told'      => !empty($reader['told']) && ws_assist_records_open($reader, array_merge($items, (array) $changes)),
         'change'    => function ($id) use ($by_change) {
             return $by_change[$id] ?? array();
         },
     );
-    $record['lines'] = ws_assist_record_rows($lines, $by_id, count($items), $context, (array) ($reader['sees'] ?? array()));
+    $record['lines'] = ws_assist_record_rows($lines, $by_id, count($items), $context, $reader);
 
     return $record;
 }
@@ -636,9 +805,8 @@ function ws_assist_record_none($step, $reason)
 /**
  * The job records of a run's assistant boxes for a reader who may see the
  * run (ws_flow_run_for()): one for each pass of each such box, by its box
- * and pass. Records of kinds the reader may not read are named "A record";
- * a failure's reason and a memory entry's title only where the reader may
- * see them.
+ * and pass. Records the reader may not open are named "A record"; a failure's
+ * reason and a memory entry's title only where the reader may see them.
  *
  * @param array $viewer
  * @param array $run   ws_flow_run_for(), with access
@@ -661,8 +829,9 @@ function ws_assist_records_of_run($viewer, $run, $graph)
 
     $edit = ((string) ($run['access'] ?? '') === 'edit');
     $steps = array();
+    $all = ws_flow_run_steps((int) $run['id']);
 
-    foreach (ws_flow_run_steps((int) $run['id']) as $step) {
+    foreach ($all as $step) {
         if (isset($nodes[(string) $step['node_id']])) {
             $steps[(int) $step['id']] = $step;
         }
@@ -672,24 +841,46 @@ function ws_assist_records_of_run($viewer, $run, $graph)
         return array();
     }
 
+    // A box tried again has a job for each try, oldest first.
     $jobs = array();
+    $ids = array();
 
     foreach ((array) db_items("SELECT * FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id") as $job) {
-        $jobs[(int) $job['step_id']] = $job;
+        $jobs[(int) $job['step_id']][] = $job;
+        $ids[] = (int) $job['id'];
     }
 
-    $ids = array_map('intval', array_column($jobs, 'id'));
+    // A box that started no job says why in the run's own words.
+    if ($edit && array_diff_key($steps, $jobs)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+
+        foreach (ws_flow_steps_as_read($viewer, $all, $graph, ws_change_reader_scopes(), $run) as $step) {
+            $steps = isset($steps[(int) $step['id']]) ? array((int) $step['id'] => $step) + $steps : $steps;
+        }
+
+        ksort($steps);
+    }
+
     $items = array();
     $changes = array();
     $tokens = array();
 
     if (!empty($ids)) {
-        foreach ((array) db_items("SELECT * FROM ws_assist_items WHERE job_id IN (" . implode(',', $ids) . ") ORDER BY job_id, position, id") as $item) {
+        // Named as the reader may read them now, those of every pass together.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
+        foreach (ws_assist_api_items_as_read($viewer, (array) db_items("SELECT * FROM ws_assist_items WHERE job_id IN (" . implode(',', $ids) . ") ORDER BY job_id, position, id")) as $item) {
             $items[(int) $item['job_id']][] = $item;
         }
 
         foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $ids) . ") ORDER BY id") as $change) {
             $changes[(int) $change['assist_job_id']][] = $change;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+        foreach (ws_assist_design_rows($ids) as $change) {
+            $changes[$change['assist_job_id']][] = $change;
         }
 
         // An open job's tokens are its requests' as they stand.
@@ -700,19 +891,15 @@ function ws_assist_records_of_run($viewer, $run, $graph)
         }
     }
 
-    $sees = array();
-
-    foreach ((function_exists('ws_change_types') ? ws_change_types() : array()) as $type => $info) {
-        $sees[$type] = ((string) $info['right'] === '') || !empty($viewer[$info['right']]);
-    }
-
+    $sees = ws_assist_record_kinds($viewer);
+    // The records of every pass are asked together, one query a kind.
+    $worked = array_merge(array(), ...array_values($items), ...array_values($changes));
+    $closed = array();
     $now = time();
     $out = array();
 
     foreach ($steps as $step_id => $step) {
-        $job = $jobs[$step_id] ?? null;
-
-        if (!$job) {
+        if (empty($jobs[$step_id])) {
             $record = ws_assist_record_none($step, $edit);
 
             if ($record) {
@@ -722,19 +909,45 @@ function ws_assist_records_of_run($viewer, $run, $graph)
             continue;
         }
 
-        $reader = ws_assist_record_reader($viewer, $job, $edit);
-        $reader['sees'] = $sees;
-        $reader['tokens'] = in_array((string) $job['status'], array('queued', 'running', 'waiting'), true) && isset($tokens[(int) $job['id']])
-            ? $tokens[(int) $job['id']] : null;
+        foreach ($jobs[$step_id] as $index => $job) {
+            $reader = ws_assist_record_reader($viewer, $job, $edit);
+            $reader['sees'] = $sees;
+            // Alike for every job that runs for the reader, and for every other.
+            $mine = (int) ((int) $job['actor_id'] === (int) $viewer['id']);
+            $closed[$mine] = $closed[$mine] ?? ws_assist_card_closed($viewer, $job, $worked);
+            $reader['closed'] = $closed[$mine];
 
-        $out[] = array(
-            'node_id' => (string) $step['node_id'],
-            'pass'    => (int) ($step['pass'] ?? 0),
-            'record'  => ws_assist_record_data($job, $items[(int) $job['id']] ?? array(), $changes[(int) $job['id']] ?? array(), $reader, $now),
-        );
+            $reader['tokens'] = in_array((string) $job['status'], array('queued', 'running', 'waiting'), true) && isset($tokens[(int) $job['id']])
+                ? $tokens[(int) $job['id']] : null;
+
+            $out[] = array(
+                'node_id' => (string) $step['node_id'],
+                'pass'    => (int) ($step['pass'] ?? 0),
+                // Which job of the box this is, 0 for its only one.
+                'job'     => (count($jobs[$step_id]) > 1) ? $index + 1 : 0,
+                'record'  => ws_assist_record_data($job, $items[(int) $job['id']] ?? array(), $changes[(int) $job['id']] ?? array(), $reader, $now),
+            );
+        }
     }
 
     return $out;
+}
+
+/**
+ * The kinds of records a reader holds the right of.
+ *
+ * @param array $viewer
+ * @return array record type => bool
+ */
+function ws_assist_record_kinds($viewer)
+{
+    $sees = array();
+
+    foreach ((function_exists('ws_change_types') ? ws_change_types() : array()) as $type => $info) {
+        $sees[$type] = ws_change_right_held($viewer, $info['right']);
+    }
+
+    return $sees;
 }
 
 /**
@@ -771,21 +984,25 @@ function ws_assist_record_reader($viewer, $job, $edit)
             foreach ((array) ($line['values']['ids'] ?? array()) as $id) {
                 $row = ws_memory_row((int) $id);
 
-                if ($row && ws_memory_can_read($viewer, $row)) {
+                if ($row && (ws_memory_kind($row) !== 'person') && ws_memory_can_read($viewer, $row)) {
                     $memory[(int) $id] = ws_assist_notes_read_title($row);
                 }
             }
         }
 
-        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited', 'rule_added'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
+        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited', 'answered', 'rule_added', 'looked'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
             $names[(int) $line['values']['by']] = ws_person_name((int) $line['values']['by']);
         }
     }
 
     $channel = ((int) $job['message_id'] > 0) && ws_enabled() ? ws_channel((int) $job['channel_id']) : null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+
     return array(
         'assistant' => $name,
+        // Whether the job's own words are told (assist_told.php).
+        'told'      => ws_assist_told($viewer, $job),
         'memory'    => array_values($memory),
         'names'     => $names,
         'errors'    => (bool) $edit,

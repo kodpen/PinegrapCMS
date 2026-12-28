@@ -10,7 +10,7 @@ description: GET /reports/delivery (the carrier scorecard, DeliveryReport) and G
 - Figures: `parcels`, `enough`, `on_time`, `median`, `problem`, `returned` (shares in percent, one decimal). Under 20 parcels `enough` is false and every figure but `parcels` is null ("Too few parcels").
 
 ## What does GET /shipments/problems answer?
-- `api_shipments_problems()` in `includes/api/resources/shipments.php` (new resource file, loaded by `includes/api/bootstrap.php`), route `shipments.problems`, `orders:read`, a list of `ShipmentProblem` (`api_shipment_problem_present()`, paired in `tools/check_api_schema.php`).
+- `api_shipments_problems()` in `includes/api/resources/shipments.php` (its route's file, `api-route-files-load.md`), route `shipments.problems`, `orders:read`, a list of `ShipmentProblem` (`api_shipment_problem_present()`, paired in `tools/check_api_schema.php`).
 - Filters `status` open (default), closed, all; `kind`; `carrier`; `order_id`; newest found first, cursor on the id. The WHERE is the desk's `pg_delivery_problem_where()`, the rows its `_pg_delivery_problems_select()`.
 - Fields follow the `shipment.problem` event (`commerce/delivery-tower-alerts-events.md`): order, parcel, carrier, status, `province` (state, else city), `days_in_transit`, `usual_days`, plus `open`, `found_at`, `closed_at`, `close_reason`, `assigned_to`, `assignee` (user name), `note`, `estimated_date`. Never the street address or the buyer's name.
 - `close_reason`: `sent_again`, `refunded`, `found`, `other` by staff; settled by a status: `delivered`, `parcel_removed`, `order_cancelled`, `scanned` (not handed over), `status_changed` (`api_shipment_problem_close_reason()`, the desk's close label in words).

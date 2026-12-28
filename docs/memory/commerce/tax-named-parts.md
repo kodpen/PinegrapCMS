@@ -6,7 +6,7 @@ module: tax_parts
 
 ## Where are a zone's named taxes and an order's share of each kept?
 - `tax_zone_taxes` (a zone's taxes, in print order) and `order_tax_parts` (what an order was charged under each name; `order_item_id` NULL is the order's charges), both created by `upgrade_2026_11_0_named_taxes()`. Columns and why: `workflow/decisions-made-schema-103.md`.
-- Only `includes/fn/tax_parts.php` reads and writes the two; its head lists the functions. A door calls it and holds no SQL of its own.
+- Only `includes/fn/tax_parts.php` reads and writes the two; its head lists the functions; what a placed order, a refund or a return comes to by name is in `tax_parts_order.php`. A door calls it and holds no SQL of its own.
 - No row is one tax without a name, and so is a site whose update has not run: the reads answer an empty list, the writes `true` without a query.
 
 ## Who keeps the sums?
@@ -24,7 +24,7 @@ module: tax_parts
 
 ## When do the rows go?
 - With the order (`delete_order.php`, `pg_local_order_discard()`) and with the zone (`pg_store_tax_zone_delete()`; orders keep the names they were sold under).
-- A line that leaves an order whose parts are written needs `pg_order_tax_parts_save($order_id, $order_item_id, array())`. The places that delete one line (`remove_order_item()`, `pg_order_drop_saved_lines()`, `pg_cart_held_remove()`, `remove_item_from_cart.php`, the counter sale, a marketplace order's dropped line) do not call it yet: the step that writes the parts (NT3) decides by when it writes them.
+- With a line that leaves its order, and which door writes the rows: `tax-named-parts-doors.md`.
 - The privacy tool does not list the tables: they hold a tax's name and an amount, nothing of a person.
 
 Related: docs/memory/commerce/tax-named-parts-zone.md, docs/memory/workflow/decisions-made-schema-103.md, docs/memory/commerce/prices-with-tax-rule.md, docs/memory/commerce/tax-automatic-rules.md

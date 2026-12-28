@@ -131,6 +131,7 @@ function pg_sw_default_tail_parts()
     return array(
         'order_view' => array(
             array(array('__return_form', '__returns', 'order.returns', 'order.return_deliveries'), 'pg_sw_part_order_returns'),
+            array(array('__withdrawal_online_url'), 'pg_sw_part_order_withdrawal'),
             array(array('__legal_preinfo_url', '__legal_contract_url', '__legal_kvkk_url'), 'pg_sw_part_order_legal_documents'),
             array(array('__legal_kvkk_url'), 'pg_sw_part_order_legal_kvkk'),
         ),
@@ -180,8 +181,8 @@ function &pg_sw_main_loop_ref(&$node)
 }
 
 // Adds to the end of $tree's main loop each row block of $kind its row
-// does not place (pg_sw_default_loop_tail_parts()). Returns whether
-// anything was added.
+// does not place (pg_sw_default_loop_tail_parts()), in a row of its own
+// where the loop repeats table rows. Returns whether anything changed.
 function pg_sw_default_loop_tails(&$tree, $kind, $cfg)
 {
     $all = pg_sw_default_loop_tail_parts();
@@ -207,7 +208,68 @@ function pg_sw_default_loop_tails(&$tree, $kind, $cfg)
         }
         $added = true;
     }
+    if ($loop !== null) $added = pg_sw_loop_blocks_in_rows($loop, array_column($all[$kind], 0)) || $added;
     return $added;
+}
+
+// Puts each row block of $placing (lists of the tokens that place one) that
+// stands beside the table rows of the main loop $loop into a row of its own:
+// one cell over all columns, dropped when the block came out empty. A browser
+// and a mail client move a div out of a tbody, above the table. A part drawn
+// elsewhere on the page keeps its fences and its shape
+// (pg_sw_away_inject()). Returns whether anything changed.
+function pg_sw_loop_blocks_in_rows(&$loop, $placing)
+{
+    $children = (isset($loop['children']) && is_array($loop['children'])) ? array_values($loop['children']) : array();
+    $columns = 0;
+    foreach ($children as $child) {
+        if (!pg_sw_draws_table_row($child, false)) continue;
+        $n = 0;
+        foreach (isset($child['children']) && is_array($child['children']) ? $child['children'] : array() as $cell) {
+            $span = 1;
+            foreach (isset($cell['props']['_attrs']) && is_array($cell['props']['_attrs']) ? $cell['props']['_attrs'] : array() as $a) {
+                if (isset($a['name'], $a['value']) && strtolower((string)$a['name']) === 'colspan') $span = max(1, (int)$a['value']);
+            }
+            $n += $span;
+        }
+        $columns = max($columns, $n, 1);
+    }
+    if ($columns === 0) return false;
+    $changed = false;
+    foreach ($children as $i => $child) {
+        $type = isset($child['type']) ? $child['type'] : '';
+        if (($type !== 'semantic' && $type !== 'loop_area') || pg_sw_draws_table_row($child, true)) continue;
+        if ($i > 0 && isset($children[$i - 1]['props']['html']) && strpos((string)$children[$i - 1]['props']['html'], '<!--pg-wpart-s:') === 0) continue;
+        if (!pg_sw_placed($child, call_user_func_array('array_merge', $placing))) continue;
+        // The block's conditions go to the row, so a record without the block
+        // draws no empty row.
+        $when = array();
+        foreach (pg_sw_cond_names() as $name) {
+            foreach (array('_bindings', '_bindParams') as $kept) {
+                if (!isset($child['props'][$kept][$name])) continue;
+                $when[$kept][$name] = $child['props'][$kept][$name];
+                unset($child['props'][$kept][$name]);
+            }
+        }
+        $children[$i] = pg_sw_part_el('tr', 'pg-hide-if-empty', 'Row', $when, array(
+            pg_sw_part_el('td', '', 'Cell', $columns > 1 ? array('_attrs' => array(array('name' => 'colspan', 'value' => (string)$columns))) : array(), array($child)),
+        ));
+        $changed = true;
+    }
+    if ($changed) $loop['children'] = $children;
+    return $changed;
+}
+
+// Whether $node is a table row; with $lists also a list that repeats one.
+function pg_sw_draws_table_row($node, $lists)
+{
+    if (!is_array($node) || !isset($node['type'])) return false;
+    if ($node['type'] === 'semantic') return isset($node['props']['tag']) && strtolower((string)$node['props']['tag']) === 'tr';
+    if (!$lists || $node['type'] !== 'loop_area') return false;
+    foreach (isset($node['children']) && is_array($node['children']) ? $node['children'] : array() as $child) {
+        if (pg_sw_draws_table_row($child, true)) return true;
+    }
+    return false;
 }
 
 // $tree_json with every node that draws an old token of $kind given its
@@ -237,8 +299,9 @@ function pg_sw_default_parts_apply($tree_json, $kind, $cfg = array(), $email = f
         if (!pg_sw_placed($plain, $pair[0])) $due[] = $pair[1];
     }
     // A row block is due unless the whole tree places it (then the row
-    // itself is read below).
-    $loop_due = false;
+    // itself is read below). A layout with table rows is read too: one saved
+    // before may hold a block beside them (pg_sw_loop_blocks_in_rows()).
+    $loop_due = isset($loop_tails[$kind]) && stripos($tree_json, '"tag":"tr"') !== false;
     foreach (isset($loop_tails[$kind]) ? $loop_tails[$kind] : array() as $pair) {
         if (!pg_sw_placed($plain, $pair[0])) { $loop_due = true; break; }
     }
@@ -254,6 +317,9 @@ function pg_sw_default_parts_apply($tree_json, $kind, $cfg = array(), $email = f
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return $tree_json;
     $cfg = is_array($cfg) ? $cfg : array();
+    // The parts these two kinds name in the lists above that stand in a file
+    // of their own.
+    if ($kind === 'order_view' || $kind === 'shopping_cart') pg_widget_load('part_forms');
     $changed = $found ? pg_sw_default_parts_tree($tree, $parts, $cfg) : false;
     if (!pg_sw_tree_is_placeholder($tree)) {
         $changed = pg_sw_default_loop_tails($tree, $kind, $cfg) || $changed;
@@ -279,6 +345,56 @@ function pg_sw_default_parts_apply($tree_json, $kind, $cfg = array(), $email = f
     if (!$changed) return $tree_json;
     $out = json_encode($tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     return ($out === false) ? $tree_json : $out;
+}
+
+// The place of the stored label "breadcrumb" among $node's attributes, when
+// $node is a nav around a catalog path; -1 for any other element and for a
+// nav whose label the designer wrote. The path is the crumbs list, or an old
+// placement not turned into it yet (a section binding, the inner token).
+function pg_sw_breadcrumb_label_at($node)
+{
+    $props = (is_array($node) && isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+    if (!isset($props['tag']) || $props['tag'] !== 'nav' || !isset($props['_attrs']) || !is_array($props['_attrs'])) return -1;
+    foreach ($props['_attrs'] as $i => $a) {
+        if (!is_array($a) || !isset($a['name'], $a['value']) || $a['value'] !== 'breadcrumb' || strtolower((string)$a['name']) !== 'aria-label') continue;
+        if (isset($props['_bindings']['section']) && $props['_bindings']['section'] === 'breadcrumb') return $i;
+        return pg_sw_placed($node, array('catalog.crumbs', '__breadcrumb_inner_html')) ? $i : -1;
+    }
+    return -1;
+}
+
+// $tree_json with the label of each catalog path said in the page's
+// language. The attribute is named in the node's _softwareAttrs: words of
+// the software, which the translation neither looks up nor counts
+// (pg_tr_node_fields()). JSON without such a label comes back as it is.
+function pg_sw_say_labels($tree_json)
+{
+    $tree_json = (string)$tree_json;
+    if (strpos($tree_json, '"breadcrumb"') === false) return $tree_json;
+    $tree = json_decode($tree_json, true);
+    if (!is_array($tree) || !pg_sw_say_labels_tree($tree)) return $tree_json;
+    $out = json_encode($tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    return ($out === false) ? $tree_json : $out;
+}
+
+// pg_sw_say_labels() for $node and all under it. Returns whether anything
+// changed.
+function pg_sw_say_labels_tree(&$node)
+{
+    if (!is_array($node)) return false;
+    $changed = false;
+    $at = pg_sw_breadcrumb_label_at($node);
+    if ($at !== -1) {
+        $node['props']['_attrs'][$at]['value'] = lang('Breadcrumb');
+        $node['props']['_softwareAttrs'] = array('aria-label');
+        $changed = true;
+    }
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach (array_keys($node['children']) as $i) {
+            $changed = pg_sw_say_labels_tree($node['children'][$i]) || $changed;
+        }
+    }
+    return $changed;
 }
 
 // Whether $tree is the placeholder a design template leaves for the editor
@@ -400,25 +516,6 @@ function pg_sw_part_host($node)
     $node['props'] = $props;
     if (!isset($node['children']) || !is_array($node['children'])) $node['children'] = array();
     return $node;
-}
-
-// One element of a part: a semantic node of $tag with $class, the
-// editor's $name, $props on top and $children.
-function pg_sw_part_el($tag, $class, $name, $props = array(), $children = array())
-{
-    return array(
-        'type'     => 'semantic',
-        'props'    => array_merge(array('tag' => $tag, 'cssClass' => $class, 'customName' => $name), $props),
-        'children' => $children,
-    );
-}
-
-// The props of an element drawn only when $token passes $op ($value).
-function pg_sw_part_when($token, $op, $value = '')
-{
-    $param = array('op' => $op);
-    if ($value !== '') $param['value'] = $value;
-    return array('_bindings' => array('show_if' => $token), '_bindParams' => array('show_if' => $param));
 }
 
 // The order timeline: one item per step of the order (the order.steps
@@ -831,7 +928,7 @@ function pg_sw_cart_schedule_restore(&$loop, $rules)
 // gateway asks for one.
 function pg_sw_part_cart_schedule_field($value)
 {
-    $labels = array('schedule_period' => lang('Frequency'), 'schedule_payments' => lang('Number of Payments'),
+    $labels = array('schedule_period' => (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency')), 'schedule_payments' => lang('Number of Payments'),
                     'schedule_start' => lang('Start Date'));
     $label  = isset($labels[$value]) ? $labels[$value] : '';
     $star   = ($value === 'schedule_payments') ? pg_sw_part_when('__schedule_payments_required', 'not_empty') : array();
@@ -884,6 +981,7 @@ function pg_sw_part_order_card($class, $name, $flag, $heading, $body)
 // something and the setting is on (show_returns_card).
 function pg_sw_part_order_returns($cfg = array(), $tree = array())
 {
+    pg_widget_load('part_forms');
     return array(pg_sw_part_order_card('pg-ov-returns-block', 'Returns', 'show_returns_card', lang('Returns'), array(
         pg_sw_part_el('div', '', 'Return requests', array(), pg_sw_part_order_returns_list($cfg)),
         pg_sw_part_el('div', '', 'Return request form', array(), pg_sw_part_order_return_form($cfg)),
@@ -910,6 +1008,7 @@ function pg_sw_return_badge_classes()
 // returns (has_returns).
 function pg_sw_part_order_returns_list($cfg = array())
 {
+    pg_widget_load('part_forms');
     $detail = function ($label, $token, $sample, $test = '') {
         return pg_sw_part_el('div', 'small mb-1', $label, pg_sw_part_when($test !== '' ? $test : $token, 'not_empty'), array(
             pg_sw_part_el('span', 'text-muted', 'Label', array('text' => $label . ':')),
@@ -948,6 +1047,7 @@ function pg_sw_part_order_returns_list($cfg = array())
                     pg_sw_part_el('strong', '', 'Return code', pg_sw_part_value('__return_code', '', 'not_empty')),
                 )),
                 $detail(lang('Tracking number'), '__return_tracking_number', ''),
+                pg_sw_part_el('div', 'small mb-1', 'Exchange', array_merge_recursive(pg_sw_part_value('__return_exchange_html', ''), pg_sw_part_when('__return_exchanged', 'not_empty'))),
                 $detail(lang('Refund due by'), '__return_refund_deadline', ''),
                 pg_sw_part_el('div', '', 'The customer\'s moves', array(), pg_sw_part_order_return_moves($cfg)),
                 pg_sw_part_el('div', 'mt-2', 'Return label', pg_sw_part_when('__return_has_label', 'not_empty'), array(
@@ -956,6 +1056,87 @@ function pg_sw_part_order_returns_list($cfg = array())
                     )),
                 )),
             )),
+        )),
+    )));
+}
+
+// The classes of a proof's status badge, by status in the order the part
+// lists them.
+function pg_sw_proof_badge_classes()
+{
+    return array(
+        'to_send'  => 'badge text-bg-secondary',
+        'sent'     => 'badge text-bg-warning',
+        'changes'  => 'badge text-bg-info',
+        'approved' => 'badge text-bg-success',
+        'replaced' => 'badge text-bg-light border',
+    );
+}
+
+// The proofs card: a box per version of a line's proof (order.proofs), the
+// newest first, with the product, the version and the day it was sent, a
+// status badge per status, the file, the shop's note, the buyer's answer and,
+// on the newest, the button to the page that answers it. Shown when the order
+// has proofs (has_proofs). No layout is given it by itself: a new order view
+// opens with it, a classic one turned into design elements keeps it, and a
+// designer takes it from the palette's lists.
+function pg_sw_part_order_proofs()
+{
+    $badges = array();
+    foreach (pg_sw_proof_badge_classes() as $status => $class) {
+        $badges[] = pg_sw_part_el('span', $class, 'Status: ' . $status, array(
+            'text' => 'Waiting for proof approval',
+            '_bindings' => array('text' => '__proof_status_label', 'show_if' => '__proof_status'),
+            '_bindParams' => array('show_if' => array('op' => 'eq', 'value' => $status)),
+        ));
+    }
+    $file = pg_sw_part_value('__proof_file_name', 'proof.pdf', 'not_empty');
+    $file['_bindings']['href'] = '__proof_file_url';
+    $button = pg_sw_part_when('__proof_page_url', 'not_empty');
+    $button['_bindings'] += array('href' => '__proof_page_url', 'text' => '__proof_page_label');
+    $version = pg_sw_part_when('__proof_version', 'not_empty');
+    $version['text'] = '^^__proof_version_label^^ · ^^__proof_sent^^';
+    return array(pg_sw_part_el('div', 'card mb-3 pg-ov-proofs', 'Proofs', array('_bindings' => array('eo_visible_if' => 'has_proofs')), array(
+        pg_sw_part_el('div', 'card-header', 'Card header', array(), array(
+            pg_sw_part_el('h6', 'mb-0 fw-semibold', 'Heading', array('text' => lang('Proofs'))),
+        )),
+        pg_sw_part_el('div', 'card-body', 'Card body', array(), array(
+            array('type' => 'loop_area', 'props' => array('source' => 'order.proofs'), 'children' => array(
+                pg_sw_part_el('div', 'pg-ov-proof border rounded p-3 mb-3', 'Proof', array(), array(
+                    pg_sw_part_el('div', 'd-flex flex-wrap justify-content-between align-items-start gap-2 mb-2', 'Heading', array(), array_merge(array(
+                        pg_sw_part_el('div', '', 'Heading', array(), array(
+                            pg_sw_part_el('div', 'fw-semibold', 'Product', pg_sw_part_value('__proof_product', 'Example product')),
+                            pg_sw_part_el('div', 'small text-muted', 'Version', $version),
+                        )),
+                    ), $badges)),
+                    pg_sw_part_el('div', 'small mb-1', 'File', array(), array(
+                        pg_sw_part_el('a', '', 'File', array('href' => '#', 'target' => '_blank', 'rel' => 'noopener') + $file),
+                        pg_sw_part_el('span', 'text-muted', 'File gone', pg_sw_part_value('__proof_file_gone', '', 'not_empty')),
+                    )),
+                    pg_sw_part_el('div', 'small mb-1', 'Note from the shop', pg_sw_part_when('__proof_note', 'not_empty'), array(
+                        pg_sw_part_el('span', 'text-muted', 'Label', array('text' => lang('Note from the shop') . ':')),
+                        pg_sw_part_el('span', '', 'Note from the shop', pg_sw_part_value('__proof_note_html', '')),
+                    )),
+                    pg_sw_part_el('div', 'small mb-1', 'Answer', pg_sw_part_when('__proof_answer', 'not_empty'), array(
+                        pg_sw_part_el('div', 'fw-semibold', 'Who answered and when', pg_sw_part_value('__proof_answer', '')),
+                        pg_sw_part_el('div', '', 'The buyer\'s words', pg_sw_part_value('__proof_answer_note_html', '')),
+                    )),
+                    pg_sw_part_el('a', 'btn btn-sm btn-primary mt-2', 'Proof page', array('text' => 'Look at the proof and answer', 'href' => '#') + $button),
+                )),
+            )),
+        )),
+    )));
+}
+
+// The link to the online withdrawal (withdraw.php), shown while the buyer can
+// withdraw from the order there. Its words are the law's, so they are a value
+// and not a text of the layout.
+function pg_sw_part_order_withdrawal($cfg = array(), $tree = array())
+{
+    return array(pg_sw_part_el('div', 'container pb-4 pg-ov-withdrawal', 'Online withdrawal', array('_bindings' => array('eo_visible_if' => 'can_withdraw_online')), array(
+        pg_sw_part_el('a', 'btn btn-outline-secondary text-wrap', 'Link to withdraw', array(
+            'text' => lang('Withdraw from contract here'), 'href' => '#',
+            '_bindings' => array('href' => '__withdrawal_online_url', 'text' => '__withdrawal_online_label'),
         )),
     )));
 }
@@ -1050,6 +1231,8 @@ function pg_sw_part_comment_mail_about()
 // _pg_comments_star_svg() draws, shown by the comment's rating.
 function pg_sw_part_comment_star($filled, $place)
 {
+    pg_widget_load('comments');
+
     return array(
         'type'     => 'content',
         'props'    => array_merge(
@@ -1085,8 +1268,10 @@ function pg_sw_part_catalog_crumbs($cfg = array(), $when = true)
     )));
 }
 
-// The breadcrumb a catalog widget drew: a nav of $class said as
-// "breadcrumb" around the crumbs, drawn only when the widget draws a path.
+// The breadcrumb a catalog widget drew: a nav of $class around the crumbs,
+// drawn only when the widget draws a path. Its label is stored as the word
+// "breadcrumb", here and in the editor's part, and said in the page's
+// language where the tree is read for a render (pg_sw_say_labels()).
 function pg_sw_part_catalog_breadcrumb($class)
 {
     return array(pg_sw_part_el('nav', $class, 'Breadcrumb', array_merge(

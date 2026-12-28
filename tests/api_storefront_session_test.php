@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/idempotency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/storefront_session.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 
@@ -151,11 +152,13 @@ function test_no_stored_answer_holds_a_token()
 	$seen = 0;
 
 	foreach (_storefront_session_routes() as $key => $route) {
-		if ($route['returns'] !== 'StorefrontSession') {
+		// A file's bytes declare no shape.
+		if (($route['returns'] ?? '') !== 'StorefrontSession') {
 			continue;
 		}
 
 		$seen++;
+		api_route_load($route);
 		$answer = array('customer_token' => 'cu1.a.b.c', 'refresh_token' => 'a:b', 'session_id' => 'a');
 		pg_assert_same(array('customer_token' => null, 'refresh_token' => null, 'session_id' => 'a'),
 			api_idempotency_redacted($answer, $route['idempotency_redact']), $key);
@@ -244,15 +247,15 @@ function test_the_new_error_codes_are_in_the_catalogue()
 
 function test_the_document_names_the_customer_token_header()
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
-	pg_assert_contains("if (!empty(\$route['customer_token'])) {", $source);
-	pg_assert_contains("'name'        => 'Pinegrap-Customer-Token'", $source);
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+	$headers = api_openapi_shopper_headers(array('customer_token' => true));
+	pg_assert_same(array(array('Pinegrap-Customer-Token', 'header', true)), array_map(function ($header) { return array($header['name'], $header['in'], $header['required']); }, $headers));
 }
 
 // The application's owner is never the shopper.
 function test_no_storefront_file_takes_the_owner_for_the_shopper()
 {
-	foreach (array('storefront.php', 'storefront_session.php', 'resources/storefront_customer.php') as $file) {
+	foreach (array('storefront.php', 'storefront_session.php', 'storefront_cart.php', 'resources/storefront_customer.php', 'resources/storefront_cart.php', 'resources/storefront_cart_shipping.php') as $file) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/' . $file);
 		pg_assert_true($source !== '', $file);
 		pg_assert_false(strpos($source, "['owner']"), $file);

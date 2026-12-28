@@ -54,6 +54,7 @@ function seo_record_beside_list_item(array $names, $page, array $get = array(), 
 			. '            return array("id" => $id, "address_name" => $name, "short_description" => "", "full_description" => "",'
 			. '                "name" => $name, "title" => "Group " . $name, "meta_description" => "", "image_name" => ""); } }'
 			. '    return null; }'
+			. 'function pg_catalog_group_closed($group_id) { return false; }'
 			. pg_test_function_source('pg_sw_record_named_on_page')
 			. pg_test_function_source('pg_sw_page_item'));
 	}
@@ -129,6 +130,8 @@ function test_seo_record_sitemap_asks_the_same_rule()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_sitemap_info.php');
 	pg_assert_contains('$pretty = pg_sw_record_named_on_page($detail_page_id, $form_page_id);', $source);
-	pg_assert_contains('$groups_shut = $host_is_home || pg_sw_record_reads_segment(pg_sw_page_widgets($host_id));', $source, 'and lists no group the page answers 404 for');
-	pg_assert_contains('pg_sitemap_widget_catalog_item_target($catalog_item, $groups_shut)', $source);
+	$rule = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_records.php');
+	pg_assert_contains("'groups_shut' => \$host_is_home || pg_sw_record_reads_segment(pg_sw_page_widgets(\$host_id)),", $rule, 'and lists no group the page answers 404 for');
+	pg_assert_contains("pg_sitemap_widget_catalog_item_target(\$item, \$catalog['groups_shut'])", $rule);
+	pg_assert_contains('pg_site_widget_catalog_item_target($catalog, $catalog_item)', $source);
 }

@@ -21,7 +21,7 @@ module: application_my_reviews
 - A sent review, one of a round no longer current, or one whose round is over (`pg_application_review_open()`) is read-only. A post says why (`pg_application_review_closed_message()`).
 
 ## What does blind review hide?
-- Off: nothing. On: the title is "Entry <entry id>" instead of the reference code; fields with a contact field, `email address` fields and the programme's `blind_fields` read "Hidden" (`pg_application_blind_hides()`).
+- Off: nothing. On: the title is "Application <entry id>" instead of the reference code; fields with a contact field, `email address` fields and the programme's `blind_fields` read "Hidden" (`pg_application_blind_hides()`).
 - Uploads show as a link, an image field's under its photo (`platform/form-photo-small-copies.md`). Office-use-only fields are never shown: not the applicant's.
 
 ## How are scores saved?

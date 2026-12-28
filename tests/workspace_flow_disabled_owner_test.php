@@ -105,7 +105,7 @@ function test_workspace_scheduled_disabled_creator_execute()
 	$source = pg_test_function_source('ws_scheduled_execute');
 
 	pg_assert_contains('ws_scheduled_creator_disabled($row)', $source);
-	pg_assert_true(strpos($source, 'ws_scheduled_creator_disabled(') < strpos($source, 'ws_scheduled_do('), 'asked before the action runs');
+	pg_assert_true(strpos($source, 'ws_scheduled_creator_disabled(') < strpos($source, 'ws_scheduled_do_or_ask('), 'asked before the action runs');
 
 	pg_assert_same(array('active', 1700000000), ws_scheduled_held_finish(array('status' => 'active', 'next_run_at' => 1700000000)));
 	pg_assert_same(array('paused', 0), ws_scheduled_held_finish(array('status' => 'paused')));

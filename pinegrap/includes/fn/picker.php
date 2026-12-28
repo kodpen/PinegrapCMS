@@ -85,6 +85,8 @@ function pg_picker_kinds()
 
     $file = array('source' => 'files', 'types' => array(), 'public' => false, 'design' => true, 'archived' => true, 'value' => 'id', 'role' => 3, 'tree' => true, 'pictures' => false, 'upload' => true);
 
+    pg_picture_load();
+
     $kinds = array(
         'file' => $file,
         'image' => array_merge($file, array('types' => pg_picker_image_types(), 'value' => 'name', 'pictures' => true)),
@@ -100,8 +102,8 @@ function pg_picker_kinds()
         'office_picture' => array_merge($file, array('types' => array('png', 'jpg', 'jpeg', 'gif'), 'pictures' => true)),
         // The designer's "From a document" start (designer_document.php).
         'document' => array_merge($file, array('types' => array('docx', 'md', 'txt'), 'role' => 2)),
-        'canvas_video' => array_merge($file, array('types' => function_exists('pg_image_editor_clip_types') ? pg_image_editor_clip_types() : array('mp4', 'm4v', 'webm'))),
-        'canvas_sound' => array_merge($file, array('types' => function_exists('pg_image_editor_sound_types') ? pg_image_editor_sound_types() : array('mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus'))),
+        'canvas_video' => array_merge($file, array('types' => pg_image_editor_clip_types())),
+        'canvas_sound' => array_merge($file, array('types' => pg_image_editor_sound_types())),
         'page' => array('source' => 'pages', 'types' => array(), 'public' => false, 'design' => false, 'archived' => true, 'forms' => false, 'access' => 'edit', 'value' => 'id', 'role' => 3, 'tree' => true, 'pictures' => false, 'upload' => false),
     );
 
@@ -667,9 +669,11 @@ function pg_picker_files_where($kind, $public_where, $bin_ids, $folders, $folder
  * @param int|null   $folder  one folder to list; null for every folder
  * @param string     $forms   pg_form_page_sql() for a forms kind
  * @param int[]      $widget_pages pg_picker_widget_page_ids(), listed beside the kind's types
+ * @param string     $rights  pg_page_judged_folder_sql() of $folders, in the place of the
+ *                            folder the page sits in; '' for that folder
  * @return string
  */
-function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms = '', $widget_pages = array())
+function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms = '', $widget_pages = array(), $rights = '')
 {
     $where = array("(page.page_name != '')");
 
@@ -698,7 +702,7 @@ function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms
 
     if ($folders !== null) {
         $folders = pg_picker_ids($folders);
-        $where[] = '(page.page_folder IN (' . ($folders ? implode(', ', $folders) : '-1') . '))';
+        $where[] = ($rights !== '') ? $rights : '(page.page_folder IN (' . ($folders ? implode(', ', $folders) : '-1') . '))';
     }
 
     if ($folder !== null) {
@@ -1216,6 +1220,7 @@ function pg_picker_file_details($kind, $items, $paths = false, $granted = null, 
         // A file a channel would refuse is listed with the reason and cannot
         // be chosen, as the Workspace picker showed it.
         if (!empty($kind['channel']) && function_exists('ws_library_refusal')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
             $reason = ws_library_refusal($item['text'], $item['size']);
 
             if ($reason !== '') {
@@ -1387,6 +1392,26 @@ function pg_picker_granted_folders($user, $kind = null)
 }
 
 /**
+ * The folders whose drafts a role 3 user is offered in a page kind (a draft
+ * is judged by the folder it is published to): those the kind grants, but in
+ * a view kind only where they may view the Drafts folder too; else those they
+ * may edit (pg_page_draft_view_access()).
+ *
+ * @param array      $user    validate_user()
+ * @param array      $kind    one of pg_picker_kinds()
+ * @param int[]|null $granted pg_picker_granted_folders() of the kind
+ * @return int[]|null
+ */
+function pg_picker_draft_folders($user, $kind, $granted)
+{
+    if (($granted === null) || (($kind['access'] ?? 'edit') !== 'view') || in_array(pg_page_draft_folder_id(false), $granted, true)) {
+        return $granted;
+    }
+
+    return pg_picker_granted_folders($user);
+}
+
+/**
  * The SELECT of a kind's items under a condition.
  *
  * @param array  $kind
@@ -1416,8 +1441,18 @@ function pg_picker_select($kind, $where)
 function pg_picker_where_for($kind, $user, $folder = null)
 {
     if ($kind['source'] === 'pages') {
-        return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), pg_picker_granted_folders($user, $kind), $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '', pg_picker_widget_page_ids($kind));
+        $granted = pg_picker_granted_folders($user, $kind);
+        $drafts = pg_picker_draft_folders($user, $kind, $granted);
+        $rights = ($granted !== null) ? pg_page_judged_folder_sql($drafts) : '';
+
+        if (($drafts !== $granted) && $granted) {
+            $rights = '((page.page_folder IN (' . implode(', ', $granted) . ')) OR ' . $rights . ')';
+        }
+
+        return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), $granted, $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '', pg_picker_widget_page_ids($kind), $rights);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
     // A language's picture of a Design Canvas file is never offered.
     return '(' . pg_picker_files_where(
@@ -1692,11 +1727,15 @@ function pg_picker_resolve_answer($request, $user)
         }
     }
 
+    $judged = (($kind['source'] === 'pages') && ($granted !== null)) ? pg_page_draft_judged_folders() : array();
+    $drafts = $judged ? pg_picker_draft_folders($user, $kind, $granted) : $granted;
+
     foreach ($request['values'] as $value) {
         $row = $found[($kind['source'] === 'pages') ? $value : pg_picker_value_key($value, $kind['value'])] ?? null;
         $folder = ($row === null) ? 0 : (int) (($kind['source'] === 'pages') ? $row['page_folder'] : $row['folder']);
         $binned = ($row !== null) && in_array($folder, array_map('intval', $bin_ids), true);
-        $visible = ($row !== null) && pg_picker_value_visible($folder, $binned, $row['original_parent_id'] ?? null, $granted, $closed);
+        $draft = ($kind['source'] === 'pages') ? ($judged[(int) $value] ?? null) : null;
+        $visible = ($row !== null) && pg_picker_value_visible($draft ?? $folder, $binned, $row['original_parent_id'] ?? null, ($draft !== null) ? $drafts : $granted, $closed);
         $offline = ($row !== null) && (($kind['source'] === 'pages') ? ((string) ($row['folder_archived'] ?? '0') !== '0') : !empty($row['offline']));
         $state = pg_picker_value_state($row !== null, $visible, $binned, $offline);
 
@@ -1852,7 +1891,8 @@ function pg_picker_folder_upload_verdict($kind, $folder, $user)
         return pg_picker_upload_verdict($kind, $folder, false, false, false);
     }
 
-    $usable = pg_picker_folder_allowed($folder, pg_recycle_bin_folder_ids(), pg_picker_granted_folders($user))
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    $usable = !pg_folder_hidden($folder, $user) && pg_picker_folder_allowed($folder, pg_recycle_bin_folder_ids(), pg_picker_granted_folders($user))
         && ((string) db_value("SELECT folder_id FROM folder WHERE folder_id = '" . $folder . "'") !== '');
 
     return pg_picker_upload_verdict(
@@ -2621,7 +2661,10 @@ function pg_picker_field_view($kind, $value, $item)
  *                          invalid (a form's check refused the value: a red
  *                          box until another is chosen; the form shows the
  *                          message), required (the browser refuses to send
- *                          the form while nothing is chosen),
+ *                          the form while nothing is chosen), aria_required
+ *                          (the label carries the required mark and the
+ *                          server refuses an empty one, for a field a form
+ *                          can hide),
  *                          value_attributes (name => value,
  *                          more attributes of the posted hidden input, such
  *                          as a screen script's data-on hook), browse
@@ -2668,7 +2711,7 @@ function pg_picker_field_markup($kind_name, $name, $value, $view, $options = arr
         . '<div class="pg-pfield-box">'
         . '<span class="pg-pfield-thumb" aria-hidden="true">' . $thumb . '</span>'
         . '<span class="pg-pfield-text">'
-        . '<input type="text" id="' . h($id) . '" class="pg-pfield-input" value="' . h($view['text']) . '" placeholder="' . h($placeholder) . '" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' . h($id) . '_list" aria-describedby="' . h($described) . '"' . ($invalid ? ' aria-invalid="true"' : '') . (!empty($options['required']) ? ' required' : '') . ' autocomplete="off" spellcheck="false"/>'
+        . '<input type="text" id="' . h($id) . '" class="pg-pfield-input" value="' . h($view['text']) . '" placeholder="' . h($placeholder) . '" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' . h($id) . '_list" aria-describedby="' . h($described) . '"' . ($invalid ? ' aria-invalid="true"' : '') . (!empty($options['required']) ? ' required' : '') . (!empty($options['aria_required']) ? ' aria-required="true"' : '') . ' autocomplete="off" spellcheck="false"/>'
         . '<span class="pg-pfield-meta" id="' . h($id) . '_meta">' . h($view['meta']) . '</span>'
         . '</span>'
         . '<button type="button" class="pg-pfield-clear" aria-label="' . h(lang('Clear the choice')) . '" title="' . h(lang('Clear the choice')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>'

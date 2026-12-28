@@ -42,25 +42,30 @@ $courses_sort_default = array('sort' => 'name', 'order' => 'asc');
 $courses_sort_levels = pg_list_state('view_courses', $courses_sort_columns, $courses_sort_default)['sorts'];
 
 $courses_rows = array();
+$courses = pg_course_list();
+$courses_page_ids = array();
 
-foreach (pg_course_list() as $course) {
+foreach ($courses as $course) {
+    foreach ($course['problems'] as $problem) {
+        $courses_page_ids[] = $problem['page_id'];
+    }
+}
+
+// The pages the problems name, read once for the whole list.
+$page_names = pg_course_lesson_names($courses_page_ids);
+
+foreach ($courses as $course) {
     $id = (int) $course['id'];
     $problems = $course['problems'];
     $blocked = (bool) array_filter($problems, 'pg_course_problem_blocks');
     $problem_lines = '';
 
-    if ($problems) {
-        $page_names = array();
+    foreach ($problems as $problem) {
+        $problem_lines .= '<div class="pg-text-meta fg-secondary">' . h(pg_course_problem_text($problem, $page_names[$problem['page_id']] ?? '')) . '</div>';
+    }
 
-        foreach ($problems as $problem) {
-            if ($problem['page_id'] > 0) {
-                $page_names[$problem['page_id']] = _pg_course_lesson_name($problem['page_id']);
-            }
-        }
-
-        foreach ($problems as $problem) {
-            $problem_lines .= '<div class="pg-text-meta fg-secondary">' . h(pg_course_problem_text($problem, $page_names[$problem['page_id']] ?? '')) . '</div>';
-        }
+    if ($course['hint'] !== '') {
+        $problem_lines .= '<div class="pg-text-meta fg-secondary">' . h($course['hint']) . '</div>';
     }
 
     if ($blocked) {

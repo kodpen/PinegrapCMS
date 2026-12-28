@@ -5,10 +5,10 @@ module: core, shipping_import, supplier_feed, contact_import, submitted_form_imp
 ---
 
 ## When does an import need the temporary folder?
-- `pg_csv_open()` copies a file that is UTF-16, holds a line that is not UTF-8 or breaks its lines with a lone CR into `php://temp`. Past 2 MB that is a file in the system's temporary folder. A plain UTF-8 file is read where it is and needs no room.
+- `pg_csv_open()` copies a file that is UTF-16, holds a line that is not UTF-8 or breaks its lines with a lone CR, or holds each row in one cell ([[csv-rows-in-one-cell]]), into `php://temp`. Past 2 MB that is a file in the system's temporary folder. A plain UTF-8 file is read where it is and needs no room.
 
 ## What happens when the copy does not fit?
-- `pg_csv_open($path, $error)` answers `false` and sets `$error` to `write`; `open` is a file that cannot be opened. `pg_csv_open_message($error)` has the sentence: "The server could not write a temporary file." or "The file could not be read."
+- `pg_csv_open($path, $error)` answers `false` and sets `$error` to `write`; `open` is a file that cannot be opened, `rows` one whose rows cannot be taken out of their cells. `pg_csv_open_message($error)` has the sentence: "The server could not write a temporary file." or "The file could not be read."
 - Symptom before: a file of 60,000 rows was imported empty ("The file was empty.") or up to where the room ended, reported as a success.
 - Every write goes through `pg_stream_write_all()`, and `pg_csv_copy_finish()` compares the size kept with the bytes written: when `php://temp` moves its first 2 MB from memory to disk it does not say that they did not fit.
 

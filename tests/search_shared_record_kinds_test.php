@@ -82,7 +82,8 @@ function test_search_shared_kinds_columns()
 
 	foreach ($expected as $kind => $entry) {
 		foreach (search_shared_record_kinds_test_sql($kind, 'kupa') as $box => $sql) {
-			preg_match_all("/([a-z_.]+) LIKE '%kupa%'/", $sql, $found);
+			// A name of a person or a company is asked with its marks folded.
+			preg_match_all("/([a-z_.]+)(?: USING utf8mb4\) COLLATE utf8mb4_unicode_520_ci)? LIKE '%kupa%'/", $sql, $found);
 			$columns = $found[1];
 			$wanted = $entry[0];
 			sort($columns);
@@ -113,13 +114,13 @@ function test_search_shared_kinds_person_and_empty()
 	$billed = ws_record_name_sql('orders.billing_first_name', 'orders.billing_last_name');
 
 	foreach (search_shared_record_kinds_test_sql('contact', "Ada  Moss") as $box => $sql) {
-		pg_assert_contains($contact . " LIKE '%Ada Moss%'", $sql, 'the two names joined, ' . $box);
-		pg_assert_contains("contacts.company LIKE '%Ada  Moss%'", $sql, 'the other columns as typed, ' . $box);
+		pg_assert_contains(pg_name_search_sql($contact, 'Ada Moss'), $sql, 'the two names joined, ' . $box);
+		pg_assert_contains(pg_name_search_sql('contacts.company', 'Ada  Moss'), $sql, 'the other columns as typed, ' . $box);
 	}
 
 	foreach (search_shared_record_kinds_test_sql('order', 'Ada Moss') as $box => $sql) {
-		pg_assert_contains($contact . " LIKE '%Ada Moss%'", $sql, 'an order by its contact, ' . $box);
-		pg_assert_contains($billed . " LIKE '%Ada Moss%'", $sql, 'an order by who was billed, ' . $box);
+		pg_assert_contains(pg_name_search_sql($contact, 'Ada Moss'), $sql, 'an order by its contact, ' . $box);
+		pg_assert_contains(pg_name_search_sql($billed, 'Ada Moss'), $sql, 'an order by who was billed, ' . $box);
 	}
 
 	pg_assert_same('(1 = 1)', search_shared_record_kinds_test_sql('contact', '')['workspace'], 'a kind picked and nothing typed: the latest');
@@ -168,14 +169,14 @@ function test_search_shared_kinds_scope()
 	pg_assert_same(' AND ' . pg_contact_owner_sql(9, 'contacts.id'), ws_record_search_scope('contact', $reader(3)), 'the contacts of their groups');
 
 	pg_assert_same('', ws_record_search_scope('form', $reader(2)));
-	pg_assert_same(' AND (page.page_folder IN (3,7))', ws_record_search_scope('form', $reader(3)), 'the submissions of forms in their folders');
+	pg_assert_same(' AND (page.page_folder IN (3, 7))', ws_record_search_scope('form', $reader(3)), 'the submissions of forms in their folders');
 
 	pg_assert_same(" AND orders.status <> 'incomplete'", ws_record_search_scope('order', $reader(0)));
 	pg_assert_same(' AND (0 = 1)', ws_record_search_scope('nope', $reader(0)), 'an unknown kind finds nothing');
 
 	// What asks the database is read from source.
 	$source = pg_test_function_source('ws_record_search_scope');
-	pg_assert_contains("\$folder('page.page_folder') . pg_designer_not_binned_sql('page.page_folder')", $source, 'pages by folder, none binned');
+	pg_assert_contains("pg_page_judged_folder_sql(\$reader['folder_ids'] ?? get_folders_that_user_has_access_to((int) \$reader['id'])) : '') . pg_designer_not_binned_sql('page.page_folder')", $source, 'pages by the folder that judges them, none binned');
 	pg_assert_contains("\$folder('files.folder') . pg_designer_not_binned_sql('files.folder')", $source, 'files by folder, none binned');
 	pg_assert_contains("(\$role > 1) ? ' AND files.design = 0'", $source, 'design files for designers');
 	pg_assert_contains("waf_table_has_column('files', 'erp_doc_type')", $source, 'ERP column guarded');
@@ -198,6 +199,8 @@ function test_search_shared_kinds_both_boxes_read_the_list()
 	$workspace = pg_test_function_source('ws_ref_search');
 
 	pg_assert_contains('pg_panel_search_record_sql($kind, $search, $turkish) . ws_record_search_scope($kind, $reader)', $panel, 'the panel');
+	pg_assert_contains('ws_ref_search_where($viewer, $type, $query)', $workspace, 'the Workspace');
+	$workspace .= pg_test_function_source('ws_ref_search_where');
 	pg_assert_contains('ws_record_search_scope($type, $viewer)', $workspace, 'the Workspace');
 	pg_assert_contains('ws_record_search_where($type, $query,', $workspace, 'the Workspace');
 
@@ -233,7 +236,7 @@ function test_search_shared_kinds_closed_feature()
 
 	pg_assert_same(array(
 		'order' => 'ECOMMERCE', 'product' => 'ECOMMERCE', 'product_group' => 'ECOMMERCE', 'offer' => 'ECOMMERCE', 'cart_quote' => 'ECOMMERCE',
-		'erp_account' => 'ERP_ENABLED', 'invoice' => 'ERP_ENABLED', 'waybill' => 'ERP_ENABLED', 'receipt' => 'ERP_ENABLED', 'edoc' => 'ERP_ENABLED', 'erp_quote' => 'ERP_ENABLED',
+		'erp_account' => 'ERP_ENABLED', 'invoice' => 'ERP_ENABLED', 'waybill' => 'ERP_ENABLED', 'label' => 'ECOMMERCE', 'receipt' => 'ERP_ENABLED', 'edoc' => 'ERP_ENABLED', 'erp_quote' => 'ERP_ENABLED',
 		'form' => 'FORMS', 'calendar_event' => 'CALENDARS', 'booking' => 'CALENDARS',
 	), $modules, 'the feature of each kind');
 

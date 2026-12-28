@@ -67,7 +67,7 @@ function test_erp_list_look_no_badges()
 	$files = array(
 		'erp_expenses.php', 'erp_cheques.php', 'erp_bank_statements.php', 'erp_purchase_orders.php',
 		'erp_quotes.php', 'erp_invoice_recurrences.php', 'erp_stock_counts.php', 'erp_audit.php',
-		'includes/fn/erp_account_list.php', 'erp_invoices.php', 'erp_waybills.php', 'erp_inbox.php',
+		'includes/fn/erp_account_list.php', 'erp_invoices.php', 'includes/fn/erp_waybill_list.php', 'erp_inbox.php',
 		'erp_account_sync.php', 'erp_stock_minimums.php',
 	);
 

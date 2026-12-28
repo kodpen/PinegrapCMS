@@ -127,6 +127,8 @@ function pg_designer_screen_page_tree($tree_json)
  */
 function pg_designer_screen_render($ctx)
 {
+    pg_widget_load('booking');
+    pg_widget_load('order_form');
     $liveform = $ctx['liveform'];
     $user     = $ctx['user'];
     $mode     = $ctx['mode'];
@@ -138,6 +140,10 @@ function pg_designer_screen_render($ctx)
     // design: the model in the hidden input, its stylesheet tried at once.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_variables.php');
     $sd_start_vars = pg_design_variables_start_editor(isset($ctx['start_variables']) ? $ctx['start_variables'] : null);
+
+    // The version of the design's settings the window starts from.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
+    $sd_style_base = ($mode === 'edit' && $style_id > 0) ? pg_design_base_text(pg_design_base_stored($style_id)) : '';
 
     // The design's framework; a style from before 2026.4.5 is Bootstrap 5.
     $sd_framework = pg_design_framework(isset($style['framework']) ? $style['framework'] : '');
@@ -300,6 +306,8 @@ function pg_designer_screen_render($ctx)
     $sd_proto_visitors = pg_proto_visitors_config($user, pg_visitor_rollup_ready(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_choice.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
     $sd_proto_share = pg_page_draft_ready() && pg_proto_links_ready();
     // "Preview on a phone" (the part 'phone') goes to those who make share
     // links: administrators and designers.
@@ -313,6 +321,7 @@ function pg_designer_screen_render($ctx)
     }
     include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
     $sd_feature_links = array();
+    pg_widget_load('catalog');
     foreach (pg_sw_feature_setting_links(array_keys(pg_settings_categories_for($user))) as $sd_feature => $sd_feature_href) {
         $sd_feature_links[$sd_feature] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $sd_feature_href;
     }
@@ -323,6 +332,9 @@ function pg_designer_screen_render($ctx)
     }
 
     // The site's languages, source first (pg_language_switcher_editor_languages()).
+    // The date samples below name the accessibility statement's too.
+    pg_widget_load('accessibility');
+    pg_widget_load('language');
     $sd_site_languages = pg_language_switcher_editor_languages();
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
@@ -443,7 +455,7 @@ function pg_designer_screen_render($ctx)
             'signin_providers'     => function_exists('pg_signin_button_state') ? array_values(pg_signin_button_state()['shown']) : array(),
             // Whether the product page's Checkout Options table has a row
             // to show; the site leaves the tab out otherwise.
-            'payment_methods'      => function_exists('pg_civ_payment_method_rows') && pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) !== array(),
+            'payment_methods'      => pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) !== array(),
             // The most installments the checkout offers (the iyzico
             // gateway's setting, _eo_render_installment_box()), 0 when off.
             // Features system widgets belong to (pg_sw_widget_features()):
@@ -484,12 +496,17 @@ function pg_designer_screen_render($ctx)
             // The product page's Checkout Options rows (method, description,
             // fee) the store's payment settings give, as the site fills them
             // (_pg_civ_fill_payment_methods()).
-            'payment_method_rows' => function_exists('pg_civ_payment_method_rows')
-                ? pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) : array(),
+            'payment_method_rows' => pg_civ_payment_method_rows(_pg_civ_payment_settings(false)),
+            // The kinds of the shop's choices and the styles of their
+            // options (pg_product_attribute_canvas_sample()).
+            'attribute_choice' => (object)pg_product_attribute_canvas_sample(),
+            // The controls that switch how the products are seen, as the
+            // shop's pages print them (pg_product_view_canvas_sample()).
+            'product_view' => (object)pg_product_view_canvas_sample(),
             // The booking widget's words, closing words and sample times,
             // drawn on the canvas in the parts its script fills
             // (pg_booking_canvas_sample()).
-            'booking' => (function_exists('pg_booking_canvas_sample') && function_exists('pg_booking_texts'))
+            'booking' => function_exists('pg_booking_texts')
                 ? pg_booking_canvas_sample(pg_booking_widget_policy(), pg_booking_texts()) : null,
         ),
         // The editor's UI text, resolved through lang() for the site's
@@ -654,6 +671,8 @@ function pg_designer_screen_render($ctx)
 
     $form_action = ($mode === 'edit') ? 'edit_system_style.php' : 'add_system_style.php';
 
+    pg_picture_load();
+
     // No `cancel` key for the shell: the designer draws its own strip with the
     // page tabs in it and puts the back arrow behind the unsaved-changes
     // check. The shell's strip would sit above ours doing nothing.
@@ -714,6 +733,10 @@ function pg_designer_screen_render($ctx)
                 <input type="hidden" name="style_custom_css" id="sd-custom-css-field" value="' . h($style['style_custom_css']) . '">
                 <input type="hidden" name="style_custom_js" id="sd-custom-js-field" value="' . h($style['style_custom_js']) . '">
                 <input type="hidden" name="style_custom_fonts" id="sd-custom-fonts-field" value="' . h($style['style_custom_fonts']) . '">
+                <!-- The version of these settings this window starts from, and what
+                     it changed since (includes/fn/design_base_version.php). -->
+                <input type="hidden" name="style_base" id="sd-style-base" value="' . h($sd_style_base) . '">
+                <input type="hidden" name="style_was" id="sd-style-was" value="">
                 <!-- Fixed when the design is created; the save of a new design
                      writes them, an update leaves the stored ones alone. -->
                 <input type="hidden" name="style_framework" value="' . h($sd_framework['key']) . '">
@@ -868,14 +891,12 @@ function pg_designer_screen_render($ctx)
             // placeholders: with the marks of the language the pages are in.
             var software_money_format = ' . (function_exists('pg_money_format_json') ? pg_site_lang('pg_money_format_json') : 'null') . ';
             var software_metric_units = ' . (pg_site_metric_units() ? 'true' : 'false') . ';
-            var software_date_samples = ' . (function_exists('pg_sw_default_date_format')
-                ? json_encode(array(
-                    'date'     => date(pg_sw_default_date_format('date')),
-                    'datetime' => date(pg_sw_default_date_format('date and time')),
-                    'statement' => pg_a11y_statement_date_text(date('Y-m-d')),
-                    'event'    => pg_sw_event_date_samples(),
-                ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)
-                : 'null') . ';
+            var software_date_samples = ' . json_encode(array(
+                'date'     => date(pg_sw_default_date_format('date')),
+                'datetime' => date(pg_sw_default_date_format('date and time')),
+                'statement' => pg_a11y_statement_date_text(date('Y-m-d')),
+                'event'    => pg_sw_event_date_samples(),
+            ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';
             window.PgCodeModalLabels = ' . encode_json(array(
                 'Code Editor'  => lang('Code Editor'),
                 'Close'        => lang('Close'),
@@ -1059,17 +1080,19 @@ function pg_designer_list_designs()
  *
  * @param array $style_ids
  * @param array $user
- * @return array style_id => list of array(id, name, home, draft, locked, stamp, publish_at, unpublish_at)
+ * @return array style_id => list of array(id, name, type, folder, home, draft, locked, stamp, publish_at, unpublish_at)
  */
 function pg_designer_list_pages($style_ids, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $ids = array_values(array_unique(array_filter(array_map('intval', (array)$style_ids))));
     $out = array();
     foreach ($ids as $id) $out[$id] = array();
     if (!$ids) return $out;
 
     $rows = db_items(
-        "SELECT page_id, page_name, page_style, page_home, page_folder, page_timestamp
+        "SELECT page_id, page_name, page_type, page_style, page_home, page_folder, page_timestamp
          FROM page
          WHERE page_style IN (" . implode(',', $ids) . ") AND " . pg_page_visual_design_sql() . pg_designer_not_binned_sql() . "
          ORDER BY (page_home = 'yes') DESC, page_id ASC");
@@ -1080,6 +1103,8 @@ function pg_designer_list_pages($style_ids, $user)
         $out[(int)$r['page_style']][] = array(
             'id'     => (int)$r['page_id'],
             'name'   => (string)$r['page_name'],
+            'type'   => (string)$r['page_type'],
+            'folder' => (int)$r['page_folder'],
             'home'   => ((string)$r['page_home'] === 'yes'),
             'draft'  => pg_page_is_draft($r['page_folder']),
             'locked' => ($access !== 'edit'),
@@ -1474,12 +1499,12 @@ function pg_designer_home_design_card($d, $pages, $ctx)
     $count    = (int)$d['page_count'];
     $home     = ((int)$d['home_count'] > 0);
 
-    // The page the editor and "View on site" open: the home page when the
-    // design has it, otherwise the first page this operator may open.
-    $open = null;
-    foreach ($pages as $p) {
-        if (!$p['locked']) { $open = $p; break; }
-    }
+    // The page the editor and "View on site" open: the design's front page
+    // among the pages this operator may open.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_front_page.php');
+    $openable = array_filter($pages, function ($p) { return !$p['locked']; });
+    $front    = pg_design_front_page_key($openable);
+    $open     = ($front === null) ? null : $openable[$front];
     $edit_url = 'edit_system_style.php?id=' . $id . ($open ? '&page=' . (int)$open['id'] : '');
     $view_url = $open ? PATH . encode_url_path($open['name']) : '';
     $add_url  = 'edit_system_style.php?id=' . $id . '&new_page=1';
@@ -2564,7 +2589,7 @@ function pg_designer_start_action($user, $style_id)
              LIMIT 1");
         // A page already on this design has nowhere to move; one the
         // operator may not edit is not theirs to move or copy.
-        if (!is_array($row) || !check_edit_access((int)$row['page_folder'])) return null;
+        if (!is_array($row) || !pg_page_edit_access((int)$row['page_id'], (int)$row['page_folder'])) return null;
         if ($kind === 'pick' && (int)$row['page_style'] === $style_id) return null;
         $out = array(
             'kind'      => $kind,
@@ -3028,6 +3053,8 @@ function pg_designer_template_theme_dots($catalog)
  */
 function pg_designer_settings_modal($ctx)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $liveform = $ctx['liveform'];
     $user     = $ctx['user'];
     $full     = pg_designer_is_full($user);
@@ -3942,13 +3969,46 @@ function pg_designer_screen_post($ctx)
         $fail(array(lang('No page data was received. Refresh the editor and try again.')));
     }
 
+    // ── The design's settings changed elsewhere meanwhile ─────────────────
+    // Posted with every save, also when nobody touched them. The window
+    // sends the base it started from and what it changed since
+    // (includes/fn/design_base_version.php); what changed only elsewhere
+    // keeps its stored value. The same thing changed on both sides is asked
+    // about below, before anything is written.
+    require_once(dirname(__FILE__) . '/designer_access.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
+    $design_posted = array();
+    foreach (pg_design_base_fields() as $field => $kind) {
+        if ($kind !== 'text' || strncmp($field, 'style_', 6) === 0) {
+            if (isset($_POST[$field])) $design_posted[$field] = (string)$_POST[$field];
+        } else {
+            $value = $liveform->get_field_value($field);
+            if ($value !== null) $design_posted[$field] = (string)$value;
+        }
+    }
+    $design_merge  = null;
+    $design_stored = array();
+    $design_was = isset($_POST['style_was']) ? json_decode((string)$_POST['style_was'], true) : null;
+    if ($mode === 'edit' && $style_id > 0 && !empty($_POST['style_base']) && is_array($design_was) && pg_designer_is_full($user)) {
+        $design_stored = pg_design_base_stored($style_id);
+        // The answer counts for the settings it was given on.
+        $design_choice = (isset($_POST['design_choice'], $_POST['design_seen'])
+            && in_array($_POST['design_choice'], array('mine', 'theirs'), true)
+            && $_POST['design_seen'] === pg_design_base_text($design_stored)) ? (string)$_POST['design_choice'] : '';
+        $design_merge  = pg_design_base_merge($design_posted, (string)$_POST['style_base'], $design_was, $design_stored, $design_choice);
+        $design_posted = $design_merge['values'];
+    }
+    $design_value = function ($field) use ($design_posted) {
+        return isset($design_posted[$field]) ? $design_posted[$field] : null;
+    };
+
     // ── Style name ────────────────────────────────────────────────────────
     // Defaults to the first page's name so the styles list never shows a
     // blank row; the operator can rename it in Settings → General.
     // Both cut to the column's 100 characters before they are checked: the
     // database cuts a longer value without an error, and the name stored
     // would then be one nobody checked (pg_design_name_variant()).
-    $style_name  = pg_design_name_variant((string)$liveform->get_field_value('name'), 1);
+    $style_name  = pg_design_name_variant((string)$design_value('name'), 1);
     $name_is_own = ($style_name !== '');
     if ($style_name === '') {
         $style_name = pg_design_name_variant((string)(isset($pages[0]['page_name']) ? $pages[0]['page_name'] : ''), 1);
@@ -4132,6 +4192,11 @@ function pg_designer_screen_post($ctx)
     if ($style_name === '' && empty($errors)) $errors[] = lang('Name is required.');
     if (!empty($errors)) $fail($errors);
 
+    if ($design_merge && $design_merge['conflicts']) {
+        $design_refusal = pg_design_base_refusal($style_id, $design_merge['conflicts'], $design_stored);
+        $fail(array($design_refusal['message']), $design_refusal);
+    }
+
     // ── Questions with answers this save would delete ─────────────────────
     // Asked before anything is written: the editor sends the save again with
     // the fields' ids once the person said what happens to the answers
@@ -4159,6 +4224,15 @@ function pg_designer_screen_post($ctx)
         require_once(dirname(__FILE__) . '/designer_access.php');
         if (pg_designer_is_full($user)) pg_design_template_relink_rows($pages, $tpl_link_id, $tpl_link_map);
     }
+
+    // The shared components this window holds as they are stored: a save
+    // may write into their trees below (a form's field ids, a new page's id).
+    $shared_held = json_decode(isset($_POST['shared_bases']) ? (string)$_POST['shared_bases'] : '', true);
+    $shared_held = is_array($shared_held) ? $shared_held : array();
+    // One whose version the window does not know is answered to a designer
+    // alone: a content editor may name one that is not theirs to read.
+    if (!pg_designer_is_full($user)) $shared_held = array_filter($shared_held);
+    $shared_before = pg_shared_component_bases(array_keys($shared_held));
 
     // ── Write: style first (pages need its id and body classes) ───────────
     //
@@ -4195,37 +4269,37 @@ function pg_designer_screen_post($ctx)
     $style_data = array(
         'style_id'                          => $style_id,
         'name'                              => $style_name,
-        'theme_id'                          => $liveform->get_field_value('theme_id'),
+        'theme_id'                          => $design_value('theme_id'),
         'additional_body_classes'           => $liveform->get_field_value('additional_body_classes'),
-        'collection'                        => $liveform->get_field_value('collection'),
-        'social_networking_position'        => $liveform->get_field_value('social_networking_position'),
-        'style_head'                        => $liveform->get_field_value('style_head'),
+        'collection'                        => $design_value('collection'),
+        'social_networking_position'        => $design_value('social_networking_position'),
+        'style_head'                        => $design_value('style_head'),
         'style_empty_cell_width_percentage' => $liveform->get_field_value('style_empty_cell_width_percentage'),
         'user_id'                           => $user['id'],
         // Hidden inputs the assets panel writes to are not registered with
         // liveform, so they are read straight from POST.
-        'style_custom_css'                  => isset($_POST['style_custom_css'])   ? (string)$_POST['style_custom_css']   : '',
-        'style_custom_js'                   => isset($_POST['style_custom_js'])    ? (string)$_POST['style_custom_js']    : '',
-        'style_custom_fonts'                => isset($_POST['style_custom_fonts']) ? (string)$_POST['style_custom_fonts'] : '',
+        'style_custom_css'                  => $design_value('style_custom_css'),
+        'style_custom_js'                   => $design_value('style_custom_js'),
+        'style_custom_fonts'                => $design_value('style_custom_fonts'),
         // Written for a new design only (save_system_style()). The template
         // has to be one this installation ships.
         'framework'                         => isset($_POST['style_framework']) ? (string)$_POST['style_framework'] : '',
         'template'                          => (isset($_POST['style_template']) && pg_design_template((string)$_POST['style_template'])) ? (string)$_POST['style_template'] : '',
         'template_version'                  => isset($_POST['style_template_version']) ? (string)$_POST['style_template_version'] : '',
         // Hidden inputs of the Theme settings; validated by save_system_style().
-        'look'                              => isset($_POST['style_look']) ? (string)$_POST['style_look'] : '',
-        'palette'                           => isset($_POST['style_palette']) ? (string)$_POST['style_palette'] : '',
+        'look'                              => $design_value('style_look'),
+        'palette'                           => $design_value('style_palette'),
     );
     // The colour mode: an editor loaded before the column existed posts
     // none, and save_system_style() then leaves the stored mode alone.
     if (isset($_POST['style_color_mode'])) {
-        $style_data['color_mode'] = (string)$_POST['style_color_mode'];
+        $style_data['color_mode'] = $design_value('style_color_mode');
     }
     // The design's meta tags: the hidden input exists only where the column
     // does (pg_designer_meta_tags_group()), and save_system_style() leaves
     // the stored list alone when the key is missing.
     if (isset($_POST['style_meta_tags'])) {
-        $style_data['style_meta_tags'] = (string)$_POST['style_meta_tags'];
+        $style_data['style_meta_tags'] = $design_value('style_meta_tags');
     }
     // On an un-migrated database the style still carries the tree; keep the
     // first page's so the old readers see something.
@@ -4252,7 +4326,7 @@ function pg_designer_screen_post($ctx)
         // The design's variables (Settings, Theme, Variables): the model the
         // tab posts, or, when the tab was not used, the stored one carried
         // over to the look and palette just saved. No file, no change.
-        $sd_vars_post = isset($_POST['style_variables']) ? trim((string)$_POST['style_variables']) : '';
+        $sd_vars_post = trim((string)$design_value('style_variables'));
         $sd_vars_model = ($sd_vars_post !== '') ? json_decode($sd_vars_post, true) : null;
         $sd_vars_saved = pg_design_variables_save($style_id, is_array($sd_vars_model) ? $sd_vars_model : null,
             $style_data['look'], $style_data['palette'], $user['id']);
@@ -4463,6 +4537,8 @@ function pg_designer_screen_post($ctx)
     }
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_folder.php');
     if (($cf_folder_refused = pg_form_upload_folder_refused_text()) !== '') $warnings[] = $cf_folder_refused;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_save.php');
+    if (($cf_binding_refused = pg_cf_contact_field_refused_text()) !== '') $warnings[] = $cf_binding_refused;
     foreach (pg_cf_option_notes() as $cf_note) {
         // Plain text where a message is markup: an option may be "a < b".
         $cf_text = strtr($cf_note['text'], array('<' => '‹', '>' => '›'));
@@ -4561,6 +4637,11 @@ function pg_designer_screen_post($ctx)
         }
     }
 
+    // Pages new to the site search: the editor asks for their index lines
+    // once it has this answer, so the save does not wait for them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_new_pages.php');
+    $search_new = pg_search_new_pages_note($written);
+
     $notice = lang('The style has been saved.');
     foreach ($warnings as $w) $liveform->add_notice($w);
     foreach ($notes as $note) $liveform->add_notice($note);
@@ -4599,6 +4680,24 @@ function pg_designer_screen_post($ctx)
             }
         }
         unset($stored_now);
+        // The same for the shared components it held as stored, and for the
+        // design's settings, with the values that came from elsewhere.
+        $shared_bases = array();
+        foreach ($shared_before ? pg_shared_component_bases(array_keys($shared_before)) : array() as $sc_id => $sc_base) {
+            if ($shared_held[$sc_id] === '' || $shared_held[$sc_id] === $shared_before[$sc_id]) $shared_bases[$sc_id] = $sc_base;
+        }
+        $design_now = null;
+        if ($can_write_design) {
+            $design_stored = pg_design_base_stored($style_id);
+            $design_now = array('base' => pg_design_base_text($design_stored), 'values' => new stdClass(), 'variables' => '');
+            if ($design_merge && $design_merge['kept']) {
+                $design_stored['style_variables'] = '';
+                $design_now['values'] = array_intersect_key($design_stored, array_flip($design_merge['kept']));
+                $design_now['variables'] = (string)pg_design_variables_url($style_id);
+                $notes[] = lang(array('string' => 'The design was changed elsewhere after you opened it. What was changed there stays and is shown here now: {var:1}.',
+                                      'vars' => implode(', ', pg_design_base_labels($design_merge['kept']))));
+            }
+        }
         $reply = array(
             'status'     => 'success',
             'message'    => $notice,
@@ -4607,11 +4706,16 @@ function pg_designer_screen_post($ctx)
             'style_id'   => $style_id,
             'pages'      => $id_map,
             'forms'      => $forms_now,
+            'design'     => $design_now,
+            'shared_bases' => (object)$shared_bases,
             // The collection switches written for forms shown by list and
             // detail widgets (form page id => 1 or 0); an object, never a list.
             'form_collections' => (object)$coll_written,
             'warnings'   => $warnings,
             'notes'      => $notes,
+            // The run is open to managers and above; for a content editor's
+            // page the next scheduled run reads the note.
+            'search_new' => $search_new && (int)$user['role'] < 3,
         );
         // Add mode: the page must move to the edit URL so the next save is
         // an UPDATE and the toolbar gains Duplicate / Delete.

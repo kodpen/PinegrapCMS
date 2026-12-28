@@ -210,6 +210,7 @@
 			var field = byId(pair[0]);
 			if (field) { field.value = pair[1]; }
 		});
+		if (byId('na_asked')) { byId('na_asked').checked = agent.asked; }
 		if (agent.name !== '') { byId('na_name').dataset.agentTyped = '1'; }
 		box.querySelectorAll("input[name='agent_channels[]']").forEach(function (channel) {
 			channel.checked = agent.channels.indexOf(parseInt(channel.value, 10)) !== -1;
@@ -248,6 +249,7 @@
 		byId('n_rate').value = back.values.rate;
 		if (back.values.ip || back.values.rate) { byId('n_advanced').open = true; }
 		fillMail(back.values);
+		byId('n_return_hosts').value = (back.values.return_hosts || []).join('\n');
 		form.dispatchEvent(new Event('change', { bubbles: true }));
 	}
 

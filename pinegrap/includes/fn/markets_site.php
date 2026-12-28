@@ -547,7 +547,8 @@ function pg_currency_choice_shown()
  * currency, so a script that multiplies by pg_market_js_rate() shows each
  * price as the server does (pg_product_price_shown()). Outside a market, as
  * they are. A product whose price holds a tax the page says carries the
- * note's markup in tax_note (pg_tax_note_html()).
+ * note's markup in tax_note (pg_tax_note_html()), and one without the right
+ * of withdrawal that line too.
  *
  * @param array $products   rows with id and price (minor units, base)
  * @param array $discounted get_discounted_product_prices()
@@ -557,9 +558,11 @@ function pg_market_js_products(array $products, array $discounted)
 {
     pg_market_cache_note();
     pg_market_prices_read($products);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+    pg_withdrawal_exempt_products(array_column($products, 'id'));
 
     foreach ($products as $key => $product) {
-        $tax_note = (is_array($product) && isset($product['id'])) ? pg_tax_note_html($product['id']) : '';
+        $tax_note = (is_array($product) && isset($product['id'])) ? pg_tax_note_html($product['id']) . pg_withdrawal_exempt_note_html($product['id']) : '';
 
         if ($tax_note !== '') {
             $products[$key]['tax_note'] = $tax_note;
@@ -635,15 +638,17 @@ function pg_market_country_form($send_to, $style = 'classic')
     $action = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software') . '/update_market.php';
     $hidden = get_token_field() . '<input type="hidden" name="send_to" value="' . h($send_to) . '">';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
     if ($style === 'cart') {
-        return '<form class="pg-cart-currency pg-market-country" method="post" action="' . h($action) . '">' . $hidden
+        return '<form class="pg-cart-currency pg-market-country" method="post" action="' . h($action) . '"' . pg_form_values_mark('cart') . '>' . $hidden
             . '<label class="form-label small mb-1" for="pgMarketCountry">' . h(lang('Country')) . '</label>'
             . '<select class="form-select form-select-sm" id="pgMarketCountry" name="market_country" onchange="this.form.submit()">' . $options . '</select>'
             . '<noscript><button type="submit" class="btn btn-sm btn-outline-secondary mt-1">' . h(lang('Update')) . '</button></noscript>'
             . '</form>';
     }
 
-    return '<form action="' . h($action) . '" method="post" class="currency market_country" style="text-align: right; margin-top: 15px; margin-bottom: 15px">' . $hidden
+    return '<form action="' . h($action) . '" method="post" class="currency market_country" style="text-align: right; margin-top: 15px; margin-bottom: 15px"' . pg_form_values_mark('cart') . '>' . $hidden
         . '<label for="software_market_country">' . h(lang('Country')) . '</label> '
         . '<select name="market_country" id="software_market_country" class="software_select">' . $options . '</select> '
         . '<button type="submit" name="submit" value="Update" class="software_input_submit_small_secondary">' . h(lang('Update')) . '</button>'

@@ -111,26 +111,51 @@ function pg_page_cache_ttl_from_form($enabled, $posted, $current)
 
 /**
  * Marks this answer as drawn for this visitor, or, without an argument,
- * returns the first reason given ('' when none was). Called by the renderers
- * whose output depends on who asks: the first-visit language redirect and the
- * PHP a designer wrote into a page.
+ * returns the first reason given ('' when none was), which the header names.
+ * Called by the renderers whose output depends on who asks: the first-visit
+ * language redirect and the PHP a designer wrote into a page.
  *
  * @param string|null $reason
  * @return string
  */
 function pg_page_cache_personal($reason = null)
 {
-    static $first = '';
+    $reasons = &pg_page_cache_personal_reasons();
 
-    if (($reason !== null) && ($first === '')) {
-        $first = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $reason));
+    if ($reason !== null) {
+        $reason = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $reason));
+        $reason = ($reason === '') ? 'personal' : $reason;
 
-        if ($first === '') {
-            $first = 'personal';
+        if (!in_array($reason, $reasons, true)) {
+            $reasons[] = $reason;
         }
     }
 
-    return $first;
+    return $reasons[0] ?? '';
+}
+
+/**
+ * Takes one reason back: what it named was taken out of the page.
+ *
+ * @param string $reason
+ */
+function pg_page_cache_personal_forget($reason)
+{
+    $reasons = &pg_page_cache_personal_reasons();
+    $reasons = array_values(array_diff($reasons, array($reason)));
+}
+
+/**
+ * Every reason this answer was marked with, in the order they came: a value
+ * that is taken out of the copy ends its own reason, never another one.
+ *
+ * @return string[] by reference
+ */
+function &pg_page_cache_personal_reasons()
+{
+    static $reasons = array();
+
+    return $reasons;
 }
 
 /**
@@ -145,6 +170,12 @@ function pg_page_cache_personal($reason = null)
  * The question of a form's CAPTCHA counts while nobody sent a form
  * (pg_page_cache_session_captcha_drawn()): looking at a page with a form is
  * no act of the visitor.
+ * Nor is looking at a calendar: last_calendar_view_url is the calendar page's
+ * address, kept for the event page's way back (pg_sw_keep_calendar_address()).
+ * A page that prints it is never kept, nor is one that has to write it; an
+ * event's page at its own address goes without it (page_cache_event.php).
+ * Nor is a yes to marketing in the cookie notice: lead_journey, the visit it
+ * lets the site keep (pg_lead_session_store()), is a list no page prints.
  * Anything else (a sign-in, an order, a currency, an offer code, a liveform
  * notice, a guest pass, a stored URL id) makes it personal, and so does a
  * key added later that is not on this list.
@@ -157,8 +188,9 @@ function pg_page_cache_session_anonymous(array $session)
     $allowed = array(
         'token', 'device_type', 'audience_visit', 'visitor_id', 'http_referer', 'tracking_code', 'affiliate_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'cookie_id',
-        'wishlist_cookie', 'visit_start_timestamp',
+        'wishlist_cookie', 'visit_start_timestamp', 'last_calendar_view_url',
     );
+    $allowed_lists = array('lead_journey');
 
     // Every session says which install it belongs to.
     unset($session[PG_SESSION_INSTALL_KEY]);
@@ -179,6 +211,10 @@ function pg_page_cache_session_anonymous(array $session)
         }
 
         foreach ($value as $software_key => $software_value) {
+            if (is_array($software_value) && in_array((string) $software_key, $allowed_lists, true)) {
+                continue;
+            }
+
             if (!in_array((string) $software_key, $allowed, true) || is_array($software_value) || is_object($software_value)) {
                 return false;
             }
@@ -189,12 +225,37 @@ function pg_page_cache_session_anonymous(array $session)
 }
 
 /**
+ * What the marker cookie says of a session: '' for an anonymous one; 1 for
+ * one whose pages look different from the kept ones (a cart, a sign-in, a
+ * currency); 2 for one that only sent a form or has a message waiting. It
+ * says nothing else about the person, and 1 is what a key added later gives.
+ *
+ * @param array $session
+ * @return string
+ */
+function pg_page_cache_session_mark(array $session)
+{
+    if (pg_page_cache_session_anonymous($session)) {
+        return '';
+    }
+
+    if (isset($session['software']) && is_array($session['software'])) {
+        $session['software'] = array_diff_key($session['software'], array_flip(array(
+            'form_sent', 'liveforms', 'form_captcha', 'pg_form_retry', 'submitted_form_reference_codes',
+            'forms_sent_once', 'form_sent_again', 'added_comments', 'stock_notify_stop', 'cart_press')));
+    }
+
+    return pg_page_cache_session_anonymous($session) ? '2' : '1';
+}
+
+/**
  * Whether the pending CAPTCHA questions and the forms of a session hold only
  * what drawing the built-in question wrote (pg_form_captcha_issue(),
  * get_captcha_fields(), get_captcha_info()): the questions, and in each form
  * the question's key, the fake answer and an empty answer box, or nothing
  * when the renderer emptied the form it had just drawn (a pending question
- * names it). A field the visitor filled in, a typed answer, an error, a
+ * names it), and no form at all when the question was handed out by
+ * form_values.php. A field the visitor filled in, a typed answer, an error, a
  * notice or any other attribute is somebody's own, and so is an emptied form
  * no question was drawn for. A form that was sent also leaves
  * software.form_sent (validate_captcha_answer()), which the caller refuses.
@@ -207,7 +268,13 @@ function pg_page_cache_session_captcha_drawn(array $software)
     $pending = $software['form_captcha'] ?? null;
     $forms = $software['liveforms'] ?? null;
 
-    if (!is_array($pending) || ($pending === array()) || !is_array($forms) || ($forms === array())) {
+    if (!array_key_exists('liveforms', $software)) {
+        $forms = array();
+    } elseif (!is_array($forms) || ($forms === array())) {
+        return false;
+    }
+
+    if (!is_array($pending) || ($pending === array())) {
         return false;
     }
 
@@ -336,6 +403,25 @@ function pg_page_cache_record_code($uri)
 }
 
 /**
+ * The event an address asks for and nothing else: '5' for ?id=5, '5-2' for
+ * ?id=5&recurrence_number=2, as the calendar and the sitemap write them. ''
+ * for every other address: another order or spelling, a number with a zero in
+ * front, a further parameter. Whether there is such an event the page says
+ * when it is drawn (pg_page_cache_event_shown()). Pure.
+ *
+ * @param string $uri the request address
+ * @return string
+ */
+function pg_page_cache_event_code($uri)
+{
+    if (!preg_match('/^\?id=([1-9][0-9]{0,9})(?:&recurrence_number=([1-9][0-9]{0,9}))?$/D', pg_page_cache_query_string($uri), $match)) {
+        return '';
+    }
+
+    return $match[1] . (isset($match[2]) ? '-' . $match[2] : '');
+}
+
+/**
  * The feed an address asks for: 'rss' for ?rss=true alone, 'list=12' for
  * ?list=12&rss=true, the address of a further list of the page
  * (pg_sw_list_feed_links()). '' for every other address: another order or
@@ -413,7 +499,8 @@ function pg_page_cache_record_shown(array $context)
  * access_control_type, mobile, maintenance (the mode holds), cookies (as
  * $_COOKIE holds them), session, set_cookies (names), session_name,
  * token_left, personal, record (the address is the own one of a record the
- * page shows to everybody, pg_page_cache_record_shown()), feed (the answer is
+ * page shows to everybody, pg_page_cache_record_shown()), event (the address is
+ * the own one of an event the page shows, pg_page_cache_event_kept()), feed (the answer is
  * the page's feed, which pg_page_cache_feed_read() and
  * pg_page_cache_feed_store() ask about; never a page's).
  *
@@ -433,6 +520,12 @@ function pg_page_cache_decide(array $r)
     if (!empty($r['record'])) {
         $parameters[] = 'r';
         $query = (pg_page_cache_record_code($query) !== '') ? '' : $query;
+    }
+
+    // An event's own address.
+    if (!empty($r['event']) && (pg_page_cache_event_code($query) !== '')) {
+        $parameters = array('page', 'id', 'recurrence_number');
+        $query = '';
     }
 
     // A feed at an address that asks for nothing but the feed.
@@ -466,8 +559,6 @@ function pg_page_cache_decide(array $r)
         $reason = 'maintenance';
     } elseif (isset($cookies[PG_PAGE_CACHE_MARKER])) {
         $reason = 'marker';
-    } elseif (isset($cookies['pg_consent'])) {
-        $reason = 'consent';
     } elseif (pg_sign_in_cookie_sent($cookies)) {
         $reason = 'signed_in';
     } elseif (!pg_page_cache_session_anonymous((isset($r['session']) && is_array($r['session'])) ? $r['session'] : array())) {
@@ -507,7 +598,7 @@ function pg_page_cache_bypass_header($reason, $staff)
  * session sent, are removed by the caller. A page under a running experiment
  * is kept by no shared cache: one address answers with another variant per
  * visitor, and only the file cache keeps a copy per variant. Nor is a
- * record's own address: a proxy that keys on the path alone, as this page
+ * record's or an event's own address: a proxy that keys on the path alone, as this page
  * cache allowed while no query was ever kept, would answer one article with
  * another.
  *
@@ -544,21 +635,22 @@ function pg_page_cache_shared_private($served, $running_unserved, array $vary)
 
 /**
  * What to do with the marker cookie: 'set' for a personal session that does
- * not carry it yet, 'clear' for an anonymous one that still does, '' when it
+ * not carry it yet or carries another value, 'clear' for an anonymous one that still does, '' when it
  * is right already or the answer is going to a shared cache.
  *
  * @param bool $anonymous  the session is anonymous
  * @param bool $has_cookie the request carried the marker
  * @param bool $cacheable  this answer may be kept by a shared cache
+ * @param bool $changed    the marker's value is not the session's
  * @return string
  */
-function pg_page_cache_marker_action($anonymous, $has_cookie, $cacheable)
+function pg_page_cache_marker_action($anonymous, $has_cookie, $cacheable, $changed = false)
 {
     if ($cacheable) {
         return '';
     }
 
-    if (!$anonymous && !$has_cookie) {
+    if (!$anonymous && (!$has_cookie || $changed)) {
         return 'set';
     }
 
@@ -588,8 +680,8 @@ function pg_page_cache_cacheable($value = null)
 }
 
 /**
- * Whether the page pg_page_cache_apply() found cacheable is a record at its
- * own address, which its copy must remember (pg_page_cache_send()).
+ * Whether the page pg_page_cache_apply() found cacheable is a record or an
+ * event at its own address, which its copy must remember (pg_page_cache_send()).
  *
  * @param bool|null $value
  * @return bool
@@ -686,13 +778,15 @@ function pg_page_cache_marker_hook()
 {
     $session = (isset($_SESSION) && is_array($_SESSION)) ? $_SESSION : array();
 
+    $mark = pg_page_cache_session_mark($session);
     $action = pg_page_cache_marker_action(
-        pg_page_cache_session_anonymous($session),
+        $mark === '',
         isset($_COOKIE[PG_PAGE_CACHE_MARKER]),
-        pg_page_cache_cacheable());
+        pg_page_cache_cacheable(),
+        ($_COOKIE[PG_PAGE_CACHE_MARKER] ?? '') !== $mark);
 
     if ($action === 'set') {
-        pg_page_cache_marker_cookie('1', null);
+        pg_page_cache_marker_cookie($mark, null);
     } elseif ($action === 'clear') {
         pg_page_cache_marker_cookie('', time() - 86400);
     }
@@ -722,7 +816,8 @@ function pg_page_cache_marker_cookie_params(array $params, $now)
 
 /**
  * Writes the marker cookie: as long and as wide as the session cookie,
- * HttpOnly, SameSite Lax, Secure over https. $expires null sets it, a past
+ * SameSite Lax, Secure over https; not HttpOnly, as a kept page's script reads
+ * it (pg_page_cache_back_inject()). $expires null sets it, a past
  * time clears it.
  *
  * @param string   $value
@@ -743,20 +838,21 @@ function pg_page_cache_marker_cookie($value, $expires)
             'expires' => $expires,
             'path' => $path,
             'secure' => $secure,
-            'httponly' => true,
+            'httponly' => false,
             'samesite' => 'Lax',
         ));
     } else {
         // Before 7.3 setcookie() has no SameSite parameter; the attribute
         // rides on the path, which is printed as it is.
-        setcookie(PG_PAGE_CACHE_MARKER, $value, $expires, $path . '; samesite=Lax', '', $secure, true);
+        setcookie(PG_PAGE_CACHE_MARKER, $value, $expires, $path . '; samesite=Lax', '', $secure, false);
     }
 }
 
 /**
  * get_page.php, just before the page is printed: decides whether the answer
  * may be kept by a shared cache and, when it may, sends the headers that say
- * so and returns the page without the session's token. With the cache off the
+ * so and returns the page without the session's token, its marked forms
+ * included (includes/fn/page_cache_forms.php). With the cache off the
  * page comes back untouched and no header changes.
  *
  * @param string $content
@@ -774,7 +870,31 @@ function pg_page_cache_apply($content, array $context)
 
     $token = (isset($_SESSION['software']['token']) && is_string($_SESSION['software']['token'])) ? $_SESSION['software']['token'] : '';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
     list($stripped, $token_left) = pg_page_cache_strip_token($content, $token);
+
+    // The token of the forms whose values the page can fetch goes too. One
+    // left anywhere keeps the page out, and a page kept out is sent as drawn.
+    if ($token_left > 0) {
+        $stripped = pg_page_cache_forms_taken($stripped, $token);
+        $token_left = substr_count($stripped, $token);
+    }
+
+    // An event's page goes without the visitor's own way back to the calendar.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
+
+    $event = pg_page_cache_event_kept();
+
+    if ($event) {
+        $without_back = pg_event_back_taken($stripped);
+
+        if ($without_back === null) {
+            pg_page_cache_personal('calendar_back');
+        } else {
+            $stripped = $without_back;
+        }
+    }
 
     $session_name = (string) session_name();
     $record = pg_page_cache_record_shown($context);
@@ -797,6 +917,7 @@ function pg_page_cache_apply($content, array $context)
         'token_left' => $token_left,
         'personal' => pg_page_cache_personal(),
         'record' => $record,
+        'event' => $event,
     ));
 
     if (!$decision['cacheable']) {
@@ -808,7 +929,7 @@ function pg_page_cache_apply($content, array $context)
     }
 
     pg_page_cache_cacheable(true);
-    pg_page_cache_record_kept($record);
+    pg_page_cache_record_kept($record || $event);
 
     // The gate let through no cookie but the session's own, which only a
     // session started by this request sends.
@@ -827,7 +948,7 @@ function pg_page_cache_apply($content, array $context)
         && (pg_experiment_for_page((int) $context['page_id']) !== null);
 
     foreach (pg_page_cache_headers(pg_page_cache_life_left($ttl, time(), pg_page_cache_ends(pg_page_cache_drawn_at())),
-        $record || pg_page_cache_shared_private($served, $running_unserved, pg_audience_cache_vary())) as $line) {
+        $record || $event || pg_page_cache_shared_private($served, $running_unserved, pg_audience_cache_vary())) as $line) {
         header($line);
     }
 
@@ -841,7 +962,36 @@ function pg_page_cache_apply($content, array $context)
         register_shutdown_function('pg_page_cache_drop_new_session');
     }
 
-    return $stripped;
+    return pg_page_cache_back_inject($stripped);
+}
+
+/**
+ * Adds the script by which a kept page that Back brings from the browser's
+ * own cache loads anew when the visit's pages look different now: without it
+ * the page stood there with an empty cart after Add to Cart, or with "Log In"
+ * after a sign-in. A page drawn for a visitor of its own is no-store and has
+ * no need of it. The mark alone is read (pg_page_cache_session_mark()), so
+ * nothing is asked of the server; with none, or with 2, the page stays as it
+ * was left, what was typed included. Only for Back and Forward: a page opened
+ * or loaded again with the mark came from a cache in front that ignores it,
+ * and would be loaded for ever.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_page_cache_back_inject($html)
+{
+    $at = strripos($html, '</body>');
+
+    if ($at === false) {
+        return $html;
+    }
+
+    return substr($html, 0, $at) . '<script>(function(){addEventListener("pageshow",function(e){try{'
+        . 'var n=performance.getEntriesByType("navigation")[0];'
+        . '}catch(x){}'
+        . 'if((e.persisted||(n&&n.type==="back_forward"))&&/(?:^|;\s*)' . PG_PAGE_CACHE_MARKER . '=1(?:;|$)/.test(document.cookie)){location.reload();}'
+        . '});})();</script>' . substr($html, $at);
 }
 
 /**
@@ -936,11 +1086,12 @@ function pg_page_cache_request_scheme(array $server)
 /**
  * The name of a stored page: the scheme, the proxy's word on it, the host,
  * the address without its query, the record's reference code when the query
- * asks for one (pg_page_cache_record_code()), the feed when it asks for that
+ * asks for one (pg_page_cache_record_code()), the event when it asks for one
+ * (pg_page_cache_event_code()), the feed when it asks for that
  * (pg_page_cache_feed()) and the software version, so an upgrade starts from
  * empty.
  *
- * @param array $parts scheme, forwarded, host, path, record, feed, version
+ * @param array $parts scheme, forwarded, host, path, record, event, feed, version
  * @return string 40 hex characters
  */
 function pg_page_cache_key(array $parts)
@@ -953,6 +1104,7 @@ function pg_page_cache_key(array $parts)
     }
 
     $record = (string) ($parts['record'] ?? '');
+    $event = (string) ($parts['event'] ?? '');
     $feed = (string) ($parts['feed'] ?? '');
 
     return sha1(implode("\n", array(
@@ -962,7 +1114,7 @@ function pg_page_cache_key(array $parts)
         strtolower((string) ($parts['host'] ?? '')),
         $path,
         (string) ($parts['version'] ?? ''),
-    )) . (($record !== '') ? "\nr=" . $record : '') . (($feed !== '') ? "\nfeed=" . $feed : ''));
+    )) . (($record !== '') ? "\nr=" . $record : '') . (($event !== '') ? "\nevent=" . $event : '') . (($feed !== '') ? "\nfeed=" . $feed : ''));
 }
 
 /**
@@ -1064,9 +1216,10 @@ function pg_page_cache_serve_check(array $r)
     }
 
     // A record's reference code alone passes: a copy is there only when the
-    // page showed that record to everybody. So does a feed's own address,
-    // which the lookup only names (pg_page_cache_lookup()).
+    // page showed that record to everybody. So does an event's address, and a
+    // feed's own, which the lookup only names (pg_page_cache_lookup()).
     if ((strpos((string) ($r['uri'] ?? ''), '?') !== false) && (pg_page_cache_record_code($r['uri']) === '')
+        && (pg_page_cache_event_code($r['uri']) === '')
         && (pg_page_cache_feed($r['uri']) === '')) {
         return 'query';
     }
@@ -1087,10 +1240,6 @@ function pg_page_cache_serve_check(array $r)
 
     if (pg_sign_in_cookie_sent($cookies)) {
         return 'signed_in';
-    }
-
-    if (isset($cookies['pg_consent'])) {
-        return 'consent';
     }
 
     if (!empty($r['mobile'])) {
@@ -1536,6 +1685,7 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
         'host' => (string) $server['HTTP_HOST'],
         'path' => (string) $uri,
         'record' => pg_page_cache_record_code($uri),
+        'event' => pg_page_cache_event_code($uri),
         'feed' => pg_page_cache_feed($uri),
         'version' => isset($config['version']) ? (string) $config['version'] : '',
     ));
@@ -2283,6 +2433,8 @@ function pg_page_cache_referer($raw)
  * page and product changes are announced (pg_page_cache_announce_dirties()).
  * An API client's POST /batch only reads (pg_page_cache_api_path_reads()),
  * and its rehearsal writes nothing (pg_page_cache_api_rehearsal()).
+ * Nor do the cart and the checkout of a customer count
+ * (pg_page_cache_customer_scripts()).
  *
  * @param string $method
  * @param string $script SCRIPT_NAME
@@ -2290,9 +2442,11 @@ function pg_page_cache_referer($raw)
  * @param bool   $api_client    integration.php
  * @param string $api_path      the API path as the server gave it (PATH_INFO)
  * @param bool   $api_rehearsal the API request asked for a dry run
+ * @param bool   $staff         the signed-in user has work in the control
+ *                              panel (pg_user_has_panel_access())
  * @return bool
  */
-function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client, $api_path = '', $api_rehearsal = false)
+function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client, $api_path = '', $api_rehearsal = false, $staff = true)
 {
     $method = strtoupper((string) $method);
 
@@ -2302,7 +2456,12 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
 
     $script = strtolower(basename(str_replace('\\', '/', (string) $script)));
 
-    if (in_array($script, array('page_view.php', 'api.php', 'chat.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'sms_code.php', 'consent_answer.php', 'track_shipment.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php'), true)
+    // A person signed in may still have a kept page open.
+    if ($script === 'form_values.php') {
+        return false;
+    }
+
+    if (in_array($script, array('page_view.php', 'api.php', 'chat.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'sms_code.php', 'consent_answer.php', 'track_shipment.php', 'withdraw.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php'), true)
         || (strpos($script, 'workspace') === 0)) {
         return false;
     }
@@ -2315,7 +2474,37 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
         return false;
     }
 
+    if ($signed_in && !$staff && in_array($script, pg_page_cache_customer_scripts(), true)) {
+        return false;
+    }
+
     return (bool) $signed_in || (bool) $api_client;
+}
+
+/**
+ * The scripts a signed-in customer shops with: a POST to one of them by
+ * somebody without work in the control panel leaves the stored pages alone.
+ * They write the customer's own cart, order and addresses. What an order
+ * changes on a public page (sold out, back on sale, a date that is full, an
+ * offer used up) marks the pages where it is written, so it does for a guest
+ * and for a payment service's message too. A script that is not here makes
+ * the pages old, whoever posts to it; tests/page_cache_customer_posts_test.php
+ * says for every script a customer reaches what it changes.
+ *
+ * @return string[]
+ */
+function pg_page_cache_customer_scripts()
+{
+    return array(
+        // The cart.
+        'catalog_detail.php', 'order_form.php', 'shopping_cart.php', 'cart_action.php', 'cart_quote.php', 'reorder.php',
+        'reserve_calendar_event.php', 'remove_item_from_cart.php', 'remove_gift_card_from_order.php',
+        'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php',
+        // The checkout.
+        'express_order.php', 'shipping_address_and_arrival.php', 'shipping_method.php', 'billing_information.php', 'order_preview.php',
+        // The order, and what only its buyer sees.
+        'cancel_order.php', 'update_address_book.php', 'remove_recipient.php', 'update_currency.php', 'update_market.php',
+    );
 }
 
 /**
@@ -2479,7 +2668,7 @@ function pg_page_cache_panel_sub_actions()
                 'prototype_phone', 'prototype_phone_end',
                 'proto_comments', 'proto_comments_seen', 'proto_comment_answer', 'proto_comment_resolve', 'proto_comment_delete', 'proto_comment_task',
                 'page_clicks', 'sketch_details', 'sketch_ai', 'site_plan', 'site_photos', 'site_banner', 'figma_file', 'figma_pictures', 'figma_import', 'canva_page', 'canva_colors', 'canva_drop',
-                'ai_tab_open', 'ai_state', 'ai_give', 'ai_ask', 'ai_attach_folder', 'ai_attach_check', 'ai_picture_take', 'ai_photo_keep', 'ai_status', 'ai_cancel', 'ai_console_result', 'ai_compress', 'ai_earlier', 'ai_new_conversation', 'ai_apply', 'ai_preview', 'ai_preview_page', 'ai_dismiss', 'ai_set', 'ai_check_tree', 'ai_check_save'),
+                'ai_tab_open', 'ai_state', 'ai_give', 'ai_ask', 'ai_attach_folder', 'ai_attach_check', 'ai_picture_take', 'ai_photo_keep', 'ai_screen', 'ai_status', 'ai_short', 'ai_cancel', 'ai_console_result', 'ai_look_check', 'ai_compress', 'ai_earlier', 'ai_new_conversation', 'ai_apply', 'ai_preview', 'ai_preview_page', 'ai_dismiss', 'ai_set', 'ai_check_tree', 'ai_check_save'),
         ),
         'designer_file' => array(
             'key' => 'sub_action',
@@ -2600,7 +2789,7 @@ function pg_page_cache_ws_change_dirties($type, $done)
         return false;
     }
 
-    return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'product_attribute', 'offer', 'form', 'calendar_event', 'calendar', 'event_location',
+    return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'product_attribute', 'offer', 'form', 'calendar_event', 'calendar', 'calendar_day', 'event_location',
         'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link',
         'page_restore', 'page_times', 'bundle_publish', 'ad', 'ad_region', 'auto_dialog', 'common_region'), true);
 }

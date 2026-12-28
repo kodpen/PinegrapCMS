@@ -63,6 +63,8 @@ if (!$ws_talks_only) {
     ws_ensure_first_channel($viewer);
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
+
 // The heading of the view asked for; the script swaps it as the view changes.
 $headings = ws_channels_screen_headings();
 $heading = ((($_GET['view'] ?? '') === 'home') && empty($_GET['channel'])) ? $headings['home'] : $headings['channel'];
@@ -99,13 +101,13 @@ pg_page_shell([
 // talk where workspace.js asks (window.PGChat) and draws nothing itself.
 pg_chat_frame_assets() . ws_screen_assets($viewer, 'channels', array(
     'open_channel' => (int) ($_GET['channel'] ?? 0),
-    // A talk of the chat's in the channel view's place: ?chat=N, ?chat=ai
-    // (staff's AI Chat) or ?chat_with=N (a new talk with an account outside
-    // the team), while the chat is on.
+    // A talk of the chat's in the channel view's place: ?chat=N or
+    // ?chat_with=N (a new talk with an account outside the team), while the
+    // chat is on.
     'chat_talk'    => ws_chat_talk_asked($_GET, pg_chat_enabled()),
-    // A talk with an assistant in the channel view's place:
-    // ?assistant=<tag>, the first assistant for an empty or unknown tag;
-    // '' when the person may ask none (assistant_talk_side.php).
+    // A talk with an assistant, opened in the Assistant column beside the
+    // screen: ?assistant=<tag>, the first assistant for an empty or unknown
+    // tag; '' when the person may ask none (assistant_talk_side.php).
     'assistant_talk' => $ws_talks_only ? '' : ws_talk_side_asked($_GET, ws_talk_side_assistants($viewer)),
     'headings'     => $headings,
     'today_look'   => ws_today_look_for($user),

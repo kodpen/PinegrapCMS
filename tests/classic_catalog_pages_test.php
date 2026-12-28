@@ -36,6 +36,7 @@ function _classic_catalog_pages_read($products, $requested)
 
 		eval('namespace ClassicCatalogPages;
 			function pg_list_search_connection_charset() { return "utf8mb4"; }
+			function pg_catalog_open_below_sql($group_id) { return array("groups" => "", "products" => ""); }
 			function db_value($query) { return (strpos($query, "FROM products_groups_xref") === strpos($query, "FROM")) ? $GLOBALS["classic_catalog_pages"]["products"] : 2; }
 			function db_q($query) { return \_classic_catalog_pages_answer($query); }
 			function mysqli_fetch_assoc($rows) { $row = $rows->current(); $rows->next(); return $row; }

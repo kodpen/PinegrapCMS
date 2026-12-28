@@ -24,6 +24,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_move.php');
 
 // table => column names, from the CREATE TABLE statements of the stock dumps
 // and the migrations, and the columns the migrations add.

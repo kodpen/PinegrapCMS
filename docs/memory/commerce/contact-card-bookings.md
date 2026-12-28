@@ -9,7 +9,7 @@ module: contact_bookings
 - Why: the reception looked a customer up and saw their orders and scores, but had to search the agenda month by month for their appointments.
 
 ## Whose bookings are they?
-- Those whose "Customer card" on Edit Booking is this contact: every candidate is asked of `pg_booking_agenda_contact_id()`, so the two screens never disagree. Relatives who share an address each have their own; of two contacts of one person the bookings stand on one.
+- Those whose "Customer card" on Edit Booking is this contact: `pg_contact_bookings_contact_ids()` answers for all candidates at once by the rule of `pg_booking_agenda_contact_id()`, so the two screens never disagree (a test compares them); a change of that rule is made in both. Relatives who share an address each have their own; of two contacts of one person the bookings stand on one.
 - Candidates: the contact's e-mail address, its accounts, and bookings with a phone number and the whole name alone (`pg_booking_ids_by_phone()`).
 - A rule of a contact group about bookings matches more widely: every contact with the address (`pg_audience_conditions()`).
 - After a refused save the stored address counts, not the typed one.

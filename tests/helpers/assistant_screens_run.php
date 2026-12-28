@@ -82,6 +82,12 @@ function pg_load_user_row($user_id)
 	);
 }
 
+// Nobody is asked again here (workspace/access.php).
+function ws_person_key($user_id)
+{
+	return (int) $user_id . '.0';
+}
+
 // Everybody holds an edit folder, a contact group and a calendar; no ad region.
 function no_acl_check($user_id)
 {

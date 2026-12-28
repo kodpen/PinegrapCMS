@@ -23,11 +23,11 @@ description: Pinegrap AI sees the pictures attached in a channel (#17190): which
 - Pinegrap AI's brief leaves pictures out of the request's file lines ("You cannot open a file here"); Claude's brief is unchanged (it reads files over the API).
 
 ## How is an older picture seen?
-- `view_image` (message_id), offered on a channel request when the model reads pictures: it checks the picture now, and the next turn is a user line naming it with its `image_url` part. Same rights and limits.
+- `view_image` (message_id, or `file`: a picture of the site visitors can see, `assistant-picture-texts.md`), offered on a channel request when the model reads pictures: it checks the picture now, and the next turn is a user line naming it with its `image_url` part. Same rights and limits.
 
 ## What about a model without vision?
 - The gateway's licence answer may carry `ai.vision`; `ws_ai_vision_keep()` keeps it as the config_text row `ws_ai_vision` ('' unknown, counts as yes). With '0', no picture is sent, view_image is not offered, and the lines say "not shown" and that it must not be described.
-- A model assistant (model_agents.php) running the same loop is sent no pictures: its own API may drop the parts.
+- A model assistant (model_agents.php) running the same loop is sent pictures once its ability test passed the picture job; the form each provider takes: `model-assistant-pictures.md`.
 
 ## What builds on it?
 - The Artifact Canvas's picture goes first on the first turn (`ws_ai_images_canvas()`), counts against the 4, and is read again each turn through `ws_ai_image_content()`, not a second builder: `ui/image-editor-assistant-picture.md`.

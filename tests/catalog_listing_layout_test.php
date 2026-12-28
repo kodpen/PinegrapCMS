@@ -87,3 +87,22 @@ function test_catalog_converted_surround()
 	pg_assert_false(strpos($none, 'containing') !== false, 'not those of a search');
 	pg_assert_false(strpos($none, 'currency_id') !== false, 'no currency choice');
 }
+
+// The full-width shop layouts, whose first column is opened by an if/else
+// sharing one closing tag: the list's place and one search form are drawn
+// whether or not the visitor can choose a currency.
+function test_catalog_converted_full_width_shop_draws_its_products()
+{
+	foreach (array(999, 1000, 1001) as $id) {
+		$split = _split_widget_tree(json_decode(json_encode(_test_cll_tree('english_default', $id)), true));
+		pg_assert_true(count($split['loop_children']) > 0, $id . ': the product card');
+		_pg_sw_mark_visibility($split['static_tree'], array_keys(pg_catalog_listing_flags(0, false, array())));
+		$static = trim(_render_tree_node($split['static_tree'], 0, 0));
+		foreach (array('one currency' => array(), 'two currencies' => array(array('id' => 1), array('id' => 2))) as $case => $currencies) {
+			$html = _pg_sw_resolve_visibility($static, pg_catalog_listing_flags(4, false, $currencies));
+			pg_assert_true(strpos($html, '<!--pg-loop-slot-->') !== false, $id . ', ' . $case . ': the products\' place');
+			pg_assert_same(1, substr_count($html, '<form'), $id . ', ' . $case . ': one search form');
+			pg_assert_same($currencies ? 1 : 0, substr_count($html, 'name="currency_id"'), $id . ', ' . $case . ': the currency box');
+		}
+	}
+}

@@ -51,6 +51,7 @@ function log_activity($text, $user = '') {}
 function erp_db_error() { return 'db error'; }
 function erp_query($sql) { $GLOBALS['written'][] = $sql; return true; }
 function erp_insert_id() { return 80; }
+function pg_schema_has($table, $column) { return true; }
 function db_items($sql) { return (strpos($sql, 'DISTINCT orders.contact_id') !== false) ? array(array('contact_id' => '5'), array('contact_id' => '6')) : array(); }
 function db_item($sql) { return (strpos($sql, "FROM contacts WHERE id = '5'") !== false) ? $GLOBALS['contact'] : null; }
 function db_value($sql)

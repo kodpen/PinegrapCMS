@@ -168,7 +168,7 @@ function test_assistant_own_plans_later_lines_are_kept_in_too()
 	$run = substr($source, strpos($source, 'function ws_ai_own_plans_tool_run('), 4200);
 
 	pg_assert_contains('ws_ai_own_plans_since(', $keep, 'a line sent after a plan was read');
-	pg_assert_contains('ws_ai_own_plans_mark_read(', $run, 'a line waiting while a plan is read');
+	pg_assert_contains('ws_ai_own_plans_mark_run(', $run, 'a line waiting while a plan is read');
 }
 
 // A task's note is written at once, with no card the person approves.
@@ -227,18 +227,18 @@ function test_assistant_own_plans_list_fits_the_answer()
 // one given after a plan was read on; the person's own lines stay.
 function test_assistant_own_plans_left_out_of_a_channel_read()
 {
-	$read = array('lines' => array(
-		array('id' => 9, 'from' => 'assistant', 'text' => 'later'),
-		array('id' => 8, 'from' => 'person', 'text' => 'mine'),
-		array('id' => 7, 'from' => 'assistant', 'text' => 'the plan'),
-		array('id' => 5, 'from' => 'assistant', 'text' => 'before'),
-	), 'more' => true, 'before' => 5);
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_kept.php');
 
-	pg_assert_same(array(8, 5), array_column(ws_ai_own_plans_left_out($read, 7)['lines'], 'id'));
-	pg_assert_same(5, ws_ai_own_plans_left_out($read, 7)['before'], 'the read goes on from the same place');
-	pg_assert_same($read, ws_ai_own_plans_left_out($read, 0), 'no plan read');
-	pg_assert_contains('$away ? ws_ai_own_plans_left_out(', assistant_own_plans_test_source('includes/workspace/assistant_talk_told.php'));
-	pg_assert_contains('ws_ai_own_plans_since($channel) > 0', assistant_own_plans_test_source('includes/workspace/ai_cards.php'), 'nor a card');
+	$rows = array(
+		array('id' => 9, 'sender_kind' => 'app', 'text' => 'later'),
+		array('id' => 8, 'sender_kind' => 'user', 'text' => 'mine'),
+		array('id' => 7, 'sender_kind' => 'app', 'text' => 'the plan'),
+		array('id' => 5, 'sender_kind' => 'app', 'text' => 'before'),
+	);
+
+	pg_assert_same(array(8, 5), array_column(ws_talk_kept_rows($rows, 7, array()), 'id'));
+	pg_assert_same($rows, ws_talk_kept_rows($rows, 0, array()), 'no plan read');
+	pg_assert_true(in_array('own_plans_read', ws_ai_own_marks(), true), 'one of the marks the talk is kept by');
 }
 
 function test_assistant_own_plans_register()
@@ -369,6 +369,17 @@ window.pgAssistantPlans.attach({holder: canvas, plans: plans(true), send: functi
 out.push(pill(canvas), row(canvas));
 window.pgAssistantPlans.detach(canvas);
 out.push(pill(canvas), row(canvas));
+
+// The switch of the past conversations beside it: each follows its own
+// action alone, and it draws no pill.
+var both = new Node("div");
+window.pgAssistantPlans.attach({holder: both, plans: plans(false), send: function () {}});
+window.pgAssistantPlans.attach({holder: both, plans: {action: "assistant_talk_past", on: true, label: "l", help: "h"}, send: function () {}});
+out.push(pill(both));
+tab.onmessage({data: {on: true, action: "assistant_talk_past"}});
+out.push(pill(both));
+tab.onmessage({data: {on: true, action: "assistant_talk_plans"}});
+out.push(pill(both));
 console.log(JSON.stringify(out));
 JS
 	);
@@ -378,5 +389,5 @@ JS
 	@unlink($file);
 
 	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
-	pg_assert_same(array(true, false, false, true, true, true, false, false), json_decode(end($out), true));
+	pg_assert_same(array(true, false, false, true, true, true, false, false, false, false, true), json_decode(end($out), true));
 }

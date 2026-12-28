@@ -101,7 +101,8 @@ function test_event_product_became_a_picker_field()
 {
 	$form = picker_long_selects_test_source('includes/forms/calendar_event_form.php');
 
-	pg_assert_contains('pg_calendar_event_form_product_field($liveform, $user, $stored_product_id, $product_id)', $form, 'the card');
+	pg_assert_contains('pg_calendar_event_form_kinds_html($liveform, $user, $stored_product_id, $product_id, $calendar_event_id)', $form, 'the card');
+	pg_assert_contains('pg_calendar_event_form_product_field($liveform, $user, $stored, $product_id)', picker_long_selects_test_source('includes/forms/calendar_event_kinds_form.php'), 'its first ticket kind');
 	pg_assert_contains("pg_picker_product_field('product_id', \$value, \$stored, \$options)", $form, 'a product chosen');
 	pg_assert_contains("pg_picker_field('product', 'product_id', \$value, \$options", $form, 'the event\'s own product, a deleted one too');
 }

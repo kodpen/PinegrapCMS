@@ -9,6 +9,11 @@ module: contacts
 - A caller with nothing to show writes the number ("#12"), or its own word ("Contact", "Unknown", "Walk-in sale").
 - Public pages use `pg_contact_display_name()` (name, else nickname; never an address or a username).
 
+## Which column must the caller's SELECT read beside the names?
+- `business_country`: the name's order follows it (`commerce/address-in-country-order.md`), and a row without it is written in the order of the site's country. A Hungarian contact stood given name first on the order screen and about twenty other places for that reason.
+- It is read for the name alone: an API answer or a screen gets no field from it. `erp_contact_search()` reads it for every row, the town and the phone only for who may see them.
+- `tests/contact_name_country_test.php` finds the callers itself: a function that names a contact and whose own SELECT forgets the column fails it. A SELECT kept in another function (contact list, Users, connected records, the API's cart quote) has its own check there.
+
 ## How does a reader who may not see contacts learn no address?
 - The row is read without `email_address`, so the name ends at the company. A new caller asks first who opens its screen.
 - Read so: the ERP's contact search without the contacts right (`ui/erp-contact-search-rights.md`), the Cart quotes list, its heading, tag and API answer (the store's right alone opens them), and `customer` in the API's answer to an order it created (`pg_local_order_customer()`: `label` ends at the company, `name` is what Create Order shows).
@@ -18,7 +23,7 @@ module: contacts
 - A user: the contact's name, else the username (`pg_user_display_name()`, `ws_display_name()`, chat, bookings).
 - An order's customer: the billing name first (`pg_order_list_customer_text()`, `erp_order_picker_label()`, Customers Report).
 - A volunteer: name, else e-mail; the coordinator writes to the person and sees no company.
-- A Workspace channel opened for a lead: the same order, but a leading # is taken off each candidate (`ws_lead_channel_name()`).
+- A Workspace channel opened for a lead: the same order, but a leading # is taken off each candidate (`ws_lead_channel_name()`); the scheduled action's SELECT (`scheduled.php`) reads no country yet.
 - Recipient suggestions carry a person's name or none: it is written into the mail beside the address (`workspace/mail-suggest.md`).
 - Submitted Forms and Recent forms name the contact, else "[No Name]" or the username: they open without the contacts right.
 

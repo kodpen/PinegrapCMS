@@ -40,7 +40,7 @@ function designer_exit_target_node($search, $exit_url)
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = '        if (!window._sdExitDesignerBound) {';
-	$to = '            document.addEventListener(\'keydown\', function (e) {' . "\n" . '                if (!(e.ctrlKey || e.metaKey) || e.shiftKey) return;';
+	$to = '            document.addEventListener(\'keydown\', function (e) {' . "\n" . '                if (!(e.ctrlKey || e.metaKey) || e.shiftKey || _sdKeyLetter(e) !== \'g\') return;';
 	$a = strpos($js, $from);
 	$b = ($a !== false) ? strpos($js, $to, $a) : false;
 

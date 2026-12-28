@@ -88,6 +88,13 @@ function test_product_no_zone_condition_on_stored_rows()
 	$db->exec('INSERT INTO products_zones_xref VALUES (1, 7), (1, 8), (3, 99), (5, 99), (5, 8), (6, 10), (7, 10), (7, 8), (8, 11)');
 
 	$ids = array_map('intval', $db->query('SELECT products.id FROM products WHERE ' . pg_product_no_zone_where() . ' ORDER BY products.id')->fetchAll(PDO::FETCH_COLUMN));
+
+	// Asked about some products, the condition reads their zones alone and
+	// finds the same ones among them.
+	$among = array_map('intval', $db->query('SELECT products.id FROM products ORDER BY products.id')->fetchAll(PDO::FETCH_COLUMN));
+	$found = array_map('intval', $db->query('SELECT products.id FROM products WHERE ' . pg_product_no_zone_where($among) . ' ORDER BY products.id')->fetchAll(PDO::FETCH_COLUMN));
+	pg_assert_same($ids, $found, 'the same products');
+	pg_assert_contains('product_id IN (' . implode(', ', $among) . '))', pg_product_no_zone_where($among));
 	pg_assert_same(array(2, 3, 6, 8), $ids, 'a zone that is gone or matches no address is no zone');
 }
 

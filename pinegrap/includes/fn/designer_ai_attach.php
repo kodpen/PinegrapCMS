@@ -277,7 +277,9 @@ function pg_design_ai_attach_resolve($user, $input, $place = 'box')
 
         $name = db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $entry['id'] . "'");
 
-        if (($name === null) || ($name === false) || !pg_picker_folder_allowed($entry['id'], $bin_ids, $granted)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
+        if (($name === null) || ($name === false) || pg_folder_hidden($entry['id'], $user) || !pg_picker_folder_allowed($entry['id'], $bin_ids, $granted)) {
             return $gone;
         }
 
@@ -327,17 +329,28 @@ function pg_design_ai_attach_present($attachments)
  * visitors. Found by that name outside the Recycle Bin, else made.
  *
  * @param array $user
- * @param int   $page_id the page the editor stands on
+ * @param int   $page_id the page the editor stands on, 0 for none saved
+ * @param int   $component_id the shared component open on its own, 0 for none
  * @return array ok, error, folder, name
  */
-function pg_design_ai_attach_folder($user, $page_id)
+function pg_design_ai_attach_folder($user, $page_id, $component_id = 0)
 {
     $fail = array('ok' => false, 'error' => lang('The design\'s folder could not be made.'), 'folder' => 0, 'name' => '');
+
+    if ((int) $page_id <= 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_alone.php');
+
+        return array_merge($fail, array('error' => pg_design_ai_alone($user, $component_id)['problem']));
+    }
+
     $style = db_item("SELECT style.style_id, style.style_name FROM page INNER JOIN style ON style.style_id = page.page_style WHERE page.page_id = '" . (int) $page_id . "'");
     $name = is_array($style) ? trim((string) $style['style_name']) : '';
 
     if ($name === '') {
-        return array_merge($fail, array('error' => lang('Save the page once before asking an assistant to change it.')));
+        // Saved, but deleted since, or without a design.
+        $problem = pg_design_ai_page_problem($page_id);
+
+        return ($problem !== '') ? array_merge($fail, array('error' => pg_design_ai_page_problem_text($problem))) : $fail;
     }
 
     $found = pg_design_ai_attach_top_folder(mb_substr($name, 0, 100), $user);

@@ -29,38 +29,40 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_ai_dp_kinds()
 {
     $kind = function ($label, $table, $fields, $guide, $more = array()) {
-        return $more + array('label' => $label, 'right' => 'designs', 'tag' => '', 'scope' => 'design:read', 'table' => $table,
+        return $more + array('label' => $label, 'area' => 'site', 'right' => 'designs', 'tag' => '', 'scope' => 'design:read', 'table' => $table,
             'actions' => array('create', 'update', 'delete'), 'required' => array('name'), 'names' => array('name'), 'fields' => $fields, 'guide' => $guide);
     };
-    $name = array('text', 100, lang('Name'), 'name');
+    $name = function ($label) {
+        return array('text', 100, $label, 'name');
+    };
     $pixels = array(0, 9999);
 
     return array(
         'ad' => $kind(lang('Ad'), 'ads', array(
-            'name'         => $name,
+            'name'         => $name(lang(array('string' => '{var:1} Name', 'vars' => lang('Ad')))),
             'ad_region_id' => array('int', array(1, 2147483647), lang('Ad Region'), 'ad_region_id'),
-            'content'      => array('long', 200000, lang('Content'), 'content'),
+            'content'      => array('long', 200000, lang('Ad Content'), 'content'),
             'caption'      => array('long', 200000, lang('Caption'), 'caption'),
             'label'        => array('text', 255, lang('Label'), 'label'),
             'sort_order'   => array('int', $pixels, lang('Sort Order'), 'sort_order'),
         ), 'A new one names name and ad_region_id (search_records type ad_region). content and caption are HTML; label is its tab and sort_order its place in a dynamic region, 0 for random'),
 
         'ad_region' => $kind(lang('Ad Region'), 'ad_regions', array(
-            'name'                => $name,
+            'name'                => $name(lang(array('string' => '{var:1} Name', 'vars' => lang('Ad Region')))),
             'display_type'        => array('enum', array('static', 'dynamic'), lang('Display Type'), 'display_type'),
             'transition_type'     => array('enum', array('slide', 'fade'), lang('Transition Type'), 'transition_type'),
             'transition_duration' => array('int', $pixels, lang('Transition Duration'), 'transition_duration'),
-            'autoplay'            => array('bool', 0, lang('Autoplay'), 'slideshow'),
+            'autoplay'            => array('bool', 0, lang('Enable Autoplay'), 'slideshow'),
             'interval'            => array('int', array(1, 999), lang('Interval'), 'slideshow_interval'),
-            'continuous'          => array('bool', 0, lang('Continuous'), 'slideshow_continuous'),
+            'continuous'          => array('bool', 0, lang('Play Continuously'), 'slideshow_continuous'),
         ), 'static shows one ad at a time, dynamic all of them with tabs and transitions. transition_duration in milliseconds, interval in seconds. Page styles place it by its name (English letters, numbers, dashes). One that still has ads is not deleted', array('tier3' => array('name'))),
 
         'auto_dialog' => $kind(lang('Auto Dialog'), 'auto_dialogs', array(
-            'name'         => $name,
-            'enabled'      => array('bool', 0, lang('Enabled'), 'enabled'),
-            'content'      => array('enum', array('url', 'component'), lang('Content'), 'content'),
+            'name'         => $name(lang('Name')),
+            'enabled'      => array('bool', 0, lang('Enable Auto Dialog'), 'enabled'),
+            'content'      => array('enum', array('url', 'component'), lang('What does it show?'), 'content'),
             'url'          => array('text', 255, lang('URL'), 'url'),
-            'component_id' => array('int', array(0, 2147483647), lang('Shared component'), 'component_id'),
+            'component_id' => array('int', array(0, 2147483647), lang('Shared Component'), 'component_id'),
             'width'        => array('int', $pixels, lang('Width'), 'width'),
             'height'       => array('int', $pixels, lang('Height'), 'height'),
             'delay'        => array('int', array(0, 2147483), lang('Delay'), 'delay'),
@@ -70,12 +72,12 @@ function ws_ai_dp_kinds()
             'open_scroll'  => array('int', array(1, 100), lang('Scrolled'), 'open_scroll'),
             'audience'     => array('enum', array('all', 'cart'), lang('Shown To'), 'audience'),
             'place'        => array('enum', array('centre', 'top', 'bottom', 'corner'), lang('Place'), 'place'),
-        ), 'A pop-up that opens for visitors by itself, off until enabled is true. A new one names name and url (http, https or a path on this site), or content component with component_id. width and height in pixels (0 fits its content), delay in seconds, frequency in hours (0 opens once a visitor), page the name of the only page it opens on. audience cart: only visitors with a product in the cart'),
+        ), 'A pop-up that opens for visitors by itself, off until enabled is true. A new one names name and url (http, https or a path on this site), or content component with component_id. width and height in pixels (0 fits its content), delay in seconds, frequency in hours (0 opens once a visitor), page the name of the only page it opens on. audience cart: only visitors with a product in the cart', array('hint' => 'pop-up')),
 
         'common_region' => $kind(lang('Common Region'), 'cregion', array(
-            'name'    => array('text', 100, lang('Name'), 'cregion_name'),
+            'name'    => array('text', 100, lang('Common Region Name'), 'cregion_name'),
             'content' => array('long', 200000, lang('Content'), 'cregion_content'),
-        ), 'content is HTML shown on every page whose style places the region by its name. One drawn by a shared component keeps its content in the Page Design Studio and is not deleted', array('key' => 'cregion_id', 'names' => array('cregion_name'), 'tier3' => array('name'))),
+        ), 'content is HTML shown on every page whose style places the region by its name. One drawn by a shared component keeps its content in the Page Design Studio and is not deleted', array('hint' => 'text on every page', 'key' => 'cregion_id', 'names' => array('cregion_name'), 'tier3' => array('name'))),
     );
 }
 
@@ -106,10 +108,25 @@ function ws_ai_dp_record_of($type, $row)
 function ws_ai_dp_prepare($type, $record, $values)
 {
     return ws_ai_setting_call(function () use ($type, $record, $values) {
+        ws_ai_dp_load();
+
         $row = is_array($record) ? call_user_func('api_design_' . $type . '_load_or_fail', (int) $record['id']) : null;
 
         return call_user_func('api_design_' . $type . '_prepare', (array) $values, $row);
     });
+}
+
+/**
+ * Loads the routes' own functions of these kinds, which this file calls by a
+ * name put together.
+ *
+ * @return void
+ */
+function ws_ai_dp_load()
+{
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/design_ads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/design_dialogs_regions.php');
 }
 
 /**
@@ -140,6 +157,8 @@ function ws_ai_dp_check($type, $action, $record, $values)
     }
 
     $component = ws_ai_setting_call(function () use ($id) {
+        ws_ai_dp_load();
+
         api_design_common_region_load_or_fail($id);
 
         return api_design_common_region_component($id);
@@ -195,13 +214,13 @@ function ws_ai_dp_rows($kind, $id, $like, $max)
 {
     $type = ws_ai_dp_kinds()[$kind];
     $key = $type['key'] ?? 'id';
-    $rows = (array) db_items("SELECT * FROM " . $type['table'] . " WHERE " . (($id > 0) ? $key . " = '" . (int) $id . "'" : $type['names'][0] . ' ' . $like)
+    $rows = (array) db_items("SELECT *" . ws_ai_changed_sql($type['table'], '', $key) . " FROM " . $type['table'] . " WHERE " . (($id > 0) ? $key . " = '" . (int) $id . "'" : $type['names'][0] . ' ' . $like)
         . (($kind === 'common_region') ? " AND cregion_designer_type = 'no'" : '') . " ORDER BY " . $key . " DESC LIMIT " . (int) $max);
     $out = array();
 
     foreach ($rows as $row) {
         $row = ws_ai_dp_record_of($kind, $row);
-        $line = array('id' => (int) $row[$key]);
+        $line = array('id' => (int) $row[$key]) + ws_ai_changed_of($row);
 
         foreach ($type['fields'] as $name => $field) {
             $value = ws_change_current_value($field, $row);

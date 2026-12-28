@@ -31,6 +31,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The posts the model reads before it writes one. */
 define('WS_STEP_POST_BOX_POSTS', 5);
 
@@ -105,6 +107,8 @@ function ws_step_post_box_live_problem($home)
         return lang(array('string' => 'No public page shows the posts of “{var:1}”, so a post cannot go live there.', 'vars' => $name));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     if (!empty($home['has_status']) && (ws_ai_posts_draft_status($home['__fields'], true)['name'] === '')) {
         return lang(array('string' => 'The Status field of “{var:1}” has no option that publishes.', 'vars' => $name));
     }
@@ -152,6 +156,8 @@ function ws_step_post_box_empty($ready, $all)
     }
 
     $homes = (array) ($all['homes'] ?? array());
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
     if (!empty(ws_ai_posts_with_body($homes))) {
         return null;
@@ -212,6 +218,8 @@ function ws_step_post_box_form($viewer)
         )));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     return array('why' => null, 'posts' => array_values(array_map(function ($home) {
         return array(
             'id'   => (int) $home['home'],
@@ -230,6 +238,8 @@ function ws_step_post_box_form($viewer)
 function ws_step_post_box_why($viewer)
 {
     $ready = function_exists('ws_ai_ready') && ws_ai_ready();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
     return ws_step_post_box_empty($ready, $ready ? ws_ai_posts_writable($viewer) : array());
 }
@@ -273,6 +283,8 @@ function ws_step_post_box_home($all, $config, $may_publish)
     if (($empty !== null) && (empty($homes) || ($config['home'] === 0))) {
         return $none($empty['text']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
     // The form's own list: a place with no field for the text is no choice.
     $offered = ws_ai_posts_with_body($homes);
@@ -344,6 +356,7 @@ function ws_step_post_box_check($viewer, $config)
         return $refuse(lang('Pinegrap AI is not set up on this site.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     $all = ws_ai_posts_all_homes($viewer, true);
     $found = ws_step_post_box_home($all, $config, function ($home) use ($viewer) {
         return ws_step_post_box_may_publish($viewer, $home);
@@ -375,12 +388,19 @@ function ws_step_post_box_viewer($user_id)
 {
     $viewer = ws_change_viewer_for_id($user_id);
 
-    if (!is_array($viewer)) {
+    // The Site keeper has no row to read them from.
+    if (!is_array($viewer) || pg_user_id_is_keeper($user_id)) {
+        return is_array($viewer) ? $viewer : null;
+    }
+
+    $role = db_value("SELECT user_role FROM user WHERE user_id = '" . (int) $user_id . "'");
+
+    if (!is_numeric($role)) {
         return null;
     }
 
     return array(
-        'role'   => (int) db_value("SELECT user_role FROM user WHERE user_id = '" . (int) $user_id . "'"),
+        'role'   => (int) $role,
         'member' => !empty(ws_members_among(array((int) $user_id))[(int) $user_id]),
     ) + $viewer;
 }
@@ -479,8 +499,19 @@ function ws_step_post_box_nodes($graph)
 }
 
 /**
- * A draft an assistant or a connection writes, its "Publish without asking"
- * switches as a person left them: on only where the draft before it has the
+ * The switches of a box that only a person turns on, by its kind: a post put
+ * on the site unread, and words from outside reaching visitors unread. Pure.
+ *
+ * @return array kind => setting
+ */
+function ws_step_person_switches()
+{
+    return array('write_post' => 'publish', 'assist' => 'outside_texts');
+}
+
+/**
+ * A draft an assistant or a connection writes, the switches of
+ * ws_step_person_switches() as a person left them: on only where the draft before it has the
  * same box with the switch on, off on every other. A post nobody reads
  * first is ordered by a person, on the box itself. Pure.
  *
@@ -491,26 +522,28 @@ function ws_step_post_box_nodes($graph)
 function ws_step_post_box_switch_kept($graph, $before)
 {
     $read = ws_flow_graph_normalize($graph);
-    $boxes = ws_step_post_box_nodes($read);
+    $switches = ws_step_person_switches();
     $kept = array();
 
-    if (empty($boxes)) {
+    if (!array_intersect(array_column((array) $read['nodes'], 'kind'), array_keys($switches))) {
         return array('graph' => $graph, 'kept' => $kept);
     }
 
-    $was = ($before !== null) ? ws_step_post_box_nodes(ws_flow_graph_normalize($before)) : array();
+    $was = ($before !== null) ? array_column((array) ws_flow_graph_normalize($before)['nodes'], null, 'id') : array();
 
     foreach ($read['nodes'] as $at => $node) {
         $id = (string) $node['id'];
 
-        if (!isset($boxes[$id]) || ($node['kind'] !== 'write_post')) {
+        $switch = $switches[$node['kind']] ?? '';
+
+        if ($switch === '') {
             continue;
         }
 
-        $on = isset($was[$id]) && !empty($was[$id]['config']['publish']);
+        $on = isset($was[$id]) && ($was[$id]['kind'] === $node['kind']) && !empty($was[$id]['config'][$switch]);
 
-        if (!empty($node['config']['publish']) !== $on) {
-            $read['nodes'][$at]['config']['publish'] = $on;
+        if (!empty($node['config'][$switch]) !== $on) {
+            $read['nodes'][$at]['config'][$switch] = $on;
             $kept[] = $id;
         }
     }
@@ -521,7 +554,8 @@ function ws_step_post_box_switch_kept($graph, $before)
 /**
  * What a person reads of the "Write a post" boxes in a flow an assistant
  * drafted: that the post is a draft and where the switch is, or that a box
- * they switched on still publishes. Pure but for lang().
+ * they switched on still publishes; and the boxes that write an answer
+ * nobody reads first (flow_unread_answers.php). Pure but for lang().
  *
  * @param array         $graph ws_flow_graph_normalize()
  * @param string[]|null $ids   only these boxes (those a patch touched)
@@ -542,7 +576,8 @@ function ws_step_post_box_draft_notes($graph, $ids = null)
             : lang(array('string' => 'The box {var:1} saves its post as a draft. To put it on the site at once, turn on “Publish without asking” in the box\'s settings.', 'vars' => $names[$id] ?? ws_flow_box_name($node)));
     }
 
-    return $notes;
+    // Of the whole flow: a change that touches one box may wire another.
+    return array_merge($notes, array_column(ws_flow_unread_warnings($graph), 'text'));
 }
 
 /**
@@ -558,6 +593,13 @@ function ws_step_post_box_switch_warnings($graph, $kept)
 {
     $names = ws_flow_box_names($graph['nodes']);
     $warnings = array();
+
+    foreach ((array) $graph['nodes'] as $node) {
+        if (((string) $node['kind'] === 'assist') && in_array((string) $node['id'], array_map('strval', (array) $kept), true)) {
+            $warnings[] = ws_flow_problem('publish_kept', (string) $node['id'], null, lang(array('string' => 'The box {var:1}: only a person turns “{var:2}” on or off, on the box\'s Permissions tab, so it stayed as it was.',
+                'vars' => array($names[(string) $node['id']] ?? ws_flow_box_name($node), lang('May change the site, answer and publish after reading from outside')))), true);
+        }
+    }
 
     foreach (ws_step_post_box_nodes($graph) as $id => $node) {
         if (in_array((string) $id, array_map('strval', (array) $kept), true)) {
@@ -587,14 +629,16 @@ function ws_step_post_box_text($action)
 /**
  * The instruction and what its values hold, kept apart: each {{node.*}},
  * {{trigger.*}} and {{var.*}} is written as [value N] in the instruction,
- * and what it reads stands under that mark in the data. Pure but for the
+ * and what it reads stands under that mark in the data. With $name the mark
+ * is the value's name instead, for what people read too. Pure but for the
  * site's date format.
  *
- * @param string $prompt as the flow's author typed it
- * @param array  $values ws_step_run_values()
+ * @param string        $prompt as the flow's author typed it
+ * @param array         $values ws_step_run_values()
+ * @param callable|null $name   reference => its name (ws_step_value_namer())
  * @return array prompt, text
  */
-function ws_step_post_box_parts($prompt, $values)
+function ws_step_post_box_parts($prompt, $values, $name = null)
 {
     $patterns = array(WS_STEP_VALUE_PATTERN);
 
@@ -608,11 +652,14 @@ function ws_step_post_box_parts($prompt, $values)
 
     // One pattern after the other: what a value holds goes to the texts,
     // never back into the instruction the next one reads.
-    $prompt = (string) preg_replace_callback($patterns, function ($match) use ($values, &$marks, &$texts) {
+    $prompt = (string) preg_replace_callback($patterns, function ($match) use ($values, $name, &$marks, &$texts) {
         $token = $match[0];
 
         if (!isset($marks[$token])) {
-            $marks[$token] = '[value ' . (count($marks) + 1) . ']';
+            $number = count($marks) + 1;
+            $said = $name ? trim(mb_substr((string) preg_replace('/[\[\]<>\s]+/u', ' ', (string) $name($match)), 0, 80)) : '';
+            $mark = '[' . (($said !== '') ? $said : 'value ' . $number) . ']';
+            $marks[$token] = in_array($mark, $marks, true) ? '[' . $said . ' ' . $number . ']' : $mark;
             $texts[] = $marks[$token] . "\n" . trim(ws_step_fill_nodes($token, $values, 'text'));
         }
 
@@ -635,9 +682,10 @@ function ws_step_post_box_parts($prompt, $values)
  * @param string  $language the site's language name
  * @param string  $today    YYYY-MM-DD
  * @param string  $refused
+ * @param string  $rules    ws_content_rules_writer()
  * @return array chat messages
  */
-function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '')
+function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '', $rules = '')
 {
     $names = array('name' => 1, 'label' => 1, 'type' => 1, 'role' => 1, 'rich_text' => 1, 'required' => 1, 'options' => 1);
     $fills = array();
@@ -667,7 +715,7 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
         . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A date is YYYY-MM-DD; today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
         . 'Invent no facts, prices, names or dates the instruction and the values do not give. '
         . 'Answer with one JSON object and nothing else: {"values": {"field name": "its value"}}, the field names as the block fields gives them.'
-        . "\nRules:\n" . implode("\n", pg_ai_prompt_rules('writer'));
+        . "\nRules:\n" . implode("\n", pg_ai_prompt_rules('writer')) . $rules;
 
     $user = trim($prompt)
         . ((trim($text) !== '') ? "\n\n" . pg_ai_data_block('values', $text) : '')
@@ -718,6 +766,7 @@ function ws_step_post_box_parse($fields, $content)
     $filled = function ($name) use ($values) {
         return is_string($values[$name] ?? null) && (trim(strip_tags($values[$name])) !== '');
     };
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     $title = ws_ai_posts_document_fields($fields)['title'];
     $long = array_filter((array) $fields, function ($field) use ($filled) {
         return ((string) $field['type'] === 'text area') && $filled((string) $field['name']);
@@ -740,7 +789,8 @@ function ws_step_post_box_claim($step)
     $key = ws_step_ai_key($step['id']);
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e(WS_STEP_BEGAN . 'write_post') . "', wake_at = '" . (time() + WS_FLOW_LOCK) . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND wait_key = '" . e($key) . "' AND effect = '" . e($key) . "'");
+        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND wait_key = '" . e($key) . "' AND effect = '" . e($key) . "'
+            AND attempt = '" . (int) $step['attempt'] . "'");
 
     return (int) mysqli_affected_rows(db::$con) === 1;
 }
@@ -809,6 +859,10 @@ function ws_step_post_box_settlement($written, $publish)
         $text = lang(array('string' => 'The post “{var:1}” was saved as a draft in “{var:2}”.', 'vars' => array($title, $home)));
     }
 
+    if (!empty($written['near'])) {
+        $text .= ' ' . lang(array('string' => 'The site already has an article on this subject: “{var:1}” {var:2}', 'vars' => array($written['near']['title'], $written['near']['url'])));
+    }
+
     return array('ok' => $error === '', 'text' => $text, 'data' => array(
         'title' => $title,
         'link' => (string) ($written['panel'] ?? ''),
@@ -836,11 +890,18 @@ function ws_step_post_box_call($step, $run, $node)
 
     $tries = ws_step_ai_tries((string) ($step['result'] ?? ''));
     $config = ws_step_post_box_normalize($node['config'] ?? array());
-    $end = function ($ok, $text, $data = array()) use ($step, $run, $config, $tries) {
-        $settled = ws_step_settlement($ok, ws_flow_outcome_routed(ws_flow_run_graph($run), $step['node_id'], 'failed'));
+    // A failure is tried again where nothing was written; $again as
+    // ws_flow_step_fail() takes it.
+    $end = function ($ok, $text, $data = array(), $again = '') use ($step, $config, $tries) {
+        $data = ws_step_result_data('write_post', $config, array('data' => $data)) + (!empty($tries) ? array('tries' => $tries) : array());
 
-        return ws_flow_step_settle($step, 'waiting', $settled['status'], $settled['outcome'], $text,
-            ws_step_result_data('write_post', $config, array('data' => $data)) + (!empty($tries) ? array('tries' => $tries) : array()));
+        if (!$ok) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+            return ws_flow_step_fail($step, 'waiting', $text, $data, $again);
+        }
+
+        return ws_flow_step_settle($step, 'waiting', 'done', 'done', $text, $data);
     };
 
     $ready = ws_step_post_box_ready($run, $node);
@@ -851,6 +912,7 @@ function ws_step_post_box_call($step, $run, $node)
 
     $kept = ws_step_ai_stored($step['result'] ?? '');
     $asked = time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     $reader = ws_ai_posts_caller($ready['owner'], ($ready['home']['kind'] === 'page') ? 'pages:read' : 'forms:read');
     $read = empty($reader['error']) ? ws_ai_posts_read($reader, $ready['home'], WS_STEP_POST_BOX_POSTS) : array('posts' => array());
 
@@ -858,12 +920,18 @@ function ws_step_post_box_call($step, $run, $node)
         return ws_step_ai_ask_later($step, $asked, lang('The newest posts could not be read.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $reply = pg_ai_chat(ws_step_post_box_messages($ready['home'], $read['posts'], (string) ($kept['prompt'] ?? ''), (string) ($kept['text'] ?? ''),
-        function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? '')), array(
+        function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? ''), ws_content_rules_writer()), array(
         'temperature' => 0.5,
         'max_tokens'  => WS_STEP_POST_BOX_TOKENS,
     ));
     $values = !empty($reply['ok']) ? ws_step_post_box_parse($ready['home']['__fields'], (string) $reply['text']) : null;
+
+    // The same request can only be refused again: the box fails at once.
+    if (!empty($reply['refused'])) {
+        return ws_step_post_box_claim($step) && $end(false, ws_step_ai_unread($reply), array(), null);
+    }
 
     if ($values === null) {
         return ws_step_ai_ask_later($step, $asked, ws_step_ai_unread($reply));
@@ -891,7 +959,7 @@ function ws_step_post_box_call($step, $run, $node)
 
     if (!empty($written['error'])) {
         if (!empty($written['unsure'])) {
-            return $end(false, lang('The box stopped half way and may have done its work, so it was not tried again.'));
+            return $end(false, lang('The box stopped half way and may have done its work, so it was not tried again.'), array(), null);
         }
 
         // Nothing was written: the model is told why and asked once more.
@@ -903,7 +971,10 @@ function ws_step_post_box_call($step, $run, $node)
 
     $done = ws_step_post_box_settlement($written, $config['publish']);
 
-    if ($end($done['ok'], $done['text'], $done['data'])) {
+    // One that stayed a draft is there: a second try would write another.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+    if ($end($done['ok'], $done['text'], $done['data'], ws_flow_again_sentence('changed'))) {
         return true;
     }
 
@@ -933,12 +1004,19 @@ function ws_step_post_box_write($ready, $values, $publish, $depth)
     }
 
     $was = $_SESSION['sessionusername'] ?? null;
-    $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $ready['owner']['id'] . "'");
+    $_SESSION['sessionusername'] = ws_account_username($ready['owner']['id']);
     $outer_depth = ws_event_depth();
     ws_event_depth($depth);
 
     try {
-        return ws_ai_posts_save($ready['owner'], $ready['caller'], $ready['home'], $values, $publish);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
+        // Nobody is there to ask: it is written, and the article that is
+        // there is named in the box's sentence.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+        $near = ws_content_look_post($values, $ready['home']['__fields'] ?? array());
+
+        return ws_ai_posts_save($ready['owner'], $ready['caller'], $ready['home'], $values, $publish) + ($near ? array('near' => $near[0]) : array());
     } catch (Exception $fault) {
         return array('error' => $fault->getMessage(), 'why' => '', 'unsure' => true);
     } catch (Error $fault) {

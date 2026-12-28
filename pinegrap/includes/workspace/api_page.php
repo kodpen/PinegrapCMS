@@ -201,6 +201,8 @@ function ws_api_pages_create($params)
 
     $agent = ws_api_canvas_agent($channel, lang('A live page is made here only by an agent of the channel.'));
 
+    pg_picture_load();
+
     // The versions mark the file as a page: without the table there is none.
     if (!pg_file_versions_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
@@ -229,6 +231,8 @@ function ws_api_pages_create($params)
 
     // Claude's page answers the message of the request it works on.
     ws_api_claude_write_hold($channel, $parent_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+    ws_api_asked_page_stop($parent_id);
 
     api_dry_run_stop('created', 'workspace_page', array(
         'channel_id' => (int) $channel['id'],
@@ -263,6 +267,8 @@ function ws_api_pages_create($params)
     }
 
     $row = ws_message($result['message_id']);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     api_ok(array(
         'message' => ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))),

@@ -16,18 +16,33 @@
 # same screen. After every run each column must have the character set and
 # comparison an upgraded site has (tools/check_exact_columns.php).
 #
+# The reinstallation loads another starter site (tests/fixtures/turkish_default)
+# and a third run a new site from the baseline (includes/install/baseline.sql):
+# the tables of all three must have one shape, or a site that went through the
+# upgrades differs from a new one.
+#
+# Before that restore the site is made one that was installed before the
+# installer kept the columns' character sets, and upgraded from the version
+# before the newest, twice: every table must be as it was.
+#
 # With PANEL_SMOKE=1 it then signs in to the panel and opens the dashboard and
 # every screen of the main menu once, and fails on a fatal error
 # (panel_smoke() below, tools/panel_smoke.php).
 #
+# With SITE_SMOKE=1 the site of the first run is walked before the second: its
+# own pages, as a visitor, a buyer, a customer and the administrator
+# (site_smoke() below, tools/site_smoke.php).
+#
 # With DESIGN_DATABASE set to a second, empty database of the same user it also
-# installs a new site with a design template there (design_install() below).
+# installs a new site with a design template there (design_install() below) and
+# with SITE_SMOKE=1 opens its pages too.
 #
 # CI runs it once per database server (.github/workflows/install-check.yml),
-# the panel smoke and the design template on one of them each.
+# the panel smoke and the design template on one of them each, the site smoke
+# on both.
 # Locally: start a server, create an empty database and a user for it, then
 #
-#   PANEL_SMOKE=1 DB_HOST=127.0.0.1 DB_USERNAME=pinegrap DB_PASSWORD=pinegrap \
+#   PANEL_SMOKE=1 SITE_SMOKE=1 DB_HOST=127.0.0.1 DB_USERNAME=pinegrap DB_PASSWORD=pinegrap \
 #   DB_DATABASE=pinegrap bash tools/check_install.sh [starter] [port]
 #
 # starter defaults to english_default, port to 8000. It overwrites
@@ -67,7 +82,15 @@ cleanup() {
 
 trap cleanup EXIT
 
-php -S "127.0.0.1:$PORT" -t "$ROOT" > "$WORK/server.log" 2>&1 &
+# What PHP would hand to the host's mail program lands in a file here.
+printf '#!/bin/sh\ncat >> "%s/mail.txt"\n' "$WORK" > "$WORK/sendmail"
+chmod +x "$WORK/sendmail"
+
+# The router stands in for the web server's rewrite rules, which give the
+# site's addresses to pinegrap/router.php. opcache looks at each file on every
+# request: by default it would keep a config.php for two seconds, and an
+# installation that starts right after a walk would meet the site before it.
+php -d opcache.revalidate_freq=0 -d "sendmail_path=$WORK/sendmail" -S "127.0.0.1:$PORT" -t "$ROOT" "$ROOT/tools/sandbox_router.php" > "$WORK/server.log" 2>&1 &
 SERVER_PID=$!
 
 for _ in $(seq 1 30); do
@@ -89,6 +112,11 @@ db_answer() {
 	php -r 'mysqli_report(MYSQLI_REPORT_OFF); $c = @mysqli_connect($argv[1], $argv[2], $argv[3], $argv[4]); $r = $c ? @mysqli_query($c, $argv[5]) : false; $row = $r ? mysqli_fetch_row($r) : null; echo $row ? $row[0] : "";' "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" "$1"
 }
 
+# Runs a statement on that database; fails when it does.
+db_run() {
+	php -r 'mysqli_report(MYSQLI_REPORT_OFF); $c = @mysqli_connect($argv[1], $argv[2], $argv[3], $argv[4]); exit(($c && @mysqli_query($c, $argv[5])) ? 0 : 1);' "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" "$1"
+}
+
 token_from() {
 	grep -oE 'name="token" value="[^"]+"' "$1" | head -1 | sed -E 's/.*value="([^"]+)".*/\1/' || true
 }
@@ -105,7 +133,7 @@ install_once() {
 	local cookies="$WORK/cookies_$label.txt"
 	local answer="$WORK/answer_$label.html"
 	local form="$WORK/form_$label.html"
-	local token restore_id
+	local token restore_id restore_accept
 
 	# The installer only runs against a config file without connection details; the
 	# second run replaces the first one's tables, as a reinstallation does.
@@ -124,6 +152,7 @@ install_once() {
 	fi
 
 	restore_id=""
+	restore_accept=""
 
 	for _ in $(seq 1 100); do
 		curl -sS -m 1800 -b "$cookies" -c "$cookies" \
@@ -145,10 +174,18 @@ install_once() {
 			-d "send_email=false" \
 			-d "reinstall_software=1" \
 			${restore_id:+-d "restore_id=$restore_id"} \
+			${restore_accept:+-d "restore_accept=$restore_accept"} \
 			"${EXTRA[@]}" \
 			"$BASE_URL/pinegrap/install/" > "$answer"
 
 		restore_id="$(grep -oE 'pg_install_stream_continue\("[^"]+"\)' "$answer" | head -1 | sed -E 's/.*\("([^"]+)"\).*/\1/' || true)"
+
+		# The Turkish starter of the tests holds only the text parts of its files, so the
+		# screen asks before it goes on; any other run that is asked fails.
+		if [ -z "$restore_id" ] && [ -z "$restore_accept" ] && [ "$label" = "reinstall" ]; then
+			restore_accept="$(grep 'id="pg_restore_question"' "$answer" | grep -oE "restore_accept[^>]*" | grep -oE '[a-f0-9]{16}' | head -1 || true)"
+			restore_id="$restore_accept"
+		fi
 
 		if [ -z "$restore_id" ]; then
 			break
@@ -199,6 +236,77 @@ install_once() {
 	fi
 
 	echo "OK ($label): $(wc -l < "$WORK/steps_$label.txt") steps, the database is at $version. $(tail -1 "$WORK/columns_$label.txt")"
+}
+
+# The tables have the shape the first installation left.
+same_shape() {
+	if ! php "$ROOT/tools/check_exact_columns.php" same-shape "$WORK/first_shape.json" > "$WORK/same_$1.txt" 2>&1; then
+		echo "FAIL ($1): the tables differ from those of the first installation:" >&2
+		head -20 "$WORK/same_$1.txt" >&2
+		return 1
+	fi
+
+	echo "OK ($1): $(tail -1 "$WORK/same_$1.txt")"
+}
+
+# The starter sites and the baseline end in one shape.
+installs_have_one_shape() {
+	local folder="turkish_default"
+	local made=""
+
+	php "$ROOT/tools/check_exact_columns.php" shape "$WORK/first_shape.json" > /dev/null
+
+	if [ ! -d "$WEB_ROOT/data/backups/$folder" ]; then
+		cp -r "$ROOT/tests/fixtures/$folder" "$WEB_ROOT/data/backups/$folder"
+		made=1
+	fi
+
+	STARTER="$folder" install_once reinstall || return 1
+
+	if [ -n "$made" ]; then
+		rm -rf "${WEB_ROOT:?}/data/backups/$folder"
+	fi
+
+	same_shape reinstall || return 1
+
+	EXTRA=(-d "design_template=later")
+	install_once baseline || return 1
+	EXTRA=()
+	same_shape baseline
+}
+
+# A site installed earlier, upgraded by the command line; the second upgrade
+# finds everything in place.
+upgrade_earlier_site() {
+	local shape="$WORK/shape.json"
+	local run
+
+	for run in first second; do
+		if [ "$run" = "first" ]; then
+			php "$ROOT/tools/check_exact_columns.php" earlier-site "$shape" > "$WORK/earlier.txt" 2>&1 || { echo "FAIL (upgrade): the earlier site was not made." >&2; tail -5 "$WORK/earlier.txt" >&2; return 1; }
+		else
+			db_run "UPDATE config SET version = '$(sed -nE 's/.* at ([0-9.]+)\.$/\1/p' "$WORK/earlier.txt")'"
+		fi
+
+		(cd "$WEB_ROOT/install" && php index.php automated_upgrade) > "$WORK/upgrade_$run.txt" 2>&1 || true
+
+		if [ "$(db_answer "SELECT version FROM config")" != "$EXPECTED" ]; then
+			echo "FAIL (upgrade, $run): the database is not at $EXPECTED." >&2
+			tail -5 "$WORK/upgrade_$run.txt" >&2
+			return 1
+		fi
+
+		if ! php "$ROOT/tools/check_exact_columns.php" updated "$shape" > "$WORK/updated_$run.txt" 2>&1; then
+			echo "FAIL (upgrade, $run): the tables are not as on a new site:" >&2
+			head -20 "$WORK/updated_$run.txt" >&2
+			return 1
+		fi
+
+		echo "OK (upgrade, $run): $(tail -1 "$WORK/updated_$run.txt")"
+	done
+
+	db_run "DELETE FROM page_click_daily WHERE id = 'check'"
+	db_run "DELETE FROM iyzipay_3ds_state WHERE conversation_id = 'check-dated'"
 }
 
 # A backup whose columns have older character sets, restored over the site.
@@ -351,8 +459,33 @@ panel_smoke() {
 	echo "OK (panel smoke): the dashboard and $count menu addresses opened without a fatal error."
 }
 
+# The site smoke: one walk of tools/site_smoke.php over the pages of the site
+# that is installed now. It places no order and sends no mail.
+site_smoke() {
+	rm -f "$WORK/mail.txt"
+
+	DB_DATABASE="$DATABASE" php "$ROOT/tools/site_smoke.php" "$1" "$BASE_URL" "$WORK/server.log" "$WEB_ROOT/data/temp/php_errors.log" || return 1
+
+	if [ -s "$WORK/mail.txt" ]; then
+		echo "FAIL (site smoke, $1): the walk sent a mail:" >&2
+		head -20 "$WORK/mail.txt" >&2
+		return 1
+	fi
+}
+
 install_once install
-install_once reinstall
+
+# While the starter site is there: the installations after it replace it. A
+# failure is counted and the installations are still checked.
+SITE_FAILURES=0
+
+if [ "${SITE_SMOKE:-}" = "1" ]; then
+	site_smoke walk || SITE_FAILURES=$((SITE_FAILURES + 1))
+	site_smoke system || SITE_FAILURES=$((SITE_FAILURES + 1))
+fi
+
+installs_have_one_shape
+upgrade_earlier_site
 restore_old_backup
 
 # One database server of the CI matrix runs it (PANEL_SMOKE=1): the others
@@ -363,4 +496,13 @@ fi
 
 if [ -n "${DESIGN_DATABASE:-}" ]; then
 	design_install
+
+	if [ "${SITE_SMOKE:-}" = "1" ]; then
+		site_smoke designer || SITE_FAILURES=$((SITE_FAILURES + 1))
+	fi
+fi
+
+if [ "$SITE_FAILURES" -gt 0 ]; then
+	echo "FAIL: $SITE_FAILURES walks of the site's pages failed (FAIL (site smoke) above)." >&2
+	exit 1
 fi

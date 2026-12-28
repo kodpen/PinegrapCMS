@@ -126,6 +126,11 @@
             notes: notes
         });
 
+        // Whether it lies in Files: a loop of a 3D drawing is kept there.
+        if (this.drawing3dLoopKeeps && this.drawing3dLoopKeeps()) {
+            outline.files = true;
+        }
+
         this.assistAsked = this.assistLine(scope);
         this.assistAsked.notes = notes;
 
@@ -524,6 +529,11 @@
         box.textContent = '';
         box.appendChild(seg);
         box.appendChild(el('p', { class: 'pgie-atarget', text: target }));
+
+        // An assistant whose model reads no pictures: said before asking.
+        if (this.assistBlind) {
+            box.appendChild(el('p', { class: 'pgie-note pgie-ablind', text: this.assistBlind }));
+        }
     };
 
     // For a person whose switch is off: the note in place of the box, and
@@ -564,6 +574,10 @@
             }
 
             self.assistState = 'drawn';
+            self.assistBlind = (data.assistants || []).some(function (one) {
+                return (one.key === data.assistant) && (one.pictures === false);
+            }) ? ((data.words || {}).no_pictures || '') : '';
+            self.assistScopeRow();
             // Only answers that come after this reading run on the canvas.
             self.assistSeen = (data.lines || []).reduce(function (most, item) {
                 return Math.max(most, Number(item.id) || 0);
@@ -598,7 +612,7 @@
                     self.assistChosen = key;
 
                     if (self.assistTalk) {
-                        self.assistTalk.pause();
+                        self.assistTalk.leave();
                     }
 
                     self.assistTalk = null;
@@ -760,7 +774,7 @@
     function rowText(r) {
         var key = r.ok ? DID[r.did] : WHY[r.reason];
 
-        return t(key || 'assistRefused').replace('{name}', r.name || t('assistLayer'));
+        return t(key || 'assistRefused').replace('{name}', function () { return r.name || t('assistLayer'); });
     }
 
     // Runs fn on doc with the scene id open, then opens again the scene that
@@ -788,13 +802,16 @@
     }
 
     // Runs an answer's operations on the document as it stands now, each one
-    // undo step; a refused one changes nothing and the rest go on. line is
+    // undo step but a 3D drawing's swap; a refused one changes nothing and the rest go on. line is
     // what the line it answers went with (assistLine()): its scope, its
     // chosen layers and its scene, also when another one is open now.
     // Answers the job: its rows, how many ran and the history's last step
     // then.
     Editor.prototype.assistRun = function (ops, line) {
-        var self = this, rows = [], n = 0, scene, at, request;
+        var self = this, rows = [], n = 0, scene, at, request, last = 0;
+        // The steps that put a new 3D drawing in an old one's place are one
+        // step of the history (pg_image_editor_drawing3d.js).
+        var swaps = M.assistSwaps ? M.assistSwaps(this.doc, ops) : [];
         // drawn: the 3D drawings laid here, by their id, each its layer's id.
         var make = { name: function (l) { return self.layerName(l); }, drawn: {} };
 
@@ -832,8 +849,8 @@
             return !!mark && !!entry && (entry.layers[id] !== undefined) && (entry.layers[id] !== mark);
         };
 
-        ops.slice(0, JOB_MAX).forEach(function (op) {
-            var r, live = self.doc, away = !!at && (at !== live.scene);
+        ops.slice(0, JOB_MAX).forEach(function (op, i) {
+            var r, swap = swaps[i] || 0, live = self.doc, away = !!at && (at !== live.scene);
 
             // The line's scene was deleted since: nothing else is changed
             // in its place.
@@ -900,8 +917,9 @@
 
                         return did;
                     });
-                }, null, true);
-                n++;
+                }, swap ? 'assist3d-' + swap : null, true);
+                n += (swap && (swap === last)) ? 0 : 1;
+                last = swap;
 
                 if (op.type === 'drawing3d') {
                     make.drawn[op.drawing3d.id] = r.layer;
@@ -913,6 +931,8 @@
 
             rows.push({ ok: r.ok, text: rowText(r) });
         });
+
+        this.history.key = null;
 
         if (n) {
             this.keepSelection();
@@ -1119,16 +1139,30 @@
         }
     };
 
-    // Closed, the talk stops reading.
+    // Closed, the talk stops reading, and the Assistant column of the page
+    // reads what was said here. With no talk opened here the column still
+    // reads once when the file was saved or a version restored: its cards
+    // show the design's picture. A window the browser closed by itself is
+    // shown again and its talk goes on.
     var closed = Editor.prototype.onDialogClosed;
 
     Editor.prototype.onDialogClosed = function () {
-        if (this.assistTalk) {
-            this.assistTalk.pause();
+        var out = closed.apply(this, arguments);
+
+        if (this.finished && this.assistTalk) {
+            this.assistTalk.leave();
+        } else if (this.finished && (this.savedResult || this.restoredFile) && window.pgAssistantPanel && window.pgAssistantPanel.catchUp) {
+            window.pgAssistantPanel.catchUp('');
         }
 
-        return closed.apply(this, arguments);
+        return out;
     };
+
+    // A menu or box of the talk goes before anything of the canvas, also when
+    // the focus is no longer in it.
+    Editor.escapes.unshift(function () {
+        return !!this.assistTalk && window.pgAssistantTalk.escapeOpen(this.dialog);
+    });
 
     Editor.inits.push(function () {
         // The tab shown, the scope the person picked, the talk's state

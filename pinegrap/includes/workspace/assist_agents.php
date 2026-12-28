@@ -333,9 +333,10 @@ function ws_assist_agents_wakes_later($assistant)
  *
  * @param array $agent ws_agents
  * @param array $row   ws_ai_requests, with assist_job_id
+ * @param bool  $rules ws_assist_claude_brief()
  * @return array ok, error, text
  */
-function ws_assist_agent_brief($agent, $row)
+function ws_assist_agent_brief($agent, $row, $rules = false)
 {
     $assistant = 'agent:' . (int) $agent['id'];
 
@@ -346,7 +347,7 @@ function ws_assist_agent_brief($agent, $row)
             return ws_assist_agents_readable($assistant, $actor);
         },
         'requests'  => '/workspace/agent-requests',
-    ));
+    ), $rules);
 }
 
 /**
@@ -502,7 +503,7 @@ function ws_assist_mcp_handover_text($parts)
     if (empty($changes) || ((int) $parts['changes_max'] <= 0)) {
         $lines[] = '- No change may be proposed in this job: answer with words only.';
     } else {
-        $lines[] = '- To change records, end the answer with one block: ```json then {"changes": [{"type", "action", "id", "fields", "reason"}]} then ```. These kinds and actions may be changed: ' . implode(', ', $changes) . '. At most ' . (int) $parts['changes_max'] . ' changes. Each is applied or waits for a person, as the job\'s permission says; one outside it is left out.';
+        $lines[] = '- To change records, end the answer with one block: ```json then {"changes": [{"type", "action", "id", "fields", "reason"}]} then ```. These kinds and actions may be changed: ' . implode(', ', $changes) . '. At most ' . (int) $parts['changes_max'] . ' changes. Several that belong to one record and must follow one another go in as one entry {"chain": [change, change]}, 2 to 8 in order, which always waits for a person. Each is applied or waits for a person, as the job\'s permission says; one outside it is left out.';
     }
 
     return implode("\n", $lines);
@@ -520,6 +521,11 @@ function ws_assist_mcp_handover_text($parts)
 function ws_assist_mcp_run($row)
 {
     $job = ws_assist_claude_job($row);
+
+    if ($job) {
+        ws_person_ask_again((int) $job['actor_id']);
+    }
+
     $actor = $job ? ws_ai_viewer((int) $job['actor_id']) : null;
     $channel = $job ? ws_channel((int) $job['channel_id']) : null;
     $server = ws_mcp_server(ws_assist_agents_id((string) $row['agent']));
@@ -530,7 +536,8 @@ function ws_assist_mcp_run($row)
     }
 
     if (!$server || !ws_assist_agents_channel_allowed((string) $row['agent'], $channel)) {
-        ws_ai_finish_fail($row, $server ? ws_step_assist_channel_refusal('@' . $server['alias'], (string) $channel['name'], false) : lang('That MCP server could not be found.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+        ws_ai_finish_fail($row, $server ? ws_step_assist_channel_refusal('@' . $server['alias'], ws_channel_said($actor, $channel), false) : lang('That MCP server could not be found.'));
         return;
     }
 
@@ -589,6 +596,11 @@ function ws_assist_mcp_run($row)
             '" . (int) $actor['id'] . "', '" . (int) $channel['id'] . "', '0', '" . (int) $row['id'] . "', '" . (($error === '') ? 'done' : 'failed') . "',
             '" . e(mb_substr($error, 0, 250)) . "', '" . (int) round((microtime(true) - $started) * 1000) . "', '" . time() . "', '" . time() . "')");
 
+    // The person the job runs for, asked anew before its answer is kept.
+    ws_person_ask_again((int) $job['actor_id']);
+    $actor = ws_ai_viewer((int) $job['actor_id']);
+    $error = $actor ? $error : lang('The person who asked is no longer a member of the workspace.');
+
     if ($error !== '') {
         ws_ai_finish_fail($row, $error);
         return;
@@ -620,7 +632,13 @@ function ws_assist_mcp_store($row, $job, $actor, $changes)
         return;
     }
 
-    $checked = ws_changes_input($changes, (int) $actor['id'], (int) $job['channel_id'], 0, true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ws_change_fields_misread($changes);
+    $checked = ($misread !== '') ? array('ok' => false, 'error' => $misread) : ws_changes_input($changes, (int) $actor['id'], (int) $job['channel_id'], 0, true);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $unsaid = $checked['ok'] ? ws_change_currency_job_refusal($job, $row, $changes) : '';
+    $checked = ($unsaid !== '') ? array('ok' => false, 'error' => $unsaid) : $checked;
 
     if (!$checked['ok']) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => 'mcp_answer', 'error' => mb_substr((string) $checked['error'], 0, 250)));
@@ -631,16 +649,26 @@ function ws_assist_mcp_store($row, $job, $actor, $changes)
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
     $left = ws_assist_changes_cap((int) (is_array($config) ? ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT) : WS_ASSIST_CHANGES_DEFAULT), $proposed) - $proposed;
     $rows = array();
+    $steps = array_filter($checked['rows'], 'ws_change_row_of_chain');
+    $broken = false;
 
-    foreach ($checked['rows'] as $change) {
+    foreach ($checked['rows'] as $index => $change) {
+        // A chain is kept whole or not at all.
+        if ($broken && isset($steps[$index])) {
+            continue;
+        }
+
         $names = array();
 
         foreach ((array) $change['fields'] as $field) {
             $names[] = (string) ($field['name'] ?? '');
         }
 
-        if (ws_assist_api_write_answer(ws_assist_gate($job, (string) $change['type'], (string) $change['action'], (int) $change['record_id'], $names)) === 'refused') {
-            ws_assist_log((int) $job['id'], 'refused', array('tool' => 'mcp_answer', 'record_type' => (string) $change['type'], 'action' => (string) $change['action'], 'record_id' => (int) $change['record_id']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+        if (ws_assist_api_write_answer(ws_assist_gate($job, (string) $change['type'], (string) $change['action'], (int) $change['record_id'], $names, null, !empty($change['chain']['on']))) === 'refused') {
+            ws_assist_log((int) $job['id'], 'refused', array('tool' => 'mcp_answer', 'record_type' => (string) $change['type'], 'action' => (string) $change['action'], 'record_id' => (int) $change['record_id'])
+                + ws_assist_held($job, (string) $change['type'], (string) $change['action'], (int) $change['record_id'], $names, !empty($change['chain']['on'])));
+            $broken = $broken || isset($steps[$index]);
             continue;
         }
 
@@ -649,7 +677,11 @@ function ws_assist_mcp_store($row, $job, $actor, $changes)
             break;
         }
 
-        $rows[] = $change;
+        $rows[$index] = $change;
+    }
+
+    if (count(array_intersect_key($rows, $steps)) < count($steps)) {
+        $rows = array_diff_key($rows, $steps);
     }
 
     if (!empty($rows)) {

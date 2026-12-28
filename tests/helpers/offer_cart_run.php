@@ -106,6 +106,7 @@ function db_q($sql, $values = array())
 }
 function offer_cart_fetch($result) { return array_shift($result->rows); }
 function offer_cart_count($result) { return count($result->rows); }
+function db_q_rows($sql, $values = array()) { return db_q($sql, $values)->rows; }
 function mysqli_fetch_items($result) { return $result->rows; }
 function db($sql) { return db_q($sql); }
 function db_items($sql) { return db_q($sql)->rows; }
@@ -133,7 +134,8 @@ function array_finder($rows, $key, $value)
 	return null;
 }
 
-// One currency, no member and no ladder of the ERP.
+// A guest, one currency, no member and no ladder of the ERP.
+function pg_buyer() { return array('named' => false, 'signed_in' => false, 'id' => 0, 'contact_id' => 0, 'member' => false); }
 function pg_market_cart_offer_row($row) { return $row; }
 function pg_market_cart_step() { return 1; }
 function pg_market_cart_member_prices($prices) { return $prices; }

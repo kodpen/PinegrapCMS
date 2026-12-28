@@ -8,7 +8,7 @@ module: seo, auth
 - "Select {var:1}" with the row's name, as in the contacts list: an order by its number, else its billing name, else `#id` (an incomplete order has no number); a product by its name; a submitted form by its form name and reference code (`view_orders.php`, `pg_product_list_row()`, `pg_submitted_form_list_row()`).
 
 ## Why do the SEO links carry an aria-label?
-- Their text is only the score number or a dash (`pg_seo_render_bar()`, `pg_seo_render_badge()` in root `seo.php`), and Bootstrap turns the 'SEO Detail' title into a popover, so a link read "85, link". `pg_seo_link_name()` (`includes/fn/seo.php`) gives "SEO Score: N/100" or "SEO score has not been calculated yet." to the bar link in the products and pages lists and to the pages list's SEO column badge.
+- Their text is only the score number or a dash (`pg_seo_render_bar()` in root `seo.php`), so a link read "85, link". `pg_seo_link_name()` (`includes/fn/seo.php`) gives the score, or that it is not calculated yet, and "Click to see the analysis." to the SEO column's link of the pages, products and submitted forms lists; its hover label is the same text (`ui/list-seo-details.md`).
 
 ## How is the No Image placeholder named?
 - `pg_product_image_cell_content()` prints the svg with `role="img"` and `aria-label` No Image: a `role="img"` takes no name from its `<text>`.

@@ -115,7 +115,7 @@ function test_ws_channel_fields_switches_are_the_persons()
 	pg_assert_true(!empty($route['dry_run']), 'it rehearses');
 	pg_assert_same(false, $route['mcp'] ?? null, 'carries \'mcp\' => false');
 	pg_assert_false(pg_mcp_route_is_offered($route), 'no MCP tool sets them');
-	pg_assert_same(array('id', 'claude', 'ai', 'voice'), array_column($route['params'], 'name'));
+	pg_assert_same(array('id', 'claude', 'ai', 'voice', 'request'), array_column($route['params'], 'name'));
 
 	$source = ws_channel_fields_test_source($route['handler']);
 	$gate = strpos($source, 'ws_api_person_only(');

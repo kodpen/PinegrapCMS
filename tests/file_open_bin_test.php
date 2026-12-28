@@ -44,11 +44,11 @@ function file_open_bin_test_place($folder, $origin = null, $deleted_by = 4)
 
 function test_file_open_bin_place()
 {
-	pg_assert_same(array('place' => 5, 'known' => true, 'chain' => array(5, 1), 'owned' => 0), file_open_bin_test_place(9, 5), 'thrown away on its own');
-	pg_assert_same(array('place' => 8, 'known' => true, 'chain' => array(8, 7, 5, 1), 'owned' => 0), file_open_bin_test_place(8), 'inside a thrown away folder: the folder\'s record speaks for it');
-	pg_assert_same(array('place' => 7, 'known' => true, 'chain' => array(7, 5, 1), 'owned' => 0), file_open_bin_test_place(9, 7), 'its folder was thrown away after it: its own record still says who deleted it');
-	pg_assert_same(60, file_open_bin_test_place(9, 60)['owned'], 'a conversation\'s folder');
-	pg_assert_same(70, file_open_bin_test_place(9, 70)['owned'], 'a note\'s');
+	pg_assert_same(array('place' => 5, 'known' => true, 'chain' => array(5, 1), 'owned' => 0, 'owned_in' => 0), file_open_bin_test_place(9, 5), 'thrown away on its own');
+	pg_assert_same(array('place' => 8, 'known' => true, 'chain' => array(8, 7, 5, 1), 'owned' => 0, 'owned_in' => 0), file_open_bin_test_place(8), 'inside a thrown away folder: the folder\'s record speaks for it');
+	pg_assert_same(array('place' => 7, 'known' => true, 'chain' => array(7, 5, 1), 'owned' => 0, 'owned_in' => 0), file_open_bin_test_place(9, 7), 'its folder was thrown away after it: its own record still says who deleted it');
+	pg_assert_same(array(60, 40), array_values(array_intersect_key(file_open_bin_test_place(9, 60), array('owned' => 1, 'owned_in' => 1))), 'a conversation\'s folder');
+	pg_assert_same(array(70, 41), array_values(array_intersect_key(file_open_bin_test_place(9, 70), array('owned' => 1, 'owned_in' => 1))), 'a note\'s');
 	pg_assert_same(0, file_open_bin_test_place(9, 41)['owned'], 'the notes\' own folder belongs to no one note');
 
 	foreach (array('no record' => array(9, null), 'an empty place' => array(9, 0), 'a folder that is gone' => array(9, 99), 'the bin itself' => array(9, 9),
@@ -114,7 +114,7 @@ function file_open_bin_test_answers()
 				"edits" => ($p[0] === 7) ? array(5) : array());
 			$channel = array("kind" => "private", "channel_id" => 3);
 			$ask->facts = array(
-				"erp" => array($ids["erp"] => true), "channel_names" => array(), "note_locks" => array(),
+				"sources" => array(), "erp" => array($ids["erp"] => true), "channel_names" => array(), "note_locks" => array(),
 				"channels" => array(60 => $channel, 61 => array("kind" => "public", "channel_id" => 4), 62 => array("kind" => "direct", "channel_id" => 5)),
 				"notes" => array(70 => array("id" => 1, "user_id" => 8, "owner_channel_id" => 0), 71 => array("id" => 2, "user_id" => 8, "owner_channel_id" => 3)),
 				"chat" => array($ids["chat"] => array(array("initiator_user_id" => "8", "target_user_id" => "50"))),
@@ -227,7 +227,7 @@ function test_file_open_bin_doors_ask()
 	foreach (array(
 		array('includes/explorer/handle_recycle.php', 'pg_explorer_handle_recycle_restore', 'pg_explorer_bin_unread_refusal(', 'UPDATE files SET'),
 		array('includes/explorer/handle_items.php', 'pg_explorer_handle_move', 'pg_explorer_bin_unread_refusal(', 'UPDATE files SET'),
-		array('includes/api/resources/files.php', 'api_files_delete', 'pg_files_held_ids(', 'UPDATE files SET'),
+		array('includes/api/resources/files.php', 'api_files_delete', 'pg_file_open(', 'UPDATE files SET'),
 		array('includes/workspace/changes.php', 'ws_change_write_file', 'pg_files_held_ids(', 'UPDATE files SET'),
 		array('includes/explorer/handle_file_window.php', 'pg_explorer_handle_file_get', "!pg_file_refused(\$file['id'], \$user)) ? pg_image_editor_canvas_slides_doc(", 'respond(array(\'status\' => \'success\''),
 	) as $door) {

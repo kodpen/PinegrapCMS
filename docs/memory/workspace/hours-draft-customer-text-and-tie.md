@@ -20,4 +20,4 @@ description: "Undo the tie" on a channel's "Time spent" card for the person who 
 - Symptom it fixed: the note named the channel and each line the task's title, and the PDF and the API's answer carried both. The e-mail names only the organisation, the document's kind and its number.
 
 ## How does the person tell two alike lines apart?
-- The draft's editor writes "Task T-12 (not printed)" under the description, read from the line's `source_line` (`erp_invoice_form_line_row()`).
+- The draft's editor writes "Task T-12 (not printed)" under the description, read from the line's `source_line` (`erp_invoice_form_line_row()`). Two people's lines of one task carry the same words; their rates tell them apart. The person is not named there: the editor is open to ERP users outside the channel.

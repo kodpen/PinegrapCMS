@@ -127,7 +127,7 @@ function ws_api_plan_item_contacts($viewer, $events)
         return array();
     }
 
-    $rows = (array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN ('" . implode("','", $ids) . "')");
+    $rows = (array) db_items("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id IN ('" . implode("','", $ids) . "')");
 
     return ws_api_plan_item_contact_names($rows, ws_viewer_contacts_open($viewer, array_values($ids)), api_current_scopes());
 }
@@ -137,7 +137,7 @@ function ws_api_plan_item_contacts($viewer, $events)
  * customers:read and a contact the owner may open.
  *
  * @param array[]  $rows   contacts rows (id, first_name, last_name, company,
- *                         email_address)
+ *                         email_address, business_country)
  * @param int[]    $open   ws_viewer_contacts_open() of the owner
  * @param string[] $scopes the key's scopes
  * @return array contact id => label, or null when hidden
@@ -356,6 +356,8 @@ function ws_api_plan_item_input($params, $current = null)
     }
 
     if (array_key_exists('people', $params)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         $data['people'] = ws_api_user_ids($params['people'], 'people');
     }
 
@@ -366,6 +368,8 @@ function ws_api_plan_item_input($params, $current = null)
 
     // The video call: kept as it is unless sent.
     if (array_key_exists('meeting_url', $params)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+
         if (ws_meeting_url_clean($params['meeting_url']) === false) {
             api_fail_validation(lang('The meeting link is not a web address.'), 'meeting_url');
         }
@@ -592,6 +596,7 @@ function ws_api_search_record_scopes()
         'erp_account'    => 'erp:read',
         'invoice'        => 'erp:read',
         'waybill'        => 'erp:read',
+        'label'          => 'orders:read',
         'edoc'           => 'erp:read',
         'erp_quote'      => 'erp:read',
         'receipt'        => 'erp_cash:read',
@@ -681,6 +686,9 @@ function ws_api_search($params)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $found = ws_palette_search($viewer, $q, array(
         'channel_id'   => $channel_id,
         'types'        => $types,
@@ -699,7 +707,7 @@ function ws_api_search($params)
                 continue;
             }
 
-            if ($claude && ($item['type'] === 'note')) {
+            if ((ws_api_asked_key() !== '') && ($item['type'] === 'note')) {
                 $note = ws_note_for($viewer, $item['id'], 'view');
 
                 if (!$note || !ws_api_note_reachable($viewer, $note)) {
@@ -711,7 +719,8 @@ function ws_api_search($params)
         }
     }
 
-    api_ok_list($out, count($out));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+    api_ok_list(ws_contact_values_api_hits($viewer, $out), count($out));
 }
 
 /* ---------------------------------------------------------------------------
@@ -954,6 +963,8 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         'inbox_unread'     => ws_inbox_unread_count($me),
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     if ($tasks_read) {
         $counts = db_item("SELECT COUNT(*) AS open_count,
                 SUM(t.due_date > '0000-00-00' AND t.due_date < '" . e($today) . "') AS overdue_count,
@@ -966,6 +977,8 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         $day['tasks_overdue'] = (int) ($counts['overdue_count'] ?? 0);
         $day['tasks_due_today'] = (int) ($counts['today_count'] ?? 0);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
+
         // Handed over and not looked at yet, as the dashboard greeting counts.
         $day['tasks_new'] = (int) db_value("SELECT COUNT(DISTINCT i.task_id) " . ws_task_news_from_sql($me));
 
@@ -973,20 +986,18 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         $ids = array();
 
         foreach (ws_tasks_list($viewer, ws_api_my_day_due_filters($today)) as $brief) {
-            if ($brief['due_date'] !== null) {
+            // A task of a channel the assistant is kept out of is not told.
+            if (($brief['due_date'] !== null) && (($passes === null) || ((int) $brief['channel_id'] <= 0)
+                || call_user_func($passes, ws_channel((int) $brief['channel_id'])))) {
                 $ids[] = (int) $brief['id'];
             }
         }
 
-        $known = ws_api_tasks_known($ids);
-
-        foreach ($ids as $id) {
-            $day['due'][] = ws_api_task_present($viewer, ws_task($id), array(), $known);
-        }
+        $day['due'] = ws_api_tasks_present($viewer, $ids);
 
         $running = ws_task_time_ready() ? ws_task_time_running($me) : null;
 
-        if ($running) {
+        if ($running && !ws_viewer_answers_others($viewer)) {
             $day['timer'] = ws_api_task_time_present($running);
         }
 
@@ -1025,7 +1036,7 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
 
     // What the assistants proposed at the owner's request and only the
     // owner may apply: in the channels they read and on the tasks they see.
-    if (function_exists('ws_changes_ready') && ws_changes_ready()) {
+    if (function_exists('ws_changes_ready') && ws_changes_ready() && !ws_viewer_answers_others($viewer)) {
         $day['proposed_changes'] = ws_api_changes_present($viewer, ws_api_changes_rows(array(
             ws_api_changes_reach_sql($viewer),
             "c.status = 'pending'",
@@ -1041,6 +1052,8 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
             $acks[] = $ack;
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
 
     foreach (ws_home_talk($viewer, 10) as $line) {
         if ($allowed($line['channel']['id'])) {
@@ -1073,5 +1086,13 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         $day['questions_count'] = count($day['questions']);
     }
 
-    api_ok(ws_api_my_day_present($day));
+    $told = ws_api_my_day_present($day);
+
+    // Read by others as well: the day's lists as they may read them, and no
+    // figure that counts what was left out.
+    if (ws_viewer_answers_others($viewer)) {
+        $told = array_diff_key($told, array_flip(array('tasks_open', 'tasks_overdue', 'tasks_due_today', 'tasks_new', 'timer', 'proposed_changes', 'questions_count', 'inbox_unread')));
+    }
+
+    api_ok($told);
 }

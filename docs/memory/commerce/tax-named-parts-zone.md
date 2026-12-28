@@ -21,7 +21,7 @@ module: tax_parts
 - GET gives `taxes` ([] without names) beside `rate`. `rate` sent with `taxes` must be their sum; `rate` alone to a zone with names is 422 unless it equals the sum, so a zone read and sent back unchanged passes; `taxes: []` with `rate` makes it one unnamed tax. One function: `api_store_tax_zone_taxes()`, for the assistant too, whose lines are "GST: 5".
 
 ## How does a region file name them?
-- `'taxes' => array(array('name' => array('string' => 'GST'), 'rate' => '5.000'), …)`; the names go through `lang()` as the zone's does, and `tax_rate` must be their sum (`pg_install_region_problems()`). No file has the key yet.
+- `'taxes' => array(array('name' => array('string' => 'GST'), 'rate' => '5.000'), …)`; the names go through `lang()` as the zone's does, and `tax_rate` must be their sum (`pg_install_region_problems()`). `ca.php` has it (`platform/install-region-own-states.md`).
 - `pg_zone_taxes_seed_sql()` writes them in one INSERT after the zone's links: `LAST_INSERT_ID()` is the zone's id only until rows with ids of their own are written.
 
 ## What do the screens cost?

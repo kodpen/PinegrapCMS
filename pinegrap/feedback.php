@@ -167,12 +167,8 @@ if ($fb_form) {
     $fb_ends = pg_feedback_scale_ends($fb_survey['kind']);
     $fb_answers = array();
 
-    $fb_decoded = json_decode((string) ($fb_row['answers'] ?? ''), true);
-
-    foreach (is_array($fb_decoded) ? $fb_decoded : array() as $fb_given) {
-        if (is_array($fb_given) && is_string($fb_given['question'] ?? null) && is_string($fb_given['answer'] ?? null)) {
-            $fb_answers[$fb_given['question']] = $fb_given['answer'];
-        }
+    foreach (pg_feedback_answers_read($fb_row['answers'] ?? null) as $fb_given) {
+        $fb_answers[$fb_given['question']] = $fb_given['answer'];
     }
 
     // The score chosen: posted, in the link, or the answer given before.

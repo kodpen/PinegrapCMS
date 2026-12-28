@@ -132,7 +132,7 @@ function ws_talk_screen_picture_check($raw)
 
 /**
  * The frame a line sent from the panel carries: only from the column on a
- * panel screen while "Watch my screen" is on, beside a text that does not
+ * panel screen or the Workspace's while "Watch my screen" is on, beside a text that does not
  * say the screen is secret. Pure but for the session and lang().
  *
  * @param array  $request assistant_talk_send's or _attach's request
@@ -142,7 +142,7 @@ function ws_talk_screen_picture_check($raw)
  */
 function ws_talk_screen_picture_of_request($request, $place, $text)
 {
-    if (($place !== 'panel') || !ws_talk_screen_view_on() || !is_string($text) || ($text === '')
+    if (!ws_talk_screen_place($place) || !ws_talk_screen_view_on() || !is_string($text) || ($text === '')
         || ws_talk_screen_picture_secret($text, ws_talk_screen_picture_secret_words())) {
         return null;
     }

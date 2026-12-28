@@ -81,7 +81,7 @@ if ($review_managers) {
     }
 
     $review_dialog = function ($id, $icon, $title, $body, $button, $button_class) {
-        return '<dialog class="dialog pg-dialog-centered" id="' . $id . '" aria-labelledby="' . $id . '_label">
+        return '<dialog class="dialog pg-dialog-centered" id="' . $id . '" aria-labelledby="' . $id . '_label" data-pg-question>
     <div class="dialog-header">
         <h5 class="dialog-title" id="' . $id . '_label"><i class="bi bi-' . $icon . ' me-3" aria-hidden="true"></i>' . h($title) . '</h5>
         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>

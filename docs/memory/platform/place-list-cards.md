@@ -14,6 +14,7 @@ module: place_list
 ## How are hours and phone drawn?
 - Hours keep their lines (`white-space: pre-line`): a text area with a line per day.
 - The phone field is shown as typed with a link per number (`phoneParts()` in `pg_map.js`): two numbers divided by `/`, `,`, `;` or a line are two links, a piece under five digits none, an extension after a word is not dialled, and `(0)` after a country code is left out. Before, all digits went into one link that called nobody.
+- On a right-to-left page a number keeps its order (`dir="ltr"` on its link) and a distance its unit behind it (`dir="auto"`); before #20993 they read "00 00 000 555 1+" and "km 9.8".
 
 ## Where does the map go after "Near me" or a found address?
 - It fits that point and the nearest place the list shows (`nearBounds()`); without one it is centred on the point. Before, it was always centred on the point, and a visitor far from every branch saw no marker.

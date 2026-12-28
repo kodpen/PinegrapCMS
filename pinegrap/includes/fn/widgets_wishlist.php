@@ -18,6 +18,8 @@
  * table: remove to wishlist.php, add to cart to catalog_detail.php (the
  * catalog cards' form), both with the session token.
  *
+ * Loaded by pg_widget_load('wishlist') (includes/fn/widget_load.php).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -54,15 +56,16 @@ function pg_wishlist_widget_in_stock($row)
  * Whether a saved product can go to the cart from the list with one press,
  * the rule that takes the button off a catalog card: in stock, and not a
  * donation whose amount the visitor types (pg_catalog_product_open_amount()),
- * which is given on the product page.
+ * which is given on the product page, nor only an event's ticket
+ * (pg_event_ticket_only()), whose date is chosen on the event's page.
  *
  * @param array $row products.inventory, inventory_quantity, backorder,
- *                   selection_type, price
+ *                   selection_type, price, and ticket_only
  * @return bool
  */
 function pg_wishlist_widget_can_add($row)
 {
-    return pg_wishlist_widget_in_stock($row) && !pg_catalog_product_open_amount($row);
+    return pg_wishlist_widget_in_stock($row) && !pg_catalog_product_open_amount($row) && empty($row['ticket_only']);
 }
 
 /**
@@ -391,57 +394,6 @@ function pg_wishlist_widget_html($tree, $widget_id, $rows, $ctx)
 }
 
 /**
- * The address of the first page carrying a Favourites widget the visitor
- * may open, '' when there is none: the My Account link
- * (^^__my_account_wishlist_url^^). Like the other account links, a page of
- * the design being drawn comes first, then one of the published design.
- *
- * @return string
- */
-function pg_wishlist_widget_page_url()
-{
-    // page_tree_json arrived with the multi-page editor; before that upgrade
-    // no designed page can carry a widget.
-    if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) {
-        return '';
-    }
-
-    $name = _pg_sw_open_widget_page_name('wishlist', _pg_sw_preferred_style_ids());
-
-    return ($name === '') ? '' : (defined('PATH') ? PATH : '/') . encode_url_path($name);
-}
-
-/**
- * Where the empty list's shop link goes: the page the settings name, else
- * the first designed page carrying a catalog widget the visitor may open,
- * else the legacy catalog page outside the Recycle Bin. '' when the site has
- * none: the link drops.
- *
- * @param mixed $page_ref cfg shop_page_id
- * @return string
- */
-function pg_wishlist_widget_shop_url($page_ref)
-{
-    $url = _pg_member_page_url(is_scalar($page_ref) ? (int)$page_ref : 0);
-
-    if ($url !== '') {
-        return $url;
-    }
-
-    if (!function_exists('pg_multi_page_design_ready') || pg_multi_page_design_ready()) {
-        $name = _pg_sw_open_widget_page_name('catalog_listing');
-
-        if ($name !== '') {
-            return (defined('PATH') ? PATH : '/') . encode_url_path($name);
-        }
-    }
-
-    $legacy = pg_page_type_live_row('catalog', 'page_name');
-
-    return $legacy ? (defined('PATH') ? PATH : '/') . encode_url_path((string)$legacy['page_name']) : '';
-}
-
-/**
  * Whether the page is drawn for nobody's visit: for the search index
  * (update_search_index.php, which runs as the manager who started it), for
  * the SEO score or the editor's preview (pg_seo_rendering()), or as the body
@@ -556,8 +508,19 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
                 ORDER BY wishlist_items.added_at DESC, wishlist_items.id DESC
                 LIMIT " . (int)$limit);
 
+            // Without what only pages closed to the visitor list.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+            $rows = pg_catalog_open_items((array)$rows);
+
             // No picture whose file was deleted, asked once for the list.
             $rows = is_array($rows) ? pg_shop_rows_pictures($rows) : array();
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+            $ticket_only = pg_event_ticket_only(array_column($rows, 'id'));
+
+            foreach ($rows as $key => $row) {
+                $rows[$key]['ticket_only'] = isset($ticket_only[(int)$row['id']]);
+            }
         }
     }
 
@@ -606,7 +569,8 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
     // A product put in the cart from here comes back with ?cart_added=: the
     // catalog's notice says so and links to the cart.
     if ($rows) {
-        $html .= pg_sw_cart_toast_script('', function_exists('pg_sw_cart_url') ? pg_sw_cart_url(0) : '');
+        pg_widget_load('catalog');
+        $html .= pg_sw_cart_toast_script('', pg_sw_cart_url(0));
     }
 
     return $html;

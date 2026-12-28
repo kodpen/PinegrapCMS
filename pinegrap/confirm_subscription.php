@@ -36,10 +36,11 @@ $pg_fs_email = '';
 $pg_fs_contact_id = 0;
 
 // The link is checked against the contact's address as it is now and a group
-// that still exists; a deleted contact or group leaves nothing to confirm. A
+// that still exists (or none, for the yes to marketing e-mail alone); a deleted
+// contact or group leaves nothing to confirm. A
 // contact merged into another since the mail went out is the one that stayed,
 // as long as that one has the signed address.
-if (($pg_fs_link !== null) && (pg_fs_group($pg_fs_link['g']) !== null)) {
+if (($pg_fs_link !== null) && (($pg_fs_link['g'] === 0) || (pg_fs_group($pg_fs_link['g']) !== null))) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
     $pg_fs_contact_id = pg_contact_merged_into($pg_fs_link['c']);
     $pg_fs_email = pg_fs_contact_email($pg_fs_contact_id);
@@ -48,7 +49,8 @@ if (($pg_fs_link !== null) && (pg_fs_group($pg_fs_link['g']) !== null)) {
         $pg_fs_link,
         $pg_fs_expected,
         time(),
-        ($pg_fs_expected !== '') && pg_fs_is_member($pg_fs_contact_id, $pg_fs_link['g']));
+        ($pg_fs_expected !== '') && pg_fs_is_member($pg_fs_contact_id, $pg_fs_link['g']),
+        ($pg_fs_expected !== '') && pg_fs_refused_since($pg_fs_contact_id, $pg_fs_link['g'], $pg_fs_email, $pg_fs_link['t']));
 }
 
 if ($pg_fs_post && ($pg_fs_state === 'confirm')) {

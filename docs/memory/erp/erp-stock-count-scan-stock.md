@@ -15,13 +15,13 @@ description: A stock count line keeps the shelf at its last scan (scan_stock = s
 - The API's dry run (`POST /erp/stock-counts/{id}/apply`) counts changes by the same rule in SQL.
 
 ## What does the screen show?
-- On an open count, under the Stock figure of a line whose stock moved: "12 counted, 2 went out after the scan, stock becomes 10" (or "came in"), from `erp_stock_count_line_note()`; held units are named as pieces "for orders waiting to be sent" and "for orders waiting for their payment".
+- On an open count, under the name of a product whose stock moved: "12 counted, 2 went out after the scan, stock becomes 10" (or "came in"), from `erp_stock_count_line_note()`; held units are named as pieces "for orders waiting to be sent" and "for orders waiting for their payment".
 - The Scan card says to count such pieces too, and an applied line whose stock is not its count says why (`erp_stock_count_applied_note()`). A line with none kept says applying sets the counted figure; the Apply the count confirmation gives how many such lines there are.
 - The Difference column is what the apply changes (open) or changed (applied): target - stock.
 
 ## Why?
 - Owner (2026-12-05): movements made while a count is open are kept, with a new nullable column (decision record PR #13564; not chosen: reusing `system_before`, or a warning only).
 - Symptom (#13161): a count opened in the morning set the evening stock back to the morning's shelf: pieces sold during the day went back on sale and could be oversold; pieces received from a purchase invoice were lost.
-- Symptom (#19307): pieces of paid, unsent orders stand on the shelf but left the stock at the sale; counting them made them sellable again. The short pick keeps its own reader: `commerce/pick-pack-short-count.md`.
+- Symptom (#19307): pieces of paid, unsent orders stand on the shelf but left the stock at the sale; counting them made them sellable again. The short pick reads the same units for its location: `commerce/pick-pack-short-count.md`.
 - Later the units of orders waiting for their payment and of orders without a shipping address joined them (`erp-stock-count-held-units.md`).
 - Pinned by `tests/erp_stock_count_scan_stock_test.php`.

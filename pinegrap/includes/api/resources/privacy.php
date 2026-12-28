@@ -186,7 +186,7 @@ function api_privacy_request_present($row, $now) {
 		'contact_id'       => $id_or_null($row['contact_id']),
 		'user_id'          => $id_or_null($row['user_id']),
 		'assigned_user_id' => $id_or_null($row['assigned_user_id']),
-		'email'            => (string)$row['email'],
+		'email'            => pg_privacy_shown_address($row['email'], 'api'),
 		'name'             => (string)$row['name'],
 		'verified_at'      => api_time($row['verified_at']),
 		'received_at'      => api_time($row['received_at']),
@@ -208,7 +208,7 @@ function api_privacy_request_schema() {
 		'contact_id'       => 'integer?',
 		'user_id'          => 'integer?',
 		'assigned_user_id' => 'integer?',
-		'email'            => 'string',
+		'email'            => 'string?',
 		'name'             => 'string',
 		'verified_at'      => 'datetime?',
 		'received_at'      => 'datetime?',
@@ -252,7 +252,8 @@ function api_privacy_request_detail_present($row, array $history, $now) {
 
 	return api_privacy_request_present($row, $now) + array(
 		'message' => (string)$row['message'],
-		'answer'  => (string)$row['answer'],
+		// Of an open request it is only what is being written.
+		'answer'  => ((string)$row['status'] === 'open') ? '' : (string)$row['answer'],
 		'steps'   => $steps
 	);
 
@@ -322,6 +323,8 @@ function api_privacy_requests_list($params) {
 	api_privacy_requests_require_table();
 
 	$now = time();
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+	$works = pg_privacy_erase_left_works();
 	$result = api_query(api_privacy_requests_sql($view, $after, $limit, $now));
 	$out = array();
 	$next_cursor = null;
@@ -336,7 +339,7 @@ function api_privacy_requests_list($params) {
 
 		}
 
-		$out[] = api_privacy_request_present($row, $now);
+		$out[] = api_privacy_request_present(pg_privacy_request_held($row, $works, ''), $now);
 
 	}
 
@@ -359,6 +362,6 @@ function api_privacy_request_read($params) {
 
 	$history = pg_schema_has('audit_log') ? db_items(api_privacy_request_steps_sql((int)$row['id'])) : array();
 
-	api_ok(api_privacy_request_detail_present($row, is_array($history) ? $history : array(), time()));
+	api_ok(api_privacy_request_detail_present(pg_privacy_request_held($row, null, ''), is_array($history) ? $history : array(), time()));
 
 }

@@ -44,12 +44,69 @@ $screen_url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conn
 function connections_after_write($location) {
 
 	// The write's action, as the writes below read it.
-	global $liveform, $action, $ws_action;
+	global $liveform, $action, $ws_action, $connections_session, $connections_lock;
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 
-	return pg_connections_back_after_write($location, isset($_POST['connections_from']) ? $_POST['connections_from'] : '',
+	$back = pg_connections_back_after_write($location, isset($_POST['connections_from']) ? $_POST['connections_from'] : '',
 		(is_string($ws_action) && ($ws_action !== '')) ? $ws_action : (string) $action, (bool) $liveform->check_form_errors());
+
+	// A write that asked a service let the session go; its messages are
+	// stored before the redirect.
+	if ($connections_session !== null) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+		pg_session_settle($connections_session);
+	}
+
+	if (!empty($connections_lock)) {
+		db("SELECT RELEASE_LOCK('" . e($connections_lock) . "')");
+	}
+
+	return $back;
+
+}
+
+// Before a write asks a service: one change of a connection at a time, and
+// the browser's other requests do not wait for the answer. False, with the
+// message left, while another request changes the same connection; $label ''
+// takes no lock. connections_after_write() ends both.
+function connections_ask($connection, $label) {
+
+	global $liveform, $connections_session, $connections_lock;
+
+	if ($label !== '') {
+
+		$lock = 'pg_connections_' . md5(DB_DATABASE . '@' . DB_HOST . '|' . $connection);
+
+		if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") !== 1) {
+			$liveform->add_error(h(lang(array('string' => 'The {var:1} connection is being changed right now. Look again in a moment.', 'vars' => $label))));
+			return false;
+		}
+
+		$connections_lock = $lock;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+	$connections_session = pg_session_release();
+
+	return true;
+
+}
+
+// Work of a page being drawn that asks a service: the session is let go
+// meanwhile and open again for the rest of the page.
+function connections_drawn($work) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+	$session = pg_session_release();
+	$answer = $work();
+
+	pg_session_settle($session);
+	pg_session_reopen($session);
+
+	return $answer;
 
 }
 
@@ -67,6 +124,8 @@ $providers = array_filter(pg_connect_providers(), function ($provider) {
 // writes are refused.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
 
 $provider_categories = pg_connections_provider_categories($user);
 
@@ -96,6 +155,8 @@ function connections_check_account($account, $liveform) {
 // Details. $provider_key is the account's provider: only Google's errors
 // are read so.
 function connections_error_html($text, $provider_key = '') {
+
+	$text = pg_connect_error_text($text);
 
 	$disabled = pg_google_cloud_api_disabled($text);
 
@@ -289,6 +350,10 @@ function connections_maintenance_may_manage($user) {
 // answer; $ws_viewer the Workspace viewer, read for GitHub's page only.
 function connections_page_can($page_id, $user, $is_manager, $app_provider, $ws_viewer) {
 
+	if (is_array($ws_viewer)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	}
+
 	return array(
 		'manager'      => $is_manager,
 		'repositories' => is_array($ws_viewer) && ws_github_links_ready() && ws_github_links_can_manage($ws_viewer),
@@ -443,6 +508,9 @@ if ($_POST) {
 
 	validate_token_field();
 
+	// The session as pg_session_release() wrote it, once a write let it go.
+	$connections_session = null;
+
 	// Each of these carries one value; one sent as a list counts as not given,
 	// where a cast would log "Array to string conversion" or open connection 1.
 	pg_request_single_values(array('connections_action', 'connection_id', 'provider'));
@@ -456,6 +524,10 @@ if ($_POST) {
 	if (in_array($ws_action, array('github_link_save', 'github_link_remove'), true)) {
 
 		$ws_viewer = connections_workspace_viewer($user);
+
+		if (is_array($ws_viewer)) {
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+		}
 
 		if (is_array($ws_viewer) && ws_github_links_ready() && ws_github_links_can_manage($ws_viewer)) {
 			ws_github_links_settings_post($ws_viewer, $ws_action, $liveform);
@@ -806,6 +878,21 @@ if ($_POST) {
 
 	}
 
+	if (($action === 'drawing_3d_share') && pg_drawing_3d_page_may_open($user)) {
+
+		$drawing_3d_share = (isset($_POST['share']) && is_string($_POST['share'])) ? trim($_POST['share']) : '';
+
+		if ((preg_match('/\A[0-9]{1,3}\z/', $drawing_3d_share) !== 1) || ((int) $drawing_3d_share > 100)) {
+			$liveform->add_error(h(lang('The share is a whole number from 0 to 100.')));
+		} elseif (!pg_drawing_3d_share_set((int) $drawing_3d_share)) {
+			$liveform->add_error(h(lang('The change could not be saved.')));
+		} else {
+			$liveform->add_notice(lang('The share was saved.'));
+			log_activity(lang(array('string' => 'set the share of the day\'s 3D drawings for applications to {var:1} %', 'vars' => (int) $drawing_3d_share)), $_SESSION['sessionusername']);
+		}
+
+	}
+
 	// Cloudflare's token and zone, on its page, by an administrator. A typed
 	// token is asked about at Cloudflare first and goes on, sealed, to the
 	// form's second step, where its zone is chosen; only Save stores it. The
@@ -1132,12 +1219,21 @@ if ($_POST) {
 			if (!empty($_POST['submit_try'])) {
 
 				$claude_missing = ws_claude_missing();
-				$claude_fired = empty($claude_missing) ? ws_claude_fire(true) : array('ok' => false, 'error' => (string) reset($claude_missing));
 
-				if ($claude_fired['ok']) {
-					$liveform->add_notice(lang('claude.ai started the routine. It finds nothing to do in the queue and stops; the run shows among the routine\'s runs on claude.ai.'));
-				} else {
-					$liveform->add_error(h($claude_fired['error']));
+				if (!empty($claude_missing)) {
+
+					$liveform->add_error(h((string) reset($claude_missing)));
+
+				} elseif (connections_ask('claude', 'Claude')) {
+
+					$claude_fired = ws_claude_fire(true);
+
+					if ($claude_fired['ok']) {
+						$liveform->add_notice(lang('claude.ai started the routine. It finds nothing to do in the queue and stops; the run shows among the routine\'s runs on claude.ai.'));
+					} else {
+						$liveform->add_error(h($claude_fired['error']));
+					}
+
 				}
 
 			}
@@ -1198,6 +1294,9 @@ if ($_POST) {
 
 			if (($action === 'notify_save') && !empty($_POST['submit_test']) && ($notify_id !== '') && !$liveform->check_form_errors()) {
 
+				// The browser's other requests do not wait for the service.
+				require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+				$connections_session = pg_session_release();
 				$notify_test = pg_notify_test($notify_id);
 
 				if ($notify_test['ok']) {
@@ -1216,7 +1315,7 @@ if ($_POST) {
 	// source and the product issues, on its page under the gate of the
 	// Product Feeds card they came from. The messages carry Google's own
 	// words, so they are escaped whole.
-	if (($action === 'merchant_save') && connections_commerce_may_manage($user)) {
+	if (($action === 'merchant_save') && connections_commerce_may_manage($user) && connections_ask('merchant_center', 'Google Merchant Center')) {
 
 		$merchant_post = function ($name) {
 			return (isset($_POST[$name]) && is_string($_POST[$name])) ? $_POST[$name] : '';
@@ -1259,7 +1358,7 @@ if ($_POST) {
 		$edoc_info = in_array($edoc_code, pg_connections_screen_accounting_pages(), true) ? erp_edoc_info($edoc_code) : null;
 		$edoc_own = (substr($action, 0, 8) === 'parasut_');
 
-		if (($edoc_info !== null) && ($edoc_own === ($edoc_code === 'parasut'))) {
+		if (($edoc_info !== null) && ($edoc_own === ($edoc_code === 'parasut')) && (!$edoc_own || connections_ask('parasut', $edoc_info['label']))) {
 
 			$edoc_label = $edoc_info['label'];
 
@@ -1314,6 +1413,9 @@ if ($_POST) {
 					// and the answer is the page's "last checked" line.
 					if (!empty($_POST['submit_try']) && !$liveform->check_form_errors()) {
 
+						// The browser's other requests do not wait for the provider.
+						require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+						$connections_session = pg_session_release();
 						$edoc_test = erp_edoc_test($edoc_code);
 
 						if (!empty($edoc_test['success'])) {
@@ -1334,7 +1436,7 @@ if ($_POST) {
 
 	// Xero's organisation, accounts and tax rates, saved on its page under the gate of
 	// Site Settings › Accounting.
-	if (in_array($action, array('xero_organisation', 'xero_accounts', 'xero_tax_rates'), true) && connections_accounting_may_manage($user)) {
+	if (in_array($action, array('xero_organisation', 'xero_accounts', 'xero_tax_rates'), true) && connections_accounting_may_manage($user) && connections_ask('xero', 'Xero')) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/xero_page.php');
 
@@ -1359,7 +1461,7 @@ if ($_POST) {
 
 	// QuickBooks' environment, accounts and tax codes, saved on its page
 	// under the gate of Site Settings › Accounting.
-	if (in_array($action, array('quickbooks_environment', 'quickbooks_accounts', 'quickbooks_tax_codes'), true) && connections_accounting_may_manage($user)) {
+	if (in_array($action, array('quickbooks_environment', 'quickbooks_accounts', 'quickbooks_tax_codes'), true) && connections_accounting_may_manage($user) && connections_ask('quickbooks', 'QuickBooks')) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/quickbooks_page.php');
 
@@ -1972,6 +2074,7 @@ if ($_POST) {
 			pg_connections_provider_gate($account['provider'], $user);
 
 			$return_provider = $account['provider'];
+			connections_ask('', '');
 			connections_check_account($account, $liveform);
 
 		}
@@ -1981,10 +2084,12 @@ if ($_POST) {
 		$account = pg_connect_account(isset($_POST['connection_id']) ? (int) $_POST['connection_id'] : 0);
 
 		if (is_array($account) && ($account['user_id'] === 0)) {
-
 			pg_connections_provider_gate($account['provider'], $user);
-
 			$return_provider = $account['provider'];
+		}
+
+		if (is_array($account) && ($account['user_id'] === 0) && connections_ask($account['provider'], $account['label'])) {
+
 			$ended = pg_connect_disconnect($account['id']);
 
 			// A webhook GitHub would not delete still posts to the site, and
@@ -2068,7 +2173,9 @@ if (is_array($flash)) {
 
 	if (is_array($flash_account) && ($flash_account['provider'] === 'parasut') && ((int) $flash_account['user_id'] === 0) && connections_accounting_may_manage($user)) {
 
-		$parasut_answer = parasut_devhub_after_connect((int) $flash_account['id']);
+		$parasut_answer = connections_drawn(function () use ($flash_account) {
+			return parasut_devhub_after_connect((int) $flash_account['id']);
+		});
 
 		// The messages carry Paraşüt's own words, so they are escaped.
 		foreach ($parasut_answer['notices'] as $parasut_line) {
@@ -2092,11 +2199,15 @@ if (is_array($flash)) {
 
 		if ($flash_account['provider'] === 'xero') {
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/xero.php');
-			$books_connected = xero_after_connect((int) $flash_account['id']);
+			$books_connected = connections_drawn(function () use ($flash_account) {
+				return xero_after_connect((int) $flash_account['id']);
+			});
 		} else {
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/quickbooks.php');
-			$books_connected = quickbooks_after_connect((int) $flash_account['id'],
-				(isset($flash['params']['realmId']) && is_string($flash['params']['realmId'])) ? $flash['params']['realmId'] : '');
+			$books_connected = connections_drawn(function () use ($flash, $flash_account) {
+				return quickbooks_after_connect((int) $flash_account['id'],
+					(isset($flash['params']['realmId']) && is_string($flash['params']['realmId'])) ? $flash['params']['realmId'] : '');
+			});
 		}
 
 		// The messages carry the service's own words, so they are escaped.
@@ -2146,11 +2257,16 @@ function connections_ago($timestamp) {
 
 // An account's pill. An active row whose last error says the provider
 // refused the site's application (pg_connect_app_rejected()) stays active,
-// since connecting it again cannot help, but no longer reads Working.
+// since connecting it again cannot help, but no longer reads Working; nor
+// does one whose renewal the provider refused (pg_connect_renewal_refused()).
 function connections_status_badge($status, $last_error = '') {
 
 	if (($status === 'active') && pg_connect_app_rejected($last_error)) {
 		return '<span class="pg-pill pg-tone-amber">' . h(lang('Application rejected')) . '</span>';
+	}
+
+	if (connections_account_renewal_refused($status, $last_error)) {
+		return '<span class="pg-pill pg-tone-amber">' . h(lang('Renewal refused')) . '</span>';
 	}
 
 	if ($status === 'active') {
@@ -2162,6 +2278,21 @@ function connections_status_badge($status, $last_error = '') {
 	}
 
 	return '<span class="pg-pill pg-tone-gray">' . h(lang('Off')) . '</span>';
+
+}
+
+// Whether an active account's provider refused to renew it.
+function connections_account_renewal_refused($status, $last_error) {
+
+	return ($status === 'active') && pg_connect_renewal_refused($last_error);
+
+}
+
+// Whether an account is offered Connect again: it stopped, or its renewal
+// was refused.
+function connections_account_connects_again($account) {
+
+	return ($account['status'] === 'reauth') || connections_account_renewal_refused($account['status'], $account['last_error']);
 
 }
 
@@ -3036,7 +3167,7 @@ function connections_translate_page($page, $may_manage, $can_seal) {
 				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('languages', 'pgset-translation-engines')) . '">
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(lang('Translating pages and texts')) . '</span>
-						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Languages and Translation')) . ' › ' . h(lang('Translation Engines')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Languages and Translation')) . ' › ' . h(lang('Translation engines')) . '</span>
 						<span class="pg-text-meta d-block">' . h($languages ? implode(', ', $languages) : lang('No language is set to it yet.')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill($stored ? 'connected' : 'not_connected') . '</span>
@@ -3305,6 +3436,20 @@ function connections_driver_webhook_help($definition, $webhook) {
 
 }
 
+/* What "Where it is used" says of a payment method: whether buyers see it at
+   checkout, which the switch alone does not tell (pg_payment_method_pages()).
+   The pages are read only when the answer hangs on them. */
+
+function connections_method_use_line($active, $connected, $method) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_method_pages.php');
+
+	$pages = ($active && $connected) ? pg_payment_method_pages($method) : array('drawn' => array(), 'left_out' => array());
+
+	return pg_payment_method_use_line($active, $connected, $pages, $method);
+
+}
+
 /* A payment driver's page (Stripe, PayPal, PayTR): "Connection details"
    holds the keys the Payment Methods card held (a secret never drawn back)
    with where to find them and the webhook address, for who may open Site
@@ -3425,7 +3570,7 @@ function connections_driver_page($page, $id, $may_manage) {
 		$use_line = $active ? lang('It takes the card payments now.') : lang('Another gateway, or none, takes the card payments now.');
 	} else {
 		$use_name = $definition['label'];
-		$use_line = $active ? lang('It is offered at checkout.') : lang('It is switched off on the card, so it is not offered at checkout.');
+		$use_line = connections_method_use_line($active, $connected, $definition['method']);
 	}
 
 	$page['uses'] = '
@@ -3520,7 +3665,7 @@ function connections_method_page($page, $id, $may_manage) {
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(($id === 'givex') ? lang('Gift cards at checkout') : $definition['label']) . '</span>
 						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Ecommerce')) . ' › ' . h($card_name) . '</span>
-						<span class="pg-text-meta d-block">' . h($active ? lang('It is offered at checkout.') : lang('It is switched off on the card, so it is not offered at checkout.')) . '</span>
+						<span class="pg-text-meta d-block">' . h(connections_method_use_line($active, $connected, ($id === 'givex') ? 'Givex' : 'PayPal Express Checkout')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill(($connected && $active) ? 'connected' : 'not_connected') . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
@@ -4296,7 +4441,7 @@ function connections_grev_page($page, $may_manage, $can_seal) {
 				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('api', 'pgset-google-reviews')) . '">
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(lang('The Google Reviews widget')) . '</span>
-						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Integrations')) . ' › ' . h(lang('Google Reviews')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Integrations')) . ' › ' . h(lang('Google reviews')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill($connected ? 'connected' : 'not_connected') . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
@@ -4325,6 +4470,8 @@ function connections_claude_page($page, $may_manage) {
 	$config = function_exists('ws_claude_config') ? ws_claude_config(true) : array('routine_url' => '', 'token_set' => false);
 
 	if ($may_manage && in_array('details', $page['cards'], true)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_setup.php');
 		$page['details'] = ws_claude_connection_card_html(array(
 			'routine_url' => (string) $config['routine_url'],
 			'token_set'   => !empty($config['token_set']),
@@ -4361,12 +4508,19 @@ function connections_mcp_page($page, $page_id, $may_manage, $kept) {
 	$server = null;
 
 	if (function_exists('ws_mcp_ready') && ws_mcp_ready()) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_catalogue.php');
 		$added = ws_mcp_catalogue_added(ws_mcp_servers());
 		$server = isset($added[$key]) ? $added[$key] : null;
 	}
 
 	if ($may_manage && in_array('details', $page['cards'], true)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_catalogue.php');
 		$page['details'] = ws_mcp_connection_card_html($key, $server, is_array($kept) ? $kept : ws_mcp_settings_kept(null), pg_connections_screen_page_url($page_id));
+	}
+
+	if ($server) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
 	}
 
 	$state = $server ? ws_mcp_settings_state_badge(ws_mcp_server_state($server)['state']) : null;
@@ -4471,7 +4625,9 @@ function connections_merchant_page($page, $may_manage) {
 
 		} elseif ($state['account'] === '') {
 
-			$offered = pg_merchant_accounts($connection['id']);
+			$offered = connections_drawn(function () use ($connection) {
+				return pg_merchant_accounts($connection['id']);
+			});
 			$options = '';
 
 			foreach ($offered['accounts'] as $merchant_id => $merchant_name) {
@@ -5027,7 +5183,7 @@ function connections_account_items($provider_key, $accounts, $connect_purpose, $
 		);
 
 		$account_rows .= '
-			<li class="list-group-item px-0">
+			<li class="list-group-item px-0 py-4">
 				<div class="d-flex align-items-start gap-3">
 					<i class="bi bi-person-circle fs-lg opacity-75" aria-hidden="true"></i>
 					<div class="flex-grow-1 min-w-0">
@@ -5040,20 +5196,20 @@ function connections_account_items($provider_key, $accounts, $connect_purpose, $
 						' . (($account['last_error'] !== '')
 							? '<div class="alert theme-warning small py-3 mt-2 mb-0 text-break">' . connections_error_html($account['last_error'], $provider_key) . '</div>'
 							: '') . '
+						<div class="d-flex flex-wrap gap-3 mt-3">
+							' . (connections_account_connects_again($account)
+								? '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-connect"
+									data-provider="' . h($provider_key) . '" data-purpose="' . h($connect_purpose) . '" data-connection="' . $account['id'] . '"' . ($ready ? '' : ' disabled') . '>
+									<i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . h(lang('Connect again')) . '</button>'
+								: '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-action"
+									data-action="check" data-id="' . $account['id'] . '">
+									<i class="bi bi-activity me-1" aria-hidden="true"></i>' . h(lang('Check')) . '</button>') . '
+							<button type="button" class="pg-button pg-button-sm pg-button-danger connections-action"
+								data-action="disconnect" data-id="' . $account['id'] . '"
+								data-confirm="' . h(pg_mail_account_disconnect_confirm($account['label'], pg_mail_account_uses($account['id']))) . '">
+								<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>
+						</div>
 					</div>
-				</div>
-				<div class="d-flex flex-wrap gap-3 mt-3 ms-7 ps-3">
-					' . (($account['status'] === 'reauth')
-						? '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-connect"
-							data-provider="' . h($provider_key) . '" data-purpose="' . h($connect_purpose) . '" data-connection="' . $account['id'] . '"' . ($ready ? '' : ' disabled') . '>
-							<i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . h(lang('Connect again')) . '</button>'
-						: '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-action"
-							data-action="check" data-id="' . $account['id'] . '">
-							<i class="bi bi-activity me-1" aria-hidden="true"></i>' . h(lang('Check')) . '</button>') . '
-					<button type="button" class="pg-button pg-button-sm pg-button-danger connections-action"
-						data-action="disconnect" data-id="' . $account['id'] . '"
-						data-confirm="' . h(pg_mail_account_disconnect_confirm($account['label'], pg_mail_account_uses($account['id']))) . '">
-						<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>
 				</div>
 			</li>';
 
@@ -5180,7 +5336,7 @@ function connections_service_page($id, $service, $row, $tile, $facts, $providers
 			if ($account['user_id'] === 0) {
 				$buttons = '
 					<div class="d-flex flex-wrap gap-3 mt-3">
-						' . (($account['status'] === 'reauth')
+						' . (connections_account_connects_again($account)
 							? '<button type="button" class="pg-button pg-button-sm pg-button-quiet connections-connect" data-provider="' . h($provider_key) . '"
 								data-purpose="' . h($state['purpose']) . '" data-connection="' . $account['id'] . '"' . (($ready && $can_seal) ? '' : ' disabled') . '>
 								<i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . h(lang('Connect again')) . '</button>'
@@ -5557,15 +5713,16 @@ function connections_google_cloud_parts($registry, $rows) {
 
 }
 
-/* The attention block: every connected account that stopped working, the
-   site's own with Connect again, a person's own with who reconnects it. */
+/* The attention block: every connected account that stopped working or
+   whose renewal was refused, the site's own with Connect again, a person's
+   own with who reconnects it. */
 
 $attention_rows = '';
 $attention_ids = array();
 
 foreach ($facts['accounts'] as $account) {
 
-	if (($account['status'] !== 'reauth') || !isset($providers[$account['provider']])) {
+	if (!connections_account_connects_again($account) || !isset($providers[$account['provider']])) {
 		continue;
 	}
 
@@ -5590,12 +5747,16 @@ foreach ($facts['accounts'] as $account) {
 
 	$provider = $providers[$account['provider']];
 
+	$told = ($account['status'] === 'reauth')
+		? lang(array('string' => '{var:1} must be connected again', 'vars' => $account['label']))
+		: lang(array('string' => 'The renewal of {var:1} was refused', 'vars' => $account['label']));
+
 	$attention_rows .= '
 		<div class="pg-card-inner-row connections-row">
 			<span class="pg-icon-tile pg-icon-tile-lg pg-tone-amber" aria-hidden="true"><i class="bi ' . h($provider['icon']) . '"></i></span>
 			<div class="connections-row-main">
 				<div class="connections-row-name" lang="en">' . h($provider['label']) . '</div>
-				<div class="pg-text-2 text-break">' . pg_connections_screen_address_html(lang(array('string' => '{var:1} must be connected again', 'vars' => $account['label']))) . '</div>
+				<div class="pg-text-2 text-break">' . pg_connections_screen_address_html($told) . '</div>
 				<div class="pg-text-meta">' . h(implode(' · ', $meta)) . '</div>
 			</div>
 			<div class="connections-row-side">
@@ -6038,10 +6199,12 @@ if ($provider_page !== '') {
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/xero_page.php');
 		$provider_apps['xero'] = pg_connect_app('xero');
 		$xero_hint = connections_app_hint($provider_apps['xero']);
-		$page = pg_xero_page($page, connections_accounting_may_manage($user),
-			(($xero_hint === '') ? '' : '<p class="pg-field-help mt-0">' . h($xero_hint) . '</p>')
+		$xero_form = (($xero_hint === '') ? '' : '<p class="pg-field-help mt-0">' . h($xero_hint) . '</p>')
 			. connections_app_form('xero', $providers['xero'], $provider_apps['xero'],
-				(is_array($draft) && ($draft['provider'] === 'xero')) ? $draft : null, $can_seal, $redirect_uri, 'xero'));
+				(is_array($draft) && ($draft['provider'] === 'xero')) ? $draft : null, $can_seal, $redirect_uri, 'xero');
+		$page = connections_drawn(function () use ($page, $user, $xero_form) {
+			return pg_xero_page($page, connections_accounting_may_manage($user), $xero_form);
+		});
 	}
 
 	// QuickBooks' page: its application, environment, company, accounts and
@@ -6050,10 +6213,12 @@ if ($provider_page !== '') {
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/quickbooks_page.php');
 		$provider_apps['quickbooks'] = pg_connect_app('quickbooks');
 		$quickbooks_hint = connections_app_hint($provider_apps['quickbooks']);
-		$page = pg_quickbooks_page($page, connections_accounting_may_manage($user),
-			(($quickbooks_hint === '') ? '' : '<p class="pg-field-help mt-0">' . h($quickbooks_hint) . '</p>')
+		$quickbooks_form = (($quickbooks_hint === '') ? '' : '<p class="pg-field-help mt-0">' . h($quickbooks_hint) . '</p>')
 			. connections_app_form('quickbooks', $providers['quickbooks'], $provider_apps['quickbooks'],
-				(is_array($draft) && ($draft['provider'] === 'quickbooks')) ? $draft : null, $can_seal, $redirect_uri, 'quickbooks'));
+				(is_array($draft) && ($draft['provider'] === 'quickbooks')) ? $draft : null, $can_seal, $redirect_uri, 'quickbooks');
+		$page = connections_drawn(function () use ($page, $user, $quickbooks_form) {
+			return pg_quickbooks_page($page, connections_accounting_may_manage($user), $quickbooks_form);
+		});
 	}
 
 	// Google reviews' page: its key and Place ID, and what reads them.
@@ -6209,6 +6374,8 @@ if ($provider_page !== '') {
 	}
 
 	if (in_array('repositories', $page['cards'], true)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
 		$page['own'] = ws_github_links_page_card(pg_connections_screen_page_url($page_id), $ws_viewer);
 	}
 

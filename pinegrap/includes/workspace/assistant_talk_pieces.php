@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace: the pieces an assistant makes in a person's talk that are
- * drawn in the background, a picture the server could not draw or a
- * video: by the server where the host can, else by an open panel tab of
+ * drawn in the background, a picture the server could not draw, a video or
+ * the loop of a 3D drawing (made at the drawing service, "address"): by the server where the host can, else by an open panel tab of
  * that person, which draws it off screen with the Artifact Canvas's own
  * renderer and posts it once.
  *
@@ -204,8 +204,15 @@ function ws_talk_piece_rows($pieces, $channel_id, $now, $drawing = '')
             continue;
         }
 
+        // The loop of a 3D drawing, made at the drawing service.
+        if ((string) $piece['way'] === 'address') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+            $out[] = ws_canvas_loop3d_row($piece);
+            continue;
+        }
+
         $video = ((string) $piece['kind'] === 'video');
-        $frames = $video ? ' · ' . lang(array('string' => '{var:1} / {var:2} frames', 'vars' => array((int) ($piece['done'] ?? 0), (int) ($piece['count'] ?? 0)))) : '';
+        $frames = $video ? ' · ' . lang(array('string' => '{var:1} / {var:2} frame{suffix:2}', 'vars' => array((int) ($piece['done'] ?? 0), (int) ($piece['count'] ?? 0)), 'suffix' => array('', ((int) ($piece['count'] ?? 0) === 1) ? '' : 's'))) : '';
         $mine = ((string) $drawing !== '') && ((string) $piece['id'] === (string) $drawing);
 
         if ((string) $piece['way'] === 'server') {
@@ -259,6 +266,8 @@ function ws_talk_piece_doc_path($id)
 function ws_talk_piece_doc_put($id, $json)
 {
     $path = ws_talk_piece_doc_path($id);
+
+    pg_picture_load();
 
     return (is_dir(dirname($path)) || @mkdir(dirname($path), 0755, true) || is_dir(dirname($path))) && pg_image_editor_put($path, $json);
 }
@@ -428,7 +437,8 @@ function ws_talk_piece_close($user_id, $piece, $tool, $extra = array(), $said = 
 
     @unlink(ws_talk_piece_doc_path($piece['id']));
 
-    if (function_exists('pg_picture_tr_frames_clear')) {
+    if (is_dir(ws_talk_piece_frames_dir($piece['id']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_frames.php');
         pg_picture_tr_frames_clear(ws_talk_piece_frames_dir($piece['id']));
     }
 
@@ -466,7 +476,9 @@ function ws_talk_pieces_sweep($user_id, $now)
  */
 function ws_talk_piece_picture($user_id, $row, $file_id)
 {
-    $newest = function_exists('pg_file_versions_newest') ? pg_file_versions_newest((int) $file_id) : null;
+    pg_picture_load();
+
+    $newest = pg_file_versions_newest((int) $file_id);
 
     if (!$newest) {
         return;
@@ -602,6 +614,7 @@ function ws_talk_video_make($asker, $row, $args)
  */
 function ws_talk_video_can($doc, $set, $folder)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
     $can = pg_image_draw_can();
     $shapes = !empty($can['shapes']) && (pg_image_draw_film($doc, $can, microtime(true) + 5)['error'] === '');
     $ffmpeg = $shapes ? pg_ffmpeg_can() : array();
@@ -697,6 +710,7 @@ function ws_talk_piece_server_step($user_id, $piece, $dir, $until)
         return $kept ? '' : 'keep';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
     $can = pg_image_draw_can();
     $film = pg_image_draw_film($doc, $can, $until);
 
@@ -802,12 +816,37 @@ function ws_talk_piece_video_keep($user_id, $piece, $path)
    --------------------------------------------------------------------------- */
 
 /**
+ * The pieces asked since the talk's last New conversation: only they are
+ * told of in its work list. One asked before it is still drawn, for the
+ * conversation it was asked in.
+ *
+ * @param array[] $pieces
+ * @param int     $channel_id the talk; 0 for a task's, which are all told of
+ * @return array[]
+ */
+function ws_talk_pieces_since($pieces, $channel_id)
+{
+    $floor = ((int) $channel_id > 0) ? ws_channel_floor((int) $channel_id) : 0;
+
+    if (($floor <= 0) || !$pieces) {
+        return $pieces;
+    }
+
+    $since = array_map('intval', (array) db_values("SELECT id FROM ws_ai_requests WHERE message_id > '" . $floor . "' AND id IN ("
+        . implode(',', array_map('intval', array_column($pieces, 'request'))) . ")"));
+
+    return array_filter($pieces, function ($piece) use ($since) {
+        return in_array((int) $piece['request'], $since, true);
+    });
+}
+
+/**
  * What the talk's poll (assistant_talk_sync) says of the person's pieces:
  * the asking tab's word on the piece it draws (how far, or that it failed)
  * kept first, the pieces past their day ended, the server's videos carried
- * on for a few seconds, then the work list's lines and the pieces this tab
- * may take. Reads no table; with no piece of the person it reads one
- * missing file.
+ * on for a few seconds, then the work list's lines (ws_talk_pieces_since())
+ * and the pieces this tab may take. Reads no table until a piece of the talk
+ * waits; with no piece of the person it reads one missing file.
  *
  * @param int   $user_id
  * @param int   $channel_id the talk; 0 for a task's
@@ -852,7 +891,7 @@ function ws_talk_pieces_sync($user_id, $channel_id, $drawing, $task_id = 0)
 
     return array(
         'waiting' => true,
-        'rows'    => ws_talk_piece_rows($talk, $channel_id, $now, $mine),
+        'rows'    => ws_talk_piece_rows(ws_talk_pieces_since($talk, $channel_id), $channel_id, $now, $mine),
         'offered' => ws_talk_pieces_offered($talk, $channel_id, $now, $mine),
     );
 }
@@ -866,11 +905,11 @@ function ws_talk_pieces_sync($user_id, $channel_id, $drawing, $task_id = 0)
  */
 function ws_talk_pieces_poll_run($user_id)
 {
-    $server = array_filter(ws_talk_pieces_read($user_id), function ($p) {
-        return ($p['state'] === 'waiting') && ($p['way'] === 'server');
-    });
+    $ways = array_column(array_filter(ws_talk_pieces_read($user_id), function ($p) {
+        return ($p['state'] === 'waiting') && in_array($p['way'], array('server', 'address'), true);
+    }), 'way');
 
-    if (!$server) {
+    if (!$ways) {
         return;
     }
 
@@ -883,7 +922,24 @@ function ws_talk_pieces_poll_run($user_id)
     }
 
     pg_time_limit(120);
+    ws_talk_pieces_address_run($user_id, $ways);
     ws_talk_pieces_server_run($user_id, microtime(true) + 6);
+}
+
+/**
+ * Asks after a person's pieces made at another address: the loops of 3D
+ * drawings (canvas_ai_loop3d.php).
+ *
+ * @param int      $user_id
+ * @param string[] $ways the ways of the person's pieces
+ */
+function ws_talk_pieces_address_run($user_id, $ways)
+{
+    if (in_array('address', $ways, true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+        ws_canvas_loop3d_run($user_id);
+    }
 }
 
 /**
@@ -901,6 +957,7 @@ function ws_talk_pieces_job($budget = 120)
 
         if ($user_id > 0) {
             ws_talk_pieces_sweep($user_id, time());
+            ws_talk_pieces_address_run($user_id, array_column(ws_talk_pieces_read($user_id), 'way'));
             ws_talk_pieces_server_run($user_id, $until);
         }
     }
@@ -928,6 +985,8 @@ function ws_talk_piece_open($user_id, $id)
     if (!$piece || ($piece['way'] !== 'tab') || ((int) $piece['tab_at'] !== $now)) {
         return null;
     }
+
+    pg_picture_load();
 
     // A task's picture is no file until it is drawn: its document waits.
     if (($piece['kind'] === 'picture') && ((int) $piece['file_id'] === 0)) {

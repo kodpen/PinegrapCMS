@@ -6,6 +6,7 @@ module: image_editor
 
 ## What does a person see?
 - The New image dialog's first row is the button "Start from a design" (not on a caller's mini bar). Opened, it shows the purpose chips All, Post, Story, Banner, Announcement, Sale, Event, Quote, Invitation (one row that scrolls) and tiles, three a row, two under 600 px: "Blank" first, then each design drawn small by the canvas's own layer drawing, its name and size under it.
+- Cancel and Create stay at the dialog's foot while the rest scrolls.
 - Picking a design hides the sizes, the custom size and the backgrounds; Create opens the design as the new canvas. Blank, or closing the row, brings back the blank board; so does a purpose chip that hides the picked design (`M.startPickAfter()`, since the 2026-11-29 hunt: before, Create opened a design no tile showed). A chip with no design yet says "No design for this purpose yet."; an unreadable index says "The designs could not be loaded.".
 - A design's texts are ordinary text layers in the panel's language (`lang()` words, `pg_image_editor_strings_starts()`); a translation wider than its room is made smaller (`M.startTextFit()`, never under 8 px), then placed at its anchor (`M.startTextPlace()`: x by the align, y the top).
 - Create puts the design's ground gradient and texture on the board (`closeNewImage()`; the texture since ML18, #17151).

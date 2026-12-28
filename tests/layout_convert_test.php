@@ -223,7 +223,9 @@ function test_lc_type_target_of_a_file_page()
 	pg_assert_same('file', pg_ltd_type_target('Ads', $facts, false)['state'], 'not read: stays');
 	pg_assert_same('file', pg_ltd_type_target('Ads', $facts + array('dropped' => array(array('piece' => 'x', 'line' => 1, 'code' => 'value'))), false)['state']);
 	$t = pg_ltd_type_target('Ads', $facts + array('dropped' => array()), false);
-	pg_assert_same(array('convert', true), array($t['state'], $t['file']), 'nothing dropped: the file converts');
+	pg_assert_same(array('look', true), array($t['state'], $t['file']), 'nothing dropped, the kind not measured to look the same: stays');
+	$t = pg_ltd_type_target('Ads', $facts + array('dropped' => array()), false, array('form_list_view'));
+	pg_assert_same(array('convert', true), array($t['state'], $t['file']), 'nothing dropped and the kind measured: the file converts');
 	pg_assert_same('held', pg_ltd_type_target('Ads', array('held' => array('header'), 'dropped' => array()) + $facts, false)['state'], 'a held setting still keeps it');
 	pg_assert_same(array('form_list_view'), pg_ltd_plan_type_kinds(array(array('kind' => 'style', 'skip' => '', 'types' => array($t)))), 'its starter comes with Convert');
 }
@@ -521,17 +523,20 @@ function test_lc_catalog_starting_site_texts()
 		pg_assert_same(false, (bool)preg_match('/pg-(vis|loop|row|section|form)|"_list"/', $json), $label . ': no marker left');
 		pg_assert_same(1, count(_test_lc_of_type($r['tree'], 'loop_area')), $label . ': one list');
 		pg_assert_same(array('search_enabled' => true), $r['cfg'], $label . ': the search is on');
-		pg_assert_same(array('search_query'), _test_lc_bound($r['tree'], 'value'), $label . ': the search box');
+		// The full-width texts hold the search form once in each of the two
+		// columns the currency choice picks one of.
+		$twice = in_array(substr($label, -4), array('/999', '1000', '1001'), true) ? 2 : 1;
+		pg_assert_same(array_fill(0, $twice, 'search_query'), _test_lc_bound($r['tree'], 'value'), $label . ': the search box');
 		pg_assert_same(array('__image_url'), _test_lc_bound($r['tree'], 'src'), $label . ': the picture');
 		// One Turkish sidebar text adds the page's anchor to the address.
 		$typed = $label === 'turkish_default/985';
 		pg_assert_same($typed ? array() : array('__detail_url'), _test_lc_bound($r['tree'], 'href'), $label . ': the address');
 		pg_assert_same($typed, strpos($json, '^^__detail_url^^#catalog-top') !== false, $label . ': the address and its anchor');
 		$forms = array_values(array_filter(_test_lc_nodes($r['tree']['children']), function ($n) { return _pg_lfc_tag($n) === 'form'; }));
-		pg_assert_same(1, count($forms), $label . ': the search form alone, the currency form gone');
-		pg_assert_same('search_form', $forms[0]['props']['_bindings']['action'], $label . ': bound');
+		pg_assert_same($twice, count($forms), $label . ': the search form alone, the currency form gone');
+		foreach ($forms as $form) pg_assert_same('search_form', $form['props']['_bindings']['action'], $label . ': bound');
 		$names = array_values(array_filter(array_map(function ($n) { return _pg_lfc_attr($n, 'name'); }, _test_lc_nodes($r['tree']['children']))));
-		pg_assert_same(array('catalog-top', 'query', 'currency_id'), $names, $label . ': of the search controls the clear button alone keeps a name');
+		pg_assert_same(array_merge(array('catalog-top'), array_fill(0, $twice, 'query'), array('currency_id')), $names, $label . ': of the search controls the clear button alone keeps a name');
 		$flags = _test_lc_flags($r['tree']);
 		if (strpos($label, 'english') === 0) pg_assert_same(array('many_results', 'one_result'), array_values(array_intersect($flags, array('many_results', 'one_result'))), $label . ': the line with its plural, and without');
 		foreach (array('has_items', 'no_items', 'has_query', 'no_query', 'has_currency_choice', 'catalog_item_has_image', 'catalog_item_has_short_description', 'catalog_item_has_price') as $want) {
@@ -549,7 +554,15 @@ function test_lc_catalog_starting_site_texts()
 function test_lc_catalog_columns_and_tree()
 {
 	$r = pg_layout_convert('catalog', _test_lc_site('english_default', 999), array());
-	pg_assert_same(array('no_currency_choice', 'has_currency_choice'), array_slice(_test_lc_flags($r['tree']), 0, 2));
+	$columns = array();
+	foreach (_test_lc_nodes($r['tree']['children']) as $n) {
+		$flag = (string)($n['props']['_bindings']['eo_visible_if'] ?? '');
+		if (strpos($flag, 'currency_choice') === false) continue;
+		$controls = array_filter(_test_lc_nodes($n['children']), function ($c) { return in_array(_pg_lfc_tag($c), array('input', 'select'), true); });
+		$columns[] = array($flag, $n['props']['cssClass'], count($controls));
+	}
+	pg_assert_same(array(array('no_currency_choice', 'col-sm-12', 1), array('has_currency_choice', 'col-sm-6', 1), array('has_currency_choice', 'col-sm-6', 1)), $columns,
+		'the search column at the width of each case, then the currency column');
 	$r = pg_layout_convert('catalog', _test_lc_site('english_default', 985), array());
 	$navs = array_values(array_filter(_test_lc_nodes($r['tree']['children']), function ($n) { return _pg_lfc_tag($n) === 'nav'; }));
 	pg_assert_same(1, count($navs));
@@ -1038,10 +1051,10 @@ function test_lc_view_order_template()
 	pg_assert_same(false, strpos($json, '<?'), 'no PHP');
 	pg_assert_same(false, (bool)preg_match('/pg-(vis|loop|row|section|form|source)|"_list"|%5E/i', $json), 'no marker left');
 	$sources = array_map(function ($n) { return $n['props']['source'] ?? ''; }, _test_lc_of_type($r['tree'], 'loop_area'));
-	pg_assert_same(array('order.parcels', 'order.items', 'order.offers'), $sources, 'the lists, no main loop');
+	pg_assert_same(array('order.parcels', 'order.items', 'order.offers', 'order.proofs'), $sources, 'the lists, no main loop; the proofs the classic page writes after its layout');
 	$flags = _test_lc_flags($r['tree']);
 	foreach (array('has_shipping', 'has_tracking_code', 'has_arrival_date', 'shows_shipped_quantity', 'item_shipped_qty', 'item_event_name',
-		'item_payment_period', 'item_payment_count', 'item_first_payment_date', 'has_discount', 'has_applied_offers', 'has_gift_card_discount', 'has_installment_charges',
+		'item_payment_period', 'item_payment_count', 'item_first_payment_date', 'has_discount', 'has_applied_offers', 'has_store_credit_line', 'has_gift_card_line', 'has_installment_charges',
 		'shows_custom_field_1', 'billing_has_company', 'billing_has_fax', 'has_po_number', 'is_tax_exempt', 'has_vat_note', 'has_payment_method', 'has_card_number') as $flag) {
 		pg_assert_contains($flag, $flags, 'flag ' . $flag);
 	}
@@ -1052,6 +1065,18 @@ function test_lc_view_order_template()
 	}
 	pg_assert_same(false, strpos($json, 'Reference Code'), 'an incomplete order\'s reference code is not drawn');
 	pg_assert_same(false, strpos($json, 'Retrieve'), 'nor its buttons');
+}
+
+// A layout file kept since the gift cards had one line converts as before.
+function test_lc_gift_card_line_of_an_older_layout()
+{
+	foreach (array('view order' => '__order_gift_card_discount', 'order preview' => '__cart_gift_card_discount') as $type => $token) {
+		$layout = "<?php if (\$gift_card_discount_info): ?><p><?=h(\$number_of_applied_gift_cards > 1 ? lang('Gift Cards') : lang('Gift Card'))?>: -<?=\$gift_card_discount_info?></p><?php endif ?>";
+		$r = pg_layout_convert($type, $layout, array('state' => pg_layout_convert_state($type, array())));
+		$json = json_encode($r['tree']);
+		pg_assert_contains('has_gift_card_discount', $json, $type);
+		pg_assert_contains($token, $json, $type);
+	}
 }
 
 // A site shipping to several recipients: the heading per recipient is
@@ -1069,3 +1094,165 @@ function test_lc_view_order_multi_recipient()
 	pg_assert_contains('has_shipping', _test_lc_flags($r['tree']));
 }
 
+
+// -- branches that share a closing tag ------------------------------------------
+
+// The layout files of a starting site by page id => page type, for the types
+// that convert: the page rows of its dump name them.
+function _test_lc_site_types($site)
+{
+	$out = array();
+	$sql = (string)file_get_contents(pg_test_starter_path($site, 'sql.sql'));
+	preg_match('/^INSERT INTO `page` VALUES (.*)$/m', $sql, $rows);
+	$types = implode('|', array_map('preg_quote', pg_layout_convert_types()));
+	$value = "(?:'(?:[^'\\\\]|\\\\.)*+'|[^',()]++)";
+	preg_match_all('/\((\d+)((?:,' . $value . ')*+)\)/', (string)($rows[1] ?? ''), $m, PREG_SET_ORDER);
+	foreach ($m as $row) {
+		if (!is_file(pg_test_starter_path($site, 'layouts/' . $row[1] . '.php'))) continue;
+		if (preg_match("/,\d+,'(" . $types . ")',/", $row[2], $t)) $out[(int)$row[1]] = $t[1];
+	}
+	return $out;
+}
+
+// The flags an if/else of any type's map draws its two branches under:
+// flag => the flags of its other branch.
+function _test_lc_opposites()
+{
+	$out = array();
+	foreach (pg_layout_convert_types() as $type) {
+		$map = pg_layout_piece_map($type);
+		foreach ((array)($map['else'] ?? array()) as $cond => $other) {
+			foreach ((array)($map['if'][$cond]['flag'] ?? array()) as $flag) {
+				$out[$flag][$other] = true;
+				$out[$other][$flag] = true;
+			}
+		}
+	}
+	return $out;
+}
+
+// "outer > inner" for every node drawn only under a flag inside one drawn
+// only under its opposite.
+function _test_lc_never_drawn($nodes, $opposites, $above = array())
+{
+	$out = array();
+	foreach ((array)$nodes as $n) {
+		$flag = (string)($n['props']['_bindings']['eo_visible_if'] ?? '');
+		$in = $above;
+		if ($flag !== '') {
+			foreach ($above as $f) if (isset($opposites[$f][$flag])) $out[] = $f . ' > ' . $flag;
+			$in[] = $flag;
+		}
+		$out = array_merge($out, _test_lc_never_drawn($n['children'] ?? array(), $opposites, $in));
+	}
+	return $out;
+}
+
+// The flags above the first node $is accepts, outermost first, or null.
+function _test_lc_flags_above($nodes, $is, $above = array())
+{
+	foreach ((array)$nodes as $n) {
+		$flag = (string)($n['props']['_bindings']['eo_visible_if'] ?? '');
+		$in = ($flag !== '') ? array_merge($above, array($flag)) : $above;
+		if ($is($n)) return $in;
+		$found = _test_lc_flags_above($n['children'] ?? array(), $is, $in);
+		if ($found !== null) return $found;
+	}
+	return null;
+}
+
+// Every layout file of both starting sites, converted as its page's type:
+// nothing stands under a flag inside its opposite, where no page draws it.
+function test_lc_no_condition_inside_its_opposite()
+{
+	$opposites = _test_lc_opposites();
+	pg_assert_same(true, isset($opposites['no_currency_choice']['has_currency_choice']), 'the maps name the opposites');
+	foreach (array('english_default', 'turkish_default') as $site) {
+		$types = _test_lc_site_types($site);
+		pg_assert_same(true, count($types) > 40, $site . ': its converting layouts are found');
+		foreach ($types as $id => $type) {
+			$r = pg_layout_convert($type, _test_lc_site($site, $id), array());
+			pg_assert_same(array(), array_values(array_unique(_test_lc_never_drawn($r['tree']['children'], $opposites))), $site . '/' . $id . ' (' . $type . ')');
+		}
+	}
+}
+
+// The shop pages' full-width layouts open their first column in an if/else
+// whose branches share one closing tag: the products stand outside it.
+function test_lc_shop_products_stand_outside_the_currency_columns()
+{
+	foreach (array(999, 1000, 1001) as $id) {
+		$r = pg_layout_convert('catalog', _test_lc_site('english_default', $id), array());
+		pg_assert_same(array(), $r['dropped'], (string)$id);
+		$above = _test_lc_flags_above($r['tree']['children'], function ($n) { return $n['type'] === 'loop_area'; });
+		pg_assert_same(array('has_items'), $above, $id . ': the list under neither currency condition');
+	}
+}
+
+// Text => the branch's markers around it, as the converter hands them over.
+function _test_lc_branches($texts)
+{
+	$out = array();
+	foreach ($texts as $flag => $text) $out[] = array('text' => $text, 'open' => '<pg-vis data-flag="' . $flag . '">', 'close' => '</pg-vis>');
+	return $out;
+}
+
+function test_lc_branches_kind()
+{
+	$kind = function ($a, $b) { return _pg_lc_branches_kind(_test_lc_branches(array('a' => $a, 'b' => $b))); };
+	pg_assert_same('whole', $kind('<p>One</p>', 'Two<br>'));
+	pg_assert_same('open', $kind('<div class="a">', '<div class="b">'));
+	pg_assert_same('open', $kind('<div><p title="a > b">Words</p><div>', '<div><!-- <ul> --><div>'), 'words and whole elements beside the wrappers');
+	pg_assert_same('whole', $kind('<p>One</p></div>', '<p>Two</p>'), 'a closing tag with nothing to close is passed over');
+	pg_assert_same('loose', $kind('<ul>', '<div>'), 'two elements, closed by two tags');
+	pg_assert_same('loose', $kind('<div>', '<p>Two</p>'));
+	pg_assert_same('loose', $kind('</div><div class="a">', '</div><div class="b">'), 'one that closes the element before it');
+}
+
+function test_lc_open_tags_find_the_shared_closing_tag()
+{
+	$end = null;
+	$text = '<b>x</b><div>y</div></div><p>after</p>';
+	pg_assert_same(array(), _pg_lc_open_tags($text, array('div'), $end));
+	pg_assert_same('<b>x</b><div>y</div></div>', substr($text, 0, $end));
+	pg_assert_same(array('div'), _pg_lc_open_tags('<b>x</b>', array('div'), $end));
+	pg_assert_same(null, $end, 'never closed');
+}
+
+// The part up to the shared closing tags once in each wrapper; one holding a
+// list or a section, or never closed, is drawn once, in the first branch's
+// wrapper, under no flag.
+function test_lc_shared_part_is_written_once_in_each_wrapper()
+{
+	$pair = _test_lc_branches(array('a' => '<div class="wide">', 'b' => '<div class="half">'));
+	$html = '<i></i><M><input name="q"></div><p>after</p>';
+	pg_assert_same(true, _pg_lc_shared_expand($html, '<M>', $pair));
+	pg_assert_same('<i></i><pg-vis data-flag="a"><div class="wide"><input name="q"></div></pg-vis><pg-vis data-flag="b"><div class="half"><input name="q"></div></pg-vis><p>after</p>', $html);
+	foreach (array('<pg-loop>x</pg-loop></div>', '<pg-section data-section="s"></pg-section></div>', '<b>never closed</b>') as $rest) {
+		$html = '<M>' . $rest;
+		pg_assert_same(false, _pg_lc_shared_expand($html, '<M>', $pair), $rest);
+		pg_assert_same('<div class="wide">' . $rest, $html);
+	}
+}
+
+// Through the converter: a wrapper pair around the list cannot be told
+// apart, so it is drawn as the first branch has it and reported; one pair
+// inside another's shared part keeps both.
+function test_lc_wrapper_pairs_through_the_converter()
+{
+	$list = '<?php foreach($items as $item): ?><b><?=h($item[\'short_description\'])?></b><?php endforeach ?>';
+	$open = "\n" . '<?php if (!$currency): ?><div class="wide"><?php else: ?><div class="half"><?php endif ?>';
+	$r = pg_layout_convert('catalog', $open . $list . '</div>', array());
+	pg_assert_same(array(array('piece' => '!$currency', 'line' => 2, 'code' => 'condition')), $r['dropped']);
+	pg_assert_same(array(), _test_lc_flags_above($r['tree']['children'], function ($n) { return $n['type'] === 'loop_area'; }), 'the list is drawn always');
+	pg_assert_true(strpos(json_encode($r['tree']), '"wide"') !== false && strpos(json_encode($r['tree']), '"half"') === false, 'in the first wrapper');
+
+	$inner = '<?php if ($mode == \'browse\'): ?><div class="in"><?php else: ?><div class="out"><?php endif ?>';
+	$r = pg_layout_convert('catalog', $open . $inner . '<b>Words</b></div></div>' . $list, array());
+	pg_assert_same(array(), $r['dropped']);
+	pg_assert_same(4, substr_count(json_encode($r['tree']), 'Words'), 'each width with each inner wrapper');
+	pg_assert_same(array(), _test_lc_never_drawn($r['tree']['children'], _test_lc_opposites()));
+
+	$r = pg_layout_convert('catalog', '<?php if (!$currency): ?><ul><li>A</li></ul><?php else: ?><p>B</p><?php endif ?>' . $list, array());
+	pg_assert_same(array('no_currency_choice', 'has_currency_choice'), _test_lc_flags($r['tree']), 'branches that close what they open: each under its flag');
+}

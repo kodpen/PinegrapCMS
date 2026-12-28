@@ -102,7 +102,7 @@ if ($page_id != 0) {
     $form_type_filter = pg_field_form_filter($form_type_identifier_id, $page_id, $page_type, $form_type);
     
     // validate user's access
-    if (check_edit_access($folder_id) == false) {
+    if (pg_page_edit_access($page_id, $folder_id) == false) {
         log_activity(lang(array('string'=>'access denied to edit field on {var:1} because user does not have access to modify folder that {var:1} is in','vars'=>$form_type_name )), $_SESSION['sessionusername']);
         output_error(lang('Access denied.'));
     }
@@ -399,6 +399,8 @@ if (!$_POST) {
     $row = mysqli_fetch_assoc($result);
     $position = $row ? $row['id'] : 'top';
 
+    $contact_field_stored = (string) $field['contact_field'];
+
     // A form sent back by a refused save shows what was typed. Anything else
     // left in this screen's session (a post sent back for another field, a
     // name error without a value) is dropped, so it never empties this
@@ -447,6 +449,7 @@ if (!$_POST) {
                         pg_field_form_cards($liveform, $field, array(
                             'form_type' => $form_type,
                             'quiz' => $quiz ?? '',
+                            'contact_field_stored' => $contact_field_stored,
                             'position' => $position,
                             'form_id' => ${$form_type_identifier_id},
                             'page_type' => $page_type,
@@ -556,6 +559,7 @@ if (!$_POST) {
         pg_field_form_validate_type($liveform, $_POST['type'] ?? '', $form_type);
         $numbers = pg_field_form_validate_numbers($liveform, $_POST);
         pg_field_form_validate_quiz($liveform, $_POST);
+        pg_field_form_validate_contact_field($liveform, $_POST['contact_field'] ?? '', (string) db_value("SELECT contact_field FROM form_fields WHERE id = '" . (int) $id . "'"));
         $upload_rules = pg_field_form_validate_upload($liveform, $_POST, $form_type, pg_schema_has('form_fields', 'rules') ? db_value("SELECT rules FROM form_fields WHERE id = '" . (int) $id . "'") : null);
         
         // if there are errors in the liveform then send the user back to the edit field screen

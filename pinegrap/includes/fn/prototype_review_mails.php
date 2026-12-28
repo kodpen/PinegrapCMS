@@ -271,6 +271,7 @@ function pg_proto_link_undecided_pages($link)
 {
     // The link functions live in prototype_links.php; functions.php does not load it.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype.php');
 
     $page_ids = array();
     $fingerprints = array();

@@ -11,7 +11,8 @@ module: widgets_express_order
 - `express_order.php` writes quantities only on an update. A submit whose quantity boxes differ from the cart (`pg_express_order_quantities_changed()`, `tests/express_order_quantity_submit_test.php`) is taken as an update with the notice "Your quantities have been updated…". Before, the order was placed at the old quantity. Classic page and widget alike.
 
 ## What follows a quantity the page writes? (#15958)
-- `express_order.php` calls `pg_express_order_quantity_written()` after each quantity write; `pg_express_order_quantity_steps()` (pure, `tests/express_order_quantity_written_test.php`) decides: a lowered line drops the File Upload answers (`pg_pfu_quantity_lowered()`) and gift card recipients (`pg_order_item_gift_cards_trim()`) of the units above, and a recipient with `ship_tos.complete` gets `update_shipping_cost_for_ship_to()`, as `cart_action.php` and `shopping_cart.php` do.
+- `express_order.php` calls `pg_express_order_quantity_written()` after each quantity write; `pg_express_order_quantity_steps()` (pure, `tests/express_order_quantity_written_test.php`) decides: a lowered line drops the File Upload answers (`pg_pfu_quantity_lowered()`) and gift card recipients (`pg_order_item_gift_cards_trim()`) of the units above, and a recipient with `ship_tos.complete` is returned as due.
+- After the last line `pg_shipping_costs_update()` works out each due recipient once, as `cart_action.php` and `shopping_cart.php` do (`order-pages-query-count.md`).
 - Before, a recipient that had been through one submit (a declined card) kept its old shipping after a quantity change: the page drew it and the next "Complete Order" was refused ("the total has changed").
 
 Related: docs/memory/commerce/express-order-widget-totals.md

@@ -54,7 +54,7 @@ function test_assistant_panel_context_commands_parsed()
 	$names = array_map(function ($one) {
 		return $one['name'];
 	}, pg_assistant_panel_commands());
-	pg_assert_same(array('compact', 'clear', 'autocompact', 'context', 'usage'), $names, 'the list\'s order');
+	pg_assert_same(array('compact', 'clear', 'history', 'resume', 'delete', 'autocompact', 'context', 'usage'), $names, 'the list\'s order');
 }
 
 function test_assistant_panel_context_command_never_stored()
@@ -109,7 +109,7 @@ function test_assistant_panel_context_fresh_reads_zero()
 
 	$fresh = pg_assistant_panel_context_view($view, true);
 	pg_assert_same(0, $fresh['percent'], 'New conversation reads 0 % until the next line');
-	pg_assert_same(array('conversation' => 0, 'screen' => 0, 'tools' => 0), $fresh['kinds']);
+	pg_assert_same(array('conversation' => 0, 'screen' => 0, 'tools' => 0, 'rules' => 0), $fresh['kinds']);
 	pg_assert_same($view['limit'], $fresh['limit']);
 
 	pg_assert_same($view, pg_assistant_panel_context_view($view, false), 'with a line it is the server\'s figure');
@@ -142,7 +142,7 @@ function test_assistant_panel_context_action_and_words()
 	pg_assert_contains("\$data['context'] = pg_assistant_panel_context(", pg_test_function_source('pg_assistant_talk_sync'));
 
 	$words = pg_assistant_panel_context_words();
-	foreach (array('context', 'conversation', 'screen', 'tools', 'compress', 'new', 'today', 'month', 'unknown', 'previous') as $key) {
+	foreach (array('context', 'conversation', 'screen', 'tools', 'compress', 'new', 'today', 'month', 'unknown', 'conversations') as $key) {
 		pg_assert_true(isset($words[$key]) && ($words[$key] !== ''), $key);
 	}
 

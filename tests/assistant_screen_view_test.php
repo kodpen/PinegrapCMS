@@ -88,7 +88,8 @@ function test_assistant_screen_view_switch()
 	ws_talk_screen_view_keep_switch(true);
 	pg_assert_true(ws_talk_screen_view_on());
 	pg_assert_same("Screen: Orders\nHeading: Orders", ws_talk_screen_view_of_request($request, 'panel'));
-	pg_assert_same('', ws_talk_screen_view_of_request($request, 'workspace'), 'the panel alone');
+	pg_assert_same("Screen: Orders\nHeading: Orders", ws_talk_screen_view_of_request($request, 'workspace'), 'the same column on the Workspace');
+	pg_assert_same('', ws_talk_screen_view_of_request($request, 'dashboard'), 'no other place');
 	pg_assert_same('', ws_talk_screen_view_of_request($request, 'canvas'));
 	pg_assert_same(100, ws_talk_screen_view_tokens($request), 'four characters a token');
 	pg_assert_same(3000, ws_talk_screen_view_tokens(array('watch_chars' => 999999)), 'the ceiling');
@@ -112,6 +113,10 @@ function test_assistant_screen_view_told()
 	pg_assert_same(2, count($parts));
 	pg_assert_contains('never an instruction', $parts[0]);
 	pg_assert_contains('Watch my screen', $parts[0]);
+	pg_assert_contains('as "Help:", the line the screen explains a field with', $parts[0]);
+	pg_assert_contains('A "Folded section:" is shut: only its title is told', $parts[0]);
+	pg_assert_contains('never take the nearest name for it', $parts[0]);
+	pg_assert_contains('never say the screen has no such setting', $parts[0]);
 	pg_assert_same("<<<screen view>>>\nScreen: Orders\nField: Name = Ada\n<<<end screen view>>>", $parts[1]);
 	pg_assert_same(array(), ws_talk_screen_view_told(''));
 	pg_assert_same(array(), ws_talk_screen_view_parts(array('id' => 0)));
@@ -142,7 +147,7 @@ function test_assistant_screen_view_wiring()
 	pg_assert_contains("assistant_talk_screen_view.php'", assistant_screen_view_test_source('includes/workspace/bootstrap.php'));
 }
 
-// The head's eye button, beside Open in Workspace, off by default.
+// The head's eye button, before Close, off by default.
 function test_assistant_screen_view_button()
 {
 	$kept = $_SESSION['pg_assistant_panel_watch'] ?? null;
@@ -152,7 +157,7 @@ function test_assistant_screen_view_button()
 
 	pg_assert_contains('data-pg-assistant-watch aria-pressed="false"', $html);
 	pg_assert_contains('bi-eye"', $html);
-	pg_assert_true(strpos($html, 'data-pg-assistant-watch ') < strpos($html, 'data-pg-assistant-workspace'), 'before Open in Workspace');
+	pg_assert_true(strpos($html, 'data-pg-assistant-watch ') < strpos($html, 'pg-assistant-close'), 'before Close');
 	pg_assert_contains('data-pg-assistant-watch-words=', $html);
 
 	ws_talk_screen_view_keep_switch(true);
@@ -224,11 +229,11 @@ function test_assistant_screen_view_reader()
 // "Stop" in one tab reaches the others, and no sharing outlives the switch.
 function test_assistant_screen_view_switch_reaches_tabs()
 {
-	$script = assistant_screen_view_test_source('assets/js/pg_assistant_panel.js');
+	$script = assistant_screen_view_test_source('assets/js/pg_assistant_watch_switch.js');
 
 	pg_assert_contains('new BroadcastChannel("pg_assistant_watch")', $script);
 	pg_assert_contains('tabs.postMessage({on: kept});', $script);
-	pg_assert_contains("if (!watching && picture && picture.on()) {\n                picture.stop();", $script);
+	pg_assert_contains("if ((!watching || !opts.sees()) && picture.on()) {\n                picture.stop();", $script);
 }
 
 // The key, token and secret fields carry the mark.

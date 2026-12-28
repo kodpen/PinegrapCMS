@@ -101,6 +101,13 @@ function api_file_select() {
 // smaller on the way in. It is kept nowhere, so every other answer says null.
 function api_file_present($row, $shrunk = null) {
 
+	// A list reads the kinds of its page at once (api_files_present_rows()).
+	if (!array_key_exists('artifact_kind', $row)) {
+
+		$row = api_files_with_artifacts(array($row))[0];
+
+	}
+
 	return array(
 		'id'          => (int)$row['id'],
 		'name'        => $row['name'],
@@ -118,8 +125,79 @@ function api_file_present($row, $shrunk = null) {
 		// only a designer or an administrator may remove one.
 		'design'      => ((int)$row['design'] === 1),
 		'uploaded_at'      => api_time($row['timestamp']),
-		'uploaded_at_unix' => (int)$row['timestamp']
+		'uploaded_at_unix' => (int)$row['timestamp'],
+		// Made in the Artifact Canvas: its kind, and the panel's address that
+		// opens it there, where the panel asks the reader's own rights.
+		'artifact'      => ($row['artifact_kind'] !== null),
+		'artifact_kind' => $row['artifact_kind'],
+		'canvas_url'    => ($row['artifact_kind'] === null) ? null
+			: URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . (int)$row['id'] . '&canvas=1'
 	);
+
+}
+
+// The rows with artifact_kind on each: the kind, or null for a file that is
+// no artifact. One query for all of them.
+function api_files_with_artifacts($rows) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/explorer_artifacts.php');
+
+	$kinds = pg_artifact_kinds_of(array_column($rows, 'id'));
+
+	foreach ($rows as $index => $row) {
+
+		$rows[$index]['artifact_kind'] = isset($kinds[(int)$row['id']]) ? $kinds[(int)$row['id']] : null;
+
+	}
+
+	return $rows;
+
+}
+
+// One page of the list, as it is answered.
+function api_files_present_rows($rows) {
+
+	$out = array();
+
+	foreach (api_files_with_artifacts($rows) as $row) {
+
+		$out[] = api_file_present($row);
+
+	}
+
+	return $out;
+
+}
+
+// The conditions of the artifact and artifact_kind filters, as the File
+// Manager's Artifacts view reads them (includes/fn/explorer_artifacts.php).
+function api_files_artifact_where($params) {
+
+	$where = array();
+
+	if (!isset($params['artifact']) && !isset($params['artifact_kind'])) {
+
+		return $where;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/explorer_artifacts.php');
+
+	if (isset($params['artifact'])) {
+
+		$artifacts = pg_artifacts_where_sql('files.id');
+
+		$where[] = $params['artifact'] ? $artifacts : 'NOT (' . $artifacts . ')';
+
+	}
+
+	if (isset($params['artifact_kind'])) {
+
+		$where[] = pg_artifacts_where_sql('files.id', $params['artifact_kind']);
+
+	}
+
+	return $where;
 
 }
 
@@ -173,6 +251,8 @@ function api_files_list($params) {
 		$where[] = "(files.name LIKE '%" . $term . "%' OR files.description LIKE '%" . $term . "%')";
 
 	}
+
+	$where = array_merge($where, api_files_artifact_where($params));
 
 	$cursor_clause = '';
 
@@ -229,15 +309,7 @@ function api_files_list($params) {
 
 	}
 
-	$out = array();
-
-	foreach ($rows as $row) {
-
-		$out[] = api_file_present($row);
-
-	}
-
-	api_ok_list($out, $limit, $next_cursor, $total);
+	api_ok_list(api_files_present_rows($rows), $limit, $next_cursor, $total);
 
 }
 
@@ -397,6 +469,8 @@ function api_files_extension_from_bytes($bytes) {
 
 function api_files_create($params) {
 
+	require_once(dirname(__FILE__) . '/forms.php');
+
 	$app = api_current_app();
 
 	$has_content = (isset($params['content_base64']) && $params['content_base64'] !== '');
@@ -457,7 +531,7 @@ function api_files_create($params) {
 		// What is filed in the Recycle Bin is deleted for good with it.
 		if (pg_folder_binned((int)$upload_field['upload_folder_id'])) {
 
-			api_fail_validation(lang('A folder in the recycle bin cannot be used here.'), 'field');
+			api_fail_validation(lang('A folder in the Recycle Bin cannot be used here.'), 'field');
 
 		}
 
@@ -883,6 +957,8 @@ function api_files_update($params) {
 
 	pg_audit_record('update', 'files', $id, $audit_before);
 
+	pg_tr_owner_auto_saved('gallery_photo', $id, (int)$app['owner']['id']);
+
 	log_activity(lang(array(
 		'string' => 'File ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($file['name'], $app['name'], $app['api_key'])
@@ -898,9 +974,13 @@ function api_files_delete($params) {
 
 	$id = (int)$params['id'];
 
-	$file = api_row("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . $id . "' LIMIT 1");
+	$file = api_row("SELECT id, name, folder, attachment, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . $id . "' LIMIT 1");
 
-	if ($file === null) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+
+	// A file the application's owner may not open is answered as one that is
+	// not there.
+	if (($file === null) || !pg_file_open($file, array('id' => (int)$app['owner']['id']))['open']) {
 
 		api_fail_not_found(lang('File'));
 
@@ -924,14 +1004,6 @@ function api_files_delete($params) {
 
 	}
 
-	// A conversation's or a note's file is binned only by who may open it, as
-	// in the file manager.
-	if (pg_files_held_ids(array($id), array('id' => (int)$app['owner']['id']))) {
-
-		api_fail(403, 'forbidden', pg_file_held_message($file['name']));
-
-	}
-
 	if (!pg_folder_edit_access($file['folder'], $app['owner']['id'], $app['owner']['role'])) {
 
 		api_fail(403, 'forbidden', lang('The account that owns this application cannot edit this folder.'));
@@ -947,7 +1019,7 @@ function api_files_delete($params) {
 	// refers to it by name is not broken by an application's mistake.
 	if (!pg_recycle_ready()) {
 
-		api_fail(409, 'recycle_bin_unavailable', lang('This site has no recycle bin, so a file cannot be removed through the API.'));
+		api_fail(409, 'recycle_bin_unavailable', lang('This site has no Recycle Bin, so a file cannot be removed through the API.'));
 
 	}
 
@@ -958,7 +1030,7 @@ function api_files_delete($params) {
 
 	if (pg_recycle_is_inside($file['folder'])) {
 
-		api_fail(409, 'already_recycled', lang('This file is already in the recycle bin.'));
+		api_fail(409, 'already_recycled', lang('This file is already in the Recycle Bin.'));
 
 	}
 
@@ -982,7 +1054,7 @@ function api_files_delete($params) {
 
 	if ($bin_id <= 0) {
 
-		api_fail(409, 'recycle_bin_unavailable', lang('This site has no recycle bin, so a file cannot be removed through the API.'));
+		api_fail(409, 'recycle_bin_unavailable', lang('This site has no Recycle Bin, so a file cannot be removed through the API.'));
 
 	}
 
@@ -1007,7 +1079,7 @@ function api_files_delete($params) {
 	pg_audit_record('recycle', 'files', $id, $audit_before);
 
 	log_activity(lang(array(
-		'string' => 'File ({var:1}) was moved to the recycle bin through the API by the application {var:2} (key {var:3}).',
+		'string' => 'File ({var:1}) was moved to the Recycle Bin through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($file['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
@@ -1038,7 +1110,10 @@ function api_file_schema() {
 		'shrunk'      => 'boolean?',
 		'design'      => 'boolean',
 		'uploaded_at'      => 'datetime?',
-		'uploaded_at_unix' => 'integer'
+		'uploaded_at_unix' => 'integer',
+		'artifact'      => 'boolean',
+		'artifact_kind' => 'string?',
+		'canvas_url'    => 'string?'
 	);
 
 }

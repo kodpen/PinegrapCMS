@@ -475,6 +475,7 @@ function wishlist_widget_test_search_index_process()
 		. "define('PG_TEST_RUNNER', true);\n"
 		. "define('UPDATE_SEARCH_INDEX', true);\n"
 		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. "pg_widget_load('wishlist');\n"
 		. "define('USER_LOGGED_IN', true);\n"
 		. "define('USER_ID', 7);\n"
 		. "echo json_encode(array('background' => pg_wishlist_widget_background(), 'user_id' => pg_wishlist_user_id()));\n");
@@ -588,11 +589,11 @@ function test_wishlist_widget_signed_in()
 
 function test_wishlist_widget_registered_in_php()
 {
-	$functions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php');
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_wishlist.php');", $functions, 'loaded');
+	$loads = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widget_load.php');
+	pg_assert_contains("'wishlist' => array('/includes/fn/widgets_wishlist.php'),", $loads, 'loaded');
 
 	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	pg_assert_same(1, preg_match("/\\\$account_renderers = array\\((?:[^;]*?)'wishlist'\\s*=>\\s*'_render_system_widget_wishlist'/s", $designer), 'dispatched');
+	pg_assert_contains('return _render_system_widget_wishlist($tree_json, $sid, $cfg, $mode);', $designer, 'dispatched');
 
 	$labels = pg_sw_type_labels();
 	pg_assert_true(isset($labels['wishlist']), 'named');

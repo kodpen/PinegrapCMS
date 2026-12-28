@@ -16,7 +16,7 @@ module: typed_submission_fee
 - No legal document is kept with it: nobody accepted one. No account is opened for the payer: a fee product that sells folder access rings the bell for staff instead.
 
 ## What waits, and what is sent?
-- The form's e-mails, its WhatsApp message and its support request wait until the payment is recorded (`pg_form_payment_mark_paid()`, `custom-form-mails.md`), and then go whatever "Send notification e-mails" said at the save: the record keeps no such choice.
+- The form's e-mails, its e-mail campaigns, its WhatsApp message and its support request wait until the payment is recorded (`pg_form_payment_mark_paid()`, `custom-form-mails.md`), and then go whatever "Send notification e-mails" said at the save: the record keeps no such choice.
 - "Send notification e-mails", off by default, decides here about the receipt of the fee's order and about `form.submitted`, announced at once (`api/form-submitted-source.md`).
 
 ## Which other ways in write no fee order?

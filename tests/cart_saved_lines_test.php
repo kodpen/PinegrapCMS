@@ -40,7 +40,7 @@ function test_cart_saved_lines_keep_their_schedule()
 // its own does not.
 function test_cart_saved_lines_restore_joins()
 {
-	$line = array('added_by_offer' => '0', 'form' => '0', 'gift_card' => '0', 'recurring' => '0');
+	$line = array('added_by_offer' => '0', 'form' => '0', 'part_form' => '0', 'gift_card' => '0', 'recurring' => '0');
 
 	pg_assert_same(true, pg_cart_restore_joins($line), 'a plain product');
 

@@ -5,7 +5,7 @@ description: The PHP 8.6 runtime audit (2026-12-02): the 8.6.0 build, lint and t
 
 ## Which PHP 8.6 was used?
 - No Ubuntu 24.04 package; php-src tag `php-8.6.0` built into `/opt/php86` (cli, cgi, fpm) with mysqli, pdo_mysql, mbstring, gd (bundled, WebP, FreeType, JPEG), intl (ICU 74.2), xml, zip, curl 8.5.0, OpenSSL 3.0.13, opcache. The 8.3 the tools use stayed on PATH.
-- A source build's default MySQL socket is `/tmp/mysql.sock`: set `mysqli.default_socket` to `/var/run/mysqld/mysqld.sock`, or the installer answers "a site may already be installed here".
+- A source build's default MySQL socket is `/tmp/mysql.sock`: set `mysqli.default_socket` to `/var/run/mysqld/mysqld.sock`, or the installer answers "The database of this site cannot be reached".
 
 ## What passed on 8.6?
 - `php tools/lint.php --vendored`: 3,641 files parse.

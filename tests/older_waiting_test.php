@@ -56,9 +56,20 @@ function test_older_waiting_orders_open_the_list_up_to_the_window()
 	pg_assert_same(array('true', 'any', 'to_ship'), array($query['reset'], $query['type'], $query['quick']));
 	pg_assert_same('2026-05-02', $query['start_year'] . '-' . $query['start_month'] . '-' . $query['start_day'], 'from the oldest');
 	pg_assert_same('2026-11-23', $query['stop_year'] . '-' . $query['stop_month'] . '-' . $query['stop_day'], 'to the day before the window');
+}
 
-	$sql = pg_older_orders_sql($since, '(1 = 1)');
-	pg_assert_contains('(orders.order_date < ' . $since . ') AND (1 = 1)', $sql);
+// The number comes with the menu's To ship count: no query and no keeping of
+// its own.
+function test_older_waiting_orders_come_with_the_menu_count()
+{
+	$line = pg_test_function_source('pg_older_orders_line');
+	pg_assert_contains('pg_older_waiting_line(\'orders\', $menu[\'older\']', $line);
+
+	foreach (array('db_item', 'db_q', '_SESSION', 'pg_menu_count_kept') as $own) {
+		pg_assert_same(false, strpos($line, $own), $own);
+	}
+
+	pg_assert_contains("pg_dashboard_ops_shipping_scope()['since']", pg_test_function_source('pg_order_to_ship_menu_count'), 'the lane\'s window');
 }
 
 // A submission is in the last 24 hours or older, never in both or neither.

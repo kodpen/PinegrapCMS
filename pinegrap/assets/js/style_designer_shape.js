@@ -119,8 +119,8 @@ StyleDesigner.definePart('shape', function (K) {
                 row('', _sdT('Direction'), list('clip.dir', _sdT('Direction'), [['right', _sdT('Up to the right')], ['left', _sdT('Up to the left')]], c.dir, inh));
         }
         if (c.kind === 'arrow') {
-            return row('', _sdT('Points'), list('clip.points', _sdT('Points'), [['right', _sdT('Right')], ['left', _sdT('Left')], ['down', _sdT('Down')], ['up', _sdT('Up')]], c.points, inh)) +
-                row('', _sdT('Point'), slider('clip.point', _sdT('Point'), 1, 50, '%', c.point, inh));
+            return row('', _sdT('Points (which way)', null, 'Points'), list('clip.points', _sdT('Points (which way)', null, 'Points'), [['right', _sdT('Right')], ['left', _sdT('Left')], ['down', _sdT('Down')], ['up', _sdT('Up')]], c.points, inh)) +
+                row('', _sdT('Point (of an arrow)', null, 'Point'), slider('clip.point', _sdT('Point (of an arrow)', null, 'Point'), 1, 50, '%', c.point, inh));
         }
         return '';
     }
@@ -140,7 +140,7 @@ StyleDesigner.definePart('shape', function (K) {
             ' placeholder="' + esc(_sdT('None')) + '" aria-label="' + esc(_sdT('Picture')) + '"><button type="button" class="btn btn-sm btn-outline theme-secondary" data-sd-sh-pick title="' + esc(_sdT('Choose a picture')) + '"' +
             ' aria-label="' + esc(_sdT('Choose a picture')) + '"><i class="bi bi-folder2-open" aria-hidden="true"></i></button></div>');
         if (!m.url) return h + info(_sdT('Nothing is hidden until a picture is chosen.'));
-        return h + row('', _sdT('Size'), list('mask.size', _sdT('Size'), [['contain', _sdT('Contain')], ['cover', _sdT('Cover')], ['auto', _sdT('Original')]], m.size, inh)) +
+        return h + row('', _sdT('Size'), list('mask.size', _sdT('Size'), [['contain', _sdT('Contain')], ['cover', _sdT('Cover (fill the box)', null, 'Cover')], ['auto', _sdT('Original')]], m.size, inh)) +
             row('', _sdT('Position'), places('mask.at', _sdT('Position'), m.at, inh)) +
             info(_sdT('The picture\'s solid parts show the element; its clear parts hide it.'));
     }

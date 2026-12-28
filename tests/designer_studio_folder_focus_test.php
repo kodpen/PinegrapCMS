@@ -56,7 +56,7 @@ function _test_studio_focus_run($script)
 function _test_studio_focus_preview($folder, $body)
 {
 	return _test_studio_focus_run(
-		_test_studio_focus_function('_sdPreviewDocHtml')
+		_test_studio_focus_function('_sdPreviewDocHtml') . _test_studio_focus_function('_sdPathFill') . _test_studio_focus_function('_sdSitePath')
 		. 'var canvasDarkTheme = false, location = { protocol: "https:", host: "example.test" }, window = { OUTPUT_PATH: ' . json_encode($folder) . ' };'
 		. 'function esc(s) { return String(s); } function _sdT(s) { return s; }'
 		. 'function _sdSetLookAttr(h) { return h; } function _sdThemeWornLook() { return ""; }'
@@ -64,11 +64,11 @@ function _test_studio_focus_preview($folder, $body)
 		. 'function _readAssetsFromFields() { return { cssFiles: [], jsFiles: [], gfFonts: [] }; }'
 		. 'function _sdAssetsInPlay(l) { return l || []; }'
 		. 'function _sdFrameworkInfo() { return { css: "https://cdn.test/b.css", js: "https://cdn.test/b.js" }; }'
-		. 'function _sdThemeHeadHtml() { return ""; } function _sdThemes() { return null; } function _sdIconsUrl() { return "https://cdn.test/i.css"; }'
+		. 'function _sdThemeHeadHtml() { return ""; } function _sdThemes() { return null; } function _sdThemeInUse() { return null; } function _sdIconsUrl() { return "https://cdn.test/i.css"; }'
 		. 'function _sdDocRtl() { return false; } function _sdDirSheet(h) { return h; } function _sdRtlSheet() { return ""; }'
 		. 'function _sdIsBootstrapCssHref() { return false; }'
 		. 'function _sdPreviewHarness() { return ""; } function _sdPreviewPlayHarness() { return ""; }'
-		. 'function _sdPageScriptFiles() { return []; } function _sdInsertBeforeBodyEnd(h) { return h; }'
+		. 'function _sdPageScriptFiles() { return []; } function _sdPreviewPageNames() { return ""; } function _sdInsertBeforeBodyEnd(h) { return h; }'
 		. 'console.log(JSON.stringify(_sdPreviewDocHtml({}, ' . json_encode('<html><head><meta charset="utf-8"></head><body>' . $body . '</body></html>') . ')));'
 	);
 }
@@ -171,9 +171,9 @@ function fetch() {
 }
 var none = function () {};
 var _sharedLoadInFlight = 0, _collab = { mayEdit: true }, _pages = [], _sharedCache = {}, _sharedDirty = {}, _design = null,
-	_activeKey = 'a', _styleBaseline = null, _pgSaveHold = {}, _sharedFlushPromise = null, _sdFormAnswersWord = [], _sdFormAnswersStop = {}, _suppressUnloadWarn = false, _sdSaveLost = null, _sdSaveMove = null;
-var _sdCodeFlush = none, _sdLgCancel = none, _sdSharedCatchEdits = none, _sdAutosaveFlush = none, _sdLegacyRegionForget = none,
-	_pgTabsAfterSave = none, _pgSentMark = none, _pgChangedSince = none, _pgKeepUnsaved = none, _sdSavedToast = none, _sdShowSaveMessages = none, _sdSaveComponentOnly = none, _pgPublishFocusKeep = none;
+	_activeKey = 'a', _styleBaseline = null, _pgSaveHold = {}, _sharedFlushPromise = null, _sdFormAnswersWord = [], _sdFormAnswersStop = {}, _sdChangedStop = {}, _suppressUnloadWarn = false, _sdSaveLost = null, _sdSaveMove = null;
+var _sdCodeFlush = none, _sdLgCancel = none, _sdSharedCatchEdits = none, _sdAutosaveFlush = none, _sdSharedBasesHeld = none, _pgStyleAdopt = none, _sdLegacyRegionForget = none,
+	_pgTabsAfterSave = none, _pgSentMark = function () { return {}; }, _pgChangedSince = function () { return { style: null, pages: [] }; }, _pgPageDirty = none, _pgPageByKey = none, _pgSaveRefused = function () { return []; }, _pgSaveHoldWith = function (hold) { return hold; }, _pgKeepUnsaved = none, _sdSavedToast = none, _sdShowSaveMessages = none, _sdSaveComponentOnly = none, _pgPublishFocusKeep = none;
 var _sdComponentOnly = function () { return false; }, _pgActiveIsDraft = function () { return true; }, _sdAutosaveSid = function () { return ''; },
 	prepareFormData = function () { return true; }, _sdAutosaveStore = function () { return null; }, _sdIsContentLevel = function () { return false; },
 	_sdSiteLegalAfterSave = function () { return Promise.resolve(); }, _pgSavedMessage = function () { return ''; }, _pgSavedViewUrl = function () { return ''; },

@@ -40,7 +40,7 @@ function erp_over_allocated_test_run($case, $steps)
 {
 	return pg_test_php_run('$case = ' . var_export($case + array(
 		'total' => 100000, 'returned' => 70000, 'waiting' => 20000, 'currency' => 'USD', 'rate' => 1, 'receipt_rate' => 1, 'status' => 'paid',
-		'direction' => 'sales', 'locked' => '', 'bounced' => 0, 'rows' => array(array('2026-10-02', 50000, 'collection')),
+		'direction' => 'sales', 'bounced' => 0, 'rows' => array(array('2026-10-02', 50000, 'collection')),
 	), true) . ";\n" . <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_ERP_ENTRY', true);
@@ -65,7 +65,6 @@ function pg_log_lang($text) { return lang($text); }
 function log_activity($text) { $GLOBALS['log'][] = $text; }
 function escape($value) { return (string) $value; }
 function pg_base_move_erp_carried($code) { return false; }
-function erp_lock_refusal($date) { return (($GLOBALS['case']['locked'] !== '') && ($date <= $GLOBALS['case']['locked'])) ? 'locked ' . $date : ''; }
 function erp_db_error() { return 'db'; }
 function erp_tx_error() { return 'tx'; }
 function erp_tx_begin() { $GLOBALS['begun'][0]++; return true; }
@@ -111,7 +110,7 @@ function db_items($sql)
 	if (strpos($sql, 'c.cash_account_id') !== false) {
 		$rows = array();
 		foreach ($GLOBALS['settled'] as $row) {
-			if (in_array($row['source_type'], array('collection', 'payment'), true) && ((strpos($sql, 'AND t.id =') === false) || (strpos($sql, "AND t.id = '" . $row['account_txn_id'] . "'") !== false))) {
+			if (in_array($row['source_type'], array('collection', 'payment'), true) && ((strpos($sql, 'AND e.account_txn_id =') === false) || (strpos($sql, "AND e.account_txn_id = '" . $row['account_txn_id'] . "'") !== false))) {
 				$rows[] = array('id' => $row['account_txn_id'], 'cash_id' => $row['cash_id'], 'cash_account_id' => 1);
 			}
 		}
@@ -123,7 +122,7 @@ require $pg_dir . '/includes/erp/money.php';
 require $pg_dir . '/includes/erp/fx.php';
 require $pg_dir . '/includes/erp/over_allocated.php';
 $answers = array();
-$over = function () { $o = erp_over_allocated(db_item('')); return array($o['over'], $o['free']); };
+$over = function () { $o = erp_over_allocated(db_item('')); return $o['over']; };
 
 PHP
 	. $steps . <<<'PHP'
@@ -165,7 +164,7 @@ $answers[] = array($r['success'], $r['error']);
 PHP
 	);
 
-	pg_assert_same(array(array(20000, 20000), array(true, 20000), array(0, 0), array(false, 'No money is left to free on this invoice.')), $run['answers'] ?? $run, 'named, freed, gone, and a second press writes nothing');
+	pg_assert_same(array(20000, array(true, 20000), 0, array(false, 'No money is left to free on this invoice.')), $run['answers'] ?? $run, 'named, freed, gone, and a second press writes nothing');
 	pg_assert_same(array(1 => array(30000, 30000)), array(1 => array_values($run['left'])[0]), 'the invoice keeps what it asks for');
 	pg_assert_same(0, $run['posted'], 'no movement, no balance worked out again');
 	pg_assert_same(1, count($run['log']), 'one audit line');
@@ -177,25 +176,24 @@ PHP
 function test_erp_over_allocated_never_frees_money_that_is_gone()
 {
 	$run = erp_over_allocated_test_run(array('waiting' => 0), '$answers[] = $over(); $answers[] = erp_over_allocated_free(5, 20000, 1)["success"];');
-	pg_assert_same(array(array(0, 0), false), $run['answers'] ?? $run, 'paid back or given as store credit');
+	pg_assert_same(array(0, false), $run['answers'] ?? $run, 'paid back or given as store credit');
 
 	$run = erp_over_allocated_test_run(array('waiting' => 5000), '$answers[] = $over(); $answers[] = erp_over_allocated_free(5, 20000, 1)["success"]; $answers[] = erp_over_allocated_free(5, 5000, 1)["freed"];');
-	pg_assert_same(array(array(5000, 5000), false, 5000), $run['answers'] ?? $run, 'a part of it paid back: the amount asked about has changed');
+	pg_assert_same(array(5000, false, 5000), $run['answers'] ?? $run, 'a part of it paid back: the amount asked about has changed');
 	pg_assert_same(array(array(45000, 45000)), array_values($run['left']), 'only what the account holds comes off');
 }
 
-function test_erp_over_allocated_closed_period_holds_its_receipts()
+function test_erp_over_allocated_receipts_are_freed_one_by_one_and_whole()
 {
 	$rows = array(array('2026-10-02', 30000, 'collection'), array('2026-11-05', 20000, 'collection'));
-	$run = erp_over_allocated_test_run(array('total' => 50000, 'returned' => 40000, 'waiting' => 40000, 'locked' => '2026-10-31', 'rows' => $rows), <<<'PHP'
+	$run = erp_over_allocated_test_run(array('total' => 50000, 'returned' => 40000, 'waiting' => 40000, 'rows' => $rows), <<<'PHP'
 $answers[] = $over();
-$answers[] = erp_over_allocated_free(5, 20000, 1, 11)['error'];
+$answers[] = erp_over_allocated_free(5, 20000, 1, 12)['freed'];
 $answers[] = erp_over_allocated_free(5, 20000, 1)['freed'];
-$answers[] = erp_over_allocated_free(5, 20000, 1)['error'];
 PHP
 	);
-	pg_assert_same(array(array(40000, 20000), 'locked 2026-10-02', 20000, 'locked 2026-10-02'), $run['answers'] ?? $run, 'the open one is freed, the filed one is named and stays');
-	pg_assert_same(array(array(30000, 30000)), array_values($run['left']), 'an allocation with nothing left goes');
+	pg_assert_same(array(40000, 20000, 20000), $run['answers'] ?? $run, 'the newer one, then what the older holds too many');
+	pg_assert_same(array(array(10000, 10000)), array_values($run['left']), 'an allocation with nothing left goes');
 	pg_assert_same(1, count($run['tied']), 'the receipt freed whole keeps the order of its invoice, the other none');
 	pg_assert_contains("SET c.order_id = i.order_id WHERE c.id = '22' AND COALESCE(c.order_id, 0) = 0 AND c.amount = '20000'", $run['tied'][0], 'only one that names no order and stood here with all of it');
 }
@@ -204,7 +202,7 @@ function test_erp_over_allocated_one_receipt_frees_its_own_share()
 {
 	$rows = array(array('2026-10-02', 60000, 'collection'), array('2026-10-03', 40000, 'collection'));
 	$run = erp_over_allocated_test_run(array('returned' => 60000, 'waiting' => 60000, 'rows' => $rows), '$answers[] = erp_over_allocated_free(5, 20000, 1, 11)["freed"]; $answers[] = $over();');
-	pg_assert_same(array(20000, array(40000, 40000)), $run['answers'] ?? $run, 'the other receipt keeps its part');
+	pg_assert_same(array(20000, 40000), $run['answers'] ?? $run, 'the other receipt keeps its part');
 	pg_assert_same(array(array(40000, 40000), array(40000, 40000)), array_values($run['left']), 'each by itself');
 }
 
@@ -216,14 +214,14 @@ function test_erp_over_allocated_foreign_invoice_keeps_the_receipts_rate()
 	pg_assert_same(1, $run['fx'], 'the exchange difference is worked out again');
 
 	$run = erp_over_allocated_test_run(array('currency' => 'EUR', 'rate' => 1.1, 'rows' => array(array('2026-10-02', 50000, 'collection', 'USD'))), '$answers[] = $over();');
-	pg_assert_same(array(array(0, 0)), $run['answers'] ?? $run, 'money of another currency is not freed by the invoice\'s figure');
+	pg_assert_same(array(0), $run['answers'] ?? $run, 'money of another currency is not freed by the invoice\'s figure');
 }
 
 function test_erp_over_allocated_what_names_nothing()
 {
 	foreach (array('a bounced cheque' => array('bounced' => 21), 'a cancelled invoice' => array('status' => 'cancelled'), 'an invoice short of money' => array('returned' => 0)) as $what => $case) {
 		$run = erp_over_allocated_test_run($case, '$answers[] = $over(); $answers[] = erp_over_allocated_free(5, 20000, 1)["success"];');
-		pg_assert_same(array(array(0, 0), false), $run['answers'] ?? $run, $what);
+		pg_assert_same(array(0, false), $run['answers'] ?? $run, $what);
 	}
 }
 
@@ -236,20 +234,17 @@ $answers = array(
 	erp_over_allocated_question($over, $invoice),
 	erp_over_allocated_html($over, $invoice, '', '<form>'),
 	erp_over_allocated_html($over, $invoice, '', ''),
-	erp_over_allocated_html(array('free' => 0, 'locked' => 'why') + $over, $invoice, '', '<form>'),
 	erp_over_allocated_html(array('over' => 0) + $over, $invoice, '', '<form>'),
 );
 PHP
 	);
-	list($question, $note, $reader, $locked, $nothing) = $run['answers'];
+	list($question, $note, $reader, $nothing) = $run['answers'];
 
 	pg_assert_contains('$200.00 on invoice INV-5', $question, 'the question names the amount and the invoice');
 	pg_assert_contains('Receipt #21', $question, 'and where it becomes free');
 	pg_assert_contains('$200.00 more than the invoice asks for', $note, 'the note says how much');
 	pg_assert_contains('name="over_allocated" value="20000"', $note, 'the press carries the amount asked about');
 	pg_assert_true(strpos($reader, '<button') === false, 'no button without the right');
-	pg_assert_contains(' disabled ', $locked, 'a closed period presses nothing');
-	pg_assert_contains('>why<', $locked, 'and says why');
 	pg_assert_same('', $nothing, 'nothing waits, nothing said');
 }
 
@@ -272,5 +267,5 @@ function test_erp_over_allocated_screens_ask_for_the_right()
 function test_erp_over_allocated_order_does_not_owe_what_another_invoice_took()
 {
 	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
-	pg_assert_contains('c.amount - COALESCE(a.amount, 0) AS amount', $flow, 'the order\'s receipt counts without what went to other invoices');
+	pg_assert_contains('c.amount - " . pg_erp_settled_sql(pg_erp_settled_receipt_sql(\'c.id\')) . " AS amount', $flow, 'the order\'s receipt counts without what went to other invoices');
 }

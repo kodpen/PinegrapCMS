@@ -123,7 +123,7 @@ function test_support_requests_account_reads_only_mail_boxes()
 {
 	// The rows read are capped before the box check; WhatsApp and SMS talks
 	// left in them could fill the cap and leave requests out.
-	pg_assert_same("c.user_id = '5' AND b.transport NOT IN ('whatsapp', 'sms')", pg_support_request_account_where('5'));
+	pg_assert_same(0, strpos(pg_support_request_account_where('5', array(), array()), "c.user_id = '5' AND b.transport NOT IN ('whatsapp', 'sms') AND ("));
 }
 
 function test_support_requests_account_view_and_section()
@@ -131,8 +131,8 @@ function test_support_requests_account_view_and_section()
 	// The answer at 2023-11-15 12:00 UTC: date() formats in the runner's
 	// timezone, and noon falls on the same date from UTC-11 to UTC+11.
 	$rows = array(
-		array('id' => 7, 'subject' => 'Broken <b>mug</b>', 'status' => 'waiting', 'created_at' => 1700000000, 'last_out_at' => 1700049600, 'last_in_at' => 1700000000),
-		array('id' => 8, 'subject' => '', 'status' => 'open', 'created_at' => 1700100000, 'last_out_at' => 0, 'last_in_at' => 1700100000),
+		array('id' => 7, 'subject' => 'Broken <b>mug</b>', 'status' => 'waiting', 'created_at' => 1700000000, 'last_out_at' => 1700049600, 'last_in_at' => 1700000000, 'proven' => true),
+		array('id' => 8, 'subject' => '', 'status' => 'open', 'created_at' => 1700100000, 'last_out_at' => 0, 'last_in_at' => 1700100000, 'proven' => true),
 	);
 	$view = pg_support_request_account_view($rows, support_requests_test_key(), 'https://shop.test/pinegrap/support_request.php', 'Y-m-d');
 

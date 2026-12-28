@@ -32,7 +32,7 @@ function test_order_refunded_amount_takes_whole_minor_units()
 
 function test_order_refunded_amount_screen_adds_and_reads_back()
 {
-	pg_assert_contains('pg_order_refund_send($order_id, array(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'), 'the screen refunds through the shared function');
+	pg_assert_contains('pg_order_refund_send($order_id, $refund_ask)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'), 'the screen refunds through the shared function');
 
 	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 
@@ -41,7 +41,7 @@ function test_order_refunded_amount_screen_adds_and_reads_back()
 
 	$added = strpos($handler, 'pg_order_refunded_add_expr(');
 	$read_back = strpos($handler, 'SELECT COALESCE(refunded_amount, 0) FROM orders');
-	$full = strpos($handler, 'if ($done[\'refunded_total\'] >= ');
+	$full = strpos($handler, '($done[\'refunded_total\'] >= ');
 
 	pg_assert_true(($added !== false) && ($read_back > $added) && ($full > $read_back), 'the full-refund check reads the total after the add');
 }

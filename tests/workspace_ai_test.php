@@ -259,7 +259,7 @@ function test_workspace_ai_image_named_messages_and_transparency()
 }
 
 // A picture is opened as read_file opens a file: the asker reads the
-// message's channel and it is open to Pinegrap AI, so a private channel
+// message's channel and whoever answers may tell of it, so a private channel
 // nobody opened, or one closed on purpose, gives no picture either.
 function test_workspace_ai_image_of_a_closed_channel_is_not_sent()
 {

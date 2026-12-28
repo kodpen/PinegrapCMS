@@ -1256,5 +1256,13 @@ function pg_backup_dropbox_put($connection_id, array $segments, $name, $handle, 
         }
     }
 
+    // The offset of each part proves the parts before it; nothing but the
+    // size in the answer proves the last one.
+    $there = isset($sent['data']['size']) ? $sent['data']['size'] : null;
+
+    if (pg_backup_copy_whole($size, $there) === false) {
+        return pg_backup_copy_not_whole($name, $size, $there);
+    }
+
     return array('ok' => true, 'error' => '');
 }

@@ -30,6 +30,7 @@ define('PG_INIT_LOADED', true);
 
 require_once(dirname(dirname(__DIR__)) . '/pinegrap/functions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 $out = array();
 

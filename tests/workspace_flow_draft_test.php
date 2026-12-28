@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function workspace_flow_draft_code($function)
@@ -227,7 +228,7 @@ function test_ws_flow_draft_card_heading()
 {
 	$strings = ws_flow_draft_js_strings();
 
-	foreach (array('fd_drafts_ai', 'fd_drafts_claude', 'fd_waiting') as $key) {
+	foreach (array('fd_drafts_ai', 'fd_drafts_claude', 'fd_drafts_named', 'fd_waiting') as $key) {
 		pg_assert_true(isset($strings[$key]) && ($strings[$key] !== ''), $key);
 	}
 
@@ -235,7 +236,7 @@ function test_ws_flow_draft_card_heading()
 	pg_assert_contains('{1}', $strings['fd_waiting'], 'names who asked');
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	pg_assert_contains("(byAi ? 'fd_drafts_ai' : 'fd_drafts_claude')", $js, 'heading by who drafted');
+	pg_assert_contains("{ ai: 'fd_drafts_ai', claude: 'fd_drafts_claude', named: 'fd_drafts_named' }", $js, 'heading by who drafted');
 	pg_assert_contains("change.type === 'flow'", $js, 'flow cards told apart');
 	pg_assert_contains("'fd_waiting'", $js, 'waiting line of a flow card');
 }
@@ -985,7 +986,8 @@ function test_ws_flow_card_graph_wiring()
 
 	$entry = workspace_flow_draft_code('ws_flow_draft_change_entry');
 	pg_assert_contains("'window'", $entry, 'the card says when it draws the flow');
-	pg_assert_contains('$asker', substr($entry, strpos($entry, "'window'"), 200), 'for the asker only');
+	pg_assert_contains('$sees', substr($entry, strpos($entry, "'window'"), 200), 'for who reads the draft only');
+	pg_assert_contains("['requested_by']", workspace_flow_draft_code('ws_flow_draft_sees'), 'the asker, and nobody else');
 
 	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$case = strpos($actions, "case 'ws_flow_draft_graph':");
@@ -1136,7 +1138,8 @@ function test_ws_flow_card_embed_names_channels()
 	pg_assert_same(1, substr_count($js, 'window.PGWsFlow.embed('), 'one embedded drawing, the draft card');
 	pg_assert_same(1, substr_count($js, "channels: (BOOT && BOOT.channels) || [],\n"), 'it passes the channels');
 	pg_assert_same(1, substr_count($js, "departments: (BOOT && BOOT.departments) || [],\n"), 'and the departments');
-	pg_assert_contains("var channel = (BOOT.channels || []).filter(function (item) { return item.id === config.channel_id; })[0];", $flow, 'the post box reads the list given');
+	pg_assert_contains("return channelMeta(config, t('fl_post_no_channel'));", $flow, 'the post box names its channel');
+	pg_assert_contains("var channel = (BOOT.channels || []).filter(function (item) { return (item.id === config.channel_id) && !item.archived; })[0];", $flow, 'from the list given');
 }
 
 // No new box is made of a kind ws_flow_kinds_not_offered() lists: the

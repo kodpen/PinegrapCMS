@@ -43,7 +43,7 @@ $pdo->exec("CREATE TABLE countries (id INTEGER, code TEXT, default_selected INTE
 $pdo->exec("CREATE TABLE orders (id INTEGER, status TEXT, prices_include_tax INTEGER, charged_currency TEXT)");
 $pdo->exec("CREATE TABLE products (id INTEGER, name TEXT, short_description TEXT, image_name TEXT, enabled INTEGER, required_product INTEGER DEFAULT 0, recycled INTEGER DEFAULT 0, inventory INTEGER, inventory_quantity INTEGER,
 	backorder INTEGER, taxable INTEGER, tax_rate TEXT, tax_class TEXT, gift_card INTEGER, selection_type TEXT, price INTEGER)");
-$pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, product_id INTEGER, product_name TEXT, quantity INTEGER, price INTEGER, added_by_offer INTEGER, offer_id INTEGER, saved_for_later INTEGER)");
+$pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, product_id INTEGER, product_name TEXT, quantity INTEGER, price INTEGER, added_by_offer INTEGER, offer_id INTEGER, saved_for_later INTEGER, calendar_event_id INTEGER, recurrence_number INTEGER)");
 $pdo->exec("INSERT INTO countries VALUES (1, '" . $shop['country'] . "', 1)");
 $pdo->exec("INSERT INTO orders VALUES (50, 'incomplete', 0, '')");
 
@@ -51,7 +51,7 @@ if ($shop['include']) {
 	$pdo->exec("INSERT INTO config_text VALUES ('ecommerce_prices_include_tax', '1')");
 }
 
-function pg_schema_has($table, $column = '') { return $table !== 'product_bundle_items'; }
+function pg_schema_has($table, $column = '') { return ($table !== 'product_bundle_items') && ($column !== 'product_title'); }
 function waf_table_has_column($table, $column) { return false; }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function escape($value) { return e($value); }
@@ -148,7 +148,7 @@ foreach ($shop['cases'] as $name => $case) {
 	$rows = array();
 
 	foreach ($case['cart'] as $id => $quantity) {
-		$pdo->exec("INSERT INTO order_items VALUES (" . (100 + $id) . ", 50, " . $id . ", 'P" . $id . "', " . $quantity . ", " . (int) $products[$id]['price'] . ", 0, 0, 0)");
+		$pdo->exec("INSERT INTO order_items VALUES (" . (100 + $id) . ", 50, " . $id . ", 'P" . $id . "', " . $quantity . ", " . (int) $products[$id]['price'] . ", 0, 0, 0, 0, 0)");
 		$rows[] = array_merge($products[$id], array('id' => count($rows) + 1, 'product_id' => $id, 'quantity' => $quantity));
 	}
 

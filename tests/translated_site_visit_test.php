@@ -138,6 +138,7 @@ function test_translated_site_mailed_links_carry_language()
 		'event_tickets.php'        => "/tickets.php?o=",
 		'booking_messages.php'     => "/booking_manage.php?b=",
 		'email_address_proof.php'  => "/confirm_email_address.php?",
+		'form_paid_link.php'       => "/open_paid_form.php?",
 		'form_subscription.php'    => "/confirm_subscription.php?",
 		'privacy_request_form.php' => "/privacy_request.php?r=",
 	) as $file => $address) {

@@ -109,8 +109,9 @@
         }
     }
 
-    // A full line turns green and sinks below the lines still waiting.
-    function countLine(index, scanned) {
+    // A line with all of its units that are here turns green and sinks below
+    // the lines still waiting; what is not in the shop is told beside it.
+    function countLine(index, scanned, here, state) {
         var list = root.querySelector('[data-pg-pack-lines]');
         var line = list ? list.querySelector('[data-pg-pack-line="' + index + '"]') : null;
 
@@ -120,7 +121,17 @@
 
         line.querySelector('[data-pg-pack-scanned]').textContent = String(scanned);
 
-        if (scanned >= parseInt(line.getAttribute('data-pg-pack-want'), 10)) {
+        line.querySelector('[data-pg-pack-of]').textContent = String(here);
+        line.setAttribute('data-pg-pack-here', String(here));
+
+        var pill = line.querySelector('[data-pg-pack-state]');
+
+        if (pill) {
+            pill.textContent = state;
+            pill.classList.toggle('d-none', state === '');
+        }
+
+        if (scanned >= here) {
             line.classList.add('is-full');
             list.appendChild(line);
         }
@@ -211,6 +222,21 @@
         });
     }
 
+    // "Close the pack" stands in for "Short…" while only units that are not in
+    // the shop are missing.
+    function offerClose(offered) {
+        var close = root.querySelector('[data-pg-pack-close]');
+        var short = root.querySelector('[data-pg-pack-short-open]');
+
+        if (close) {
+            close.classList.toggle('d-none', !offered);
+        }
+
+        if (short) {
+            short.classList.toggle('d-none', !!close && !!offered);
+        }
+    }
+
     // The codes still to send once an answer came: none when the screen
     // moves on (an order found, a pack closed, a reload), else those read
     // meanwhile, in the order they were read.
@@ -281,7 +307,7 @@
             }
 
             if (data.good) {
-                countLine(data.line, data.scanned);
+                countLine(data.line, data.scanned, data.here, data.state);
             }
 
             var count = root.querySelector('[data-pg-pack-count]');
@@ -289,6 +315,14 @@
             if (count) {
                 count.textContent = data.count;
             }
+
+            var waits = root.querySelector('[data-pg-pack-waits]');
+
+            if (waits) {
+                waits.textContent = data.waits;
+            }
+
+            offerClose(data.close);
 
             if (data.done) {
                 drawDone(data.done);
@@ -466,6 +500,13 @@
                 left = Math.max(0, left || 0);
                 row.classList.toggle('d-none', left === 0);
                 row.querySelector('[data-pg-pack-short-left]').textContent = String(texts.missing).replace('{var:1}', String(left));
+
+                var state = row.querySelector('[data-pg-pack-short-state]');
+                var pill = card ? card.querySelector('[data-pg-pack-state]') : null;
+
+                if (state && pill) {
+                    state.textContent = pill.textContent;
+                }
             });
             shortDrawer.classList.toggle('drawer-end', !phone.matches);
             shortDrawer.classList.toggle('drawer-bottom', phone.matches);
@@ -498,7 +539,7 @@
                 // The drawer closes before the screen changes under it.
                 return Promise.resolve(window.pgUI.drawer.hide(shortDrawer)).then(function () {
                     if (answer && answer.ok) {
-                        drawDone(answer.done || [], true);
+                        drawDone(answer.done || [], !answer.packed);
                         return;
                     }
 
@@ -512,6 +553,39 @@
             }).catch(function () {
                 busy = false;
                 submit.disabled = false;
+                say(texts.failed, true);
+            });
+        });
+    }
+
+    var closePack = root.querySelector('[data-pg-pack-close]');
+
+    if (closePack) {
+        closePack.addEventListener('click', function () {
+            if (busy) {
+                return;
+            }
+
+            busy = true;
+            closePack.disabled = true;
+            post({ request: 'short', ship_to: shipTo }).then(function (answer) {
+                busy = false;
+                closePack.disabled = false;
+
+                if (answer && answer.ok) {
+                    drawDone(answer.done || [], !answer.packed);
+                    return;
+                }
+
+                if (answer && answer.reload) {
+                    window.location.reload();
+                    return;
+                }
+
+                say((answer && answer.message) || texts.failed, true);
+            }).catch(function () {
+                busy = false;
+                closePack.disabled = false;
                 say(texts.failed, true);
             });
         });

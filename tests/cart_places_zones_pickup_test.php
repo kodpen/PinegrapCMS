@@ -20,25 +20,28 @@ if (!defined('PG_TEST_RUNNER')) {
 // against the places left, so four of three places were sold.
 function test_cart_places_are_shared_by_the_lines_of_a_date()
 {
+	// An event with one product: a piece takes one place.
+	$kind = pg_event_ticket_kinds_of(array(), 5)[0];
 	$taken = array();
-	pg_assert_same(2, pg_cart_reservation_take($taken, 7, 1, 2, 3), 'the first recipient');
-	pg_assert_same(1, pg_cart_reservation_take($taken, 7, 1, 2, 3), 'the second gets what is left');
-	pg_assert_same(0, pg_cart_reservation_take($taken, 7, 1, 1, 3), 'nothing is left for a third');
+	$pieces = array();
+	pg_assert_same(2, pg_event_kind_take($taken, $pieces, '7:1', $kind, 2, 3, null), 'the first recipient');
+	pg_assert_same(1, pg_event_kind_take($taken, $pieces, '7:1', $kind, 2, 3, null), 'the second gets what is left');
+	pg_assert_same(0, pg_event_kind_take($taken, $pieces, '7:1', $kind, 1, 3, null), 'nothing is left for a third');
 
 	$taken = array();
-	pg_assert_same(2, pg_cart_reservation_take($taken, 7, 1, 2, 3));
-	pg_assert_same(2, pg_cart_reservation_take($taken, 7, 2, 2, 3), 'another date has places of its own');
-	pg_assert_same(2, pg_cart_reservation_take($taken, 8, 1, 2, 3), 'another event too');
+	pg_assert_same(2, pg_event_kind_take($taken, $pieces, '7:1', $kind, 2, 3, null));
+	pg_assert_same(2, pg_event_kind_take($taken, $pieces, '7:2', $kind, 2, 3, null), 'another date has places of its own');
+	pg_assert_same(2, pg_event_kind_take($taken, $pieces, '8:1', $kind, 2, 3, null), 'another event too');
 
 	$taken = array();
-	pg_assert_same(0, pg_cart_reservation_take($taken, 7, 0, 2, 0), 'a full date');
-	pg_assert_same(3, pg_cart_reservation_take($taken, 7, 0, 5, '3'), 'one line over the places is cut as before');
+	pg_assert_same(0, pg_event_kind_take($taken, $pieces, '7:0', $kind, 2, 0, null), 'a full date');
+	pg_assert_same(3, pg_event_kind_take($taken, $pieces, '7:0', $kind, 5, '3', null), 'one line over the places is cut as before');
 }
 
 function test_cart_places_check_carries_what_was_taken()
 {
 	$check = pg_test_function_source('check_reservations');
-	pg_assert_contains('pg_cart_reservation_take($taken,', $check);
+	pg_assert_contains('pg_event_kind_take($taken,', $check);
 	pg_assert_contains('pg_stock_notify_event_date($calendar_event,', $check, 'a series that shares its places is counted as one date');
 	pg_assert_contains('ORDER BY order_items.id', $check, 'the line added first keeps its places');
 }

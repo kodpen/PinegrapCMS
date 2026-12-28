@@ -3,8 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The panel Assistant's Context: the Context row under the head, the ring's
- * popover in the writing box, the commands typed with "/" and New
- * conversation's mark row with the previous conversation folded above it.
+ * popover in the writing box and the commands typed with "/".
  *
  * Every figure the column draws comes from one answer of the server,
  * ws_talk_context() of the talk module, never counted in the browser. A
@@ -34,6 +33,9 @@ function pg_assistant_panel_commands()
     return array(
         array('name' => 'compact', 'example' => '/compact', 'label' => lang('Compress the talk')),
         array('name' => 'clear', 'example' => '/clear', 'label' => lang('New conversation')),
+        array('name' => 'history', 'example' => '/history', 'label' => lang('Conversations')),
+        array('name' => 'resume', 'example' => '/resume', 'label' => lang('Search conversations')),
+        array('name' => 'delete', 'example' => '/delete', 'label' => lang('Delete this conversation')),
         array('name' => 'autocompact', 'example' => '/autocompact 300000', 'label' => lang('Compress by itself at this size')),
         array('name' => 'context', 'example' => '/context', 'label' => lang('What fills the context')),
         array('name' => 'usage', 'example' => '/usage', 'label' => lang('Today\'s and this month\'s use')),
@@ -46,7 +48,7 @@ function pg_assistant_panel_commands()
  * path, "/products/12") is no command. Pure.
  *
  * @param mixed $text the line as written
- * @return array|null name (compact, clear, autocompact, context, usage, or
+ * @return array|null name (compact, clear, history, resume, delete, autocompact, context, usage, or
  *                    unknown), value (the rest, trimmed); null for no command
  */
 function pg_assistant_panel_command($text)
@@ -56,7 +58,7 @@ function pg_assistant_panel_command($text)
     }
 
     $name = strtolower($match[1]);
-    $known = array('compact', 'clear', 'autocompact', 'context', 'usage');
+    $known = array('compact', 'clear', 'history', 'resume', 'delete', 'autocompact', 'context', 'usage');
 
     return array(
         'name'  => in_array($name, $known, true) ? $name : 'unknown',
@@ -81,7 +83,8 @@ function pg_assistant_panel_context_view($view, $fresh)
     $view['percent'] = 0;
     $view['tone'] = 'success';
     $view['tokens'] = 0;
-    $view['kinds'] = array('conversation' => 0, 'screen' => 0, 'tools' => 0);
+    $view['told'] = 0;
+    $view['kinds'] = array('conversation' => 0, 'screen' => 0, 'tools' => 0, 'rules' => 0);
     $view['shortened'] = false;
     $view['cache'] = null;
 
@@ -144,46 +147,23 @@ function pg_assistant_panel_context($talk, $viewer, $assistant, $screen = 0)
     pg_assistant_panel_usage_load();
 
     if (!$talk) {
-        $view = ws_talk_context_view(array(), ws_talk_limit_view(0, $assistant)['limit'], 0);
+        $view = ws_talk_context_view(array(), ws_talk_window($assistant), 0, ws_talk_limit_view(0, $assistant, ws_talk_site_cap())['limit']);
+        $view['leaves'] = pg_schema_has('ws_standing_leaves');
         $view['usage'] = (($assistant === 'ai') && function_exists('pg_design_ai_usage')) ? pg_design_ai_usage() : null;
 
         return $view;
     }
 
-    $fresh = !ws_talk_told_turns($viewer, $talk);
+    $view = ws_talk_context($talk, $viewer, $screen);
+    // The opened row asks for what the person allowed the assistant for good.
+    $view['leaves'] = pg_schema_has('ws_standing_leaves');
 
-    return pg_assistant_panel_context_view(ws_talk_context($talk, $viewer, $screen), $fresh);
-}
-
-/**
- * The previous conversations of a talk, as the column folds them above New
- * conversation's mark row: how many lines, the mark's line and its words.
- *
- * @param array $viewer ws_viewer()
- * @param array $talk
- * @return array|null count, mark_id, label; null before any New conversation
- */
-function pg_assistant_panel_previous($viewer, $talk)
-{
-    $previous = ws_talk_previous($viewer, $talk);
-
-    if (!$previous) {
-        return null;
-    }
-
-    $at = (int) $previous['at'];
-    $when = ($at > 0) ? trim(ws_talk_day_label($at, time()) . ' ' . pg_short_time_text($at, 'time')) : '';
-
-    return array(
-        'count'   => (int) $previous['count'],
-        'mark_id' => (int) $previous['mark_id'],
-        'label'   => ($when !== '') ? lang(array('string' => 'New conversation · {var:1}', 'vars' => $when)) : lang('New conversation'),
-    );
+    return pg_assistant_panel_context_view($view, $view['fresh']);
 }
 
 /**
  * The words of the Context row, the ring's popover, the More menu, the
- * command list and the mark row, translated on the server. Pure but for
+ * command list and the list of conversations, translated on the server. Pure but for
  * lang().
  *
  * @return array
@@ -191,18 +171,25 @@ function pg_assistant_panel_previous($viewer, $talk)
 function pg_assistant_panel_context_words()
 {
     return array(
+        'standing'     => lang('What it may do without asking'),
+        'standing_back' => lang('Take back'),
+        'standing_failed' => lang('An error occurred.'),
         'context'      => lang('Context'),
         'context_hint' => lang('What the assistant holds of this conversation'),
         'conversation' => lang('Conversation'),
         'screen'       => lang('This screen'),
         'tools'        => lang('Tools'),
+        'rules'        => lang('Instructions'),
         'shortened'    => lang('Older turns were shortened'),
         'compress'     => lang('Compress'),
         'new'          => lang('New conversation'),
-        'more'         => lang('More actions'),
+        'more_actions' => lang('More actions'),
         'usage_hint'   => lang('Context and allowance'),
         'today'        => lang('Today'),
         'month'        => lang('This month'),
+        // What filled the ring: {k} is Context, Today or This month.
+        'ring_shows'   => lang('The ring shows the fullest: {k}'),
+        'ctx_next'     => lang('What the next message sends, of what the assistant can read'),
         'ctx_sub'      => lang('Older lines are shortened at the limit. Limit: /autocompact'),
         'usage_foot'   => lang('This month is the daily allowance times the days of the month, and counts this site only.'),
         'tokens'       => lang(array('string' => '{var:1} tokens', 'vars' => '{n}')),
@@ -211,9 +198,40 @@ function pg_assistant_panel_context_words()
         'cache_hint'   => lang('What the provider read from its prompt cache in this conversation\'s answers, and its share of what was sent'),
         'commands'     => lang('Commands'),
         'unknown'      => lang('No such command.'),
-        'previous'     => lang('Previous conversation'),
-        'earlier'      => lang('Show earlier'),
+        // The list of the conversations before (pg_assistant_conversations.js).
+        'conversations' => lang('Conversations'),
     );
+}
+
+/**
+ * assistant_leaves: what the person allowed this assistant for good, in
+ * their own work, as the opened Context row lists it; with take_back, that
+ * one taken back first (standing_leave.php).
+ *
+ * @param array $user    validate_user()
+ * @param array $request assistant; take_back: the row's id
+ * @return array a respond() answer: items (id, text, given, holds)
+ */
+function pg_assistant_panel_leaves($user, $request)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+    $viewer = ws_viewer($user);
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
+
+    if ($key === '') {
+        return array('status' => 'error', 'message' => lang('This assistant is not available.'));
+    }
+
+    $items = ws_standing_list((int) $viewer['id'], 0, $key);
+    $id = (int) ($request['take_back'] ?? 0);
+
+    // One that is gone already is taken back.
+    if (in_array($id, array_column($items, 'id'), true)) {
+        ws_standing_take_back($viewer, $id);
+        $items = ws_standing_list((int) $viewer['id'], 0, $key);
+    }
+
+    return array('status' => 'success', 'data' => array('items' => $items));
 }
 
 /**
@@ -242,7 +260,7 @@ function pg_assistant_talk_command($user, $request)
         return array('status' => 'error', 'message' => lang('This assistant is not available.'));
     }
 
-    $refused = ws_talk_open_refusal(ws_talk_ready(), $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key));
+    $refused = ws_talk_open_refusal(ws_talk_ready(), $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key), ws_talk_closed_reason($key));
 
     if ($refused !== '') {
         return array('status' => 'error', 'message' => $refused);

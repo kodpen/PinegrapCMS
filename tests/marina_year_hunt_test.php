@@ -26,7 +26,7 @@ function test_marina_year_hunt_late_fee_texts_in_the_customers_language()
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/document.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/late_fee.php');
 
-	$fee = array('from' => '2026-01-01', 'to' => '2026-12-25', 'rate' => 2.0, 'held_off' => 0, 'lines' => array(
+	$fee = array('from' => '2026-01-01', 'to' => '2026-12-25', 'rate' => 2.0, 'held_off' => 0, 'own_debt_off' => 0, 'lines' => array(
 		array('full_number' => 'PGF1', 'due_date' => '2026-04-15', 'average' => 98107, 'days' => 71, 'fee' => 4600),
 	));
 	$panel = pg_tr_hold_language('en', function () use ($fee) {

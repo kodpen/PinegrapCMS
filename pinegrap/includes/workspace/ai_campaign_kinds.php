@@ -73,8 +73,8 @@ function ws_ai_campaign_kinds()
         'body'       => array('long', 200000, lang('Body'), 'body'),
         'from_name'  => array('text', 100, lang('From Name'), 'from_name'),
         'from_email' => array('text', 100, lang('From E-mail Address'), 'from_email_address'),
-        'reply_to'   => array('text', 100, lang('Reply-to E-mail Address'), 'reply_email_address'),
-        'send_at'    => array('datetime', 0, lang('Start Time'), 'start_time'),
+        'reply_to'   => array('text', 100, lang('Reply to E-mail Address'), 'reply_email_address'),
+        'send_at'    => array('datetime', 0, lang('Date and time to send'), 'start_time'),
         'purpose'    => array('enum', array('commercial', 'transactional'), lang('Purpose'), 'purpose'),
     );
 
@@ -83,6 +83,7 @@ function ws_ai_campaign_kinds()
     $kinds = array(
         'campaign' => array(
             'label'      => lang('E-mail Campaign'),
+            'area'       => 'contacts', 'hint' => 'newsletter',
             'right'      => 'emails',
             'tag'        => '',
             'scope'      => $scopes['campaign']['read'],
@@ -98,6 +99,7 @@ function ws_ai_campaign_kinds()
         ),
         'contact_group' => array(
             'label'    => lang('Contact Group'),
+            'area'     => 'contacts',
             'right'    => 'contacts',
             'tag'      => '',
             'scope'    => $scopes['contact_group']['read'],
@@ -106,9 +108,9 @@ function ws_ai_campaign_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'               => array('text', 100, lang('Name'), 'name'),
+                'name'               => array('text', 100, lang('Contact Group Name'), 'name'),
                 'description'        => array('long', 255, lang('Description'), 'description'),
-                'email_subscription' => array('bool', 0, lang('E-mail Subscription'), 'email_subscription'),
+                'email_subscription' => array('bool', 0, lang('Enable E-mail Subscription'), 'email_subscription'),
                 'subscription_type'  => array('enum', array('open', 'closed'), lang('Subscription Type'), 'email_subscription_type'),
             ),
             'guide'    => 'A name unique among contact groups, whatever its case. email_subscription lets campaigns go to it; subscription_type open offers it to every contact on the e-mail preferences page, closed only to its members. A new one is made from the manager role up and starts empty; delete removes only an empty one. Its members are changed with type group_members',
@@ -118,6 +120,7 @@ function ws_ai_campaign_kinds()
     if (!defined('CALENDARS') || (CALENDARS === true)) {
         $kinds['event_location'] = array(
             'label'    => lang('Event Location'),
+            'area'     => 'calendar',
             'right'    => 'calendars',
             'tag'      => '',
             'scope'    => $scopes['event_location']['read'],
@@ -126,7 +129,7 @@ function ws_ai_campaign_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name' => array('text', 100, lang('Name'), 'name'),
+                'name' => array('text', 100, lang(array('string' => '{var:1} Name', 'vars' => lang('Event Location'))), 'name'),
             ),
             'guide'    => 'A room the events of every calendar may book. Its name is unique among event locations. delete removes it from the events that booked it; the events stay',
         );
@@ -210,6 +213,10 @@ function ws_ai_campaign_group_refusal($action, $values, $role, $taken = false, $
     if ($action === 'delete') {
         if ($holding === null) {
             return lang('The contact group could not be read.');
+        }
+
+        if ((int) $holding === 1) {
+            return lang('This contact group holds 1 contact. Take it out first on the contact screen.');
         }
 
         return ((int) $holding > 0)
@@ -678,7 +685,7 @@ function ws_ai_campaign_rows($viewer, $kind, $try, $id, $max)
         : (($try !== '') ? "t.name LIKE '%" . $like . "%'" : '1 = 1'));
 
     if ($kind === 'event_location') {
-        return (array) db_items("SELECT t.id, t.name, (SELECT COUNT(*) FROM calendar_events_calendar_event_locations_xref x WHERE x.calendar_event_location_id = t.id) AS events
+        return (array) db_items("SELECT t.id, t.name, (SELECT COUNT(*) FROM calendar_events_calendar_event_locations_xref x WHERE x.calendar_event_location_id = t.id) AS events" . ws_ai_changed_sql('calendar_event_locations', 't') . "
             FROM calendar_event_locations t WHERE " . $where . " ORDER BY t.id DESC LIMIT " . (int) $max);
     }
 
@@ -687,7 +694,7 @@ function ws_ai_campaign_rows($viewer, $kind, $try, $id, $max)
     }
 
     $rows = (array) db_items("SELECT t.id, t.name, t.description, t.email_subscription, t.email_subscription_type AS subscription_type,
-            (SELECT COUNT(DISTINCT x.contact_id) FROM contacts_contact_groups_xref x INNER JOIN contacts c ON c.id = x.contact_id WHERE x.contact_group_id = t.id) AS members
+            (SELECT COUNT(DISTINCT x.contact_id) FROM contacts_contact_groups_xref x INNER JOIN contacts c ON c.id = x.contact_id WHERE x.contact_group_id = t.id) AS members" . ws_ai_changed_sql('contact_groups', 't') . "
         FROM contact_groups t WHERE " . $where . " ORDER BY t.id DESC LIMIT " . (int) $max);
 
     foreach ($rows as $i => $row) {

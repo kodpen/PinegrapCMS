@@ -23,9 +23,9 @@ priority: 6
 - Empty: "Nothing made in the Artifact Canvas yet." with the two doors as buttons. On a phone the chips scroll sideways in one row.
 
 ## Which steps are there? (claim as `[plan:file-manager-artifacts] AV1 — …`)
-The plan's holder marks lines `free`; a line without the word waits. AV1 waits for its turn on the migration file.
+The plan's holder marks lines `free`; a line without the word waits. The schema step takes its number at its last merge of development.
 
-- AV1 (S) The column and index in the creating step, the catch-up step, `baseline.sql`; the pure function with red tests first (a blank canvas, a presentation, an animation, a photo with a text, a cropped photo, a redacted save); the writer sets the mark; existing rows marked once in batches. Run twice on both kinds of database.
+- AV1 (S) `free`: the column and index in the creating step, the catch-up step, `baseline.sql`; the pure function with red tests first (a blank canvas, a presentation, an animation, a photo with a text, a cropped photo, a redacted save); the writer sets the mark; existing rows marked once in batches. Run twice on both kinds of database.
 - AV2 (M) after AV1: the view, its chips and counts, the badge in every view, opening, the New menu, the empty state, the tour's step. Screen check, 390 px too.
 - AV3 (S) after AV1: the API and MCP: the files list takes `artifact` and a kind, a file answers `artifact` with its kind; both assistants find a person's artifacts by it.
 - AV4 (S) after all, by the architect: `ui/explorer-artifacts-view.md`, the user-docs note, this plan deleted.

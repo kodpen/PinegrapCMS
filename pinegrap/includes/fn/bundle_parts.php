@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // The most names a notice lists; the others are counted.
 define('PG_BUNDLE_NAMES_MAX', 5);
 
@@ -287,7 +289,7 @@ function pg_bundle_order_gift_lines($order_id)
     $parts = array();
 
     foreach ((array) db_items(
-        "SELECT order_item_components.order_item_id, products.name, products.short_description" . pg_product_gift_select_sql('products') . "
+        "SELECT order_item_components.order_item_id, products.name, " . pg_order_part_title_sql() . " AS short_description" . pg_product_gift_select_sql('products') . "
         FROM order_item_components
         INNER JOIN products ON products.id = order_item_components.product_id
         WHERE order_item_components.order_id = '" . (int) $order_id . "'
@@ -295,7 +297,7 @@ function pg_bundle_order_gift_lines($order_id)
         $gifts = pg_product_gifts($row);
 
         if ($gifts) {
-            $parts[(int) $row['order_item_id']][] = h(pg_bundle_item_label($row)) . ' (' . h(pg_product_gift_names($gifts)) . ')';
+            $parts[(int) $row['order_item_id']][] = h(pg_order_part_name($row['short_description'], $row['name'], 'both')) . ' (' . h(pg_product_gift_names($gifts)) . ')';
         }
     }
 
@@ -339,18 +341,21 @@ function pg_bundle_price_gaps($bundle_id)
     }
 
     if (defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('erp_account_prices', 'discount_rate')) {
+        // A price below half a hundredth stands in price_fine alone.
+        $fine = pg_schema_has('erp_account_prices', 'price_fine');
+
         $gaps['accounts'] = (array) db_values(
             "SELECT erp_accounts.title
             FROM product_bundle_items
             INNER JOIN erp_account_prices ON erp_account_prices.product_id = product_bundle_items.product_id
             INNER JOIN erp_accounts ON erp_accounts.id = erp_account_prices.account_id
             WHERE (product_bundle_items.bundle_id = '" . $bundle_id . "')
-                AND ((erp_account_prices.price > 0) OR (erp_account_prices.discount_rate > 0))"
+                AND ((erp_account_prices.price > 0)" . ($fine ? " OR (erp_account_prices.price_fine > 0)" : '') . " OR (erp_account_prices.discount_rate > 0))"
                 . (pg_schema_has('erp_accounts', 'price_account_id') ? "
                 AND (erp_accounts.price_account_id IN (0, erp_accounts.id))" : '') . "
                 AND NOT EXISTS (SELECT 1 FROM erp_account_prices AS own
                     WHERE own.product_id = '" . $bundle_id . "' AND own.account_id = erp_account_prices.account_id
-                        AND ((own.price > 0) OR (own.discount_rate > 0)))
+                        AND ((own.price > 0)" . ($fine ? " OR (own.price_fine > 0)" : '') . " OR (own.discount_rate > 0)))
             GROUP BY erp_accounts.id, erp_accounts.title
             ORDER BY erp_accounts.title, erp_accounts.id");
     }
@@ -422,9 +427,8 @@ function pg_bundle_contents_words($parts, $quantity)
     $words = array();
 
     foreach ((array) $parts as $part) {
-        $name = pg_product_title_text(pg_product_store_name($part['short_description'] ?? '', $part['name'] ?? ''));
         $words[] = pg_format_number(max(0, (int) $part['quantity']) * max(0, (int) $quantity), 0) . ' × '
-            . (($name !== '') ? pg_tr_data_text($name) : lang('A removed product'));
+            . pg_tr_data_text(pg_order_part_name($part['short_description'] ?? '', $part['name'] ?? ''));
     }
 
     return implode(', ', $words);
@@ -433,8 +437,7 @@ function pg_bundle_contents_words($parts, $quantity)
 /**
  * What the buyer of an order reads under each bundle line: the contents the
  * sale kept (order_item_components), so a later change of the bundle changes
- * no order. The sale keeps the product and its pieces and no name, so a part
- * reads by its product's name, as the line itself does.
+ * no order, each part by the name it was sold under, as the line itself.
  *
  * The receipt e-mail is drawn before the lines are carried out
  * (pg_order_receipt_audience()): a bundle line in it reads the contents the
@@ -457,7 +460,7 @@ function pg_bundle_order_contents($order_id)
     $parts = array();
 
     foreach ((array) db_items(
-        "SELECT order_item_components.order_item_id, order_item_components.quantity, products.name, products.short_description
+        "SELECT order_item_components.order_item_id, order_item_components.quantity, products.name, " . pg_order_part_title_sql() . " AS short_description
         FROM order_item_components
         LEFT JOIN products ON products.id = order_item_components.product_id
         WHERE order_item_components.order_id = '" . $order_id . "'
@@ -472,7 +475,7 @@ function pg_bundle_order_contents($order_id)
     $contents = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity, products.short_description, products.bundle
+        "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity, " . pg_order_line_title_sql() . " AS short_description, products.bundle
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql() . "

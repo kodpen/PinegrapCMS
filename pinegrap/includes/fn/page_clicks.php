@@ -721,7 +721,8 @@ function pg_page_clicks_record($page_id, array $beacon)
  * page_view.php's clicks part: the rate limit, who may count, the day
  * signature and the shape; then the beacon is counted. Silent either way.
  *
- * @param array $post cp (page id), cs (signature), c (the JSON part)
+ * @param array $post cp (page id), cs (signature), c (the JSON part), ct
+ *                    (where the visitor got stuck, page_trouble.php)
  * @return bool true when counted
  */
 function pg_page_clicks_beacon(array $post)
@@ -732,6 +733,14 @@ function pg_page_clicks_beacon(array $post)
 
     $page_id = pg_page_clicks_verify($post['cp'] ?? '', $post['cs'] ?? '', defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
     $host = strtolower(preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+
+    // Where the visitor got stuck, a part of its own: the clicks count
+    // whatever its shape.
+    if (($page_id > 0) && isset($post['ct'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
+        pg_page_trouble_record($page_id, $post['ct'], $host);
+    }
+
     $beacon = pg_page_clicks_parse($post['c'] ?? '', $host);
 
     return ($page_id > 0) && ($beacon !== null) && pg_page_clicks_record($page_id, $beacon);
@@ -766,22 +775,24 @@ function pg_page_clicks_beacon_wanted(array $draw, $switch_on)
 
 /**
  * The script tag: pg_clicks.min.js deferred, with the endpoint, the page id
- * and its day signature as data attributes. '' without a signature or a
- * script address. Pure.
+ * and its day signature as data attributes, and data-w where the words of a
+ * heading or a text may be sent. '' without a signature or a script address.
+ * Pure.
  *
  * @param string $script_url
  * @param string $endpoint   page_view.php
  * @param int    $page_id
  * @param string $signature  pg_page_clicks_sign()
+ * @param bool   $words      pg_page_trouble_words()
  * @return string
  */
-function pg_page_clicks_beacon_tag($script_url, $endpoint, $page_id, $signature)
+function pg_page_clicks_beacon_tag($script_url, $endpoint, $page_id, $signature, $words = false)
 {
     if (((string) $script_url === '') || ((string) $signature === '') || ((int) $page_id <= 0)) {
         return '';
     }
 
-    return '<script src="' . h($script_url) . '" defer data-u="' . h($endpoint) . '" data-p="' . (int) $page_id . '" data-s="' . h($signature) . '"></script>';
+    return '<script src="' . h($script_url) . '" defer data-u="' . h($endpoint) . '" data-p="' . (int) $page_id . '" data-s="' . h($signature) . '"' . ($words ? ' data-w="1"' : '') . '></script>';
 }
 
 /**
@@ -804,13 +815,16 @@ function pg_clicks_beacon_inject($content, $page_id, array $draw)
         return $content;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
+
     $urls = pg_js_bundle_urls('assets/js/pg_clicks.min.js');
 
     $tag = pg_page_clicks_beacon_tag(
         $urls ? $urls[0] : '',
         (defined('PATH') ? PATH : '/') . (defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : 'pinegrap') . '/page_view.php',
         $page_id,
-        pg_page_clicks_sign($page_id, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '', date('Y-m-d')));
+        pg_page_clicks_sign($page_id, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '', date('Y-m-d')),
+        pg_page_trouble_words($draw['page_type'] ?? '', pg_page_cache_personal_reasons()));
 
     if ($tag === '') {
         return $content;
@@ -878,7 +892,7 @@ function pg_page_clicks_sweep($seconds = 5)
     $removed = 0;
     $deadline = microtime(true) + max(1, (int) $seconds);
     $keep_from = pg_page_clicks_keep_from();
-    $kinds = array('view', 'depth', 'element', 'other');
+    $kinds = array('view', 'depth', 'element', 'other', 'rage', 'dead', 'left');
 
     while ($kinds && (microtime(true) < $deadline)) {
         if (db_q('DELETE FROM page_click_daily WHERE kind = ? AND day < ? LIMIT 5000', array($kinds[0], $keep_from)) === false) {

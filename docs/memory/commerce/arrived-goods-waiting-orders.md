@@ -21,7 +21,7 @@ module: stock_waiting
 - Stock Planning's owed units are the same lines (`erp/erp-stock-plan-owed-units.md`): a unit given leaves the stock and the owed units together.
 
 ## How is it kept right beside other writers?
-- `GET_LOCK` per product: the second of two deliveries reads what the first gave. The units leave by the guarded stock writer, then the line is raised only over the `stock_taken` it was read with and while its order stands; else the units go back.
+- `GET_LOCK` per product: the second of two deliveries reads what the first gave. A line is locked over the `stock_taken` it was read with and while its order stands; the units leave by the guarded stock writer and the line is raised in the same transaction (`pg_stock_waiting_take()`), so a server that stops in between loses no unit (PR #20857).
 - With stock locations a line takes at its order's location only, and nowhere while that one is closed to sale. The stock history shows the take as reason `checkout` with the order number and a note.
 - A cancel gives the units back by its own path, since `stock_taken` holds them.
 

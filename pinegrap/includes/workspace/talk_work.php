@@ -68,17 +68,18 @@ function ws_ai_tw_kinds()
 
     $kinds['message_mark'] = $on_message(lang('Message mark'), $scopes['message_mark']['scopes'][0], array(
         'mark' => array('enum', array('decision', 'note', 'none'), lang('Marked as'), '__mark'),
-    ), 'Marks a message as a decision or a note of its channel, none takes the mark off: id is the message\'s, the number in <#message:ID>. It then reads as marked by the person who applies it, so propose it only for what was really decided and never for your own words. Asked every time', array('person_only' => true));
+    ), 'Marks a message as a decision or a note of its channel, none takes the mark off: id is the message\'s, the number in <#message:ID>. It then reads as marked by the person who applies it, so propose it only for what was really decided and never for your own words. Asked every time', array('area' => 'channels', 'hint' => 'decision, note', 'person_only' => true));
 
     if (ws_task_work_ready()) {
         $kinds['message_task'] = $on_message(lang('Make a task'), $scopes['message_task']['scopes'][0], array(
             'item' => array('int', array(0, 999), lang('Checklist item'), ''),
-        ), 'Makes one item of a message\'s checklist ("- [ ] " lines) a task in the message\'s channel: id is the message\'s, item counted from 0 in the message\'s order. The item\'s words are read as /task reads them (people, days, times), and the item then shows the task. Work a message only tells of is a new task with the message in refs');
+        ), 'Makes one item of a message\'s checklist ("- [ ] " lines) a task in the message\'s channel: id is the message\'s, item counted from 0 in the message\'s order. The item\'s words are read as /task reads them (people, days, times), and the item then shows the task. Work a message only tells of is a new task with the message in refs', array('area' => 'tasks', 'hint' => 'message\'s item to task'));
     }
 
     if (ws_approvals_ready()) {
         $kinds['approval'] = array(
             'label'      => lang('Approval request'),
+            'area'       => 'tasks',
             'right'      => '',
             'tag'        => '',
             'scope'      => $scopes['approval']['scopes'][0],
@@ -174,6 +175,10 @@ function ws_ai_tw_show($type, $name, $value)
  */
 function ws_ai_tw_warning($type)
 {
+    if ((string) $type === 'maintenance_page') {
+        return lang('From the moment this is applied visitors see the maintenance page instead of the site, until somebody turns it off. Undo on this card works while the site is closed.');
+    }
+
     return ((string) $type === 'approval')
         ? lang('The people asked are told as soon as this is applied. It has no Undo: you can take the request back on its own card.')
         : '';
@@ -217,6 +222,11 @@ function ws_ai_tw_allowed($viewer, $type, $record_id)
 {
     if (in_array((string) $type, array('message_mark', 'message_task'), true)) {
         return ((int) $record_id > 0) ? (ws_ai_tw_message($viewer, $record_id) !== null) : !empty($viewer['member']);
+    }
+
+    // The maintenance page: whoever may open Site Settings.
+    if ((string) $type === 'maintenance_page') {
+        return ws_change_setting_allowed($viewer['role'] ?? 9);
     }
 
     return ((string) $type === 'approval') ? !empty($viewer['member']) : null;
@@ -394,7 +404,7 @@ function ws_change_write_approval($viewer, $action, $record, $values)
  */
 function ws_ai_tw_undone()
 {
-    return array('message_mark', 'message_task');
+    return array('message_mark', 'message_task', 'maintenance_page');
 }
 
 /**
@@ -407,6 +417,10 @@ function ws_ai_tw_undone()
  */
 function ws_ai_tw_undo_of($row)
 {
+    if ((string) ($row['record_type'] ?? '') === 'maintenance_page') {
+        return ws_mp_undo_of($row);
+    }
+
     if ((string) ($row['record_type'] ?? '') === 'message_task') {
         $snapshot = json_decode((string) ($row['snapshot'] ?? ''), true);
         $kept = is_array($snapshot) ? ($snapshot['task_undo'] ?? null) : null;
@@ -436,6 +450,10 @@ function ws_ai_tw_undo_of($row)
  */
 function ws_ai_tw_undo($viewer, $change)
 {
+    if ((string) $change['record_type'] === 'maintenance_page') {
+        return ws_mp_undo($viewer, $change);
+    }
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => (string) $error, 'said' => '');
     };

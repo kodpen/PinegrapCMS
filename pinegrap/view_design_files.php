@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_file_list_edit.php');
+pg_picture_load();
 
 // A value changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php), answered in JSON before the screen is drawn.

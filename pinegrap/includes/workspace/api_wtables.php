@@ -55,7 +55,7 @@ function ws_wtable_api_routes()
 
     $column_fields = array(
         array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => $limits['name'], 'description' => 'What the column is called. A formula names other columns by it.'),
-        array('name' => 'options', 'in' => 'body', 'type' => 'object', 'description' => 'What the type takes: number and money decimals (0-6; money 2 when left out) and money currency (three letters); date time (true to keep a time HH:MM too); status choices (1-' . $limits['statuses'] . ' objects of key [a-z0-9_-], label and color #rrggbb); link kinds (the record kinds it may point to, all when empty); list of (text, the default, or number: what its items are, fixed once made); row table (the id of a workflow table the owner reads, whose rows its cells link to, fixed once made: row_table_invalid otherwise); formula expression (other columns by name, as Price * Quantity); lookup link (the id of a row column of this table) and column (the id of a column of the table that row column links to, one the owner reads, neither a row nor a lookup column: lookup_link_invalid, lookup_table_unread, lookup_column_invalid otherwise); rollup table (another table the owner reads), link (the id of its row column that links to this table), op (count, sum, avg, min or max), column (the id of its number, money or formula column to total; ignored by count), where (a list of conditions on its columns, as GET /workspace/tables/{id}/rows takes them) and match (all or any): rollup_table_invalid, rollup_table_unread, rollup_link_invalid, rollup_op_invalid, rollup_column_invalid, rollup_where_invalid otherwise. Sent on a change, it replaces the options.'),
+        array('name' => 'options', 'in' => 'body', 'type' => 'object', 'description' => 'What the type takes: number and money decimals (0-6; money 2 when left out) and money currency (three letters); date time (true to keep a time HH:MM too); status choices (1-' . $limits['statuses'] . ' objects of key [a-z0-9_-], label and color #rrggbb); link kinds (the record kinds it may point to, all when empty; a name that is none answers kinds_invalid with those there are); list of (text, the default, or number: what its items are, fixed once made); row table (the id of a workflow table the owner reads, whose rows its cells link to, fixed once made: row_table_invalid otherwise); formula expression (other columns by name, as Price * Quantity); lookup link (the id of a row column of this table) and column (the id of a column of the table that row column links to, one the owner reads, neither a row nor a lookup column: lookup_link_invalid, lookup_table_unread, lookup_column_invalid otherwise); rollup table (another table the owner reads), link (the id of its row column that links to this table), op (count, sum, avg, min or max), column (the id of its number, money or formula column to total; ignored by count), where (a list of conditions on its columns, as GET /workspace/tables/{id}/rows takes them) and match (all or any): rollup_table_invalid, rollup_table_unread, rollup_link_invalid, rollup_op_invalid, rollup_column_invalid, rollup_where_invalid otherwise. Sent on a change, it replaces the options.'),
     );
 
     $errors = ' A refused value answers 422 validation_failed naming the field, with the reason code in the message (name_empty, name_too_long, description_too_long, type_unknown, type_fixed, decimals_invalid, currency_invalid, choices_empty, choice_key_invalid, kinds_invalid, formula_too_long and the like).';
@@ -137,9 +137,10 @@ function ws_wtable_api_routes()
             'returns'     => 'WorkspaceTableImport',
             'summary'     => 'Import rows into a workflow table',
             'description' => 'Brings the rows of a file or of a table inside a note into a workflow table. Source: file_id (needs files:read too) or note_id with note_table (a note the owner reads). Its first row names the columns; at most ' . $limits['columns'] . ' columns and ' . $limits['rows'] . ' rows. Target: table_id (a table the owner may change) or name (a new table). A refused row is reported (line counts the header as 1), the others are written. A dry run writes nothing. No rows or no column to fill: 422 validation_failed (no_rows, map_empty).',
-            'details'     => 'As the Data screen does. Files: CSV, Excel (xlsx, xls) or OpenDocument; only the files GET /files lists are reached. note_table is the table\'s number in the note counted from 0. Into a table, source columns are paired with its columns by name, case and spaces aside, a formula column never; Price (EUR), as a download heads a money column, is the money column Price in EUR and no other currency\'s. map pairs them instead (source column name => column id, 0 leaving it out). A new table gets a column per source column in the type its values suggest, amounts under Price (EUR) making a money column Price in EUR; types names another (source column name => text, number, money, date, status, checkbox or list, a list read one item a line, or split at a comma and a space when the value has no line break, or empty to leave it out). Rows are checked as POST /workspace/tables/{id}/rows checks them; no workspace.wtable.row.* event is sent. The dry run tells the columns it would make or fill, the source columns left out (unmatched, with the reason when a currency differs), the rows it would add and every row refused.' . $errors,
+            'details'     => 'As the Data screen does. Files: CSV, Excel (xlsx, xls) or OpenDocument; only the files GET /files lists are reached. encoding names the character set of a CSV file whose letters come out wrong, and the answer the one it was read in. note_table is the table\'s number in the note counted from 0. Into a table, source columns are paired with its columns by name, case and spaces aside, a formula column never; Price (EUR), as a download heads a money column, is the money column Price in EUR and no other currency\'s. map pairs them instead (source column name => column id, 0 leaving it out). A new table gets a column per source column in the type its values suggest, amounts under Price (EUR) making a money column Price in EUR; types names another (source column name => text, number, money, date, status, checkbox or list, a list read one item a line, or split at a comma and a space when the value has no line break, or empty to leave it out). Rows are checked as POST /workspace/tables/{id}/rows checks them; no workspace.wtable.row.* event is sent. The dry run tells the columns it would make or fill, the source columns left out (unmatched, with the reason when a currency differs), the rows it would add and every row refused.' . $errors,
             'params'      => array(
                 array('name' => 'file_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A file of the site to read: csv, xlsx, xlsm, xls or ods.'),
+                ws_api_file_set_param('body', ' Goes with file_id.'),
                 array('name' => 'note_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A note holding the table to read, instead of a file.'),
                 array('name' => 'note_table', 'in' => 'body', 'type' => 'int', 'min' => 0, 'default' => 0, 'description' => 'Which table of the note, counted from 0.'),
                 array('name' => 'table_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The table the rows are added to.'),
@@ -633,10 +634,14 @@ function ws_wtable_api_routes()
  *
  * @param array      $table   ws_wtables row with access
  * @param array|null $columns ws_wtable_columns()
+ * @param array|null $cards   ws_wtables_cards_live() of the list the table is
+ *                            in, read for the one table when not given
  * @return array
  */
-function ws_api_wtable_present($table, $columns = null)
+function ws_api_wtable_present($table, $columns = null, $cards = null)
 {
+    $cards = $cards ?? ws_wtables_cards_live(array($table));
+
     return array(
         'id'          => (int) $table['id'],
         'name'        => (string) $table['name'],
@@ -647,7 +652,7 @@ function ws_api_wtable_present($table, $columns = null)
         'row_count'   => (int) $table['row_count'],
         'revision'    => (int) $table['revision'],
         // Only a card still standing in the table's channel counts.
-        'card_message_id' => (((int) ($table['card_message_id'] ?? 0) > 0) && ws_wtable_card_ready() && ws_wtable_card_live($table)) ? (int) $table['card_message_id'] : 0,
+        'card_message_id' => !empty($cards[(int) $table['id']]) ? (int) $table['card_message_id'] : 0,
         'columns'     => ($columns === null) ? null : array_values(array_map('ws_api_wtable_column_present', $columns)),
         'created_at'  => api_time($table['created_at']),
         'updated_at'  => api_time($table['updated_at']),
@@ -733,8 +738,8 @@ function ws_api_wtable_rows_present($viewer, $columns, $rows)
 {
     $rows = ws_wtable_joined_fill($viewer, $columns, array_values((array) $rows));
 
-    // For Claude, a lookup or rollup of a table it may not reach stays empty.
-    if (ws_api_is_claude()) {
+    // For such an agent a lookup or rollup of a table it may not reach stays empty.
+    if (ws_api_asked_key() !== '') {
         $rows = ws_wtable_joined_reach_clear($viewer, $columns, $rows, ws_api_wtable_claude_channel_test($viewer));
     }
 
@@ -829,6 +834,8 @@ function ws_api_wtable_import_schema()
         'refused_count' => 'integer',
         'refused'       => 'WorkspaceTableImportRefusal[]',
         'more'          => 'boolean',
+        // The character set a CSV file was read in, null for a workbook or a note.
+        'encoding'      => 'string?',
     );
 }
 
@@ -947,9 +954,9 @@ function ws_api_wtable_workspace_check($route_id, $params)
 
 /**
  * Whether the current application reaches a table the owner reads: always,
- * except for the application Claude works through and a table that reaches
- * the owner only through a channel Claude may not be asked in, be it the
- * channel the table belongs to or one it is shared in.
+ * except for the key of an agent held to its requests (ws_api_asked_key())
+ * and a table that reaches the owner only through a channel that agent may
+ * not be asked in, be it the channel the table belongs to or one it is shared in.
  *
  * @param array $viewer
  * @param array $table with access
@@ -957,7 +964,7 @@ function ws_api_wtable_workspace_check($route_id, $params)
  */
 function ws_api_wtable_reachable($viewer, $table)
 {
-    if (!ws_api_is_claude()) {
+    if (ws_api_asked_key() === '') {
         return true;
     }
 
@@ -976,7 +983,7 @@ function ws_api_wtable_claude_channel_test($viewer)
     return function ($channel_id) use ($viewer) {
         $channel = ws_channel((int) $channel_id);
 
-        return $channel && ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel);
+        return $channel && ws_can_read_channel($viewer, $channel) && ws_api_asked_in_channel($channel);
     };
 }
 
@@ -1101,6 +1108,8 @@ function ws_api_wtable_refused($result, $what)
 
             // The status choices rows still hold, with how many do.
             if (!empty($result['choices'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+
                 $message .= ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_text($result['choices'], 'key')));
             }
 
@@ -1126,7 +1135,12 @@ function ws_api_wtable_refused($result, $what)
         api_fail_validation(lang(array('string' => 'These cells were refused: {var:1}.', 'vars' => implode(', ', $parts))), 'cells.' . key($result['errors']));
     }
 
-    api_fail_validation(ws_api_wtable_message($code), $field);
+    if (!empty($result['kinds'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
+    }
+
+    // Names that are no record kind, with the kinds there are, by their keys.
+    api_fail_validation(ws_api_wtable_message($code) . (empty($result['kinds']) ? '' : ' ' . ws_wtable_kinds_refusal_text($result)), $field);
 }
 
 /**
@@ -1184,9 +1198,11 @@ function ws_api_wtables_list($params)
         $tables = ws_api_wtables_of_channel($tables, (int) $channel['id']);
     }
 
+    $cards = ws_wtables_cards_live($tables);
+
     foreach ($tables as $table) {
         if (ws_api_wtable_reachable($viewer, $table)) {
-            $rows[] = ws_api_wtable_present($table);
+            $rows[] = ws_api_wtable_present($table, null, $cards);
         }
     }
 
@@ -1320,12 +1336,15 @@ function ws_api_wtable_card_refused($result)
  * The table of a site file the application may read (one GET /files
  * lists), read as the panel reads an upload, or the API's refusal.
  *
- * @param int $file_id
- * @param int $max lines to keep, header included
+ * @param int    $file_id
+ * @param int    $max      lines to keep, header included
+ * @param string $encoding the set to read a CSV file in, '' to find it
  * @return array ws_wtable_import_file_table()
  */
-function ws_api_wtable_import_file($file_id, $max)
+function ws_api_wtable_import_file($file_id, $max, $encoding = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
+
     api_require_scope('files:read');
 
     $row = api_row(api_file_select() . " WHERE files.id = '" . (int) $file_id . "' AND " . api_files_public_clause() . " LIMIT 1");
@@ -1341,7 +1360,9 @@ function ws_api_wtable_import_file($file_id, $max)
         api_fail_validation(lang('The file is larger than an upload may be.'), 'file_id');
     }
 
-    return ws_wtable_import_file_table($path, $name, $max);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
+    return ws_wtable_import_file_table($path, $name, $max, 0, $encoding);
 }
 
 /**
@@ -1404,6 +1425,8 @@ function ws_api_wtable_import_pairs($names, $columns, $map)
 function ws_api_wtable_import_map($names, $columns, $map)
 {
     if (!is_array($map)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
         return ws_wtable_import_match($names, $columns)['map'];
     }
 
@@ -1428,6 +1451,8 @@ function ws_api_wtable_import_left_out($names, $match)
 {
     $left_out = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
     foreach (array_diff_key(array_values((array) $names), $match['map']) as $index => $name) {
         $left_out[] = array(
             'source' => (string) $name,
@@ -1451,6 +1476,8 @@ function ws_api_wtable_import_left_out($names, $match)
 function ws_api_wtable_import_types_refusal($names, $types)
 {
     $names = array_map('strval', (array) $names);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
     foreach ((array) $types as $source => $type) {
         if (!in_array((string) $source, $names, true)) {
@@ -1493,18 +1520,28 @@ function ws_api_wtables_import($params)
         api_fail_validation(lang('map goes with table_id, an existing table.'), 'map');
     }
 
+    if (($note_id > 0) && isset($params['encoding'])) {
+        api_fail_validation(lang('encoding goes with file_id, a file.'), 'encoding');
+    }
+
+    $encoding = ws_api_file_set_picked($params);
     $table = ($table_id > 0) ? ws_api_wtable_writable($viewer, $table_id) : null;
     $limits = ws_wtable_limits();
 
     if ($file_id > 0) {
-        $read = ws_api_wtable_import_file($file_id, $limits['rows'] + 1);
+        $read = ws_api_wtable_import_file($file_id, $limits['rows'] + 1, $encoding);
     } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         ws_api_note_or_404($viewer, $note_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
         $read = ws_wtable_import_note_read($viewer, $note_id, (int) ($params['note_table'] ?? 0), $limits['rows'] + 1);
     }
 
     if (!$read['ok']) {
-        api_fail_validation($read['error'], ($file_id > 0) ? 'file_id' : 'note_table');
+        $field = (($read['set']['error'] ?? '') === 'letters') ? 'encoding' : 'file_id';
+        api_fail_validation($read['error'], ($file_id > 0) ? $field : 'note_table');
     }
 
     if (count($read['table']) < 2) {
@@ -1514,6 +1551,8 @@ function ws_api_wtables_import($params)
     if (count($read['table'][0]) > $limits['columns']) {
         api_fail(409, 'too_many_columns', ws_api_wtable_message('too_many_columns'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
     $names = ws_wtable_import_names($read['table'][0]);
     $kept = array('names' => $names, 'rows' => array_slice($read['table'], 1));
@@ -1552,6 +1591,7 @@ function ws_api_wtables_import($params)
         'refused_count' => $checked['refused_count'],
         'refused'       => ws_api_wtable_import_refused($checked['refused']),
         'more'          => !empty($read['more']),
+        'encoding'      => ws_api_file_set_read($read['set'] ?? null),
     );
 
     api_dry_run_stop($table ? 'updated' : 'created', 'workspace_table', $detail);
@@ -1579,6 +1619,7 @@ function ws_api_wtables_import($params)
         'refused_count' => (int) $result['report']['refused_count'],
         'refused'       => ws_api_wtable_import_refused($result['report']['refused']),
         'more'          => !empty($read['more']),
+        'encoding'      => ws_api_file_set_read($read['set'] ?? null),
     ), $table ? 200 : 201);
 }
 
@@ -1950,7 +1991,11 @@ function ws_api_wtable_retype_flows($checked)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_widgets.php');
+
     $out += array('pages' => array_values($pages), 'pages_closed' => ws_wtable_retype_pages_closed($checked['pages']));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
 
     return $out + array('flows_closed' => ws_wtable_retype_flows_closed($checked['flows']), 'run_values_closed' => ws_wtable_retype_flows_closed($checked['flow_run']));
 }
@@ -1966,6 +2011,8 @@ function ws_api_wtable_retype_flows($checked)
 function ws_api_wtable_retype_refused($result)
 {
     $said = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+
     $entries = function ($entries) {
         return implode('; ', ws_wtable_retype_flow_lines($entries, 50));
     };
@@ -1987,6 +2034,8 @@ function ws_api_wtable_retype_refused($result)
     }
 
     if (!empty($result['page_faults'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_widgets.php');
+
         $said[] = lang(array('string' => 'The Filter of the Data widget on these pages does not convert: {var:1}.', 'vars' => implode('; ', ws_wtable_retype_page_lines($result['page_faults'], true, 50))));
     }
 
@@ -2308,6 +2357,8 @@ function ws_api_wtable_flow($params)
     $table = ws_api_wtable_or_404($viewer, $params['id']);
     $chosen = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_flow.php');
+
     foreach (array_keys(ws_wtable_flow_roles()) as $role) {
         $chosen[$role] = (int) ($params[$role] ?? 0);
     }
@@ -2336,6 +2387,8 @@ function ws_api_wtable_flow($params)
     if (!$result['ok']) {
         ws_api_wtable_flow_refused($result);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
 
     api_ok($answer($result, ws_api_flow_answer($viewer, $result['flow_id'])), 201);
 }

@@ -17,6 +17,9 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/product_groups.php');
+require_once(dirname(__FILE__) . '/products.php');
+
 function api_product_groups_variant_sets_update($params) {
 
 	$app = api_current_app();

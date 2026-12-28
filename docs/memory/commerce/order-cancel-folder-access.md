@@ -12,8 +12,8 @@ module: order_completion
 - The row carries no order (no schema, owner decision #7204), so a grant staff gave by hand on the same user and folder goes with it; staff give it again by hand. A guest order (user 0) and a product with no folder (send-to page only) have nothing to take back. The user's home page (send-to page) is not changed.
 - The store-wide private folder every order grants (`pg_order_complete_private_access()`, `ECOMMERCE_PRIVATE_FOLDER_ID`) is not taken back: it is not bought by a line, and another order may hold it.
 
-## And on a refunded return?
-- `pg_return_refund()` calls `pg_order_folder_access_lines_refunded($order_id, $returned_quantities)` next to the reward points: the returned units of each line are taken back, the same rule. What the order keeps on that folder counts beside the other orders, so a never-ending row stays while another never-ending line of the order holds it (#7556), and ends with a limited line that is kept. Skipped for a cancelled order (the cancel took it) and a guest order.
+## And on a refunded return, or a refund by lines?
+- A return's refund and View Order's refund by lines call `pg_order_refund_rights_back()` (`order-refund-by-lines-gives-back.md`): the refunded units of each line are taken back, the same rule. What the order keeps on that folder counts beside the other orders, so a never-ending row stays while another never-ending line of the order holds it (#7556), and ends with a limited line that is kept. Skipped for a cancelled order (the cancel took it) and a guest order.
 
 ## What does restoring the order do?
 - `pg_order_restore_cancelled()` calls `pg_order_folder_access_restored()`: each line with units still held goes through `pg_order_complete_line_folder_access()` again (send-to page left out), so a limited access is extended from today or its current end.

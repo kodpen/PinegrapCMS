@@ -1840,8 +1840,8 @@ function ws_mcp_settings_post($viewer, $action, $liveform, $input = null)
 
             if ($refresh['ok']) {
                 $liveform->add_notice(($refresh['turned_on'] > 0)
-                    ? lang(array('string' => '@{var:1} answered with {var:2} tools; the {var:3} the server marks as reading only are turned on.', 'vars' => array($server['alias'], $refresh['count'], $refresh['turned_on'])))
-                    : lang(array('string' => '@{var:1} answered with {var:2} tools.', 'vars' => array($server['alias'], $refresh['count']))));
+                    ? lang(array('string' => '@{var:1} answered with {var:2} tool{suffix:2}; the ones the server marks as reading only ({var:3}) are turned on.', 'vars' => array($server['alias'], $refresh['count'], $refresh['turned_on']), 'suffix' => array('', ((int) $refresh['count'] === 1) ? '' : 's')))
+                    : lang(array('string' => '@{var:1} answered with {var:2} tool{suffix:2}.', 'vars' => array($server['alias'], $refresh['count']), 'suffix' => array('', ((int) $refresh['count'] === 1) ? '' : 's'))));
             } else {
                 $liveform->add_error(lang(array('string' => '@{var:1} could not be reached: {var:2}', 'vars' => array($server['alias'], h($refresh['error'])))));
             }
@@ -1872,6 +1872,8 @@ function ws_mcp_settings_post($viewer, $action, $liveform, $input = null)
 
             ws_mcp_oauth_forget($server);
             db("DELETE FROM ws_mcp_servers WHERE id = '" . (int) $server['id'] . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+            ws_standing_forget('mcp:' . (int) $server['id']);
             ws_mcp_servers(true);
 
             // The tasks handed to its alias are with nobody now
@@ -1898,7 +1900,7 @@ function ws_mcp_settings_post($viewer, $action, $liveform, $input = null)
             $rules = ws_mcp_tools_check($server, $wanted, ($post['mcp_declare_all'] ?? '') === '1')['rules'];
 
             ws_mcp_tools_save($server, $rules);
-            $liveform->add_notice(lang(array('string' => '{var:1} tools of @{var:2} can be used.', 'vars' => array(count($rules), $server['alias']))));
+            $liveform->add_notice(((count($rules) === 1) ? lang(array('string' => '1 tool of @{var:1} can be used.', 'vars' => $server['alias'])) : lang(array('string' => '{var:1} tools of @{var:2} can be used.', 'vars' => array(count($rules), $server['alias'])))));
 
             // The tool that takes the messages of a server that is an agent
             // itself (mcp_agent.php), by the rules just saved.
@@ -2014,8 +2016,8 @@ function ws_mcp_settings_save($viewer, $server, $liveform, $username, $input = n
 
     if ($refresh['ok']) {
         $liveform->add_notice(($refresh['turned_on'] > 0)
-            ? lang(array('string' => '@{var:1} was saved and answered with {var:2} tools; the {var:3} the server marks as reading only are turned on.', 'vars' => array($alias, $refresh['count'], $refresh['turned_on'])))
-            : lang(array('string' => '@{var:1} was saved and answered with {var:2} tools. Turn on the ones that may be used.', 'vars' => array($alias, $refresh['count']))));
+            ? lang(array('string' => '@{var:1} was saved and answered with {var:2} tool{suffix:2}; the ones the server marks as reading only ({var:3}) are turned on.', 'vars' => array($alias, $refresh['count'], $refresh['turned_on']), 'suffix' => array('', ((int) $refresh['count'] === 1) ? '' : 's')))
+            : lang(array('string' => '@{var:1} was saved and answered with {var:2} tool{suffix:2}. Turn on the ones that may be used.', 'vars' => array($alias, $refresh['count']), 'suffix' => array('', ((int) $refresh['count'] === 1) ? '' : 's'))));
     } else {
         $liveform->add_error(lang(array('string' => '@{var:1} was saved but could not be reached: {var:2}', 'vars' => array($alias, h($refresh['error'])))));
     }
@@ -2215,8 +2217,8 @@ function ws_mcp_settings_returned($viewer, $liveform)
 
     if ($refresh['ok']) {
         $liveform->add_notice(($refresh['turned_on'] > 0)
-            ? lang(array('string' => '@{var:1} answered with {var:2} tools; the {var:3} the server marks as reading only are turned on.', 'vars' => array($server['alias'], $refresh['count'], $refresh['turned_on'])))
-            : lang(array('string' => '@{var:1} answered with {var:2} tools. Turn on the ones that may be used.', 'vars' => array($server['alias'], $refresh['count']))));
+            ? lang(array('string' => '@{var:1} answered with {var:2} tool{suffix:2}; the ones the server marks as reading only ({var:3}) are turned on.', 'vars' => array($server['alias'], $refresh['count'], $refresh['turned_on']), 'suffix' => array('', ((int) $refresh['count'] === 1) ? '' : 's')))
+            : lang(array('string' => '@{var:1} answered with {var:2} tool{suffix:2}. Turn on the ones that may be used.', 'vars' => array($server['alias'], $refresh['count']), 'suffix' => array('', ((int) $refresh['count'] === 1) ? '' : 's'))));
     } else {
         $liveform->add_error(lang(array('string' => '@{var:1} could not be reached: {var:2}', 'vars' => array($server['alias'], h($refresh['error'])))));
     }
@@ -2396,6 +2398,8 @@ function ws_mcp_settings_tools($self_url, $server, $admin, $form = null)
     $rows = '';
     $reads = 0;
     $unsaid_off = 0;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach ($tools as $name => $tool) {
         $can = ws_mcp_tool_can_run($tool);
@@ -2601,10 +2605,10 @@ function ws_mcp_settings_card($self_url, $viewer, $liveform = null, $form = null
         }
 
         if ($people > 0) {
-            $details[] = lang(array('string' => '{var:1} people with their own account', 'vars' => $people));
+            $details[] = (((int) $people === 1) ? lang('1 person with their own account') : lang(array('string' => '{var:1} people with their own account', 'vars' => $people)));
         }
 
-        $details[] = lang(array('string' => '{var:1} of {var:2} tools on', 'vars' => array(count($on), count($tools))));
+        $details[] = lang(array('string' => '{var:1} of {var:2} tool{suffix:2} on', 'vars' => array(count($on), count($tools)), 'suffix' => array('', (count($tools) === 1) ? '' : 's')));
 
         // A server that is an agent itself answers its alias on its own.
         // Each message of one whose tool writes waits for an approval first.
@@ -2722,14 +2726,14 @@ function ws_mcp_settings_card($self_url, $viewer, $liveform = null, $form = null
 
     // Pinegrap AI not connected, or connected but failing (its gateway
     // answered 5xx or could not be reached): the aliases it answers wait, and
-    // its last error says why.
+    // its last error says why. A request it refused holds none of them.
     $ai_alert = '';
 
     if (function_exists('ws_ai_ready') && !ws_ai_ready()) {
         $ai_alert = '<div class="alert theme-warning small py-3">' . h($agents
             ? lang('Pinegrap AI is not connected yet, so only the aliases of servers that answer on their own can be asked. Connect it on the Pinegrap AI card.')
             : lang('Pinegrap AI is not connected yet, so the aliases cannot be asked. Connect it on the Pinegrap AI card.')) . '</div>';
-    } elseif (function_exists('ws_ai_config') && ((string) ws_ai_config()['error'] !== '')) {
+    } elseif (function_exists('ws_ai_config') && ((string) ws_ai_config()['error'] !== '') && (ws_ai_config()['hold_until'] > 0)) {
         $ai_alert = '<div class="alert theme-warning small py-3">'
             . h(lang('Pinegrap AI is set up, but its last call failed, so the aliases it answers wait until it answers again. Meanwhile their tools that read can be run with a form under My MCP connections.'))
             . '<div class="mt-1 fg-secondary">' . h((string) ws_ai_config()['error']) . '</div></div>';

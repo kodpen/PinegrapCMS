@@ -48,9 +48,9 @@ $sitemap = $row['sitemap'];
 $folder_archived = $row['folder_archived'];
 
 // The bar describes a page of the site, so it is shown under the same test
-// the site applies before serving that page: whoever may not view the page's
-// folder gets the access error here as well, not the page's name and actions.
-if (check_view_access($page_folder) == false) {
+// the site applies before serving that page: whoever may not view the page
+// gets the access error here as well, not the page's name and actions.
+if (pg_page_view_access($page_id, $page_folder) == false) {
     output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
@@ -70,7 +70,7 @@ if ($page_home == 'yes') {
 // target=_parent because this shell runs inside the toolbar iframe;
 // no-popover so the title stays a plain browser tooltip - the heading's own
 // popover already names the page, and two of them stacked is noise.
-if (pg_page_properties_visible($page_folder, $user)) {
+if (pg_page_properties_visible(pg_page_judged_folder($page_id, $page_folder), $user)) {
 
     $page_edit_url = pg_page_edit_url_by_id($page_id);
 

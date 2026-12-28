@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Pinegrap AI proposes a calendar or a booking only with the kind's read
@@ -163,7 +164,7 @@ function test_ws_ai_agenda_limits_fit_their_columns()
 	pg_assert_same(100, $types['booking']['create']['name'][1], 'bookings.name');
 	pg_assert_same(191, $types['booking']['create']['email'][1], 'bookings.email');
 	pg_assert_same(40, $types['booking']['create']['phone'][1], 'bookings.phone');
-	pg_assert_same(array('calendar', 'booking'), array_keys(ws_ai_agenda_read_kinds()), 'search_records kinds');
+	pg_assert_same(array('calendar', 'booking', 'booking_room', 'booking_needs'), array_keys(ws_ai_agenda_read_kinds()), 'search_records kinds');
 }
 
 // The catalogue, its checks, its writers and search_records reach them.

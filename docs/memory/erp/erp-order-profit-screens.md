@@ -16,7 +16,7 @@ description: Where an order's profit is seen (#10664): the Profit card of view_o
 - Only reads `erp_order_profit` and `erp_order_costs`; nothing on these screens writes them.
 - A row counts only while its order is a finished sale (`erp_order_profit_counted_join()`): a cancelled order's row, until the pass's recheck removes it, is left out of the column, the filter and the card (#10792; before, it showed for up to an hour). The list reads the page's profit rows in one query per 1,000 orders (`erp_order_profit_for_orders()`).
 - The filter is `erp_order_profit_filter_sql()`, appended to the list's `$sql_type`, so the counts, the figures over the list and the exports follow it as they follow Order Type.
-- The stored margin (DECIMAL, a string) prints through `erp_profit_margin_text()`, as the profit report prints it. Amounts are the base currency's minor units (orders are charged in it), shown with `erp_money_out()`.
+- The stored margin (DECIMAL, a string) prints through `erp_profit_margin_text()`, as the profit report prints it. Amounts are the base currency's minor units (orders are charged in it), shown with `erp_money_out()`, in a yen shop as whole units (`erp-whole-unit-amounts-worked-out.md`).
 - The column is not sortable: the sort menu has no profit code.
 
 ## Where is it tested?

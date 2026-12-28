@@ -112,7 +112,7 @@ function test_workspace_ref_drag_parse()
 	pg_assert_same('', $answer[6]['icon'], 'an icon that is not one class is dropped');
 }
 
-// A plain box (the Workspace talk): the tag goes in at the caret, with a
+// A plain box (the Assistant column's): the tag goes in at the caret, with a
 // space between it and the words on either side, and the caret after it.
 function test_workspace_ref_drag_text_insert()
 {
@@ -205,7 +205,7 @@ function test_workspace_ref_drag_wiring()
 	pg_assert_true(strpos($module, "'application/x-pg-ref'") !== false, 'a drag type of its own');
 	pg_assert_true(strpos($module, '(hover: hover) and (pointer: fine)') !== false, 'no drag on a touch screen');
 	pg_assert_true(strpos($module, 'data-pg-ref') !== false, 'rows carry data-pg-ref');
-	pg_assert_true(strpos($module, 'ws_assistant_field') !== false, 'the Workspace talk takes a drop');
+	pg_assert_true(strpos($module, 'ws_assistant_field') === false, 'the Workspace has no talk field of its own');
 	pg_assert_true(strpos($module, '#assistant_panel #pg_assistant_field') !== false, 'the panel\'s Assistant column takes a drop');
 	pg_assert_true(strpos($module, '.wsEditor') !== false, 'a channel box takes the chip');
 
@@ -219,8 +219,8 @@ function test_workspace_ref_drag_wiring()
 	// The menus.
 	pg_assert_true(strpos($workspace, 'function refAskItem(') !== false, 'one maker of the menu entry');
 	pg_assert_true(substr_count($workspace, 'refAskItem(') >= 3, 'task menu, message menu, plan item menu');
-	pg_assert_true(strpos($workspace, "showAssistant: function (key, ref, guide)") !== false, 'the talk opens with the chip');
-	pg_assert_true(strpos($workspace, 'window.pgAssistantPanel.ask(ref)') !== false, 'on another panel screen the column opens with the chip');
+	pg_assert_true(strpos($workspace, 'window.pgAssistantPanel.ask(ref)') !== false, 'the column opens with the chip, on the Workspace as on every screen');
+	pg_assert_true(strpos($workspace, 'talkHere') === false, 'one road on every screen');
 	pg_assert_true(strpos($workspace, "pgUI.drawer.hide(node)") !== false, 'once the drawer the menu stood in has closed');
 
 	// The column: ask() puts the tag in once its talk is drawn, through

@@ -125,11 +125,12 @@ function pg_subscription_vat_last($id)
    --------------------------------------------------------------------------- */
 
 /**
- * Why a subscription is charged no tax today. The one place that says it:
- * the end of the tax-exempt box's exemption belongs here too. Pure.
+ * Why a subscription is charged no tax today. The one place that says it.
+ * Pure.
  *
  * @param array      $order the first order (tax_exempt, vat_id)
- * @param array|null $state pg_subscription_vat_state()
+ * @param array|null $state pg_subscription_vat_state(), or
+ *                          pg_subscription_exemption_state() for the box
  * @return string reverse_charge (its VAT id holds), exempt (the tax-exempt
  *                box), '' for one that is taxed
  */
@@ -137,17 +138,15 @@ function pg_subscription_tax_free_reason(array $order, $state)
 {
     $mode = pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? ''));
 
-    if ($mode === 'reverse_charge') {
-        return (is_array($state) && ($state['status'] === 'ended')) ? '' : 'reverse_charge';
-    }
-
-    return ($mode === 'exempt') ? 'exempt' : '';
+    return (($mode === 'taxed') || (is_array($state) && ($state['status'] === 'ended'))) ? '' : $mode;
 }
 
 /**
  * The first order with the tax columns of a reason
  * (pg_subscription_tax_free_reason()): the VAT id with its last confirmation
- * for the reverse charge, none of them for a taxed one. Pure.
+ * for the reverse charge, none of them for a taxed one. An order sold under
+ * another id than its first one names that id as its tax number too: one
+ * paper never shows two companies' numbers. Pure.
  *
  * @param array      $order
  * @param array|null $state
@@ -162,6 +161,12 @@ function pg_subscription_tax_order(array $order, $state, $reason)
 
     $free = $reason === 'reverse_charge';
 
+    if ($free && array_key_exists('tax_number', $order) && ($state['id'] !== trim((string) ($order['vat_id'] ?? '')))
+        && (pg_vat_id_clean($order['tax_number'], (string) ($order['billing_country'] ?? ''))['id'] !== $state['id'])) {
+        $order['tax_number'] = $state['id'];
+        $order['tax_office'] = '';
+    }
+
     return array_merge($order, array(
         'tax_exempt'     => $free ? '1' : '0',
         'vat_id'         => $free ? $state['id'] : '',
@@ -172,11 +177,12 @@ function pg_subscription_tax_order(array $order, $state, $reason)
 
 /**
  * The first order with the tax columns its renewal order takes. The amount
- * charged decides: one told before the id ended, or before it held again,
+ * charged decides: one told before the id or the exemption ended, or before it held again,
  * keeps the tax it was made with until the notice's date. Pure.
  *
  * @param array      $order        the first order
- * @param array|null $state        pg_subscription_vat_state()
+ * @param array|null $state        pg_subscription_vat_state() or
+ *                                 pg_subscription_exemption_state()
  * @param float|null $today_rate   today's rate of the line, null when it
  *                                 cannot be told (the product or the first
  *                                 recipient is gone)
@@ -192,12 +198,13 @@ function pg_subscription_renewal_tax_order(array $order, $state, $today_rate, $c
     }
 
     $charged = pg_decimal_units($charged_rate, 3);
+    $free = pg_subscription_tax_free_reason($order, null);
 
     if ($today_rate === null) {
-        $reason = 'reverse_charge';
+        $reason = $free;
     } elseif ($charged !== pg_decimal_units($today_rate, 3)) {
         if ($charged <= 0) {
-            $reason = 'reverse_charge';
+            $reason = $free;
         } elseif (pg_decimal_units($today_rate, 3) <= 0) {
             $reason = '';
         }
@@ -212,18 +219,18 @@ function pg_subscription_renewal_tax_order(array $order, $state, $today_rate, $c
 
 /**
  * A price_notice event's detail (pg_subscription_notice_detail()): its date,
- * why the amount moved when the VAT id is the cause, and for a subscription
+ * why the amount moved when the VAT id or the tax exemption is the cause, and for a subscription
  * in another currency than the store's that currency and its net price. Pure.
  *
- * @param mixed $detail 'Y-m-d', behind it 'vat_ended' or 'vat_confirmed',
- *                      behind that 'JPY 200000'
+ * @param mixed $detail 'Y-m-d', behind it 'vat_ended', 'vat_confirmed',
+ *                      'exemption_ended' or 'exemption_valid', behind that 'JPY 200000'
  * @return array date ('' for another text), reason ('' for the price or the
  *               tax rate), currency ('' for a notice of the product's price),
  *               net (the unit price without tax, minor units; 0 for none)
  */
 function pg_subscription_notice_parts($detail)
 {
-    if (preg_match('/^([0-9]{4}-[0-9]{2}-[0-9]{2})(?: (vat_ended|vat_confirmed))?(?: ([A-Z]{3}) ([0-9]{1,12}))?$/', (string) $detail, $match) !== 1) {
+    if (preg_match('/^([0-9]{4}-[0-9]{2}-[0-9]{2})(?: (vat_ended|vat_confirmed|exemption_ended|exemption_valid))?(?: ([A-Z]{3}) ([0-9]{1,12}))?$/', (string) $detail, $match) !== 1) {
         return array('date' => '', 'reason' => '', 'currency' => '', 'net' => 0);
     }
 
@@ -231,8 +238,8 @@ function pg_subscription_notice_parts($detail)
 }
 
 /**
- * Whether the notices given, the latest first, made the VAT id's end known:
- * the newest that names it decides. Pure.
+ * Whether the notices given, the latest first, made the end of the VAT id or
+ * of the tax exemption known: the newest that names it decides. Pure.
  *
  * @param array $notices rows with detail
  * @return bool
@@ -243,7 +250,7 @@ function pg_subscription_vat_told_ended(array $notices)
         $reason = pg_subscription_notice_parts($notice['detail'] ?? '')['reason'];
 
         if ($reason !== '') {
-            return $reason === 'vat_ended';
+            return in_array($reason, array('vat_ended', 'exemption_ended'), true);
         }
     }
 
@@ -252,7 +259,7 @@ function pg_subscription_vat_told_ended(array $notices)
 
 /**
  * Whether the amount a subscription is charged was made with the tax of an
- * ended VAT id: by the notice whose date has come with that amount, and what
+ * ended VAT id or tax exemption: by the notice whose date has come with that amount, and what
  * was told before it. Pure.
  *
  * @param int|string $amount  the amount charged
@@ -280,19 +287,26 @@ function pg_subscription_vat_charged_ended($amount, array $notices, $today)
  * @param int|string $charged the amount the row holds
  * @param array      $notices pg_subscription_price_notices(), latest first
  * @param string     $date    today, Y-m-d
- * @return string vat_ended, vat_confirmed (after an end that was told), ''
+ * @return string vat_ended, vat_confirmed (after an end that was told), the
+ *                same two of a tax exemption (exemption_ended, exemption_valid), ''
  */
 function pg_subscription_notice_reason($today, $charged, array $notices, $date)
 {
-    if (!is_array($today) || !isset($today['vat'])
+    $state = $today['vat'] ?? ($today['exemption'] ?? null);
+
+    if (!is_array($state)
         || (pg_decimal_units($today['free_rate'], 3) === pg_decimal_units($today['taxed_rate'], 3))) {
         return '';
     }
 
-    $ended = $today['vat']['status'] === 'ended';
+    $ended = $state['status'] === 'ended';
 
     if (($ended === pg_subscription_vat_told_ended($notices)) && ($ended === pg_subscription_vat_charged_ended($charged, $notices, $date))) {
         return '';
+    }
+
+    if (!empty($state['exemption'])) {
+        return $ended ? 'exemption_ended' : 'exemption_valid';
     }
 
     return $ended ? 'vat_ended' : 'vat_confirmed';
@@ -322,6 +336,14 @@ function pg_subscription_notice_reason_text($reason, $vat_id)
         ));
     }
 
+    if ($reason === 'exemption_ended') {
+        return lang('Tax is charged from that date on, because your account has no tax exemption certificate that is valid on it. To go on without tax, send us your valid certificate before that date.');
+    }
+
+    if ($reason === 'exemption_valid') {
+        return lang('Your tax exemption is valid, so no tax is charged.');
+    }
+
     return '';
 }
 
@@ -333,7 +355,8 @@ function pg_subscription_notice_reason_text($reason, $vat_id)
  */
 function pg_subscription_notice_reason_code($reason)
 {
-    $codes = array('vat_ended' => 'vat_id_not_confirmed', 'vat_confirmed' => 'vat_id_confirmed');
+    $codes = array('vat_ended' => 'vat_id_not_confirmed', 'vat_confirmed' => 'vat_id_confirmed',
+        'exemption_ended' => 'tax_exemption_ended', 'exemption_valid' => 'tax_exemption_valid');
 
     return $codes[(string) $reason] ?? null;
 }
@@ -344,8 +367,9 @@ function pg_subscription_notice_reason_code($reason)
 
 /**
  * The running subscriptions sold under the reverse charge whose next charge
- * is inside the window, the nearest first, with the latest answer and the
- * tax number the customer's contact holds now. A donation keeps the giver's
+ * is inside the window, the nearest first, with the latest answer, the tax
+ * number the order keeps (order_tax_number) and the one the customer's
+ * contact holds now (tax_number). A donation keeps the giver's
  * amount and is left out. Placeholder: the window's last second.
  *
  * @return string
@@ -353,6 +377,7 @@ function pg_subscription_notice_reason_code($reason)
 function pg_subscription_vat_rows_sql()
 {
     return "SELECT s.id, s.next_charge_at, o.tax_exempt, o.vat_id, o.vat_checked_at, o.vat_request_id, o.billing_country,
+            " . (pg_schema_has('orders', 'tax_number') ? 'o.tax_number' : "''") . " AS order_tax_number,
             COALESCE(NULLIF(uc.tax_number, ''), oc.tax_number, '') AS tax_number,
             (SELECT e.detail FROM subscription_events AS e
                 WHERE (e.subscription_id = s.id) AND (e.kind = 'vat_check')
@@ -364,7 +389,7 @@ function pg_subscription_vat_rows_sql()
         LEFT JOIN contacts AS uc ON (uc.id = u.user_contact) AND (u.user_contact > 0)
         LEFT JOIN contacts AS oc ON (oc.id = o.contact_id) AND (o.contact_id > 0)
         WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND (s.next_charge_at <= ?)
-            AND (o.tax_exempt = 1) AND (o.vat_id <> '') AND (p.selection_type <> 'donation')
+            AND (o.tax_exempt = 1) AND (o.vat_id NOT IN ('', '" . PG_VAT_ID_ERASED . "')) AND (p.selection_type <> 'donation')
         ORDER BY s.next_charge_at ASC, s.id ASC";
 }
 
@@ -380,33 +405,37 @@ function pg_subscription_vat_rows_sql()
 function pg_subscription_vat_asked_now(array $state, $next_charge_at)
 {
     return ($state['status'] === 'ended')
-        || ($state['checked_at'] < (int) $next_charge_at - pg_subscription_vat_window_days() * 86400);
+        || ($state['checked_at'] < pg_calendar_days_later(-pg_subscription_vat_window_days(), (int) $next_charge_at));
 }
 
 /**
- * The ids to ask about, in this order: the one the subscription runs on and
- * the customer's present tax number when it is another id of the same member
- * state. Once the first has ended, the customer's comes first. Pure.
+ * The ids to ask about, in this order: the one the subscription runs on, the
+ * order's own tax number and the customer's present one, each when it is
+ * another id of the same member state. The order's stands before the card's:
+ * a buyer with two companies is asked about as the one that bought. The
+ * card's is still asked, as a customer gives a new id there. Once the first
+ * has ended, it comes last. Pure.
  *
  * @param array $state           pg_subscription_vat_state()
- * @param mixed $tax_number      the contact's
+ * @param array $tax_numbers     the order's own, the contact's
  * @param string $billing_country ISO code of the first order
  * @return string[] cleaned ids
  */
-function pg_subscription_vat_candidates(array $state, $tax_number, $billing_country)
+function pg_subscription_vat_candidates(array $state, array $tax_numbers, $billing_country)
 {
-    $own = pg_vat_id_clean($tax_number, $billing_country);
-    $ids = array($state['id']);
+    $others = array();
 
-    if (($own['error'] === '') && ($own['id'] !== $state['id']) && ($own['country'] === pg_vat_vies_prefix($billing_country))) {
-        if ($state['status'] === 'ended') {
-            array_unshift($ids, $own['id']);
-        } else {
-            $ids[] = $own['id'];
+    foreach ($tax_numbers as $tax_number) {
+        $own = pg_vat_id_clean($tax_number, $billing_country);
+
+        if (($own['error'] === '') && ($own['id'] !== $state['id']) && ($own['country'] === pg_vat_vies_prefix($billing_country))) {
+            $others[] = $own['id'];
         }
     }
 
-    return $ids;
+    $others = array_values(array_unique($others));
+
+    return ($state['status'] === 'ended') ? array_merge($others, array($state['id'])) : array_merge(array($state['id']), $others);
 }
 
 /**
@@ -570,7 +599,7 @@ function pg_subscription_vat_run($now, array $io, array $vat_io, $seconds)
     $first = array();
     $again = array();
 
-    foreach (call_user_func($vat_io['rows'], (int) $now + pg_subscription_vat_window_days() * 86400) as $row) {
+    foreach (call_user_func($vat_io['rows'], pg_calendar_days_later(pg_subscription_vat_window_days(), (int) $now)) as $row) {
         $state = pg_subscription_vat_state($row, $row['vat_detail']);
 
         // A buyer in the seller's own country, or a side outside the EU, is
@@ -595,7 +624,7 @@ function pg_subscription_vat_run($now, array $io, array $vat_io, $seconds)
     foreach (array_merge($first, $again) as $row) {
         $state = $row['state'];
         $country = (string) $row['billing_country'];
-        $new = pg_subscription_vat_answered($state, pg_subscription_vat_candidates($state, $row['tax_number'], $country), $country, $site_country,
+        $new = pg_subscription_vat_answered($state, pg_subscription_vat_candidates($state, array($row['order_tax_number'] ?? '', $row['tax_number']), $country), $country, $site_country,
             function ($id) use ($ask, $country) {
                 return call_user_func($ask, $id, $country);
             });
@@ -656,7 +685,7 @@ function pg_subscription_vat_daily($now, array $io)
 
 /**
  * What the Subscriptions screen says about a subscription without tax, or
- * one whose VAT id ended. Pure but for the words and the date.
+ * one whose VAT id or tax exemption ended. Pure but for the words and the date.
  *
  * @param array      $order      the first order (tax_exempt, vat_id)
  * @param array|null $state      pg_subscription_vat_state()
@@ -670,7 +699,14 @@ function pg_subscription_tax_fact(array $order, $state, $taxed, $pending, $date)
     $reason = pg_subscription_tax_free_reason($order, $state);
 
     if ($reason === 'exempt') {
-        return lang('Tax-Exempt');
+        $told = is_array($pending) ? ($pending['reason'] ?? '') : '';
+
+        if ($taxed) {
+            return lang('No valid tax exemption certificate: tax is charged.')
+                . (($told === 'exemption_valid') ? ' ' . lang('No tax is charged from the date of the new amount on.') : '');
+        }
+
+        return lang('Tax-Exempt') . (($told === 'exemption_ended') ? '. ' . lang('Tax is charged from the date of the new amount on.') : '');
     }
 
     if (!is_array($state)) {
@@ -701,7 +737,7 @@ function pg_subscription_tax_fact(array $order, $state, $taxed, $pending, $date)
 /**
  * pg_subscription_tax_fact() of a subscription, read from the database.
  *
- * @param array      $row     the subscriptions row (id, order_id, amount)
+ * @param array      $row     the subscriptions row (id, order_id, order_item_id, amount)
  * @param array|null $pending pg_subscription_price_pending()
  * @return string plain text
  */
@@ -714,6 +750,9 @@ function pg_subscription_tax_fact_of($row, $pending)
     if (!$order) {
         return '';
     }
+
+    // A line taxed beside exempt ones was never exempt.
+    $order = pg_tax_exempt_line_order($order, db_value("SELECT tax_total FROM order_items WHERE id = '" . (int) ($row['order_item_id'] ?? 0) . "'"));
 
     return pg_subscription_tax_fact(
         $order,

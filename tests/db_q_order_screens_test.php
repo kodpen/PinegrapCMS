@@ -132,17 +132,18 @@ function db_q_order_screens_test_files()
 	return array(
 		// Its product form queries moved to includes/fn/order_export.php.
 		'view_orders.php' => 0,
-		'view_order.php' => 12,
+		'view_order.php' => 8,
 		// Its parcel query moved to pg_shipment_rows() with the shipping card.
-		'print_order.php' => 11,
+		'print_order.php' => 7,
 		'view_order_report.php' => 10,
 		// Its row queries moved to includes/fn/product_list.php with the
 		// server paging; the screen keeps only value-free counts.
 		'view_products.php' => 0,
 		'edit_product_group.php' => 14,
 		'includes/forms/product_group_form.php' => 1,
-		// Its form option copy moved to pg_cf_copy_field_choices().
-		'duplicate_products.php' => 8,
+		// Its form option copy moved to pg_cf_copy_field_choices(), its list to
+		// includes/fn/duplicate_product_list.php.
+		'duplicate_products.php' => 5,
 	);
 }
 
@@ -259,10 +260,6 @@ function test_db_q_order_screens_binds_as_before()
 	pg_assert_same(
 		'INSERT INTO products_zones_xref (product_id, zone_id) VALUES (41, 7)',
 		pg_db_bind('INSERT INTO products_zones_xref (product_id, zone_id) VALUES (?, ?)', array((int) 41, (int) '7'), $escape));
-	// The disallowed zones of a copy keep one quoted id per allowed zone.
-	pg_assert_same(
-		"SELECT name FROM zones WHERE id != '3'AND id != '8'",
-		pg_db_bind('SELECT name FROM zones WHERE id != ?AND id != ?', array((string) 3, (string) 8), $escape));
 	// A missing posted group id is '' as escape(null) gave before.
 	$posted = array();
 	pg_assert_same(

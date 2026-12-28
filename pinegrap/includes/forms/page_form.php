@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The variables card of the custom form e-mails' subjects and bodies.
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/form_item_view_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+// Whether a page has a style or a layout to be drawn in, and its sentence.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_no_design.php');
 
 /**
  * The help under a Search Engine Optimization field on Create Page and Edit
@@ -46,6 +48,47 @@ function pg_page_form_seo_help($id, $line, $more, $class = '')
 }
 
 /**
+ * The Web Browser Title and Web Browser Description rows of the Search Engine
+ * Optimization card on Create Page and Edit Page. The place under each box is
+ * filled by the character counters (pg_page_form_search_text_counters()).
+ *
+ * @param string $title       the title the box is drawn with
+ * @param string $description the description the box is drawn with
+ * @param array  $beside      what stands beside the labels, '' or missing for
+ *                            none: 'title_button' and 'description_button'
+ *                            (pg_ai_write_button()), 'title_marker' and
+ *                            'description_marker' (pg_ai_fields_marker())
+ * @return string HTML
+ */
+function pg_page_form_search_text_rows($title, $description, $beside = array())
+{
+    return '<div class="col-12 mt-1 mb-3">
+                                                    ' . pg_ai_write_label_row('<label for="title" class="form-label">' . lang('Web Browser Title') . '</label>', $beside['title_button'] ?? '', $beside['title_marker'] ?? '') . '
+                                                    <input type="text" value="' . h((string) $title) . '" name="title" id="title" class="form-control" maxlength="255"/>
+                                                    <div id="seo_c_title"></div>
+                                                </div>
+                                                <div class="col-12 mt-1 mb-3">
+                                                    ' . pg_ai_write_label_row('<label for="meta_description" class="form-label">' . lang('Web Browser Description') . '</label>', $beside['description_button'] ?? '', $beside['description_marker'] ?? '') . '
+                                                    <textarea name="meta_description" id="meta_description" class="form-control" maxlength="255" >' . h((string) $description) . '</textarea>
+                                                    <div id="seo_c_meta_description"></div>
+                                                </div>';
+}
+
+/**
+ * The script call that counts the characters of the two boxes above against
+ * the lengths a search result shows, for the screen's own script block.
+ *
+ * @return string JavaScript
+ */
+function pg_page_form_search_text_counters()
+{
+    return 'initSeoCounters([
+        { sel: "#title",            counterId: "seo_c_title",            min: 50,  max: 60  },
+        { sel: "#meta_description", counterId: "seo_c_meta_description", min: 150, max: 160 }
+    ]);';
+}
+
+/**
  * The heading of a named group of one page type's settings (Express Order's
  * "Cart and Products"). It stands in the card's row between the type's rows,
  * shown with them: change_page_type() toggles it by data-pg-type-group.
@@ -59,6 +102,58 @@ function pg_page_form_type_group($type, $name, $page_type)
 {
     return '<div class="col-12 mt-5 mb-1 pg-page-type-group' . (((string) $type === (string) $page_type) ? '' : ' d-none') . '" data-pg-type-group="' . h($type) . '">'
         . '<h3 class="pg-title-status m-0">' . h($name) . '</h3></div>';
+}
+
+/**
+ * The calendar check boxes of a calendar view and of a calendar event view,
+ * the calendars the signed-in user has access to.
+ *
+ * What the page shows now is read once for each of the two, not once a
+ * calendar.
+ *
+ * @param int   $page_id The page being edited, 0 for a new page
+ * @param array $posted  What a refused save stored (pg_page_form_redraw_post())
+ * @return array  'calendar view' and 'calendar event view' => their markup
+ */
+function pg_page_form_calendar_check_boxes($page_id, $posted)
+{
+    $tables = array(
+        'calendar view' => 'calendar_views_calendars_xref',
+        'calendar event view' => 'calendar_event_views_calendars_xref',
+    );
+    $output = array('calendar view' => '', 'calendar event view' => '');
+
+    $result = mysqli_query(db::$con, "SELECT id, name FROM calendars ORDER BY name") or output_error('Query failed.');
+    $calendars = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        // if user has access to calendar, then it is offered
+        if (validate_calendar_access($row['id']) == true) {
+            $calendars[] = $row;
+        }
+    }
+
+    if (!$calendars) {
+        return $output;
+    }
+
+    foreach ($tables as $page_type => $table) {
+        $result = db_q("SELECT calendar_id FROM $table WHERE page_id = ?", array((string) $page_id)) or output_error('Query failed.');
+        $shown = array();
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            $shown[(int) $row['calendar_id']] = true;
+        }
+
+        foreach ($calendars as $calendar) {
+            $field = str_replace(' ', '_', $page_type) . '_calendar_' . $calendar['id'];
+            $checked = pg_page_form_redraw_box($posted, $field, isset($shown[(int) $calendar['id']])) ? ' checked="checked"' : '';
+
+            $output[$page_type] .= '<div class="form-field"><input type="checkbox" id="' . $field . '" name="' . $field . '" value="1"' . $checked . ' class="check multiselect-checkbox" /><label class="" for="' . $field . '">' . h($calendar['name']) . '</label></div>';
+        }
+    }
+
+    return $output;
 }
 
 /**
@@ -1215,7 +1310,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                             <div class="row">
                                 <div class="col-12 md:col-12 lg:col-6 my-1">
                                     <label for="search_results_product_group_id" class="form-label">' . lang('In Product Group') . '</label>
-                                    <select name="search_results_product_group_id" id="search_results_product_group_id" class="form-control"  ><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) )) . '-</option>' . get_product_group_options(($search_results_properties['product_group_id'] ?? ''),  $parent_product_group_id = 0, $excluded_product_group_id = 0, $level = 0, $product_groups = array(), $include_select_product_groups = FALSE, 'text', false, true, false) . '</select>
+                                    ' . pg_page_form_group_field('search_results_product_group_id', $search_results_properties['product_group_id'] ?? '', false, lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) ))) . '
                                     <div class="form-text">' . lang('leave unselected for all product groups') . '</div>
                                 </div>
                                 <div class="col-12 lg:col-6 my-1">
@@ -1265,7 +1360,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         $output_ecommerce_page_type_properties =
             '<div class="col-12 md:col-6 my-3' . $catalog_product_group_id_row_style . '" id="catalog_product_group_id_row">
                 <label for="catalog_product_group_id" class="form-label">' . lang('Product Group') . '</label>
-                <select name="catalog_product_group_id" id="catalog_product_group_id" class="form-control"  ><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) )) . '-</option>' . get_product_group_options(($catalog_properties['product_group_id'] ?? ''), $parent_product_group_id = 0, $excluded_product_group_id = 0, $level = 0, $product_groups = array(), $include_select_product_groups = FALSE, 'text', false, true, false) . '</select>
+                ' . pg_page_form_group_field('catalog_product_group_id', $catalog_properties['product_group_id'] ?? '', false, lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) ))) . '
                 <div class="form-text">' . lang('leave unselected for all product groups') . '</div>
             </div>
             <div class="col-12 my-3' . $catalog_menu_row_style . '" id="catalog_menu_row">
@@ -1354,7 +1449,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 sm:col-6 lg:col-4 my-3' . $express_order_quick_add_product_group_id_row_style . '" id="express_order_quick_add_product_group_id_row">
                 <label for="express_order_quick_add_product_group_id" class="form-label">' . lang('Quick Add Product Group') . '</label>
-                <select class="form-control" name="express_order_quick_add_product_group_id" id="express_order_quick_add_product_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) )) . '-</option>' . get_product_group_options(($express_order_properties['quick_add_product_group_id'] ?? ''), 0, 0, 0, array(), true, 'text', false, true, false) . '</select>
+                ' . pg_page_form_group_field('express_order_quick_add_product_group_id', $express_order_properties['quick_add_product_group_id'] ?? '', true, lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) ))) . '
             </div>
             <div class="col-12 my-3' . $express_order_product_description_type_row_style . '" id="express_order_product_description_type_row">
                 <fieldset>
@@ -1558,7 +1653,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $order_form_product_group_id_row_style . '" id="order_form_product_group_id_row">
                 <label class="form-label" for="order_form_product_group_id">' . lang('Product Group') . '</label>
-                <select class="form-control" id="order_form_product_group_id" name="order_form_product_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) )) . '-</option>' . get_product_group_options(($order_form_properties['product_group_id'] ?? ''), 0, 0, 0, array(), true, 'text', false, true, false) . '</select>
+                ' . pg_page_form_group_field('order_form_product_group_id', $order_form_properties['product_group_id'] ?? '', true, lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) ))) . '
             </div>
             <div class="col-12 my-5' . $order_form_product_layout_row_1_style . '" id="order_form_product_layout_row_1">
                 <fieldset>
@@ -1608,7 +1703,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $shopping_cart_quick_add_product_group_id_row_style . '" id="shopping_cart_quick_add_product_group_id_row">
                 <label class="form-label" for="shopping_cart_quick_add_product_group_id">' . lang('Quick Add Product Group') . '</label>
-                <select class="form-control" id="shopping_cart_quick_add_product_group_id" name="shopping_cart_quick_add_product_group_id"><option value="">-' . lang('None') . '-</option>' . get_product_group_options(($shopping_cart_properties['quick_add_product_group_id'] ?? ''), 0, 0, 0, array(), true, 'text', false, true, false) . '</select>
+                ' . pg_page_form_group_field('shopping_cart_quick_add_product_group_id', $shopping_cart_properties['quick_add_product_group_id'] ?? '', true, lang('None')) . '
             </div> 
             <div class="col-12 my-5' . $shopping_cart_product_description_type_row_style . '" id="shopping_cart_product_description_type_row">
                 <fieldset>
@@ -2029,9 +2124,10 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 my-3' . $custom_form_enabled_row_style . '" id="custom_form_enabled_row">
                 <div class="form-field">
-                    <div class="switch"><input type="checkbox" class="" id="custom_form_enabled" name="custom_form_enabled" value="1"' . $custom_form_enabled_checked . ' /></div>
+                    <div class="switch"><input type="checkbox" class="" id="custom_form_enabled" name="custom_form_enabled" value="1"' . $custom_form_enabled_checked . ' aria-describedby="custom_form_enabled_help" /></div>
                     <label for="custom_form_enabled">' . lang('Enable Form') . '</label> 
                 </div>
+                <div class="form-text" id="custom_form_enabled_help">' . h(lang('While the form is off, senders cannot change or delete the answers they sent.')) . '</div>
                 ' . pg_page_form_awaits_reply_row($custom_form_properties, ($page_type == 'custom form') ? $page_id : 0, $posted) . '
             </div>
             <div class="col-12 my-3' . $custom_form_quiz_row_style . '" id="custom_form_quiz_row">
@@ -2147,10 +2243,13 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 . '</div>';
         }
 
+        // The three contact group lists below are drawn from one read.
+        $contact_group_choices = pg_contact_group_choices($user);
+
         $output_forms_page_type_properties .=
             '<div class="col-12 md:col-6 lg:col-4 my-3' . $custom_form_contact_group_id_row_style . '" id="custom_form_contact_group_id_row">
                 <label class="form-label" for="custom_form_contact_group_id">' . lang('Add to Contact Group') . '</label>
-                <select class="form-control" id="custom_form_contact_group_id" name="custom_form_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['contact_group_id'] ?? ''), $user) . '</select>
+                <select class="form-control" id="custom_form_contact_group_id" name="custom_form_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['contact_group_id'] ?? ''), $user, $contact_group_choices) . '</select>
                 ' . $custom_form_double_opt_in_switch . '
             </div>
             <div class="col-12 my-3' . $custom_form_submitter_email_row_style . '" id="custom_form_submitter_email_row">
@@ -2403,7 +2502,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                                         <div class="row p-1 border border-1 rounded-4 bg-1">
                                             <div class="col-12 lg:col-6 my-1">
                                                 <label class="form-label" for="custom_form_confirmation_alternative_page_contact_group_id">' . lang('If Contact Group') . '</label>
-                                                <select class="form-control" id="custom_form_confirmation_alternative_page_contact_group_id" name="custom_form_confirmation_alternative_page_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['confirmation_alternative_page_contact_group_id'] ?? ''), $user) . '</select>
+                                                <select class="form-control" id="custom_form_confirmation_alternative_page_contact_group_id" name="custom_form_confirmation_alternative_page_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['confirmation_alternative_page_contact_group_id'] ?? ''), $user, $contact_group_choices) . '</select>
                                             </div>
                                             <div class="col-12 lg:col-6 my-1">
                                                 <label class="form-label" for="custom_form_confirmation_alternative_page_id">' . lang('Then Go to Page') . '</label>
@@ -2463,7 +2562,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                                         <div class="row p-1 border border-1 rounded-4 bg-1">
                                             <div class="col-12 lg:col-6 my-1">
                                                 <label class="form-label" for="custom_form_return_alternative_page_contact_group_id">' . lang('If Contact Group') . '</label>
-                                                <select class="form-control" id="custom_form_return_alternative_page_contact_group_id" name="custom_form_return_alternative_page_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['return_alternative_page_contact_group_id'] ?? ''), $user) . '</select>
+                                                <select class="form-control" id="custom_form_return_alternative_page_contact_group_id" name="custom_form_return_alternative_page_contact_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Contact Group')) )) . '-</option>' . select_contact_group(($custom_form_properties['return_alternative_page_contact_group_id'] ?? ''), $user, $contact_group_choices) . '</select>
                                             </div>
                                             <div class="col-12 lg:col-6 my-1">
                                                 <label class="form-label" for="custom_form_return_alternative_page_id">' . lang('Then Go to Page') . '</label>
@@ -2615,66 +2714,11 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
     }
     
     if (CALENDARS == true) {
-        // get calendars so user can select calendars for calendar view and calendar event view
-        $query =
-            "SELECT
-               id,
-               name
-            FROM calendars
-            ORDER BY name";
-        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-        
-        $calendars = array();
-        
-        while ($row = mysqli_fetch_assoc($result)) {
-            $calendars[] = $row;
-        }
-        
-        $calendar_view_calendar_check_boxes = '';
-        $calendar_event_view_calendars_check_boxes = '';
-        
-        // loop through all calendars in order to check if user has access to calendar and if calendar should be checked
-        foreach ($calendars as $calendar) {
-            // if user has access to calendar, then continue
-            if (validate_calendar_access($calendar['id']) == true) {
-                // check if calendar should be checked for calendar view
-                $query =
-                    "SELECT calendar_id
-                    FROM calendar_views_calendars_xref
-                    WHERE
-                        (calendar_id = ?)
-                        AND (page_id = ?)";
-                $result = db_q($query, array((string) $calendar['id'], (string) $page_id)) or output_error('Query failed.');
-                
-                $checked = '';
-                
-                // if calendar should be checked, then prepare checkbox to be checked
-                if (pg_page_form_redraw_box($posted, 'calendar_view_calendar_' . $calendar['id'], mysqli_num_rows($result) > 0)) {
-                    $checked = ' checked="checked"';
-                }
-                
-                $calendar_view_calendar_check_boxes .= '<div class="form-field"><input type="checkbox" id="calendar_view_calendar_' . $calendar['id'] . '" name="calendar_view_calendar_' . $calendar['id'] . '" value="1"' . $checked . ' class="check multiselect-checkbox" /><label class="" for="calendar_view_calendar_' . $calendar['id'] . '">' . h($calendar['name']) . '</label></div>';
-                
-                // check if calendar should be checked for calendar event view
-                $query =
-                    "SELECT calendar_id
-                    FROM calendar_event_views_calendars_xref
-                    WHERE
-                        (calendar_id = ?)
-                        AND (page_id = ?)";
-                $result = db_q($query, array((string) $calendar['id'], (string) $page_id)) or output_error('Query failed.');
-                
-                $checked = '';
-                
-                // if calendar should be checked, then prepare checkbox to be checked
-                if (pg_page_form_redraw_box($posted, 'calendar_event_view_calendar_' . $calendar['id'], mysqli_num_rows($result) > 0)) {
-                    $checked = ' checked="checked"';
-                }
-                
-                $calendar_event_view_calendar_check_boxes .= '<div class="form-field"><input type="checkbox" id="calendar_event_view_calendar_' . $calendar['id'] . '" name="calendar_event_view_calendar_' . $calendar['id'] . '" value="1"' . $checked . ' class="check multiselect-checkbox" /><label class="" for="calendar_event_view_calendar_' . $calendar['id'] . '">' . h($calendar['name']) . '</label></div>';
-            }
-        }
-        
+        // get the check boxes of the calendars for calendar view and calendar event view
+        $calendar_check_boxes = pg_page_form_calendar_check_boxes($page_id, $posted);
+        $calendar_view_calendar_check_boxes = $calendar_check_boxes['calendar view'];
+        $calendar_event_view_calendar_check_boxes = $calendar_check_boxes['calendar event view'];
+
         // if notes is enabled for calendar event view prepare to check checkbox
         if (($calendar_event_view_properties['notes'] ?? '') == 1) {
             $calendar_event_view_notes_checked = ' checked="checked"';
@@ -2935,6 +2979,55 @@ function pg_page_form_page_field($name, $value, $types = '', $label = '')
     }
 
     return '<select class="form-control" id="' . h($name) . '" name="' . h($name) . '"><option value="">-' . $label . '-</option>' . select_page($value, $types) . '</select>';
+}
+
+/**
+ * One product group setting of the page form: the select, and under it what
+ * is wrong with a stored group its list does not offer. That group stays
+ * chosen, so a save that does not touch the field changes nothing.
+ *
+ * @param string $name      The posted name, also the field's id
+ * @param mixed  $value     The stored group id
+ * @param bool   $with_sets Whether the list offers variant sets
+ * @param string $label     The select's empty option
+ * @return string
+ */
+function pg_page_form_group_field($name, $value, $with_sets, $label)
+{
+    $options = get_product_group_options($value, 0, 0, 0, array(), $with_sets, 'text', false, true, false);
+    $id = is_scalar($value) ? (int) $value : 0;
+    $note = '';
+
+    if (($id > 0) && (strpos($options, '<option value="' . $id . '" selected>') === false)) {
+        $kept = pg_page_form_group_kept($id, db_item("SELECT name, display_type FROM product_groups WHERE id = '" . $id . "'"), $with_sets);
+        $options .= '<option value="' . $id . '" selected>' . h($kept['label']) . '</option>';
+        $note = $kept['note'];
+    }
+
+    return '<select class="form-control" id="' . h($name) . '" name="' . h($name) . '"' . (($note !== '') ? ' aria-describedby="' . h($name) . '_note"' : '') . '><option value="">-' . h($label) . '-</option>' . $options . '</select>'
+        . (($note !== '') ? '<div class="form-text" id="' . h($name) . '_note">' . h($note) . '</div>' : '');
+}
+
+/**
+ * How a stored product group that a page setting's list does not offer is
+ * named there, and why it is not offered. Pure.
+ *
+ * @param int        $id
+ * @param array|null $group     name and display_type; no row when it is gone
+ * @param bool       $with_sets Whether the list offers variant sets
+ * @return array label and note, plain text
+ */
+function pg_page_form_group_kept($id, $group, $with_sets)
+{
+    if (!is_array($group)) {
+        return array('label' => $id . ' ' . lang('(deleted)'), 'note' => lang('The product group is not there any more. The page keeps it until you choose another one.'));
+    }
+
+    if (!$with_sets && ($group['display_type'] === 'select')) {
+        return array('label' => $group['name'], 'note' => lang('This product group holds the variants of one product. The page keeps it until you choose another one.'));
+    }
+
+    return array('label' => $group['name'], 'note' => lang('This product group is under none of the groups in the list. The page keeps it until you choose another one.'));
 }
 
 /**
@@ -3812,9 +3905,11 @@ function pg_page_form_type_properties_from_post($page_type, $page_id, $source = 
 function pg_page_form_offered_form_list_views($user)
 {
     $folders_that_user_has_access_to = array();
+    $judged = array();
 
     if ($user['role'] == 3) {
         $folders_that_user_has_access_to = get_folders_that_user_has_access_to($user['id']);
+        $judged = pg_page_draft_judged_folders();
     }
 
     $form_list_views = db_items(
@@ -3842,7 +3937,7 @@ function pg_page_form_offered_form_list_views($user)
     $offered = array();
 
     foreach ($form_list_views as $form_list_view) {
-        if ((check_folder_access_in_array($form_list_view['folder_id'], $folders_that_user_has_access_to) == true) && (isset($form_fields[$form_list_view['custom_form_page_id']]) == true)) {
+        if ((check_folder_access_in_array($judged[(int) $form_list_view['page_id']] ?? $form_list_view['folder_id'], $folders_that_user_has_access_to) == true) && (isset($form_fields[$form_list_view['custom_form_page_id']]) == true)) {
             $form_list_view['form_fields'] = $form_fields[$form_list_view['custom_form_page_id']];
             $offered[] = $form_list_view;
         }
@@ -4909,31 +5004,6 @@ function pg_page_rename_notice($said, $location, $edit_url)
 }
 
 /**
- * Whether a page has nothing to be drawn in: no page style of its own, none
- * on its folder or above, and no layout made in the Page Design Studio.
- * Visitors are then answered with an empty page. Pure.
- *
- * @param int    $page_style   page.page_style
- * @param int    $folder_style get_style() of the page's folder
- * @param string $tree_code    page.page_tree_code
- * @return bool
- */
-function pg_page_form_design_missing($page_style, $folder_style, $tree_code)
-{
-    return ((int) $page_style === 0) && ((int) $folder_style === 0) && (trim((string) $tree_code) === '');
-}
-
-/**
- * The sentence for such a page, on Edit Page and after Create Page.
- *
- * @return string plain text
- */
-function pg_page_form_design_missing_text()
-{
-    return lang('This page has no page style, so visitors see an empty page. Choose a page style here, or make the page in the Page Design Studio instead: open your design there and press "Add Page".');
-}
-
-/**
  * The number boxes of the System Options a save refuses, as field id =>
  * message: a quiz pass percentage outside 0-100, a day count that is not a
  * whole number of 0 or more (trial, private access and offer length, read
@@ -5221,6 +5291,24 @@ function pg_page_form_style_ok($posted, $device, $style, $stored, $mobile_on)
     }
 
     return ($layout !== 'one_column_mobile') && ($layout !== 'visual_designer');
+}
+
+/**
+ * The two style ids a new page is stored with. A basic user chooses none: a
+ * style named in the request is not taken, and 0, never NULL, says that the
+ * page takes its folder's. Pure.
+ *
+ * @param int   $role   The user's role
+ * @param array $source The submitted fields
+ * @return string[] page_style, mobile_style_id
+ */
+function pg_page_form_new_page_styles($role, $source)
+{
+    if ((int) $role >= 3) {
+        return array('0', '0');
+    }
+
+    return array((string) (int) ($source['style'] ?? 0), (string) (int) ($source['mobile_style_id'] ?? 0));
 }
 
 /**

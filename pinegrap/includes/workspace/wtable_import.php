@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // How a cell is read as a date or a number.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
 
 /**
  * The column types an import guesses or lets the person choose; a list is
@@ -69,6 +70,8 @@ function ws_wtable_import_names($header)
     $most = ws_wtable_limits()['name'];
     $names = array();
     $seen = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach (array_values((array) $header) as $i => $name) {
         $name = trim(preg_replace('/\s+/u', ' ', (string) $name));
@@ -289,6 +292,8 @@ function ws_wtable_import_guess($values, $known = null)
         return array('type' => 'checkbox', 'options' => array());
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach (array('date', 'money', 'number', 'status') as $type) {
         if ($type === 'money') {
             $marked = array();
@@ -422,6 +427,8 @@ function ws_wtable_import_options($type, $values, $currency = '')
         case 'status':
             $labels = array();
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             foreach ($values as $value) {
                 $labels[ws_fold($value)] = isset($labels[ws_fold($value)]) ? $labels[ws_fold($value)] : $value;
             }
@@ -486,6 +493,11 @@ function ws_wtable_import_cell($column, $text, $people = array())
             return (abs($minor) >= 1e15) ? (($minor < 0) ? -1e15 : 1e15) : (int) $minor;
 
         case 'date':
+            // Zeros only are how other systems write "no date".
+            if (pg_date_input_zero($text)) {
+                return null;
+            }
+
             $date = ws_wtable_import_date($text);
 
             if ($date === null) {
@@ -499,6 +511,8 @@ function ws_wtable_import_cell($column, $text, $people = array())
             return (($date['time'] === '') || ($date['time'] === '00:00')) ? $date['date'] : $text;
 
         case 'status':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             foreach ((array) ($options['choices'] ?? array()) as $choice) {
                 if ((ws_fold((string) $choice['label']) === ws_fold($text)) || ((string) $choice['key'] === $text)) {
                     return (string) $choice['key'];
@@ -513,6 +527,8 @@ function ws_wtable_import_cell($column, $text, $people = array())
             return ($tick === null) ? $text : $tick;
 
         case 'person':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return $people[ws_fold($text)] ?? (ctype_digit($text) ? (int) $text : $text);
 
         case 'link':
@@ -523,6 +539,8 @@ function ws_wtable_import_cell($column, $text, $people = array())
         // the store refuses it (not_row).
         case 'row':
             $rows = (array) ($people[WS_WTABLE_LINKS_KEY][(string) ($column['id'] ?? '')] ?? array());
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $folded = ws_fold($text);
 
             return $rows[$folded] ?? ($rows['#' . ltrim($folded, '#')] ?? $text);
@@ -623,6 +641,8 @@ function ws_wtable_import_currencies()
  */
 function ws_wtable_import_match($names, $columns, $known = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $key = function ($name) {
         return ws_fold(trim(preg_replace('/\s+/u', ' ', (string) $name)));
     };
@@ -804,8 +824,8 @@ function ws_wtable_import_utf16($bytes)
  */
 function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0, $encoding = '')
 {
-    $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'table' => array(), 'more' => false, 'set' => null);
+    $fail = function ($error, $set = null) {
+        return array('ok' => false, 'error' => $error, 'table' => array(), 'more' => false, 'set' => $set);
     };
 
     if (!preg_match('/\.(csv|tsv|xlsx|xlsm|xls|ods)$/i', (string) $file_name)) {
@@ -836,7 +856,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0, $encod
     $utf16 = '';
 
     if (pg_csv_picked_set($encoding) === null) {
-        return $fail(pg_csv_open_message('set'));
+        return $fail(pg_csv_open_message('set'), pg_csv_read_state('', 'pick', 'set'));
     }
 
     if (!$spreadsheet && (($head = @file_get_contents($csv, false, null, 0, 2)) !== false)
@@ -870,7 +890,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0, $encod
     if (!$handle) {
         $copy && @unlink($csv);
 
-        return $fail(($set['error'] === 'letters') ? pg_csv_open_message('letters', $set) : lang('The file could not be read.'));
+        return $fail(($set['error'] === 'letters') ? pg_csv_open_message('letters', $set) : lang('The file could not be read.'), $set);
     }
 
     $set = ($utf16 !== '') ? pg_csv_read_state($utf16, 'mark') : ($spreadsheet ? null : $set);
@@ -1018,7 +1038,7 @@ function ws_wtable_import_note_cell($text, $names = array())
         return $match[2] . ':' . $match[3];
     }, (string) $text);
 
-    $text = preg_replace('/\[([^\]]*)\]\([^)\s]*\)/u', '$1', $text);
+    $text = preg_replace('/\[([^\]]*|' . pg_markdown_words_nested() . ')\]\([^)\s]*\)/u', '$1', $text);
     $text = trim($text);
 
     while (preg_match('/^(\*\*|__|~~|==|`|\*|_)(\S(?:.*\S)?)\1$/us', $text, $match)) {
@@ -1313,6 +1333,7 @@ function ws_wtable_import_message_read($viewer, $message_id, $sheet, $max, $enco
     }
 
     if (preg_match('/\.xlsx$/i', $name)) {
+        pg_office_load();
         $zip = pg_office_open($path, $error);
         $types = $zip ? array_column(pg_office_xlsx_sheets($zip, $refused), 'type') : array();
 
@@ -1349,6 +1370,8 @@ function ws_wtable_import_people($viewer = null, $columns = array())
     foreach ((array) ws_team_members() as $person) {
         foreach (array('name', 'username') as $key) {
             if (isset($person[$key]) && ((string) $person[$key] !== '')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
                 $people[ws_fold((string) $person[$key])] = (int) $person['id'];
             }
         }
@@ -1371,7 +1394,7 @@ function ws_wtable_import_people($viewer = null, $columns = array())
  * @param array $table ws_wtable()
  * @param array $rows  the file's rows, header left out
  * @param array $map   file column index => column id
- * @return array added, updated (rows changed by their key), refused (list of line, error, errors), refused_count
+ * @return array added, updated (rows changed by their key), refused (list of line, error, errors), refused_count, erased (rows of the kept file left out for an erasure, when there are any)
  */
 function ws_wtable_import_rows($viewer, $table, $rows, $map)
 {
@@ -1402,8 +1425,24 @@ function ws_wtable_import_rows($viewer, $table, $rows, $map)
     };
 
     ws_wtable_row_announce_quiet(true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+    $mark = ws_wtable_import_mark_path();
+    $held = false;
 
     foreach (array_values($rows) as $i => $row) {
+        if ($held) {
+            fclose($held);
+        }
+
+        // Held until the row is written: an erasure finds it whole or it is
+        // not written.
+        $held = ($mark !== '') ? pg_import_mark_hold($mark) : false;
+
+        if (($mark !== '') && (($row === array()) || pg_import_marked(pg_import_marks_read($mark), $row))) {
+            $report['erased'] = ($report['erased'] ?? 0) + 1;
+            continue;
+        }
+
         $cells = ws_wtable_import_row_cells($row, $map, $columns, $people);
         $filled = ws_wtable_import_filled($row, $map, $cells);
 
@@ -1448,6 +1487,10 @@ function ws_wtable_import_rows($viewer, $table, $rows, $map)
             $report['refused_count'] += count($rows) - $i - 1;
             break;
         }
+    }
+
+    if ($held) {
+        fclose($held);
     }
 
     ws_wtable_row_announce_quiet(false);
@@ -1681,6 +1724,8 @@ function ws_wtable_import_suggest($names, $rows, $known = null)
     $headings = array();
     $used = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ($names as $index => $name) {
         $heading = ws_wtable_import_heading($name);
 
@@ -1886,6 +1931,17 @@ function ws_wtable_import_kept()
         return null;
     }
 
+    // A row an erasure marked keeps its place and nothing else, so that no
+    // choice of a column is made from it either.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+    $marks = pg_import_marks_read(ws_wtable_import_mark_path());
+
+    foreach ($marks ? array_keys($table) : array() as $i) {
+        if (($i > 0) && pg_import_marked($marks, (array) $table[$i])) {
+            $table[$i] = array();
+        }
+    }
+
     return array(
         'file'  => (string) $kept['file'],
         'table' => (int) $kept['table'],
@@ -1898,6 +1954,19 @@ function ws_wtable_import_kept()
     );
 }
 
+/**
+ * The mark of erased addresses beside the kept file, '' without one.
+ *
+ * @return string
+ */
+function ws_wtable_import_mark_path()
+{
+    $kept = $_SESSION['software']['ws_wtable_import'] ?? null;
+    $path = ws_wtable_import_kept_path(is_array($kept) ? (string) ($kept['path'] ?? '') : '');
+
+    return ($path === '') ? '' : $path . '.erased';
+}
+
 /** Forget the kept file and delete it. */
 function ws_wtable_import_drop()
 {
@@ -1906,6 +1975,7 @@ function ws_wtable_import_drop()
 
     if ($path !== '') {
         @unlink($path);
+        @unlink($path . '.erased');
     }
 
     unset($_SESSION['software']['ws_wtable_import']);
@@ -1962,7 +2032,15 @@ function ws_wtable_import_report_text($report)
 {
     $updated = (int) ($report['updated'] ?? 0);
 
+    if (!empty($report['erased'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+        $erased = pg_import_erased_count_text($report['erased']);
+        unset($report['erased']);
+
+        return ws_wtable_import_report_text($report) . ' ' . $erased;
+    }
+
     return ($updated > 0)
-        ? lang(array('string' => '{var:1} rows were imported and {var:2} rows were changed by their key.', 'vars' => array((int) $report['added'], $updated)))
-        : lang(array('string' => '{var:1} rows were imported.', 'vars' => (int) $report['added']));
+        ? lang(array('string' => '{var:1} row{suffix:1} imported and {var:2} row{suffix:2} changed by key.', 'vars' => array((int) $report['added'], $updated), 'suffix' => array(((int) $report['added'] === 1) ? '' : 's', ((int) $updated === 1) ? '' : 's')))
+        : (((int) $report['added'] === 1) ? lang('1 row was imported.') : lang(array('string' => '{var:1} rows were imported.', 'vars' => (int) $report['added'])));
 }

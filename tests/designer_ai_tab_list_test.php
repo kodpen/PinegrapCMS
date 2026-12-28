@@ -172,3 +172,54 @@ function test_designer_ai_tab_list_card_buttons_wrap()
 
 	pg_assert_true((bool) preg_match('/^\.sd-ai-prop-btns\s*\{[^}]*flex-wrap:\s*wrap/m', $css), '.sd-ai-prop-btns wraps');
 }
+
+function test_designer_ai_tab_list_marks_of_lines_written_while_it_works()
+{
+	$got = designer_ai_tab_list_test_node('var lines = [{ id: 1, added: "waiting" }, { id: 2, added: "waiting" }, { id: 3 }];'
+		. 'var first = L.marks(lines, [{ id: 1, mark: "taken" }, { id: 9, mark: "waiting" }]);'
+		. 'var kept = lines.map(function (l) { return l.added || ""; });'
+		. 'out = [first, kept, L.marks(lines, [{ id: 2, mark: "" }]), lines[1].added, L.marks(lines, undefined), L.marks(lines, [{ id: 3, mark: "" }])];');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, array('taken', 'waiting', ''), true, '', false, false), $got, 'a mark follows the site; one that is lost says the line was asked on its own');
+}
+
+function test_designer_ai_tab_list_stop_stands_beside_send()
+{
+	$tab = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
+
+	pg_assert_contains("el.halt.hidden = !joins;", $tab, 'Stop has its own button while a line may still go');
+	pg_assert_contains("return state.scope !== 'site';", $tab, 'words for the whole design go into no work');
+	pg_assert_contains("if (req && !takesLines()) {", $tab, 'Send stays Send for the others');
+	pg_assert_contains('if (resp.added) {', $tab, 'a line taken in draws no second request');
+}
+
+// The Studio's look at a running request says how it stands and carries
+// nothing on; a call without it carries it on.
+function test_designer_ai_tab_list_look_carries_nothing()
+{
+	$source = pg_test_function_source('pg_design_ai_status', 'includes/designer_ai.php');
+	$run = function ($look) use ($source) {
+		$names = array('pg_design_ai_request' => 'return array("id" => $a, "status" => "running", "agent" => "ai");',
+			'pg_design_ai_is_design_request' => 'return true;', 'pg_design_ai_workspace' => 'return true;', 'pg_design_ai_in_steps' => 'return true;',
+			'pg_design_ai_request_present' => 'return $a;', 'ws_ai_kick' => '$GLOBALS["tab_look_kicks"]++;', 'pg_design_ai_site_fault' => '', 'ws_claude_dispatch' => '');
+		$space = 'tab_look_' . (int) $look;
+		$code = 'namespace ' . $space . '; use Throwable; const WS_AI_BUDGET = 20; ';
+
+		foreach ($names as $name => $body) {
+			$code .= 'function ' . $name . '($a = null, $b = null) { ' . $body . ' } ';
+		}
+
+		$GLOBALS['tab_look_kicks'] = 0;
+		eval($code . $source);
+		$state = call_user_func($space . '\pg_design_ai_status', array('id' => 3), 7, $look);
+
+		return array($GLOBALS['tab_look_kicks'], $state['request']['status']);
+	};
+
+	pg_assert_same(array(0, 'running'), $run(true));
+	pg_assert_same(array(1, 'running'), $run(false));
+}

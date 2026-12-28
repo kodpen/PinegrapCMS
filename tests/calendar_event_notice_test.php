@@ -212,8 +212,9 @@ function test_calendar_event_notice_switch_at_every_place()
 	pg_assert_same(2, substr_count($edit, 'pg_calendar_event_notice_before('), 'the save and the delete');
 	pg_assert_contains('SELECT show_start_time, show_end_time FROM calendar_events', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php'), 'the times an event shows are read');
 	pg_assert_true(strpos($edit, 'pg_calendar_event_notice_before(') < strpos($edit, 'DELETE FROM calendar_events WHERE'), 'read before the event is gone');
-	pg_assert_true(strpos($remove, 'pg_calendar_event_notice_before(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'));
-	pg_assert_true(strpos($remove, 'pg_calendar_event_notice_remove_question(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'), 'Remove asks first');
+	$takes = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_remove.php');
+	pg_assert_true(strpos($takes, 'pg_calendar_event_notice_before(') < strpos($takes, 'INSERT INTO calendar_event_exceptions'));
+	pg_assert_true(strpos($remove, 'pg_calendar_event_notice_remove_question(') < strpos($remove, 'pg_calendar_event_date_remove('), 'Remove asks first');
 	pg_assert_same(4, substr_count($api, "!empty(\$params['notify_reserved'])"), 'the change and the delete ask, and answer the counts to who asked');
 	pg_assert_false(strpos($card, 'pg_calendar_event_notice'), 'a change card tells nobody');
 

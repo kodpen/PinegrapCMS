@@ -6,7 +6,7 @@ module: assistant_panel
 
 ## What does the card show?
 - One card per `ws_ai_drafts` row of the answer (a plain task; one with steps, labels or more is a change card: `workspace/assistant-whole-task.md`), built by `ws_talk_task_card()` (`includes/workspace/assistant_talk_cards.php`) from `ws_claude_drafts_map()`, in a change card's shape: "Task: <title>", rows People, Due date, Priority (not when normal), then its words.
-- Waiting, for who may post in the talk: "Open the task" (fill, the card's open button) and Dismiss. Opened: "Opened as T-12 by Zehra · Open the task" linking `workspace_tasks.php?task=`. Set aside: "Set aside by Zehra". Accepted with no task yet: "Being applied…".
+- Waiting, for who may post in the talk: "Open the task" (fill, the card's open button) and Dismiss. Opened: "Opened as T-12 by Zehra · Open the task" linking `workspace_tasks.php?task=`. Dismissed: "Dismissed by Zehra". An arrow opens a decided one to read (`workspace/assistant-asking-cards.md`). Accepted with no task yet: "Being applied…".
 
 ## How is it decided?
 - Its id is the string `task:<draft id>` (`WS_TALK_TASK_CARD`), so `ws_talk_bulk_takes()` never counts it: "Apply all" and "Dismiss all" leave it, and `ws_talk_decide_all()` keeps it in the answer's list (`ws_talk_answer_task_cards()`).

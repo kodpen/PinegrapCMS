@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A function's source without its comment lines.
@@ -57,7 +58,7 @@ function test_workspace_flow_record_get_kinds()
 {
 	$fields = ws_flow_record_get_fields();
 
-	pg_assert_same(array('order', 'product', 'contact', 'booking', 'task', 'form', 'cart_quote'), array_keys($fields));
+	pg_assert_same(array('order', 'product', 'contact', 'booking', 'task', 'form', 'cart_quote', 'erp_invoice'), array_keys($fields));
 
 	foreach ($fields as $kind => $info) {
 		pg_assert_true($info['label'] !== '', $kind);
@@ -232,4 +233,31 @@ function test_workspace_flow_record_get_reach_source()
 
 	pg_assert_contains('ws_step_record_get_do($owner, $action)', $run);
 	pg_assert_contains("'record_get'", workspace_flow_record_get_test_source('ws_step_check'));
+}
+
+// A stored code of a record is given by its name too, beside the code, and
+// a condition on it is said by the name.
+function test_workspace_flow_record_get_codes_have_words()
+{
+	$task = ws_step_record_get_data('task', array('id' => 2, 'title' => 'Call', 'status' => 'doing', 'priority' => 'urgent'));
+
+	pg_assert_same(array('doing', ws_task_statuses()['doing'], 'urgent', ws_task_priorities()['urgent']), array($task['status'], $task['status_text'], $task['priority'], $task['priority_text']));
+	pg_assert_same('', ws_step_record_get_data('order', null)['status_text'], 'no record, no word');
+	pg_assert_same('of_later', ws_step_record_get_data('order', array('id' => 1, 'status' => 'of_later'))['status_text'], 'a code without a name as it is');
+
+	foreach (array_keys(ws_flow_record_get_fields()) as $kind) {
+		$outputs = array_column(ws_flow_record_get_outputs($kind), null, 'key');
+
+		foreach (ws_flow_code_record_fields($kind) as $key => $list) {
+			pg_assert_same(ws_flow_code_names($list), $outputs[$key]['values'], $kind . '.' . $key);
+			pg_assert_true(isset($outputs[$key . '_text']), $kind . '.' . $key);
+			pg_assert_same(array_keys($outputs[$key]['values']), array_map('strval', array_column(ws_step_records_find_choices($kind, $key), 'key')), $kind . '.' . $key . ': the names the finding box offers');
+		}
+	}
+
+	$graph = array('nodes' => array(array('id' => 'read_1', 'kind' => 'record_get', 'label' => 'Task', 'x' => 0, 'y' => 0, 'config' => array('record' => 'task'))), 'edges' => array());
+	$held = ws_flow_condition_value_holds(array('ref' => '{{node.read_1.status}}', 'op' => 'eq', 'value' => 'doing'), array('read_1' => array('status' => 'doing')), $graph, null);
+
+	pg_assert_true($held['holds'], 'the code is compared');
+	pg_assert_contains(ws_task_statuses()['doing'], $held['text']);
 }

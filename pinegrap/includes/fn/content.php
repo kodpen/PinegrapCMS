@@ -260,13 +260,20 @@ function pg_menu_item_link_note(array $item, $offline)
  * Whether the pages of a folder are offline: the Recycle Bin or below it,
  * or the drafts folder.
  *
- * @param int $folder_id
+ * @param int      $folder_id
+ * @param int|null $draft_folder_id  pg_page_draft_folder_id(), for a caller
+ *                                   that asks for many items: on a site with
+ *                                   no drafts folder each call reads it again
  * @return bool
  */
-function pg_menu_page_offline($folder_id)
+function pg_menu_page_offline($folder_id, $draft_folder_id = null)
 {
     if (function_exists('pg_folder_binned') && pg_folder_binned($folder_id)) {
         return true;
+    }
+
+    if ($draft_folder_id !== null) {
+        return ($draft_folder_id > 0) && ((int) $folder_id === (int) $draft_folder_id);
     }
 
     return function_exists('pg_page_is_draft') && pg_page_is_draft($folder_id);
@@ -698,6 +705,48 @@ function pg_page_region_read_sql($column = 'pregion_page')
                 WHERE page_tree_code IS NOT NULL AND page_tree_code <> '' AND $none))";
 }
 
+/**
+ * The classes a classic menu gives an item, on its <li> and its link: its
+ * level, the page shown, its place, its sub-items and its own Class field.
+ * The Menu widget's __menu_item_class is the same text. Pure.
+ *
+ * @param string|null $own           the item's Class field
+ * @param bool        $top_level
+ * @param bool        $current       links to the page shown
+ * @param string|null $active_class  the menu's class of its current item
+ * @param bool        $first         the first item drawn on its level
+ * @param bool        $parent        has items under it
+ * @return string
+ */
+function pg_menu_item_class($own, $top_level, $current, $active_class, $first, $parent)
+{
+    return implode(' ', array_filter(array(
+        $top_level ? 'top_level' : '',
+        $current ? 'current' : '',
+        $current ? (string) $active_class : '',
+        $first ? 'first' : '',
+        $parent ? 'parent' : '',
+        (string) $own,
+    ), 'strlen'));
+}
+/**
+ * The script line that starts a classic menu's effect (software.init_menu(),
+ * frontend.src.js) on the list with the id software_menu_<name>; '' for a
+ * menu with no effect. Pure.
+ *
+ * @param array $menu  name, effect, first_level_popup_position, second_level_popup_position
+ * @return string
+ */
+function pg_menu_effect_script($menu)
+{
+    if ($menu['effect'] == 'Pop-up') {
+        return '<script>software.init_menu({name: "' . escape_javascript($menu['name']) . '", effect: "popup", first_level_popup_position: "' . mb_strtolower((string) $menu['first_level_popup_position']) . '", second_level_popup_position: "' . mb_strtolower((string) $menu['second_level_popup_position']) . '"})</script>';
+    }
+    if ($menu['effect'] == 'Accordion') {
+        return '<script>software.init_menu({name: "' . escape_javascript($menu['name']) . '", effect: "accordion"})</script>';
+    }
+    return '';
+}
 // Outputs dynamic menu system using values from the database.
 // We don't currently support multiple menu items being set as the current menu item
 // because it causes problems for the accordion menu.  The logic for the accordion menu
@@ -766,48 +815,9 @@ function get_menu_content($menu_id, $parent_id = 0, $current_menu_item_id = 0, $
             } else {
                 $output_link_href = 'javascript:void(0)';
             }
-            // Create variable that we will use to build all of the classes that should exist for this menu item.
-            $output_menu_item_class = '';
-            // If this is a top-level menu item, then add class for that.
-            if ($parent_id == 0) {
-                $output_menu_item_class .= 'top_level';
-            }
-            // If this menu item is for the page that the visitor is currently on, then output current class.
-            if ($menu_item['id'] == $current_menu_item_id) {
-                // If there are other classes for this menu item, then add space for separation.
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= 'current';
-                if ($menu['active_item_class']) {
-                    $output_menu_item_class .= ' ' . $menu['active_item_class'];
-                }
-            }
-            // If this is the first menu item at this level, then output first class.
-            if ($first_menu_item == true) {
-                // If there are other classes for this menu item, then add space for separation.
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= 'first';
-                // Update variable so that we will know that the next menu item is not first.
-                $first_menu_item = false;
-            }
-            // If this menu item has a menu under it, then output parent class.
-            if ($sub_menu_exists == true) {
-                // If there are other classes for this menu item, then add space for separation.
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= 'parent';
-            }
-            // If there is a custom class, append it.
-            if ($menu_item['class'] != '') {
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= $menu_item['class'];
-            }
+            $output_menu_item_class = pg_menu_item_class($menu_item['class'], $parent_id == 0, $menu_item['id'] == $current_menu_item_id,
+                $menu['active_item_class'], $first_menu_item, $sub_menu_exists);
+            $first_menu_item = false;
             // If there is at least one class for the menu item, then prepare attribute.
             $output_li_class_attr = '';
             if ($output_menu_item_class != '') {
@@ -831,71 +841,57 @@ function get_menu_content($menu_id, $parent_id = 0, $current_menu_item_id = 0, $
     $output .= '</ul>';
     return $output;
 }
-// get options for parent menu item liveform pick list
+/**
+ * The options of the parent pick list of a menu item: "-None-", then the
+ * items of the menu in printing order, indented by level. The item edited and
+ * everything under it is left out: it cannot be its own parent. Drawn from
+ * pg_menu_tree(), so a menu of any size takes the same two queries; for a
+ * screen that draws the form, not for a save path.
+ *
+ * @param int $menu_id
+ * @param int $exception_menu_item_id  the item edited, 0 for a new one
+ * @param int $parent_id               the item whose sub-items are listed
+ * @param int $level                   1 = top
+ * @param int $selected_id             the item preselected
+ * @return string  option tags
+ */
 function get_menu_item_options($menu_id, $exception_menu_item_id = 0, $parent_id = 0, $level = 1, $selected_id = 0)
 {
-    $options = '';
-    // if this is the first level, then add -None- option
-    if ($level == 1) {
-        $options .= '<option value="0">-' . lang('None') . '-</option>';
-    }
-    // get menu items
-    $query = "SELECT
+    $tree = pg_menu_tree($menu_id);
 
-            id,
+    return pg_menu_item_options_from_tree($tree['children'], $exception_menu_item_id, $parent_id, $level, $selected_id);
+}
 
-            name
+/**
+ * get_menu_item_options() over the rows already read. Pure.
+ *
+ * @param array $children  parent id => its items in printing order (pg_menu_tree())
+ * @param int   $exception_menu_item_id
+ * @param int   $parent_id
+ * @param int   $level
+ * @param int   $selected_id
+ * @return string  option tags
+ */
+function pg_menu_item_options_from_tree(array $children, $exception_menu_item_id = 0, $parent_id = 0, $level = 1, $selected_id = 0)
+{
+    // The first level starts with the -None- option.
+    $options = ($level == 1) ? '<option value="0">-' . lang('None') . '-</option>' : '';
+    $indent = str_repeat('&nbsp;&nbsp;&nbsp;&nbsp;', max(0, $level - 1));
+    $items = isset($children[(int) $parent_id]) ? $children[(int) $parent_id] : array();
 
-        FROM menu_items
-
-        WHERE
-
-            (menu_id = ?)
-
-            AND (id != ?)
-
-            AND (parent_id = ?)
-
-        ORDER BY sort_order, id";
-    $result = db_q($query, array((string) $menu_id, (string) $exception_menu_item_id, (string) $parent_id)) or output_error(lang('Query failed.'));
-    $menu_items = array();
-    // loop through menu items in order to build array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $menu_items[] = $row;
-    }
-    // loop through menu items in order to get options
-    foreach ($menu_items as $menu_item) {
-        $indent = '';
-        // create indent
-        for ($i = 2; $i <= $level; $i++) {
-            $indent .= '&nbsp;&nbsp;&nbsp;&nbsp;';
+    foreach ($items as $item) {
+        if ((int) $item['id'] === (int) $exception_menu_item_id) {
+            continue;
         }
-        if ($selected_id == $menu_item['id']) {
-            $selected = ' selected="selected"';
-        } else {
-            $selected = '';
-        }
-        $options .= '<option value="' . $menu_item['id'] . '"' . $selected . '>' . $indent . h($menu_item['name']) . '</option>';
-        // determine if there is a sub menu to display
-        $query = "SELECT COUNT(*)
 
-            FROM menu_items
+        $selected = ($selected_id == $item['id']) ? ' selected="selected"' : '';
+        $options .= '<option value="' . $item['id'] . '"' . $selected . '>' . $indent . h($item['name']) . '</option>';
 
-            WHERE
-
-                (parent_id = ?)
-
-                AND (id != ?)";
-        $result = db_q($query, array((string) $menu_item['id'], (string) $exception_menu_item_id)) or output_error(lang('Query failed.'));
-        $row = mysqli_fetch_row($result);
-        // if there is a sub menu, then get options for sub menu
-        if ($row[0] > 0) {
-            // get options for sub menu
-            $sub_options = get_menu_item_options($menu_id, $exception_menu_item_id, $menu_item['id'], $level + 1, $selected_id);
-            // add sub menu options to options
-            $options .= $sub_options;
+        if (!empty($children[(int) $item['id']])) {
+            $options .= pg_menu_item_options_from_tree($children, $exception_menu_item_id, $item['id'], $level + 1, $selected_id);
         }
     }
+
     return $options;
 }
 // get page options for liveform pick list
@@ -917,16 +913,20 @@ function get_page_options($page_id = '', $page_type = '', $access = 'edit', $inc
     global $user;
     // If access is set to "edit", then get folders that user has edit access to.
     // We will use this further below in loop.
+    $judged = array();
     if ($access == 'edit') {
         $folders_that_user_has_access_to = array();
         // if user is a basic user, then get folders that user has access to
         if ($user['role'] == 3) {
             $folders_that_user_has_access_to = get_folders_that_user_has_access_to($user['id']);
+            // A draft is offered to who may edit the folder it is published to.
+            $judged = pg_page_draft_judged_folders();
         }
     }
     // A posted value can be anything; only a whole id is kept.
     $keep_id = is_scalar($keep_id) ? (int) $keep_id : 0;
     $bin_folders = (($include_recycled == false) || ($keep_id > 0)) ? array_flip(pg_recycle_bin_folder_ids()) : array();
+    $may_view = pg_page_view_checker();
     $page_options = array();
     // Setup first option
     $page_options['-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('Page')))) . '-'] = '';
@@ -981,7 +981,7 @@ function get_page_options($page_id = '', $page_type = '', $access = 'edit', $inc
         // If access is set to "edit" and the user has edit access to this page,
         // or if access is set to "view" and the user has view access to this page,
         // then include it. The kept page is the record's own and stays.
-        if ($kept || (($access == 'edit') && (check_folder_access_in_array($row['page_folder'], $folders_that_user_has_access_to) == true)) || (($access == 'view') && (check_view_access($row['page_folder']) == true))) {
+        if ($kept || (($access == 'edit') && (check_folder_access_in_array($judged[(int) $row['page_id']] ?? $row['page_folder'], $folders_that_user_has_access_to) == true)) || (($access == 'view') && $may_view($row['page_id'], $row['page_folder']))) {
             $page_options[h($page_name)] = $row['page_id'];
         }
     }
@@ -1362,11 +1362,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
             $sql_where_office_use_only
 
         ORDER BY sort_order";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    $fields = array();
-    while ($row = mysqli_fetch_assoc($result)) {
-        $fields[] = $row;
-    }
+    $fields = db_items($query);
     if ($form_type == 'custom') {
         $fields = array_values(pg_cf_asked_fields($fields, (int) $page_id));
     }
@@ -1437,8 +1433,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
             $default_value = $contact[$field['contact_field']];
             // The SMS question has no contacts column: it starts from the
             // person's last answer in the consent log.
-        } else if (($editable == false) && ($form_type == 'custom') && ($field['contact_field'] != '')
-            && !pg_cf_contact_column($field['contact_field']) && (($sms_start_value = pg_cf_sms_start_value($contact)) !== '')) {
+        } else if (($editable == false) && ($form_type == 'custom')
+            && pg_cf_contact_sms($field['contact_field']) && (($sms_start_value = pg_cf_sms_start_value($contact)) !== '')) {
             $default_value = $sms_start_value;
             // Otherwise, if field is set to use folder name for default value, then use it.
         } else if ($field['use_folder_name_for_default_value'] == 1) {
@@ -1464,9 +1460,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                 WHERE form_field_id = ?
 
                 ORDER BY sort_order";
-            $result = db_q($query, array((string) $field['id'])) or output_error(lang('Query failed.'));
             $options = array();
-            while ($row = mysqli_fetch_assoc($result)) {
+            foreach (db_q_rows($query, array((string) $field['id'])) as $row) {
                 // If there are not target options for this field,
                 // or this option is a target option, then include this option.
                 // Target options in this case are the only options that a different office use only field require to appear in pick list.
@@ -2001,23 +1996,38 @@ function pg_product_form_answers_matched($fields, $answers)
  *
  * @param int $order_item_id
  * @param int $quantity_number
+ * @param int $part a product of the line's bundle, 0 for the line's own form
  * @return array
  */
-function pg_product_form_answers_read($order_item_id, $quantity_number)
+function pg_product_form_answers_read($order_item_id, $quantity_number, $part = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
+    if ((int) $part > 0) {
+        $answers = pg_order_part_answers($order_item_id, $part, $quantity_number);
+        array_multisort(array_map('intval', array_column($answers, 'id')), $answers);
+
+        return $answers;
+    }
 
     return (array) db_items(
         "SELECT form_field_id, data, type, " . pg_form_data_name_sql() . " AS name, " . pg_pfu_order_file_name_sql() . " AS file_name
         FROM form_data
         WHERE (order_item_id = '" . (int) $order_item_id . "')
             AND (order_item_id != '0')
-            AND (quantity_number = '" . (int) $quantity_number . "')
+            AND (quantity_number = '" . (int) $quantity_number . "')" . pg_form_data_part_sql(0) . "
         ORDER BY id");
 }
 
-// get the table rows of content for a submitted product form and use data from form fields (e.g. label)
-function get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number)
+/**
+ * The form of an order line's product as it stands now, for
+ * get_submitted_product_form_content_with_form_fields().
+ *
+ * @param int $order_item_id
+ * @return array fields (form_fields rows in their order), label_column_width
+ */
+function pg_product_form_line_read($order_item_id)
 {
     // get product info
     $query = "SELECT
@@ -2042,7 +2052,6 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     // 2026.4 variant set form templates as well. An order line whose product is
     // gone has no form left, only what the buyer answered.
     $product_id = max(0, (int) $product_id);
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     // get all fields for this form
     $query = "SELECT
 
@@ -2072,7 +2081,48 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     while ($row = mysqli_fetch_assoc($result)) {
         $form_fields[] = $row;
     }
-    $matched = pg_product_form_answers_matched($form_fields, pg_product_form_answers_read($order_item_id, $quantity_number));
+
+    return array('fields' => $form_fields, 'label_column_width' => $label_column_width);
+}
+
+/**
+ * The table rows of a submitted product form, with the labels of the form's
+ * fields.
+ *
+ * @param int        $order_item_id
+ * @param int        $quantity_number the piece
+ * @param int        $part            a product of the line's bundle, whose own
+ *                                    form is drawn; 0 for the line's
+ * @param array|null $form            pg_product_form_line_read(), for a caller
+ *                                    that draws several pieces of the line
+ * @return string
+ */
+function get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number, $part = 0, $form = null)
+{
+    if ((int) $part > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        $form = pg_order_part_form($part);
+
+        return pg_product_form_content_rows($form['fields'], $form['label_column_width'], pg_product_form_answers_read($order_item_id, $quantity_number, $part));
+    }
+
+    $form = $form ?? pg_product_form_line_read($order_item_id);
+
+    return pg_product_form_content_rows($form['fields'], $form['label_column_width'], pg_product_form_answers_read($order_item_id, $quantity_number));
+}
+
+/**
+ * The table rows of a product form as it is now with the answers given to it.
+ *
+ * @param array           $form_fields        form_fields rows in order
+ * @param int|string|null $label_column_width products.form_label_column_width
+ * @param array           $answers            pg_product_form_answers_read()
+ * @return string HTML
+ */
+function pg_product_form_content_rows(array $form_fields, $label_column_width, array $answers)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    $matched = pg_product_form_answers_matched($form_fields, $answers);
     $form_fields = $matched['fields'];
     $content = '';
     $label_column_width_added = false;
@@ -2144,9 +2194,10 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     return $content;
 }
 // get the table rows of content for a submitted product form from its answers alone, because the form fields might not exist; the label is read where it does
-function get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, $interface)
+function get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, $interface, $part = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
     // get form data items for order item
     $query = "SELECT
 
@@ -2172,23 +2223,28 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
             (order_item_id = ?)
 
-            AND (quantity_number = ?)
+            AND (quantity_number = ?)" . pg_form_data_part_sql(0) . "
 
         GROUP BY form_field_id
 
         ORDER BY " . pg_pfu_answer_order_sql();
-    $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error(lang('Query failed.'));
     $form_data_items = array();
-    // loop through form data items in order to add them to array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $form_data_items[] = $row;
+    // a product of the line's bundle: its answers are read for the whole order at once
+    if ((int) $part > 0) {
+        $form_data_items = pg_order_part_answers_by_field(pg_order_part_answers($order_item_id, $part, $quantity_number));
+    } else {
+        $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error(lang('Query failed.'));
+        // loop through form data items in order to add them to array
+        while ($row = mysqli_fetch_assoc($result)) {
+            $form_data_items[] = $row;
+        }
     }
     $output_form_data_rows = '';
     // loop through form data items in order to prepare rows of data
     foreach ($form_data_items as $form_data_item) {
         $data = '';
         // if there is more than one value, then get all values so data can be set to all values
-        if ($form_data_item['number_of_values'] > 1) {
+        if (($form_data_item['number_of_values'] > 1) && ((int) $part === 0)) {
             $query = "SELECT data
 
                 FROM form_data
@@ -2197,7 +2253,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
                     (order_item_id = ?)
 
-                    AND (quantity_number = ?)
+                    AND (quantity_number = ?)" . pg_form_data_part_sql(0) . "
 
                     AND (form_field_id = ?)
 
@@ -2210,7 +2266,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
                 }
                 $data .= $row['data'];
             }
-            // else there is just one value, so set data
+            // else there is just one value, or a part's are joined already, so set data
         } else {
             $data = $form_data_item['data'];
         }
@@ -2493,7 +2549,9 @@ function get_form_review_info($properties)
         'ship_to_id'      => '',
         'order_item_id'   => '',
         'quantity_number' => '',
-        'product_id'      => '');
+        'product_id'      => '',
+        // A product of the line's bundle whose form it is; 0 for the line's own.
+        'part'            => 0);
 
     $type = $properties['type'];
     $order_id = $properties['order_id'];
@@ -2516,9 +2574,10 @@ function get_form_review_info($properties)
             $sql_where = "(ship_to_id = '" . e($ship_to_id) . "')";
             break;
         case 'product_form':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
             $sql_where = "(order_item_id = '" . e($order_item_id) . "')
 
-                AND (quantity_number = '" . e($quantity_number) . "')";
+                AND (quantity_number = '" . e($quantity_number) . "')" . pg_form_data_part_sql($properties['part']);
             break;
     }
     // Get a field id for any submitted form data,
@@ -2632,7 +2691,7 @@ function get_form_review_info($properties)
     // A product form's answers are matched to the form as it is now.
     $product_answers = null;
     if ($type == 'product_form') {
-        $matched = pg_product_form_answers_matched($fields, pg_product_form_answers_read($order_item_id, $quantity_number));
+        $matched = pg_product_form_answers_matched($fields, pg_product_form_answers_read($order_item_id, $quantity_number, $properties['part']));
         $fields = $matched['fields'];
         $product_answers = $matched['answers'];
     }
@@ -3194,6 +3253,9 @@ function get_catalog_search_results($search_query, $product_group_id, $details =
         $products_product_groups_xrefs[] = $row;
     }
     $items_that_can_appear_in_search_results = get_catalog_items_that_can_appear_in_search_results($product_group_id, $product_groups, $products_product_groups_xrefs);
+    // without what only pages closed to the visitor list
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $items_that_can_appear_in_search_results = pg_catalog_open_search_ids($items_that_can_appear_in_search_results);
     // the rows are in the lists of ids now; a large shop's are let go before the search
     unset($product_groups, $products_product_groups_xrefs);
     // initialize array for storing product groups and products that have been added to the items array, so that we don't add duplicate items
@@ -3297,11 +3359,64 @@ function pg_catalog_search_item_details(array $items)
     return $items;
 }
 /**
- * The product groups and products a search may list: the select groups below
- * a group and the products of its browse groups, its own among them, each
- * once. The rows are sorted by their parent once and the tree is walked down
- * from there, so the time grows with the rows and not with the rows for each
- * group. Pure.
+ * What a page's product group covers, for all who read it: the search of the
+ * shop, the tag cloud of a search page and the Search Results and Tag Cloud
+ * widgets. The browse groups reached from it through browse groups, itself
+ * among them, and the variant sets listed there; a page set to a variant set
+ * covers that set. The rows are sorted by their parent once and the tree is
+ * walked down from there. Which rows count (all groups, or those on sale) is
+ * the caller's choice. Pure.
+ *
+ * @param int|string $group_id       the page's group, 0 for the whole shop
+ * @param array      $product_groups rows with id, parent_id and display_type
+ * @return array sets and browse, each a list of ids, each id once
+ */
+function pg_product_group_covers($group_id, $product_groups)
+{
+    $group_id = (int) $group_id;
+    $child_groups = array();
+    $covers = array('sets' => array(), 'browse' => array());
+    $is_set = false;
+
+    foreach ($product_groups as $product_group) {
+        $child_groups[(int) $product_group['parent_id']][] = $product_group;
+
+        if (((int) $product_group['id'] === $group_id) && ($product_group['display_type'] == 'select')) {
+            $is_set = true;
+            $covers['sets'][$group_id] = $group_id;
+        }
+    }
+
+    $walk = function ($at) use (&$walk, &$child_groups, &$covers) {
+        $children = isset($child_groups[$at]) ? $child_groups[$at] : array();
+        // a group is walked once, also in a tree that leads back to it
+        unset($child_groups[$at]);
+
+        foreach ($children as $child) {
+            $child_id = (int) $child['id'];
+
+            if ($child['display_type'] == 'select') {
+                $covers['sets'][$child_id] = $child_id;
+            } else {
+                $walk($child_id);
+            }
+        }
+
+        $covers['browse'][$at] = $at;
+    };
+    $walk($group_id);
+
+    // no group has the number 0, and a set is listed itself
+    if (($group_id === 0) || $is_set) {
+        unset($covers['browse'][$group_id]);
+    }
+
+    return array('sets' => array_values($covers['sets']), 'browse' => array_values($covers['browse']));
+}
+/**
+ * The product groups and products a search may list: the variant sets the
+ * group covers and the products of the browse groups it covers
+ * (pg_product_group_covers()), each once. Pure.
  *
  * @param int|string $parent_product_group_id
  * @param array      $product_groups                rows with id, parent_id and display_type
@@ -3310,39 +3425,22 @@ function pg_catalog_search_item_details(array $items)
  */
 function get_catalog_items_that_can_appear_in_search_results($parent_product_group_id, $product_groups, $products_product_groups_xrefs)
 {
-    $child_groups = array();
-    foreach ($product_groups as $product_group) {
-        $child_groups[$product_group['parent_id']][] = $product_group;
-    }
+    $covers = pg_product_group_covers($parent_product_group_id, $product_groups);
     $group_products = array();
     foreach ($products_product_groups_xrefs as $products_product_groups_xref) {
         $group_products[$products_product_groups_xref['product_group_id']][] = $products_product_groups_xref['product_id'];
     }
-    // id => id, so an item met again keeps its first place
-    $found = array('product_groups' => array(), 'products' => array());
-    $walk = function ($group_id) use (&$walk, &$child_groups, &$group_products, &$found) {
-        $children = isset($child_groups[$group_id]) ? $child_groups[$group_id] : array();
-        // a group is walked once, also in a tree that leads back to it
-        unset($child_groups[$group_id]);
-        foreach ($children as $child) {
-            // a select group is listed itself, a browse group for what is in it
-            if ($child['display_type'] == 'select') {
-                $found['product_groups'][$child['id']] = $child['id'];
-            } else {
-                $walk($child['id']);
-            }
-        }
+    // id => id, so a product met again keeps its first place
+    $products = array();
+    foreach ($covers['browse'] as $group_id) {
         foreach (isset($group_products[$group_id]) ? $group_products[$group_id] : array() as $product_id) {
-            if (!isset($found['products'][$product_id])) {
-                $found['products'][$product_id] = $product_id;
-            }
+            $products[$product_id] = $product_id;
         }
-    };
-    $walk($parent_product_group_id);
+    }
 
     return array(
-        'product_groups' => array_values($found['product_groups']),
-        'products' => array_values($found['products'])
+        'product_groups' => $covers['sets'],
+        'products' => array_values($products)
     );
 }
 /**
@@ -4036,6 +4134,19 @@ function get_catalog_item_from_url($forget = false)
             $item_preorder = array_intersect_key($row, array('preorder' => 0, 'preorder_date' => 0, 'preorder_parts_date' => 0));
         }
     }
+    // What only pages closed to the visitor list is not there. A background
+    // pass that names an item scores its page for the site's own reports.
+    if (($item_id !== '') && !pg_seo_rendering()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        if (($item_type === 'product group') ? pg_catalog_group_closed($item_id) : pg_catalog_product_closed($item_id)) {
+            $item_id = $item_image_name = $item_type = $item_name = $item_enabled = $item_short_description = $item_full_description = '';
+            $item_address_name = $item_price = $item_selection_type = $item_brand = $item_meta_description = $item_mpn = $item_gtin = '';
+            $item_inventory = $item_inventory_quantity = $item_backorder = '';
+            $item_preorder = array();
+        }
+    }
+
     // Tell visitor tracking which catalog item this request actually showed.
     // Without this the hourly report only ever sees the host page name, which
     // is the same string ('urun-detay') for every product on the site.
@@ -4182,6 +4293,10 @@ function get_items_user_can_edit($item_type, $user_id)
         case 'contact_groups':
             $sql_table = 'users_contact_groups_xref';
             $sql_columns = 'contact_group_id';
+            break;
+        case 'calendars':
+            $sql_table = 'users_calendars_xref';
+            $sql_columns = 'calendar_id';
             break;
         case 'menus':
             $sql_table = 'users_menus_xref';
@@ -4518,6 +4633,8 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         $reference_values = array();
         // Field id => how its answer is stored, 'html' for a rich text.
         $data_types = array();
+        // Field id => the stored answers of a field with options.
+        $choices = array();
         // loop through all field data
         foreach ($fields as $field) {
             // if there is more than one value, get all values
@@ -4557,6 +4674,9 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
             }
             $submitted_form['field_' . $field['form_field_id']] = $data;
             $data_types[(int) $field['form_field_id']] = (string) ($field['data_type'] ?? '');
+            if (pg_cf_type_has_options($field['type'])) {
+                $choices[(int) $field['form_field_id']] = $field['data'];
+            }
             if (isset($reference_kinds[(int) $field['form_field_id']])) {
                 $reference_values[(int) $field['form_field_id']] = (array) $field['data'];
             }
@@ -4648,8 +4768,17 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         // starting after the one before: a filled in answer that holds
         // ^^name^^ itself is never read as a variable.
         $filled_to = 0;
+        // A chosen option prints its text where a reader reads it
+        // (form_mail_options.php); an address keeps the stored value.
+        $option_texts = array();
+        $option_places = array();
+        if ($choices && $variables) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+            $option_texts = pg_form_mail_option_texts($submitted_form['custom_form_page_id']);
+            $option_places = $option_texts ? pg_form_mail_option_places($content, $prepare_for_html) : array();
+        }
         // loop through the variables in order to replace them with data
-        foreach ($variables as $variable) {
+        foreach ($variables as $variable_index => $variable) {
             $whole_string = $variable[0];
             $variable_at = strpos($content, $whole_string, $filled_to);
             $filled_to = $variable_at + strlen($whole_string);
@@ -4745,6 +4874,9 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                 if ($checkbox_text !== null) {
                     $data = $checkbox_text;
                 } else {
+                    if (isset($option_texts[(int) $field_id], $choices[(int) $field_id]) && !empty($option_places[$variable_index])) {
+                        $data = pg_form_mail_option_text($option_texts[(int) $field_id], $choices[(int) $field_id]) ?? $data;
+                    }
                     $data = prepare_form_data_for_output($data, $field_type, $prepare_this_field_for_html, $date_format);
                 }
                 // if this is a standard field, then do some extra things for standard fields
@@ -4891,7 +5023,8 @@ function render_layout($properties)
             include(PG_FUNCTIONS_DIR . '/includes/templates/' . $template_name);
         }
     }
-    return ob_get_clean();
+    // A site's own layout file knows no alt text of a product's picture.
+    return pg_shop_html_with_texts(ob_get_clean());
 }
 
 function render($properties)
@@ -4933,11 +5066,9 @@ function get_page_type_url($page_type)
     }
     // A site built with the page designer has no page of the legacy type;
     // a page carrying the widget that stands in for it answers instead.
-    if (function_exists('pg_sw_page_type_widget_url')) {
-        $widget_url = pg_sw_page_type_widget_url($page_type);
-        if ($widget_url !== '') {
-            return $widget_url;
-        }
+    $widget_url = pg_sw_page_type_widget_url($page_type);
+    if ($widget_url !== '') {
+        return $widget_url;
     }
     return false;
 }

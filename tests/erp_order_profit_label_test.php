@@ -105,6 +105,6 @@ function test_erp_order_profit_label_path_calls()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 
-	pg_assert_contains("\$out['id'] = (int) mysqli_insert_id(db::\$con);\n\n    // What the service charged becomes the order's shipping cost in\n    // Accounting.\n    pg_shipment_label_profit(\$order['id'], \$out['id'], \$answer['price'], (int) \$row['created_at']);", $source);
+	pg_assert_contains("\$out['id'] = \$asked_id;\n\n    // What the service charged becomes the order's shipping cost in\n    // Accounting.\n    pg_shipment_label_profit(\$order['id'], \$out['id'], \$answer['price'], (int) \$row['created_at']);", $source);
 	pg_assert_contains("pg_shipment_label_profit((int) \$row['order_id'], (int) \$row['id'], array(), (int) \$update['cancelled_at']);", $source);
 }

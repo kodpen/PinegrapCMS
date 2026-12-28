@@ -11,8 +11,9 @@ module: courses
 - The decision is pure: `pg_course_gate_answer()` (switch, access type, lesson, lessons, done ids, enrolment day, today, may edit) over `pg_course_lesson_state()`. Tests in `tests/courses_test.php`.
 
 ## What does a closed lesson do?
-- A 302 to the course's classroom page, in the language being drawn, with the notice in `$_SESSION['software']['course_notice']` (page id and plain text).
+- A 302 to the course's classroom page, in the language being drawn, with the notice in `$_SESSION['software']['course_notice']` (page id and its escaped HTML).
 - The notice is read on the classroom page, where every lesson is listed, so it names the lesson (architect, 2026-11-17, agent channel message 7785): `"<lesson>" opens on <day>.` (`get_absolute_time()`, long date, site time zone) or `Finish "<before>" to open "<lesson>".` A lesson's name is its page title, else its page name. The 403 without a classroom page uses the same texts. Built by the pure `pg_course_gate_notice_text()`.
+- The lesson to finish first is a link to its page (`pg_course_gate_notice_html()`), so a member sent back always has a way on (#20940). A lesson the gate would not open for this member is named without a link, and "Continue" leads to their first open lesson not done.
 - The classroom page is never sent to itself, and a course without a classroom page, or whose classroom page is a draft or in the Recycle Bin (`_pg_course_page_path()` gives no address), answers 403 with the notice.
 
 ## How is the notice shown?

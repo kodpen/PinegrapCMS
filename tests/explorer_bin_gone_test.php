@@ -49,6 +49,7 @@ function explorer_bin_gone_run($items)
 		function pg_recycle_folder_id($make) { return 90; }
 		function pg_recycle_is_inside($id) { return in_array((int) $id, array(90, 91), true); }
 		function check_edit_access($id) { return true; }
+		function pg_page_edit_access($page, $folder) { return check_edit_access($folder); }
 		function pg_explorer_refused_files($items, $user, $held) { return array(); }
 		function pg_explorer_folder_map() { return array(); }
 		function pg_explorer_own_name($name, $id) { return $name; }
@@ -58,6 +59,7 @@ function explorer_bin_gone_run($items)
 		function pg_recycle_live_themes_in($ids) { return array(); }
 		function pg_recycle_live_theme_url($refused, $user) { return ""; }
 		function pg_recycle_workspace_refusal($id) { return ""; }
+		function pg_folder_hidden($id, $person = null) { return false; }
 		function pg_experiment_variant_hold_message($id, $name) { return ""; }
 		function pg_recycle_park_name($kind, $id, $user) {}
 		function pg_recycle_keep_home_mark($kind, $id) {}
@@ -126,9 +128,10 @@ function test_explorer_bin_undo_holds_what_was_moved()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
-	pg_assert_same(2, substr_count($source, "var moved = binnedItems(response, "), 'both Delete paths');
-	pg_assert_same(2, substr_count($source, "pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } })"));
-	pg_assert_same(2, substr_count($source, "if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }"));
+	// One request for the window and for a lone item without it.
+	pg_assert_same(1, substr_count($source, "var moved = binnedItems(response, "), 'the Delete path');
+	pg_assert_same(1, substr_count($source, "pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } })"));
+	pg_assert_same(1, substr_count($source, "if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }"));
 }
 
 // "Delete permanently" on these items (or Empty Recycle Bin, $all, over the
@@ -186,6 +189,7 @@ function explorer_bin_purge_run($items, $all = false, $bin_id = 90, $ready = tru
 		function pg_recycle_live_theme_refusal($file) { return ""; }
 		function pg_recycle_live_theme_url($refused, $user) { return ""; }
 		function pg_recycle_workspace_refusal($id) { return ""; }
+		function pg_folder_hidden($id, $person = null) { return false; }
 		function pg_short_link_visible($user) { return true; }
 		function pg_short_link_by_id($user, $id, $binned) { return ((int) $id === 6) ? array("id" => 6, "name" => "s6") : null; }
 		function pg_recycle_style_record($id) { return ((int) $id === 6) ? array("style" => array("style_name" => "y6")) : null; }

@@ -145,6 +145,12 @@ function test_api_order_returns_present_a_refunded_return()
 {
 	$return = api_order_return_present(api_order_returns_test_row());
 
+	pg_assert_same(array(array(), array()), array_column($return['items'], 'parts'), 'no parts while nobody has said');
+
+	foreach (array_keys($return['items']) as $index) {
+		unset($return['items'][$index]['parts']);
+	}
+
 	pg_assert_same(12, $return['id']);
 	pg_assert_same(9007, $return['order_id']);
 	pg_assert_same(9008, $return['ship_to_id']);
@@ -159,9 +165,15 @@ function test_api_order_returns_present_a_refunded_return()
 	pg_assert_same('123456', $return['carrier_code']);
 	pg_assert_same('YK9876', $return['tracking_number']);
 	pg_assert_same(array(
-		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null),
-		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null),
+		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null, 'exchange_product_id' => null),
+		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null, 'exchange_product_id' => null),
 	), $return['items'], 'ids and quantities, and where nobody said what is fit for sale, null');
+
+	$cup = array('product_id' => 72, 'quantity' => 4, 'kept_quantity' => 1, 'fit_quantity' => 2);
+	$card = array('product_id' => 74, 'quantity' => 2, 'kept_quantity' => 0, 'fit_quantity' => null);
+	$set = api_order_return_present(api_order_returns_test_row(array('part_rows' => array(9010 => array(72 => $cup, 74 => $card)))));
+	pg_assert_same(array(), $set['items'][0]['parts'], 'a line that is no set');
+	pg_assert_same(array($cup, $card), $set['items'][1]['parts'], 'a set by its parts');
 	pg_assert_same(array(), $return['stock_moves'], 'a read moves nothing');
 	pg_assert_same('2026-10-23T05:00:00Z', $return['requested_at']);
 	pg_assert_same('2026-10-25T07:00:00Z', $return['refunded_at']);
@@ -261,6 +273,11 @@ function test_api_order_returns_present_the_withdrawal_timing()
 	$estimated = array(9008 => pg_return_window(array('ship_date' => '2026-10-18'), '2026-10-24'));
 
 	pg_assert_same(true, api_order_return_present($row, null, $estimated)['withdrawal']['delivered_estimated'], 'an estimated delivery');
+
+	$stated = function ($windows, $late) use ($row) {
+		return api_order_return_present(array('withdrawal_id' => '4', 'stated_at' => 0) + $row, null, $windows + array('statements' => array(4 => array('until' => '', 'estimated' => false, 'late' => $late))))['withdrawal']['requested_in_time'];
+	};
+	pg_assert_same(array(true, false), array($stated($late, false), $stated($known, true)), 'opened from a statement of withdrawal: in time when the statement was');
 
 	pg_assert_same(null, api_order_return_present($row, null, array(9008 => null))['withdrawal'], 'no delivery date known, or the delivery is gone: the map holds null for it');
 	pg_assert_same(null, api_order_return_present($row)['withdrawal'], 'nothing prepared');
@@ -390,7 +407,7 @@ function test_api_order_returns_create_route()
 	$items = api_order_returns_test_param($route, 'items');
 
 	pg_assert_same('list', $items['type']);
-	pg_assert_same(array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?'), $items['of']);
+	pg_assert_same(array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?', 'exchange_product_id' => 'integer?'), $items['of']);
 	pg_assert_same(PG_RETURN_MAX_LINES, $items['max_items'], 'as many lines as one return may list');
 	pg_assert_true(!empty($items['required']));
 

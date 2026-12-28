@@ -90,11 +90,40 @@ function api_answer_warned($body, $warnings) {
 // can return without one.
 function api_send($status_code, $body, $error_code = '') {
 
+	// A stored title that names a record is read by the scopes of the caller
+	// and by what its person may see.
+	// Before anything else, so an ETag, an MCP answer and a repeated request
+	// are made of what is read.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
+
+	$body = ws_app_answer_as_read($body, function () {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+		return ws_change_reader_scopes();
+
+	}, function () {
+
+		$app = function_exists('api_current_app') ? api_current_app() : null;
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+		return is_array($app) ? ws_viewer((array) ($app['owner'] ?? array())) : null;
+
+	});
+
 	// An answer read inside this request (api_current_etag()) is handed back
 	// before anything is printed, sent or logged.
 	if (api_send_capture()) {
 
 		throw new ApiAnswerCaptured($status_code, $body);
+
+	}
+
+	// A write of Claude's that went to a wider place leaves its line
+	// (includes/workspace/api_claude_wider.php).
+	if (($status_code >= 200) && ($status_code < 300) && function_exists('ws_api_claude_wider_line')) {
+
+		ws_api_claude_wider_line(false);
 
 	}
 
@@ -140,6 +169,7 @@ function api_send($status_code, $body, $error_code = '') {
 
 	if ($hook !== null) {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/log.php');
 		api_log_request($status_code, $error_code);
 
 		call_user_func($hook, $status_code, $body);
@@ -147,6 +177,8 @@ function api_send($status_code, $body, $error_code = '') {
 		exit();
 
 	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 
 	// A read may ask for part of each record (?fields=) and may already hold
 	// the answer (If-None-Match). Both are settled on the finished body, so
@@ -215,10 +247,12 @@ function api_send($status_code, $body, $error_code = '') {
 
 	if (($status_code === 201) && !isset($extra['Location'])) {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/manners.php');
 		$location = api_location_path(api_request_path(), $body, api_get_route_patterns());
 
 		if ($location !== '') {
 
+			require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
 			api_extra_headers('Location', api_openapi_base_url() . $location);
 
 		}
@@ -371,6 +405,7 @@ function api_send_hook($hook = null) {
 // The descriptions of the API are left whole; they are documents, not records.
 function api_response_fields($body) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 	$route = api_current_route();
 
 	if (!is_array($body) || !is_array($route) || in_array($route['id'], array('openapi', 'docs.endpoints'), true)) {
@@ -407,6 +442,8 @@ function api_response_fields($body) {
 
 	};
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+
 	// A listing is trimmed row by row and keeps the rest of its envelope: page,
 	// and what a route declares beside data, such as the event catalogue of
 	// GET /webhooks. Read as one record, that answer kept neither data nor
@@ -438,6 +475,7 @@ function api_response_fields($body) {
 // saving is the transfer, and the copy the client keeps is its own.
 function api_etag_matches($etag) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 	$header = api_header('If-None-Match');
 
 	if ($header === '') {
@@ -736,8 +774,16 @@ function api_ok_list($rows, $limit, $next_cursor = null, $total = null, $extra =
 // translated sentence, $field the offending input when there is one, $errors
 // every refused field when the router found more than one way the call was
 // wrong (api_fail_field_errors()), $id the record already there that a conflict
-// is about, for a client that goes on with it.
-function api_fail($status_code, $code, $message, $field = null, $errors = null, $id = null) {
+// is about, for a client that goes on with it, $more further fields of one code.
+function api_fail($status_code, $code, $message, $field = null, $errors = null, $id = null, $more = array()) {
+
+	// Claude's own key without the number of the request it works on is told
+	// to send it (includes/workspace/api_claude.php).
+	if (($status_code === 404) && function_exists('ws_api_claude_request_missing')) {
+
+		$message = ws_api_claude_request_missing() ?: $message;
+
+	}
 
 	$error = array(
 		'code'       => $code,
@@ -762,6 +808,8 @@ function api_fail($status_code, $code, $message, $field = null, $errors = null, 
 		$error['id'] = (int)$id;
 
 	}
+
+	$error += $more;
 
 	// Where to read about it, on the failures that are about how the call was
 	// made rather than about the record it asked for. A 404 for product 91 is
@@ -797,6 +845,8 @@ function api_fail($status_code, $code, $message, $field = null, $errors = null, 
 
 		$extra = api_extra_headers();
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/manners.php');
 		$fallback = isset($extra['WWW-Authenticate']) ? '' : api_bearer_challenge_fallback(api_header('Authorization'));
 
 		if ($fallback !== '') {

@@ -290,7 +290,7 @@ function api_reports_visitors($params) {
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
 	// by is one of the route's values, each kept in the summary.
-	$figures = pg_visitor_breakdown($summary_dimensions[$by], $window['first'], $window['last'], $limit);
+	$figures = pg_visitor_breakdown($summary_dimensions[$by], $window['first'], $window['last'], $limit, isset($params['sort']) ? (string)$params['sort'] : 'visits');
 
 	$out = array();
 
@@ -467,6 +467,8 @@ function api_reports_search($params) {
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 25;
 
+	$sort = isset($params['sort']) ? (string)$params['sort'] : 'clicks';
+
 	$linked = pg_gsc_schema_ready() && pg_gsc_linked();
 
 	$latest = $linked ? pg_gsc_latest_day() : '';
@@ -492,13 +494,13 @@ function api_reports_search($params) {
 
 		}
 
-		foreach (pg_gsc_top('query', $window['first'], $window['last'], $limit) as $row) {
+		foreach (pg_gsc_top('query', $window['first'], $window['last'], $limit, $sort) as $row) {
 
 			$out['queries'][] = array_merge(array('query' => (string)$row['name']), api_search_figures($row));
 
 		}
 
-		foreach (pg_gsc_top('page', $window['first'], $window['last'], $limit) as $row) {
+		foreach (pg_gsc_top('page', $window['first'], $window['last'], $limit, $sort) as $row) {
 
 			$out['pages'][] = array_merge(array('url' => (string)$row['name']), api_search_figures($row));
 
@@ -581,7 +583,21 @@ function api_reports_pages($params) {
 
 	$rows = array();
 
-	foreach (array_slice(pg_visitor_pages_sort($all, $sort), 0, $limit) as $row) {
+	$shown = array_slice(pg_visitor_pages_sort($all, $sort), 0, $limit);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+	$fresh = pg_seo_record_scores(array_column($shown, 'record_id'), true);
+
+	foreach ($shown as $row) {
+
+		// A record's score is its own, and is told while it is about the
+		// record as it is.
+		if (!empty($row['record_id'])) {
+
+			$row['score_stale'] = !isset($fresh[(int)$row['record_id']]);
+
+		}
 
 		$rows[] = api_page_figures($row);
 
@@ -622,6 +638,8 @@ function api_reports_pages_of($rows, $page_id, $homes = array()) {
 
 			$rows['']['score'] = !empty($home['scored']) ? (int)$home['seo_score'] : null;
 
+			$rows['']['score_stale'] = !empty($home['stale']);
+
 		}
 
 	}
@@ -659,7 +677,8 @@ function api_page_figures($row) {
 		'page_views'  => (int)$row['page_views'],
 		'forms_submitted'  => (int)$row['forms'],
 		'orders_completed' => (int)$row['orders'],
-		'seo_score'   => ($row['score'] !== null) ? (int)$row['score'] : null,
+		// None while the page changed since it was scored.
+		'seo_score'   => (($row['score'] !== null) && empty($row['score_stale'])) ? (int)$row['score'] : null,
 		'title'       => isset($row['title']) ? $row['title'] : null,
 		'record_id'   => !empty($row['record_id']) ? (int)$row['record_id'] : null,
 		'form_name'   => (isset($row['form_name']) && ($row['form_name'] !== '')) ? (string)$row['form_name'] : null

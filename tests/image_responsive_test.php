@@ -107,6 +107,9 @@ function test_img_sizes()
 	pg_assert_same('(max-width: 900px) 100vw, 900px', pg_img_sizes('50%', 900), 'not in pixels');
 	pg_assert_same('(max-width: 900px) 100vw, 900px', pg_img_sizes('0', 900), 'zero');
 	pg_assert_same('100vw', pg_img_sizes('', 0), 'no file width');
+	pg_assert_same('(max-width: 930px) calc(100vw + 30px), 960px', pg_img_sizes('', 960, false, false, 30), 'a classic theme\'s box may be wider than the window');
+	pg_assert_same('(max-width: 0px) calc(100vw + 30px), 20px', pg_img_sizes('', 20, false, false, 30), 'an icon keeps its size');
+	pg_assert_same('48px', pg_img_sizes('48', 960, false, false, 30), 'a pixel width stays exact');
 }
 
 function test_img_sizes_auto_only_when_asked()
@@ -279,6 +282,13 @@ function test_img_picture_wraps_sources()
 	$ratio = pg_img_picture('<img src="/p.jpg" alt="">', array('image/webp' => '/p.jpg?f=webp 300w'), '100vw', '', true);
 
 	pg_assert_contains('<picture data-pg-picture>', $ratio, 'the child of a ratio box keeps its box');
+}
+
+function test_img_picture_not_around_a_classic_image()
+{
+	pg_assert_true(_pg_img_takes_picture(array(), false), 'an Image element');
+	pg_assert_false(_pg_img_takes_picture(array('_bare' => 1), false), 'one read from a classic page');
+	pg_assert_false(_pg_img_takes_picture(array('_bare' => 1), true), 'in a ratio box too');
 }
 
 function test_img_loading_attrs_first_then_lazy()

@@ -442,6 +442,37 @@ function pg_text_code_page_fitting($bytes, $language)
 }
 
 /**
+ * The character set of a name a file or a server says it by (iso-8859-9,
+ * latin1, shift_jis, windows-1254), in either case of letters. A set this
+ * software reads by its wider Windows twin answers the twin. The one map of
+ * these names. Pure.
+ *
+ * @param string $name
+ * @return string 'UTF-8' or as pg_text_file_encoding(), '' for a name whose
+ *                set is not read here
+ */
+function pg_text_set_by_name($name)
+{
+    $name = strtolower(trim((string) $name, " \t\"'"));
+    $names = array(
+        'utf-8' => 'UTF-8', 'utf8' => 'UTF-8',
+        'iso-8859-1' => 'Windows-1252', 'latin1' => 'Windows-1252',
+        'iso-8859-9' => 'Windows-1254', 'latin5' => 'Windows-1254',
+        'shift_jis' => 'SJIS-win', 'shift-jis' => 'SJIS-win', 'sjis' => 'SJIS-win', 'x-sjis' => 'SJIS-win', 'windows-31j' => 'SJIS-win', 'cp932' => 'SJIS-win', 'sjis-win' => 'SJIS-win',
+        'euc-kr' => 'UHC', 'ks_c_5601-1987' => 'UHC', 'cp949' => 'UHC', 'uhc' => 'UHC',
+        'gb2312' => 'GB18030', 'gbk' => 'GB18030', 'cp936' => 'GB18030', 'gb18030' => 'GB18030',
+        'big5' => 'CP950', 'cp950' => 'CP950',
+        'windows-874' => 'CP874', 'tis-620' => 'CP874', 'cp874' => 'CP874',
+    );
+
+    if (preg_match('/^(?:windows-|cp)(125[0-8])$/D', $name, $page)) {
+        return 'Windows-' . $page[1];
+    }
+
+    return isset($names[$name]) ? $names[$name] : '';
+}
+
+/**
  * The encoding an XML or HTML file that is not UTF-8 says it is in, by its
  * XML declaration or meta tag, when its bytes agree. Pure.
  *
@@ -458,17 +489,9 @@ function pg_text_declared_encoding($bytes)
         return '';
     }
 
-    $said = strtolower($said[1]);
-    $names = array(
-        'iso-8859-1' => 'Windows-1252', 'iso-8859-9' => 'Windows-1254',
-        'shift_jis' => 'SJIS-win', 'shift-jis' => 'SJIS-win', 'x-sjis' => 'SJIS-win', 'windows-31j' => 'SJIS-win',
-        'euc-kr' => 'UHC', 'ks_c_5601-1987' => 'UHC',
-        'gb2312' => 'GB18030', 'gbk' => 'GB18030', 'gb18030' => 'GB18030',
-        'big5' => 'CP950', 'windows-874' => 'CP874', 'tis-620' => 'CP874',
-    );
-    $encoding = preg_match('/^(?:windows-|cp)(125[0-8])$/', $said, $page) ? 'Windows-' . $page[1] : (isset($names[$said]) ? $names[$said] : '');
+    $encoding = pg_text_set_by_name($said[1]);
 
-    if ($encoding === '') {
+    if (($encoding === '') || ($encoding === 'UTF-8')) {
         return '';
     }
 

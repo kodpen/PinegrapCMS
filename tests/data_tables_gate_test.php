@@ -102,15 +102,15 @@ function test_data_tables_gate_recurring_job_bin_purge()
 }
 
 // The bell keeps a table shared with one while the Workspace is off: Data
-// answers without it, so the line Data writes (wtable_shared) is one of the
+// answers without it, so the lines Data writes (wtable_shared, wtable_taken) are of the
 // kinds the ladder lets through, beside a flow's and mail's; a flow shared
 // with one, whose screen also opens without it, likewise.
 function test_data_tables_gate_bell_kinds()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
-	pg_assert_same(array('wtable_shared'), pg_notification_data_kinds(), 'a table shared with one');
-	pg_assert_same(array('wtable_shared'), pg_notification_off_kinds(false, false, true), 'Data alone');
+	pg_assert_same(array('wtable_shared', 'wtable_taken'), pg_notification_data_kinds(), 'a table shared with one, or handed over');
+	pg_assert_same(array('wtable_shared', 'wtable_taken'), pg_notification_off_kinds(false, false, true), 'Data alone');
 	pg_assert_same(array(), pg_notification_off_kinds(false, false, false), 'nothing on');
 	pg_assert_same(array_merge(pg_notification_flow_kinds(), pg_notification_mail_kinds(), pg_notification_data_kinds()), pg_notification_off_kinds(true, true, true), 'all three');
 	pg_assert_true(in_array('flow_shared', pg_notification_flow_kinds(), true), 'a flow shared with one');

@@ -33,6 +33,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
 $parasut_sign_in = parasut_sign_in(parasut_environment());
 
 return array(

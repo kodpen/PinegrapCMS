@@ -25,6 +25,7 @@ if (!validate_erp_access($user)) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_invoice_draft');
 
@@ -51,7 +52,7 @@ if (!is_array($invoice)) {
 // Every field of the form but the lines is one value. One posted as an
 // array counts as not given: (int) read an array account as account 1,
 // (string) wrote "Array" into the notes and trim() stopped the request.
-pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'draft_was')));
+pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'draft_was', 'zero_price_ok', 'zero_price_question')));
 
 // Only a draft is edited here; anything issued is a document and is read.
 if ((string) $invoice['status'] !== 'draft') {
@@ -106,6 +107,10 @@ if (!$_POST) {
             . ' <span class="fg-secondary">' . h(lang('The invoice goes to the note\'s account and takes its shipment date and carrier when the draft is issued.')) . '</span></span></div>';
     }
 
+    // Made from a channel's time: the list of its hours to go with it.
+    $hours_list = erp_hours_list_state($user, $invoice);
+    $output_hours_list = ($hours_list !== null) ? erp_hours_list_card($hours_list, $invoice) : '';
+
     // Pieces sold since the draft, or the quote it came from, was written.
     $draft_short = erp_stock_draft_short_warnings($invoice);
     $output_stock_short = $draft_short
@@ -149,13 +154,14 @@ if (!$_POST) {
             'columns' => true,
             // The purchase order or delivery note the draft came from is
             // read, not filled: it sits under the totals.
-            'status' => $output_purchase_order . $output_waybill,
+            'status' => $output_purchase_order . $output_waybill . $output_hours_list,
             'save_bar' => ((defined('USER_ERP_READONLY') && USER_ERP_READONLY)
                 // The read-only accountant reads the draft; saving, issuing
                 // and deleting it would only be refused after the press.
                 ? ''
                 : '<nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
             <div class="container">
+                ' . erp_zero_price_ask((string) $liveform->get_field_value('zero_price_question'), 'button[name="erp_action"][value="issue"]', lang('Issue the invoice with a line at 0?'), lang('Issue It Like This')) . '
                 <div class="btn-group flex-wrap justify-content-center">
                     ' . pg_save_bar_return_button() . '
                     <button type="submit" name="erp_action" value="draft" data-pg-save-shortcut class="btn my-1 btn-outline theme-secondary"><i class="bi bi-save me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save Draft') . '</span></button>
@@ -250,12 +256,24 @@ if (!$_POST) {
         go($self_url);
     }
 
+    // The list of hours chosen beside the lines, kept once they are stored.
+    pg_request_single_values(array('hours_list_shown', 'hours_list', 'hours_names', 'hours_rates'));
+    $keep_hours_list = function () use ($invoice_id, $user) {
+        if (empty($_POST['hours_list_shown'])) {
+            return '';
+        }
+
+        return erp_hours_list_choose($user, db_item("SELECT * FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1"), array(
+            'on' => !empty($_POST['hours_list']), 'names' => !empty($_POST['hours_names']), 'rates' => !empty($_POST['hours_rates'])));
+    };
+
     if ($action === 'issue') {
 
-        $issued = erp_invoice_issue($invoice_id, (int) $user['id']);
+        $issued = erp_invoice_issue($invoice_id, (int) $user['id'], (string) ($_POST['zero_price_ok'] ?? '') === '1');
 
         if (!$issued['success'] || !erp_tx_commit()) {
             erp_tx_rollback();
+            $liveform->assign_field_value('zero_price_question', !empty($issued['zero_price']) ? $issued['error'] : '');
             $liveform->mark_error('_error', $issued['success'] ? erp_db_error() : h($issued['error']));
             go($self_url);
         }
@@ -265,6 +283,13 @@ if (!$_POST) {
         $liveform->remove_form();
         $liveform_document = new liveform('edit_erp_invoice');
         $liveform_document->add_notice(lang(array('string' => 'Invoice {var:1} created.', 'vars' => h($issued['full_number']))));
+
+        // One chosen on an earlier save is drawn for good, this one at once.
+        $hours_error = !empty($_POST['hours_list_shown']) ? $keep_hours_list() : erp_hours_list_refusal(erp_hours_list_seal($invoice_id));
+
+        if ($hours_error !== '') {
+            $liveform_document->add_warning(h($hours_error));
+        }
 
         // The delivery note's ship date and carrier, written where the
         // invoice had none (erp_invoice_issue()).
@@ -289,6 +314,12 @@ if (!$_POST) {
             $liveform_document->add_notice($stock_notice);
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+
+        if (($measure_notice = erp_stock_measure_notice($invoice_id)) !== '') {
+            $liveform_document->add_notice($measure_notice);
+        }
+
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
     }
 
@@ -305,6 +336,10 @@ if (!$_POST) {
 
     if (($twice_warning = erp_supplier_invoice_twice_warning($invoice_id)) !== '') {
         $liveform->add_warning($twice_warning);
+    }
+
+    if (($hours_error = $keep_hours_list()) !== '') {
+        $liveform->add_warning(h($hours_error));
     }
 
     go($self_url);

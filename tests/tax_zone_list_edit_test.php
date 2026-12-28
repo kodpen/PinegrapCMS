@@ -173,3 +173,46 @@ function test_tax_zone_list_reads_places_once()
 	pg_assert_true(($read !== false) && ($loop !== false) && ($read < $loop), 'read before the rows');
 	pg_assert_contains('country_count', pg_tax_zone_list_sql(), 'the list reads the country count');
 }
+
+// Canada: the provinces' own taxes are named above the list with their rates,
+// each until a zone of that province holds it.
+function test_tax_zone_provincial_text_names_what_no_zone_holds()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_region.php');
+
+	$region = pg_install_region_data('ca');
+	$zones = array();
+	$states = array();
+
+	foreach ($region['tax_zones'] as $index => $zone) {
+		$zones[$index] = array('id' => $index + 1, 'tax_rate' => $zone['tax_rate'], 'taxes' => array(array('name' => 'GST', 'rate' => $zone['tax_rate'])));
+		$states[$index + 1] = $zone['states']['CA'];
+	}
+
+	$said = function ($code, $change) use ($zones, $states, $region) {
+		foreach ($states as $id => $codes) {
+			if ($codes === array($code)) {
+				$zones[$id - 1] = $change + $zones[$id - 1];
+			}
+		}
+
+		return pg_tax_zone_provincial_text($zones, $states, $region);
+	};
+
+	$all = $said('', array());
+
+	foreach (array('British Columbia PST', 'Manitoba RST', 'Quebec QST', 'Saskatchewan PST') as $tax) {
+		pg_assert_contains($tax, $all);
+	}
+
+	pg_assert_contains(pg_zone_taxes_text(array(array('name' => 'QST', 'rate' => '9.975'))), $all, 'with its rate');
+	pg_assert_same(false, strpos($all, 'Ontario'), 'the HST holds the province\'s part');
+
+	$named = array('tax_rate' => '14.975', 'taxes' => array(array('name' => 'GST', 'rate' => '5.000'), array('name' => 'QST', 'rate' => '9.975')));
+	pg_assert_same(false, strpos($said('QC', $named), 'Quebec'), 'a second tax by name');
+	pg_assert_contains('Manitoba', $said('QC', $named), 'the others stay');
+	pg_assert_same(false, strpos($said('QC', array('tax_rate' => '14.975', 'taxes' => array())), 'Quebec'), 'both in one rate');
+
+	pg_assert_same('', pg_tax_zone_provincial_text(array(), array(), $region), 'no zone to add to');
+	pg_assert_same('', pg_tax_zone_provincial_text($zones, $states, pg_install_region_data('au')), 'another country');
+}

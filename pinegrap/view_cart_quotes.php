@@ -87,7 +87,7 @@ foreach ($rows as $row) {
 
     if ($state === 'open') {
         $actions = '<button type="submit" name="link" value="' . $id . '" class="btn-data-control m-1 btn btn-outline theme-primary border-2" data-confirm-content="' . h(lang('The link the customer already has stops working. Make a new link?')) . '" title="' . h(lang('New link')) . '" aria-label="' . h(lang('New link')) . '"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>'
-            . '<button type="submit" name="cancel" value="' . $id . '" class="btn-data-control m-1 btn btn-outline theme-danger border-2" data-confirm-content="' . h(lang('The link of this cart quote stops working. This cannot be undone.')) . '" title="' . h(lang('Cancel the cart quote')) . '" aria-label="' . h(lang('Cancel the cart quote')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>';
+            . '<button type="submit" name="cancel" value="' . $id . '" class="btn-data-control m-1 btn btn-outline theme-danger border-2" data-confirm-cancels data-confirm-content="' . h(lang('The link of this cart quote stops working. This cannot be undone.')) . '" title="' . h(lang('Cancel the cart quote')) . '" aria-label="' . h(lang('Cancel the cart quote')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>';
     }
 
     $contact_label = h(($row['contact_name'] !== '') ? $row['contact_name'] : '#' . (int) $row['contact_id']);
@@ -149,7 +149,7 @@ foreach ($columns as $key => $spec) {
 }
 
 $list_state = pg_list_state('view_cart_quotes', $sort_columns, array('sort' => 'created', 'order' => 'desc'));
-$list = pg_list_table_printed(array('list' => 'view_cart_quotes', 'columns' => $columns, 'levels' => $list_state['sorts'], 'rows' => $list_rows));
+$list = pg_list_table_printed(array('list' => 'view_cart_quotes', 'records' => 'cart_quote', 'columns' => $columns, 'levels' => $list_state['sorts'], 'rows' => $list_rows));
 
 $output_not_ready = $ready ? '' : '
                 <div class="alert theme-warning" role="status">' . h(lang('Cart quotes are not installed yet: the database has to be updated first.')) . '</div>';
@@ -177,7 +177,7 @@ $heading = lang('Cart quotes');
 if ($quote_id > 0) {
     $heading = lang('Cart quote') . ' #' . $quote_id;
 } elseif ($contact_id > 0) {
-    $contact = db_item("SELECT first_name, last_name, company FROM contacts WHERE id = '" . $contact_id . "'");
+    $contact = db_item("SELECT first_name, last_name, company, business_country FROM contacts WHERE id = '" . $contact_id . "'");
     $name = is_array($contact) ? pg_contact_heading_name($contact) : '';
     $heading = lang('Cart quotes') . ': ' . (($name !== '') ? $name : '#' . $contact_id);
 }

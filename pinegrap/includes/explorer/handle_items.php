@@ -86,6 +86,8 @@ function pg_explorer_new_kind_default($kind)
         return lang('New file') . '.txt';
     }
 
+    pg_office_load();
+
     return pg_office_new_name($kind);
 }
 
@@ -345,6 +347,8 @@ function pg_explorer_handle_create_folder($type, $request, $user)
 
     log_activity(lang(array('string' => 'folder ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername']);
 
+    pg_tr_owner_auto_saved('gallery_album', $new_folder_id, $user['id']);
+
     respond(array(
         'status' => 'success',
         'request' => $type,
@@ -409,6 +413,8 @@ function pg_explorer_handle_create_file($type, $request, $user)
 // the person may add a file to, which the screen then opens for editing.
 function pg_explorer_handle_create_office($type, $request, $user)
 {
+    pg_office_load();
+
     $parent_id = (int) (isset($request['folder_id']) ? $request['folder_id'] : 0);
     $kind = (string) (isset($request['kind']) ? $request['kind'] : '');
 
@@ -572,7 +578,7 @@ function pg_explorer_handle_rename($type, $request, $user)
 
             $folder = db_item("SELECT folder_id, folder_name, folder_parent FROM folder WHERE folder_id = '" . e($item_id) . "'");
 
-            if (!$folder) {
+            if (!$folder || pg_folder_hidden($item_id)) {
                 respond(array('status' => 'error', 'message' => lang('Sorry, the folder could not be found.')));
             }
 
@@ -604,6 +610,8 @@ function pg_explorer_handle_rename($type, $request, $user)
 
             log_activity(lang(array('string' => 'folder ({var:1}) was modified', 'vars' => array($name))), $_SESSION['sessionusername']);
 
+            pg_tr_owner_auto_saved('gallery_album', $item_id, $user['id']);
+
             respond(array('status' => 'success', 'request' => $type, 'name' => $name));
             break;
 
@@ -615,7 +623,7 @@ function pg_explorer_handle_rename($type, $request, $user)
                 respond(array('status' => 'error', 'message' => lang('Sorry, the page could not be found.')));
             }
 
-            if (check_edit_access($page['page_folder']) == false) {
+            if (pg_page_edit_access($page['page_id'], $page['page_folder']) == false) {
                 log_activity(lang('access denied because user does not have access to modify folder'), $_SESSION['sessionusername']);
                 respond(array('status' => 'error', 'message' => lang('Access denied')));
             }
@@ -673,7 +681,7 @@ function pg_explorer_handle_rename($type, $request, $user)
                 FROM files
                 WHERE id = '" . e($item_id) . "'");
 
-            if (!$file) {
+            if (!$file || pg_folder_hidden($file['folder'])) {
                 respond(array('status' => 'error', 'message' => lang('Sorry, the file could not be found.')));
             }
 
@@ -862,6 +870,8 @@ function pg_explorer_handle_move($type, $request, $user)
     $unread = pg_explorer_bin_unread($items, $user, pg_explorer_folder_map());
     $origins = ($unread['file'] || $unread['folder']) ? pg_explorer_restore_origins($items) : array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     foreach ($items as $item) {
 
         $item_kind = isset($item['kind']) ? $item['kind'] : '';
@@ -877,7 +887,7 @@ function pg_explorer_handle_move($type, $request, $user)
 
                 $file = db_item("SELECT id, name, folder, design FROM files WHERE id = '" . e($item_id) . "'");
 
-                if (!$file) {
+                if (!$file || pg_folder_hidden($file['folder'])) {
                     $errors[] = lang('Sorry, the file could not be found.');
                     break;
                 }
@@ -936,7 +946,7 @@ function pg_explorer_handle_move($type, $request, $user)
                     break;
                 }
 
-                if (check_edit_access($page['page_folder']) == false) {
+                if (pg_page_edit_access($page['page_id'], $page['page_folder']) == false) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($page['page_name'], $item_id)));
                     break;
                 }
@@ -970,7 +980,7 @@ function pg_explorer_handle_move($type, $request, $user)
 
                 $folder = db_item("SELECT folder_id, folder_name, folder_parent, folder_level FROM folder WHERE folder_id = '" . e($item_id) . "'");
 
-                if (!$folder) {
+                if (!$folder || pg_folder_hidden($item_id)) {
                     $errors[] = lang('Sorry, the folder could not be found.');
                     break;
                 }
@@ -1008,8 +1018,9 @@ function pg_explorer_handle_move($type, $request, $user)
                 }
 
                 // Files of a deleted note or conversation are told by where
-                // their folder lies: it is moved only by who may open them.
-                if (((int) $folder['folder_parent'] != $target_id) && pg_folder_left_refused($item_id, $user)) {
+                // their folder lies: it is moved only by who may open them,
+                // but out of the Recycle Bin to where it came from.
+                if (((int) $folder['folder_parent'] != $target_id) && (($origins['folder'][$item_id] ?? 0) !== $target_id) && pg_folder_left_refused($item_id, $user)) {
                     $errors[] = pg_folder_left_message(pg_explorer_own_name($folder['folder_name'], $item_id));
                     break;
                 }

@@ -11,11 +11,12 @@ module: site_push, notify_channels
 - `pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20)` stands between the answer and the first write in:
 - `email_campaign_job.php`, both ways of sending, and `send_email_campaign.php` (the campaign's "Send now" window).
 - `pg_site_push_queue_run()` (visitor notifications), after each group of pushes; `pg_push_send_to_subscription()` (staff devices), after each device.
+- `pg_shipment_label_open()`, after the label service's answer (`commerce/shipment-label-asked-row.md`).
 - `api_webhook_deliver()` and `pg_notify_deliver()` (chat targets).
-- `pg_iys_push()`, after each consent: its cursor is saved only after the last row, so a cut run pushed every consent again.
+- `pg_iys_push()`, after each consent, before its cursor is saved.
 - `erp_accountant_send()`: the monthly run sends while `sent_at` is 0.
-- `erp_overdue_notify_customers()`, after each customer's reminder, and the digest in `erp_overdue_send()` (`includes/erp/notify.php`): `email()` with `queue` sends at once when no mail job runs. The run's claim is a row of `cron_runs`, so it outlives the reconnect.
-- `ws_ai_http()`, after each Pinegrap AI chat call: a slow answer was lost with the idle connection, and a flow's box asked again for hours (`workspace/workspace-flows-ai-box-tries.md`).
+- `erp_overdue_notify_customer()`, after each customer's reminder, and the digest in `erp_overdue_send()` (`includes/erp/notify.php`): `email()` with `queue` sends at once when no mail job runs. The run's claim is a row of `cron_runs`, so it outlives the reconnect.
+- `ws_ai_http()`, after each chat call of Pinegrap AI or a model assistant: a slow answer was lost with the idle connection, and a flow's box asked again for hours (`workspace/workspace-flows-ai-box-tries.md`). The run holds a file lock beside the named one, which dies with the connection (`workspace/assistant-that-answers.md`).
 - The mail queue, the membership warning and the payment drivers waited before (`database-briefly-unreachable-hunt.md`).
 
 ## What about the campaign job's table lock?

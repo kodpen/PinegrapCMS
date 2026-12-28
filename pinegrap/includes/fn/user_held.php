@@ -22,6 +22,33 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
 
 /**
+ * The account a screen about a person's work is opened for (id in the
+ * address or the form), under the rule of Edit User: the record is there and
+ * its role is below the editor's. Anything else ends the request.
+ *
+ * @param mixed $id
+ * @param array $user the editor, validate_user()
+ * @return array user_id, user_username, user_role
+ */
+function pg_user_held_account($id, $user)
+{
+    $id = is_scalar($id) ? (int) $id : 0;
+    $person = ($id > 0) ? db_item("SELECT user_id, user_username, user_role FROM user WHERE user_id = '" . $id . "'") : null;
+    $back = ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.';
+
+    if (!is_array($person) || empty($person)) {
+        output_error(lang('Record not found.') . $back, 404);
+    }
+
+    if (((int) $user['role'] > 0) && ((int) $user['role'] >= (int) $person['user_role'])) {
+        log_activity(lang('access denied because user does not have access to edit user'), $_SESSION['sessionusername']);
+        output_error(lang('Access denied') . '.' . $back);
+    }
+
+    return $person;
+}
+
+/**
  * The kinds the screen lists, in the order its filter offers them.
  *
  * @return string[] kind => name
@@ -81,13 +108,14 @@ function pg_user_held_open($kind, $member, $on)
  * @param int   $user_id
  * @param int[] $counts pg_user_left_behind()
  * @param array $user   the editor, validate_user()
- * @return array ways (kind => address), hidden (kind => int)
+ * @return array ways (kind => address), hidden (kind => int), hand_over (the
+ *               address of "Hand over the work", '' where nothing can go)
  */
 function pg_user_held_ways($user_id, array $counts, $user)
 {
     $viewer = pg_user_held_viewer($user);
     $on = ($viewer !== null) && ws_enabled();
-    $out = array('ways' => array(), 'hidden' => array());
+    $out = array('ways' => array(), 'hidden' => array(), 'hand_over' => '');
 
     foreach ($counts as $kind => $count) {
         if (((int) $count <= 0) || !pg_user_held_open($kind, $viewer !== null, $on)) {
@@ -100,12 +128,17 @@ function pg_user_held_ways($user_id, array $counts, $user)
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_tasks_people.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         $seen = ws_my_tasks_person_count($viewer, $user_id);
         $out['hidden']['tasks'] = max(0, (int) $count - $seen);
 
         if ($seen > 0) {
             $out['ways']['tasks'] = 'workspace_tasks.php?person=' . (int) $user_id . '&agents=1';
         }
+    }
+
+    if (isset($out['ways']['tasks']) || isset($out['ways']['visits'])) {
+        $out['hand_over'] = 'user_hand_over.php?id=' . (int) $user_id;
     }
 
     return $out;
@@ -154,6 +187,7 @@ function pg_user_held_rows($kind, $user_id, $viewer)
 
         case 'flows':
         case 'named':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_people.php');
 
             foreach (($kind === 'named') ? ws_flows_naming($id) : $read('id, owner_id, channel_id, name, status', 'name, id') as $item) {
@@ -163,6 +197,8 @@ function pg_user_held_rows($kind, $user_id, $viewer)
             break;
 
         case 'waiting':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
             foreach ($read('id, name, channel_id, message_id, next_run_at', 'next_run_at, id') as $item) {
                 $channel_id = (int) $item['channel_id'];
 

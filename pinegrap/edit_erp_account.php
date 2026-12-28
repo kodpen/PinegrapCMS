@@ -25,6 +25,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_print.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_card.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates_cards.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_account');
 
@@ -58,7 +60,7 @@ if (!$_POST) {
         $liveform->assign_field_value('is_person', ((int) $account['is_person'] === 1) ? '1' : '0');
         $liveform->assign_field_value('tax_number', $account['tax_number']);
         $liveform->assign_field_value('tax_office', $account['tax_office']);
-        $liveform->assign_field_value('email', $account['email']);
+        $liveform->assign_field_value('email', pg_privacy_shown_address($account['email']));
         $liveform->assign_field_value('phone', $account['phone']);
         $liveform->assign_field_value('address', $account['address']);
         $liveform->assign_field_value('district', $account['district']);
@@ -88,12 +90,13 @@ if (!$_POST) {
     $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 
     $account_currency = strtoupper(trim((string) $account['currency']));
-    $has_movements = ((int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = '" . $account_id . "'") > 0);
+    $movement_count = (int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = '" . $account_id . "'");
+    $has_movements = ($movement_count > 0);
 
     // The own-currency position beside the base one, for an account kept in
     // another currency.
     $output_balance_fc = '';
-    if (erp_fx_enabled() && ($account_currency !== erp_base_currency())) {
+    if (erp_fx_enabled() && (erp_account_own_currency($account_currency) !== erp_base_currency())) {
         $balance_fc = (int) $account['balance_fc'];
         $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance_fc, $account['balance'], $account_currency)) . '</span>';
     }
@@ -125,13 +128,11 @@ if (!$_POST) {
     $output_fx_square_form = '';
     $fx_square = erp_fx_square_lines($account);
 
-    foreach ($fx_square['lines'] as $line) {
-        $output_fx_square .= '<div class="d-flex flex-column align-items-start gap-3"><span>' . h(lang(array(
-            'string' => 'The balance in {var:1} is zero, but the exchange rates left {var:2} ({var:3}).',
-            'vars' => array($line['currency'], erp_money_out(abs($line['base'])), ($line['base'] > 0) ? lang('owes you') : lang('you owe')),
-        ))) . ' ' . h(erp_fx_square_line_day($line)) . '</span>'
-            . ($readonly ? '' : '<button type="submit" form="erp_fx_square_form" name="fx_currency" value="' . h($line['currency']) . '" class="pg-button pg-button-quiet pg-button-sm">'
-                . '<i class="bi bi-currency-exchange" aria-hidden="true"></i>' . h(lang('Write the exchange difference')) . '</button>') . '</div>';
+    foreach ($fx_square['lines'] as $at => $line) {
+        // One press settles a currency, under the last line of it.
+        $output_fx_square .= '<div class="d-flex flex-column align-items-start gap-3"><span>' . h(erp_fx_square_line_text($line) . ' ' . erp_fx_square_line_day($line)) . '</span>'
+            . (($readonly || (($fx_square['lines'][$at + 1]['currency'] ?? '') === $line['currency'])) ? '' : '<button type="submit" form="erp_fx_square_form" name="fx_currency" value="' . h($line['currency']) . '" class="pg-button pg-button-quiet pg-button-sm">'
+                . '<i class="bi bi-currency-exchange" aria-hidden="true"></i>' . h(($line['type'] === 'mixed') ? lang('Take the exchange difference back') : lang('Write the exchange difference')) . '</button>') . '</div>';
     }
 
     if (!empty($fx_square['open'])) {
@@ -165,6 +166,11 @@ if (!$_POST) {
     // the invoices some of it still stands on after a return.
     $output_held = erp_over_allocated_account_html(erp_over_allocated_account($account_id));
 
+    // Deposits to be given back, a line of their own each currency.
+    foreach (array('sales', 'purchase') as $deposit_direction) {
+        $output_held .= erp_held_deposit_html(erp_held_deposit_rows(array($account_id), $deposit_direction), $deposit_direction);
+    }
+
     // The refunds whose money still pays one of its invoices.
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
     $may_free = !$readonly && erp_can_record_receipt();
@@ -180,9 +186,18 @@ if (!$_POST) {
         $output_credit = '<div class="small mt-3 ' . ($credit_state['over'] ? 'fg-danger fw-bold' : 'fg-secondary') . '">'
             . '<i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>'
             . h($credit_state['over']
-                ? lang(array('string' => 'Credit limit {var:1}, over by {var:2}', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['balance'] - $credit_state['limit']))))
+                ? lang(array('string' => 'Credit limit {var:1}, over by {var:2}', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['owed'] - $credit_state['limit']))))
                 : lang(array('string' => 'Credit limit {var:1}, {var:2} left', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['available'])))))
             . '</div>';
+
+        // The balance above has the deposit taken off, so it is not the debt
+        // the limit weighs: both are said side by side.
+        if ($credit_state['deposit'] > 0) {
+            $output_credit .= '<dl class="pg-kv mt-3 mb-0" id="erp_account_credit_weighed">
+                            <dt>' . lang('Owed, as the limit counts it') . '</dt><dd>' . h(erp_money_out($credit_state['owed'])) . '</dd>
+                            <dt>' . lang('Deposit held') . '</dt><dd>' . h(erp_money_out($credit_state['deposit'])) . '</dd>
+                        </dl>';
+        }
     }
 
     // What the account has run up in late payment fees this year, with the
@@ -201,10 +216,22 @@ if (!$_POST) {
     // order because each line's balance is the one before it plus this line.
     // Sorting it by any other column turns that column of figures into
     // nonsense, so the ordering is not the reader's to change.
-    $statement = erp_account_statement($account_id);
-    $output_statement_rows = '';
+    // An account of many movements shows its latest, the older ones on request.
+    $statement_shown = erp_statement_card_shown($_GET['movements'] ?? null, $movement_count);
+    $statement = erp_statement_card($account_id, $statement_shown);
+    $output_statement_rows = erp_statement_card_carried_html($statement);
 
     foreach ($statement['rows'] as $row) {
+        // The total owed, between the payments and the deposits.
+        if (!empty($row['heading'])) {
+            $output_statement_rows .= '
+            <tr class="fw-bold" data-pg-sort-fixed>
+                <td class="align-middle" colspan="4">' . h($row['description']) . '</td>
+                <td class="align-middle text-end">' . h(erp_money_out((int) $row['running_balance'])) . '</td>
+            </tr>';
+            continue;
+        }
+
         $is_debit = ($row['direction'] === 'debit');
 
         // The statement runs in the base currency; a movement made in another
@@ -237,8 +264,7 @@ if (!$_POST) {
     }
 
     if ($output_statement_rows === '') {
-        $output_statement_rows = '
-            <tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . lang('There are no movements on this account yet.') . '</td></tr>';
+        $output_statement_rows = pg_table_empty_row(5, lang('There are no movements on this account yet.'));
     }
 
     // The head of the printed statement: the form above it is not printed.
@@ -297,6 +323,16 @@ if (!$_POST) {
     <div class="' . (($output_address !== '') ? 'mt-5' : 'mt-7') . '">' . $output_postal . '</div>';
     }
 
+    // The customer's hourly rates, a form of its own under the account's.
+    $output_time_rates = '';
+
+    if (((string) $account['kind'] !== 'supplier') && ws_time_rates_card_may($user)) {
+        $output_time_rates = '
+    <div class="row">
+        <div class="col-12 lg:col-8 2xl:col-9">' . ws_time_rates_card_html('erp_account_id', $account_id, 'edit_erp_account.php', $send_to) . '</div>
+    </div>';
+    }
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('erp_account', $account_id);
@@ -337,7 +373,7 @@ if (!$_POST) {
         </div>
     </div>' . $output_address . '
 
-    <form name="form" id="erp_account_form" action="' . $self_action . '" method="post">
+    <form name="form" id="erp_account_form" action="' . $self_action . '" method="post"' . pg_record_form_attributes('erp_account', $account_id, (bool) $liveform->check_form_errors()) . '>
         ' . get_token_field() . '
         ' . $liveform->field(array('type' => 'hidden', 'name' => 'id')) . '
         ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
@@ -383,7 +419,7 @@ if (!$_POST) {
         </div>') . '
     </div>
         ' . ($readonly ? '</fieldset>' : '') . '
-    </form>' . $output_fx_square_form . $output_late_fee_form . $output_refunded_form . '
+    </form>' . $output_fx_square_form . $output_late_fee_form . $output_refunded_form . $output_time_rates . '
 
     <div class="row erp-paper">
         <div class="col-12">' . $output_paper_head . '
@@ -391,7 +427,20 @@ if (!$_POST) {
                 <h2 class="card-header bg-reset border-0 pg-title-section">
                     ' . lang('Statement') . '
                 </h2>
-                <div class="card-body p-0 position-relative table-responsive">
+                <form method="get" action="get_erp_statement_pdf.php" target="_blank" class="pg-report-tools disable_shortcut erp-paper-off px-6" id="erp_statement_pdf">
+                    <input type="hidden" name="id" value="' . $account_id . '" />
+                    <span class="pg-report-field">
+                        <label class="pg-report-label" for="statement_from">' . lang('Start') . '</label>
+                        <input type="date" data-pg-date class="form-control" id="statement_from" name="from" value="" aria-describedby="statement_period_note" />
+                    </span>
+                    <span class="pg-report-field">
+                        <label class="pg-report-label" for="statement_to">' . lang('End') . '</label>
+                        <input type="date" data-pg-date class="form-control" id="statement_to" name="to" value="" aria-describedby="statement_period_note" />
+                    </span>
+                    <button type="submit" class="pg-button pg-button-quiet"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</button>
+                    <span class="pg-report-label text-wrap" id="statement_period_note">' . lang('Leave the dates empty for every movement.') . '</span>
+                </form>
+                ' . erp_statement_card_tools_html($movement_count, $statement_shown, 'edit_erp_account.php?id=' . $account_id . $send_to_query) . '<div class="card-body p-0 position-relative table-responsive">
                     <table class="table table-hover align-middle mb-0" data-pg-sort>
                         <thead>
                             <tr>
@@ -415,6 +464,7 @@ if (!$_POST) {
         </div>
     </div>
 </main>' .
+    get_date_picker_format() . pg_fields_script() .
     output_footer();
 
     $liveform->remove_form();
@@ -443,16 +493,40 @@ if (!$_POST) {
         $written = erp_fx_square_post($account_id, (int) $user['id'], (string) ($_POST['fx_currency'] ?? ''));
 
         if ($written['success']) {
-            log_activity(lang(array(
-                'string' => 'erp account ({var:1}): the exchange difference left at a zero balance was written ({var:2})',
-                'vars' => array($account['title'], erp_money_out($written['amount'])),
-            )), $_SESSION['sessionusername']);
-            $liveform->add_notice(lang(array('string' => 'The exchange difference was written: {var:1}.', 'vars' => erp_money_out($written['amount']))));
+            if ($written['taken_back'] !== 0) {
+                log_activity(lang(array(
+                    'string' => 'erp account ({var:1}): an exchange difference written while a deposit was held was taken back ({var:2})',
+                    'vars' => array($account['title'], erp_money_out($written['taken_back'])),
+                )), $_SESSION['sessionusername']);
+                $liveform->add_notice(lang(array('string' => 'The exchange difference was taken back: {var:1}.', 'vars' => erp_money_out($written['taken_back']))));
+            }
+
+            if ($written['amount'] !== 0) {
+                log_activity(lang(array(
+                    'string' => 'erp account ({var:1}): the exchange difference left at a zero balance was written ({var:2})',
+                    'vars' => array($account['title'], erp_money_out($written['amount'])),
+                )), $_SESSION['sessionusername']);
+                $liveform->add_notice(lang(array('string' => 'The exchange difference was written: {var:1}.', 'vars' => erp_money_out($written['amount']))));
+            }
         } else {
             $liveform->mark_error('_error', h($written['error']));
         }
 
         go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
+    }
+
+    // The customer's hourly rates.
+    if (($_POST['step'] ?? '') === 'time_rates') {
+        $account_id = (int) ($_POST['id'] ?? 0);
+
+        if (!ws_time_rates_card_may($user) || !is_array(erp_account($account_id))) {
+            output_error(lang('The account could not be found.') . ' <a href="' . h($list_url) . '">' . lang('Accounts') . '</a>');
+            exit();
+        }
+
+        ws_time_rates_card_post('erp_account_id', $account_id, $_POST, (int) $user['id']);
+
+        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query . '#time_rates');
     }
 
     // "Use this address" of the notice above the account's form.
@@ -541,7 +615,7 @@ if (!$_POST) {
     // The stored currency unless foreign currency is on and an allowed code
     // was posted; an account with movements posts its own code back.
     $stored = erp_account($account_id);
-    $currency = is_array($stored) ? strtoupper(trim((string) $stored['currency'])) : erp_base_currency();
+    $currency = erp_account_own_currency($stored['currency'] ?? '');
     if (erp_fx_enabled()) {
         $chosen = strtoupper(trim((string) $liveform->get_field_value('currency')));
         $locked = ((int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = '" . $account_id . "'") > 0);
@@ -581,6 +655,8 @@ if (!$_POST) {
     foreach (erp_account_form_untouched($liveform, $fields) as $column) {
         $fields[$column] = $account[$column];
     }
+
+    $fields['email'] = pg_privacy_kept_address($fields['email'], $account['email']);
 
     $result = erp_account_save(array('id' => $account_id) + $fields + array('created_by' => (int) $user['id']));
 

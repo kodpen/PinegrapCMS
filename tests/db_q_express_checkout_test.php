@@ -24,12 +24,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 // Each mysqli_query() / db_q() call of a file with the text of its
 // arguments, its first argument and, when the SQL is $query, the text of
 // that variable's last assignment before the call.
 function db_q_express_checkout_test_calls($path)
 {
-	$tokens = token_get_all(file_get_contents(PG_FUNCTIONS_DIR . '/' . $path));
+	$tokens = token_get_all(pg_test_checkout_source($path));
 	$count = count($tokens);
 	$query = '';
 	$calls = array();
@@ -59,7 +61,7 @@ function db_q_express_checkout_test_calls($path)
 			continue;
 		}
 
-		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q'), true)) {
+		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q', 'db_q_rows'), true)) {
 			continue;
 		}
 
@@ -109,9 +111,9 @@ function db_q_express_checkout_test_calls($path)
 
 		$calls[] = array(
 			'line' => $token[2],
-			'call' => $token[1],
+			'call' => ($token[1] === 'db_q_rows') ? 'db_q' : $token[1],
 			'text' => $sql,
-			'sql' => ($token[1] === 'db_q' && $arguments[0] === '$query') ? $query : $arguments[0],
+			'sql' => ($token[1] !== 'mysqli_query' && $arguments[0] === '$query') ? $query : $arguments[0],
 			'values' => isset($arguments[1]) ? $arguments[1] : '',
 		);
 	}
@@ -127,7 +129,7 @@ function db_q_express_checkout_test_built($text)
 
 function test_db_q_express_checkout_value_queries_use_db_q()
 {
-	$expected = array('express_order.php' => 23, 'get_express_order.php' => 15, 'get_shipping_method.php' => 10, 'billing_information.php' => 9, 'shipping_address_and_arrival.php' => 7);
+	$expected = array('express_order.php' => 23, 'get_express_order.php' => 13, 'get_shipping_method.php' => 10, 'billing_information.php' => 9, 'shipping_address_and_arrival.php' => 7);
 
 	foreach ($expected as $path => $minimum) {
 		$db_q = 0;

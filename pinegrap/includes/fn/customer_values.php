@@ -47,9 +47,10 @@ define('PG_CUSTOMER_VALUE_TOP', 20);
 
 /**
  * Whether an order counts: complete or exported, never cancelled, and not
- * refunded in full. A free order counts. Pure.
+ * refunded in full. A free order counts. An exchange refunded in full does
+ * too: the money of the order before it went back with it.
  *
- * @param array $order  status, total, refunded_amount, cancelled_at
+ * @param array $order  status, total, refunded_amount, cancelled_at, follows_kind, return_paid
  * @return bool
  */
 function pg_customer_value_order_counts($order)
@@ -66,27 +67,34 @@ function pg_customer_value_order_counts($order)
 
     $refunded = isset($order['refunded_amount']) ? (int) $order['refunded_amount'] : 0;
 
-    return !(($refunded > 0) && ($refunded >= (int) $order['total']));
+    if (($refunded <= 0) || ($refunded < (int) $order['total'])) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return pg_order_return_paid($order) > 0;
 }
 
 /**
- * What an order is worth: its total less what was refunded, in minor units,
- * never below zero. Pure.
+ * What an order is worth: its total less what was refunded, never below
+ * zero, and less what a return paid of it, which the order before it counts
+ * (pg_order_revenue()): an exchange that was refunded is below zero.
  *
- * @param array $order
- * @return int
+ * @param array $order  total, refunded_amount, follows_kind, return_paid
+ * @return int minor units
  */
 function pg_customer_value_order_amount($order)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     $refunded = isset($order['refunded_amount']) ? (int) $order['refunded_amount'] : 0;
 
-    return max(0, (int) $order['total'] - $refunded);
+    return pg_order_revenue($order) - min($refunded, (int) $order['total']);
 }
 
 /**
  * pg_customer_value_order_amount() in SQL, for what a customer spent: the
- * order's total less what was refunded, never below zero, in the order's own
- * units (wrap it in pg_order_base_sql() for a sum). Pure.
+ * order's own units (wrap it in pg_order_base_sql() for a sum).
  *
  * @param string $table         the orders table's name or alias
  * @param bool   $has_refunded  orders.refunded_amount exists
@@ -96,11 +104,14 @@ function pg_customer_value_order_amount_sql($table, $has_refunded)
 {
     $table = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $table);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $revenue = pg_order_revenue_sql($table);
+
     if (!$has_refunded) {
-        return $table . '.total';
+        return $revenue;
     }
 
-    return 'GREATEST(0, CAST(' . $table . '.total AS SIGNED) - CAST(COALESCE(' . $table . '.refunded_amount, 0) AS SIGNED))';
+    return '(CAST(' . $revenue . ' AS SIGNED) - ' . pg_customer_value_order_refunded_sql($table, true) . ')';
 }
 
 /**
@@ -300,9 +311,34 @@ function pg_customer_value_place(&$links, $order, $base)
 }
 
 /**
+ * Adds an amount to a customer's latest order, the count left as it is. A
+ * customer none of whose own orders was read yet is left out. Pure.
+ *
+ * @param array  $customers key => "time,amount,number;…"
+ * @param string $key
+ * @param int    $amount
+ * @return array the customers
+ */
+function _pg_customer_value_amount_add($customers, $key, $amount)
+{
+    if (((int) $amount === 0) || !isset($customers[$key])) {
+        return $customers;
+    }
+
+    $orders = explode(';', $customers[$key]);
+    $last = explode(',', array_pop($orders));
+    $last[1] = (int) $last[1] + (int) $amount;
+    $orders[] = implode(',', $last);
+    $customers[$key] = implode(';', $orders);
+
+    return $customers;
+}
+
+/**
  * Add a page of order rows, read in date order, to the state and move its
  * place to the last row. An order without an address goes where
- * pg_customer_value_place() puts it. Pure.
+ * pg_customer_value_place() puts it. An order that follows another is no
+ * order more: its amount joins the customer's latest order. Pure.
  *
  * @param array  $state
  * @param array  $rows
@@ -311,9 +347,11 @@ function pg_customer_value_place(&$links, $order, $base)
  */
 function pg_customer_value_add_rows(&$state, $rows, $base)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $base = strtoupper((string) $base);
 
     foreach ($rows as $order) {
+        $own = pg_order_is_own_sale($order);
         $state['date'] = (int) $order['order_date'];
         $state['id'] = (int) $order['id'];
         $state['done']++;
@@ -332,7 +370,7 @@ function pg_customer_value_add_rows(&$state, $rows, $base)
                 $state['apart'][$unit] = array(0, 0);
             }
 
-            $state['apart'][$unit][0]++;
+            $state['apart'][$unit][0] += $own ? 1 : 0;
             $state['apart'][$unit][1] += $amount;
             continue;
         }
@@ -349,6 +387,13 @@ function pg_customer_value_add_rows(&$state, $rows, $base)
                 ? _pg_customer_value_orders_join($state['customers'][$key], $state['customers'][$waiting])
                 : $state['customers'][$waiting];
             unset($state['customers'][$waiting]);
+        }
+
+        // With none of the customer's own orders before it, an exchange stands
+        // for the sale it follows; goods sent again have nothing to stand for.
+        if (!$own && (isset($state['customers'][$key]) || !pg_order_gave($order))) {
+            $state['customers'] = _pg_customer_value_amount_add($state['customers'], $key, $amount);
+            continue;
         }
 
         $text = (int) $order['order_date'] . ',' . $amount . ',' . (int) $order['order_number'];
@@ -718,7 +763,7 @@ function pg_customer_value_summary()
  */
 function pg_customer_value_page_query($until, $date, $id, $limit, $present)
 {
-    $optional = array('refunded_amount' => '0', 'type' => "'online'", 'cancelled_at' => 'NULL', 'charged_currency' => "''", 'charged_rate' => '0');
+    $optional = array('follows_kind' => "''", 'return_paid' => '0', 'refunded_amount' => '0', 'type' => "'online'", 'cancelled_at' => 'NULL', 'charged_currency' => "''", 'charged_rate' => '0');
     $columns = array('id', 'order_date', 'order_number', 'billing_email_address', 'contact_id', 'total', 'currency_code', 'status');
 
     foreach ($optional as $column => $default) {
@@ -815,7 +860,10 @@ function pg_customer_value_job_run($budget = PG_CUSTOMER_VALUE_TICK_SECONDS, $no
 
     $summary = pg_customer_value_summary();
 
-    if (!pg_customer_value_due($record, ($summary === null) ? null : (int) $summary['at'], $now)) {
+    // A summary written before it kept its top orders' ids is rebuilt at once.
+    $at = (($summary === null) || !array_key_exists('top_orders', $summary)) ? null : (int) $summary['at'];
+
+    if (!pg_customer_value_due($record, $at, $now)) {
         return null;
     }
 
@@ -843,7 +891,7 @@ function pg_customer_value_job_run($budget = PG_CUSTOMER_VALUE_TICK_SECONDS, $no
 
     $present = array();
 
-    foreach (array('refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
+    foreach (array('follows_kind', 'return_paid', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
         if (pg_schema_has('orders', $column)) {
             $present[] = $column;
         }
@@ -884,7 +932,9 @@ function pg_customer_value_job_run($budget = PG_CUSTOMER_VALUE_TICK_SECONDS, $no
     $claimed = json_encode($lease);
 
     if ($finished) {
-        $saved = pg_config_text_save('customer_values', pg_customer_value_summary_encode(pg_customer_value_finish($state, $base)));
+        $summary = pg_customer_value_finish($state, $base);
+        $summary['top_orders'] = pg_customer_value_top_orders($summary);
+        $saved = pg_config_text_save('customer_values', pg_customer_value_summary_encode($summary));
         @unlink($path);
         // A summary too large for its text keeps the last one; the pass
         // ends all the same and is tried again after the interval.
@@ -1188,7 +1238,16 @@ function pg_customer_value_top_rows($top, $orders, $names)
  */
 function pg_customer_value_order_names($numbers)
 {
-    list($sql, $params) = pg_customer_value_order_names_query($numbers);
+    return pg_customer_value_order_names_from_rows((array) _pg_customer_value_order_rows(pg_customer_value_order_names_query($numbers)));
+}
+
+/**
+ * @param array $query array(sql, params); sql '' reads nothing
+ * @return array|null the rows; null when they could not be read
+ */
+function _pg_customer_value_order_rows($query)
+{
+    list($sql, $params) = $query;
 
     if ($sql === '') {
         return array();
@@ -1197,7 +1256,7 @@ function pg_customer_value_order_names($numbers)
     $result = db_q($sql, $params);
 
     if ($result === false) {
-        return array();
+        return null;
     }
 
     $rows = array();
@@ -1208,7 +1267,60 @@ function pg_customer_value_order_names($numbers)
 
     mysqli_free_result($result);
 
-    return pg_customer_value_order_names_from_rows($rows);
+    return $rows;
+}
+
+/**
+ * The order numbers a summary keeps its top customers by.
+ *
+ * @param array $summary
+ * @return int[]
+ */
+function pg_customer_value_top_numbers($summary)
+{
+    return array_map('intval', array_merge(
+        array_column((array) $summary['top']['all'], 0),
+        array_column((array) $summary['top']['year'], 0)
+    ));
+}
+
+/**
+ * The order each of the summary's top numbers stands for, looked up once at
+ * the end of the rebuild: orders.order_number has no index, so a number is
+ * found by reading every order of the shop. A number more than one order
+ * carries is left out, as pg_customer_value_order_names_from_rows() does.
+ *
+ * @param array $summary
+ * @return array|null order number => order id; null when it could not be read
+ */
+function pg_customer_value_top_orders($summary)
+{
+    $rows = _pg_customer_value_order_rows(pg_customer_value_order_names_query(pg_customer_value_top_numbers($summary)));
+
+    return ($rows === null) ? null : array_map(function ($order) {
+        return $order['id'];
+    }, pg_customer_value_order_names_from_rows($rows));
+}
+
+/**
+ * The names of a summary's top customers (pg_customer_value_order_names()),
+ * their orders read by id. A summary written before it kept the ids is read
+ * by the numbers until the next rebuild.
+ *
+ * @param array $summary
+ * @return array order number => array('id' => int, 'name' => string)
+ */
+function pg_customer_value_top_names($summary)
+{
+    $numbers = pg_customer_value_top_numbers($summary);
+
+    if (!isset($summary['top_orders'])) {
+        return pg_customer_value_order_names($numbers);
+    }
+
+    $rows = (array) _pg_customer_value_order_rows(pg_customer_value_order_names_query($summary['top_orders'], 'id'));
+
+    return array_intersect_key(pg_customer_value_order_names_from_rows($rows), array_flip($numbers));
 }
 
 /**
@@ -1216,10 +1328,11 @@ function pg_customer_value_order_names($numbers)
  * one of $numbers. Only a complete or exported order can be the one the
  * summary kept. Pure.
  *
- * @param array $numbers
+ * @param array  $numbers
+ * @param string $column  'order_number', or 'id' when $numbers are order ids
  * @return array array(sql, params); sql '' when no number is given
  */
-function pg_customer_value_order_names_query($numbers)
+function pg_customer_value_order_names_query($numbers, $column = 'order_number')
 {
     $numbers = array_values(array_unique(array_filter(array_map('intval', (array) $numbers))));
 
@@ -1229,7 +1342,7 @@ function pg_customer_value_order_names_query($numbers)
 
     return array(
         'SELECT id, order_number, billing_first_name, billing_last_name, billing_company, billing_country FROM orders'
-            . " WHERE (status IN ('complete', 'exported')) AND (order_number IN (" . implode(', ', array_fill(0, count($numbers), '?')) . '))',
+            . " WHERE (status IN ('complete', 'exported')) AND (" . (($column === 'id') ? 'id' : 'order_number') . ' IN (' . implode(', ', array_fill(0, count($numbers), '?')) . '))',
         $numbers,
     );
 }

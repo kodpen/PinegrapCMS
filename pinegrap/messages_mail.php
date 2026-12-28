@@ -53,6 +53,8 @@ $pane = '';
 // The conversation of the address is opened (and read) before the list is
 // drawn, so its row is already read.
 if ($open > 0) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
+
     $pane = ws_mail_pane_page_html(ws_mail_pane_open($viewer, $open), $base, ws_mail_list_page_url($filters), ws_enabled());
 }
 
@@ -66,6 +68,9 @@ if (!in_array($filters['view'], array('blocked', 'drafts'), true)) {
 
 $boxes = ws_mail_list_boxes($viewer);
 $transports = ws_mail_list_transports($viewer);
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
 
 echo pg_page_shell(array(
     'title'               => lang('Incoming e-mail'),

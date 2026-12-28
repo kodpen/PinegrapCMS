@@ -13,7 +13,7 @@ module: booking_settings, widgets_tag_cloud, form_payments
 - Filtered at the read, not deleted on the way into the bin: every way in (Catalog Manager, products list, API, Workspace, import undo, a variant set) and the products already in the bin are covered by one condition, and a variant set's own keywords, which sit on its group, come back with it.
 
 ## Why does Restore still write keywords?
-- Saving a product group rebuilds its cloud and drops the rows of products that are off, binned ones included. `pg_explorer_handle_catalog_restore()` therefore calls `pg_pb_sync_tag_cloud_keywords()` for each product and variant it brings back; it writes only the missing rows, and none for a product that was off sale when it was deleted.
+- Saving a product group rebuilds its cloud and drops the rows of products that are off, binned ones included. `pg_explorer_handle_catalog_restore()` therefore calls `pg_tag_cloud_follow_products()` for the products and variants it brings back; it writes only the missing rows, and no words for a product that was off sale when it was deleted.
 
 Tests: `tests/recycled_product_pickers_test.php`.
 

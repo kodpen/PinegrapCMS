@@ -493,8 +493,46 @@ function pg_import_media_folder($import)
 }
 
 /**
+ * The addresses a file is looked for at: the full-size picture of a
+ * WordPress size variant first, then its own. Pure.
+ *
+ * @param string $url   normal
+ * @param bool   $exact no full-size picture looked for
+ * @return string[]
+ */
+function pg_import_media_tries($url, $exact = false)
+{
+    $original = $exact ? '' : pg_import_media_original($url);
+
+    return ($original !== '') ? array($original, $url) : array($url);
+}
+
+/**
+ * The file one of these addresses was fetched into by these imports, null
+ * when none is there.
+ *
+ * @param int[]    $related pg_import_related_ids()
+ * @param string[] $tries   pg_import_media_tries()
+ * @return array{id:int,name:string}|null
+ */
+function pg_import_media_known($related, $tries)
+{
+    foreach ($tries as $try) {
+        $id = pg_import_item_id($related, 'file', pg_import_media_key($try));
+        $name = ($id > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . $id . "'") : '';
+
+        if ($name !== '') {
+            return array('id' => $id, 'name' => $name);
+        }
+    }
+
+    return null;
+}
+
+/**
  * The stored file of an address: one these imports fetched already, else
- * fetched now (the full-size picture of a WordPress size variant first).
+ * fetched now (the full-size picture of a WordPress size variant first),
+ * unless the import leaves the files out.
  *
  * @param array  $import pg_import_get()
  * @param int[]  $related pg_import_related_ids()
@@ -514,16 +552,15 @@ function pg_import_media_fetch($import, $related, $url, $options = array())
         return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => lang('The address is not a web address.'), 'again' => false);
     }
 
-    $original = empty($options['exact']) ? pg_import_media_original($url) : '';
-    $tries = ($original !== '') ? array($original, $url) : array($url);
+    $tries = pg_import_media_tries($url, !empty($options['exact']));
+    $known = pg_import_media_known($related, $tries);
 
-    foreach ($tries as $try) {
-        $id = pg_import_item_id($related, 'file', pg_import_media_key($try));
-        $name = ($id > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . $id . "'") : '';
+    if ($known !== null) {
+        return array('ok' => true, 'id' => $known['id'], 'name' => $known['name'], 'reason' => '', 'again' => false);
+    }
 
-        if ($name !== '') {
-            return array('ok' => true, 'id' => $id, 'name' => $name, 'reason' => '', 'again' => false);
-        }
+    if (pg_import_left_out($import, 'file_folder')) {
+        return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => lang('Files are left out of this import.'), 'again' => false);
     }
 
     $reason = '';

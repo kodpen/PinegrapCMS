@@ -71,7 +71,8 @@ function get_form_view_directory_screen_content($properties) {
         // then we need to verify that this visitor has view access to the form list view.
         if ((USER_LOGGED_IN == false) || (USER_ROLE == 3)) {
 
-            $access_control_type = get_access_control_type($form_list_view['folder_id']);
+            // A draft asks for a sign-in whatever its folder's type.
+            $access_control_type = pg_page_is_draft($form_list_view['folder_id']) ? 'private' : get_access_control_type($form_list_view['folder_id']);
 
             // If the access control is private or membership,
             // then continue to check if user has access.
@@ -94,7 +95,7 @@ function get_form_view_directory_screen_content($properties) {
                 // If the user does not have view access to the form list view,
                 // then remove this form list view from the array, so no data is shown for it,
                 // and move to next form list view.
-                if (check_view_access($form_list_view['folder_id'], $always_grant_access_for_registration_and_guest = true) == false) {
+                if (pg_page_view_access($form_list_view['page_id'], $form_list_view['folder_id'], true) == false) {
                     unset($form_list_views[$key]);
                     continue;
                 }
@@ -159,7 +160,7 @@ function get_form_view_directory_screen_content($properties) {
                         $custom_form_folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . escape($custom_form_page_id) . "'");
 
                         // If user has edit access to custom form, then remember that.
-                        if (check_edit_access($custom_form_folder_id) == true) {
+                        if (pg_page_edit_access($custom_form_page_id, $custom_form_folder_id) == true) {
                             $edit_custom_form_access = true;
                         }
                     }
@@ -260,6 +261,8 @@ function get_form_view_directory_screen_content($properties) {
                 }
             }
         }
+
+        $sql_viewer_filter .= pg_form_list_view_attendees_sql($custom_form_page_id);
 
         // Assume that we don't need to join various tables until we find out otherwise.
         $submitter_join_required = FALSE;
@@ -511,7 +514,7 @@ function get_form_view_directory_screen_content($properties) {
                             forms.reference_code,
                             forms.address_name,
                             submitted_form_info.number_of_comments,
-                            submitted_form_info.number_of_views,
+                            " . pg_record_views_sql() . " AS number_of_views,
                             GREATEST(forms.submitted_timestamp, IFNULL(newest_comment.created_timestamp, 0)) AS newest_activity_timestamp
                         FROM forms
                         LEFT JOIN submitted_form_info ON ((forms.id = submitted_form_info.submitted_form_id) AND (submitted_form_info.page_id = '" . $form_list_view['form_item_view_page_id'] . "'))
@@ -680,7 +683,7 @@ function get_form_view_directory_screen_content($properties) {
                             forms.reference_code,
                             forms.address_name,
                             submitted_form_info.number_of_comments,
-                            submitted_form_info.number_of_views,
+                            " . pg_record_views_sql() . " AS number_of_views,
                             GREATEST(forms.submitted_timestamp, IFNULL(newest_comment.created_timestamp, 0)) AS newest_activity_timestamp,
                             $sql_views_in_range AS number_of_views_for_date_range
                         FROM forms
@@ -810,7 +813,7 @@ function get_form_view_directory_screen_content($properties) {
                             forms.reference_code,
                             forms.address_name,
                             submitted_form_info.number_of_comments,
-                            submitted_form_info.number_of_views,
+                            " . pg_record_views_sql() . " AS number_of_views,
                             GREATEST(forms.submitted_timestamp, IFNULL(newest_comment.created_timestamp, 0)) AS newest_activity_timestamp,
                             (
                                 SELECT COUNT(*)
@@ -973,7 +976,7 @@ function get_form_view_directory_screen_content($properties) {
             "SELECT
                 COUNT(*) AS number_of_submitted_forms,
                 SUM(submitted_form_info.number_of_comments) AS number_of_comments,
-                SUM(submitted_form_info.number_of_views) AS number_of_views,
+                SUM(" . pg_record_views_sql() . ") AS number_of_views,
                 MAX(GREATEST(forms.submitted_timestamp, IFNULL(newest_comment.created_timestamp, 0))) AS newest_activity_timestamp
             FROM forms
             LEFT JOIN submitted_form_info ON ((forms.id = submitted_form_info.submitted_form_id) AND (submitted_form_info.page_id = '" . $form_list_view['form_item_view_page_id'] . "'))

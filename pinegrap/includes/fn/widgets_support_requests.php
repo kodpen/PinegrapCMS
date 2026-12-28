@@ -6,8 +6,8 @@
  * the signed-in member's requests, each with its signed link to the
  * request's page (support_request.php, support_requests.php), as the
  * section "requests", the flag has_requests and the list account.requests.
- * While the account's address is not proven the rows stand without their
- * links, under one sentence that says where the answers go.
+ * A request made with an address the account has not proven stands without
+ * its link, under one sentence that says where the answers go.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -22,23 +22,34 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
 
 /**
- * The sentence over the requests of an account whose address is not proven
- * (pure): it names the account's address, masked, when every request was
- * made with it. After a change of address earlier answers went elsewhere.
+ * The sentence over requests of which some have no link (pure): it names
+ * the account's address, masked, when each of those was made with it. An
+ * earlier address is not named, and confirming the account's own opens only
+ * the requests made with that one.
  *
  * @param string $address the account's
  * @param array  $rows    pg_support_request_account_rows()
- * @return string plain text
+ * @return array note (plain text, '' when every request has its link),
+ *               confirm (bool: confirming the address opens some of them)
  */
 function pg_support_request_account_note($address, array $rows)
 {
+    $own = 0;
+    $other = 0;
+
     foreach ($rows as $row) {
-        if (!pg_email_address_matches((string) ($row['customer_email'] ?? ''), (string) $address)) {
-            return lang('The answers are sent by e-mail to the address each request was made with. They are shown here once the address of your account is confirmed.');
+        if (empty($row['proven'])) {
+            pg_email_address_matches((string) ($row['customer_email'] ?? ''), (string) $address) ? $own++ : $other++;
         }
     }
 
-    return lang(array('string' => 'The answers are sent to {var:1}. They are shown here once this address is confirmed.', 'vars' => array(pg_comments_mask_email($address))));
+    if ($other > 0) {
+        return array('note' => ($own > 0)
+            ? lang('The answers to a request that does not open here are sent by e-mail to the address it was made with. Those made with the address of your account open here once it is confirmed.')
+            : lang('The answers to a request that does not open here are sent by e-mail to the address it was made with.'), 'confirm' => ($own > 0));
+    }
+
+    return array('note' => ($own === 0) ? '' : lang(array('string' => 'The answers are sent to {var:1}. They are shown here once this address is confirmed.', 'vars' => array(pg_comments_mask_email($address)))), 'confirm' => ($own > 0));
 }
 
 /**
@@ -129,31 +140,35 @@ function pg_support_request_account_shown($user_id, $view = null)
  * The view is kept for the list as well (pg_support_request_account_shown()).
  *
  * @param int $user_id
- * @return array view, section, has, note ('' while the rows have their
- *               links; else the sentence of an address not proven),
- *               confirm (the button under that sentence)
+ * @return array view, section, has, note ('' while every row has its link;
+ *               else pg_support_request_account_note()), confirm (the button
+ *               under that sentence)
  */
 function pg_support_request_account($user_id)
 {
     $key = pg_support_request_key();
     $rows = ($key === '') ? array() : pg_support_request_account_rows((int) $user_id);
-    $proven = !$rows || (pg_support_request_account_proven((int) $user_id) === true);
-    $view = pg_support_request_account_view($rows, $key, pg_support_request_base(false), pg_sw_default_date_format('date'), $proven);
-    $note = $proven ? '' : pg_support_request_account_note((string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'"), $rows);
+    $view = pg_support_request_account_view($rows, $key, pg_support_request_base(false), pg_sw_default_date_format('date'));
+    $said = array('note' => '', 'confirm' => false);
+
+    if (in_array('', array_column($view, 'url'), true)) {
+        $said = pg_support_request_account_note((string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'"), $rows);
+    }
+
     pg_support_request_account_shown($user_id, $view);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
-    $confirm = $proven ? '' : pg_confirm_address_block((int) $user_id, 'requests', '', 'site', '');
+    $confirm = !$said['confirm'] ? '' : pg_confirm_address_block((int) $user_id, 'requests', '', 'site', '');
 
-    return array('view' => $view, 'section' => pg_support_request_account_html($view, $note, $confirm), 'has' => !empty($view), 'note' => $note, 'confirm' => $confirm);
+    return array('view' => $view, 'section' => pg_support_request_account_html($view, $said['note'], $confirm), 'has' => !empty($view), 'note' => $said['note'], 'confirm' => $confirm);
 }
 
 /**
- * Takes the request's link out of a my account tree opened into elements,
- * for an account whose address is not proven: an <a> becomes a <div> with
- * what stands in it, any other element bound to the address goes, the
- * sentence stands first in the box the opened section made, and "Answered by
- * e-mail" after the date of the last answer.
+ * Takes the link off each request that has none in a my account tree opened
+ * into elements: there an <a> is drawn as a <div> with what stands in it and
+ * any other element bound to the address is not drawn, the sentence stands
+ * first in the box the opened section made, and "Answered by e-mail" after
+ * the date of the last answer.
  *
  * @param array  $tree changed in place
  * @param string $note pg_support_request_account_note()
@@ -165,6 +180,22 @@ function pg_support_request_account_unlink(&$tree, $note, $confirm = '')
         return;
     }
 
+    // Drawn only for a request with its link, or only for one without.
+    $when = function ($node, $op) {
+        $joined = $node['props']['_bindParams']['show_if']['join'] ?? 'all';
+
+        foreach (array('show_if', 'show_if_2', 'show_if_3') as $name) {
+            if (empty($node['props']['_bindings'][$name]) && ($joined === 'all')) {
+                $node['props']['_bindings'][$name] = '__request_url';
+                $node['props']['_bindParams'][$name] = array('op' => $op);
+
+                return $node;
+            }
+        }
+
+        // Its own conditions leave no room for one more.
+        return pg_sw_part_el('div', '', '', pg_sw_part_when('__request_url', $op), array($node));
+    };
     $box = preg_match('/(^|\s)pg-sw-requests(\s|$)/', (string) ($tree['props']['cssClass'] ?? ''));
     $kept = array();
 
@@ -178,7 +209,11 @@ function pg_support_request_account_unlink(&$tree, $note, $confirm = '')
             }
         }
 
+        pg_support_request_account_unlink($child, $note, $confirm);
+
         if (($child['props']['_bindings']['href'] ?? '') === '__request_url') {
+            $kept[] = $when($child, 'not_empty');
+
             if ((($child['type'] ?? '') !== 'semantic') || (($child['props']['tag'] ?? '') !== 'a')) {
                 continue;
             }
@@ -186,13 +221,13 @@ function pg_support_request_account_unlink(&$tree, $note, $confirm = '')
             $child['props']['tag'] = 'div';
             $child['props']['cssClass'] = trim(preg_replace('/(^|\s)list-group-item-action(?=\s|$)/', '', (string) ($child['props']['cssClass'] ?? '')));
             unset($child['props']['_bindings']['href'], $child['props']['href'], $child['props']['target'], $child['props']['rel']);
+            $child = $when($child, 'empty');
         }
 
-        pg_support_request_account_unlink($child, $note, $confirm);
         $kept[] = $child;
 
         if (!empty($child['props']['_sentence']) && (($child['children'][0]['props']['_bindings']['text'] ?? '') === '__request_last_answer')) {
-            $kept[] = pg_sw_part_el('span', '', '', array('text' => ' · ' . lang('Answered by e-mail')) + pg_sw_part_when('__request_last_answer', 'not_empty'));
+            $kept[] = $when(pg_sw_part_el('span', '', '', array('text' => ' · ' . lang('Answered by e-mail')) + pg_sw_part_when('__request_last_answer', 'not_empty')), 'empty');
         }
     }
 

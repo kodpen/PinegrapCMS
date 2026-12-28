@@ -4,17 +4,17 @@ description: The order screen's documents card (includes/erp/order_flow.php): th
 ---
 
 ## What does the card show?
-- `erp_order_flow_card()` on `view_order.php` (`#erp_order_documents`): the order's invoice, its e-document (e-Fatura or e-Arşiv, `erp_order_flow_edoc_kind()` from `erp_edoc_invoice_expected_kind()`), the delivery note and its e-Delivery Note, each with where it stands. A cancelled or refunded order adds the reverse steps (erp-order-cancel-and-refund.md).
+- `erp_order_flow_card()` on `view_order.php` (`#erp_order_documents`): the order's invoice, its e-document (e-Fatura or e-Arşiv, `erp_order_flow_edoc_kind()` from `erp_edoc_invoice_expected_kind()`), the delivery note and e-Delivery Note. A cancelled or refunded order adds the reverse steps (erp-order-cancel-and-refund.md).
 - `erp_order_flow_state($order_id)` → steps with state `done | ready | waiting | blocked | unavailable | later`, a reason, links, and `next`. Without a provider the two e-document steps are not drawn (unless an earlier one took this order).
 
 ## How does a step run?
-- `erp_order_flow.php` (POST, token, ERP gate) → `erp_order_flow_run($order_id, $action)`. Actions (`erp_order_flow_actions()`): `invoice`, `edoc_send`, `edoc_submit`, `edoc_poll`, `waybill:<address>`, `ewaybill:<note>`, `invoice_cancel`, `invoice_outside` and `invoice_outside_undo` (`erp-books-start-date.md`).
-- Each step calls the same function its document screen calls, with the same gates (`erp_invoice_from_order()`, `erp_edoc_invoice_send/submit/poll()`, `erp_waybill_create()`, `erp_edoc_waybill_send()`). A new step is a new function there plus a branch here; the card never decides anything a document screen does not.
+- `erp_order_flow.php` (POST, token, ERP gate) → `erp_order_flow_run($order_id, $action)`. Actions (`erp_order_flow_actions()`): `invoice`, `edoc_send`, `edoc_submit`, `edoc_poll`, `waybill:<address>`, `ewaybill:<note>`, `invoice_cancel`, `invoice_return` (no button, `assistant-chain-order-documents.md`), `invoice_outside` and `invoice_outside_undo` (`erp-books-start-date.md`).
+- Each step calls its document screen's own function, same gates (`erp_invoice_from_order()`, `erp_edoc_invoice_send/submit/poll()`, `erp_waybill_create()`, `erp_edoc_waybill_send()`). A new step is a function there and a branch here; the card never decides anything a document screen does not.
 - Only a step the card offered runs: a stale page gets "This step is not available for the order any more".
 
 ## In which order do they run?
 - `next` is the first unfinished step that can run; a blocked step stops the chain. A document waiting for GİB does not hold the delivery note back. Nothing runs by itself; every step is a click (the automatic invoice reuses the invoice step: erp-auto-invoice.md).
-- The invoice step warns, and stays offered, when the contact card's tax number is not the account's (erp-order-tax-number-difference.md).
+- The invoice step warns, and stays offered, when the order's tax number is not the account's (erp-order-tax-number-difference.md).
 - The invoice step is blocked before a number is spent when the provider would refuse the buyer (`erp_edoc_account_missing()` on the account the invoice goes to or would open, see below); the e-document step shows missing fields, the send gate or the date order and links to the repair on the invoice (`#edoc_fix`, `#edoc_date`; erp-edoc-send-readiness.md).
 - A delivery note written before the invoice is tied to it when the invoice is issued, and its ship date and carrier fill the invoice's empty fields, on every invoicing path (`erp_order_invoice_take_waybill()`, #12714).
 - No driver sends e-Delivery Notes yet: the step reads unavailable.

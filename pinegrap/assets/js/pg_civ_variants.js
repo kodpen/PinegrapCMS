@@ -26,6 +26,8 @@
  *      (one per catalog_item_view widget on the page — usually exactly one).
  *   2. On DOMContentLoaded we walk each blob, find the picker DOM, and
  *      attach change listeners.
+ *      Options no product has with those chosen before them are closed:
+ *      struck through, disabled, their name saying why (closeOptions()).
  *   3. When the visitor picks a complete combination → `applyVariant()`:
  *        - Find the matching product from preloaded data (instant).
  *        - Update every [data-pg-bind] element using the bound field map,
@@ -227,11 +229,97 @@
             });
         });
 
+        // The attributes in the order the page draws them; the data's keys
+        // are ids, which a browser sorts by number.
+        var drawnOrder = [];
+        Array.prototype.map.call(selects, function (s) {
+            return String(s.getAttribute('data-pg-civ-attr'));
+        }).concat(Object.keys(data.attrs)).forEach(function (aid) {
+            if (data.attrs[aid] && drawnOrder.indexOf(aid) === -1) drawnOrder.push(aid);
+        });
+
+        function optionName(aid, oid) {
+            var options = (data.attrs[aid] && data.attrs[aid].options) || {};
+            return (oid && options[oid] !== undefined) ? String(options[oid]) : '';
+        }
+
+        // Whether some product has every one of `pairs` ([attribute, option]).
+        function someHas(pairs) {
+            return data.products.some(function (p) {
+                return pairs.every(function (pair) {
+                    return !!p.attrs && String(p.attrs[pair[0]]) === String(pair[1]);
+                });
+            });
+        }
+
+        // Closes the options no product has with the options chosen in the
+        // attributes before their own, and opens the others. Only those
+        // before count: held against all of them, a color that comes in one
+        // size would keep the visitor from ever choosing another color. A
+        // choice that no longer fits stays chosen, closed, and is left out
+        // when the attributes after it are held.
+        function closeOptions() {
+            var held = [];
+            drawnOrder.forEach(function (aid) {
+                var chosenFits = true;
+                Object.keys(data.attrs[aid].options || {}).forEach(function (oid) {
+                    var pair = [aid, oid];
+                    var why = '';
+                    if (held.length && !someHas(held.concat([pair]))) {
+                        // One choice that rules it out by itself is named,
+                        // else all of them together.
+                        var alone = held.filter(function (h) { return !someHas([h, pair]); });
+                        var names = (alone.length ? [alone[0]] : held).map(function (h) { return optionName(h[0], h[1]); });
+                        why = label('not_available_with', 'Not available with {option}').replace('{option}', function () { return names.join(', '); });
+                        if (selection[aid] === oid) chosenFits = false;
+                    }
+                    closeOption(aid, oid, why);
+                });
+                if (selection[aid] && chosenFits) held.push([aid, selection[aid]]);
+            });
+        }
+
+        // Closes option `oid` of attribute `aid` wherever the design draws
+        // it, `why` said after its name; '' opens it.
+        function closeOption(aid, oid, why) {
+            scopeForm.querySelectorAll('.pg-civ-variant-attr-radio[data-pg-civ-attr-mirror="' + aid + '"]').forEach(function (r) {
+                if (r.value !== oid || (!why && !r.disabled)) return;
+                r.disabled = !!why;
+                var lbl = scopeForm.querySelector('label[for="' + r.id + '"]');
+                if (!lbl) return;
+                var byKind = lbl.classList.contains('pg-attr-option');
+                lbl.classList.toggle('pg-attr-closed', !!why);
+                // The other styles have no rule for the class.
+                if (!byKind) lbl.style.textDecoration = why ? 'line-through' : '';
+                var note = lbl.querySelector('.pg-attr-why');
+                if (!note && why) {
+                    note = document.createElement('span');
+                    note.className = byKind ? 'pg-attr-why' : 'pg-attr-why visually-hidden';
+                    lbl.appendChild(note);
+                }
+                if (note) note.textContent = why ? ' (' + why + ')' : '';
+                if (why) lbl.title = optionName(aid, oid) + ' (' + why + ')';
+                else if (lbl.querySelector('.pg-attr-mark')) lbl.title = optionName(aid, oid);
+                else lbl.removeAttribute('title');
+            });
+            scopeForm.querySelectorAll('select.pg-civ-variant-attr[data-pg-civ-attr="' + aid + '"]').forEach(function (s) {
+                if (s.classList.contains('d-none')) return;
+                Array.prototype.forEach.call(s.options || [], function (o) {
+                    if (o.value !== oid || (!why && !o.disabled)) return;
+                    o.disabled = !!why;
+                    o.textContent = optionName(aid, oid) + (why ? ' (' + why + ')' : '');
+                });
+            });
+        }
+
+        closeOptions();
+
         // Shows option `oid` of attribute `aid` ('' for none) in every place
-        // the design draws the attribute: the lists, the radios and the
-        // buttons' .active, which the server put on the option drawn first
-        // (a button stays lit by it, checked or not). Setting a value fires
-        // no change event, so one pick stays one pick.
+        // the design draws the attribute: the lists, the radios, the chosen
+        // option's name beside the title and the buttons' .active, which the
+        // server put on the option drawn first (a button stays lit by it,
+        // checked or not). Setting a value fires no change event, so one pick
+        // stays one pick.
         function showChoice(aid, oid) {
             scopeForm.querySelectorAll('select.pg-civ-variant-attr[data-pg-civ-attr="' + aid + '"]').forEach(function (s) {
                 if (s.value !== oid) s.value = oid;
@@ -240,6 +328,10 @@
                 r.checked = (r.value === oid);
                 var lbl = scopeForm.querySelector('label[for="' + r.id + '"]');
                 if (lbl && lbl.classList.contains('btn')) lbl.classList.toggle('active', r.checked);
+            });
+            scopeForm.querySelectorAll('[data-pg-civ-attr-chosen="' + aid + '"]').forEach(function (el) {
+                var name = optionName(aid, oid);
+                if (el.textContent !== name) el.textContent = name;
             });
         }
 
@@ -298,6 +390,7 @@
         }
 
         function onSelectionChanged() {
+            closeOptions();
             // Need every attribute chosen for a complete combination.
             var complete = true;
             chosenPid = '';
@@ -346,6 +439,27 @@
             return null;
         }
 
+        // The alt text of the variant's main picture, on the images bound to
+        // it. One without a text says what its design has: the alt bound to
+        // it, just written, or the one the page had before any text.
+        function textPictures(scope, productId) {
+            var row = (data.products || []).filter(function (one) { return String(one.id) === String(productId); })[0] || {};
+            var text = (row.picture_texts || [])[0] || '';
+            scope.querySelectorAll('img[data-pg-bind]').forEach(function (img) {
+                var spec = ';' + img.getAttribute('data-pg-bind').replace(/\s/g, '') + ';';
+                var bound = /;alt:([^;]+);/.exec(spec);
+                if (!/;src:(?:image|thumbnail)_url;/.test(spec)) return;
+                if (!(bound && bound[1] in row)) {
+                    if (!img.hasAttribute('data-pg-alt')) {
+                        if (!text) return;
+                        img.setAttribute('data-pg-alt', img.getAttribute('alt') || '');
+                    }
+                    img.alt = img.getAttribute('data-pg-alt');
+                }
+                if (text) img.alt = text;
+            });
+        }
+
         function applyVariant(p) {
             currentPid = String(p.id);
 
@@ -370,6 +484,8 @@
                     setProp(el, prop, String(value), field, drawnValue(field));
                 });
             });
+
+            textPictures(scope, p.id);
 
             // 1b. Elements shown only in one state of a flag the variants
             //     differ in: with or without a rating (has_rating /
@@ -400,7 +516,7 @@
                 : (data.api_url ? [String(data.api_url).replace(/api\.php.*$/, 'assets/images/no-image.svg')] : []);
             if (gallery.length && form) {
                 var carousels = form.querySelectorAll('.pg-carousel-wrapper, .carousel.pg-carousel');
-                carousels.forEach(function (cw) { rebuildCarousel(cw, gallery); });
+                carousels.forEach(function (cw) { rebuildCarousel(cw, gallery, p.picture_texts || []); });
                 form.querySelectorAll('.pg-carousel-empty').forEach(function (box) {
                     var picture = box.querySelector('img');
                     if (picture) picture.src = gallery[0];
@@ -579,7 +695,7 @@
             return label('image_of', 'Image {n} of {total}').replace('{n}', String(i + 1)).replace('{total}', String(total));
         }
 
-        function rebuildCarousel(wrapper, gallery) {
+        function rebuildCarousel(wrapper, gallery, texts) {
             var carouselEl = wrapper.classList.contains('carousel') ? wrapper : wrapper.querySelector('.carousel');
             if (!carouselEl) return;
             var inner = carouselEl.querySelector('.carousel-inner');
@@ -608,15 +724,15 @@
                         + '<a href="' + escAttr(url) + '"'
                         + ' data-fancybox="' + escAttr(fbGallery) + '"'
                         + ' class="pg-carousel-slide-link d-block w-100' + zoomCls + '"'
-                        + ' aria-label="' + escAttr(imageLabel(i, gallery.length)) + '"'
+                        + ' aria-label="' + escAttr(texts[i] || imageLabel(i, gallery.length)) + '"'
                         + zoomAttr + '>'
-                        + '<img src="' + escAttr(url) + '" class="d-block w-100" alt="" loading="lazy">'
+                        + '<img src="' + escAttr(url) + '" class="d-block w-100" alt="' + escAttr(texts[i] || '') + '" loading="lazy">'
                         + '</a>'
                         + '</div>';
                 }
                 return '<div class="carousel-item' + act + '">'
                     + '<img src="' + escAttr(url) + '" class="d-block w-100' + zoomCls + '"'
-                    + ' alt="' + escAttr(imageLabel(i, gallery.length)) + '" loading="lazy"' + zoomAttr + '>'
+                    + ' alt="' + escAttr(texts[i] || imageLabel(i, gallery.length)) + '" loading="lazy"' + zoomAttr + '>'
                     + '</div>';
             }).join('');
 
@@ -650,15 +766,15 @@
                             + ' data-fancybox-index="' + i + '"'
                             + ' data-bs-target="#' + crlId + '" data-bs-slide-to="' + i + '"'
                             + ' class="pg-carousel-thumb-link"'
-                            + ' aria-label="' + escAttr(imageLabel(i, gallery.length)) + '">'
+                            + ' aria-label="' + escAttr(texts[i] || imageLabel(i, gallery.length)) + '">'
                             + '<img src="' + escAttr(url) + '"'
-                            + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="" loading="lazy">'
+                            + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="' + escAttr(texts[i] || '') + '" loading="lazy">'
                             + '</a>';
                     }
                     return '<button type="button" data-bs-target="#' + crlId + '" data-bs-slide-to="' + i + '"'
                         + ' class="d-flex p-0 border-0 bg-transparent">'
                         + '<img src="' + escAttr(url) + '"'
-                        + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="' + escAttr(imageLabel(i, gallery.length)) + '" loading="lazy">'
+                        + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="' + escAttr(texts[i] || imageLabel(i, gallery.length)) + '" loading="lazy">'
                         + '</button>';
                 }).join('');
             } else if (thumbs && gallery.length <= 1) {
@@ -754,6 +870,7 @@
                             setProp(el, prop, String(v), field, drawnValue(field));
                         });
                     });
+                    textPictures(scope, productId);
                     settleEmptyBoxes(scope);
                     // Stock-aware Add to Cart: disable when the API reports
                     // out_of_stock=1 (more authoritative than preloaded data).

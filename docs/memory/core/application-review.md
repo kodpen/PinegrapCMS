@@ -27,7 +27,7 @@ description: Application review desk, the binding rules and what it covers (owne
 
 ## Where does the desk differ from the plan's description?
 - The correction link opens a secure card with the named fields, not the form's own page: a site form with some fields locked would change the custom form's renderer (`application-review-correction-link.md`).
-- The Entries tab is a plain table, not the list table driver: the rank order is its meaning and the cut-off is a row across it (`application-review-ranking.md`).
+- The Applications tab is a plain table, not the list table driver: the rank order is its meaning and the cut-off is a row across it (`application-review-ranking.md`).
 
 ## Which words are on screen?
 - "Programme", "Entry", "Reviewer", "Round", "Corrected mean"; never "leniency", "token" or a column's name. One line of help a row or card.

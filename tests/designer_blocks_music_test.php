@@ -97,7 +97,7 @@ function test_designer_blocks_music_markup()
 {
 	$js = pg_test_designer_family_file('music');
 	pg_assert_true(strpos($js, "kit.tag('ol', 'pg-music-tracks'") !== false, 'the tracks are an ordered list');
-	pg_assert_true(strpos($js, "kit.tag('ol', 'list-unstyled border-top mb-0', _sdT('Shows')") !== false, 'the shows are an ordered list');
+	pg_assert_true(strpos($js, "kit.tag('ol', 'list-unstyled border-top mb-0', _sdT('Shows (concerts)', null, 'Shows')") !== false, 'the shows are an ordered list');
 	pg_assert_true(strpos($js, "kit.time('PT' + parts[0] + 'M' + parts[1] + 'S'") !== false, 'a length is a duration');
 	pg_assert_true(strpos($js, "{ name: 'download', value: '' }") !== false, 'a file link downloads');
 	pg_assert_true(strpos($js, "_sdT('Disc'), [], [{ name: 'aria-hidden', value: 'true' }]") !== false, 'the disc is decoration');

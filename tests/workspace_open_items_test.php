@@ -72,16 +72,35 @@ function test_workspace_open_items_checkin_waits_only_for_members_on_the_team()
 	pg_assert_same(array(), ws_open_items_checkin_waiting(array(3, 6), array(3), $people), 'an account with no brief is not waited for');
 }
 
-// A poll or agent question waits for the reader only where its card lets
-// them answer: the card's vote needs a reader who may write in the channel.
-function test_workspace_open_items_poll_waits_only_for_a_reader_who_may_answer()
+// What is asked of a person by name waits for them, where they may answer; a
+// poll and a check-in are asked of the whole channel and wait for nobody.
+function test_workspace_open_items_only_what_is_asked_by_name_waits_for_a_person()
 {
-	pg_assert_true(ws_open_items_poll_mine(false, false, false, true), 'a poll not voted yet');
-	pg_assert_false(ws_open_items_poll_mine(false, false, true, true), 'a poll voted');
-	pg_assert_false(ws_open_items_poll_mine(false, false, false, false), 'a poll in a channel the reader cannot write in');
-	pg_assert_true(ws_open_items_poll_mine(true, true, false, true), 'a question asking the reader');
-	pg_assert_false(ws_open_items_poll_mine(true, false, false, true), 'a question asking somebody else');
-	pg_assert_false(ws_open_items_poll_mine(true, true, false, false), 'a question asking a reader who cannot write in the channel');
+	foreach (array('question', 'approval') as $kind) {
+		pg_assert_true(ws_waits_for_person($kind, true, true), $kind . ' asked of the person');
+		pg_assert_false(ws_waits_for_person($kind, false, true), $kind . ' asked of somebody else, or answered');
+		pg_assert_false(ws_waits_for_person($kind, true, false), $kind . ' where the person may not answer');
+	}
+
+	foreach (array('poll', 'checkin', '') as $kind) {
+		pg_assert_false(ws_waits_for_person($kind, true, true), 'kind "' . $kind . '"');
+	}
+}
+
+// The channel's list and the two reads Today counts ask the one rule.
+function test_workspace_open_items_today_and_the_channel_read_one_rule()
+{
+	foreach (array(
+		'open_items.php' => array('function ws_channel_open_items(', 3),
+		'agent_question.php' => array('function ws_agent_questions_for(', 1),
+		'approvals.php' => array('function ws_approvals_waiting(', 1),
+	) as $file => $reader) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+		$start = strpos($source, $reader[0]);
+
+		pg_assert_true($start !== false, $reader[0]);
+		pg_assert_same($reader[1], substr_count(substr($source, $start, strpos($source, "\n}", $start) - $start), 'ws_waits_for_person('), $reader[0]);
+	}
 }
 
 function test_workspace_open_items_short_text_is_one_line_and_cut()

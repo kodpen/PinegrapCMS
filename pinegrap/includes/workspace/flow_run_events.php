@@ -97,7 +97,7 @@ function ws_flow_run_event_run($run, $n)
         'version_id'  => (int) $run['version_id'],
         'version'     => (int) $n,
         'status'      => (string) $run['status'],
-        'started_by'  => (int) $run['started_by'],
+        'started_by'  => ws_flow_run_starter($run),
         'actor_id'    => (int) $run['actor_id'],
         'channel_id'  => ($channel_id > 0) ? $channel_id : null,
         'contact_id'  => ($contact_id > 0) ? $contact_id : null,
@@ -199,6 +199,11 @@ function ws_flow_run_result_step($state, $rows, $graph)
 
     foreach ((array) $rows as $row) {
         if ((string) $state === 'failed') {
+            // The box the run stopped at gives the reason, whenever others failed.
+            if (((string) $row['status'] === 'failed') && ((string) ($row['effect'] ?? '') === WS_FLOW_STOPPED)) {
+                return $row;
+            }
+
             if (((string) $row['status'] === 'failed') && (($best === null) || ws_flow_run_step_later($best, $row))) {
                 $best = $row;
             }

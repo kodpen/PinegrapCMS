@@ -287,23 +287,20 @@ function get_billing_information($properties) {
             $form->assign_field_value('referral_source', $contact['lead_source']);
         }
 
-        // Pre-fill tax_number and tax_office from the contact if already set.
-        if ($contact['tax_number'] != '') {
-            $form->assign_field_value('tax_number', $contact['tax_number']);
+        // The number typed for this order, else the contact's.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+        $order_tax = pg_order_tax_pair(pg_order_tax_own((int) $order_id), $contact);
+
+        foreach ($order_tax as $tax_field => $tax_value) {
+            if ($tax_value !== '') {
+                $form->assign_field_value($tax_field, $tax_value);
+            }
         }
 
-        if ($contact['tax_office'] != '') {
-            $form->assign_field_value('tax_office', $contact['tax_office']);
-        }
-
-        if ($order['opt_in'] == 1) {
-            $form->assign_field_value('opt_in', '1');
-        } else {
-            $form->assign_field_value('opt_in', '');
-        }
-
-        // The SMS box starts ticked, as the e-mail box of a new order does.
-        $form->assign_field_value('opt_in_sms', '1');
+        // Both start ticked on a new order, empty over the buyer's refusal.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+        $form->assign_field_value('opt_in', pg_marketing_box_value('email', $contact, $order['opt_in']));
+        $form->assign_field_value('opt_in_sms', pg_marketing_box_value('sms', $contact, '1'));
 
         // If the visitor is logged in and not ghosting and the visitor has selected
         // that he/she does not want his/her contact info updated with the billing info
@@ -665,7 +662,7 @@ function get_billing_information($properties) {
                     </tr>
                     <tr>
                         <td>' . h(lang('Phone')) . '*</td>
-                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'billing_phone_number', 'maxlength'=>'50', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'billing_phone_number', 'autocomplete'=>'tel', 'maxlength'=>'50', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                     </tr>
                     <tr>
                         <td>' . h(lang('Email')) . '*</td>
@@ -754,6 +751,7 @@ function get_billing_information($properties) {
         $form->set('billing_country', 'options', $billing_country_options);
 
         $form->set('billing_phone_number', 'maxlength', 50);
+        $form->set('billing_phone_number', 'autocomplete', 'tel');
         $form->set('billing_phone_number', 'required', true);
 
         $form->set('billing_fax_number', 'maxlength', 50);

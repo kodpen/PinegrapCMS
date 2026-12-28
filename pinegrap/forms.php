@@ -74,7 +74,7 @@ function get_forms($request) {
             or
             (
                 USER_ROLE > 2
-                and (!USER_MANAGE_FORMS or !check_edit_access($custom_form['folder_id']))
+                and (!USER_MANAGE_FORMS or !pg_page_edit_access($custom_form['page_id'], $custom_form['folder_id']))
             )
         )
     ) {

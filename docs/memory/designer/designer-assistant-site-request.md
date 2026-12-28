@@ -5,6 +5,7 @@ description: The designer Assistant asked about the whole site (SW1, PR #14803):
 
 ## How is a request for the whole site asked?
 - `pg_design_ai_ask()` with `scope` `site` (the tab's Whole design; `pg_design_ai_ask_scope()`); `node_id` is ignored and `page_id` is only the page the person stands on.
+- Several designs on the site: `designer-assistant-open-design.md`.
 - The same people may ask (`pg_design_ai_user_may()`), with the same waiting limit per person (`WS_AI_PER_PERSON`).
 - Claude or Pinegrap AI. Claude answers it through the API (`designer-assistant-site-api.md`): `GET /design/search` in place of find_text, and each page's proposal with `set`.
 
@@ -17,7 +18,7 @@ description: The designer Assistant asked about the whole site (SW1, PR #14803):
 - `list_pages`: the visual-design pages out of the Recycle Bin by name (page_id, name, address, title, `open` when `designer_page_lock` has a live holder) and the shared components, system widgets left out, with the number of pages that place each directly.
 - `find_text {words}`: every visual-design page (the editor tab's tree for the page the person stands on), then every shared component, through `pg_tree_search_texts()` node by node. Each place: page_id and page (or component_id and component), the element's data-pg id, the sentence around the match cut at 200 characters (`pg_design_ai_find_excerpt()`). Capitals do not matter; letters are not folded.
 - Pinegrap AI's loop (`includes/workspace/ai.php`) offers an editor request `pg_design_ai_tools($row)` and routes `list_pages` and `find_text` with `read_page` and `page_*` to `pg_design_ai_tool_run()` (SW2).
-- `read_page {page_id}` reads any listed page and says what it is built on. The page tools change any page after it is read, named by `page_id` (none: the page the person stands on); each changed page becomes a proposal of the request's set (`designer-assistant-site-set.md`).
+- `read_page {page_id}` reads any listed page, with the request's own changes (`studio-assistant-looks-back.md`), and says what it is built on. The page tools change any page after it is read, named by `page_id` (none: the page the person stands on); each changed page becomes a proposal of the request's set (`designer-assistant-site-set.md`).
 - A shared component is read and changed the same way with `component_id` (`designer-assistant-site-component.md`).
 
 ## What are the limits?

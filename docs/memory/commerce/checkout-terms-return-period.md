@@ -18,4 +18,4 @@ module: return_period, widgets_express_order
 
 ## Which texts stay as they are?
 - A page designed before keeps its saved text, and so does a text the shop wrote: nothing is rewritten. To follow the setting, bind that paragraph to the token.
-- The design templates and the designer's ready blocks carry sentences of their own ("Returns within 30 days"): sample copy of an imagined shop, not read from the setting.
+- The design templates and the designer's ready blocks have return sentences of their own, not read from the setting; they name no number of days ("Easy returns"), so none contradicts the shop's ([[ready-texts-return-days]]).

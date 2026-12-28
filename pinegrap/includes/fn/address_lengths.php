@@ -8,6 +8,7 @@
  * without a word, and a parcel went out with half a street on it. The classic
  * screens write their own maxlength; the forms drawn from a design
  * take them here, and every page that saves an address checks them again.
+ * The same check asks whether a phone number is one that can exist.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -141,13 +142,16 @@ function pg_address_carrier_limit_error($carrier, $line_1, $line_2, $limit)
 
 /**
  * The text fields of an address form and the characters each may hold.
+ * The city and the state box are named as their labels are for the country.
  * Pure but for lang() and the width of the address lines.
  *
+ * @param  string $country countries.code or countries.name, '' for none
  * @return array field name without its prefix => array(characters, label)
  */
-function pg_address_text_fields()
+function pg_address_text_fields($country = '')
 {
     $line = pg_address_line_length();
+    $labels = pg_address_labels($country);
 
     return array(
         'ship_to_name'  => array(50, lang('Ship to Name')),
@@ -159,13 +163,13 @@ function pg_address_text_fields()
         'title'         => array(50, lang('Title')),
         'address_1'     => array($line, lang('Address 1')),
         'address_2'     => array($line, lang('Address 2')),
-        'city'          => array(50, lang('City')),
+        'city'          => array(50, lang($labels['city'])),
         'district'      => array(50, lang('District')),
-        'state'         => array(50, lang('State / Province')),
+        'state'         => array(50, lang($labels['state'])),
         'zip_code'      => array(50, lang('Zip Code')),
-        'phone_number'  => array(50, lang('Phone Number')),
+        'phone_number'  => array(50, lang('Phone')),
         'fax_number'    => array(50, lang('Fax')),
-        'phone'         => array(50, lang('Business Phone')),
+        'phone'         => array(50, lang('Main Phone')),
         'fax'           => array(50, lang('Business Fax')),
         'home_phone'    => array(50, lang('Home Phone')),
         'mobile_phone'  => array(50, lang('Mobile Phone')),
@@ -181,12 +185,13 @@ function pg_address_text_fields()
  * shipping_<recipient>_. contacts.business_zip_code holds 10 characters.
  *
  * @param  string $name
+ * @param  string $country the address's country, for the label of its city and state
  * @return array|null array(characters, label), null for any other control
  */
-function pg_address_text_field($name)
+function pg_address_text_field($name, $country = '')
 {
     $name = (string) $name;
-    $fields = pg_address_text_fields();
+    $fields = pg_address_text_fields($country);
 
     if ($name === 'business_zip_code') {
         return array(10, $fields['zip_code'][1]);
@@ -202,9 +207,48 @@ function pg_address_text_field($name)
 }
 
 /**
- * Marks the posted address fields that are longer than their columns, so
- * the page comes back with what was typed. A field that already carries an
- * error keeps it.
+ * Whether a control of an address form holds a phone number, by the name it
+ * is posted under. A fax number is none. Pure.
+ *
+ * @param  string $name
+ * @return bool
+ */
+function pg_address_phone_field($name)
+{
+    return preg_match('/^(?:(?:billing_|shipping_(?:\d+_)?)?phone_number|(?:business_|home_|mobile_)?phone)$/D', (string) $name) === 1;
+}
+
+/**
+ * Whether a typed text is a phone number somebody can call: 4 to 15 digits
+ * (E.164 knows none longer, some countries have subscriber numbers of 4)
+ * with spaces, - . / ( ) between them and one + in front, then an extension
+ * behind x, ext or # if there is one. No country's own rule is asked. The
+ * marks a number is pasted with and the digits of other scripts are read as
+ * the plain ones. Pure.
+ *
+ * @param  string $text
+ * @return bool
+ */
+function pg_phone_number_can_exist($text)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/typed_date.php');
+
+    $number = trim(pg_typed_date_fold(pg_phone_number_pasted((string) $text)));
+
+    if (preg_match('~^(\(? ?\+?[0-9 ().\-/]+?) ?(?:(?:ext\.?|x|#) ?[0-9]+)?$~iD', $number, $match) !== 1) {
+        return false;
+    }
+
+    $digits = strlen((string) preg_replace('/[^0-9]/', '', $match[1]));
+
+    return ($digits >= 4) && ($digits <= 15);
+}
+
+/**
+ * Marks the posted address fields that are longer than their columns and the
+ * phone numbers that cannot exist, so the page comes back with what was
+ * typed. An empty field is left to the caller, and one that already carries
+ * an error keeps it.
  *
  * @param  object $liveform
  * @param  string $prefix  'billing_', 'shipping_12_', 'business_' or ''
@@ -217,8 +261,10 @@ function pg_address_liveform_lengths($liveform, $prefix = '', $names = array())
         $names[] = $prefix . $bare;
     }
 
+    $country = $liveform->get_field_value($prefix . 'country');
+
     foreach (array_unique($names) as $name) {
-        $field = pg_address_text_field($name);
+        $field = pg_address_text_field($name, $country);
 
         if (($field === null) || $liveform->check_field_error($name)) {
             continue;
@@ -226,8 +272,14 @@ function pg_address_liveform_lengths($liveform, $prefix = '', $names = array())
 
         $value = $liveform->get_field_value($name);
 
-        if (is_scalar($value) && (mb_strlen((string) $value) > $field[0])) {
+        if (!is_scalar($value)) {
+            continue;
+        }
+
+        if (mb_strlen((string) $value) > $field[0]) {
             $liveform->mark_error($name, lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array($field[1], $field[0]))));
+        } elseif (pg_address_phone_field($name) && (trim((string) $value) !== '') && !pg_phone_number_can_exist($value)) {
+            $liveform->mark_error($name, lang(array('string' => '{var:1} is not a phone number: digits, spaces and + - ( ) only, 4 to 15 digits.', 'vars' => array($field[1]))));
         }
     }
 }
@@ -235,7 +287,9 @@ function pg_address_liveform_lengths($liveform, $prefix = '', $names = array())
 /**
  * Gives the address boxes of a designed form the maxlength the classic
  * screens draw, found by the controls' names. A shorter one the design set
- * is kept, but for the 50 the ready-made cards wrote on an address line. Pure but for pg_address_text_fields().
+ * is kept, but for the 50 the ready-made cards wrote on an address line. A
+ * phone box becomes type="tel" with autocomplete="tel", so a phone shows its
+ * number keys; an autocomplete the design set is kept. Pure but for pg_address_text_fields().
  *
  * @param  array $tree a designer tree
  * @return void
@@ -273,6 +327,20 @@ function pg_address_lengths_tree_stamp(&$tree)
             }));
             $tree['props']['_attrs'][] = array('name' => 'maxlength', 'value' => (string) $field[0]);
         }
+
+        if (($field !== null) && pg_address_phone_field($attrs['name'] ?? '')) {
+            $keep_autocomplete = (trim($attrs['autocomplete'] ?? '') !== '');
+            $tree['props']['_attrs'] = array_values(array_filter($tree['props']['_attrs'], function ($attr) use ($keep_autocomplete) {
+                $name = is_array($attr) ? strtolower((string) ($attr['name'] ?? '')) : '';
+
+                return ($name !== 'type') && ($keep_autocomplete || ($name !== 'autocomplete'));
+            }));
+            $tree['props']['_attrs'][] = array('name' => 'type', 'value' => 'tel');
+
+            if (!$keep_autocomplete) {
+                $tree['props']['_attrs'][] = array('name' => 'autocomplete', 'value' => 'tel');
+            }
+        }
     }
 
     if (!empty($tree['children']) && is_array($tree['children'])) {
@@ -280,4 +348,48 @@ function pg_address_lengths_tree_stamp(&$tree)
             pg_address_lengths_tree_stamp($tree['children'][$i]);
         }
     }
+}
+
+/**
+ * Marks the refused phone boxes of a designed form, its text beside the box,
+ * as a refused control of any designed form is (pg_form_mark_invalid_controls()).
+ *
+ * @param  array       $tree a designer tree whose controls carry their posted names
+ * @param  object|null $liveform
+ * @return void
+ */
+function pg_address_phone_errors_tree_mark(&$tree, $liveform)
+{
+    if (!$liveform) {
+        return;
+    }
+
+    pg_form_mark_invalid_controls($tree, array_filter($liveform->field_error_texts(), 'pg_address_phone_field', ARRAY_FILTER_USE_KEY));
+}
+
+/**
+ * What a phone box drawn as markup carries: its autocomplete, and after a
+ * refusal its marks and the text beside it.
+ *
+ * @param  string      $name the posted name, the box's id too
+ * @param  object|null $liveform
+ * @return array array(class to add, attributes, markup behind the box)
+ */
+function pg_address_phone_box_marks($name, $liveform)
+{
+    $attributes = ' autocomplete="tel"';
+    $errors = $liveform ? $liveform->field_error_texts() : array();
+
+    if (!isset($errors[$name])) {
+        return array('', $attributes, '');
+    }
+
+    if ($errors[$name] === '') {
+        return array(' is-invalid', $attributes . ' aria-invalid="true"', '');
+    }
+
+    $id = $name . '-feedback';
+
+    return array(' is-invalid', $attributes . ' aria-invalid="true" aria-describedby="' . h($id) . '"',
+        '<div class="invalid-feedback d-block pg-inline-feedback" id="' . h($id) . '">' . h($errors[$name]) . '</div>');
 }

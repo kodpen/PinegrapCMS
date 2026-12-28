@@ -92,7 +92,7 @@ function test_workspace_agent_canvas_unkept_every_way_says_why()
 {
 	$dir = PG_FUNCTIONS_DIR . '/includes/workspace/';
 
-	foreach (array('api_canvas.php' => 3, 'api_canvases.php' => 1, 'canvas_ai.php' => 2) as $file => $keeps) {
+	foreach (array('api_canvas.php' => 2, 'api_canvas_starts.php' => 1, 'api_canvases.php' => 1, 'canvas_ai.php' => 2) as $file => $keeps) {
 		$source = (string) file_get_contents($dir . $file);
 
 		pg_assert_same($keeps, preg_match_all('/pg_image_editor_canvas_keep\(\(/', $source), $file . ' keeps');

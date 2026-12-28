@@ -5,7 +5,7 @@ description: Flows' Send a WhatsApp message box (kind whatsapp, WA7 #9372): an a
 
 ## What is the box?
 - Step kind `whatsapp` ("Send a WhatsApp message") in `ws_step_kinds()`, functions in `includes/workspace/flow_whatsapp_box.php` (prefix `ws_step_whatsapp_`). Tests `tests/workspace_flow_whatsapp_box_test.php`.
-- Settings (`ws_step_whatsapp_normalize()`): `to` (typed number), `recipient` typed | record_person (as the SMS box, `workspace-flows-sms-box.md`), `template` (`name|language`), `v1`-`v20` (the template's variables in `pg_whatsapp_message_slots()` order: header, message, a button's link; one line each, values and the scheduled words allowed), `fallback` 0|1, `fallback_to`, `fallback_subject`, `fallback_body`.
+- Settings (`ws_step_whatsapp_normalize()`): `to` (typed number), `recipient` typed | record_person (as the SMS box), `template` (`name|language`), `v1`-`v20` (the template's variables in `pg_whatsapp_message_slots()` order: header, message, a button's link; one line each, values and the scheduled words allowed), `fallback` 0|1, `fallback_to`, `fallback_subject`, `fallback_body`.
 - No purpose setting: the template's category is Meta's, read at the send; a marketing template goes only with SMS marketing consent (`pg_whatsapp_enqueue()`, owner #9087).
 
 ## Why is the recipient never a value?
@@ -19,7 +19,7 @@ description: Flows' Send a WhatsApp message box (kind whatsapp, WA7 #9372): an a
 ## When does the e-mail go in its place?
 - With `fallback` on: no number, or the message could not be queued (WhatsApp off, template not approved, consent refused, queue refusal). Check lets such a box through so the e-mail can go.
 - To the record's person's address (`ws_flow_mail_person()`), or the typed `fallback_to`. For a marketing template the record's person needs e-mail marketing consent (`ws_flow_mail_marketing_refusal()`) and the mail carries the unsubscribe link.
-- Never for an order a marketplace sold: the box ends with the reason (`ws_step_whatsapp_nothing_goes()`), in Try too.
+- Never for an order a marketplace sold. With no number and no address the box ends with both reasons (`ws_step_whatsapp_nothing_goes()`), in Try too.
 - A delivery WhatsApp reports failed later (WA4's webhook) sends no e-mail: the box has ended.
 
 ## Where is it offered?

@@ -78,7 +78,7 @@ if (!extension_loaded('pdo_mysql')) {
 // The structure pass parses rendered markup with DOMDocument; without it the
 // job records its run and analyzes nothing.
 if (!class_exists('DOMDocument')) {
-    $maintenance_cron_warnings['seo_analyze_job'] = lang('The PHP DOM extension is not enabled. Please enable it for the SEO structure analysis job.');
+    $maintenance_cron_warnings['seo_analyze_job'] = lang('The PHP DOM extension is not enabled. Please enable it for the HTML structure job.');
 }
 
 foreach ($maintenance_cron_jobs as $maintenance_cron_name => $maintenance_cron_job) {

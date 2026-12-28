@@ -40,6 +40,20 @@ function pg_of_product_available($product)
 }
 
 /**
+ * A refusal of one row of the list layout with the product it means before
+ * it: the message stands above the whole form, away from the row's box. Pure.
+ *
+ * @param array  $product products columns
+ * @param string $refusal the sentence, HTML
+ * @return string HTML
+ */
+function pg_of_refusal_named($product, $refusal)
+{
+    $name = trim((string)pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? ''));
+    return ($name === '') ? (string)$refusal : h($name) . ': ' . $refusal;
+}
+
+/**
  * The number of payments a recurring product's schedule posts to the order
  * form, the cart and the express order: blank is no limit (0), else a whole
  * number as pg_cart_posted_quantity() reads it ("1,5" is refused), within the
@@ -295,7 +309,8 @@ function _pg_of_schedule_rules()
 // The values a product's schedule opens with: the liveform's, on a first
 // visit the product's own schedule. The date is written in the site's order.
 // count_refused: the form came back because of the number of payments.
-function _pg_of_schedule_values($product, $lf, $prefill)
+// $now: Unix timestamp, the current time when null.
+function _pg_of_schedule_values($product, $lf, $prefill, $now = null)
 {
     $id = (int)$product['id'];
     $period = (string)$lf->get_field_value('recurring_payment_period_' . $id);
@@ -304,7 +319,7 @@ function _pg_of_schedule_values($product, $lf, $prefill)
     if ($prefill) {
         $period = (string)$product['payment_period'];
         $count = (string)$product['number_of_payments'];
-        $start = date((DATE_FORMAT == 'month_day' ? 'n/j' : 'j/n') . '/Y', time() + (86400 * (int)$product['start']));
+        $start = date((DATE_FORMAT == 'month_day' ? 'n/j' : 'j/n') . '/Y', pg_calendar_days_later((int)$product['start'], $now));
     }
     return array('period' => $period, 'count' => $count === '0' ? '' : $count, 'start' => $start,
         'count_refused' => (bool)$lf->check_field_error('recurring_number_of_payments_' . $id));
@@ -325,7 +340,7 @@ function _pg_of_schedule_html($id, $values)
     $f = 'of_' . $id . '_';
     $html = '<fieldset class="border rounded p-3 mt-2"><legend class="fs-6 fw-semibold w-auto px-1">' . h(lang('Payment Schedule')) . '</legend>'
         . '<div class="row g-2">'
-        . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'period">' . h(lang('Frequency')) . '*</label>'
+        . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'period">' . h((lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency'))) . '*</label>'
         . '<select class="form-select form-select-sm" id="' . $f . 'period" name="recurring_payment_period_' . $id . '">' . $options . '</select></div>'
         . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'count">' . h(lang('Number of Payments')) . ($rules['payments_required'] ? '*' : '') . '</label>'
         . '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm' . ($values['count_refused'] ? ' is-invalid' : '') . '" id="' . $f . 'count" name="recurring_number_of_payments_' . $id . '" maxlength="9" value="' . h($values['count']) . '">'
@@ -356,7 +371,7 @@ function _pg_of_schedule_controls()
 // in the label's sentence, and the start date show by the gateway's rules.
 function _pg_of_part_schedule_field($name)
 {
-    $labels = array('recurring_payment_period' => lang('Frequency'), 'recurring_number_of_payments' => lang('Number of Payments'),
+    $labels = array('recurring_payment_period' => (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency')), 'recurring_number_of_payments' => lang('Number of Payments'),
         'recurring_start_date' => lang('Start Date'));
     $label = $labels[$name];
     $caption = ($name === 'recurring_number_of_payments')
@@ -684,9 +699,12 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
 // (pg_sw_currency_picker()), shown by has_currency_choice.
 // Flags: pg_of_flags(). Errors: liveform 'order_form'.
 // cfg: product_group_id, product_layout, add_button_label,
-// add_button_next_page_id, skip_button_label, skip_button_next_page_id.
+// add_button_next_page_id, skip_button_label, skip_button_next_page_id,
+// order_list (the box of pg_pasted_site_box() under the widget).
 function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('account');
+    pg_widget_load('cart');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -713,7 +731,9 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     $lf = new liveform('order_form');
     $prefill = $lf->is_empty();
     // preorder_label: "Pre-order, ships from <date>", '' when none runs.
-    $products = pg_preorder_label_rows(_pg_of_products($setting('product_group_id')));
+    // A ticket of an event has no box here but the link to its dates.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    $products = pg_preorder_label_rows(pg_event_ticket_only_rows(_pg_of_products($setting('product_group_id')), $layout === 'list'));
     $discounted = $products ? get_discounted_product_prices() : array();
     $shippable = false;
     foreach ($products as $i => $p) {
@@ -785,7 +805,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     _pg_member_edit_control($tree, 'submit_skip', function (&$node) use ($skip_label) {
         _pg_member_set_attr($node, 'value', $skip_label);
     });
-    $cart_url = function_exists('pg_sw_cart_url') ? pg_sw_cart_url() : '';
+    $cart_url = pg_sw_cart_url();
     _pg_member_drop_empty_links($tree, array('__cart_url' => $cart_url));
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'order_form');
@@ -820,6 +840,11 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     $rendered = _pg_member_apply_tokens($rendered, $tokens);
     // The picker's own form follows the widget's: forms cannot nest.
     $currency_form = pg_sw_currency_form_html($widget_id, $currencies, get_request_uri());
+    // The box that takes the order as a pasted list, a form of its own too.
+    if (!empty($cfg['order_list'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_order_site.php');
+        $currency_form = pg_pasted_site_box($page_id, $widget_id) . $currency_form;
+    }
     if (!$of_flags['has_products'] && !$of_flags['has_skip_button']) return $rendered . $currency_form;
 
     return _pg_member_form_wrap($rendered, _pg_acct_software_path() . '/order_form.php', array(

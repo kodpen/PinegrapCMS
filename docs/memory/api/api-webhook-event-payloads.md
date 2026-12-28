@@ -15,6 +15,7 @@ description: Fields and samples of webhook events (api_webhook_event_payloads())
 - ERP: a helper's keys are its `erp_event()` call's, plus its `$payload['…']` keys for the events `webhook_payloads_test_erp_helpers()` names (`erp.quote.signed`).
 - A field only some places write says so in its meaning (`source` of `inventory.changed`, the `location_*` fields, `recycled` of `product.deleted`).
 - The test asks this of every event of the core, the ERP, the Workspace and the translation module, so a new event without fields and a sample fails it. A choice of names written in place (`$new ? 'zone.created' : 'zone.updated'`) is read as those names. An announcement whose name is built elsewhere must be listed in `webhook_payloads_test_dynamic_calls()` with its family, else the test fails.
+- What `pg_announce()` adds itself (an order's `follows_…`, [[api-follows-order]]) is listed in the test.
 - So a key added to an announcement fails the test until its field and sample are added.
 
 ## What does GET /webhooks/events answer?

@@ -202,7 +202,8 @@ function pg_product_add_to_top_group($product_id, $user_id)
 
     // The search pages' tag clouds, the integrations that keep the groups and
     // the marketplaces that price by category follow the links.
-    pg_catalog_rebuild_search_tag_clouds(pg_catalog_search_pages_for_groups(array($group['id'])));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products($product_id);
     pg_product_groups_changed(array($group['id']), $user_id);
     pg_marketplace_products_changed(array($product_id));
     pg_announce('product.updated', array('id' => $product_id, 'name' => (string) $product['name']));

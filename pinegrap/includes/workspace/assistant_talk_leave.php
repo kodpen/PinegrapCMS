@@ -66,6 +66,7 @@ function ws_talk_leave_kinds()
         'contact'        => 'may',
         'erp_account'    => 'asks',
         'erp_quote'      => 'asks',
+        'erp_invoice'    => 'asks',
         'product_group'  => 'may',
         'variant_set'    => 'may',
         'channel'        => 'may',
@@ -107,7 +108,11 @@ function ws_talk_leave_kinds()
         'table_row'      => 'may',
         'flow_state'     => 'may',
         'plan_item'      => 'may',
-        'memory'         => 'may',
+        // Many read it later, a flow's job too: seen before it is written.
+        'memory'         => 'asks',
+        // Written with the answer or asked by its own rule
+        // (assistant_memory_write.php), whatever the leave.
+        'memory_record'  => 'asks',
         'mail_reply'     => 'may',
         // An e-mail conversation's status and holder go back as they were
         // (ai_mail_kinds.php).
@@ -121,6 +126,7 @@ function ws_talk_leave_kinds()
         'note_group'     => 'may',
         'channel_note'   => 'asks',
         'note_word'      => 'asks',
+        'channel_message' => 'asks',
         // The person's own status, quiet hours and plan, set again as easily
         // (ai_plan_kinds.php).
         'own_status'      => 'may',
@@ -134,6 +140,8 @@ function ws_talk_leave_kinds()
         'page_new'       => 'may',
         'page_publish'   => 'asks',
         'setting'        => 'asks',
+        // Closes the site to its visitors (change_maintenance.php).
+        'maintenance_page' => 'asks',
         // A return's move mails the customer or sends money back; a gift
         // card is money (ai_store_kinds.php).
         'return'         => 'asks',
@@ -170,6 +178,11 @@ function ws_talk_leave_kinds()
         // mails the customer (ai_agenda_kinds.php).
         'calendar'       => 'may',
         'booking'        => 'asks',
+        // Mails everybody who reserved (change_calendar_day.php).
+        'calendar_day'   => 'asks',
+        // Which times the site offers (ai_booking_room_kinds.php).
+        'booking_room'   => 'asks',
+        'booking_needs'  => 'asks',
         // A campaign made ready is sent (ai_campaign_kinds.php); a contact
         // group and an event location go back as they came (a delete is asked).
         'campaign'       => 'asks',
@@ -203,15 +216,16 @@ function ws_talk_leave_kinds()
  * Whether a proposed change may be applied at once under a leave: its kind
  * is classed "may" and ws_change_tier() keeps it below tier 3 (a deletion,
  * an invoice, a money field, an order's status, a field it does not know).
- * A new product put on sale is asked. Pure but for the catalogue.
+ * A change asked every time (ws_change_asks_always()) is asked. Pure but for the catalogue.
  *
  * @param string     $type   a kind of ws_change_types()
  * @param string     $action
  * @param string[]   $fields the fields it writes
  * @param array|null $types  the catalogue
+ * @param array|null $values field => value where they are known
  * @return bool
  */
-function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
+function ws_talk_leave_may($type, $action, $fields = array(), $types = null, $values = null)
 {
     $kinds = ws_talk_leave_kinds();
 
@@ -219,7 +233,7 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
         return false;
     }
 
-    if (function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, $fields)) {
+    if (ws_change_asks_always($type, $action, $fields, $types, $values)) {
         return false;
     }
 
@@ -241,9 +255,24 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
  */
 function ws_talk_leave_row_may($row, $types = null)
 {
+    // A chain always asks the person, step by step.
+    if ((int) ($row['chain_id'] ?? 0) > 0) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    if (ws_content_rules_marked($row)) {
+        return false;
+    }
+
     // Many tasks or plan items: undone together, so held to what one is.
     if (ws_bulk_work_row_is($row)) {
         return ws_bulk_work_leave_may($row, $types);
+    }
+
+    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row) || ws_change_replaces($row, $types) || (ws_flow_unread_turned_on($row) !== '')) {
+        return false;
     }
 
     $fields = json_decode((string) ($row['fields'] ?? ''), true);
@@ -253,7 +282,24 @@ function ws_talk_leave_row_may($row, $types = null)
         $names[] = (string) ($field['name'] ?? '');
     }
 
-    return ws_talk_leave_may((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types);
+    return ws_talk_leave_may((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types, ws_change_row_values($row));
+}
+
+/**
+ * Whether a change that writes a field asked every time goes under the leave
+ * all the same: that field is allowed for good (standing_leave.php) and what
+ * stands beside it goes under the leave by itself.
+ *
+ * @param array      $row
+ * @param array|null $types
+ * @return bool
+ */
+function ws_talk_leave_standing($row, $types = null)
+{
+    $type = (string) ($row['record_type'] ?? '');
+    $rest = array_diff((array) ws_change_row_names($row), ws_change_standing_kinds()[$type] ?? array());
+
+    return ws_talk_leave_may($type, (string) ($row['action'] ?? 'update'), $rest, $types) && (ws_change_standing_leave($row, $types) !== null);
 }
 
 /**
@@ -291,6 +337,36 @@ function ws_talk_leave_stands($leave, $owner_id, $asker_id)
 {
     return is_array($leave) && ($leave['choice'] === 'job') && ((int) $leave['back_at'] === 0)
         && ((int) $owner_id > 0) && ((int) $leave['by'] === (int) $owner_id) && ((int) $asker_id === (int) $owner_id);
+}
+
+/**
+ * A line taken into a run ends the leave "For this job" of its job: it was
+ * given for the work as it was asked then. The card asks again under the
+ * newest answer. A leave taken back and a "No" stay as they are.
+ *
+ * @param array $row ws_ai_requests
+ * @return bool no such leave stands now
+ */
+function ws_talk_leave_ended_by_line($row)
+{
+    $first = ws_talk_job_first_of($row);
+    $given = function ($file) {
+        $leave = ws_talk_leave_clean($file['leave'] ?? null);
+
+        return is_array($leave) && ($leave['choice'] === 'job') && ((int) $leave['back_at'] === 0);
+    };
+
+    if (!$given(ws_talk_work_file($first))) {
+        return true;
+    }
+
+    return ws_talk_work_file_change($first, function ($file) use ($given) {
+        if ($given($file)) {
+            unset($file['leave']);
+        }
+
+        return $file;
+    });
 }
 
 /**
@@ -454,7 +530,7 @@ function ws_talk_leave_apply($viewer, $rows, $one = false, $first_id = 0)
     $applied = 0;
 
     foreach ((array) $rows as $row) {
-        if (!ws_talk_leave_row_may($row, $types)) {
+        if (!ws_talk_leave_row_may($row, $types) && !ws_talk_leave_standing($row, $types)) {
             continue;
         }
 
@@ -646,6 +722,24 @@ function ws_talk_job_lines_before($lines, $files, $now = null)
 }
 
 /**
+ * Of a later answer's changes, which nobody saw before they are applied,
+ * those its leave still reaches: once the person's own was opened in the
+ * conversation, not what others read (ws_ai_own_rows_at_once()).
+ *
+ * @param array   $row  the request (id, requested_by)
+ * @param array[] $rows ws_ai_changes
+ * @return array[]
+ */
+function ws_talk_leave_at_once($row, $rows)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
+    return ws_ai_own_rows_at_once(ws_talk_work_file((int) $row['id']), $rows, function ($id) use ($row) {
+        return ws_personal_plan((int) $row['requested_by'], $id);
+    });
+}
+
+/**
  * The changes of a later request of a job applied at once where the job's
  * leave stands for its asker: after its answer is stored, or once "Go on"
  * tied it, should its answer have come first.
@@ -668,7 +762,7 @@ function ws_talk_job_leave_run($row)
         return 0;
     }
 
-    return ws_talk_leave_apply(ws_ai_viewer((int) $row['requested_by']), ws_talk_job_waiting((int) $row['channel_id'], array((int) $row['id'])), false, $first);
+    return ws_talk_leave_apply(ws_ai_viewer((int) $row['requested_by']), ws_talk_leave_at_once($row, ws_talk_job_waiting((int) $row['channel_id'], array((int) $row['id']))), false, $first);
 }
 
 /**
@@ -740,7 +834,10 @@ function ws_talk_leave_decide($viewer, $talk, $request_id, $choice)
     $messages = array_map('intval', (array) db_values("SELECT reply_message_id FROM ws_ai_requests
         WHERE id IN (" . implode(',', $ids) . ") AND reply_message_id > 0 ORDER BY id"));
 
-    return array('ok' => true, 'error' => '', 'applied' => $applied, 'messages' => $messages);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+
+    // The answers whose cards closed with one applied here are drawn again.
+    return array('ok' => true, 'error' => '', 'applied' => $applied, 'messages' => array_values(array_unique(array_merge($messages, ws_change_twins_touched()))));
 }
 
 /**
@@ -839,14 +936,16 @@ function ws_talk_job_go_on_check($viewer, $talk, $request_id)
 {
     $row = ws_talk_leave_request($viewer, $talk, $request_id);
 
-    if (!$row) {
+    // A job of a conversation put away since is not carried into the new one.
+    if (!$row || ((int) $row['reply_message_id'] <= ws_channel_floor((int) $talk['id']))) {
         return 0;
     }
 
     $first = ws_talk_job_first_of($row);
     $job = count(ws_talk_job_ids($first, ws_talk_work_file($first))) - 1;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
 
-    return ws_talk_job_can_go_on($row, ws_talk_work_file((int) $row['id']), $job) ? $first : 0;
+    return ws_talk_job_can_go_on($row, ws_after_look_more((int) $row['id'], ws_talk_work_file((int) $row['id']), false), $job) ? $first : 0;
 }
 
 /**
@@ -1070,14 +1169,15 @@ function ws_talk_job_marks($viewer, $talk, $message_id)
  * leave (state, request, waiting) - the card that asks on the job's newest
  * answer, where what waits stands, its quiet line on the first one -, go_on
  * (the request) under an answer that says more steps follow, asks (change
- * ids that stay asked though a leave stands), refused (change id => why it
+ * ids that stay asked though a leave stands), held (those a leave would
+ * reach but for ws_talk_leave_at_once()), refused (change id => why it
  * was not applied under the leave), and what ws_talk_job_next() reads
  * (stands, waiting, newest).
  *
  * @param array   $viewer
  * @param array[] $requests answer line id => ws_ai_requests (id, channel_id, requested_by, status)
  * @param array   $cards    answer line id => how many changes it proposes
- * @return array answer line id => leave, go_on, asks, refused, stands, waiting, newest
+ * @return array answer line id => leave, go_on, asks, held, refused, stands, waiting, newest
  */
 function ws_talk_leave_lines($viewer, $requests, $cards)
 {
@@ -1095,14 +1195,22 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
         $head = ($first === (int) $row['id']) ? $file : ws_talk_work_file($first);
         $ids = ws_talk_job_ids($first, $head);
         $leave = ws_talk_leave_clean($head['leave'] ?? null);
-        $entry = array('leave' => null, 'go_on' => 0, 'asks' => array(), 'refused' => (array) ($file['refused'] ?? array()),
+        $entry = array('leave' => null, 'go_on' => 0, 'asks' => array(), 'held' => array(), 'refused' => (array) ($file['refused'] ?? array()),
             'stands' => ws_talk_leave_stands($leave, (int) $row['requested_by'], (int) $viewer['id']), 'waiting' => 0, 'newest' => false);
 
         $waiting = ws_talk_job_waiting((int) $row['channel_id'], $ids);
         $entry['waiting'] = count($waiting);
         $types = ($types === null) ? ws_change_types() : $types;
 
-        if (ws_talk_job_can_go_on($row, $file, count($ids) - 1)) {
+        // Under a leave that stands, what was found on its cards is mended too.
+        $follows = $file;
+
+        if ($entry['stands']) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+            $follows = ws_after_look_more((int) $row['id'], $file, true);
+        }
+
+        if (ws_talk_job_can_go_on($row, $follows, count($ids) - 1)) {
             $entry['go_on'] = (int) $row['id'];
             $channel_id = (int) $row['channel_id'];
 
@@ -1116,11 +1224,15 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
 
         if ($entry['stands']) {
             foreach ($waiting as $change) {
-                // A kind a person presses every time says so itself: it can
-                // be taken back, which the line under these would deny.
+                // A kind a person presses every time says so itself, and so
+                // does a change asked every time: it can be taken back,
+                // which the line under these would deny.
                 if (((int) $change['request_id'] === (int) $row['id']) && !ws_talk_leave_row_may($change, $types)
-                    && !ws_change_person_only((string) ($change['record_type'] ?? ''), $types)) {
+                    && !ws_change_person_only((string) ($change['record_type'] ?? ''), $types)
+                    && !((ws_change_row_asks_always($change, $types) || ws_agent_undo_asked($change, $types)) && (ws_change_row_tier($change, $types) === WS_TIER_REVERSIBLE))) {
                     $entry['asks'][] = (int) $change['id'];
+                } elseif (((int) $change['request_id'] === (int) $row['id']) && ws_talk_leave_row_may($change, $types) && !ws_talk_leave_at_once($row, array($change))) {
+                    $entry['held'][] = (int) $change['id'];
                 }
             }
         }

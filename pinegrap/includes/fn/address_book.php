@@ -29,26 +29,25 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_address_book_check($liveform, $controls, $user_id, $id, $address_type)
 {
+    pg_widget_load('account');
+
     // The salutation is one of the pick list's values or none.
     pg_liveform_salutation_values($liveform, array('salutation'));
 
     $liveform->validate_required_field('ship_to_name', lang(array('string' => '{var:1} is required.', 'vars' => array(lang('Ship to Name')))));
 
+    $country = (string) $liveform->get_field_value('country');
+
     foreach (array(
         'first_name' => lang('First Name is required.'),
         'last_name'  => lang('Last Name is required.'),
         'address_1'  => lang('Address 1 is required.'),
-        'city'       => lang('City is required.'),
+        'city'       => pg_address_required_error('city', $country),
         'country'    => lang('Country is required.')) as $field => $message) {
         if (pg_sw_posted_control($controls, $field)) {
             $liveform->validate_required_field($field, $message);
         }
     }
-
-    // A text longer than its column would lose its end in the database.
-    pg_address_liveform_lengths($liveform);
-
-    $country = (string) $liveform->get_field_value('country');
 
     if ($country !== '') {
         // A country with states in this system asks for one.
@@ -57,7 +56,7 @@ function pg_address_book_check($liveform, $controls, $user_id, $id, $address_typ
             LEFT JOIN countries ON countries.id = states.country_id
             WHERE countries.code = '" . e($country) . "'
             LIMIT 1")) {
-            $liveform->validate_required_field('state', lang('State/Province is required.'));
+            $liveform->validate_required_field('state', pg_address_required_error('state', $country));
         }
 
         if (pg_sw_posted_control($controls, 'zip_code') && db_value(
@@ -65,6 +64,11 @@ function pg_address_book_check($liveform, $controls, $user_id, $id, $address_typ
             $liveform->validate_required_field('zip_code', lang('Zip/Postal Code is required.'));
         }
     }
+
+    // A text longer than its column would lose its end in the database. After
+    // the required fields: a required check takes back the error of a field
+    // that holds a value.
+    pg_address_liveform_lengths($liveform);
 
     if ($address_type == 1) {
         $liveform->validate_required_field('address_type', lang(array('string' => '{var:1} is required.', 'vars' => array(lang('Address Type')))));
@@ -97,6 +101,7 @@ function pg_address_book_check($liveform, $controls, $user_id, $id, $address_typ
  */
 function pg_address_book_save($liveform, $controls, $user_id, $id, $address_type)
 {
+    pg_widget_load('account');
     $id = (int) $id;
     $values = array();
 

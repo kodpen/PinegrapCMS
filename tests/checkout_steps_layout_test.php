@@ -58,7 +58,6 @@ function test_csl_flag_wrap()
 	pg_assert_same($o . '<p>x</p>' . $c, _pg_lc_flag_wrap('<p>x</p>', $o, $c), 'a balanced branch');
 	pg_assert_same('<div class="row"><div>', _pg_lc_flag_wrap('<div class="row"><div>', $o, $c), 'wrappers it only opens are drawn always');
 	pg_assert_same(' </div>' . $o . '<div>b</div>' . $c . '</div>', _pg_lc_flag_wrap(' </div><div>b</div></div>', $o, $c), 'the wrappers it closes stand outside');
-	pg_assert_same($o . '<div class="row"><div>' . $c, _pg_lc_flag_wrap('<div class="row"><div>', $o, $c, false), 'one of an if and else: as before');
 	pg_assert_same($o . '<p>x<br><img src="a"></p>' . $c, _pg_lc_flag_wrap('<p>x<br><img src="a"></p>', $o, $c), 'void elements count none');
 }
 

@@ -61,6 +61,7 @@ function test_visitor_send_once()
 		on.online({}); r.online = said();
 		net = 'local'; press(form, add); r.local = sentAgain; on.pageshow({});
 		window.navigator.onLine = true; r.backOnline = press(form, add);
+		on.pageshow({}); on['pg-send-held']({ detail: { on: true } }); r.held = said(); on['pg-send-held']({ detail: { on: false } }); r.letGo = said();
 		console.log(JSON.stringify(r));");
 	$out = array();
 	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
@@ -75,6 +76,8 @@ function test_visitor_send_once()
 		// Without a connection the form stays with what was typed; a site
 		// on the same machine still answers, and then it goes.
 		'offline' => false, 'offlineWord' => 'no line', 'offlineAgain' => false, 'asked' => 2, 'online' => '', 'local' => true, 'backOnline' => true,
+		// pg_form_values.js holds a press until the form has its values.
+		'held' => 'wait', 'letGo' => '',
 	), json_decode(implode("\n", $out), true));
 }
 

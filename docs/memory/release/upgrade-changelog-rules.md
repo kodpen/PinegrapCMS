@@ -33,10 +33,12 @@ description: changelog.txt format (English, only plan-driven major features as [
   - a schema change: the area to name in the open version's `[SCHEME]` line.
 - In the open version the file describes the final state: a fix to something added in the same version changes nothing here.
 
+- The first `[NEW]` line of a version needs that version's sentence in `pg_install_version_news_texts()`, translated; `tests/install_version_news_test.php` fails without it (`platform/install-version-news.md`).
+
 ## Where do details go?
 - In the matching `docs/memory/` topic file (what changed, why, root cause, rejected alternatives, PR number); there is no developer change log. See docs/memory/workflow/owner-rules.md "How are changes recorded?".
 - Write the symptom there too: "IPv6 bans did not work" alone is not searchable; "dozens of duplicate ban rows for one address while it is never blocked" is.
 
 ## Which code reads changelog.txt?
 - `pg_changelog_sections()` / `pg_changelog_preamble()` in `includes/fn/system_status.php` (panel release notes, dashboard "update pending" check) and the separate copy in `install/index.php` (install and upgrade screens). Both accept the rule above or below the version; keep them in step.
-- The upgrade screen shows each version's `[SCHEME]` text next to its step, cut at 150 characters.
+- The upgrade screen does not print the `[SCHEME]` line, as it is English only. A line that warns the person (takes a while, copy something first) needs its translated sentence in `pg_install_schema_warnings()`; `tests/install_language_test.php` fails without it (`platform/install-language-switch.md`).

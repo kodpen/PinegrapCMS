@@ -32,7 +32,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
  * the code holds PHP. A tag inside a comment, a script, a style, a text
  * area or the title is text there, as pg_di_classic_placeholders() reads
  * it; the comments block marker counts as a region. PHP is looked for
- * everywhere: the page is evaluated as PHP whatever element holds it.
+ * everywhere: the page is evaluated as PHP whatever element holds it. A
+ * cache helper call the move resolves (pg_legacy_own_files_code()) is none.
  *
  * Pure: no query.
  *
@@ -45,7 +46,7 @@ function pg_ltd_style_tags($style_code)
     static $types = array('pregion' => 'page', 'system' => 'system', 'cregion' => 'common', 'dregion' => 'dynamic',
                           'menu' => 'menu', 'menu_sequence' => 'menu_sequence', 'login' => 'login', 'ad' => 'ad',
                           'cart' => 'cart', 'tcloud' => 'tag_cloud', 'mobile_switch' => 'mobile_switch', 'pdf' => 'pdf');
-    $code = (string)$style_code;
+    $code = pg_legacy_own_files_code($style_code);
     $out = array('regions' => array(), 'php' => (bool)preg_match('/<\?(?:php\b|=|\s)/i', $code));
 
     $parts = preg_split('~(<!--(?!pg-comments-block-->).*?-->|<(?:script|style|textarea|title)\b[^>]*>.*?</(?:script|style|textarea|title)\s*>)~is',
@@ -77,8 +78,8 @@ function pg_ltd_style_tags($style_code)
  * document order: each <link> whose rel names a stylesheet, by its href, and
  * each <script> with a src. A tag inside a comment (a conditional comment
  * too), a script or a style block is text there, as the HTML importer reads
- * the code. {path} and {software_directory} are filled the way a design's
- * linked row is filled (pg_designer_resolve_output_placeholders()), so
+ * the code (pg_legacy_own_files()). {path} and {software_directory} are filled the
+ * way a design's linked row is filled (pg_designer_resolve_output_placeholders()), so
  * "{path}x.css" and "/x.css" are one file; each address counts once, where
  * it first stands. Inline <style> and <script> blocks are not listed.
  *
@@ -92,29 +93,10 @@ function pg_ltd_style_tags($style_code)
 function pg_ltd_style_refs($style_code, $path, $software_directory)
 {
     $out = array('css' => array(), 'js' => array());
-    $code = preg_replace('~<!--.*?-->~s', '', (string)$style_code);
-    $attr = function ($attrs, $name) {
-        if (!preg_match('~\s' . $name . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))~i', ' ' . $attrs, $m)) return null;
-        $value = (string)$m[1];
-        if (isset($m[2]) && $m[2] !== '') $value = $m[2];
-        if (isset($m[3]) && $m[3] !== '') $value = $m[3];
-        return html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    };
-    preg_match_all('~<script\b([^>]*)>.*?</script\s*>|<style\b[^>]*>.*?</style\s*>|<link\b([^>]*)>~is', (string)$code, $hits, PREG_SET_ORDER);
-    foreach ($hits as $hit) {
-        if (isset($hit[2]) && $hit[2] !== '') {
-            $rel = $attr($hit[2], 'rel');
-            if ($rel === null || stripos($rel, 'stylesheet') === false) continue;
-            $kind = 'css';
-            $address = $attr($hit[2], 'href');
-        } elseif (isset($hit[1]) && stripos($hit[0], '<script') === 0) {
-            $kind = 'js';
-            $address = $attr($hit[1], 'src');
-        } else {
-            continue;
-        }
-        $address = trim(pg_designer_resolve_output_placeholders(trim((string)$address), (string)$path, (string)$software_directory));
-        if ($address !== '' && !in_array($address, $out[$kind], true)) $out[$kind][] = $address;
+    foreach (pg_legacy_own_files($style_code)['files'] as $f) {
+        if ($f['late'] || $f['kind'] === 'other') continue;
+        $address = trim(pg_designer_resolve_output_placeholders($f['address'], (string)$path, (string)$software_directory));
+        if ($address !== '' && !in_array($address, $out[$f['kind']], true)) $out[$f['kind']][] = $address;
     }
     return $out;
 }
@@ -484,7 +466,7 @@ function pg_classic_closed_census($tree, $components = array())
  * Pure: no query.
  *
  * @param array $censuses  list of pg_classic_closed_census() results
- * @param int   $styles    classic styles left
+ * @param int   $styles    classic styles left to move (pg_ltd_moved_styles() taken off)
  * @param int   $designs   Legacy designs
  * @return array  'pages', 'editable', 'classic', 'styles', 'designs', 'kinds'
  */
@@ -514,6 +496,41 @@ function pg_ltd_closed_figures($censuses, $styles, $designs)
         'designs' => (int)$designs,
         'kinds' => $names ? array_combine($names, $counts) : array(),
     );
+}
+
+/**
+ * The classic styles already moved: they have no page left, and a page of a
+ * Legacy design came from them, or the run moved them with a set whose
+ * design stands. They are kept so that Back to classic can give them their
+ * pages again.
+ *
+ * Pure: no query.
+ *
+ * @param array $report   pg_ltd_report() entries
+ * @param array $designs  pg_ltc_designs()
+ * @param array $runs     pg_ltc_runs()
+ * @return array  style id => true
+ */
+function pg_ltd_moved_styles($report, $designs, $runs)
+{
+    $from = array();
+    $standing = array();
+    foreach ((array)$designs as $d) {
+        if (empty($d['pages'])) continue;
+        $standing[(int)$d['id']] = true;
+        foreach ($d['pages'] as $p) $from[(int)$p['origin']] = true;
+    }
+    foreach ((array)$runs as $run) {
+        foreach ((array)($run['sets'] ?? array()) as $set) {
+            if (!isset($standing[(int)($set['design'] ?? 0)])) continue;
+            foreach ((array)($set['styles'] ?? array()) as $id) $from[(int)$id] = true;
+        }
+    }
+    $out = array();
+    foreach ((array)$report as $s) {
+        if (isset($from[(int)$s['id']]) && !$s['own'] && !$s['folder']) $out[(int)$s['id']] = true;
+    }
+    return $out;
 }
 
 /**
@@ -609,7 +626,7 @@ function pg_ltd_placed_ids($tree)
  * region counts and the designer's live page locks and presence.
  *
  * @return array  list of array('id', 'name', 'type', 'theme', 'refusal',
- *                'php', 'regions' (pg_ltd_region_counts()), 'own', 'folder'
+ *                'php', 'php_line' (the text of a block of it), 'regions' (pg_ltd_region_counts()), 'own', 'folder'
  *                (page rows), 'trees' (pages already drawn from a tree),
  *                'page_regions', 'custom_layouts', 'locked' (page rows
  *                with 'holder'), 'open' (user names with the style open),
@@ -750,6 +767,7 @@ function pg_ltd_report()
             'theme'          => (string)$s['theme_name'],
             'refusal'        => $refusal,
             'php'            => $tags['php'],
+            'php_line'       => $tags['php'] ? pg_legacy_own_files_first_php((string)$s['style_code']) : '',
             'regions'        => $regions,
             'own'            => $own,
             'folder'         => $folder,

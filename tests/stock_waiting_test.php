@@ -120,6 +120,23 @@ function test_stock_waiting_is_said_with_both_figures()
 	pg_assert_contains('#10, …', $many['vars'][2], 'ten numbers at most');
 }
 
+// The units leave the stock and reach the line together: cut off anywhere,
+// they are in the stock and not on the line, or the other way round.
+function test_stock_waiting_take_is_whole_or_not_at_all()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/stock_waiting_take_run.php')), true);
+	pg_assert_same(array(2, 3, 2), $out['whole'], 'two of five units');
+	pg_assert_same(array(0, 5, 0), $out['cancelled'], 'an order cancelled meanwhile');
+	pg_assert_same(array(0, 5, 0), $out['taken meanwhile'], 'a line another writer changed');
+	pg_assert_same(array(0, 0, 0), $out['none there'], 'nothing to give');
+	pg_assert_true(count($out['cut']) >= 6, 'cut at each statement');
+	pg_assert_same(array('5 0'), array_values(array_unique($out['cut'])), 'no unit is lost');
+}
+
 function test_stock_waiting_every_way_goods_come_in_asks_it()
 {
 	foreach (array(
@@ -128,7 +145,8 @@ function test_stock_waiting_every_way_goods_come_in_asks_it()
 		'includes/fn/ecommerce.php'             => array('function pg_product_stock_changed(', 'pg_product_stock_events('),
 		'includes/api/resources/inventory.php'  => array('function api_inventory_apply(', "pg_announce('inventory.changed'"),
 		'includes/workspace/changes.php'        => array('function ws_change_write_stock(', "pg_announce('inventory.changed'"),
-		'import_products.php'                   => array('$stock_before = ', '$row_changed)'),
+		// Before the queue of the marketplaces, which the end of the file writes.
+		'includes/fn/product_import_run.php'    => array('function pg_product_run_give(', 'pg_marketplace_products_changed('),
 		'includes/fn/stock_moves.php'           => array('function pg_stock_transfer(', "return array('ok' => true"),
 		'includes/fn/stock_locations_closed.php' => array('function pg_stock_closed_announce(', 'pg_product_stock_changed('),
 	) as $file => $between) {

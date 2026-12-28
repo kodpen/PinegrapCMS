@@ -13,7 +13,7 @@ description: A job of the "Complete with an assistant" box on the external API a
 
 ## How does a call carry it?
 - REST: header `X-Pinegrap-Job`. MCP: the argument `job` on any tool (`pg_mcp_arguments()` takes it out like `dry_run` and sets the header); beside `tools_read`/`tools_write`'s name it is moved into the run tool's arguments (`pg_mcp_compact_target()`). It is in no tool's schema, so the tool list's size is unchanged; the hand-over tells the assistant to add it.
-- A call without it runs as before.
+- A call without it runs as before, except Claude's: the number of the job's request (`request=<id>`) passes the same gate (`ws_assist_api_gate()` from `ws_api_claude_job_stop()`), so a kind the box has switched off stays closed either way. An application agent's call without the token is held the same way while its mark is on (`agent-asked-only.md`), and is not tied to its job while it is off.
 
 ## What does a call with it reach?
 - `api_job_scope()` (api/bootstrap.php) runs after validation, before the handler, in `api_run()` and `pg_mcp_route_run()`; it calls `ws_assist_api_scope()`. Without the Workspace module a token is refused (403).
@@ -21,12 +21,9 @@ description: A job of the "Complete with an assistant" box on the external API a
 - The job reads itself: `workspace.assist_jobs.get` for its own id passes (`workspace-flows-assist-job-read.md`).
 - A GET route of no kind (webhooks, users, settings…, another job) and every other write route answer 403 `outside_permission`: a job writes only through its own route (a change of the job, its line, undo).
 
-## What is the job's write route?
-- `workspace.assist_jobs.changes.propose`: POST /workspace/assist-jobs/{id}/changes, workspace:write, dry_run, 201 `WorkspaceAssistJobChanges` ({job_id, changes: [{id, type, action, record_id, status}]}). Body `changes` as the propose route takes them.
-- Order: the token's job is `{id}`; kinds' read scopes (`ws_api_proposal_scopes()`); `ws_changes_input()` for the run's actor (422).
-- Then the gate for every change (`ws_assist_api_write_answer()`: apply → applied, propose → proposed, else 403 and nothing kept); the job's change limit (`ws_assist_api_changes_left()`: the cap of `ws_assist_changes_cap()` less the job's changes, or a further request's waiting changes; every change sent counts, one for a record already changed too; 422 `limit_reached`, logs `stopped`), counted and kept under the job's `GET_LOCK` (`ws_assist_api_changes_lock_sql()`; 503 when held 10 s).
-- Then `api_dry_run_stop()`; a trial job's changes are kept `stale` by `ws_assist_api_trial_keep()` and nothing else follows; otherwise stored under the job's open request (none: request 0) and card (`ws_changes_store()`), each with its item, a `proposed` line and `ws_assist_apply_at_once()`; the request's answer does not log them again (`ws_assist_answered(..., true)`).
-- It does not settle the job: the assistant's request ends it (Claude's `answer`/`fail`: `workspace-flows-assist-claude.md`).
-
 ## What does the gate act as?
-- The run's actor (`ws_assist_gate()` reads `actor_id`), whatever the key's owner. The handler of a read still runs with the key owner's rights, so a list read is narrowed by both the kind's gate and the owner.
+- The run's actor (`actor_id`), whatever the key's owner. Architect (2026-12-27): a read shows what both the actor and the application's owner may read, a list and by id alike, for every outside assistant: `ws_assist_api_as_person()` takes the scopes both hold and the rows of the one who sees fewer (`ws_api_asked_reader()`: staff read every row; two role 3 people are refused).
+- Tasks are asked of both, as staff do not read every channel: `ws_viewer_with()`, `ws_can_see_task()`; only the job's own channel needs the actor alone. The list leaves the rest out in its query (`ws_api_tasks_both_sql()`), so no page shows a gap.
+- Architect (2026-12-27): a change keeps the person's rights, the box's permission and the application's scopes, and the owner's right to write is not asked; but it names only a record the job may read. `ws_assist_api_targets_stop()` refuses any other before it is looked up, in the words of a read (a rehearsal and a chain's step too, a record that is not there alike); a new record's answer is its number and state.
+
+Its write route: docs/memory/workspace/workspace-flows-assist-job-changes.md

@@ -72,7 +72,8 @@ function mp_categories_refresh($account) {
 		// One statement per category, which is thousands of them - but this
 		// runs when an operator presses a button, once every few months, and a
 		// bulk INSERT of that size is a single statement that either lands or
-		// does not.
+		// does not. A later refresh running beside this one keeps its stamp, or
+		// it would delete the category as gone from their tree.
 		db("INSERT INTO marketplace_categories
 			(provider, remote_id, parent_id, name, path, is_leaf, updated_timestamp)
 			VALUES (
@@ -88,7 +89,7 @@ function mp_categories_refresh($account) {
 				name      = VALUES(name),
 				path      = VALUES(path),
 				is_leaf   = VALUES(is_leaf),
-				updated_timestamp = VALUES(updated_timestamp)");
+				updated_timestamp = GREATEST(updated_timestamp, VALUES(updated_timestamp))");
 
 	}
 
@@ -618,15 +619,11 @@ function mp_listing_images($product_id, $image_name) {
 
 	}
 
-	// No ORDER BY: products_images_xref has no id and no sort column - it is two
-	// columns and nothing else - so the gallery comes back in whatever order the
-	// rows were written, which is the order they were added. The main image is
-	// already first, and that is the one every marketplace treats as the listing
-	// photo.
-	foreach ((array) db_items("SELECT file_name FROM products_images_xref
-		WHERE product = '" . e((int)$product_id) . "'") as $row) {
+	// The gallery in the shop's order. The main image is already first, and that
+	// is the one every marketplace treats as the listing photo.
+	foreach ((pg_product_more_images(array($product_id))[(int)$product_id] ?? array()) as $name) {
 
-		$name = trim((string)$row['file_name']);
+		$name = trim((string)$name);
 
 		if (($name !== '') && !in_array($name, $names, true)) {
 
@@ -695,7 +692,11 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 
 	$own = array();
 
-	foreach ((array) db_items("SELECT product_attributes.name AS attribute_name,
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
+
+	$meanings = pg_product_attribute_meaning_ids();
+
+	foreach ((array) db_items("SELECT products_attributes_xref.attribute_id, product_attributes.name AS attribute_name,
 			product_attribute_options.label AS option_label
 		FROM products_attributes_xref
 		INNER JOIN product_attributes ON product_attributes.id = products_attributes_xref.attribute_id
@@ -703,7 +704,8 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 		WHERE products_attributes_xref.product_id = '" . e((int)$product_id) . "'"
 			. pg_product_attribute_several_sql('products_attributes_xref.attribute_id')) as $row) {
 
-		$own[] = array('name' => (string)$row['attribute_name'], 'value' => (string)$row['option_label']);
+		$own[] = array('name' => (string)$row['attribute_name'], 'value' => (string)$row['option_label'],
+			'meaning' => $meanings[(int)$row['attribute_id']] ?? '');
 
 	}
 
@@ -712,7 +714,8 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 }
 
 // The same, from the product's own options already read: array(name, value)
-// pairs, the shop's attribute name and the option's label.
+// pairs, the shop's attribute name and the option's label, with the meaning
+// of the attribute ('' for none).
 //
 // A variant attribute takes the product's own option first. A product whose
 // options do not match it (no option of that name, no label on the category's
@@ -720,7 +723,8 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 // single colour still lists when the category splits its pages by colour, and
 // an article whose products are its colours sends each one's own colour rather
 // than the article's. Products that end up the same are refused afterwards by
-// mp_listing_variant_clash().
+// mp_listing_variant_clash(). What an attribute's meaning alone pairs, with a
+// value that is on no list, comes after the value a person chose.
 function mp_listing_attributes_of($definitions, $chosen, $own) {
 
 	$attributes = array();
@@ -736,6 +740,14 @@ function mp_listing_attributes_of($definitions, $chosen, $own) {
 			if (($value === null) && isset($chosen[$id]) && (trim((string)$chosen[$id]) !== '')) {
 
 				$value = mp_listing_value($definition, (string)$chosen[$id]);
+
+			}
+
+			if (($value === null) && !empty($definition['custom_allowed'])) {
+
+				$meant = mp_listing_meant_option($definition, $own);
+
+				$value = ($meant === null) ? null : mp_listing_value($definition, $meant['value'], false);
 
 			}
 
@@ -847,14 +859,27 @@ function mp_listing_variant_clash($definitions, $items) {
 // By name first - a shop whose attribute is called "Renk" and a category whose
 // variant attribute is called "Renk" are talking about the same thing - and
 // then by the value alone, because a shop that calls it "Colour" still sends
-// "Red", and that is what the marketplace matches on anyway.
+// "Red", and that is what the marketplace matches on anyway. Before that guess
+// the option whose attribute means what the marketplace's name says is asked:
+// of a width 40 and a size 40, a "Beden" takes the size.
 function mp_listing_variant_value($definition, $own) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/matching.php');
 	$named = mp_match_text_pick(array_column((array)$own, 'name'), $definition['name']);
 
 	if ($named !== null) {
 
 		return mp_listing_value($definition, array_values((array)$own)[$named]['value']);
+
+	}
+
+	$meant = mp_listing_meant_option($definition, $own);
+
+	$value = ($meant === null) ? null : mp_listing_value($definition, $meant['value'], false);
+
+	if (($value !== null) && ($value['value_id'] !== '')) {
+
+		return $value;
 
 	}
 
@@ -876,6 +901,25 @@ function mp_listing_variant_value($definition, $own) {
 
 }
 
+// The one option of the product whose attribute means what the marketplace's
+// attribute is called, or null: with two of them (a size of the waist and one
+// of the leg) nothing says which.
+function mp_listing_meant_option($definition, $own) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
+
+	$meaning = pg_product_meaning_of_name($definition['name']);
+
+	$found = array_values(array_filter((array)$own, function ($option) use ($meaning) {
+
+		return ($meaning !== '') && (($option['meaning'] ?? '') === $meaning);
+
+	}));
+
+	return (count($found) === 1) ? $found[0] : null;
+
+}
+
 // One value, as an id from their list where it matches and as free text where
 // the category allows it. A category that allows neither refuses the SKU, which
 // is better than guessing an id. A value from the list also carries its text
@@ -891,6 +935,7 @@ function mp_listing_value($definition, $text, $by_id = true) {
 
 	if ($at === false) {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/matching.php');
 		$at = mp_match_text_pick(array_column($values, 'value'), $text);
 
 	}

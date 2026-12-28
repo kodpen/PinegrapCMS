@@ -100,14 +100,15 @@ function test_product_bundle_life_view_order_names_the_contents()
 	pg_assert_true(strpos(pg_order_view_contents_fact($parts, 2, false), $short) === false, 'a cancelled order: no stock note');
 	pg_assert_same('', pg_order_view_contents_fact(array(), 2), 'not a bundle');
 
-	pg_assert_same(2, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'), 'pg_order_view_contents('), 'both kinds of line');
-	pg_assert_same(2, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/print_order.php'), 'pg_order_view_contents('), 'the printed order too');
+	pg_assert_same(2, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'), 'pg_order_view_contents_fact($lines_read['), 'both kinds of line');
+	pg_assert_same(2, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/print_order.php'), 'pg_order_view_contents_fact($lines_read['), 'the printed order too');
 }
 
 function test_product_bundle_life_pick_and_pack_name_a_deleted_part()
 {
 	$gone = array('catalog_id' => null, 'code' => null, 'short_description' => null, 'product_name' => '');
 	pg_assert_same(array('name' => lang('A removed product'), 'code' => ''), pg_pick_line_names($gone), 'a deleted component');
+	pg_assert_same(array('name' => 'Tea', 'code' => ''), pg_pick_line_names(array('short_description' => 'Tea') + $gone), 'a deleted component sold with its name');
 	pg_assert_same(array('name' => 'MUG', 'code' => 'MUG'), pg_pick_line_names(array('product_name' => 'MUG') + $gone), 'a deleted plain product: the line\'s own name');
 	pg_assert_same(array('name' => 'Blue mug', 'code' => 'MUG'), pg_pick_line_names(array('catalog_id' => 7, 'code' => 'MUG', 'short_description' => 'Blue mug', 'product_name' => 'OLD')), 'the product today');
 	pg_assert_same(array('name' => 'OLD', 'code' => 'MUG'), pg_pick_line_names(array('catalog_id' => 7, 'code' => 'MUG', 'short_description' => '', 'product_name' => 'OLD')), 'no description');

@@ -63,9 +63,23 @@ function test_import_tally_and_totals()
 	$counts = pg_import_tally($counts, 'record', 'skipped');
 	$counts = pg_import_tally($counts, 'record', 'other');
 
-	pg_assert_same(array('made' => 2, 'skipped' => 1, 'failed' => 0), $counts['record'], 'record');
-	pg_assert_same(array('made' => 0, 'skipped' => 0, 'failed' => 1), $counts['comment'], 'comment');
+	pg_assert_same(array('made' => 2, 'skipped' => 1, 'failed' => 0, 'seen' => 0), $counts['record'], 'record');
+	pg_assert_same(array('made' => 0, 'skipped' => 0, 'failed' => 1, 'seen' => 0), $counts['comment'], 'comment');
 	pg_assert_same(array('made' => 2, 'skipped' => 1, 'failed' => 1), pg_import_totals($counts), 'totals');
+}
+
+// The report names the check's groups: imported already apart from the other
+// skipped ones. A run counted before that keeps its own columns.
+function test_import_result_groups()
+{
+	$counts = pg_import_tally(array(), 'page', 'skipped');
+	$counts = pg_import_tally($counts, 'page', 'skipped', true);
+	$counts = pg_import_tally($counts, 'page', 'made', true);
+
+	pg_assert_same(array('page' => array('made' => 1, 'seen' => 1, 'skipped' => 1, 'failed' => 0)), pg_import_result_groups($counts));
+	pg_assert_same(2, pg_import_totals($counts)['skipped'], 'the totals keep every skipped item');
+	pg_assert_same(null, pg_import_result_groups(array('page' => array('made' => 1, 'skipped' => 2, 'failed' => 0))), 'an older run');
+	pg_assert_same(array(), pg_import_result_groups(array()), 'nothing found');
 }
 
 // Made rows are not listed; past the cap lines are only counted.
@@ -125,6 +139,7 @@ function test_import_field_fits()
 	pg_assert_true(pg_import_field_fits('file upload', array()), 'no list takes every type');
 	pg_assert_true(!pg_import_field_fits('information', array()), 'an information field holds no value');
 	pg_assert_true(!pg_import_field_fits('', array()), 'no type');
+	pg_assert_true(!pg_import_field_fits('text box', array(), 'rows'), 'a rows field takes no imported text');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/import/wordpress.php');
 	$mapping = pg_import_wordpress_mapping();

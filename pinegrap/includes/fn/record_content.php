@@ -204,7 +204,7 @@ function pg_rec_content_read($user, $req, $io)
     $may = function ($form) use ($user, $io) {
         $role = (int) ($user['role'] ?? 3);
 
-        return pg_rec_edit_may($user, ($role <= 2) || (!empty($user['manage_forms']) && $io['folder_edit']((int) $form['folder_id'])));
+        return pg_rec_edit_may($user, ($role <= 2) || (!empty($user['manage_forms']) && $io['folder_edit']((int) $form['folder_id'], (int) $form['form_page_id'])));
     };
     $set = pg_rec_content_groups($io['forms'](), pg_rec_content_record_pages($io['pages']()), $may);
     $blog = (int) $io['blog']();
@@ -250,6 +250,8 @@ function pg_rec_content_read($user, $req, $io)
  */
 function pg_rec_content_io($user, $style_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $style_id = (int) $style_id;
 
     return array(
@@ -286,8 +288,8 @@ function pg_rec_content_io($user, $style_id)
 
             return $out;
         },
-        'folder_edit' => function ($folder_id) {
-            return check_edit_access((int) $folder_id) === true;
+        'folder_edit' => function ($folder_id, $page_id) {
+            return pg_page_edit_access((int) $page_id, (int) $folder_id) === true;
         },
         'blog' => function () {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');

@@ -108,11 +108,12 @@ function ws_ack_counted_ids($channel_id, $author_id)
  * May this person ask the readers of the message to say they read it, or
  * take that back? The writer and staff, while they may write in the channel.
  *
- * @param array $viewer
- * @param array $message
+ * @param array      $viewer
+ * @param array      $message
+ * @param array|null $channel the message's channel, null to read it here
  * @return bool
  */
-function ws_ack_can_request($viewer, $message)
+function ws_ack_can_request($viewer, $message, $channel = null)
 {
     if (!ws_acks_ready() || !is_array($message) || ((int) $message['deleted_at'] > 0)
         || !in_array((string) $message['kind'], array('message', 'note', 'decision'), true)
@@ -125,7 +126,7 @@ function ws_ack_can_request($viewer, $message)
         return false;
     }
 
-    return ws_can_post_channel($viewer, ws_channel($message['channel_id']));
+    return ws_can_post_channel($viewer, $channel ?? ws_channel($message['channel_id']));
 }
 
 /**
@@ -492,6 +493,7 @@ function ws_acks_map($rows, $viewer)
     }
 
     $guest = ((int) ($viewer['guest_id'] ?? 0) > 0);
+    $channels = ws_channels_by_ids(array_column((array) $rows, 'channel_id'));
     $out = array();
 
     foreach ((array) $rows as $row) {
@@ -526,7 +528,7 @@ function ws_acks_map($rows, $viewer)
             'can_list' => $can_list,
             // Whether the list may offer Ask again; whom it would ask is
             // known once the list is open (ws_ack_people()).
-            'can_again' => $can_list && ws_ack_can_request($viewer, $row),
+            'can_again' => $can_list && ws_ack_can_request($viewer, $row, $channels[(int) $row['channel_id']] ?? null),
         );
     }
 
@@ -759,7 +761,7 @@ function ws_acks_waiting($viewer, $limit = 5)
             continue;
         }
 
-        $text = ws_plain_excerpt($viewer, (string) $row['body'], 140);
+        $text = ws_plain_excerpt($viewer, (string) ws_rows_as_read($viewer, array($row))[0]['body'], 140);
 
         $out[] = array(
             'message_id' => (int) $row['id'],

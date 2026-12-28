@@ -169,6 +169,70 @@ function pg_contact_list_groups($user)
 }
 
 /**
+ * How many contacts each of these groups holds, in one read: the number
+ * get_number_of_contacts() gives for one group. A membership whose contact is
+ * gone is not counted, and a contact listed twice in a group counts twice.
+ * The join starts at the memberships: read from the contacts, 300,000
+ * memberships took over twice as long.
+ *
+ * With $whole_site the memberships are counted from their index and those
+ * whose contact is gone are taken off, looked for in the whole table once: a
+ * third to a half faster than the join when the groups hold most of the
+ * site's memberships, slower when they hold few of them. The derived table's
+ * LIMIT keeps the server from grouping while it looks, which costs the gain.
+ *
+ * @param array $group_ids
+ * @param bool  $whole_site whether these are all the groups of the site
+ * @return array group id => int, 0 for a group without contacts
+ */
+function pg_contact_group_counts(array $group_ids, $whole_site = false)
+{
+    $counts = array_fill_keys(array_map('intval', $group_ids), 0);
+
+    if (!$counts) {
+        return array();
+    }
+
+    if ($whole_site) {
+        $rows = db_items("SELECT contact_group_id, COUNT(*) AS contacts FROM contacts_contact_groups_xref GROUP BY contact_group_id");
+        $gone = db_items("SELECT contact_group_id, COUNT(*) AS contacts
+            FROM (
+                SELECT contact_group_id
+                FROM contacts_contact_groups_xref
+                WHERE contact_id NOT IN (SELECT id FROM contacts)
+                LIMIT 1000000000
+            ) AS gone
+            GROUP BY contact_group_id");
+
+        foreach (array(1 => $rows, -1 => $gone) as $sign => $group_rows) {
+            foreach ($group_rows as $row) {
+                $group_id = (int) $row['contact_group_id'];
+
+                if (isset($counts[$group_id])) {
+                    // A contact deleted between the two reads is taken off
+                    // once more than it was counted.
+                    $counts[$group_id] = max(0, $counts[$group_id] + $sign * (int) $row['contacts']);
+                }
+            }
+        }
+
+        return $counts;
+    }
+
+    $rows = db_items("SELECT contacts_contact_groups_xref.contact_group_id, COUNT(contacts.id) AS contacts
+        FROM contacts_contact_groups_xref
+        LEFT JOIN contacts ON contacts.id = contacts_contact_groups_xref.contact_id
+        WHERE contacts_contact_groups_xref.contact_group_id IN (" . implode(', ', array_keys($counts)) . ")
+        GROUP BY contacts_contact_groups_xref.contact_group_id");
+
+    foreach ($rows as $row) {
+        $counts[(int) $row['contact_group_id']] = (int) $row['contacts'];
+    }
+
+    return $counts;
+}
+
+/**
  * The contact groups a mass delete ran on, for its notice and log line: the
  * picked groups (advanced filters) or the one group of the picker. The names
  * are plain text: the log line stores them as they are (Site Log escapes
@@ -224,16 +288,17 @@ function pg_contact_list_deleted_groups_label($advanced, $picked, $group_filter,
  * out, as on the import screen and the contact card: edit_contacts.php
  * refuses to change it anyway (core/audiences-doors.md).
  *
- * @param array $user the viewer (validate_user())
+ * @param array $user   the viewer (validate_user())
+ * @param array $counts pg_contact_group_counts() of the groups the user may edit
  * @return array list of array('id', 'name', 'contacts')
  */
-function pg_contact_list_organize_groups($user)
+function pg_contact_list_organize_groups($user, array $counts)
 {
     $groups = array();
 
     foreach (db_items("SELECT id, name FROM contact_groups WHERE " . pg_audience_hand_sql() . " ORDER BY name") as $row) {
         if (validate_contact_group_access($user, $row['id']) == true) {
-            $row['contacts'] = get_number_of_contacts($row['id']);
+            $row['contacts'] = $counts[(int) $row['id']] ?? 0;
             $groups[] = $row;
         }
     }
@@ -500,7 +565,8 @@ function pg_contact_list_initial_checked($picked, array $group_ids, $may_none)
  * @param array    $request the request's range values (the screen's
  *                          $_REQUEST; the paging action sends none)
  * @param int|null $now     the current time; time() when null
- * @return void
+ * @return bool whether the range holds every contact but those of a later
+ *              day, for pg_contact_list_filter()
  */
 function pg_contact_list_prepare($user, $groups, array $request = array(), $now = null)
 {
@@ -532,8 +598,26 @@ function pg_contact_list_prepare($user, $groups, array $request = array(), $now 
     }
 
     // The range starts with the oldest contact; with none, the default month.
+    $now = ($now === null) ? time() : (int) $now;
     $oldest = pg_contact_list_range_start(db_value("SELECT MIN(timestamp) FROM contacts"));
-    $state = pg_list_period_state($state, $request, ($now === null) ? time() : (int) $now, $oldest);
+    $state = pg_list_period_state($state, $request, $now, $oldest);
+    list($start, $stop) = pg_contact_list_period($state);
+
+    return ($oldest !== null) && ($start <= $oldest) && ($stop >= $now);
+}
+
+/**
+ * The first and the last second of the session's date range.
+ *
+ * @param array $state the list's session filters
+ * @return array array(int, int)
+ */
+function pg_contact_list_period(array $state)
+{
+    return array(
+        mktime(0, 0, 0, (int) $state['start_month'], (int) $state['start_day'], (int) $state['start_year']),
+        mktime(23, 59, 59, (int) $state['stop_month'], (int) $state['stop_day'], (int) $state['stop_year']),
+    );
 }
 
 /**
@@ -642,8 +726,8 @@ function pg_contact_list_view($filter)
             break;
 
         case 'my_customers':
-            $view['join'] = ' LEFT JOIN orders ON orders.contact_id = contacts.id';
-            $view['condition'] = "(orders.status != 'incomplete')";
+            // Read as a set of ids: joined, a contact had one row per order.
+            $view['condition'] = "(contacts.id IN (SELECT orders.contact_id FROM orders WHERE orders.status != 'incomplete'))";
             $view['heading'] = lang('My Customers');
             $view['subheading'] = lang('All my contacts who have submitted orders.');
             break;
@@ -743,10 +827,14 @@ function pg_contact_list_reads_period($filter)
  * @param array  $user   the viewer (validate_user())
  * @param string $filter pg_contact_list_filter_name()'s answer
  * @param array  $groups pg_contact_list_groups()'s answer
+ * @param bool   $whole  whether the date range holds every contact
+ *                       (pg_contact_list_prepare())
  * @return array
  */
-function pg_contact_list_filter($user, $filter, $groups)
+function pg_contact_list_filter($user, $filter, $groups, $whole = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+
     $state = $_SESSION['software']['view_contacts'] ?? array();
     $all = '[' . lang('All') . ']';
     $none = '[' . lang('None') . ']';
@@ -763,20 +851,24 @@ function pg_contact_list_filter($user, $filter, $groups)
     }
 
     if (pg_contact_list_reads_period($filter)) {
-        $start = mktime(0, 0, 0, (int) $state['start_month'], (int) $state['start_day'], (int) $state['start_year']);
-        $stop = mktime(23, 59, 59, (int) $state['stop_month'], (int) $state['stop_day'], (int) $state['stop_year']);
-        $conditions[] = '(contacts.timestamp >= ?) AND (contacts.timestamp <= ?)';
-        $params[] = $start;
-        $params[] = $stop;
+        // A range that holds every contact is no use as an index range, but
+        // the server guesses it at half the table and MariaDB then read each
+        // contact through the index, one by one. The + 0 takes the range
+        // away; an index that holds all a read needs is still scanned.
+        $column = $whole ? 'contacts.timestamp + 0' : 'contacts.timestamp';
+        $conditions[] = '(' . $column . ' >= ?) AND (' . $column . ' <= ?)';
+        $params = array_merge($params, pg_contact_list_period($state));
     }
 
     // The contact groups: the checked ones, the picked one, or for a user
     // with the user role every group they may edit.
-    $group_conditions = array();
     $group_params = array();
+    $group_condition = '';
+    $few = in_array($filter, array('my_affiliates', 'my_members', 'my_active_members', 'my_expired_members', 'my_unregistered_members', 'hot_contacts'), true);
 
     if ($advanced) {
         $checked = (isset($state['contact_groups']) && is_array($state['contact_groups'])) ? $state['contact_groups'] : array();
+        $checked_none = false;
 
         foreach ($checked as $group) {
             if (!is_scalar($group)) {
@@ -784,31 +876,26 @@ function pg_contact_list_filter($user, $filter, $groups)
             }
 
             if ($group == $none) {
-                $group_conditions[] = '(contacts_contact_groups_xref.contact_group_id IS NULL)';
+                $checked_none = true;
             } else {
-                $group_conditions[] = '(contacts_contact_groups_xref.contact_group_id = ?)';
                 $group_params[] = (string) $group;
             }
         }
 
-        $conditions[] = $group_conditions ? '(' . implode(' OR ', $group_conditions) . ')' : '(0 = 1)';
     } elseif ($group_filter == $all) {
         if ($user['role'] == 3) {
             foreach ($groups as $group) {
-                $group_conditions[] = '(contacts_contact_groups_xref.contact_group_id = ?)';
                 $group_params[] = (string) $group['id'];
             }
 
-            $conditions[] = $group_conditions ? '(' . implode(' OR ', $group_conditions) . ')' : '(0 = 1)';
+            $group_condition = pg_contact_list_groups_sql(count($group_params), false, $few);
         }
     } elseif ($group_filter == $none) {
-        $conditions[] = '(contacts_contact_groups_xref.contact_group_id IS NULL)';
+        $group_condition = pg_contact_list_groups_sql(0, true, $few);
     } else {
-        $conditions[] = '(contacts_contact_groups_xref.contact_group_id = ?)';
+        $group_condition = pg_contact_list_groups_sql(1, false, $few);
         $group_params[] = $group_filter;
     }
-
-    $params = array_merge($params, $group_params);
 
     if ($advanced) {
         $boxes = array('salutation', 'first_name', 'last_name', 'suffix', 'nickname', 'company', 'title', 'department', 'office_location',
@@ -845,9 +932,12 @@ function pg_contact_list_filter($user, $filter, $groups)
             if ($value !== '') {
                 $box_where = in_array($box, array('business_phone', 'home_phone', 'mobile_phone'), true)
                     ? pg_phone_search_where('contacts.' . $box, $value)
-                    : pg_list_search_where(array($value), array('contacts.' . $box));
+                    : pg_list_search_where(array($value), array(in_array($box, array('first_name', 'last_name', 'nickname', 'company'), true)
+                        ? pg_name_search_column('contacts.' . $box)
+                        : 'contacts.' . $box));
                 $conditions[] = $box_where['sql'];
                 $params = array_merge($params, $box_where['params']);
+                $few = true;
             }
         }
 
@@ -887,22 +977,36 @@ function pg_contact_list_filter($user, $filter, $groups)
             $conditions[] = '(contacts.expiration_date = ?)';
             $params[] = $expiration;
         }
+
+        $group_condition = pg_contact_list_groups_sql(count($group_params), $checked_none, $few);
+    }
+
+    // Last, after what the contact's own row answers.
+    if ($group_condition !== '') {
+        $conditions[] = $group_condition;
+        $params = array_merge($params, $group_params);
     }
 
     $sort = pg_contact_list_sort($filter);
 
-    $tables = 'contacts
-            LEFT JOIN user AS contact_user ON contacts.id = contact_user.user_contact
-            LEFT JOIN user AS last_modified_user ON contacts.user = last_modified_user.user_id
-            LEFT JOIN contacts_contact_groups_xref ON contacts.id = contacts_contact_groups_xref.contact_id' . $view['join'];
+    // No join here picks a contact, so a read of ids leaves out the ones its
+    // condition does not name (pg_list_table_joined()).
+    $tables = 'contacts' . $view['join'];
+    $joins = array(
+        'contact_user' => 'LEFT JOIN user AS contact_user ON contacts.id = contact_user.user_contact',
+        'last_modified_user' => 'LEFT JOIN user AS last_modified_user ON contacts.user = last_modified_user.user_id',
+    );
+    $condition = implode(' AND ', $conditions);
 
-    // 'tables' and 'condition' are the same pieces without their keywords,
-    // as the list table driver takes them (pg_contact_list_source()).
+    // 'tables', 'joins' and 'condition' are the same pieces without their
+    // keywords, as the list table driver takes them (pg_contact_list_source()).
     return array(
-        'from' => 'FROM ' . $tables,
-        'where' => $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '',
+        'from' => 'FROM ' . pg_list_table_joined($tables, $joins),
+        'from_ids' => 'FROM ' . pg_list_table_joined($tables, $joins, $condition),
+        'where' => ($condition !== '') ? 'WHERE ' . $condition : '',
         'tables' => $tables,
-        'condition' => $conditions ? implode(' AND ', $conditions) : '',
+        'joins' => $joins,
+        'condition' => $condition,
         'params' => $params,
         'advanced' => $advanced,
         'group_filter' => $group_filter,
@@ -911,6 +1015,51 @@ function pg_contact_list_filter($user, $filter, $groups)
         'membership_label' => $view['membership_label'],
         'duplicates' => $view['duplicates'],
     ) + $sort;
+}
+
+/**
+ * The condition of contacts in any of so many groups, or in no group: a set
+ * of ids, never a join. A join gave a contact one row per group, and the
+ * count, the sort and the grouping then ran over all of them. Pure.
+ *
+ * Where the view or a typed word leaves few contacts ($few), each of those is asked for
+ * its own groups: the server cannot tell how few they are and built the set
+ * of every member first.
+ *
+ * @param int  $groups how many group ids are bound
+ * @param bool $none   whether the contacts in no group belong to it
+ * @param bool $few    whether the other conditions leave few contacts
+ * @return string
+ */
+function pg_contact_list_groups_sql($groups, $none, $few = false)
+{
+    $conditions = array();
+
+    if ($few) {
+        $member = 'SELECT 1 FROM contacts_contact_groups_xref WHERE (contacts_contact_groups_xref.contact_id = contacts.id)';
+
+        // One value, not EXISTS: MySQL makes a set of an EXISTS again.
+        if ($groups > 0) {
+            $conditions[] = '((' . $member . ' AND (contacts_contact_groups_xref.contact_group_id IN (' . implode(', ', array_fill(0, (int) $groups, '?')) . ')) LIMIT 1) = 1)';
+        }
+
+        if ($none) {
+            $conditions[] = '(NOT EXISTS (' . $member . '))';
+        }
+
+        return $conditions ? '(' . implode(' OR ', $conditions) . ')' : '(0 = 1)';
+    }
+
+    if ($groups > 0) {
+        $conditions[] = '(contacts.id IN (SELECT contacts_contact_groups_xref.contact_id FROM contacts_contact_groups_xref WHERE contacts_contact_groups_xref.contact_group_id IN (' . implode(', ', array_fill(0, (int) $groups, '?')) . ')))';
+    }
+
+    if ($none) {
+        // contact_id is never NULL, so NOT IN leaves nobody out.
+        $conditions[] = '(contacts.id NOT IN (SELECT contacts_contact_groups_xref.contact_id FROM contacts_contact_groups_xref))';
+    }
+
+    return $conditions ? '(' . implode(' OR ', $conditions) . ')' : '(0 = 1)';
 }
 
 /**
@@ -1003,15 +1152,19 @@ function pg_contact_list_sort($filter)
  * @param string $filter
  * @param bool   $shows_groups
  * @param array  $groups pg_contact_list_groups()'s answer
- * @return array SQL expressions for pg_list_search_where()
+ * @return array columns for pg_list_search_where()
  */
 function pg_contact_list_search_columns($filter, $shows_groups, $groups)
 {
-    $columns = array('contacts.first_name', 'contacts.last_name', 'contacts.company', 'last_modified_user.user_username');
+    // The users whose name has the word are read once, as a set: joined, the
+    // list had to be grouped again and each contact looked up two users.
+    $columns = array_merge(pg_name_search_columns(array('contacts.first_name', 'contacts.last_name', 'contacts.company')), array(
+        pg_name_search_column('search_editor.user_username', 'contacts.user IN (SELECT search_editor.user_id FROM user AS search_editor WHERE (search_editor.user_id > 0)')));
     $prefix = pg_contact_list_address_prefix($filter);
 
     if ($prefix === '') {
-        $columns = array_merge($columns, array('contacts.email_address', 'contacts.business_phone', 'contacts.home_phone', 'contacts.mobile_phone', 'contact_user.user_username'));
+        $columns = array_merge($columns, array('contacts.email_address', 'contacts.business_phone', 'contacts.home_phone', 'contacts.mobile_phone',
+            pg_name_search_column('search_account.user_username', 'contacts.id IN (SELECT search_account.user_contact FROM user AS search_account WHERE (search_account.user_contact > 0)')));
 
         foreach (array('business_phone', 'home_phone', 'mobile_phone') as $column) {
             $columns[] = pg_phone_search_column('contacts.' . $column);
@@ -1024,9 +1177,12 @@ function pg_contact_list_search_columns($filter, $shows_groups, $groups)
 
     if ($shows_groups && $groups) {
         $ids = implode(', ', array_map('intval', array_column($groups, 'id')));
-        $columns[] = '(SELECT GROUP_CONCAT(search_group.name) FROM contacts_contact_groups_xref AS search_xref'
-            . ' LEFT JOIN contact_groups AS search_group ON search_group.id = search_xref.contact_group_id'
-            . ' WHERE (search_xref.contact_id = contacts.id) AND (search_xref.contact_group_id IN (' . $ids . ')))';
+        // The members of the groups whose name has the word, read once: the
+        // names joined into one text were read again for every contact and
+        // every spelling of the word.
+        $columns[] = array('expr' => 'search_group.name', 'in' => 'contacts.id IN (SELECT search_xref.contact_id FROM contact_groups AS search_group'
+            . ' INNER JOIN contacts_contact_groups_xref AS search_xref ON search_xref.contact_group_id = search_group.id'
+            . ' WHERE (search_group.id IN (' . $ids . '))');
     }
 
     return $columns;
@@ -1043,7 +1199,7 @@ function pg_contact_list_search_columns($filter, $shows_groups, $groups)
 function pg_contact_list_select($filter, $scores = false)
 {
     $select = 'contacts.image, contacts.file_id, contacts.id, contacts.first_name, contacts.last_name, contacts.company,
-        contacts.business_phone, contacts.home_phone, contacts.mobile_phone, contacts.email_address, contacts.opt_in, ';
+        contacts.business_phone, contacts.home_phone, contacts.mobile_phone, contacts.email_address, contacts.business_country, contacts.opt_in, ';
     $prefix = pg_contact_list_address_prefix($filter);
 
     if ($prefix !== '') {
@@ -1053,7 +1209,8 @@ function pg_contact_list_select($filter, $scores = false)
     } elseif ($filter == 'all_duplicate_contacts') {
         foreach (array('business_', 'home_') as $kind) {
             foreach (array('address_1', 'address_2', 'city', 'state', 'country', 'zip_code') as $column) {
-                $select .= 'contacts.' . $kind . $column . ', ';
+                // The work country is read above, for the name.
+                $select .= ($kind . $column === 'business_country') ? '' : 'contacts.' . $kind . $column . ', ';
             }
         }
     }
@@ -1566,8 +1723,8 @@ function pg_contact_list_kept_source($user, $filter)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
     $groups = pg_contact_list_groups($user);
-    pg_contact_list_prepare($user, $groups);
-    $list = pg_contact_list_filter($user, $filter, $groups);
+    $whole = pg_contact_list_prepare($user, $groups);
+    $list = pg_contact_list_filter($user, $filter, $groups, $whole);
     $shows_groups = pg_contact_list_shows_groups($filter);
     $duplicates = ($filter == 'all_duplicate_contacts');
     $quick_edit = pg_contact_quick_edit_columns($filter, pg_contact_quick_group_options($user));
@@ -1580,17 +1737,21 @@ function pg_contact_list_kept_source($user, $filter)
 
     return pg_list_table_source(array(
         'list' => 'view_contacts',
+        'records' => 'contact',
         'columns' => pg_contact_list_editable_columns(pg_contact_list_columns($filter, $shows_groups, $scores), $quick_edit),
         // One scores row a contact at most (its key), so the join adds no row.
         // The hot view joins the scores itself (pg_contact_list_view()).
-        'from' => $list['tables'] . (($scores && ($filter != 'hot_contacts')) ? '
-            LEFT JOIN contact_scores ON contact_scores.contact_id = contacts.id' : ''),
+        'from' => $list['tables'],
+        // The suppressed view starts from the bounce list, never from the dates.
+        'index_sort' => ($filter == 'suppressed') ? '' : 'last_modified',
+        'joins' => $list['joins'] + (($scores && ($filter != 'hot_contacts')) ? array(
+            'contact_scores' => 'LEFT JOIN contact_scores ON contact_scores.contact_id = contacts.id') : array()),
         'where' => $list['condition'],
         'params' => $list['params'],
         'id' => 'contacts.id',
         'id_order' => 'asc',
         'select' => pg_contact_list_select($filter, $scores),
-        // The group join gives a contact one row per group.
+        // Two users may name the same contact.
         'group' => true,
         'search' => array('columns' => pg_contact_list_search_columns($filter, $shows_groups, $groups), 'labels' => array()),
         'levels' => $list['sort_levels'],
@@ -1775,6 +1936,10 @@ function pg_contact_list_rows($user, $filter, $groups, $shows_groups, $contacts)
     // The Hot Contacts view's "Followed by": the page's follow-ups and the
     // people holding them, in one query each.
     $followers = ($filter == 'hot_contacts') ? pg_contact_list_followers($contact_ids, pg_contact_list_workspace_on()) : array();
+    if ($followers) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    }
+
     $people = $followers ? ws_people(array_merge(...array_values($followers))) : array();
 
     $rows = array();

@@ -5,13 +5,16 @@
  * pgAssistantTalk.mount() draws (pg_assistant_talk.js):
  *
  * - the Context row under the head (.pg-assistant-context): "Context", a
- *   bar, the percentage and a chevron, amber from 80 %; opened, the
- *   tokens of Conversation, This screen and Tools, "Older turns were
- *   shortened" when they were, and Compress and New conversation;
- * - the 20 px ring in the writing box, whose popover holds Today, This
- *   month and Context (Context alone with Claude), red once an allowance
- *   is used up; it closes on Escape and gives the focus back;
+ *   bar, the percentage of what the assistant can read and a chevron,
+ *   amber from 80 %; opened, the tokens of Conversation (of the size at
+ *   which it is shortened), This screen, Tools and Instructions, "Older
+ *   turns were shortened" when they were, and Compress and New conversation;
+ * - the 20 px ring in the writing box, the fullest of Today, This month
+ *   and Context (Context alone with Claude), red once an allowance is used
+ *   up; its popover says which one filled it, holds the three and the
+ *   conversation's own limit, closes on Escape and gives the focus back;
  * - the head's More menu: New conversation, Compress, Context;
+ *   where a window has no such menu, opts.more(box) adds to the opened row;
  * - the list of commands above the box while the line starts with "/"
  *   (a listbox the field points into with aria-activedescendant).
  *
@@ -30,7 +33,7 @@
 (function () {
     "use strict";
 
-    var KNOWN = ["compact", "clear", "autocompact", "context", "usage"];
+    var KNOWN = ["compact", "clear", "history", "resume", "delete", "autocompact", "context", "usage"];
     var WARN = 80;
 
     // A line read as a command, as pg_assistant_panel_command() reads it:
@@ -101,6 +104,28 @@
         return spent ? "danger" : ((pct(percent) >= WARN) ? "warning" : "");
     }
 
+    // The ring: the fullest of Context, Today and This month and which one
+    // that is; an allowance used up comes first. One without a limit is a
+    // share of nothing and never fills it. Pure.
+    function ringOf(percent, usage) {
+        var out = {percent: pct(percent), spent: false, which: "context"};
+
+        ["today", "month"].forEach(function (key) {
+            var one = (usage && usage[key]) || {};
+
+            if (out.spent || !((Number(one.limit) || 0) > 0)) {
+                return;
+            }
+            if (one.tone === "danger") {
+                out = {percent: 100, spent: true, which: key};
+            } else if (pct(one.percent) > out.percent) {
+                out = {percent: pct(one.percent), spent: false, which: key};
+            }
+        });
+
+        return out;
+    }
+
     function attach(opts) {
         var words = opts.words || {};
         var holder = opts.holder;
@@ -135,7 +160,80 @@
         rowButton.addEventListener("click", function () {
             rowOpen = !rowOpen;
             draw();
+            if (rowOpen) {
+                askLeaves(0);
+            }
         });
+
+        // What the person allowed this assistant for good: read each time the
+        // row opens, and again as one is taken back.
+        var leaves = [];
+        var leaveTrouble = "";
+
+        function askLeaves(back) {
+            if (!context || !context.leaves) {
+                return;
+            }
+
+            leaveTrouble = "";
+            window.fetch((window.path || "/") + (window.software_directory || "pinegrap") + "/api.php", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {"Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+                body: JSON.stringify({action: "assistant_leaves", assistant: opts.assistant, take_back: back, token: window.software_token || ""})
+            }).then(function (answer) {
+                return answer.json();
+            }).catch(function () {
+                return null;
+            }).then(function (answer) {
+                if (answer && answer.status === "success" && answer.data) {
+                    leaves = answer.data.items || [];
+                } else {
+                    leaveTrouble = (answer && answer.message) || words.standing_failed || "";
+                }
+                draw();
+                if (back) {
+                    (kinds.querySelector(".pg-assistant-leaves button") || rowButton).focus();
+                }
+            });
+        }
+
+        function leaveRows(box) {
+            if (!leaves.length && !leaveTrouble) {
+                return;
+            }
+
+            var list = el("div", "pg-assistant-leaves");
+            list.setAttribute("role", "group");
+            list.setAttribute("aria-label", words.standing || "");
+            list.appendChild(el("p", "pg-assistant-leaves-title", words.standing));
+            leaves.forEach(function (leave) {
+                var row = el("div", "pg-assistant-leaves-row");
+                var text = el("div", "pg-assistant-leaves-text");
+                var button = el("button", "pg-button pg-button-quiet pg-button-sm", words.standing_back);
+
+                text.appendChild(el("span", "", leave.text));
+                text.appendChild(el("small", "pg-text-meta", leave.given));
+                if (!leave.holds) {
+                    text.appendChild(el("small", "pg-text-meta", leave.rests));
+                }
+                button.type = "button";
+                button.setAttribute("aria-label", words.standing_back + ": " + leave.text);
+                button.addEventListener("click", function () {
+                    button.disabled = true;
+                    askLeaves(leave.id);
+                });
+                row.appendChild(text);
+                row.appendChild(button);
+                list.appendChild(row);
+            });
+            if (leaveTrouble) {
+                var trouble = el("p", "pg-text-meta fg-danger", leaveTrouble);
+                trouble.setAttribute("role", "alert");
+                list.appendChild(trouble);
+            }
+            box.appendChild(list);
+        }
 
         // The ring beside Send, and its popover above it.
         var ring = el("button", "pg-assistant-ring no-popover");
@@ -194,8 +292,8 @@
             more.type = "button";
             more.setAttribute("data-bs-toggle", "menu");
             more.setAttribute("aria-expanded", "false");
-            more.setAttribute("aria-label", words.more || "");
-            more.title = words.more || "";
+            more.setAttribute("aria-label", words.more_actions || "");
+            more.title = words.more_actions || "";
             more.appendChild(icon("bi-three-dots"));
             var menu = el("div", "menu pg-menu-end");
             [[words["new"], "/clear"], [words.compress, "/compact"], [words.context, ""]].forEach(function (item) {
@@ -208,6 +306,7 @@
                     }
                     rowOpen = true;
                     draw();
+                    askLeaves(0);
                     rowButton.focus();
                 });
                 menu.appendChild(entry);
@@ -239,13 +338,25 @@
             return String(words.tokens || "{n}").replace("{n}", figure);
         }
 
+        // "812 / 32,768 tokens".
+        function share(n, of) {
+            return tokens(Number(n || 0).toLocaleString() + " / " + Number(of || 0).toLocaleString());
+        }
+
+        // The conversation against the size at which it is shortened.
+        function told() {
+            var n = (context && context.kinds && context.kinds.conversation) || 0;
+
+            return (context && context.limit) ? share(n, context.limit) : tokens(n);
+        }
+
         // The kinds of the Context, as the row's opened part and /context's card.
         function kindRows(box) {
             var list = el("dl", "pg-assistant-kinds");
             var k = (context && context.kinds) || {};
-            [["conversation", words.conversation], ["screen", words.screen], ["tools", words.tools]].forEach(function (one) {
+            [["conversation", words.conversation], ["screen", words.screen], ["tools", words.tools], ["rules", words.rules]].forEach(function (one) {
                 list.appendChild(el("dt", "", one[1]));
-                list.appendChild(el("dd", "", tokens(k[one[0]])));
+                list.appendChild(el("dd", "", (one[0] === "conversation") ? told() : tokens(k[one[0]])));
             });
             // What the provider read from its cache, once an answer counted it.
             if (context && context.cache) {
@@ -279,37 +390,40 @@
             return box;
         }
 
-        // Today, This month (Pinegrap AI) and Context, as the popover and
-        // /usage's card show them; the ring's figure and whether an
-        // allowance is used up.
+        // Today, This month (Pinegrap AI), Context and the conversation's
+        // own limit, as the popover and /usage's card show them; the ring's
+        // figure, whether an allowance is used up and which one it is.
         function meters(box) {
             var u = claude ? null : ((context && context.usage) || null);
-            var ringP = pct(context && context.percent);
-            var spent = false;
+            var ringed = ringOf(context && context.percent, u);
 
-            if (u && u.today) {
+            if (box) {
+                box.appendChild(el("p", "pg-text-meta pg-assistant-pop-ring", ringText(ringed)));
+            }
+
+            if (box && u && u.today) {
                 [[words.today, u.today], [words.month, u.month]].forEach(function (one) {
                     var limited = (Number(one[1].limit) || 0) > 0;
                     var used = limited && (one[1].tone === "danger");
 
-                    if (limited) {
-                        ringP = Math.max(ringP, pct(one[1].percent));
-                        spent = spent || used;
-                    }
-                    if (box) {
-                        box.appendChild(meter(one[0], limited ? pct(one[1].percent) + "%" : tokens(one[1].figure), one[1].percent, toneOf(one[1].percent, used), one[1].restart || "", limited));
-                    }
+                    box.appendChild(meter(one[0], limited ? pct(one[1].percent) + "%" : tokens(one[1].figure), one[1].percent, toneOf(one[1].percent, used), one[1].restart || "", limited));
                 });
             }
 
             if (box) {
-                box.appendChild(meter(words.context, context ? tokens(context.tokens) + " / " + tokens(context.limit) : "", context && context.percent, toneOf(context && context.percent, false), words.ctx_sub, true));
+                box.appendChild(meter(words.context, context ? share(context.tokens, context.window) : "", context && context.percent, toneOf(context && context.percent, false), words.ctx_next, true));
+                box.appendChild(meter(words.conversation, told(), context && context.told, "", words.ctx_sub, true));
                 if (u && u.today && (Number(u.today.limit) || 0) > 0) {
                     box.appendChild(el("p", "pg-text-meta pg-assistant-pop-foot", words.usage_foot));
                 }
             }
 
-            return {percent: spent ? 100 : ringP, spent: spent};
+            return ringed;
+        }
+
+        // "The ring shows the fullest: This month 84%".
+        function ringText(ringed) {
+            return String(words.ring_shows || "{k}").replace("{k}", (words[ringed.which] || "") + " " + ringed.percent + "%");
         }
 
         function draw() {
@@ -328,6 +442,10 @@
             kinds.hidden = !rowOpen;
             if (rowOpen) {
                 kindRows(kinds);
+                leaveRows(kinds);
+                if (!moreSlot && opts.more) {
+                    opts.more(kinds);
+                }
                 actions(kinds);
             }
 
@@ -335,8 +453,8 @@
             var ringTone = toneOf(figure.percent, figure.spent);
             ring.className = "pg-assistant-ring no-popover" + (ringTone ? " is-" + ringTone : "");
             ring.style.setProperty("--p", figure.percent);
-            ring.setAttribute("aria-label", (words.usage_hint || "") + ": " + figure.percent + "%");
-            ring.title = words.usage_hint || "";
+            ring.setAttribute("aria-label", (words.usage_hint || "") + ": " + (words[figure.which] || "") + " " + figure.percent + "%");
+            ring.title = ringText(figure);
             ring.setAttribute("aria-expanded", popOpen ? "true" : "false");
             pop.textContent = "";
             pop.hidden = !popOpen;
@@ -485,5 +603,5 @@
         };
     }
 
-    window.pgAssistantContext = {attach: attach, parse: parse, filter: filter};
+    window.pgAssistantContext = {attach: attach, parse: parse, filter: filter, ring: ringOf};
 })();

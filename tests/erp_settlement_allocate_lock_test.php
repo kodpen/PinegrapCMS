@@ -132,7 +132,7 @@ function db_value($sql)
 		return ($fresh && ($GLOBALS['other_side'] === 'cancel')) ? 90 : 0;
 	}
 	if (strpos($sql, 'FROM erp_settlements') !== false) {
-		if (strpos($sql, "AND invoice_id") !== false) {
+		if (strpos($sql, "AND e.invoice_id") !== false) {
 			return 0;
 		}
 		return ($fresh && ($GLOBALS['other_side'] === 'receipt')) ? 6000 : 0;
@@ -144,6 +144,9 @@ function db_items($sql) { throw new Exception('unexpected db_items: ' . $sql); }
 
 class db { public static $con = null; }
 
+// The deposit's mark is not in this schema.
+function erp_overdue_column_exists($table, $column) { return false; }
+require $pg_dir . '/includes/erp/held_deposit.php';
 require $pg_dir . '/includes/erp/settlement.php';
 
 $result = erp_settlement_allocate(array('invoice_id' => 5, 'account_txn_id' => 70, 'amount' => 5000, 'created_by' => 1));

@@ -119,9 +119,37 @@
     }
 
     // \x01 and \x02 are allowed in an address: an escape put aside there is part of it.
-    var URL = '((?:[^()\\x00\\x03-\\x20]|\\([^()\\x00\\x03-\\x20]*\\))*)(?:[ \\t]+"([^"\\n]*)")?';
-    var RX_IMAGE = new RegExp('!\\[([^\\]\\n]*)\\]\\(' + URL + '\\)', 'g');
-    var RX_LINK = new RegExp('\\[([^\\]\\n]+)\\]\\(' + URL + '\\)', 'g');
+    var ADDRESS = /\(((?:[^()\x00\x03-\x20]|\([^()\x00\x03-\x20]*\))*)(?:[ \t]+"([^"\n]*)")?\)/y;
+
+    // Twin of pg_markdown_bracketed(): the links, or the pictures, whose
+    // words hold their square brackets in pairs, put through draw.
+    function bracketed(text, picture, draw) {
+        if (text.indexOf('](') === -1) return text;
+        var starts = [], ends = {}, found = {}, open = [], waiting = [], links = 0;
+        var rx = /[[\]\n]/g, hit;
+        while ((hit = rx.exec(text))) {
+            var i = hit.index;
+            if (hit[0] === '[') { starts.push(i); waiting.push(i); open.push([i, links]); continue; }
+            if (hit[0] === '\n') { open = []; waiting = []; continue; }
+            var pair = open.pop(), m = null;
+            if (text.charAt(i + 1) === '(') { ADDRESS.lastIndex = i + 1; m = ADDRESS.exec(text); }
+            if (m) {
+                found[i] = m;
+                for (var w = 0; w < waiting.length; w++) if (picture || i > waiting[w] + 1) ends[waiting[w]] = i;
+                if (pair && pair[1] === links && (picture || i > pair[0] + 1)) ends[pair[0]] = i;
+                links++;
+            }
+            waiting = [];
+        }
+        var out = '', at = 0;
+        starts.forEach(function (start) {
+            var from = picture ? start - 1 : start, end = ends[start];
+            if (end === undefined || from < at || (picture && text.charAt(from) !== '!')) return;
+            out += text.slice(at, from) + draw(text.slice(start + 1, end), found[end][1], found[end][2] || '');
+            at = end + 1 + found[end][0].length;
+        });
+        return out + text.slice(at);
+    }
 
     // A mark may span the lines of its paragraph; it ends at its first
     // closing mark, so "**a** and **b**" is two marks (the lazy "??").
@@ -166,20 +194,20 @@
         text = text.replace(/`([^`\n]+)`|\\([!-\/:-@\[-`{-~])/g, function (m, code, c) {
             return c !== undefined ? put(esc(c), c) : put('<code>' + esc(code) + '</code>', code);
         });
-        text = text.replace(RX_IMAGE, function (m, alt, src, title) {
+        text = bracketed(text, true, function (alt, src, title) {
             alt = backPlain(alt);
             src = safeUrl(backPlain(src), true);
             if (src === false) return put(esc(alt), alt);
-            title = title !== undefined ? backPlain(title) : '';
+            title = backPlain(title);
             return put('<img src="' + esc(src) + '" alt="' + esc(alt) + '"' + (title !== '' ? ' title="' + esc(title) + '"' : '') +
                 ' class="img-fluid" loading="lazy">', alt);
         });
-        text = text.replace(RX_LINK, function (m, label, href, title) {
+        text = bracketed(text, false, function (label, href, title) {
             var words = backPlain(label);
             label = backHtml(marks(esc(label)));
             href = safeUrl(backPlain(href), false);
             if (href === false) return put(label, words);
-            title = title !== undefined ? backPlain(title) : '';
+            title = backPlain(title);
             return put('<a href="' + esc(href) + '"' + (title !== '' ? ' title="' + esc(title) + '"' : '') + '>' + label + '</a>', words);
         });
         text = text.replace(/<((?:https?:\/\/|mailto:)[^\x00-\x20<>]+)>/g, function (m, address) {

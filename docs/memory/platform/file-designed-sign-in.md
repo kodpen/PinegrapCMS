@@ -11,7 +11,7 @@ module: widgets_account
 
 ## When does the classic screen stay?
 - Guest folder: `registration_entrance.php?allow_guest=true` offers going on as a guest.
-- The site's classic page of the type (login, registration entrance, membership entrance) is live: a file belongs to no design, so it follows the rule of a classic page.
+- The site's classic page of the type (login, registration entrance, membership entrance) is live: a file belongs to no design, so it follows the rule of a classic page (a page of a design asks its own design first: `designer/membership-designed-sign-in.md`).
 - No designed sign-in page, or one in a folder the visitor cannot open.
 - Maintenance mode holds: files are served then and pages answer 503, so the designed page would lock staff out; `index.php` keeps to the panel's own form.
 - A picture or a style sheet inside a page is refused with 403 before any of this ([[waf-subresource-sign-in-fetches]]).

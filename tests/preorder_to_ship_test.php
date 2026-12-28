@@ -55,9 +55,17 @@ function _preorder_to_ship_kept($code, $today, $preorder_known = true)
 
 	$sql = pg_order_list_quick_sql($code, $today, true, true, false, false, false, false, $preorder_known);
 
+	$kept = $db->query('SELECT id FROM orders WHERE ' . $sql . ' ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+	// The menu asks the same of each line.
+	if ($code === 'to_ship') {
+		$by_line = pg_order_list_quick_sql('to_ship_line', $today, true, true, false, false, false, false, $preorder_known);
+		pg_assert_same($kept, $db->query('SELECT DISTINCT orders.id FROM order_items AS a LEFT JOIN orders ON orders.id = a.order_id WHERE ' . $by_line . ' ORDER BY orders.id')->fetchAll(PDO::FETCH_COLUMN), 'by its lines');
+	}
+
 	return array_map(function ($id) use ($names) {
 		return $names[$id - 1];
-	}, $db->query('SELECT id FROM orders WHERE ' . $sql . ' ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+	}, $kept);
 }
 
 function test_preorder_to_ship_leaves_advance_orders_out()

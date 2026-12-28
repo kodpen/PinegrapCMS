@@ -70,7 +70,7 @@ function test_edit_submitted_form_asks_the_item_view_page_access()
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/edit_submitted_form.php');
 
 	pg_assert_contains('pg_submitted_form_item_view_edit_refusal(', $source, 'the screen asks the shared rule');
-	pg_assert_contains('check_view_access(', $source, 'with the page\'s folder access');
+	pg_assert_contains('pg_page_view_access(', $source, 'with the page\'s folder access');
 }
 
 /**

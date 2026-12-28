@@ -299,8 +299,10 @@ function test_page_scripts_preview_files_carry_the_editor_stamp()
 
 // The finished Preview document of $raw (a page markup) with the assets
 // panel's $js_rows, built by _sdPreviewDocHtml() with the editor around it
-// stubbed: the framework is Bootstrap from a CDN, no meta tags, no theme.
-function _test_page_scripts_preview_doc($raw, $js_rows)
+// stubbed: the framework is Bootstrap from a CDN, no meta tags. $theme is what
+// _sdThemeInUse() answers (null: the design has no theme file), $css_rows the
+// panel's CSS rows.
+function _test_page_scripts_preview_doc($raw, $js_rows, $theme = null, $css_rows = array())
 {
 	$fn = _test_page_scripts_js_function('_sdPreviewDocHtml');
 	pg_assert_true($fn !== '', '_sdPreviewDocHtml is found');
@@ -311,16 +313,18 @@ function _test_page_scripts_preview_doc($raw, $js_rows)
 	return _test_page_scripts_run(
 		$fn . "\n"
 		. _test_page_scripts_js_function('_sdSetLookAttr') . "\n"
+		. implode("\n", array_map('_test_page_scripts_js_function', array('_sdPathFill', '_sdSitePath', '_sdCanvasPageNames', '_sdPreviewPageNames'))) . "\n"
 		. 'function _sdThemeWornLook() { return "organic"; }'
 		. 'var canvasDarkTheme = false, location = { protocol: "https:", host: "example.test" }, window = { OUTPUT_PATH: "/" };'
 		. 'function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }'
 		. 'function _sdT(s) { return s; }'
 		. 'function _sdMetaTagsEffective() { return []; }'
 		. 'function _sdMetaTagAttr() { return "name"; }'
-		. 'function _readAssetsFromFields() { return { cssFiles: [], jsFiles: ' . json_encode($js_rows) . ', gfFonts: [] }; }'
+		. 'function _readAssetsFromFields() { return { cssFiles: ' . json_encode($css_rows) . ', jsFiles: ' . json_encode($js_rows) . ', gfFonts: [] }; }'
 		. 'function _sdAssetsInPlay(list) { return (list || []).filter(function (f) { return f && f.enabled !== false; }); }'
 		. 'function _sdFrameworkInfo() { return { css: "https://cdn.test/bootstrap.min.css", js: "https://cdn.test/bootstrap.bundle.min.js" }; }'
 		. 'function _sdThemeHeadHtml() { return ""; } function _sdThemes() { return null; }'
+		. 'function _sdThemeInUse() { return ' . json_encode($theme) . '; }'
 		. 'function _sdIconsUrl() { return "https://cdn.test/bootstrap-icons.min.css"; }'
 		. 'function _sdDocRtl() { return false; } function _sdDirSheet(h) { return h; } function _sdRtlSheet() { return ""; }'
 		. 'function _sdIsBootstrapCssHref(h) { return /bootstrap(\.min)?\.css/.test(h || ""); }'
@@ -354,4 +358,167 @@ function test_page_scripts_preview_document_loads_one_bootstrap_bundle()
 		pg_assert_contains('<script src="https://cdn.test/bootstrap.bundle.min.js"></script>', $doc);
 		pg_assert_true(strpos($doc, 'pg_bs_tips.js') > strpos($doc, 'bootstrap.bundle.min.js'), $label . ': the tips after the framework');
 	}
+}
+
+// The design's theme file is the last stylesheet of the Preview, as on the
+// page; a design without one, or on a theme that is no .css file, gives the
+// document without that line and nothing else changes.
+function test_page_scripts_preview_document_loads_the_theme_file_last()
+{
+	$raw = '<html><head><meta charset="utf-8"><stylesheet></stylesheet></head><body><p>x</p></body></html>';
+	$css = array(
+		array('type' => 'external-css', 'meta' => '', 'name' => 'Own', 'content' => 'https://cdn.test/own.css', 'enabled' => true),
+		array('type' => 'inline-css', 'meta' => '', 'name' => 'page.css', 'content' => '.a { color: red; }', 'enabled' => true),
+		array('type' => 'inline-css', 'meta' => 'user-styles', 'name' => 'User Styles', 'content' => '.b { color: red; }', 'enabled' => true),
+	);
+	$theme = array('id' => 7, 'name' => 'theme-blue.css', 'url' => '/theme-blue.css', 'inherited' => false);
+
+	$plain = _test_page_scripts_preview_doc($raw, array(), null, $css);
+	if ($plain === null) {
+		return;
+	}
+	$doc = (string) _test_page_scripts_preview_doc($raw, array(), $theme, $css);
+	$line = '    <link rel="stylesheet" href="https://example.test/theme-blue.css">' . "\n";
+
+	pg_assert_same(1, substr_count($doc, $line), 'the theme file is loaded once, by its full address');
+	$head = substr($doc, 0, (int) strpos($doc, '</head>'));
+	foreach (array('cdn.test/bootstrap.min.css', 'cdn.test/own.css', 'id="pg-page-css"', 'id="pg-user-styles"') as $before) {
+		pg_assert_contains($before, $head);
+		pg_assert_true(strpos($head, $before) < strpos($head, $line), $before . ' stands ahead of the theme file');
+	}
+	pg_assert_same($plain, str_replace($line, '', $doc), 'the rest of the document is the same');
+
+	$theme['name'] = 'theme-blue';
+	pg_assert_same($plain, _test_page_scripts_preview_doc($raw, array(), $theme, $css), 'a theme that is no .css file is not loaded, as on the canvas');
+}
+
+// A picture of the Prototype view kept from before is drawn again once the
+// design has another theme file, or none.
+function test_page_scripts_prototype_picture_key_names_the_theme_file()
+{
+	$fn = _test_page_scripts_js_function('_sdProtoPicInput');
+	pg_assert_true($fn !== '', '_sdProtoPicInput is found');
+	$keys = _test_page_scripts_run(
+		$fn . "\n"
+		. 'var canvasDarkTheme = false, theme = null, _sdProto = { pics: { gen: 1, prep: { a: { gen: 1, raw: "<p>x</p>" } } } };'
+		. 'function _sdThemeInUse() { return theme; } function _pgPageByKey() { return null; } function _sdPreviewWidgetPayload() { return null; } function _sdProtoPicLook() { return ""; }'
+		. 'var out = [null, { url: "/theme-blue.css" }, { url: "/theme-orange.css" }, null].map(function (t) { theme = t; return _sdProtoPicInput({ id: "a", key: "a" }, false).key; });'
+		. 'console.log(JSON.stringify(out));'
+	);
+	if ($keys === null) {
+		return;
+	}
+	pg_assert_same(3, count(array_unique($keys)), 'no theme and two themes: three keys');
+	pg_assert_same($keys[0], $keys[3], 'the same choice, the same picture');
+}
+
+// A kept picture is drawn again once the look, the palette, a font or a
+// stylesheet row its page loads changes; a script row, a row of another page
+// or another page's markup leaves it, and the rows are read again only when
+// one of the inputs changed.
+function test_page_scripts_prototype_picture_key_follows_the_look()
+{
+	$code = '';
+	foreach (array('_sdProtoPicInput', '_sdProtoPicLook', '_sdAssetPageRef', '_sdAssetOnPage', '_sdAssetsInPlay', '_sdGfHrefs') as $name) {
+		$fn = _test_page_scripts_js_function($name);
+		pg_assert_true($fn !== '', $name . ' is found');
+		$code .= $fn . "\n";
+	}
+	$module = json_encode(dirname(__DIR__) . '/pinegrap/assets/js/pg_proto_hotspots.js');
+	$out = _test_page_scripts_run(
+		'var window = global.window = {}; (0, eval)(require("fs").readFileSync(' . $module . ', "utf8"));'
+		. $code
+		. 'var canvasDarkTheme = false, look = "", palette = "", reads = 0;'
+		. 'var pages = { a: { key: "a", page_id: 1 }, b: { key: "b", page_id: 2 } }, active = pages.b;'
+		. 'var _sdProto = { pics: { gen: 1, look: {}, prep: { a: { gen: 1, raw: "<p>a</p>" }, b: { gen: 1, raw: "<p>b</p>" } } } };'
+		. 'var fields = { "sd-custom-css-field": { value: "[]" }, "sd-custom-js-field": { value: "[]" }, "sd-custom-fonts-field": { value: "[]" } };'
+		. 'var document = { getElementById: function (id) { return fields[id] || null; } };'
+		. 'function set(kind, rows) { fields["sd-custom-" + kind + "-field"].value = JSON.stringify(rows); }'
+		. 'function _readAssetsFromFields() { reads++; return { cssFiles: JSON.parse(fields["sd-custom-css-field"].value), jsFiles: [], gfFonts: JSON.parse(fields["sd-custom-fonts-field"].value) }; }'
+		. 'function _sdThemeInUse() { return null; } function _sdPreviewWidgetPayload() { return null; }'
+		. 'function _pgPageByKey(k) { return pages[k] || null; } function _pgActivePage() { return active; }'
+		. 'function _sdThemeWornLook() { return look; } function _sdThemeHeadHtml() { return look + "|" + palette; }'
+		. 'function key(id) { return _sdProtoPicInput({ id: id, key: id, kind: "page" }, false).key; }'
+		. 'var out = {}, was; function step(name, change) { was = [key("a"), key("b")]; change(); out[name] = [key("a") !== was[0], key("b") !== was[1]]; }'
+		. 'var row = function (css, more) { return Object.assign({ name: "own.css", type: "css", content: css }, more || {}); };'
+		. 'step("nothing", function () {});'
+		. 'step("palette", function () { palette = "/ink.css"; });'
+		. 'step("look", function () { look = "minimal"; });'
+		. 'step("row", function () { set("css", [row("h1{color:red}")]); });'
+		. 'step("row edited", function () { set("css", [row("h1{color:tan}")]); });'
+		. 'step("font", function () { set("fonts", [{ family: "Lora" }]); });'
+		. 'step("script", function () { set("js", [{ name: "own.js", type: "js", content: "var a;" }]); });'
+		. 'step("row of page a", function () { set("css", [row("h1{color:tan}"), row("h2{color:red}", { pages: ["1"] })]); });'
+		. 'step("row switched off", function () { set("css", [row("h1{color:tan}"), row("h2{color:red}", { pages: ["1"] }), row("h3{color:red}", { enabled: false })]); });'
+		. 'step("canvas page", function () { active = pages.a; });'
+		. 'step("markup of page b", function () { _sdProto.pics.prep.b.raw = "<p>c</p>"; });'
+		. 'reads = 0; key("a"); key("b"); key("a"); out.reads = reads; out.long = key("a").length < 200;'
+		. 'console.log(JSON.stringify(out));'
+	);
+	if ($out === null) {
+		return;
+	}
+	foreach (array(
+		'nothing' => array(false, false),
+		'palette' => array(true, true),
+		'look' => array(true, true),
+		'row' => array(true, true),
+		'row edited' => array(true, true),
+		'font' => array(true, true),
+		'script' => array(false, false),
+		'row of page a' => array(true, false),
+		'row switched off' => array(false, false),
+		'canvas page' => array(false, false),
+		'markup of page b' => array(false, true),
+	) as $step => $changed) {
+		pg_assert_same($changed, $out[$step], $step . ': which of the two pictures are drawn again');
+	}
+	pg_assert_same(0, $out['reads'], 'with nothing changed the rows are not read again');
+	pg_assert_true($out['long'], 'the key holds a short name of the stylesheets, not their text');
+}
+
+// The names a published page gives a design's scripts stand in the Preview's
+// head, as frontend.js does on the page: the same three files as on the
+// canvas, in their order, ahead of every script of the design, whose linked
+// files keep their own order at the end of the body.
+function test_page_scripts_preview_gives_the_names_of_the_page()
+{
+	$raw = '<html><head><meta charset="utf-8"></head><body><p>x</p></body></html>';
+	$js = function ($content, $type = 'external-js') {
+		return array('type' => $type, 'name' => 'own', 'content' => $content);
+	};
+	$doc = _test_page_scripts_preview_doc($raw, array($js('var last = 1;', 'js'), $js('/jquery.min.js'), $js('{path}scripts.js')));
+	if ($doc === null) {
+		return;
+	}
+	preg_match_all('~<script src="([^"]+)"~', $doc, $m);
+	$root = 'https://example.test/pinegrap/assets/';
+	pg_assert_same(array(
+		$root . 'lib/Jquery/jquery.min.js?v=1700000000',
+		$root . 'lib/Jquery/ui/jquery-ui.min.js?v=1700000000',
+		$root . 'js/pg_canvas_names.js?v=1700000000',
+		'/jquery.min.js',
+		'/scripts.js',
+		'https://cdn.test/bootstrap.bundle.min.js',
+	), $m[1], 'the names, then the files of the design, each once');
+	pg_assert_true(strpos($doc, 'pg_canvas_names.js') < strpos($doc, '</head>'), 'the names are in the head');
+	pg_assert_true(strpos($doc, '"/jquery.min.js"') > strpos($doc, '<p>x</p>'), 'the design\'s files are after the page');
+	pg_assert_true(strpos($doc, 'var last = 1;') > strpos($doc, '"/scripts.js"'), 'inline code after the linked files');
+}
+
+// A design without a script gets no more files, unless a Custom HTML
+// element on the page uses the name.
+function test_page_scripts_preview_names_only_where_a_script_can_use_them()
+{
+	$page = function ($body) {
+		return '<html><head><meta charset="utf-8"></head><body>' . $body . '</body></html>';
+	};
+	$none = _test_page_scripts_preview_doc($page('<p>x</p><script>var a = 1;</script>'), array());
+	if ($none === null) {
+		return;
+	}
+	pg_assert_false(strpos($none, 'pg_canvas_names.js') !== false, 'no script of the design uses a name');
+	$own = _test_page_scripts_preview_doc($page('<script>software_$("p").hide();</script>'), array());
+	pg_assert_same(1, substr_count((string) $own, 'pg_canvas_names.js'), 'a Custom HTML script uses it');
+	pg_assert_true(strpos($own, 'pg_canvas_names.js') < strpos($own, 'software_$("p")'), 'and finds it');
 }

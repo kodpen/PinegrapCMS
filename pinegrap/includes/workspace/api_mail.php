@@ -1024,7 +1024,8 @@ function ws_api_mail_conversations_list($params)
             array(), 0, (int) ($resolve[(int) $row['box_id']] ?? 0), (int) ($remind[(int) $row['id']] ?? 0));
     }
 
-    api_ok_list($out, $limit, $next);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+    api_ok_list(ws_contact_values_api_rows($viewer, $out, true), $limit, $next);
 }
 
 /**
@@ -1081,14 +1082,16 @@ function ws_api_mail_items_get($params)
     $item = ws_api_mail_item_or_404($viewer, $params['id']);
     $files = ws_api_mail_files_map(array((int) $item['id']));
 
-    api_ok(ws_api_mail_present($item, $files[(int) $item['id']] ?? array(), 0, !empty($params['include_html']) && ws_mail_html_ready()));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+    api_ok(ws_contact_values_api_rows($viewer, array(ws_api_mail_present($item, $files[(int) $item['id']] ?? array(), 0, !empty($params['include_html']) && ws_mail_html_ready())), true)[0]);
 }
 
 function ws_api_mail_conversations_get($params)
 {
     $viewer = ws_api_viewer();
 
-    api_ok(ws_api_mail_conversation_answer(ws_api_mail_conversation_or_404($viewer, $params['id']), (int) ($params['text_max'] ?? 0)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+    api_ok(ws_contact_values_api_rows($viewer, array(ws_api_mail_conversation_answer(ws_api_mail_conversation_or_404($viewer, $params['id']), (int) ($params['text_max'] ?? 0))), true)[0]);
 }
 
 /**
@@ -1248,6 +1251,10 @@ function ws_api_mail_conversations_reply($params)
         api_fail($refusal['status'], $refusal['code'], ws_mail_reply_error_text($checked['error'], (string) ($checked['detail'] ?? '')), $refusal['field']);
     }
 
+    // Where the answer goes: a closed conversation may still keep the old
+    // address of an account that has a new one.
+    $conversation['customer_email'] = (string) $checked['conversation']['customer_email'];
+
     api_dry_run_stop('created', 'workspace_mail', array('conversation_id' => (int) $conversation['id'], 'to' => (string) $conversation['customer_email']));
 
     $sent = ws_mail_reply_send($viewer, (int) $conversation['id'], $text);
@@ -1378,6 +1385,7 @@ function ws_api_mail_phone_reply_check($viewer, $conversation, $text, $now)
         return array('ok' => false, 'error' => $target['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_reply.php');
     $row = pg_whatsapp_reply_row((string) $target['conversation']['customer_phone'], $text, array('window_ends' => $now + (int) $target['seconds']), $now);
 
     if (isset($row['error'])) {

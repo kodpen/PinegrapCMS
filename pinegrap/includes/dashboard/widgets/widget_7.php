@@ -279,6 +279,12 @@ function pg_dashboard_activity_updates($user, $limit)
         return check_folder_access_in_array($row['folder_id'], $folders_that_user_has_access_to);
     };
 
+    // A draft is judged by the folder it is published to.
+    $judged = $basic ? pg_page_draft_judged_folders() : array();
+    $may_edit_page = function ($row) use ($in_folder, $judged) {
+        return $in_folder(array('folder_id' => $judged[(int) $row['id']] ?? $row['folder_id']));
+    };
+
     $add(db_items("SELECT
             page.page_id AS id,
             page.page_name AS name,
@@ -289,7 +295,7 @@ function pg_dashboard_activity_updates($user, $limit)
         FROM page
         LEFT JOIN user ON page.page_user = user.user_id
         ORDER BY page.page_timestamp DESC
-        LIMIT " . (int) $scan), 'page', $limit, $in_folder);
+        LIMIT " . (int) $scan), 'page', $limit, $may_edit_page);
 
     // Short links are a manager-and-up area.
     if ($user['role'] < 3) {
@@ -664,9 +670,11 @@ function pg_dashboard_activity_forms_where($user)
 
         $folders = get_folders_that_user_has_access_to($user['id']);
         $page_ids = array();
+        // A draft form is judged by the folder it is published to.
+        $judged = pg_page_draft_judged_folders();
 
         foreach (db_items("SELECT page_id, page_folder AS folder_id FROM page WHERE " . pg_form_page_sql('page')) as $row) {
-            if (check_folder_access_in_array($row['folder_id'], $folders)) {
+            if (check_folder_access_in_array($judged[(int) $row['page_id']] ?? $row['folder_id'], $folders)) {
                 $page_ids[] = (int) $row['page_id'];
             }
         }
@@ -799,6 +807,7 @@ function pg_dashboard_activity_contacts($where, $limit)
             contacts.last_name,
             contacts.company,
             contacts.email_address,
+            contacts.business_country,
             contacts.timestamp
         FROM contacts
         WHERE 1 = 1" . $where . "

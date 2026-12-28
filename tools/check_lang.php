@@ -412,6 +412,19 @@ foreach ($iterator as $file) {
 
 	}
 
+	// A key behind a condition is a key too: both sides of ?: are said.
+	if ($extension === 'php') {
+
+		foreach (pg_lang_conditional_keys($contents) as $found) {
+
+			if (!isset($used[$found[0]])) {
+				$used[$found[0]] = $relative . ':' . $found[1];
+			}
+
+		}
+
+	}
+
 	// _sdT() with anything other than a single-quoted literal is invisible to
 	// the server-side scanner, so the string never reaches the translator.
 	if ($is_designer) {

@@ -59,12 +59,14 @@ function start() {
     const row = (key) => ({ key: key, name: key, state: 'live', changed: true, compare: true });
     const sheet = document.getElementById('sdPublishSheet');
 
-    window.openSheet = () => {
+    // `reopen`: "Back to Publish" from that page.
+    window.openSheet = (reopen) => {
         window._pgPublishFocusKeep(sheet);
         window.PgDesignerPublish.open({
+            reopen: reopen,
             rows: () => [row('a'), row('b'), row('c')],
             check: (keys, done) => keys.forEach((k) => { window.checks[k] = (sum) => done(k, sum); }),
-            findings: () => null,
+            findings: () => (reopen ? document.createElement('p') : null),
             compare: () => {},
             publish: (keys, hold, report) => { window.report = report; }
         });
@@ -83,10 +85,29 @@ function start() {
 
 const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20))));
 const focus = (page, sel) => page.locator(sel).focus();
-const answer = async (page, key, state) => {
-    await page.evaluate(([k, s]) => window.checks[k]({ state: s, block: s === 'block' ? 1 : 0, warn: 0, good: 0, items: [] }), [key, state]);
+const answer = async (page, key, state, blocks) => {
+    await page.evaluate(([k, s, b]) => window.checks[k]({ state: s, block: s === 'block' ? 1 : 0, warn: 0, good: 0, items: [], blocks: b }), [key, state, blocks || (state === 'block' ? ['title'] : [])]);
     await settle(page);
 };
+// "Publish anyway" on b with a reason, c unticked by hand, then "Show me"
+// and "Back to Publish"; b's check answers `state` with `blocks`.
+const comeBack = async (page, state, blocks) => {
+    for (const key of ['a', 'b', 'c']) await answer(page, key, key === 'b' ? 'block' : 'ok', key === 'b' ? ['title', 'link'] : []);
+    await page.locator('[data-key="b"] .sd-publish-btn-ghost').last().click();
+    await page.keyboard.type('Known');
+    await page.locator('[data-key="c"] input').click();
+    await page.evaluate(() => { document.getElementById('sdPublishSheet').close(); window.openSheet('b'); });
+    for (const key of ['a', 'b', 'c']) if (await page.evaluate((k) => !!window.checks[k], key)) await answer(page, key, key === 'b' ? state : 'ok', key === 'b' ? blocks : []);
+    // The pick view, where the boxes are.
+    await page.locator('[data-sdp-act="back"]').click();
+    await settle(page);
+};
+// The boxes ticked, and the reason's text or "-" without its field.
+const picked = (page) => page.evaluate(() => {
+    const why = document.querySelector('[data-sdp-reason="b"]');
+
+    return [...document.querySelectorAll('[data-key]')].filter((r) => r.querySelector('input').checked).map((r) => r.getAttribute('data-key')).join('') + ' ' + (why ? why.value : '-');
+});
 
 const CASES = {
     'the box stays focused while the checks answer': async (page, at) => {
@@ -166,6 +187,44 @@ const CASES = {
         const before = await page.evaluate(() => window.where());
         await answer(page, 'a', 'ok');
         await at(before);
+    },
+    'back with the same blocks: ticks, Publish anyway and its reason': async (page, at) => {
+        await comeBack(page, 'block', ['title', 'link']);
+        await at('ab Known', await picked(page));
+        // "Back" of the suggestions puts the focus on the page's row.
+        await at('b', await page.evaluate(() => document.activeElement.closest('[data-key]')?.getAttribute('data-key') || window.where()));
+    },
+    'back with fewer blocks: the same': async (page, at) => {
+        await comeBack(page, 'block', ['link']);
+        await at('ab Known', await picked(page));
+    },
+    'back with a new block: not published anyway, the reason waits in its box': async (page, at) => {
+        await comeBack(page, 'block', ['title', 'picture']);
+        await at('a -', await picked(page));
+        await page.locator('[data-key="b"] .sd-publish-btn-ghost').last().click();
+        await at('ab Known', await picked(page));
+    },
+    'back with no block: ticked, no reason asked': async (page, at) => {
+        await comeBack(page, 'ready', []);
+        await at('ab -', await picked(page));
+    },
+    'the reason typed on while the page is checked again is kept': async (page, at) => {
+        for (const key of ['a', 'b', 'c']) await answer(page, key, key === 'b' ? 'block' : 'ok');
+        await page.locator('[data-key="b"] .sd-publish-btn-ghost').last().click();
+        await page.keyboard.type('Known');
+        await page.evaluate(() => { document.getElementById('sdPublishSheet').close(); window.openSheet('b'); });
+        await page.locator('[data-sdp-act="back"]').click();
+        await focus(page, '[data-sdp-reason="b"]');
+        await page.keyboard.press('End');
+        await page.keyboard.type(' gap');
+        await answer(page, 'b', 'block');
+        await at('abc Known gap', await picked(page));
+    },
+    'the Publish button starts fresh after that': async (page, at) => {
+        await comeBack(page, 'ready', []);
+        await page.evaluate(() => { document.getElementById('sdPublishSheet').close(); window.openSheet(); });
+        for (const key of ['a', 'b', 'c']) await answer(page, key, key === 'b' ? 'block' : 'ok');
+        await at('ac -', await picked(page));
     }
 };
 

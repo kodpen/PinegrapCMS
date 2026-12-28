@@ -35,26 +35,28 @@ define('WS_TIER_IRREVERSIBLE', 3);
  */
 function ws_change_tier3_types()
 {
-    return array('erp_account', 'erp_quote', 'user', 'setting');
+    return array('erp_account', 'erp_quote', 'erp_invoice', 'user', 'setting');
 }
 
 /**
  * The fields that make a change of their kind irreversible: an order's
  * status (a cancellation, a completed order) and its reason; a product's
  * stock count, stock tracking and backorder, which buyers meet at once (sold
- * out, or sold past what is on the shelf); and a contact's membership link
- * and expiry, which open or end a person's access to member pages. Pure.
+ * out, or sold past what is on the shelf); a contact's membership link and
+ * expiry, which open or end a person's access to member pages; and a
+ * submission's status, whose completion writes to people. Pure.
  *
  * @return array kind => field names
  */
 function ws_change_tier3_fields()
 {
     return array(
-        'order'   => array('status', 'cancellation_reason', 'cancel_booking'),
+        'order'   => array('status', 'cancellation_reason', 'cancel_booking', 'restock', 'restock_sent'),
         'stock'   => array('quantity'),
         'product' => array('track_stock', 'backorder'),
         'product_new' => array('track_stock', 'backorder'),
         'contact' => array('member_id', 'expiration_date'),
+        'form'    => array('complete'),
     );
 }
 
@@ -71,7 +73,7 @@ function ws_change_money_kinds()
 
 /**
  * The tier of one record change. A deletion, any money field, a field of
- * ws_change_tier3_fields() (an order's status, stock, a membership) and every change of the kinds of
+ * ws_change_tier3_fields() (an order's status, stock, a membership, a submission's status) and every change of the kinds of
  * ws_change_tier3_types() are tier 3; any other change of a known kind is
  * tier 2, but for a field its kind lists under tier3. An unknown kind or
  * action counts as tier 3, so nothing new runs
@@ -79,7 +81,7 @@ function ws_change_money_kinds()
  * kind is marked create_reversible. Pure but for the catalogue.
  *
  * @param string   $type   a key of ws_change_types()
- * @param string   $action update, create, delete, add, remove, invoice, ship
+ * @param string   $action update, create, delete, add, remove, invoice, ship, reply, contact
  * @param string[] $fields the fields the change writes
  * @param array|null $types the catalogue, ws_change_types() when null
  * @return int 2 or 3
@@ -93,13 +95,14 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
         return WS_TIER_IRREVERSIBLE;
     }
 
-    // An order marked as shipped mails the customer where the shop does.
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship'), true)) {
+    // An order marked as shipped mails the customer where the shop does; a
+    // submission's reply mails its sender, and its contact has no way back.
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'email', 'paid', 'credit', 'refund'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
     foreach ((array) $fields as $field) {
-        $spec = $kind['fields'][(string) $field] ?? null;
+        $spec = $kind['fields'][(string) $field] ?? ($kind['job'][(string) $field] ?? null);
 
         // A kind whose new record is as reversible as a change to it (a file
         // saved from a canvas goes to the bin like any file) counts its
@@ -116,7 +119,8 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
         }
 
         // A field its kind marks as reaching past the record (a page's
-        // address: visitors' links; its folder: who may open it).
+        // address: visitors' links; its folder: who may open it; a file's
+        // folder; a product's tax; an offer's dates).
         if (in_array((string) $field, (array) ($kind['tier3'] ?? array()), true)) {
             return WS_TIER_IRREVERSIBLE;
         }
@@ -188,8 +192,55 @@ function ws_agent_tier_clean($tier)
 define('WS_AGENT_UNDO_SECONDS', 7 * 86400);
 
 /**
+ * Whether a waiting change replaces or takes off a file uploaded for the
+ * record, which the save deletes for good (ws_cp_deletes_upload()): it is
+ * asked of a person every time. Reads the database only for a change of a
+ * form's files.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_change_deletes_upload($row)
+{
+    if (((string) ($row['record_type'] ?? '') !== 'form') || ((string) ($row['action'] ?? 'update') !== 'update')
+        || in_array((string) ($row['status'] ?? ''), array('applied', 'undone'), true)) {
+        return false;
+    }
+
+    foreach ((array) json_decode((string) ($row['fields'] ?? ''), true) as $item) {
+        if (($item['name'] ?? '') === 'files') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
+
+            return ws_cp_deletes_upload((int) ($row['record_id'] ?? 0), (array) ($item['from'] ?? array()));
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a waiting change makes a file of a canvas for a record's upload
+ * field (change_cover.php): it puts a picture of the Workspace on the site,
+ * so a person presses it every time. Pure.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_change_takes_canvas($row)
+{
+    foreach ((array) json_decode((string) ($row['fields'] ?? ''), true) as $item) {
+        if (is_array($item) && (($item['name'] ?? '') === 'files') && is_array($item['to'] ?? null) && array_filter(array_column($item['to'], 'canvas'))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The tier of one ws_ai_changes row, from its kind, action and the names of
- * the fields it writes. Pure but for the catalogue.
+ * the fields it writes; tier 3 where it deletes a file for good or replaces a
+ * contact's e-mail address. Pure but for the catalogue and that file.
  *
  * @param array      $row   ws_ai_changes (record_type, action, fields as JSON)
  * @param array|null $types
@@ -204,7 +255,254 @@ function ws_change_row_tier($row, $types = null)
         $names[] = (string) ($item['name'] ?? '');
     }
 
-    return ws_change_tier((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types);
+    return (ws_change_deletes_upload($row) || ws_change_replaces($row, $types)) ? WS_TIER_IRREVERSIBLE
+        : ws_change_tier((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types);
+}
+
+/**
+ * The fields of a kind that are asked of a person every time an assistant
+ * or an application writes them, whatever its tier, its leave or its box
+ * allows: a product put on sale or taken off, an offer switched on or off.
+ * The catalogue names them (asks). Their tier says whether they go back:
+ * these are asked and can be undone, where a tier 3 change cannot. Pure but
+ * for the catalogue. A field asked only when its value is yes stands under
+ * asks_yes instead (ws_change_asks_always()).
+ *
+ * @param string     $type
+ * @param array|null $types ws_change_types()
+ * @return string[]
+ */
+function ws_change_asks_fields($type, $types = null)
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+
+    return (array) ($types[(string) $type]['asks'] ?? array());
+}
+
+/**
+ * Does this change ask a person every time? The one answer every place
+ * reads that applies a change with nobody pressing. A kind that is not in
+ * the catalogue asks; a deletion is held by its tier. Pure but for the
+ * catalogue.
+ *
+ * @param string     $type
+ * @param string     $action
+ * @param string[]   $fields the names of the fields it writes
+ * @param array|null $types
+ * @param array|null $values field => value where they are known; a field of
+ *                           asks_yes (a contact's opt-in) asks unless its
+ *                           value is known to be no
+ * @return bool
+ */
+function ws_change_asks_always($type, $action, $fields, $types = null, $values = null)
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+
+    if (!isset($types[(string) $type])) {
+        return true;
+    }
+
+    $asks = ws_change_asks_fields($type, $types);
+
+    foreach ((array) ($types[(string) $type]['asks_yes'] ?? array()) as $name) {
+        if (!is_array($values) || !array_key_exists($name, $values) || !empty($values[$name])) {
+            $asks[] = $name;
+        }
+    }
+
+    return ((string) $action !== 'delete') && (array_intersect(array_map('strval', (array) $fields), $asks) !== array());
+}
+
+/**
+ * The values a ws_ai_changes row writes, field => value, as far as they can
+ * be read: a bulk change's rows are left out. Pure.
+ *
+ * @param array $row
+ * @return array
+ */
+function ws_change_row_values($row)
+{
+    $fields = json_decode((string) ($row['fields'] ?? ''), true);
+
+    if ((string) ($row['action'] ?? '') === 'bulk') {
+        return isset($fields['field'], $fields['value']) ? array((string) $fields['field'] => $fields['value']) : array();
+    }
+
+    return array_column(array_filter((array) $fields, 'is_array'), 'to', 'name');
+}
+
+/**
+ * Whether a change writes over a value that is there in a field its kind
+ * marks (replaces): a contact's e-mail address. Filling an empty one, or a
+ * new record, does not; a value before that is not known counts as there.
+ * Pure but for the catalogue.
+ *
+ * @param array      $row   ws_ai_changes
+ * @param array|null $types
+ * @return bool
+ */
+function ws_change_replaces($row, $types = null)
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+    $marked = (array) ($types[(string) ($row['record_type'] ?? '')]['replaces'] ?? array());
+
+    if (!$marked || ((string) ($row['action'] ?? 'update') !== 'update')) {
+        return false;
+    }
+
+    foreach ((array) json_decode((string) ($row['fields'] ?? ''), true) as $item) {
+        if (in_array((string) ($item['name'] ?? ''), $marked, true)
+            && (!isset($item['from']) || ((trim((string) $item['from']) !== '') && (trim((string) $item['from']) !== trim((string) ($item['to'] ?? '')))))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The names of the fields a ws_ai_changes row writes: its list, or what a
+ * bulk change sets and the rows it makes. Null when they cannot be read.
+ * Pure.
+ *
+ * @param array $row
+ * @return string[]|null
+ */
+function ws_change_row_names($row)
+{
+    $fields = json_decode((string) ($row['fields'] ?? ''), true);
+
+    if (!is_array($fields)) {
+        return null;
+    }
+
+    $names = array();
+
+    if ((string) ($row['action'] ?? '') !== 'bulk') {
+        foreach ($fields as $item) {
+            $names[] = (string) ($item['name'] ?? '');
+        }
+
+        return $names;
+    }
+
+    $names = array_merge(array($fields['field'] ?? ''), (array) ($fields['fields'] ?? array()));
+
+    foreach ((array) ($fields['rows'] ?? array()) as $made) {
+        $names = array_merge($names, array_keys((array) $made));
+    }
+
+    return array_values(array_unique(array_filter(array_map('strval', array_filter($names, 'is_scalar')), 'strlen')));
+}
+
+/**
+ * ws_change_asks_always() for a ws_ai_changes row, one or many records. One
+ * whose fields cannot be read asks; a call of an MCP server's tool is no
+ * change to a record. Pure but for the catalogue.
+ *
+ * @param array      $row
+ * @param array|null $types
+ * @return bool
+ */
+function ws_change_row_asks_always($row, $types = null)
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+    $type = (string) ($row['record_type'] ?? '');
+    $action = (string) ($row['action'] ?? 'update');
+
+    if ($type === 'mcp_call') {
+        return false;
+    }
+
+    // A flow started: what its boxes write is what the change writes. One
+    // turned on that writes an answer nobody reads first is a person's press.
+    if (($type === 'flow_state') && isset($types[$type])) {
+        return (in_array('run', (array) (ws_change_row_names($row) ?? array('run')), true) && ws_flow_asks((int) ($row['record_id'] ?? 0), $types))
+            || (ws_flow_unread_turned_on($row) !== '');
+    }
+
+    if (ws_change_takes_canvas($row)) {
+        return true;
+    }
+
+    if (isset($types[$type]) && (ws_change_asks_fields($type, $types) === array()) && empty($types[$type]['asks_yes'])) {
+        return false;
+    }
+
+    // Many records deleted at once: held as a deletion is.
+    if (($action === 'bulk') && ((json_decode((string) ($row['fields'] ?? ''), true)['action'] ?? '') === 'delete')) {
+        return false;
+    }
+
+    $names = ws_change_row_names($row);
+
+    if (($names !== null) && !ws_change_asks_always($type, $action, $names, $types, ws_change_row_values($row))) {
+        return false;
+    }
+
+    return !ws_change_standing_permission($row);
+}
+
+/**
+ * The kinds, with their fields, that may ever have a standing permission. A
+ * kind that is not here is asked every time for good. Pure.
+ *
+ * @return array kind => field names
+ */
+function ws_change_standing_kinds()
+{
+    return array('product' => array('enabled'), 'offer' => array('status'));
+}
+
+/**
+ * Is there a standing permission for this change of this person with this
+ * assistant (standing_leave.php)? Whatever cannot be read is none, and the
+ * change is asked.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_change_standing_permission($row)
+{
+    if (!isset(ws_change_standing_kinds()[(string) ($row['record_type'] ?? '')])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+
+    return ws_standing_of_row($row, ws_request_carried()) !== null;
+}
+
+/**
+ * Whether a change is one of those asked every time that a person may take
+ * back for the days Undo stays, also when they pressed Allow themselves: a
+ * product's "on sale", an offer's status, one record changed. A new record
+ * is none: its way back would be a deletion. Pure but for the catalogue.
+ *
+ * @param array      $row
+ * @param array|null $types
+ * @return bool
+ */
+function ws_agent_undo_asked($row, $types = null)
+{
+    $type = (string) ($row['record_type'] ?? '');
+
+    return isset(ws_change_standing_kinds()[$type]) && ((string) ($row['action'] ?? 'update') === 'update')
+        && ws_change_asks_always($type, 'update', (array) ws_change_row_names($row), $types);
+}
+
+/**
+ * Whether a change writes the alt texts of a product's pictures and nothing
+ * else: each old text is kept with it, so the person who pressed Apply takes
+ * it back too. Pure.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_agent_undo_texts($row)
+{
+    return ((string) ($row['record_type'] ?? '') === 'product') && ((string) ($row['action'] ?? 'update') === 'update')
+        && (ws_change_row_names($row) === array('image_alts'));
 }
 
 /**
@@ -228,6 +526,11 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
     $types = ($types === null) ? ws_change_types() : $types;
 
     foreach ((array) $rows as $row) {
+        // A chain always asks the person, step by step.
+        if ((int) ($row['chain_id'] ?? 0) > 0) {
+            return false;
+        }
+
         if (!ws_agent_tier_allows($allowed, ws_change_row_tier($row, $types))) {
             return false;
         }
@@ -238,9 +541,23 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
             return false;
         }
 
-        // So does a new product put on sale.
-        if (function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($row['record_type'] ?? '', $row['action'] ?? 'update', ws_assist_change_fields($row))) {
+        // So does a change that deletes a file for good.
+        if (ws_change_deletes_upload($row)) {
             return false;
+        }
+
+        // So does a product put on sale or taken off, an offer switched.
+        if (ws_change_row_asks_always($row, $types)) {
+            return false;
+        }
+
+        // And a submission made complete, which writes to people.
+        if ((string) ($row['record_type'] ?? '') === 'form') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+            if (ws_change_form_row_finishes($row)) {
+                return false;
+            }
         }
     }
 
@@ -252,8 +569,9 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
  * update written back from its before values, a new record deleted. Null when
  * the change cannot be undone: a tier 3 change (it was allowed as
  * irreversible), a kind that cannot delete what it made, or a field whose
- * value the record does not keep (nothing to compare it with). Pure but for
- * the catalogue.
+ * value the record does not keep (nothing to compare it with). A kind none of
+ * whose fields is kept in a column (a new page) has nothing to compare at all:
+ * what it made is deleted under its own check. Pure but for the catalogue.
  *
  * @param array      $row   ws_ai_changes
  * @param array|null $types
@@ -272,7 +590,14 @@ function ws_agent_undo_reverse($row, $types = null)
 
     // Many e-mail conversations: what each had is kept with the change.
     if ($kind && ($action === 'bulk') && ($type === 'mail_state')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return (ws_ai_mk_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
+    }
+
+    // A record of the memory, a removed one too (assistant_memory_write.php).
+    if ($kind && ($type === 'memory_record')) {
+        return ws_memory_record_undoable($row) ? array('action' => $action, 'fields' => array()) : null;
     }
 
     // A mark, a task made of a message's item (talk_work.php).
@@ -306,11 +631,15 @@ function ws_agent_undo_reverse($row, $types = null)
         return array('action' => ($action === 'create') ? 'delete' : 'update', 'fields' => array(), 'task' => $kept);
     }
 
+    if (($action === 'create') && ws_agent_undo_compares_nothing($kind)) {
+        return array('action' => 'delete', 'fields' => array());
+    }
+
     $fields = json_decode((string) ($row['fields'] ?? ''), true);
     $out = array();
 
     foreach (is_array($fields) ? $fields : array() as $item) {
-        $spec = $kind['fields'][(string) ($item['name'] ?? '')] ?? null;
+        $spec = $kind['fields'][(string) ($item['name'] ?? '')] ?? ($kind['job'][(string) ($item['name'] ?? '')] ?? null);
 
         if (!$spec || ((string) ($spec[3] ?? '') === '')) {
             return null;
@@ -344,6 +673,26 @@ function ws_agent_undo_reverse($row, $types = null)
 }
 
 /**
+ * Whether no field of a kind names a column of its record, so a record it
+ * made cannot be laid against what was written. Pure.
+ *
+ * @param array $kind its entry of ws_change_types()
+ * @return bool
+ */
+function ws_agent_undo_compares_nothing($kind)
+{
+    $fields = (array) ($kind['fields'] ?? array());
+
+    foreach ($fields as $spec) {
+        if ((string) ($spec[3] ?? '') !== '') {
+            return false;
+        }
+    }
+
+    return !empty($fields);
+}
+
+/**
  * Who applies a change at once so that it may be undone: an application's
  * agent within its tier ('app'), an assistant's job as its box allows
  * ('assist'). Pure.
@@ -363,24 +712,116 @@ function ws_agent_undo_kinds()
  */
 function ws_agent_undo_always()
 {
-    return array_merge(array('mail_state', 'own_plan'), ws_ai_tw_undone());
+    return array_merge(array('mail_state', 'own_plan', 'memory_record'), ws_ai_tw_undone());
+}
+
+/**
+ * Whether the person in the change's contact or ERP account was erased: it says who, when and which
+ * fields, and holds no value any more (_pg_privacy_erase_apply_ws_ai_changes()).
+ * Pure.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_change_erased($row)
+{
+    return in_array((string) ($row['record_type'] ?? ''), array('contact', 'erp_account'), true) && ((string) ($row['snapshot'] ?? '') === '{"erased":true}');
+}
+
+/**
+ * The card of a change whose person was erased: what was asked and which
+ * fields, nobody's values, and nothing to press.
+ *
+ * @param array  $viewer
+ * @param array  $row      ws_ai_changes
+ * @param array  $kind     its entry of ws_change_types()
+ * @param array  $people   ws_people()
+ * @param string $proposer the application that proposed it, '' for none
+ * @param array  $refs     ws_refs_resolve()
+ * @return array as ws_changes_map() draws it
+ */
+function ws_change_erased_entry($viewer, $row, $kind, $people, $proposer, $refs)
+{
+    $type = (string) $row['record_type'];
+    $action = (string) ($row['action'] ?? 'update');
+    $bulk = ($action === 'bulk');
+    $kept = json_decode((string) $row['fields'], true);
+    $kept = is_array($kept) ? $kept : array();
+    $sees = ws_change_sees($viewer, $type, $kind['right'], $row);
+    $names = $bulk ? array((string) ($kept['field'] ?? '')) : array_map(function ($item) {
+        return is_array($item) ? (string) ($item['name'] ?? '') : '';
+    }, $kept);
+    $items = array();
+
+    foreach ($sees ? $names : array() as $name) {
+        $field = ws_change_field($kind, $name);
+
+        if ($field !== null) {
+            $items[] = array('name' => $name, 'label' => $field[2], 'from' => '', 'to' => '', 'html' => '');
+        }
+    }
+
+    $labels = array('create' => lang('New record'), 'delete' => lang('To be deleted'), 'bulk' => lang('Bulk change'));
+    $status = (string) $row['status'];
+
+    return array(
+        'id'           => (int) $row['id'],
+        'type'         => $type,
+        'type_label'   => $kind['label'],
+        'icon'         => '',
+        'note'         => ($type === 'erp_account')
+            ? lang('The person was erased from this account. The values of this change are no longer kept.')
+            : lang('The contact was erased. The values of this change are no longer kept.'),
+        'alone'        => false,
+        'action'       => $action,
+        'action_label' => $labels[$action] ?? '',
+        'record_html'  => ($sees && !$bulk && ((int) $row['record_id'] > 0)) ? ws_render_inline('<#' . $type . ':' . (int) $row['record_id'] . '>', $refs) : '',
+        'record_label' => '',
+        'fields'       => $items,
+        'count'        => count($names),
+        'hidden'       => !$sees,
+        'reason'       => '',
+        'warning'      => '',
+        'picture'      => null,
+        'off_sale'     => null,
+        'ways_in'      => null,
+        'status'       => $status,
+        'error'        => ($status === 'failed') ? lang('It could not be applied.') : '',
+        'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
+        'decided_by'   => (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
+        'decided'      => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',
+        'decision_id'  => (int) $row['decision_message_id'],
+        'can_apply'    => false,
+        'no_right'     => false,
+        'can_dismiss'  => false,
+        'proposer'     => $proposer,
+        'by_agent'     => in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true),
+        'can_undo'     => false,
+        'undone_by'    => (string) ($people[(int) ($row['undone_by'] ?? 0)]['name'] ?? ''),
+        'undone'       => ((int) ($row['undone_at'] ?? 0) > 0) ? ws_time_label($row['undone_at']) : '',
+    );
 }
 
 /**
  * Whether an applied change can still be undone: an agent's tier or an
  * assistant's job applied it, or its kind is always undone
- * (ws_agent_undo_always()) as a card of many tasks or plan items is, it is applied and not undone, and it is less
- * than 7 days old. Pure.
+ * (ws_agent_undo_always()) as a card of many tasks or plan items is, or it
+ * is asked every time and goes back (ws_agent_undo_asked()), or it writes
+ * alt texts alone (ws_agent_undo_texts()); it is applied
+ * and not undone, and it is less than 7 days old. Pure but for the
+ * catalogue.
  *
- * @param array $row ws_ai_changes
- * @param int   $now
+ * @param array      $row ws_ai_changes
+ * @param int        $now
+ * @param array|null $types
  * @return bool
  */
-function ws_agent_undo_open($row, $now)
+function ws_agent_undo_open($row, $now, $types = null)
 {
     return (in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true)
-            || in_array((string) ($row['record_type'] ?? ''), ws_agent_undo_always(), true) || ws_bulk_work_row_is($row))
-        && ((string) ($row['status'] ?? '') === 'applied')
+            || in_array((string) ($row['record_type'] ?? ''), ws_agent_undo_always(), true) || ws_bulk_work_row_is($row)
+            || ws_agent_undo_asked($row, $types) || ws_agent_undo_texts($row))
+        && ((string) ($row['status'] ?? '') === 'applied') && !ws_change_erased($row)
         && ((int) ($row['decided_at'] ?? 0) > 0)
         && (((int) $now - (int) $row['decided_at']) <= WS_AGENT_UNDO_SECONDS);
 }
@@ -545,6 +986,17 @@ function ws_agent_change_undo_check($viewer, $change_id)
         return $refuse(lang('This change can no longer be undone.'), 422);
     }
 
+    // A later step of its chain that stands on this one.
+    if ((int) ($change['chain_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
+        $held = ws_change_chain_undo_refusal($change);
+
+        if ($held !== '') {
+            return $refuse($held, 409);
+        }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $may = ((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change)
         : (ws_bulk_work_row_is($change) ? ws_bulk_work_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id']));
 
@@ -581,6 +1033,15 @@ function ws_agent_change_undo($viewer, $change_id)
     $reverse = $checked['reverse'];
     $type = (string) $change['record_type'];
 
+    // A new page its own job put on the site comes off it first.
+    if (($type === 'page_new') && ($reverse['action'] === 'delete')) {
+        $held = ws_assist_pn_undo_publishing($viewer, $change);
+
+        if ($held !== '') {
+            return $fail($held);
+        }
+    }
+
     if (function_exists('ws_ai_voice_change')) {
         ws_ai_voice_change($change);
     }
@@ -589,7 +1050,8 @@ function ws_agent_change_undo($viewer, $change_id)
     db("UPDATE ws_ai_changes SET status = 'undone', undone_by = '" . (int) $viewer['id'] . "', undone_at = '" . time() . "'
         WHERE id = '" . (int) $change['id'] . "' AND status = 'applied'
             AND (applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "') OR record_type IN ('" . implode("','", ws_agent_undo_always()) . "')
-                OR (action = 'bulk' AND record_type IN ('" . implode("','", ws_bulk_work_types()) . "')))");
+                OR (action = 'bulk' AND record_type IN ('" . implode("','", ws_bulk_work_types()) . "'))"
+                . ((ws_agent_undo_asked($change) || ws_agent_undo_texts($change)) ? " OR record_type = '" . e($type) . "'" : '') . ")");
 
     if (mysqli_affected_rows(db::$con) !== 1) {
         return $fail(lang('This change can no longer be undone.'));
@@ -598,6 +1060,8 @@ function ws_agent_change_undo($viewer, $change_id)
     $release = function () use ($change) {
         db("UPDATE ws_ai_changes SET status = 'applied', undone_by = 0, undone_at = 0 WHERE id = '" . (int) $change['id'] . "' AND status = 'undone'");
     };
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // E-mail conversations, one or many: each by what was kept of it.
     if ($type === 'mail_state') {
@@ -610,6 +1074,21 @@ function ws_agent_change_undo($viewer, $change_id)
         }
 
         return ws_agent_undo_said($viewer, $change, $channel, lang(array('string' => 'Undone: {var:1}', 'vars' => ws_ai_mk_undone_text($undone['done'], $undone['left']))));
+    }
+
+    // A record of the memory: its card alone says so.
+    if ($type === 'memory_record') {
+        $undone = ws_memory_record_undo($viewer, $change);
+
+        if (!$undone['ok']) {
+            $release();
+
+            return $fail($undone['error']);
+        }
+
+        ws_message_touch($change['message_id']);
+
+        return array('ok' => true, 'error' => '', 'decision_id' => 0);
     }
 
     // A message's mark, a task made of its item (talk_work.php).
@@ -694,6 +1173,14 @@ function ws_agent_change_undo($viewer, $change_id)
         }
     }
 
+    // The pictures put back get their alt texts back.
+    if (($type === 'product') && ($reverse['action'] !== 'delete')) {
+        $values['__alts_back'] = ws_pr_alts_back(json_decode((string) $change['fields'], true)) ?? array();
+    }
+
+    ws_change_open_load();
+    $site = ws_change_site_before($type, $reverse['action'], (int) $change['record_id']);
+
     if ($type === 'own_plan') {
         $done = ws_ai_pk_own_plan_back($viewer, $reverse['action'], $laid['record'], $values);
     } elseif (isset($reverse['task']) && ($reverse['action'] === 'update')) {
@@ -734,7 +1221,11 @@ function ws_agent_change_undo($viewer, $change_id)
             : lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => array($tag, $proposer)));
     }
 
-    $body = implode("\n", array_merge(array($body), $named ? ws_change_notice_lines($done) : array()));
+    // What every visitor reads of it, for who may not open the record.
+    $site = $named ? array() : ws_change_site_after($type, $reverse['action'], (int) $change['record_id'], $site);
+    $shown = $site ? array(implode(' · ', ws_change_site_lines($types[$type], $type, $site))) : array();
+
+    $body = implode("\n", array_merge(array($body), $named ? ws_change_notice_lines($done) : $shown));
 
     // The undo took a product off sale: where it goes on being sold.
     $off_sale = $named ? ws_off_sale_said(ws_off_sale_facts_after($type, $reverse['action'], $laid['record'], $values, $done)) : '';
@@ -754,12 +1245,18 @@ function ws_agent_change_undo($viewer, $change_id)
  */
 function ws_agent_undo_said($viewer, $change, $channel, $body)
 {
+    // The Site keeper learns from an Undo of its change.
+    if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_job')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
+        ws_keeper_lesson($viewer, $change, time());
+    }
+
     // Proposed on a task: its card says it.
     if (!$channel) {
         return array('ok' => true, 'error' => '', 'decision_id' => 0);
     }
 
-    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
+    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id'], 'unattended' => true));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
     if ($decision_id > 0) {
@@ -775,6 +1272,9 @@ function ws_agent_undo_said($viewer, $change, $channel, $body)
     if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_log')) {
         ws_assist_log((int) $change['assist_job_id'], 'undone', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'],
             'record_id' => (int) $change['record_id'], 'by' => (int) $viewer['id']));
+        // The job's sentence no longer says that it is applied.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+        ws_assist_words_renew((int) $change['assist_job_id']);
     }
 
     return array('ok' => true, 'error' => '', 'decision_id' => $decision_id);

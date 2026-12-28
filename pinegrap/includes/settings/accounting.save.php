@@ -150,6 +150,7 @@ if ($liveform->check_form_errors()) {
     // The order screen's Paraşüt buttons are switched on only while Paraşüt
     // is connected; switching them off is always taken.
     $parasut_enable = (post_value('enable_parasut') == 1) ? 1 : 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
     $parasut_status = parasut_connection_status();
 
     if ($parasut_enable && !(defined('ENABLE_PARASUT') && ((int) ENABLE_PARASUT === 1))

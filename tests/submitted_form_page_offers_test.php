@@ -222,7 +222,7 @@ function test_page_offers_does_not_hold_staff_who_may_edit_the_records()
 	pg_assert_true($asked !== false, 'no layout is read for them');
 	pg_assert_true(($guard !== false) && ($guard < $loop), 'and without one no field is held');
 	pg_assert_same(1, substr_count($source, '$not_offered[] ='), 'the only place a field is held');
-	pg_assert_same(1, substr_count($source, '$refused_changes[] ='), 'and named');
+	pg_assert_same(2, substr_count($source, '$refused_changes[] ='), 'and named, as a visitor\'s own value of a rows field is');
 }
 
 function test_page_offers_is_asked_by_the_save()
@@ -237,7 +237,7 @@ function test_page_offers_is_asked_by_the_save()
 	pg_assert_true(($compared !== false) && ($compared < strpos($source, "assign_field_value('rows_' . \$field['id'], '')")), 'compared before the stored answer is put back');
 	pg_assert_true(strpos($source, 'pg_submitted_form_refused_line(') > strpos($source, 'if ($liveform->check_form_errors() == false)'), 'one line a save that is written');
 
-	pg_assert_contains('pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, $not_offered)', $source, 'the rules too');
+	pg_assert_contains('pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, array_merge($not_offered, $not_written))', $source, 'the rules too');
 
 	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php')", $module, 'loaded only where it is asked');

@@ -539,7 +539,7 @@ function pg_place_list_reason_text($reason)
  * @param int           $form_page_id
  * @param array         $cfg         the list widget's settings
  * @param callable|null $lookup      field name => form_fields row (id, type,
- *                                   multiple, collection_kind) or null; null
+ *                                   multiple, collection_kind, rules) or null; null
  *                                   reads the form
  * @param bool|null     $stats_ready pg_sfv_stats_ready(); null asks it
  * @return array sql, join
@@ -550,7 +550,7 @@ function pg_place_list_order($form_page_id, $cfg, $lookup = null, $stats_ready =
 
     if (!is_callable($lookup)) {
         $lookup = function ($name) use ($form_page_id) {
-            return db_item("SELECT id, type, multiple, collection_kind FROM form_fields WHERE page_id = '" . (int) $form_page_id . "' AND name = '" . e($name) . "' LIMIT 1");
+            return db_item("SELECT id, type, multiple, collection_kind" . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . " FROM form_fields WHERE page_id = '" . (int) $form_page_id . "' AND name = '" . e($name) . "' LIMIT 1");
         };
     }
 
@@ -584,7 +584,7 @@ function pg_place_list_order($form_page_id, $cfg, $lookup = null, $stats_ready =
         }
 
         return pg_sw_form_list_field_order($alias, (int) $row['id'], (string) $row['type'], $row['multiple'], (string) $row['collection_kind'], $direction,
-            pg_sw_list_sort_reference($form_page_id, (int) $row['id'], $row['collection_kind']));
+            pg_sw_list_sort_reference($form_page_id, (int) $row['id'], $row['collection_kind']), pg_sw_list_sort_earlier($row));
     };
 
     $direction = (isset($cfg['order_by_direction']) && (strtoupper((string) $cfg['order_by_direction']) === 'ASC')) ? 'ASC' : 'DESC';

@@ -28,9 +28,13 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_inbox.php');
 
 // The cases of ws_handle_action() that take a channel: their body resolves
 // one through ws_action_channel() or asks one of the channel gates.
@@ -132,7 +136,8 @@ function test_workspace_assistant_talk_the_gates_by_kind()
 	pg_assert_contains('api_current_app()', $can_read, 'an application\'s key reads none');
 	pg_assert_contains('ws_talk_api_reach()', $can_read, 'the person\'s own session only in a route that opened the reads');
 	pg_assert_contains('ws_user_may_use_assistants($me)', $can_read, 'May use assistants');
-	pg_assert_contains("ws_talk_assistant_on((string) (\$channel['assistant'] ?? ''))", $can_read, 'the assistant switched on');
+	pg_assert_contains("(ws_talk_model_id(\$assistant) > 0) || ws_talk_assistant_on(\$assistant)", $can_read, 'the assistant switched on; a model assistant\'s talk stays readable');
+	pg_assert_contains("ws_talk_assistant_on((string) (\$channel['assistant'] ?? ''))", pg_test_function_source('ws_talk_can_post'), 'nobody writes to one that cannot be asked');
 	pg_assert_contains("((int) (\$channel['created_by'] ?? 0) === \$me) && (bool) ws_channel_membership((int) \$channel['id'], \$me)", $can_read, 'its person, as its member');
 	pg_assert_false(ws_talk_assistant_on('model_3'), 'no switch for another tag');
 }
@@ -229,7 +234,7 @@ function test_workspace_assistant_talk_files_open_to_its_person_only()
 	pg_assert_same('open', pg_ws_channel_file_verdict('assistant', 3, true, true, false), 'its person');
 	pg_assert_same('refuse', pg_ws_channel_file_verdict('assistant', 0, true, false, true), 'an administrator, inspection or not');
 	pg_assert_same('folder', pg_ws_channel_file_verdict('assistant', 3, true, false, false), 'a user is left to the folder, given to its person only');
-	pg_assert_contains("c.kind IN ('direct', 'assistant')", pg_test_function_source('pg_explorer_direct_folders_hidden'), 'the File Manager drops the folder for everybody else');
+	pg_assert_contains('pg_folders_hidden_ids()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php'), 'the File Manager drops the folder for everybody else');
 	pg_assert_contains("lang('Assistant') . ' ' . (int) \$channel['id']", pg_test_function_source('ws_channel_folder_id'), 'its folder is named by its number');
 }
 

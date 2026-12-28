@@ -7,8 +7,9 @@
  * campaign's own question (pg_sms_marketing_permission()) for the contacts'
  * numbers. A process of its own, because the test runner has the real db().
  * Prints one JSON object the tests of tests/import_sms_consent_test.php read.
- * Usage: php import_sms_consent_run.php <the site's country, an ISO code> [tax_exempt]
- * With tax_exempt it runs import_tax_exempt_run.php on its tables instead.
+ * Usage: php import_sms_consent_run.php <the site's country, an ISO code> [tax_exempt | erased]
+ * With tax_exempt it runs import_tax_exempt_run.php on its tables instead,
+ * with erased privacy_imports_run.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -41,7 +42,7 @@ foreach (array(
 	'import_items (id INTEGER PRIMARY KEY, import_id INTEGER, kind, item_id INTEGER, source_key)',
 	'contacts (id INTEGER PRIMARY KEY AUTOINCREMENT, first_name, last_name, email_address, company, business_address_1, business_address_2, business_city, business_state, business_country, business_zip_code, business_phone, mobile_phone, description, home_country, opt_in INTEGER, opt_in_unasked INTEGER, iys_sms_status, user, timestamp)',
 	'consent_log (id INTEGER PRIMARY KEY, created_at INTEGER, person_token, user_id INTEGER, contact_id INTEGER, channel, purpose, status, source, ip, user_agent)',
-	'orders (id INTEGER PRIMARY KEY, contact_id INTEGER, type, status, billing_phone_number, billing_country)',
+	'orders (id INTEGER PRIMARY KEY, contact_id INTEGER, type, status, billing_phone_number, billing_country, follows_kind TEXT DEFAULT \'\')',
 ) as $table) {
 	$pdo->exec('CREATE TABLE ' . $table);
 }
@@ -137,7 +138,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/import/wix.php');
 // The writer takes the new row's id from SQLite, so it is loaded here, and
 // the framework's own loading of it is left out.
 eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'insert_id()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php')));
-eval('?>' . str_replace('require_once($file);', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/importers.php')));
+foreach (array('privacy_imports', 'importers') as $module) {
+	eval('?>' . preg_replace('/^\s*require_once\((?:\$file|PG_FUNCTIONS_DIR \. \'\/includes\/(?:fn\/(?:importers|privacy_imports)|import\/write_contact)\.php\')\);$/m', '', str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'))));
+}
 
 pg_sms_site_country((string) $argv[1]);
 db("INSERT INTO imports VALUES (1, 'shopify', 'done'), (2, 'shopify', 'running'), (3, 'wix', 'running')");
@@ -177,6 +180,11 @@ function pg_test_log($contact_id)
 // Another helper that works on the same tables and stubs.
 if (($argv[2] ?? '') === 'tax_exempt') {
 	require __DIR__ . '/import_tax_exempt_run.php';
+	exit;
+}
+
+if (($argv[2] ?? '') === 'erased') {
+	require __DIR__ . '/privacy_imports_run.php';
 	exit;
 }
 

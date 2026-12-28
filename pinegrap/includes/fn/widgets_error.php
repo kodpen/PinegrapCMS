@@ -8,10 +8,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: the error page system widget - the designed page
-// a visitor sees for "page not found" and every other site error.
+// The error page system widget - the designed page a visitor sees for "page not
+// found" and every other site error.
 //
-// Loaded by functions.php through require_once, never on its own.
+// Loaded by pg_widget_load('error') (includes/fn/widget_load.php).
 //
 // output_error() records what went wrong (pg_sw_error_context()) and hands
 // over to get_error_screen(). When a designed page carries this widget, that
@@ -20,21 +20,6 @@
 // starter sites all ship a legacy error page that would otherwise win.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
-}
-
-// The error being shown in this request: its message (as output_error()
-// received it, HTML allowed) and its response code. Called with arguments by
-// output_error(), without by the renderer. null until an error happened.
-function pg_sw_error_context($message = null, $code = null)
-{
-    static $stored = null;
-    if ($message !== null || $code !== null) {
-        $stored = array(
-            'message' => is_scalar($message) ? (string)$message : '',
-            'code'    => (int)$code,
-        );
-    }
-    return $stored;
 }
 
 // The software's message as HTML for the ^^__error_message^^ token: its words
@@ -83,7 +68,7 @@ function pg_sw_error_page_id()
     // no designed page can carry a widget.
     if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) return $page_id;
     $public = function ($folder_id) {
-        return get_access_control_type($folder_id) === 'public';
+        return !pg_page_is_draft($folder_id) && (get_access_control_type($folder_id) === 'public');
     };
     $page_id = pg_sw_error_page_pick(pg_sw_widget_pages('error_page'), $public, pg_sw_home_style_id());
     return $page_id;
@@ -230,6 +215,16 @@ function pg_sw_error_requested_url($background, $page_name, $request_url, $path 
     return (string)$path . ($page_name === '' ? '' : encode_url_path($page_name));
 }
 
+// Another page's content in the frame of the site's error page
+// (pg_small_page_answer()): with an argument the widget prints that and none
+// of its own blocks.
+function pg_sw_error_place($html = null)
+{
+    static $place = '';
+    if ($html !== null) $place = (string)$html;
+    return $place;
+}
+
 // ============================================================================
 // error_page
 // ============================================================================
@@ -257,6 +252,7 @@ function _render_system_widget_error_page($tree_json, $widget_id, $cfg = array()
     if (!is_array($cfg)) $cfg = array();
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
+    if (pg_sw_error_place() !== '') return pg_sw_error_place();
     // The error screen reports its error through its own tokens; the
     // visitor's pending messages belong to the page they see next, so the
     // node is named for no form and prints none of them.

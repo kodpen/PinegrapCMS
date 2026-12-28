@@ -16,6 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// Include-only: opened by its address, nothing has defined the constant.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_list_links.php');
 
 function get_form_list_view($properties) {
@@ -200,7 +205,7 @@ function get_form_list_view($properties) {
                     $custom_form_folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . escape($custom_form_page_id) . "'");
 
                     // If user has edit access to custom form, then remember that.
-                    if (check_edit_access($custom_form_folder_id) == true) {
+                    if (pg_page_edit_access($custom_form_page_id, $custom_form_folder_id) == true) {
                         $edit_custom_form_access = true;
                     }
                 }
@@ -300,6 +305,9 @@ function get_form_list_view($properties) {
             }
         }
     }
+
+    // Nor does it name who gave the ticket back.
+    $sql_viewer_filter .= pg_form_list_view_attendees_sql($custom_form_page_id);
 
     $attributes = '';
     $browse_or_search_required = false;
@@ -3007,8 +3015,9 @@ function get_form_list_view($properties) {
         // prepare the limit clause
         $sql_limit = "LIMIT " . $start . ", " . $number_of_results_for_this_page;
         
-        // get submitted forms
-        $forms = db_items(
+        // get submitted forms; with none counted the same search is not run a
+        // second time, which reads every record when no LIMIT stops it early
+        $forms = ($number_of_results == 0) ? array() : db_items(
             "SELECT
                 " . $sql_select . "
             FROM forms

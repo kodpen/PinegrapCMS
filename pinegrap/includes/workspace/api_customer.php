@@ -139,6 +139,8 @@ function ws_api_customer_record_present($item, $origin)
 {
     $url = (string) ($item['url'] ?? '');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_inbox.php');
+
     return array(
         'type'   => (string) $item['type'],
         'id'     => (int) $item['id'],
@@ -314,6 +316,8 @@ function ws_api_customer_cart_quotes_schema()
 
 function ws_api_customer_cart_quote_present($row, $origin, $base)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_inbox.php');
+
     return array(
         'id'          => (int) $row['id'],
         'state'       => (string) $row['state'],
@@ -373,6 +377,8 @@ function ws_api_channel_customer_history($params)
     // A person's own plans never reach an application (personal_plan_contact.php).
     $viewer['history_plans'] = false;
     $identity = ws_customer_identity($viewer, $channel);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
+
     $history = is_array($identity)
         ? ws_customer_history($viewer, $channel, $identity, (int) ($params['before'] ?? 0), ws_customer_history_limit($params['limit'] ?? null))
         : array('entries' => array(), 'more' => false, 'before' => 0);
@@ -426,6 +432,8 @@ function ws_api_customer_history_schema()
 function ws_api_customer_history_entry_present($entry, $origin)
 {
     $url = (string) ($entry['url'] ?? '');
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_inbox.php');
 
     return array(
         'kind'         => (string) $entry['kind'],

@@ -231,8 +231,8 @@ function test_workspace_flow_trial_writes_nothing()
 		}
 	}
 
-	pg_assert_same(3, preg_match_all('/ws_step_[a-z_]+_do\(/', $sources['ws_flow_trial_data'], $done), 'only the reading boxes are carried out');
-	pg_assert_same(array('ws_step_record_get_do(', 'ws_step_row_get_do(', 'ws_step_rows_get_do('), $done[0]);
+	pg_assert_same(4, preg_match_all('/ws_step_[a-z_]+_do\(/', $sources['ws_flow_trial_data'], $done), 'only the reading boxes are carried out');
+	pg_assert_same(array('ws_step_record_get_do(', 'ws_step_records_find_do(', 'ws_step_row_get_do(', 'ws_step_rows_get_do('), $done[0]);
 	pg_assert_contains('ws_flow_records_window_try($flow)', $sources['ws_flow_trial_data'], 'a list page read moves no window');
 	pg_assert_contains('ws_flow_box_try($viewer, $flow', $sources['ws_flow_trial'], 'each box answered as its try');
 	pg_assert_contains("'trial'   => array('run' => \$record['run'], 'values' => \$values, 'fill' => \$fill)", $sources['ws_flow_trial']);

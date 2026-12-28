@@ -107,7 +107,7 @@ function ws_api_inbox_present($viewer, $row)
     // A person's own plan is read by no application: its line says only that
     // a reminder of theirs came, without the plan's words.
     if ($row['kind'] === 'plan_reminder') {
-        $described = array('title' => lang('A reminder of your own plan'), 'body' => '', 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_my_calendar.php');
+        $described = ws_personal_plan_app_words(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/');
     }
 
     $place = ws_api_inbox_place($viewer, $row);
@@ -311,8 +311,16 @@ function ws_api_inbox_present_rows($viewer, $rows)
 {
     $out = array();
 
-    foreach (ws_api_inbox_reachable_rows($viewer, $rows) as $row) {
-        $out[] = ws_api_inbox_present($viewer, $row);
+    $ahead = ws_inbox_rows_ahead($viewer, $rows, true);
+
+    try {
+        foreach (ws_api_inbox_reachable_rows($viewer, $rows) as $row) {
+            $out[] = ws_api_inbox_present($viewer, $row);
+        }
+    } finally {
+        if ($ahead) {
+            ws_rows_ahead_forget();
+        }
     }
 
     return $out;

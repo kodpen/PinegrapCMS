@@ -17,7 +17,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-function pg_install_ui_administrator_step($liveform)
+function pg_install_ui_administrator_step($liveform, $password_again = false)
 {
     $body = '<div id="pg_site_name_row">'
         . pg_install_ui_field(lang('Site name'), $liveform->output_field(array(
@@ -58,6 +58,7 @@ function pg_install_ui_administrator_step($liveform)
             'autocomplete' => 'new-password',
             'aria-describedby' => 'admin_password_help admin_password_error',
         ))) . '<div class="pg-install-strength">' . pg_password_strength_meter('admin_password', true) . pg_password_strength_script() . '</div>'
+            . ($password_again ? '<div class="pg-field-help">' . h(lang('The language was changed. Type the password again.')) . '</div>' : '')
             . '<div class="pg-field-help" id="admin_password_help">' . get_strong_password_requirements() . '</div>', 'admin_password');
 
     return pg_install_ui_panel(3, lang('Administrator'), lang('The first account that manages the site.'), $body, pg_install_ui_foot(true, true));

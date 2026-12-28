@@ -34,7 +34,7 @@ function test_panel_lists_ask_before_they_draw()
 		array('includes/dashboard/widgets/widget_3.php', 'pg_product_rows_pictures_shown($best_sellers)', "\$best['image_name'] != ''"),
 		array('includes/dashboard/widgets/widget_9.php', 'pg_product_pictures_read(', '$image = pg_product_picture_shown('),
 		array('product_builder.php', 'foreach (pg_product_rows_pictures_shown($sets) as $set)', 'pg_variant_set_list_cells($set'),
-		array('duplicate_products.php', 'foreach (pg_product_rows_pictures_shown($rows) as $row)', "\$row['image_name'], \$row['name']"),
+		array('includes/fn/duplicate_product_list.php', 'foreach (pg_product_rows_pictures_shown($rows) as $row)', "\$row['image_name'], \$row['name']"),
 		array('edit_product_group.php', "pg_product_rows_pictures_shown(\$items, 'image_name', \$more_images)", "\$item['image_name'], \$item['name']"),
 		array('add_product_group.php', "pg_product_rows_pictures_shown(\$ticked_items, 'image_name', \$more_images)", "\$ticked['image_name'], \$ticked['name']"),
 		array('includes/forms/product_group_form.php', "pg_product_rows_pictures_shown(\$products, 'image_name', \$more_images)", "\$urow['image_name'], \$urow['name']"),

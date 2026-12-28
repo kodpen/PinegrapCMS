@@ -476,12 +476,12 @@
             this.loadVersions();
         }
 
-        var line = newest.mine ? t('conflictMine') : (newest.by ? t('conflictBy').replace('{name}', newest.by) : t('conflictWhen'));
+        var line = newest.mine ? t('conflictMine') : (newest.by ? t('conflictBy').replace('{name}', function () { return newest.by; }) : t('conflictWhen'));
         var save = el('button', { type: 'button', class: 'pgie-btn pgie-primary', text: t('conflictSave'), onclick: function () {
             // Saved over the newer one, which stays among the versions.
             self.closeConfirm();
             self.fileVersion = Number(newest.no) || 0;
-            self.save('replace');
+            self.save('replace', true);
         } });
         var open = el('button', { type: 'button', class: 'pgie-btn', text: t('conflictOpen'), onclick: function () { self.openNewer(); } });
         var cancel = el('button', { type: 'button', class: 'pgie-btn', text: t('cancel'), onclick: function () { self.closeConfirm(); } });

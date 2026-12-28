@@ -21,6 +21,11 @@ include('init.php');
 // Nothing is sold while the shop is switched off.
 pg_shop_off_refuse();
 
+// Sent from a kept page before the form had its token: nothing is added, a
+// small page asks for the button once more.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_press_again.php');
+pg_cart_press_again();
+
 validate_token_field();
 require_cookies();
 initialize_order();
@@ -81,8 +86,11 @@ $query =
     WHERE id = ?";
 $result = db_q($query, array((string) $liveform->get_field_value('product_id'))) or output_error('Query failed');
 
-// If a product could not be found, then output error.
-if (mysqli_num_rows($result) == 0) {
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+// If a product could not be found, or only pages closed to the visitor list
+// it, then output error.
+if ((mysqli_num_rows($result) == 0) || pg_catalog_product_closed($liveform->get_field_value('product_id'))) {
     $liveform->mark_error('product_id', lang('Sorry, we could not determine which item you wanted to add. Please make sure you complete the selections.'));
     go($liveform->get_field_value('current_url'));
 }
@@ -237,6 +245,8 @@ if ($selection_type == 'donation') {
     $donation_amount = 0;
 
     // The least and the most a designed product page is set to.
+    pg_widget_load('account');
+    pg_widget_load('catalog');
     $widget_cfg = pg_sw_widget_cfg($_POST['pg_widget_id'] ?? 0, 'catalog_item_view');
     $quantity_refusal = $widget_cfg ? pg_civ_quantity_refusal($quantity, $widget_cfg) : '';
     if ($quantity_refusal !== '') {
@@ -290,7 +300,7 @@ add_order_item($liveform->get_field_value('product_id'), $quantity, $donation_am
 $quantity_refusal = pg_line_quantity_refusal_take();
 
 if ($quantity_refusal !== '') {
-    $liveform->mark_error('quantity', h($quantity_refusal));
+    $liveform->mark_error('quantity', pg_line_quantity_refusal_html($quantity_refusal));
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
     exit();
 }

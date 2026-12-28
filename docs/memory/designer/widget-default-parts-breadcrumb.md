@@ -5,7 +5,7 @@ description: The catalog breadcrumb default part (W16, #1945): the catalog.crumb
 
 ## What does the part draw?
 - `pg_sw_part_catalog_crumbs()` (`includes/fn/widgets_parts.php`): `ol.breadcrumb.mb-0`, shown by `__has_breadcrumb not_empty`, holding a `catalog.crumbs` list of `li.breadcrumb-item`, each with three children by `__crumb_kind eq`: `a` (href `__crumb_url`) for `link`, `span.active` for `active`, `span` for `text`; text `__crumb_label`.
-- `pg_sw_part_catalog_breadcrumb($class)`: `nav` of `pg-sw-breadcrumb mb-3` (listing) or `pg-civ-breadcrumb mb-3` (detail view), `aria-label="breadcrumb"`, shown by `__has_breadcrumb`, around the ol (no second condition).
+- `pg_sw_part_catalog_breadcrumb($class)`: `nav` of `pg-sw-breadcrumb mb-3` (listing) or `pg-civ-breadcrumb mb-3` (detail view), `aria-label` stored as `breadcrumb` and said in the page's language at the draw (`core/translation-widget-fixed-labels.md`), shown by `__has_breadcrumb`, around the ol (no second condition).
 - Same words, links and classes in the same order as the old markup (owner option B); a renderer line per node adds white space only.
 
 ## Where do the crumbs come from?

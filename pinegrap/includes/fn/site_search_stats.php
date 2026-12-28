@@ -209,7 +209,8 @@ function pg_site_search_user_countable($signed_in, $role)
 /**
  * Whether this request may count: the table is there, it is no crawler or
  * script, no render of a page for the SEO pass or the search index, and the
- * user is no staff (pg_site_search_user_countable()).
+ * user is no staff (pg_site_search_user_countable()), nor staff who act as a
+ * customer (pg_consent_staff_session()).
  *
  * @return bool
  */
@@ -223,7 +224,8 @@ function pg_site_search_countable()
 
     $signed_in = defined('USER_LOGGED_IN') && (USER_LOGGED_IN === true);
 
-    if (!pg_site_search_user_countable($signed_in, defined('USER_ROLE') ? USER_ROLE : null)) {
+    if (!pg_site_search_user_countable($signed_in, defined('USER_ROLE') ? USER_ROLE : null)
+        || pg_consent_staff_session($_SESSION['software'] ?? null)) {
         return false;
     }
 

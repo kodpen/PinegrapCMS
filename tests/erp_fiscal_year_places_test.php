@@ -166,6 +166,7 @@ function erp_fiscal_year_places_test_list()
 			'includes/erp/notify.php' => array('erp_overdue_calendar_slot' => 1, 'erp_overdue_period_sent' => 1),
 			'includes/erp/order_bridge.php' => array('erp_invoice_from_order_locked' => 1),
 			'includes/erp/remainder.php' => array('erp_remainder_late_fee_sql' => 1),
+			'includes/erp/statement_pdf.php' => array('erp_statement_pdf_data' => 1),
 			'includes/erp/stock_plan.php' => array('erp_stock_plan_day_sort_value' => 1),
 		),
 	);

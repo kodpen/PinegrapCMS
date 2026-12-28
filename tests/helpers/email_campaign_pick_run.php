@@ -21,10 +21,10 @@ if (PHP_SAPI !== 'cli') {
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 
-$pg_pick_db = new PDO('sqlite::memory:');
-$pg_pick_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pg_pick_db->sqliteCreateFunction('NOW', function () { return '2026-12-25 10:00:00'; });
-$pg_pick_db->sqliteCreateFunction('UNIX_TIMESTAMP', 'time');
+require_once(__DIR__ . '/sqlite.php');
+$pg_pick_db = pg_test_sqlite();
+pg_test_sqlite_function($pg_pick_db, 'NOW', function () { return '2026-12-25 10:00:00'; });
+pg_test_sqlite_function($pg_pick_db, 'UNIX_TIMESTAMP', 'time');
 $pg_pick_fail = '';
 $pg_pick_lock = 1;
 $pg_pick_log = array();

@@ -2,13 +2,15 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The mark "A product can have several of these" on a product attribute
- * (product_attributes.several): a quality of the product, such as the models
- * a part fits or what it is made of. A shopper never chooses by a marked
- * attribute, so no selector draws it, no variant is told from another by it
- * and no product group lists it among its attributes. Which attributes are
- * marked is asked here and nowhere else, as is why the mark cannot be given
- * or taken off. A site without the column has no marked attribute.
+ * The attributes that are no shopper's choice: a quality of the product, such
+ * as the models a part fits or what it is made of, and a way to look at it
+ * (product_attributes.role, product_attribute_kinds.php). No selector draws
+ * one, no variant is told from another by it and no product group lists it
+ * among its attributes; which they are is asked here and nowhere else. The
+ * mark "A product can have several of these" (product_attributes.several) is
+ * a quality's, and another question: how many of its options a product may
+ * hold (pg_product_attribute_hold_ids()). Why the mark cannot be given or
+ * taken off is here too. A site without the columns has only choices.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,6 +21,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds.php');
 
 /**
  * Whether this site's database has the mark.
@@ -31,45 +35,47 @@ function pg_product_attribute_several_ready()
 }
 
 /**
- * The marked attributes' ids as this request read them, null before it did.
+ * The attributes that are no shopper's choice, read once a request: every
+ * quality, marked or not, and every way to look at a product.
  *
- * @return array|null by reference
- */
-function &pg_product_attribute_several_state()
-{
-    static $ids = null;
-
-    return $ids;
-}
-
-/**
- * The attributes a product can have several options of, read once a request.
- *
- * @param bool $again read them again: another request may have changed a mark
- * @return int[] none on a site without the column
+ * @param bool $again read them again: another request may have changed one
+ * @return int[] none on a site without the columns
  */
 function pg_product_attribute_several_ids($again = false)
 {
-    $ids = &pg_product_attribute_several_state();
-
-    if ($again) {
-        $ids = null;
-    }
-
-    if ($ids === null) {
-        if (!pg_product_attribute_several_ready()) {
-            return array();
-        }
-
-        $ids = array_map('intval', (array) db_values("SELECT id FROM product_attributes WHERE several = '1' ORDER BY id"));
-    }
-
-    return $ids;
+    return array_keys(array_filter(pg_product_attribute_settings($again), function ($setting) {
+        return $setting['role'] !== PG_ATTRIBUTE_ROLE_CHOICE;
+    }));
 }
 
 /**
- * A list keyed by attribute id without the marked attributes: what is left
- * is what a shopper chooses by and what tells variants apart.
+ * The attributes with the mark: Edit Product draws them as ticks.
+ *
+ * @return int[]
+ */
+function pg_product_attribute_marked_ids()
+{
+    return array_keys(array_filter(pg_product_attribute_settings(), function ($setting) {
+        return $setting['several'];
+    }));
+}
+
+/**
+ * The attributes a product may hold several options of: the marked ones, and
+ * the views, which have an option for each picture. Every other attribute
+ * has one option a product, whether shoppers choose by it or not.
+ *
+ * @param bool $again
+ * @return int[]
+ */
+function pg_product_attribute_hold_ids($again = false)
+{
+    return array_keys(array_filter(pg_product_attribute_settings($again), 'pg_product_attribute_holds_several'));
+}
+
+/**
+ * A list keyed by attribute id without those that are no shopper's choice:
+ * what is left is what a shopper chooses by and what tells variants apart.
  *
  * @param array $by_attribute attribute id => anything
  * @return array
@@ -82,8 +88,8 @@ function pg_product_attribute_without_several($by_attribute)
 }
 
 /**
- * The condition that keeps marked attributes out of a query, to follow
- * another one: " AND <column> NOT IN (…)", '' when none is marked.
+ * The condition that keeps the attributes no shopper chooses by out of a
+ * query, to follow another one: " AND <column> NOT IN (…)", '' without any.
  *
  * @param string $column the attribute id's column, written by the caller
  * @return string
@@ -109,8 +115,8 @@ function pg_product_attribute_several_names($names)
 }
 
 /**
- * Why these attributes cannot be what a shopper chooses by, '' when none of
- * them is marked. Asked by every way an attribute becomes one of a product
+ * Why these attributes cannot be what a shopper chooses by, '' when each is a
+ * shopper's choice. Asked by every way an attribute becomes one of a product
  * group's: the group screen and the writer of a variant set.
  *
  * @param array    $attribute_ids
@@ -131,7 +137,9 @@ function pg_product_attribute_several_axis_refusal($attribute_ids, $read = 'db_i
         $names[] = rtrim(pg_product_attribute_title($row['label'], $row['name']), ': ');
     }
 
-    return lang('Shoppers do not choose by an attribute marked "A product can have several of these", so a product group or a variant set cannot use it. Leave it out here and give it to the products themselves:')
+    return (array_diff($ids, pg_product_attribute_marked_ids())
+        ? lang('Shoppers do not choose by an attribute that is a quality of the product or a way to look at it, so a product group or a variant set cannot use it. Leave it out here and give it to the products themselves:')
+        : lang('Shoppers do not choose by an attribute marked "A product can have several of these", so a product group or a variant set cannot use it. Leave it out here and give it to the products themselves:'))
         . ' ' . pg_product_attribute_several_names($names);
 }
 
@@ -139,7 +147,7 @@ function pg_product_attribute_several_axis_refusal($attribute_ids, $read = 'db_i
  * Whether an attribute tells two members of a set apart: two that are the
  * same in everything else they have, and not in this. A member without the
  * attribute differs from one that has it, as the "No Thanks" choice picks
- * it. Pure but for the marked attributes, which are left out.
+ * it. Pure but for the attributes no shopper chooses by, which are left out.
  *
  * @param int   $attribute_id
  * @param array $members product id => (attribute id => its option ids)
@@ -175,8 +183,8 @@ function pg_product_attribute_several_tells_apart($attribute_id, $members)
 
 /**
  * Why products that have nothing a shopper chooses by cannot become a
- * variant set, '' when they can: two of them differ in a marked attribute,
- * which the set's page would not show. Products that differ in nothing at
+ * variant set, '' when they can: two of them differ in a quality, by which
+ * the set's page lets nobody choose. Products that differ in nothing at
  * all are let through, as before; so are products that have other options,
  * which the set's own check holds against each other.
  *
@@ -186,7 +194,7 @@ function pg_product_attribute_several_tells_apart($attribute_id, $members)
  */
 function pg_product_attribute_several_switch_refusal($members, $read = 'db_items')
 {
-    $marked = pg_product_attribute_several_ids();
+    $marked = pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_QUALITY);
 
     if (!$marked || (count($members) < 2) || array_filter($members)) {
         return '';
@@ -209,7 +217,7 @@ function pg_product_attribute_several_switch_refusal($members, $read = 'db_items
 
 /**
  * The variant sets with this attribute whose members it tells apart, or
- * those it does not: they only lose its selector once it is marked. Every
+ * those it does not: they only lose its selector once it is no choice. Every
  * member counts, switched off or binned too, as the set's own checks count
  * them.
  *
@@ -289,6 +297,23 @@ function pg_product_attribute_several_refusal($attribute_id, $on, $read = 'db_it
             : '';
     }
 
+    $names = pg_product_attribute_several_products($attribute_id, $read);
+
+    return $names
+        ? lang('The mark "A product can have several of these" cannot be taken off: these products have more than one option of this attribute. Leave each of them one option first:')
+            . ' ' . pg_product_attribute_several_names($names)
+        : '';
+}
+
+/**
+ * The products with more than one option of an attribute.
+ *
+ * @param int      $attribute_id
+ * @param callable $read db_items, or api_rows inside the API
+ * @return string[] their names
+ */
+function pg_product_attribute_several_products($attribute_id, $read = 'db_items')
+{
     $names = array();
 
     foreach (call_user_func($read,
@@ -302,15 +327,12 @@ function pg_product_attribute_several_refusal($attribute_id, $on, $read = 'db_it
         $names[] = (string) $row['name'];
     }
 
-    return $names
-        ? lang('The mark "A product can have several of these" cannot be taken off: these products have more than one option of this attribute. Leave each of them one option first:')
-            . ' ' . pg_product_attribute_several_names($names)
-        : '';
+    return $names;
 }
 
 /**
- * One change of a mark, or of the attributes a product group lists, at a
- * time on a site: each is checked against the other, and two people saving
+ * One change of an attribute's settings, or of the attributes a product group
+ * lists, at a time on a site: each is checked against the other, and two people saving
  * at once would both pass. GET_LOCK names belong to the whole database
  * server, hence the database.
  *
@@ -331,10 +353,8 @@ function pg_product_attribute_several_unlock()
 }
 
 /**
- * Gives an attribute the mark or takes it off, checked again under the lock.
- * A marked attribute leaves the product groups that listed it: the group
- * screen writes every attribute of a group's products there, a plain
- * category's too, and none of them is a choice any more.
+ * Gives an attribute the mark, which makes a choice a quality, or takes it
+ * off, which makes the quality a choice again; checked again under the lock.
  *
  * @param int  $attribute_id
  * @param bool $on
@@ -342,32 +362,13 @@ function pg_product_attribute_several_unlock()
  */
 function pg_product_attribute_several_save($attribute_id, $on)
 {
-    $attribute_id = (int) $attribute_id;
-
-    if (!pg_product_attribute_several_ready()) {
-        return $on ? lang('The database has not been upgraded yet. Run the software update first.') : '';
-    }
-
-    if (in_array($attribute_id, pg_product_attribute_several_ids(true), true) === (bool) $on) {
+    if (!$on && !pg_product_attribute_several_ready()) {
         return '';
     }
 
-    if (!pg_product_attribute_several_lock()) {
-        return lang('Another change to the attributes of the shop is being saved. Please try again in a moment.');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
 
-    $refusal = pg_product_attribute_several_refusal($attribute_id, $on);
+    $problem = pg_product_attribute_settings_save($attribute_id, array('several' => (bool) $on));
 
-    if ($refusal === '') {
-        if (!db_q("UPDATE product_attributes SET several = ? WHERE id = ?", array($on ? 1 : 0, $attribute_id))) {
-            $refusal = lang('The record could not be saved.');
-        } elseif ($on) {
-            db("DELETE FROM product_groups_attributes_xref WHERE attribute_id = '" . $attribute_id . "'");
-        }
-    }
-
-    pg_product_attribute_several_ids(true);
-    pg_product_attribute_several_unlock();
-
-    return $refusal;
+    return ($problem === null) ? '' : $problem['text'];
 }

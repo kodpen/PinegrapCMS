@@ -348,7 +348,7 @@ function test_compare_changes_inline_markup_words()
 		return;
 	}
 
-	pg_assert_same(array('words:p:Text text changed'), $res[0], 'a space taken out around new markup is a words change');
+	pg_assert_same(array('words:p:Text changed'), $res[0], 'a space taken out around new markup is a words change');
 	pg_assert_same('Hello', $res[1]['before'], 'Before: inline markup inside a word adds no space');
 	pg_assert_same('Hello there', $res[1]['after'], 'Now: inline markup inside a word adds no space');
 	pg_assert_same(array('look:p:Text look changed'), $res[2], 'a line break parts its words');
@@ -368,4 +368,78 @@ function test_compare_changes_top_list_moved()
 
 	pg_assert_same(array('moved:c:Section moved up'), $res[0], 'a top node moved up among the list');
 	pg_assert_same(array(), $res[1], 'the same list: nothing moved');
+}
+
+// No sentence says a word twice: a text element, an element moved into one
+// of its kind, a name that only repeats the kind; a setting beside the words
+// or the link's address is told apart from them.
+function test_compare_changes_sentences_name_a_thing_once()
+{
+	$res = compare_changes_test_node('var K = { heading: ["content", { contentType: "heading" }], text: ["content", { contentType: "paragraph" }], picture: ["content", { contentType: "image" }],'
+		. ' video: ["content", { contentType: "video" }], link: ["content", { contentType: "link" }], button: ["content", { contentType: "button" }], icon: ["content", { contentType: "icon" }],'
+		. ' list: ["semantic", { tag: "ul" }], item: ["semantic", { tag: "li" }], form: ["semantic", { tag: "form" }], box: ["semantic", { tag: "div" }], section: ["semantic", { tag: "section" }],'
+		. ' header: ["semantic", { tag: "header" }], footer: ["semantic", { tag: "footer" }], menu: ["semantic", { tag: "nav" }], container: ["container", {}], row: ["row", {}], column: ["col", {}],'
+		. ' component: ["component", {}], element: ["region", {}] };'
+		. ' var said = function (texts) { var all = []; Object.keys(K).forEach(function (k) {'
+		. '  var one = function (id) { return N(id, K[k][0], clone(K[k][1])); };'
+		. '  var a = T([one("x"), one("y"), one("z"), one("m")]), b = T([one("n"), one("x"), one("y")]); a.children[2].props._label = K[k][1].tag || k; '
+		. '  b.children[2].props.text = "new"; b.children[2].props.href = "/new"; b.children[2].props.strange = 1; b.children[2].props.cssClass = "a"; b.children[1].children.push(one("m"));'
+		. '  C.read(a, b, texts).changes.forEach(function (c) { all.push(c.text); }); }); return all; };'
+		. ' var tr = { kind_text: "Metin", words: "{what} metni değişti", words_text: "Metin değişti" };'
+		. ' var bad = function (l) { return l.filter(function (t) { return /(^|\\s)(\\S+):? \\2(\\s|$)/i.test(t); }); };'
+		. ' var all = said(); out = { count: all.length, bad: bad(all), badTr: bad(said(tr)).concat(said(tr).filter(function (t) { return /Metin metni/.test(t); })),'
+		. '  text: all.filter(function (t) { return /text/i.test(t); }), link: all.filter(function (t) { return /setting of the link/.test(t); }),'
+		. '  into: all.filter(function (t) { return /another/.test(t) && /moved/.test(t); }).slice(0, 2) };');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_true($res['count'] > 100, 'every kind of element with every kind of change: ' . $res['count']);
+	pg_assert_same(array(), $res['bad'], 'no sentence says a word twice');
+	pg_assert_same(array(), $res['badTr'], 'nor in Turkish');
+	pg_assert_true(in_array('Another setting of the text changed', $res['text'], true), 'a text\'s other setting');
+	pg_assert_true(in_array('Text changed', $res['text'], true), 'a text\'s words');
+	pg_assert_same(1, count($res['link']), 'a link\'s other setting is not "Link changed"');
+	pg_assert_same(array('Heading moved into another Heading', 'Text moved into another Text'), $res['into'], 'moved into one of its kind');
+}
+
+// A change inside a placed component is told under the component's name, and
+// a page with only such a change is not "same".
+function test_compare_changes_with_the_placed_components()
+{
+	$res = compare_changes_test_node('var H = function (t, c) { return T([N("h", "content", { contentType: "heading", text: t, cssClass: c }), N("k", "content", { contentType: "paragraph", text: "x", cssClass: c })]); };'
+		. ' var page = T([S("a", "A", [])]); var same = C.read(page, page);'
+		. ' var show = function (r) { return [r.state, C.rows(r.changes).map(function (x) { return x.text + "|" + x.place + "|" + x.nodes.length; })]; };'
+		. ' out = [show(C.withParts(same, [{ id: 2, name: "Event", before: H("Old", "a"), after: H("New", "b") }, { id: 3, name: "Footer", before: H("Old", "a"), after: H("Old", "b") }])),'
+		. ' show(C.withParts(same, [{ id: 2, name: "Event", before: null, after: H("New", "b") }])),'
+		. ' show(C.withParts(same, [{ id: 2, name: "Event", before: H("Old", "a"), after: H("Old", "a") }])),'
+		. ' show(C.withParts(same, [])),'
+		. ' C.withParts(C.read(null, page), [{ id: 2, name: "Event", before: null, after: page }]).state];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('changed', array('Heading text changed|Event|1', 'Look changed (2 elements)|Event|2', 'Look changed (2 elements)|Footer|2')), $res[0], 'rows by component');
+	pg_assert_same(array('changed', array('Component changed|Event|1')), $res[1], 'the stored tree is not known');
+	pg_assert_same(array('same', array()), $res[2], 'an equal pair');
+	pg_assert_same(array('same', array()), $res[3], 'no component changed');
+	pg_assert_same('new', $res[4], 'a new page stays new');
+}
+
+// The window hands in a translation for every sentence the reader has.
+function test_compare_changes_every_sentence_is_translated()
+{
+	$res = compare_changes_test_node('out = Object.keys(C.texts());');
+
+	if ($res === null) {
+		return;
+	}
+
+	$window = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_compare.js');
+
+	foreach ($res as $code) {
+		pg_assert_true((bool) preg_match('/\b' . $code . ': _sdT\(/', $window), $code . ' is handed in');
+	}
 }

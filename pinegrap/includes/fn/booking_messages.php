@@ -84,11 +84,12 @@ function pg_booking_mail_field_meanings()
     return array(
         'booking_service'    => lang('the booked service'),
         'booking_staff'      => lang('the staff member who takes the booking'),
+        'booking_resource'   => lang('the room or device the booking took, where it is named to the customer'),
         'booking_date'       => lang('the day of the booking'),
         'booking_time'       => lang('the start and end time of the booking'),
         'booking_zone'       => lang('the time zone the times are given in'),
         'booking_start'      => lang('the start, as a date and time that takes a %%format%%'),
-        'booking_place'      => lang('the address of the business'),
+        'booking_place'      => lang('the place of the booking: the one given to its service, or the address of the business'),
         'booking_name'       => lang('the customer\'s name'),
         'booking_reference'  => lang('the booking\'s number'),
         'booking_manage_url' => lang('a link where the customer moves or cancels the booking'),
@@ -99,7 +100,8 @@ function pg_booking_mail_field_meanings()
 
 /**
  * The day, the time range and the zone of a booking in the site's zone and
- * formats (pure).
+ * formats (pure). A time in the hour the clocks repeat names its zone
+ * (pg_booking_range_zones()).
  *
  * @param int    $start
  * @param int    $end
@@ -126,7 +128,11 @@ function pg_booking_message_times($start, $end, $zone, $date_code, $time_code)
     // A whole day (23 to 25 hours) ends at the hour it starts: its end names
     // its day, or the range reads as no time at all.
     if ((int) $end > (int) $start) {
-        $time .= ' – ' . (((int) $end - (int) $start >= 82800) ? $until->format($date_code) . ' ' : '') . $until->format($time_code);
+        $zones = pg_booking_range_zones($start, $end, $tz->getName());
+        $time .= $zones[0] . ' – ' . (((int) $end - (int) $start >= 82800) ? $until->format($date_code) . ' ' : '') . $until->format($time_code) . $zones[1];
+    } else {
+        $repeated = pg_booking_repeated_zone($start, $tz->getName());
+        $time .= ($repeated !== '') ? ' ' . $repeated : '';
     }
 
     return array(
@@ -171,11 +177,36 @@ function pg_booking_place_text($parts)
 }
 
 /**
- * The site's address on one line.
+ * Whether this installation stores a service's place (2026.11.0, 11.0.449).
+ *
+ * @return bool
+ */
+function pg_booking_place_ready()
+{
+    return pg_schema_has('booking_services', 'place');
+}
+
+/**
+ * Where a booking takes place, on one line: the place its service has now,
+ * else the organization's address.
+ *
+ * @param array $row pg_booking_message_row(); a row without service_place
+ *                   names the organization's address
+ * @return string
+ */
+function pg_booking_place($row)
+{
+    $place = trim((string) ($row['service_place'] ?? ''));
+
+    return ($place !== '') ? $place : pg_booking_organization_place();
+}
+
+/**
+ * The organization's address on one line.
  *
  * @return string
  */
-function pg_booking_place()
+function pg_booking_organization_place()
 {
     $parts = array();
 
@@ -212,8 +243,9 @@ function pg_booking_manage_url($id, $stored)
 
 /**
  * A booking's row with the names its messages need: the service's name and
- * the staff member's (pg_booking_staff_public_name()), and what became of its
- * deposit (pg_booking_deposit_rows()). Null when the tables are not there or
+ * place, the staff member's name (pg_booking_staff_public_name()), those of
+ * the rooms and devices it took (pg_booking_rows_took()), and what became of
+ * its deposit (pg_booking_deposit_rows()). Null when the tables are not there or
  * the booking is gone.
  *
  * @param int $id
@@ -225,13 +257,16 @@ function pg_booking_message_row($id)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+
     $row = db_item(
         "SELECT
             bookings.*,
-            booking_services.name AS service_name,
+            booking_services.name AS service_name," . (pg_booking_place_ready() ? '
+            booking_services.place AS service_place,' : '') . "
             booking_staff.user_id AS staff_user_id,
             contacts.first_name AS staff_first_name,
-            contacts.last_name AS staff_last_name
+            contacts.last_name AS staff_last_name" . pg_booking_row_took_sql() . "
         FROM bookings
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
         LEFT JOIN booking_staff ON booking_staff.id = bookings.staff_id
@@ -245,7 +280,20 @@ function pg_booking_message_row($id)
 
     $row['staff_name'] = pg_booking_staff_public_name($row['staff_first_name'], $row['staff_last_name']);
 
-    return pg_booking_deposit_rows(array($row))[0];
+    return pg_booking_deposit_rows(pg_booking_rows_took(array($row)))[0];
+}
+
+/**
+ * The rooms and devices a booking's customer is told of (pure): the names of
+ * those it took that are named to customers. A cancelled booking has none any
+ * more, and one hidden from customers is not hinted at.
+ *
+ * @param array $row a row of pg_booking_rows_took()
+ * @return string '' for none
+ */
+function pg_booking_resources_told($row)
+{
+    return ((string) ($row['status'] ?? '') !== 'cancelled') ? trim((string) ($row['resources_told'] ?? '')) : '';
 }
 
 /**
@@ -298,6 +346,7 @@ function pg_booking_message_values($row, $context)
     return array(
         'service'    => (string) ($row['service_name'] ?? ''),
         'staff'      => (string) ($row['staff_name'] ?? ''),
+        'resource'   => pg_booking_resources_told($row),
         'date'       => $times['date'],
         'time'       => $times['time'],
         'zone'       => $times['zone'],
@@ -440,15 +489,40 @@ function pg_booking_message_person($row)
 
 /**
  * A service as a built-in text names it: with the person the booking is for
- * after it, "Haircut (Ayşe Yılmaz)", when there is one to name (pure).
+ * after it, "Haircut (Ayşe Yılmaz)", when there is one to name, and in a text
+ * message with the room, "Haircut (Room 2)" (pure).
  *
  * @param string $service
  * @param string $person  pg_booking_message_person()
+ * @param string $room    pg_booking_resource_short()
  * @return string
  */
-function pg_booking_service_for($service, $person)
+function pg_booking_service_for($service, $person, $room = '')
 {
-    return ((string) $person !== '') ? trim($service . ' (' . $person . ')') : (string) $service;
+    $beside = implode(', ', array_filter(array((string) $person, (string) $room), 'strlen'));
+
+    return ($beside !== '') ? trim($service . ' (' . $beside . ')') : (string) $service;
+}
+
+/**
+ * The rooms and devices as a built-in text message names them (pure): at most
+ * 40 characters, cut at a word, as each character is paid for.
+ *
+ * @param string $names pg_booking_resources_told()
+ * @return string
+ */
+function pg_booking_resource_short($names)
+{
+    $names = trim((string) preg_replace('/\s+/u', ' ', (string) $names));
+
+    if (mb_strlen($names, 'UTF-8') <= 40) {
+        return $names;
+    }
+
+    $cut = mb_substr($names, 0, 40, 'UTF-8');
+    $space = mb_strrpos($cut, ' ', 0, 'UTF-8');
+
+    return rtrim(($space !== false) ? mb_substr($cut, 0, $space, 'UTF-8') : $cut, ' ,') . '...';
 }
 
 /**
@@ -502,7 +576,7 @@ function pg_booking_mail_fields($values)
 
 /**
  * The context of a booking's messages on this site: its zone, formats,
- * address, manage link, for a booking made through a meeting link the staff
+ * place, manage link, for a booking made through a meeting link the staff
  * member's meeting address as it stands now, how to reach the business, and
  * whether the customer can no longer change the booking online.
  *
@@ -517,7 +591,7 @@ function pg_booking_message_context($row)
         'zone'       => date_default_timezone_get(),
         'date_code'  => $date_code,
         'time_code'  => pg_time_format_code(),
-        'place'      => pg_booking_place(),
+        'place'      => pg_booking_place($row),
         'manage_url' => ((string) $row['status'] !== 'cancelled') ? pg_booking_manage_url((int) $row['id'], (string) ($row['manage_token'] ?? '')) : '',
         'meeting_url' => pg_booking_message_meeting_url($row),
         'contact'    => pg_booking_contact(),
@@ -692,7 +766,7 @@ function pg_booking_uid_host($id)
  * a line of the description, and the place when the site has no address.
  *
  * @param array $booking id, start_at, end_at, status, created_at, updated_at,
- *                       service_name, staff_name
+ *                       service_name, staff_name, resources_told
  * @param array $context host (pg_booking_uid_host()), store, place, manage_url,
  *                       meeting_url, person (pg_booking_message_person())
  * @param int   $now     DTSTAMP
@@ -709,6 +783,7 @@ function pg_booking_ics($booking, $context, $now)
     $service = pg_booking_service_for(trim((string) ($booking['service_name'] ?? '')), (string) ($context['person'] ?? ''));
     $store = trim((string) ($context['store'] ?? ''));
     $staff = trim((string) ($booking['staff_name'] ?? ''));
+    $resources = pg_booking_resources_told($booking);
     $manage = (string) ($context['manage_url'] ?? '');
     $meeting = (string) ($context['meeting_url'] ?? '');
     // A URI value is written as it is: one with a space or a control
@@ -722,6 +797,10 @@ function pg_booking_ics($booking, $context, $now)
 
     if ($staff !== '') {
         $description[] = $staff;
+    }
+
+    if ($resources !== '') {
+        $description[] = $resources;
     }
 
     if ($meeting !== '') {
@@ -830,7 +909,7 @@ function pg_booking_event_payload($row, $before = array())
         'staff_id'   => (int) $row['staff_id'],
         'user_id'    => (int) $row['user_id'],
         'name'       => (string) $row['name'],
-        'email'      => (string) $row['email'],
+        'email'      => pg_privacy_shown_address($row['email'], 'api'),
         'start_at'   => $iso($row['start_at']),
         'end_at'     => $iso($row['end_at']),
         'status'     => (string) $row['status'],
@@ -885,7 +964,7 @@ function pg_booking_message_send($row, $event, $hours = 0)
         return;
     }
 
-    if (((string) $row['email'] !== '') && in_array($event, array('rescheduled', 'cancelled'), true)) {
+    if ((pg_privacy_shown_address($row['email']) !== '') && in_array($event, array('rescheduled', 'cancelled'), true)) {
         pg_booking_mail_profile_ensure($action);
     }
 
@@ -922,7 +1001,7 @@ function pg_booking_message_write($row, $event, $hours, $action)
     $values['service'] = pg_tr_data_text($values['service']);
     $person = pg_booking_message_person($row);
 
-    if ((string) $row['email'] !== '') {
+    if (pg_privacy_shown_address($row['email']) !== '') {
         // The name and the account tell apart people who share an address.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
         $contact_id = pg_contact_of_person($row['email'], $row['name'] ?? '', (int) ($row['user_id'] ?? 0));
@@ -951,12 +1030,13 @@ function pg_booking_message_write($row, $event, $hours, $action)
             'name'       => $values['name'],
             'service'    => $values['service'],
             'built_in'   => array(
-                'service'    => pg_booking_service_for($values['service'], $person),
+                'service'    => pg_booking_service_for($values['service'], $person, pg_booking_resource_short($values['resource'])),
                 // In the language the built-in text is written in.
                 'manage_url' => pg_site_lang(function () use ($values, $context) {
                     return pg_booking_sms_manage($values['manage_url'], $context['closed'], $context['contact']);
                 }, true),
             ),
+            'resource'   => $values['resource'],
             'date'       => $values['date'],
             'time'       => $values['time'],
             'manage_url' => $values['manage_url'],
@@ -987,7 +1067,7 @@ function pg_booking_message_ways($event, $row, $mail_actions, $sms_events, $flow
         return $ways;
     }
 
-    if ((trim((string) ($row['email'] ?? '')) !== '') && in_array($action, (array) $mail_actions, true)) {
+    if ((trim(pg_privacy_shown_address($row['email'] ?? '')) !== '') && in_array($action, (array) $mail_actions, true)) {
         $ways[] = 'mail';
     }
 
@@ -995,7 +1075,7 @@ function pg_booking_message_ways($event, $row, $mail_actions, $sms_events, $flow
         $ways[] = 'text';
     }
 
-    if ($flow && (trim((string) ($row['email'] ?? '')) !== '') && !in_array('mail', $ways, true)) {
+    if ($flow && (trim(pg_privacy_shown_address($row['email'] ?? '')) !== '') && !in_array('mail', $ways, true)) {
         $ways[] = 'flow';
     }
 
@@ -1231,7 +1311,7 @@ function pg_booking_message_ways_made($row, $event, $since)
         $ways[] = 'text';
     }
 
-    if (!in_array('mail', $ways, true) && (trim((string) ($row['email'] ?? '')) !== '') && pg_booking_flow_mails(pg_booking_message_action($event))) {
+    if (!in_array('mail', $ways, true) && (trim(pg_privacy_shown_address($row['email'] ?? '')) !== '') && pg_booking_flow_mails(pg_booking_message_action($event))) {
         $ways[] = 'flow';
     }
 

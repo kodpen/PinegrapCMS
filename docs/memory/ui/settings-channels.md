@@ -24,7 +24,7 @@ description: Site Settings › Channels (Workspace) as folded rows: Channel temp
 ## What did the tidy never change?
 - Field and button names, ids and values, the card ids and anchors, the search words, one Save for the pane and what `workspace_channels.save.php` writes.
 - The relay's secret is never printed: the box stays empty with "A secret is stored. Type a new one to replace it." GitHub is connected on Connections only (`ui/connections-one-place.md`).
-- The scan's Channels faults (the filled New template button, mixed labels) were fixed in SC2 and are gone from `plans/settings-scan-findings.md`.
+- The scan's Channels faults (the filled New template button, mixed labels) were fixed in SC2.
 
 ## Where is it tested?
 - `tests/settings_channels_fold_test.php`: lines, pills, the rows keeping the cards' names and search labels, the pane through the fold.

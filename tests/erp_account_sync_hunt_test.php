@@ -43,7 +43,7 @@ function test_erp_account_sync_empty_value_is_not_written_over()
 
 function test_erp_account_sync_align_refuses_an_empty_source()
 {
-	$align = erp_account_sync_hunt_test_section('includes/erp/edoc/account_sync.php', 'erp_edoc_account_align');
+	$align = erp_account_sync_hunt_test_section('includes/erp/edoc/account_sync.php', 'erp_edoc_account_align_now');
 	pg_assert_contains('erp_edoc_account_empty_source_refusal($field, $value)', $align, 'the alignment refuses an empty value in both directions');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_account_sync_item.php');
@@ -53,7 +53,7 @@ function test_erp_account_sync_align_refuses_an_empty_source()
 
 function test_erp_account_sync_unread_write_is_said()
 {
-	$align = erp_account_sync_hunt_test_section('includes/erp/edoc/account_sync.php', 'erp_edoc_account_align');
+	$align = erp_account_sync_hunt_test_section('includes/erp/edoc/account_sync.php', 'erp_edoc_account_align_now');
 	pg_assert_contains("'unchecked' => \$unchecked", $align, 'the alignment says when the card could not be read back');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_account_sync_item.php');

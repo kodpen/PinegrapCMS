@@ -14,6 +14,6 @@ module: widgets_list_search
 - The rows are found by SQL, the lists of codes are read once a request and taken apart in PHP: 80 ms for 3,000 records with 30,000 rows, against 800 ms in SQL. Each further typed word adds about 80 ms.
 
 ## What is not searched?
-- The rows' other fields, and the site search (`collection-rows.md`, "What is left out").
+- The rows' other fields. The site search reads all the page shows of them (`site-search-record-rows.md`).
 
 Tests: `tests/form_list_search_rows_test.php`.

@@ -114,6 +114,23 @@ function pg_feedback_filter_takes($touchpoint, $filter, $subject_id)
 }
 
 /**
+ * The sending hours as the survey's form says them, on the site's clock:
+ * "09:00" and "20:00", or "9:00 AM" and "8:00 PM". Pure but for lang().
+ *
+ * @param string|null $time_format 'twenty_four_hours' or 'twelve_hours'; TIME_FORMAT when null
+ * @return string
+ */
+function pg_feedback_hours_text($time_format = null)
+{
+    $clock = pg_time_format_code($time_format);
+
+    return lang(array('string' => 'Sent between {var:1} and {var:2}, site time.', 'vars' => array(
+        date($clock, mktime(PG_FEEDBACK_HOUR_FROM, 0, 0, 1, 1, 2026)),
+        date($clock, mktime(PG_FEEDBACK_HOUR_TO, 0, 0, 1, 1, 2026)),
+    )));
+}
+
+/**
  * The first moment at or after $at inside the sending hours of the zone:
  * the time itself between 09:00 and 20:00, else the next 09:00. Pure.
  *
@@ -191,8 +208,9 @@ function pg_feedback_queue_row(array $survey, array $record, array $facts, $now,
  * What a due row's record says now: 'send', 'wait' (a form whose field has
  * not taken the chosen value yet, for at most 90 days) or 'cancel' (the
  * record is gone, the booking is no longer done, the ticket void, the order
- * cancelled or its review request went in the last 30 days, the
- * conversation opened again, the queue number's personal fields cleared).
+ * cancelled, refunded in whole or its review request went in the last 30
+ * days, the conversation opened again, the queue number's personal fields
+ * cleared).
  * Pure.
  *
  * @param string $type    feedback_responses.record_type
@@ -216,13 +234,19 @@ function pg_feedback_record_verdict($type, array $facts, array $filter, $created
         case 'ticket':
             return ($state === 'void') ? 'cancel' : 'send';
         case 'order':
-            return (($state === 'cancelled') || !empty($facts['review_requested'])) ? 'cancel' : 'send';
+            return (($state === 'cancelled') || !empty($facts['refunded']) || !empty($facts['review_requested'])) ? 'cancel' : 'send';
         case 'conversation':
             return ($state === 'closed') ? 'send' : 'cancel';
         case 'queue':
             // A number whose personal fields the keep period cleared asks nobody.
             return (($state === 'served') && empty($facts['cleared_at'])) ? 'send' : 'cancel';
         case 'form':
+            // The order behind the record was cancelled or its ticket given
+            // back: nobody was there to ask.
+            if (in_array($state, array('order_cancelled', 'given_back'), true)) {
+                return 'cancel';
+            }
+
             if ((int) ($filter['field'] ?? 0) <= 0) {
                 return 'send';
             }
@@ -513,8 +537,8 @@ function pg_feedback_course_member(array $data)
  * contact_id, subject_id (service, event, course, form page or mail box),
  * staff_user_id (a booking's staff user), state (booking status, ticket
  * state, order status, conversation status), and for a form the value of
- * $field_id, for an order whether its review request went in the last 30
- * days. array() when the record is gone.
+ * $field_id, for an order whether every unit of it was refunded and whether
+ * its review request went in the last 30 days. array() when the record is gone.
  *
  * @param string $type
  * @param int    $id
@@ -574,6 +598,8 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
                 WHERE forms.id = '" . $id . "'");
 
             if (is_array($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+                $row['state'] = (string) (pg_order_made_states(array($id))[(int) $id]['state'] ?? '');
                 $row['email'] = ((string) $row['email'] !== '') ? $row['email'] : $row['user_email'];
                 $row['value'] = ($field_id > 0) ? (string) db_value("SELECT data FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field_id . "' LIMIT 1") : '';
             }
@@ -585,6 +611,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             if (is_array($row)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
                 $row['email'] = pg_order_mail_address($id);
+                $row['refunded'] = pg_return_order_fully_refunded($id);
                 $row['review_requested'] = (bool) db_value(
                     "SELECT id FROM email_campaigns
                     WHERE (action = 'order_review_request') AND (order_id = '" . $id . "') AND (status <> 'cancelled')

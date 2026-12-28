@@ -1,0 +1,274 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The addresses that open a paper of an erased person without a sign-in:
+ * the public address of an invoice, the guest links of a quote, the link of
+ * a cart quote, the link of an approval they were asked for, and the signed
+ * links to an order's tickets and to the proofs of its lines. An erasure
+ * takes all of them out of use; the papers stay for the staff, who may make
+ * a new address later.
+ *
+ * The first four keep a hash of their token, which is cleared or replaced.
+ * The last two are worked out from the order each time: the order of an
+ * erased person (pg_privacy_order_erased()) signs differently, so nothing
+ * is written for them.
+ *
+ * Loaded where it is needed (require_once), not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The addresses in use, by what they open. Read before the erasure writes.
+ *
+ * @param array $scope  see pg_privacy_erase_scope()
+ * @return array  invoices (invoice ids), quotes (erp_quote_links id =>
+ *                quote id), cart_quotes, approvals (ids), tickets (order
+ *                ids), proofs (order line ids)
+ */
+function pg_privacy_public_addresses(array $scope)
+{
+    $open = array('invoices' => array(), 'quotes' => array(), 'cart_quotes' => array(), 'approvals' => array(), 'tickets' => array(), 'proofs' => array());
+    $account = _pg_privacy_export_in('account_id', $scope['account_ids']);
+    $contact = _pg_privacy_export_in('contact_id', $scope['contact_ids']);
+    $order = _pg_privacy_export_in('order_id', $scope['order_ids']);
+
+    if (($account !== '') && pg_schema_has('erp_invoices', 'public_token_hash')) {
+        $open['invoices'] = _pg_privacy_export_ids(db_values("SELECT id FROM erp_invoices WHERE public_token_hash <> '' AND " . $account));
+    }
+
+    if (($account !== '') && pg_schema_has('erp_quote_links', 'revoked_at')) {
+        foreach (db_items("SELECT id, quote_id FROM erp_quote_links WHERE revoked_at = 0 AND quote_id IN (SELECT id FROM erp_quotes WHERE " . $account . ")") as $row) {
+            $open['quotes'][(int) $row['id']] = (int) $row['quote_id'];
+        }
+    }
+
+    if (($contact !== '') && pg_schema_has('cart_quotes', 'token_hash')) {
+        $open['cart_quotes'] = _pg_privacy_export_ids(db_values("SELECT id FROM cart_quotes WHERE " . $contact));
+    }
+
+    if (pg_schema_has('ws_approval_guests', 'token_hash')) {
+        $where = pg_privacy_erase_where(array('email' => 'emails'), $scope, 'ws_approval_guests');
+        $open['approvals'] = ($where !== '') ? _pg_privacy_export_ids(db_values("SELECT id FROM ws_approval_guests WHERE expires_at > '" . time() . "' AND (" . $where . ")")) : array();
+    }
+
+    if (($order !== '') && pg_schema_has('event_tickets', 'order_id')) {
+        $open['tickets'] = _pg_privacy_export_ids(db_values("SELECT DISTINCT order_id FROM event_tickets WHERE " . $order));
+    }
+
+    if (($order !== '') && pg_schema_has('order_item_proofs', 'order_id')) {
+        $open['proofs'] = _pg_privacy_export_ids(db_values("SELECT DISTINCT order_item_id FROM order_item_proofs WHERE " . $order));
+    }
+
+    return $open;
+}
+
+/**
+ * Takes the addresses out of use, for the entry public_addresses of
+ * pg_privacy_erase_tables(). An invoice's goes as the button "Take the
+ * address back" takes it.
+ *
+ * @param array $open   pg_privacy_public_addresses()
+ * @param bool  $apply  false counts them
+ * @return int how many
+ */
+function pg_privacy_public_addresses_close(array $open, $apply)
+{
+    if ($apply && (!empty($open['invoices']) || !empty($open['quotes']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+        foreach ($open['invoices'] as $id) {
+            erp_invoice_public_link_revoke($id);
+        }
+
+        foreach ($open['quotes'] as $id => $quote_id) {
+            erp_quote_link_drop($quote_id, $id);
+        }
+    }
+
+    // These two always hold a hash, each its own: one that no address opens.
+    foreach ($apply ? array('cart_quotes' => 'cart_quotes', 'approvals' => 'ws_approval_guests') : array() as $kind => $table) {
+        foreach ($open[$kind] ?? array() as $id) {
+            db("UPDATE " . $table . " SET token_hash = '" . hash('sha256', random_bytes(32)) . "', token_hint = '' WHERE id = '" . (int) $id . "'");
+        }
+    }
+
+    return array_sum(array_map('count', $open));
+}
+
+/**
+ * What the person still has before them, for whoever runs the erasure to
+ * read before it: the tickets of events not over yet, a cart quote still
+ * open, an approval still waiting for them, a proof not yet answered, and a
+ * subscription still running. Coming bookings have a card of their own
+ * (pg_privacy_erase_bookings_card()). Read before the erasure writes.
+ *
+ * @param array $open   pg_privacy_public_addresses()
+ * @param array $scope  see pg_privacy_erase_scope()
+ * @param int   $now
+ * @return array[]  kind, text, count, url ('' for no screen)
+ */
+function pg_privacy_coming(array $open, array $scope, $now)
+{
+    $coming = array();
+
+    if ($open['tickets']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+
+        foreach (db_items("SELECT calendar_event_id, recurrence_number, product_id, MIN(order_item_id) AS order_item_id, COUNT(*) AS tickets FROM event_tickets
+            WHERE state = 'valid' AND " . _pg_privacy_export_in('order_id', $open['tickets']) . "
+            GROUP BY calendar_event_id, recurrence_number, product_id ORDER BY calendar_event_id, recurrence_number, product_id") as $row) {
+            $event_id = (int) $row['calendar_event_id'];
+
+            // A series ticket is over with its last date.
+            if ($event_id > 0) {
+                $dates = pg_check_in_ticket_for_dates($row, pg_event_ticket_row_is_series($row) ? pg_event_ticket_series($event_id) : null);
+                $last = get_calendar_event($event_id, end($dates));
+
+                if (!is_array($last) || pg_event_ticket_event_over($last, $now)) {
+                    continue;
+                }
+            }
+
+            $coming[] = array('kind' => 'tickets', 'text' => pg_check_in_ticket_for($row), 'count' => (int) $row['tickets'],
+                'url' => ($event_id > 0) ? 'edit_calendar_event.php?id=' . $event_id : 'edit_product.php?id=' . (int) $row['product_id']);
+        }
+    }
+
+    foreach ($open['cart_quotes'] ? db_items("SELECT id, valid_until FROM cart_quotes WHERE status = 'open' AND (valid_until = 0 OR valid_until >= '" . (int) $now . "') AND " . _pg_privacy_export_in('id', $open['cart_quotes']) . " ORDER BY id") : array() as $row) {
+        $coming[] = array('kind' => 'cart_quotes', 'text' => '#' . (int) $row['id'], 'count' => 1, 'url' => 'view_cart_quotes.php?id=' . (int) $row['id']);
+    }
+
+    foreach ($open['approvals'] ? db_items("SELECT a.title FROM ws_approval_guests g INNER JOIN ws_approvals a ON a.id = g.approval_id
+        WHERE g.decision = 'pending' AND a.outcome = 'open' AND " . _pg_privacy_export_in('g.id', $open['approvals']) . " ORDER BY g.id") : array() as $row) {
+        $coming[] = array('kind' => 'approvals', 'text' => (string) $row['title'], 'count' => 1, 'url' => '');
+    }
+
+    foreach ($open['proofs'] ? db_items("SELECT p.order_id, o.order_number, COUNT(*) AS proofs FROM order_item_proofs p INNER JOIN orders o ON o.id = p.order_id
+        WHERE p.status = 'sent' AND o.status NOT IN ('incomplete', 'cancelled', 'canceled') AND " . _pg_privacy_export_in('p.order_item_id', $open['proofs']) . " GROUP BY p.order_id, o.order_number ORDER BY p.order_id") : array() as $row) {
+        $coming[] = array('kind' => 'proofs', 'text' => '#' . (int) $row['order_number'], 'count' => (int) $row['proofs'], 'url' => 'view_order.php?id=' . (int) $row['order_id']);
+    }
+
+    $where = pg_schema_has('subscriptions', 'user_id') ? pg_privacy_erase_where(pg_privacy_erase_tables()['subscriptions']['find'], $scope, 'subscriptions') : '';
+
+    foreach (($where !== '') ? db_items("SELECT id, product_id FROM subscriptions WHERE status <> 'ended' AND (" . $where . ") ORDER BY id") : array() as $row) {
+        $product = db_item("SELECT name, short_description FROM products WHERE id = '" . (int) $row['product_id'] . "'");
+        $name = is_array($product) ? trim((string) (((string) $product['short_description'] !== '') ? $product['short_description'] : $product['name'])) : '';
+        $coming[] = array('kind' => 'subscriptions', 'text' => ($name !== '') ? $name : '#' . (int) $row['id'], 'count' => 1, 'url' => 'view_subscriptions.php?id=' . (int) $row['id']);
+    }
+
+    return $coming;
+}
+
+/**
+ * The names of the kinds, each with what the erasure does to it.
+ *
+ * @return array
+ */
+function pg_privacy_coming_labels()
+{
+    return array(
+        'tickets'       => lang('Tickets: they still admit, their link closes'),
+        'cart_quotes'   => lang('Cart quote: its link closes'),
+        'approvals'     => lang('Approval waiting for them: its link closes'),
+        'proofs'        => lang('Proof waiting for their answer: its link closes'),
+        'subscriptions' => lang('Subscription: it ends'),
+    );
+}
+
+/**
+ * What stays the person's, and what the staff may do.
+ *
+ * @return string
+ */
+function pg_privacy_coming_words()
+{
+    return lang('The person keeps the right to enter with the ticket code they already hold. The erasure sends them nothing: decide yourself whether to write to them. The staff can make a new link on the order or the cart quote; the old ones stay closed.');
+}
+
+/**
+ * The card of the erasure screen.
+ *
+ * @param array[] $coming  pg_privacy_coming()
+ * @param bool    $done
+ * @return string '' for none
+ */
+function pg_privacy_coming_card(array $coming, $done)
+{
+    $labels = pg_privacy_coming_labels();
+    $rows = '';
+
+    foreach ($coming as $row) {
+        $text = h($row['text']);
+        $rows .= '
+                            <tr>
+                                <td class="text-break">' . (($row['url'] !== '') ? '<a href="' . h($row['url']) . '" class="pg-link-body-emphasis">' . $text . '</a>' : $text) . '<div class="pg-text-meta">' . h($labels[$row['kind']]) . '</div></td>
+                                <td class="text-end">' . pg_format_number((int) $row['count'], 0) . '</td>
+                            </tr>';
+    }
+
+    return ($rows === '') ? '' : '
+            <div class="card overflow-hidden mb-12">
+                <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
+                    <span>' . h($done ? lang('Was still to come for the person') : lang('Still to come for the person')) . '</span>
+                </div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table table-hover mb-0 pg-card-table pg-card-table-fit">
+                        <thead>
+                            <tr>
+                                <th>' . h(lang('Name')) . '</th>
+                                <th class="text-end">' . h(lang('Quantity')) . '</th>
+                            </tr>
+                        </thead>
+                        <tbody>' . $rows . '
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-body pg-text-meta">' . h(pg_privacy_coming_words()) . '</div>
+            </div>';
+}
+
+/**
+ * The new links of an erased person's order, for the staff to copy on View
+ * Order: its tickets and the proofs of its lines. They carry none of the
+ * erased values, and the links sent before stay closed.
+ *
+ * @param int   $order_id
+ * @param array $order  billing_email_address, billing_first_name
+ * @return array  label => address; none for an order nobody was erased from
+ */
+function pg_privacy_order_new_links($order_id, array $order)
+{
+    $links = array();
+
+    if (!pg_privacy_order_erased($order)) {
+        return $links;
+    }
+
+    if (pg_event_tickets_ready() && (int) db_value("SELECT COUNT(*) FROM event_tickets WHERE order_id = '" . (int) $order_id . "' AND state = 'valid'")) {
+        $links[lang('New tickets link')] = pg_event_tickets_url($order_id);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_buyer.php');
+
+    foreach (pg_order_proofs_ready() ? db_values("SELECT DISTINCT order_item_id FROM order_item_proofs WHERE order_id = '" . (int) $order_id . "'") : array() as $line_id) {
+        $line = pg_order_proof_line($line_id);
+        $url = ($line && pg_order_proof_order_open($line['order_status'])) ? pg_order_proof_page_url($line, true) : '';
+
+        if ($url !== '') {
+            $links[lang(array('string' => 'New proof link, line {var:1}', 'vars' => (int) $line_id))] = URL_SCHEME . HOSTNAME_SETTING . $url;
+        }
+    }
+
+    return array_filter($links, 'strlen');
+}

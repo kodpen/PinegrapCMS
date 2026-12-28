@@ -26,6 +26,8 @@
 
 include('init.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
 pg_error_throws(true);
 
 /**

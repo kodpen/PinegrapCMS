@@ -41,12 +41,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 function ws_nav_groups($viewer, $flags = null)
 {
     if ($flags === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_feed.php');
+
         $flags = array(
             'notes'         => function_exists('ws_notes_ready') && ws_notes_ready(),
             // Every member keeps tables of their own (wtables.php); the
             // place that lists them is named Data.
             'wtables'       => function_exists('ws_wtables_ready') && ws_wtables_ready(),
-            'calendar_feed' => function_exists('ws_calendar_feed_ready') && ws_calendar_feed_ready(),
+            'calendar_feed' => ws_calendar_feed_ready(),
             // Staff's scheduled actions, until Flows lists them
             // (ws_flows_scheduled()); their scheduled messages stay here.
             'actions'       => function_exists('ws_can_schedule') && ws_can_schedule($viewer)
@@ -61,9 +63,9 @@ function ws_nav_groups($viewer, $flags = null)
             // A booking staff member's own meeting link (booking_link_screen.php).
             'meeting_link'  => function_exists('pg_booking_link_screen_member') && isset($viewer['id'])
                 && (pg_booking_link_screen_member((int) $viewer['id']) !== null),
-            // The general memory the agent channels share, for whoever may
-            // post in one of them (channel_memory.php).
-            'memory'        => function_exists('ws_memory_general_can') && ws_memory_general_can($viewer),
+            // The Memory screen, for whoever reads the general memory
+            // (channel_memory.php).
+            'memory'        => function_exists('ws_memory_general_reach') && ws_memory_general_reach($viewer, false),
         );
     }
 
@@ -125,10 +127,10 @@ function ws_nav_groups($viewer, $flags = null)
         $groups['more'][] = array('key' => 'meeting_link', 'label' => lang('My meeting link'), 'icon' => 'bi-person-video3', 'url' => $base . 'workspace_meeting_link.php');
     }
 
-    // Read outside a channel too, so a new agent channel finds what the
-    // old ones kept; it opens as a drawer on the channel screen.
+    // The general memory and the person's own, read outside a channel; it
+    // opens as a drawer on the channel screen.
     if (!empty($flags['memory'])) {
-        $groups['more'][] = array('key' => 'memory', 'label' => lang('General memory'), 'icon' => 'bi-journal-bookmark', 'url' => $base . 'workspace.php?view=home&panel=memory');
+        $groups['more'][] = array('key' => 'memory', 'label' => lang('Memory'), 'icon' => 'bi-journal-bookmark', 'url' => $base . 'workspace.php?view=home&panel=memory');
     }
 
     $groups['more'][] = array('key' => 'archived', 'label' => lang('Archived channels'), 'icon' => 'bi-archive', 'url' => $base . 'workspace.php?view=home&panel=archived');
@@ -229,6 +231,8 @@ function ws_side_js_keys()
  */
 function ws_side_js_strings()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+
     $all = array_merge(
         array(
             'dm_title'    => lang('Direct messages'),
@@ -239,14 +243,14 @@ function ws_side_js_strings()
             // A direct message's row while its person is live in a call.
             'side_in_call' => lang('In a call'),
             // One section for the person's direct messages, their talks
-            // with the assistants and AI Chat.
+            // with the assistants.
             'side_chats'  => lang('Chats'),
             // A group with no channel, one quiet line.
             'side_group_none' => lang('No channels yet'),
             // The Channels heading's "+" while it opens a menu.
             'side_channels_add' => lang('New channel or group'),
             'side_find'   => lang('Search or go to'),
-            'side_join'   => ws_js_template('{var:1} channels you could join', 1),
+            'side_join'   => ws_js_template('{var:1} channel{suffix:1} you could join', 1),
             'side_draft'  => lang('Unsent draft'),
             'side_unread' => lang('Unread messages'),
             'side_due'    => ws_js_template('{var:1} due today or before', 1),
@@ -260,7 +264,7 @@ function ws_side_js_strings()
             // row over the discussions behind the first ones.
             'side_branch_hide' => lang('Hide discussions'),
             'side_branch_show' => lang('Show discussions'),
-            'side_branch_more' => ws_js_template('{var:1} more discussions', 1),
+            'side_branch_more' => ws_js_template('{var:1} more discussion{suffix:1}', 1),
             'side_branch_less' => lang('Show less'),
             // The All / Unread filter, Mark all as read and the keys.
             'side_filter'     => lang('Show'),
@@ -268,7 +272,7 @@ function ws_side_js_strings()
             'side_unread_tab' => lang('Unread'),
             'side_keys'       => lang('Alt+Up and Alt+Down: the channel before or after; with Shift: the next unread one'),
             'side_read_all'   => lang('Mark all as read'),
-            'side_read_ask'   => ws_js_template('Mark {var:1} conversations as read?', 1),
+            'side_read_ask'   => ws_js_template('Mark {var:1} conversation{suffix:1} as read?', 1),
             'side_read_yes'   => lang('Mark as read'),
             'side_all_read'   => lang('Everything is read'),
             // The talks-only list (the Workspace off): its search field
@@ -283,7 +287,7 @@ function ws_side_js_strings()
         ws_js_strings(),
         ws_threads_js_strings(),
         ws_groups_js_strings(),
-        function_exists('ws_palette_js_strings') ? ws_palette_js_strings() : array()
+        ws_palette_js_strings()
     );
 
     $out = array();

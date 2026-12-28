@@ -234,8 +234,19 @@ if (!$_POST) {
         $delete_button = '<li class="sd-design-menu-del"><hr class="menu-divider"><button type="button" id="sd-delete-style" class="menu-item sd-menu-item-danger no-submit" data-confirm-content="' . h($del_message) . '"><span class="bi bi-trash me-3" aria-hidden="true"></span>' . lang('Delete') . '</button></li>';
     }
 
-    $active = isset($_GET['page']) ? (int)$_GET['page'] : 0;
-    if ($active <= 0 && !empty($pages)) $active = (int)$pages[0]['page_id'];
+    // A page this person may not edit is not opened by its address either.
+    $active = (isset($_GET['page']) && is_scalar($_GET['page'])) ? (int)$_GET['page'] : 0;
+    if (!$component && !empty($pages)) {
+        $open = pg_designer_open_page($pages, $active, $user);
+        if ($open['page_id'] === 0) {
+            $liveform->remove_form();
+            output_error(lang('You do not have the right to edit any page of this design.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 403);
+        }
+        if ($open['refused'] !== '') {
+            $liveform->add_warning(h($open['refused']));
+        }
+        $active = $open['page_id'];
+    }
 
     pg_designer_screen_render(array(
         'mode'           => 'edit',

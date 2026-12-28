@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php';
 require_once PG_FUNCTIONS_DIR . '/includes/api/resources/returns.php';
 
 function returns_taken_up_test_row(array $change = array())

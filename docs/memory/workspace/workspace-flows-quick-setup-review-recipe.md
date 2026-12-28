@@ -7,7 +7,7 @@ module: messages_automatic
 ## Why are there two recipes?
 - Architect (2026-12-25, #20579): "Ask for a review" starts on `order.delivered`; a shop that started the old recipe keeps it and its card says what it does; the new card says that it waits for the order to be marked delivered.
 - Before, one recipe "Thank, then ask for a review" started on `order.created` and asked "How was your order?" seven days later, also of an order unpaid or not delivered.
-- `thank_order`: one e-mail on `order.created`. `ask_review`: `order.delivered`, wait 7 days, a marketing e-mail. Both in `ws_flow_quick_recipes()`.
+- `thank_order`: one e-mail on `order.created`. `ask_review`: `order.delivered`, wait 7 days, a marketing e-mail. Both in `flow_recipes/orders.php`.
 
 ## What of a shop that started the old one?
 - A made flow is tied to no recipe, so nothing of it changes: it runs, is paused and started again in its row on Communication › Automatic sends. No card offers the old recipe any more.

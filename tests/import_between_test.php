@@ -85,7 +85,7 @@ function test_import_between_two_shops_one_handle()
     }
 
     foreach (array('same_sku', 'same_title', 'same_variant') as $case) {
-        pg_assert_same(array('id' => 76, 'gone' => false), $a[$case], $case);
+        pg_assert_same(array('id' => 76, 'gone' => false, 'binned' => false), $a[$case], $case);
     }
 
     pg_assert_same(null, $a['other_product'], 'another shop\'s product under the handle');

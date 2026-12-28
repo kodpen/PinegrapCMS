@@ -201,6 +201,9 @@ function pg_cart_form_answers($order_item_ids)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
+    // The answers of a bundle's parts are not the line's own form's.
     return pg_cart_form_answer_groups(db_items(
         "SELECT
             form_data.order_item_id,
@@ -210,7 +213,7 @@ function pg_cart_form_answers($order_item_ids)
             form_fields.type
         FROM form_data
         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-        WHERE form_data.order_item_id IN ($ids)
+        WHERE form_data.order_item_id IN ($ids)" . pg_form_data_part_sql(0) . "
         ORDER BY form_data.id"));
 }
 
@@ -302,10 +305,14 @@ function pg_cart_form_answer_chunks($rows, $max_rows = 200, $max_bytes = 250000)
  * @param mixed $order_id
  * @param mixed $order_item_id
  * @param array $rows quantity_number, form_field_id, data, name, type
+ * @param int   $part the part of a set they are for, 0 for the line's own form
  * @return bool false when a query failed
  */
-function pg_cart_form_answers_store($order_id, $order_item_id, $rows)
+function pg_cart_form_answers_store($order_id, $order_item_id, $rows, $part = 0)
 {
+    $part_column = ($part > 0) ? ', part_product_id' : '';
+    $part_value = ($part > 0) ? ", '" . (int) $part . "'" : '';
+
     foreach (pg_cart_form_answer_chunks($rows) as $chunk) {
         $values = array();
 
@@ -322,8 +329,8 @@ function pg_cart_form_answers_store($order_id, $order_item_id, $rows)
                 form_field_id,
                 data,
                 name,
-                type)
-            VALUES " . implode(', ', array_fill(0, count($chunk), '(?, ?, ?, ?, ?, ?, ?)')), $values);
+                type" . $part_column . ")
+            VALUES " . implode(', ', array_fill(0, count($chunk), '(?, ?, ?, ?, ?, ?, ?' . $part_value . ')')), $values);
 
         if (!$stored) {
             return false;

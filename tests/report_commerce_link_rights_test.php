@@ -28,9 +28,16 @@ function test_order_report_order_numbers_link_only_for_commerce()
 {
 	$source = report_commerce_link_rights_source('view_order_report.php');
 
-	pg_assert_contains('$can_open_orders = (defined(\'USER_MANAGE_ECOMMERCE\') && USER_MANAGE_ECOMMERCE);', $source, 'order right read once');
-	pg_assert_contains("if (!\$can_open_orders) {\n            return h(\$order['order_number']);", $source, 'plain order number without the right');
-	pg_assert_same(4, substr_count($source, "' . \$output_order_number(\$order) . '"), 'the four detail rows use the guarded cell');
+	pg_assert_contains('$orders_back = pg_order_report_back($orders_view[\'report\']);', $source, 'order right read once');
+	pg_assert_contains('pg_order_report_order_row($order, $view, $orders_back)', $source, 'the rows of every level are drawn with it');
+	pg_assert_same(0, substr_count($source, "'view_order.php?id='"), 'the screen builds no order url itself');
+
+	// The later orders of a group ask the same right.
+	$source = report_commerce_link_rights_source('includes/panel/lists.php');
+	pg_assert_contains("pg_order_report_order_row(\$orders[(int) \$id], \$view, pg_order_report_back(\$view['report']))", $source);
+
+	$source = report_commerce_link_rights_source('includes/fn/order_report_rows.php');
+	pg_assert_contains("if (!defined('USER_MANAGE_ECOMMERCE') || !USER_MANAGE_ECOMMERCE) {\n        return '';", $source, 'no address without the right');
 	pg_assert_same(1, substr_count($source, "'view_order.php?id='"), 'one place builds the order url');
 	pg_assert_same(0, substr_count($source, "<a href=\"' . h(\$output_link_url) . '\">"), 'no unguarded order link');
 }

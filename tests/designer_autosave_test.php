@@ -7,7 +7,8 @@
  * a write that does not fit makes room by removing the oldest other
  * entries, a save removes the entries of the pages it wrote only once the
  * server has them (a refused save keeps the work), and a reply that is not
- * the editor's JSON says the session may have changed. The helpers are cut
+ * the editor's JSON says the session may have changed, and the question
+ * that offers an entry names what is open. The helpers are cut
  * out of the source and run under Node against a storage with a size
  * limit; on a machine without Node those cases are skipped.
  *
@@ -179,10 +180,11 @@ function test_designer_autosave_forget_after_save()
 {
 	$answer = designer_autosave_test_run(<<<'JS'
 var s = Store(1e9), START = NOW;
-s.setItem(key('new', 'new1'), rec(START - 500));
-s.setItem(key('new', 'new1731400000000_1'), rec(START + 900));
-s.setItem(key('new', 'new1731400000000_2'), rec(START - 100));
-s.setItem(key(837, 'new1'), rec(START - 100));
+_sdAutosaveWin = 'me';
+s.setItem(key('new', 'new1~me'), rec(START - 500));
+s.setItem(key('new', 'new1731400000000_1~me'), rec(START + 900));
+s.setItem(key('new', 'new1731400000000_2~me'), rec(START - 100));
+s.setItem(key(837, 'new1~me'), rec(START - 100));
 _sdAutosaveForget(s, 'new', ['new1', 'new1731400000000_1'], START);
 console.log(JSON.stringify(s.keys()));
 JS
@@ -193,10 +195,64 @@ JS
 	}
 
 	pg_assert_same(array(
-		'pinegrap_designer_autosave_v2:837:new1',
-		'pinegrap_designer_autosave_v2:new:new1731400000000_1',
-		'pinegrap_designer_autosave_v2:new:new1731400000000_2',
+		'pinegrap_designer_autosave_v2:837:new1~me',
+		'pinegrap_designer_autosave_v2:new:new1731400000000_1~me',
+		'pinegrap_designer_autosave_v2:new:new1731400000000_2~me',
 	), $answer);
+}
+
+// Two windows on one page keep an entry each: both are offered, newest
+// first, and a save removes its own window's. One loaded here goes with the
+// save, unless the window it came from wrote it again.
+function test_designer_autosave_one_entry_a_window()
+{
+	$answer = designer_autosave_test_run(<<<'JS'
+var s = Store(1e9), page = key(7, 'p1');
+_sdAutosaveWin = 'two';
+s.setItem(page, rec(NOW - 900));
+s.setItem(page + '~one', rec(NOW - 500));
+s.setItem(page + '~two', rec(NOW - 100));
+s.setItem(key(7, 'p11~one'), rec(NOW - 100));
+var out = { offered: _sdAutosaveOfPage(s, page).map(function (e) { return e.key.slice(page.length); }) };
+_sdAutosaveForget(s, 7, ['p1'], NOW);
+out.saved = _sdAutosaveOfPage(s, page).map(function (e) { return e.key.slice(page.length); });
+_sdAutosaveTaken[page + '~one'] = { ts: NOW - 500, at: NOW - 50 };
+_sdAutosaveTaken[page] = { ts: NOW - 1000, at: NOW - 50 };
+_sdAutosaveForget(s, 7, ['p1'], NOW);
+out.loaded = _sdAutosaveOfPage(s, page).map(function (e) { return e.key.slice(page.length); });
+out.other = s.getItem(key(7, 'p11~one')) !== null;
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('~two', '~one', ''), $answer['offered']);
+	pg_assert_same(array('~one', ''), $answer['saved'], 'the other window keeps its work');
+	pg_assert_same(array(''), $answer['loaded'], 'what was loaded here is stored now; an entry written again since stays');
+	pg_assert_true($answer['other'], 'a page whose id starts the same is another page');
+}
+
+// The entries do not pile up: the newest five of a page and forty in all.
+function test_designer_autosave_keeps_the_newest()
+{
+	$answer = designer_autosave_test_run(<<<'JS'
+var s = Store(1e9);
+for (var i = 0; i < 8; i++) s.setItem(key(7, 'p1~w' + i), rec(NOW - i * 1000));
+var one = _sdAutosaveSweep(s, NOW), left = s.keys().map(function (k) { return k.split('~')[1]; });
+for (var j = 0; j < 60; j++) s.setItem(key(7, 'p' + (100 + j) + '~w'), rec(NOW - 100000 - j));
+_sdAutosaveSweep(s, NOW);
+console.log(JSON.stringify({ gone: one, left: left, all: s.length, newest: s.getItem(key(7, 'p1~w0')) !== null, oldest: s.getItem(key(7, 'p159~w')) }));
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('gone' => 3, 'left' => array('w0', 'w1', 'w2', 'w3', 'w4'), 'all' => 40, 'newest' => true, 'oldest' => null), $answer);
 }
 
 // Where the editor calls them: the save no longer removes the entry before
@@ -240,4 +296,61 @@ function test_designer_save_reply_not_json()
 	$save = designer_autosave_test_function(designer_autosave_test_source(), '_sdSaveRefusal');
 	pg_assert_contains("(res.data ? _sdT('Publishing failed.')", $save, 'the generic text is kept for a JSON reply without a message');
 	pg_assert_contains("_sdT('The server did not answer as the editor expects: your session may have ended", $save, 'a reply that is not JSON names the session');
+}
+
+// The "Unsaved work" question says the name as it is written, escaped once,
+// and names what is open: the design, or the shared component opened on its
+// own, whose entry carries the name of the design behind it. The Autosave
+// rows of History take the same name.
+function test_designer_autosave_names_what_is_open()
+{
+	$source = designer_autosave_test_source();
+	$parts = '';
+
+	foreach (array('_sdComponentOnly', '_sdAutosaveName', 'checkAutosaveRestore', '_showAutosavePrompt') as $name) {
+		$part = designer_autosave_test_function($source, $name);
+		pg_assert_true($part !== '', $name . '() is found');
+		$parts .= $part;
+	}
+
+	$from = strpos($source, '        function _readAutosavesAsSnapshots() {');
+	$to = ($from !== false) ? strpos($source, "\n        }\n", $from) : false;
+	pg_assert_true($to !== false, 'the Autosave rows are found');
+	$parts .= substr($source, (int) $from, (int) $to + 11 - (int) $from);
+
+	$answer = designer_autosave_test_run(<<<'JS'
+var made, _design, _sharedCache = {}, store = Store(1e9);
+var window = { PGWsDates: { text: function () { return '27.12.2026 02:04'; } } };
+var document = {
+	createElement: function () { made = { innerHTML: '', querySelector: function () { return { addEventListener: function () {} }; } }; return made; },
+	body: { appendChild: function () {} }
+};
+function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function _sdT(k, v) { return v === undefined ? k : k.replace('{var}', v); }
+function _sdAutosaveStore() { return store; }
+function _sdAutosavePageKey() { return key(770, 'c170'); }
+function _autosaveKey() { return key(770, 'c170') + '~w2'; }
+var entry = JSON.parse(rec(Date.now()));
+entry.styleName = 'Fish & "Chips" <b>';
+store.setItem(key(770, 'c170') + '~w1', JSON.stringify(entry));
+function ask(design, shared) {
+	_design = design; _sharedCache = shared; made = null;
+	checkAutosaveRestore(false);
+	return [made && made.innerHTML.match(/sd-autosave-msg">(.*?)<\/div>/)[1], _readAutosavesAsSnapshots()[0].name];
+}
+console.log(JSON.stringify({
+	design: ask({ styleId: 770 }, {}),
+	component: ask({ styleId: 770, componentOnly: { id: 170, name: 'Header' } }, { 170: { name: 'Site header', tree: {} } }),
+	notRead: ask({ styleId: 770, componentOnly: { id: 170, name: 'Header' } }, {})
+}));
+JS
+	 . "\n" . $parts);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('An autosave from 27.12.2026 02:04 · &quot;Fish &amp; &quot;Chips&quot; &lt;b&gt;&quot; was found. Load it?', 'Autosave · Fish & "Chips" <b>'), $answer['design'], 'the design, escaped once');
+	pg_assert_same(array('An autosave from 27.12.2026 02:04 · &quot;Site header&quot; was found. Load it?', 'Autosave · Site header'), $answer['component'], 'the component opened on its own');
+	pg_assert_same(array('An autosave from 27.12.2026 02:04 · &quot;Header&quot; was found. Load it?', 'Autosave · Header'), $answer['notRead'], 'the component before its row is read');
 }

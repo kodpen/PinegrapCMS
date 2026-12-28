@@ -221,7 +221,7 @@ $fs_question = $fs_card('question', lang('Question'), lang('One question with a 
 
 // 2. Sent after: what it follows (fixed once made), its filter, the delay.
 $fs_filter = '';
-$fs_any = array('service' => array('services', lang('Service'), lang('Any service')), 'event' => array('events', lang('Event'), lang('Any event')), 'course' => array('courses', lang('Course'), lang('Any course')), 'box' => array('boxes', lang('Mailbox'), lang('Any mailbox')), 'place' => array('places', lang('Place'), lang('Any place')));
+$fs_any = array('service' => array('services', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), lang('Any service')), 'event' => array('events', lang('Event'), lang('Any event')), 'course' => array('courses', lang('Course'), lang('Any course')), 'box' => array('boxes', lang('Mailbox'), lang('Any mailbox')), 'place' => array('places', lang('Place'), lang('Any place')));
 
 foreach ($fs_any as $key => $spec) {
     if (isset($fs['filter'][$key])) {
@@ -249,7 +249,7 @@ if ($fs['touchpoint'] === 'periodic') {
     $fs_filter .= '<div class="col-12 md:col-6"><label class="pg-field-label" for="fs_delay">' . h(lang('Delay')) . '</label><div class="d-flex gap-2">'
         . '<input type="number" class="pg-input" id="fs_delay" name="delay_amount" min="0" max="2160" value="' . $delay['amount'] . '" aria-describedby="fs_delay_help">'
         . '<select class="pg-input w-auto flex-shrink-0" name="delay_unit" aria-label="' . h(lang('Unit')) . '"><option value="hours">' . h(lang('hours')) . '</option><option value="days"' . (($delay['unit'] === 'days') ? ' selected' : '') . '>' . h(lang('days')) . '</option></select></div>'
-        . '<div class="pg-field-help" id="fs_delay_help">' . h(lang('Sent between 09:00 and 20:00, site time.')) . '</div></div>';
+        . '<div class="pg-field-help" id="fs_delay_help">' . h(pg_feedback_hours_text()) . '</div></div>';
 }
 
 $fs_sent_after = $fs_card('after', lang('Sent after'), lang($fs_point['line']),

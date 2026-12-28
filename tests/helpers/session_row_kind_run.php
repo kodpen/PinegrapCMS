@@ -107,9 +107,9 @@ state::$with_kind = $with_kind;
 
 function fill($rows)
 {
-	state::$pdo = new \PDO('sqlite::memory:');
-	state::$pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-	state::$pdo->sqliteCreateFunction('GREATEST', 'max', 2);
+	require_once(__DIR__ . '/sqlite.php');
+	state::$pdo = pg_test_sqlite();
+	pg_test_sqlite_function(state::$pdo, 'GREATEST', 'max', 2);
 	state::$pdo->exec('CREATE TABLE user (user_id INT, user_role INT)');
 	state::$pdo->exec('INSERT INTO user VALUES (1, 0), (2, 3)');
 	state::$pdo->exec('CREATE TABLE user_passkeys (id INT, user_id INT)');

@@ -258,7 +258,7 @@
                 : kit.eventChip(event);
             var when = (place.type === 'task')
                 ? window.PGWsDates.clock(day.tasks[place.index].time)
-                : (event.continues ? '' : window.PGWsDates.clock(clock(place.start)) + ' ') + '– ' + window.PGWsDates.clock(event.until || clock(place.end));
+                : (event.continues ? '' : window.PGWsDates.clock(clock(place.start), event.time_zone) + ' ') + '– ' + window.PGWsDates.clock(event.until || clock(place.end), event.until_zone);
 
             item.classList.add('ws-mycal-block');
             item.style.top = at(place.start);

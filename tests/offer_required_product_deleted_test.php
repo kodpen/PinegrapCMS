@@ -300,6 +300,7 @@ function offer_required_product_deleted_cart($subtotal, $quantity, $product_ids,
 		. 'function e($v) { return (string) $v; }' . "\n"
 		. 'function lang($t) { return $t; }' . "\n"
 		. 'function db_q($sql, $args = array()) { return array(' . var_export($rule, true) . '); }' . "\n"
+		. 'function db_q_rows($sql, $args = array()) { return db_q($sql, $args); }' . "\n"
 		. 'function db_items($sql) { return ' . var_export(array_map(function ($id) { return array('id' => $id); }, $product_ids), true) . '; }' . "\n"
 		. 'function pg_market_cart_offer_row($row) { return $row; }' . "\n"
 		. 'function pg_offer_customer_conditions_met($id) { return true; }' . "\n"

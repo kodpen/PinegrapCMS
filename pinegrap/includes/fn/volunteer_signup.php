@@ -277,7 +277,7 @@ function pg_volunteer_link_find($id, $token)
  */
 function pg_volunteer_self_load($volunteer_id)
 {
-    $row = db_item("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address FROM volunteers LEFT JOIN contacts ON contacts.id = volunteers.contact_id WHERE volunteers.id = '" . (int) $volunteer_id . "' AND volunteers.state <> 'left'");
+    $row = db_item("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.business_country, contacts.home_country, contacts.mobile_phone, contacts.email_address FROM volunteers LEFT JOIN contacts ON contacts.id = volunteers.contact_id WHERE volunteers.id = '" . (int) $volunteer_id . "' AND volunteers.state <> 'left'");
     $programme = $row ? pg_volunteer_programme_get((int) $row['programme_id']) : null;
 
     if ($programme === null) {
@@ -336,7 +336,8 @@ function pg_volunteer_shift_signups(array $shift_ids)
  *
  * @param int    $volunteer_id
  * @param string $now
- * @return array|null programme, volunteer, mine, open, documents, approved_minutes
+ * @return array|null programme, volunteer, mine, open, documents, approved_minutes,
+ *                    call_channels (those a shift call can reach them by)
  */
 function pg_volunteer_self_view($volunteer_id, $now)
 {
@@ -387,8 +388,12 @@ function pg_volunteer_self_view($volunteer_id, $now)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_certificate.php');
     $minutes = ($volunteer['state'] === 'active') ? pg_volunteer_approved_minutes($volunteer['id'], date('Y') . '-01-01', date('Y-m-d')) : 0;
 
+    $channels = pg_volunteer_calls_sendable($programme['call_channels']);
+    // In the programme's order, not the volunteer's own choice first.
+    $reach = pg_volunteer_person_channels(array('call_channel' => '') + $volunteer, $channels, pg_volunteer_sms_provider($channels));
+
     return array('programme' => $programme, 'volunteer' => $volunteer, 'mine' => array_values($mine), 'open' => $open, 'documents' => $volunteer['documents'],
-        'approved_minutes' => $minutes);
+        'approved_minutes' => $minutes, 'call_channels' => $reach);
 }
 
 /**

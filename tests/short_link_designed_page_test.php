@@ -40,6 +40,7 @@ function pg_sw_widget_pages($type)
 }
 function pg_recycle_bin_folder_ids() { return array(90); }
 function get_folders_that_user_has_access_to($user_id) { return array(7); }
+function pg_page_judged_folder_sql($folders) { return '(page.page_folder IN (' . implode(', ', $folders) . '))'; }
 function pg_public_image_file_types() { return array('png'); }
 $GLOBALS['has_page'] = true;
 function db_value($sql)
@@ -50,6 +51,7 @@ function db_value($sql)
 	$types = array(1 => 'standard', 2 => 'catalog', 3 => 'catalog detail', 4 => 'standard', 5 => 'standard', 6 => 'standard');
 	return preg_match("/page_id = '(\d+)'/", $sql, $m) ? ($types[(int) $m[1]] ?? null) : null;
 }
+require $pg_dir . '/includes/fn/picture_load.php';
 require $pg_dir . '/includes/fn/picker.php';
 require $pg_dir . '/includes/forms/short_link_form.php';
 PHP

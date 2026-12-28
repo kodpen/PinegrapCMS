@@ -34,4 +34,4 @@ description: Rules for opening products on a marketplace (listings.php): product
 
 ## How are VAT and images handled?
 - VAT: n11 and Trendyol accept only 0/1/10/20; round to the nearest LOWER rate (rounding up would charge the buyer more).
-- `products_images_xref` has NO `id` column: `ORDER BY id` is a fatal error.
+- The pictures go in the shop's order: `pg_product_more_images()` (`data/products-images-xref-columns.md`).

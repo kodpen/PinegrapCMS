@@ -84,9 +84,10 @@ function erp_profit_workbook_test_report()
 		'from' => '2026-03-01',
 		'to' => '2026-03-31',
 		'totals' => erp_profit_finish(array('sales' => 90000, 'order_sales' => 20000, 'returns' => 10000, 'cogs' => 30000, 'cogs_estimated' => 500,
-			'goods_lost' => 6000, 'purchase_costs' => 1000, 'expenses' => 2000, 'given_up' => 300, 'exchange_difference' => -400, 'cash_rounding' => 5) + erp_profit_blank()),
+			'goods_lost' => 6000, 'goods_sent_again' => 700, 'purchase_costs' => 1000, 'expenses' => 2000, 'given_up' => 300, 'exchange_difference' => -400, 'cash_rounding' => 5) + erp_profit_blank()),
 		'orders' => array('included' => true),
 		'goods_lost' => array('returns' => array('rows' => 1, 'amount' => 1000, 'unfit' => 1000, 'held' => 0), 'not_back' => array('rows' => 0), 'counts' => array('rows' => 1, 'amount' => 2000, 'id' => 1), 'picks' => array('rows' => 1, 'amount' => 3000)),
+		'goods_sent_again' => array('orders' => array(array('id' => 7, 'number' => '107', 'amount' => 700, 'uncosted' => 0))),
 		'expenses' => array('categories' => array(array('name' => 'Rent', 'code' => '770', 'cost' => 1500), array('name' => 'Other', 'code' => '', 'cost' => 500))),
 		'exchange_rows' => 1,
 		'rounding_rows' => 1,
@@ -103,11 +104,12 @@ function test_erp_profit_workbook_rows_leave_out_what_the_screen_does()
 		$amounts[] = is_array($row[1]) ? $row[1]['v'] : $row[1];
 	}
 
-	pg_assert_same(array(90000, 20000, -10000, 100000, -700, -30000, 500, -6000, -1000, -2000, -3000, 64000, -1000, -2000, -1500, -500, -300, -400, 5, 60305), $amounts, 'every row, a sum of cards below zero too');
+	pg_assert_same(array(90000, 20000, -10000, 100000, -700, -30000, 500, -6000, -1000, -2000, -3000, -700, -700, 63300, -1000, -2000, -1500, -500, -300, -400, 5, 59605), $amounts, 'every row, a sum of cards below zero too');
 
 	$report['totals'] = array_fill_keys(array_keys($report['totals']), 0);
 	$report['orders']['included'] = false;
 	$report['goods_lost'] = array_map(function ($part) { return array('rows' => 0) + $part; }, $report['goods_lost']);
+	$report['goods_sent_again']['orders'] = array();
 	$report['expenses']['categories'] = array();
 	$report['exchange_rows'] = $report['rounding_rows'] = 0;
 	$bare = erp_profit_summary_rows($report, 0);
@@ -124,7 +126,7 @@ function test_erp_profit_workbook_follows_the_screen()
 	$start = strpos($screen, '$output_statement = ');
 	$screen = substr($screen, $start, strpos($screen, '</table>', $start) - $start);
 
-	preg_match_all('/<th scope="row"[^>]*>\' \. (?:h\()?lang\(\'([^\']+)\'\)|(\$output_goods_lost|\$output_expense_lines)/', $screen, $found, PREG_SET_ORDER);
+	preg_match_all('/<th scope="row"[^>]*>\' \. (?:h\()?lang\(\'([^\']+)\'\)|(\$output_goods_lost|\$output_goods_sent_again|\$output_expense_lines)/', $screen, $found, PREG_SET_ORDER);
 	$labels = array();
 
 	foreach ($found as $row) {
@@ -132,6 +134,8 @@ function test_erp_profit_workbook_follows_the_screen()
 			$labels[] = $row[1];
 		} elseif ($row[2] === '$output_goods_lost') {
 			array_push($labels, 'Goods lost', 'Returned goods not fit for sale', 'Missing in stock counts, less what was found', 'Counted while packing an order');
+		} elseif ($row[2] === '$output_goods_sent_again') {
+			array_push($labels, 'Goods sent again', 'Order #107');
 		} else {
 			array_push($labels, 'Rent 770', 'Other');
 		}

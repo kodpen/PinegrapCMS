@@ -719,7 +719,8 @@ function test_currency_step_part_wiring()
 {
 	$root = PG_FUNCTIONS_DIR . '/includes/';
 	$wanted = array(
-		'fn/returns.php'            => array('pg_order_money_step((int) $order[\'id\'])', '$credit_rate, pg_order_money_step((int) $return[\'order_id\']))'),
+		'fn/returns.php'            => array('$credit_rate, pg_order_money_step((int) $return[\'order_id\']))'),
+		'fn/returns_kept.php'       => array('$step = pg_order_money_step($order_id);'),
 		'fn/order_export.php'       => array('(int) $order[\'tax\'], pg_currency_minor_step(pg_order_amount_currency($order'),
 		'fn/order_list.php'         => array("(int) \$order['tax'],\n                pg_currency_minor_step(pg_order_amount_currency(\$order"),
 		'fn/ecommerce.php'          => array('pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns, $step), $step)'),
@@ -734,7 +735,7 @@ function test_currency_step_part_wiring()
 		}
 	}
 
-	foreach (array('fn/returns.php', 'fn/store_credit_refunds.php', 'fn/subscription_renewal.php', 'fn/order_export.php', 'fn/tax_oss_report.php', 'erp/returns.php', 'erp/order_refund.php', 'erp/order_bridge.php', 'erp/money.php') as $file) {
+	foreach (array('fn/returns.php', 'fn/returns_kept.php', 'erp/return_kept.php', 'fn/store_credit_refunds.php', 'fn/subscription_renewal.php', 'fn/order_export.php', 'fn/tax_oss_report.php', 'erp/returns.php', 'erp/order_refund.php', 'erp/order_bridge.php', 'erp/money.php') as $file) {
 		foreach (file($root . $file) as $number => $code) {
 			// A percentage has two decimals in every currency.
 			if (strpos($code, '$percent') === false) {
@@ -962,7 +963,8 @@ function test_currency_step_typed_refund()
 		function pg_return_status_label($status) { return $status; }
 		function pg_return_refund_split($method, $amount, $remaining, $owed = 0) { return ($amount <= $remaining + $owed) ? array("payment" => $amount, "gift_card" => 0) : null; }
 		require $pg_dir . "/includes/fn/order_currency.php";
-		require $pg_dir . "/includes/api/resources/returns.php";
+		require dirname($pg_dir) . "/tests/helpers/file_alone.php";
+		pg_test_file_alone($pg_dir . "/includes/api/resources/returns.php");
 		$plan = function ($code, $remaining = 716400, $suggested = 100000) {
 			return array("driver" => "", "remaining" => $remaining, "gift_card_owed" => 0, "suggested" => $suggested, "order" => array("charged_currency" => $code, "status" => "complete"));
 		};

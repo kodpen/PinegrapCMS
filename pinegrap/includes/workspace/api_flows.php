@@ -128,6 +128,8 @@ function ws_api_flow_present($flow, $version, $full)
 {
     $edit = ((string) $flow['access'] === 'edit');
     $draft = ($full && ws_flow_draft_readable((string) $flow['access'], is_array($version) ? (int) $version['id'] : 0)) ? ws_flow_graph_of($flow) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     // What the canvas marks on the draft, for whoever may change it.
     $checks = ($edit && ($draft !== null)) ? ws_flow_draft_checks(ws_api_viewer(), $flow, $draft) : null;
 
@@ -137,6 +139,8 @@ function ws_api_flow_present($flow, $version, $full)
         'status'     => (string) $flow['status'],
         'access'     => (string) $flow['access'],
         'owner_id'   => (int) $flow['owner_id'],
+        'owner_gone' => false,
+        'outside_known_before' => false,
         'channel_id' => ((int) $flow['channel_id'] > 0) ? (int) $flow['channel_id'] : null,
         'draft_rev'  => (int) $flow['draft_rev'],
         'version'    => is_array($version) ? ws_api_flow_version_present($version) : null,
@@ -163,6 +167,8 @@ function ws_api_flow_schema()
         'status'     => 'string',
         'access'     => 'string',
         'owner_id'   => 'integer',
+        'owner_gone' => 'boolean',
+        'outside_known_before' => 'boolean',
         'channel_id' => 'integer?',
         'draft_rev'  => 'integer',
         'version'    => 'WorkspaceFlowVersion?',
@@ -303,7 +309,7 @@ function ws_api_flow_reachable($viewer, $flow)
  */
 function ws_api_flow_run_reachable($viewer, $flow, $run)
 {
-    if (!ws_api_is_claude() || ((int) $flow['owner_id'] === (int) $viewer['id'])) {
+    if (!ws_api_is_claude() || (((int) $flow['owner_id'] === (int) $viewer['id']) && !ws_flow_run_before_owner($flow, $run))) {
         return true;
     }
 
@@ -439,11 +445,13 @@ function ws_api_flow_answer($viewer, $id, $full = true)
  * shows no older one: ws_flow_last_runs()); next_run, when a live flow that
  * starts at a time runs next (ws_flows_next_runs()); changed, whether its
  * draft holds something its live version does not, for whoever may change
- * it, null for anybody else.
+ * it, null for anybody else; outside_known_before, whether its boxes call
+ * outside addresses an owner before knew; owner_gone, whether its owner is no longer on
+ * the team (ws_flow_owners_gone()), as the panel's list says it.
  *
  * @param array   $viewer
  * @param array[] $rows ws_flows rows with access
- * @return array flow id => last_run, next_run, changed
+ * @return array flow id => last_run, next_run, changed, owner_gone, outside_known_before
  */
 function ws_api_flows_supervision($viewer, $rows)
 {
@@ -469,7 +477,11 @@ function ws_api_flows_supervision($viewer, $rows)
     $numbers = ws_api_flow_version_numbers($last);
     $next = ws_flows_next_runs(ws_flows_next_run_ids($rows, $starts));
     $changed = ws_api_flows_changed($rows);
+    $gone = ws_flow_owners_gone($rows);
     $out = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+    pg_config_text_ahead(array_map('ws_flow_web_known_name', array_keys($by_id)));
 
     foreach ($by_id as $id => $row) {
         $run = $last[$id] ?? null;
@@ -478,6 +490,8 @@ function ws_api_flows_supervision($viewer, $rows)
             'last_run' => ($run !== null) ? ws_api_flow_run_present($viewer, $run, $numbers[(int) $run['version_id']] ?? 0, null, null, $run['result']) : null,
             'next_run' => isset($next[$id]) ? ws_flow_time($next[$id]) : null,
             'changed'  => ((string) $row['access'] === 'edit') ? !empty($changed[$id]) : null,
+            'owner_gone' => isset($gone[(int) $row['owner_id']]),
+            'outside_known_before' => ws_flow_outside_known((int) $id),
         );
     }
 
@@ -732,12 +746,16 @@ function ws_api_flows_create($params)
     // A template's boxes, with the answers to its settings written in;
     // somebody who may not build flows meets ws_flow_save_check()'s 403.
     if (array_key_exists('template', $params) && ws_can_schedule($viewer)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         $made = ws_api_flow_from_template(ws_flow_templates_for($viewer), $params, $data, function ($table_id) use ($viewer) {
             $table = function_exists('ws_wtable') ? ws_wtable($table_id) : null;
 
             return $table ? ws_wtable_access($viewer, $table) : '';
-        }, function ($values) use ($viewer) {
-            return ws_flow_template_form_refusal($viewer, $values);
+        }, function ($values, $template) use ($viewer) {
+            $refused = ws_flow_template_form_refusal($viewer, $values);
+
+            return ($refused['error'] !== '') ? $refused : ws_flow_template_roles_refusal($template, $values);
         });
 
         if (!$made['ok']) {
@@ -846,6 +864,8 @@ function ws_api_flows_update($params)
  */
 function ws_api_flow_patch_made($flow, $changes)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     return ws_flow_patch_apply(ws_flow_graph_of($flow), $changes, ws_flow_ai_setting_keys(ws_flow_kind_catalogue()), ws_api_flow_by_person());
 }
 
@@ -894,6 +914,7 @@ function ws_api_flows_patch($params)
 // client as a tool.
 function ws_api_flows_publish($params)
 {
+    ws_api_flow_unread_gate($params['id'], true);
     ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can publish a flow; an application key or an OAuth connection cannot do it for them.'));
 
     $viewer = ws_api_viewer();
@@ -901,7 +922,7 @@ function ws_api_flows_publish($params)
     ws_api_flows_ready();
 
     $flow = ws_api_flow_editable($viewer, $params['id']);
-    $data = array_key_exists('draft_rev', $params) ? array('draft_rev' => (int) $params['draft_rev']) : array();
+    $data = array('web_address' => $params['web_address'] ?? '') + (array_key_exists('draft_rev', $params) ? array('draft_rev' => (int) $params['draft_rev']) : array());
 
     $checked = ws_flow_publish_check($viewer, $flow, $data);
 
@@ -957,6 +978,7 @@ function ws_api_flows_pause($params)
 // tool (flow_versions.php).
 function ws_api_flows_resume($params)
 {
+    ws_api_flow_unread_gate($params['id'], false);
     ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can resume a flow; an application key or an OAuth connection cannot do it for them.'));
 
     $viewer = ws_api_viewer();
@@ -964,7 +986,8 @@ function ws_api_flows_resume($params)
     ws_api_flows_ready();
 
     $flow = ws_api_flow_editable($viewer, $params['id']);
-    $checked = ws_flow_resume_check($viewer, $flow);
+    $data = array('web_address' => $params['web_address'] ?? '');
+    $checked = ws_flow_resume_check($viewer, $flow, $data);
 
     if (!$checked['ok']) {
         ws_api_flow_refused($checked);
@@ -972,8 +995,8 @@ function ws_api_flows_resume($params)
 
     api_dry_run_stop('resumed', 'workspace_flow', array('id' => (int) $flow['id'], 'version' => (int) $checked['version']['n']));
 
-    $result = ws_api_as_owner(function () use ($viewer, $flow) {
-        return ws_flow_resume($viewer, $flow);
+    $result = ws_api_as_owner(function () use ($viewer, $flow, $data) {
+        return ws_flow_resume($viewer, $flow, $data);
     });
 
     if (!$result['ok']) {
@@ -1171,8 +1194,9 @@ function ws_api_flow_variables_update($params)
  * A table answered must be one the person reaches as far as the template's
  * boxes need (ws_flow_template_table_refusal()), as the panel's setup
  * refuses it, and a form answered one whose submissions they read, with
- * the fields and columns answered (ws_flow_template_form_refusal()); a
- * template kept without answers keeps its own table. A
+ * the fields and columns answered (ws_flow_template_form_refusal()), and a
+ * table with the columns and choices given for the roles
+ * (ws_flow_template_roles_refusal()); a template kept without answers keeps its own table. A
  * template this site cannot run (usable false) is refused with its
  * unusable_reason. Pure apart from $reach and $form.
  *
@@ -1182,7 +1206,8 @@ function ws_api_flow_variables_update($params)
  * @param array         $data      ws_api_flow_input() of the same call
  * @param callable|null $reach     table id => the person's access to it
  *                                 (ws_wtable_access()), '' for none
- * @param callable|null $form      the answers' values => error, status, field
+ * @param callable|null $form      the answers' values, template => error,
+ *                                 status, field
  * @return array ok, error, status, field, data
  */
 function ws_api_flow_from_template($templates, $params, $data, $reach = null, $form = null)
@@ -1215,6 +1240,8 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
     $values = array();
 
     if (array_key_exists('answers', $params)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         $check = ws_flow_template_answers_check($template, $params['answers']);
 
         if (!$check['ok']) {
@@ -1231,12 +1258,14 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
             }
         }
 
-        $refusal = is_callable($form) ? $form($values) : array('error' => '');
+        $refusal = is_callable($form) ? $form($values, $template) : array('error' => '');
 
         if ($refusal['error'] !== '') {
             return $refused($refusal['error'], $refusal['status'], 'answers.' . $refusal['field']);
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
     $data['graph'] = ws_flow_template_apply($template, $template['graph'], $values);
 
@@ -1250,6 +1279,9 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
 // One template as GET /workspace/flow-templates answers it.
 function ws_api_flow_template_present($template)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ready.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     return array(
         'key'      => (string) $template['key'],
         'category' => (string) $template['category'],
@@ -1261,6 +1293,13 @@ function ws_api_flow_template_present($template)
         'settings' => array_values(array_map(function ($setting) {
             return (string) $setting['type'];
         }, (array) $template['settings'])),
+        // What the answer "roles" names: a column of the table, or a choice
+        // of the status column given for the role in "of".
+        'roles'    => array_map(function ($role) {
+            return array('key' => (string) $role['key'], 'label' => (string) $role['label'], 'types' => array_values((array) ($role['types'] ?? array())), 'of' => isset($role['of']) ? (string) $role['of'] : null);
+        }, ws_flow_template_roles_of($template)),
+        // Where a post box may write, for the answer "place".
+        'places'   => (array) (array_column((array) $template['settings'], 'places', 'type')['place'] ?? array()),
         'graph'    => ws_api_flow_graph_present($template['graph'], true),
         // A template saved on the site: its own group and who may rename it.
         'saved'          => isset($template['saved']),
@@ -1272,6 +1311,11 @@ function ws_api_flow_template_present($template)
         'usable'          => !isset($template['usable']) || !empty($template['usable']),
         'unusable_code'   => (isset($template['usable']) && !$template['usable']) ? (string) $template['unusable_code'] : null,
         'unusable_reason' => (isset($template['usable']) && !$template['usable']) ? (string) $template['unusable_reason'] : null,
+        // Beside the ready setups in one list (flow_ready.php).
+        'kind'            => 'template',
+        'area'            => ws_flow_ready_area(ws_flow_ready_start($template['graph'])),
+        'asks'            => ws_flow_ready_template_asks($template),
+        'url'             => null,
     );
 }
 
@@ -1287,7 +1331,9 @@ function ws_api_flow_template_schema()
         'boxes'    => 'integer',
         'threads'  => 'integer',
         'settings' => 'string[]',
-        'graph'    => 'WorkspaceFlowGraph',
+        'roles'    => array(array('key' => 'string', 'label' => 'string', 'types' => 'string[]', 'of' => 'string?')),
+        'places'   => array(array('id' => 'integer', 'name' => 'string')),
+        'graph'    => 'WorkspaceFlowGraph?',
         'saved'          => 'boolean',
         'saved_category' => 'string?',
         'source_flow_id' => 'integer?',
@@ -1295,40 +1341,41 @@ function ws_api_flow_template_schema()
         'usable'          => 'boolean',
         'unusable_code'   => 'string?',
         'unusable_reason' => 'string?',
+        'kind'            => 'string',
+        'area'            => 'string',
+        'asks'            => 'string[]',
+        'url'             => 'string?',
     );
 }
 
-// The templates the canvas's gallery offers the owner of the application,
-// filled for them (their own e-mail and site name); nobody who may not
-// build flows is offered any.
+// The ready-made flows offered to the owner of the application, filled for
+// them (their own e-mail and site name). Asked as before the ready setups
+// came to it (key or category, or nothing), it answers the gallery's
+// templates; with one of the newer parameters, or the key of a setup, the
+// one list of both kinds (flow_ready.php).
 function ws_api_flow_templates_list($params)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flow_ready.php');
+
     $viewer = ws_api_viewer();
 
     ws_api_flows_ready();
 
+    foreach (array('view', 'kind', 'area', 'search', 'limit', 'cursor') as $name) {
+        if ((string) ($params[$name] ?? '') !== '') {
+            ws_api_flow_ready_list($viewer, $params);
+        }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     $templates = array_map('ws_api_flow_template_present', ws_api_flow_templates_only(ws_flow_templates_for($viewer), $params));
 
+    if (empty($templates) && ((string) ($params['key'] ?? '') !== '')) {
+        ws_api_flow_ready_list($viewer, array('kind' => 'setup') + $params);
+    }
+
     api_ok_list($templates, count($templates));
-}
-
-/**
- * The templates GET /workspace/flow-templates was asked for: the one of key,
- * those of category, or all when neither is sent. Pure.
- *
- * @param array[] $templates ws_flow_templates_for() rows
- * @param array   $params    key and category
- * @return array[]
- */
-function ws_api_flow_templates_only($templates, $params)
-{
-    $key = (string) ($params['key'] ?? '');
-    $category = (string) ($params['category'] ?? '');
-
-    return array_values(array_filter((array) $templates, function ($template) use ($key, $category) {
-        return ($key === '' || (string) $template['key'] === $key)
-            && ($category === '' || (string) $template['category'] === $category);
-    }));
 }
 
 /**
@@ -1519,6 +1566,8 @@ function ws_api_flow_kinds_list($params)
     ws_api_flows_ready();
 
     $subjects = function_exists('ws_scheduled_record_types') ? array_keys(ws_scheduled_record_types()) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $catalogue = ws_flow_kind_catalogue_only(ws_flow_kind_catalogue(), (string) ($params['kind'] ?? ''));
 
     if (empty($catalogue)) {
@@ -1565,6 +1614,7 @@ function ws_api_flow_choices_schema()
 
 // The lists of the owner's canvas, cut to their rights as the panel cuts
 // them: the channels, forms and counts they read, the records they change.
+// The forms and contact groups are named by the application's scopes.
 function ws_api_flow_choices_get($params)
 {
     $viewer = ws_api_viewer();
@@ -1575,7 +1625,15 @@ function ws_api_flow_choices_get($params)
         return ws_flow_js_config($viewer, 'flows');
     });
 
-    api_ok(ws_flow_choices_part(ws_flow_choices($config, array_keys(ws_flow_kinds())),
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
+    $choices = ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    $choices['channels'] = array_values(array_filter($choices['channels'], function ($channel) use ($viewer) {
+        return ws_answer_tells_of($viewer, (int) $channel['id']);
+    }));
+
+    api_ok(ws_flow_choices_part($choices,
         (string) ($params['part'] ?? ''), (string) ($params['event'] ?? ''), (string) ($params['type'] ?? '')));
 }
 
@@ -1617,6 +1675,8 @@ function ws_api_flows_validate($params)
     ws_api_flows_ready();
 
     $flow = ws_api_flow_editable($viewer, $params['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $result = ws_flow_validate($viewer, $flow);
 
     if (!$result['ok']) {
@@ -1738,7 +1798,7 @@ function ws_api_flows_box_try($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_box_try_present($result));
+    api_ok(ws_api_flow_box_try_present(ws_flow_tried_as_read($viewer, array($result), ws_flow_graph_of($flow), ws_change_reader_scopes(), ($run_id > 0) ? $run : null)[0]));
 }
 
 /**
@@ -1858,6 +1918,9 @@ function ws_api_flows_trial($params)
         ws_api_flow_refused($result);
     }
 
+    $result['steps'] = ws_flow_tried_as_read($viewer, $result['steps'], ws_flow_graph_of($flow), ws_change_reader_scopes(),
+        ws_flow_trial_about(($run_id > 0) ? $run : null, (int) ($params['contact_id'] ?? 0)));
+
     api_ok(ws_api_flow_trial_present($result));
 }
 
@@ -1931,6 +1994,71 @@ function ws_api_flow_step_outputs($kind, $stored, $edit)
 }
 
 /**
+ * The tasks whose own titles stand on the boxes of a run: box id => task id
+ * for each box whose title is written with values ({{record_title}},
+ * {{node.<id>.<field>}}) and which opened one task. A box carried out
+ * several times in a loop opened one a pass and keeps its written title.
+ * Pure.
+ *
+ * @param array[] $steps ws_flow_run_steps rows
+ * @param array   $graph the version the run follows
+ * @return array node id => task id
+ */
+function ws_api_flow_run_titled_tasks($steps, $graph)
+{
+    $tasks = array();
+    $passes = array();
+
+    foreach ((array) $steps as $step) {
+        $node_id = (string) $step['node_id'];
+        $task_id = ws_flow_effect_task_id((string) $step['effect']);
+        $node = ($task_id > 0) ? ws_flow_graph_node($graph, $node_id) : null;
+        $passes[$node_id] = ($passes[$node_id] ?? 0) + 1;
+
+        if ($node && (strpos(ws_flow_box_raw_title($node), '{{') !== false)) {
+            $tasks[$node_id] = $task_id;
+        }
+    }
+
+    return array_filter($tasks, function ($node_id) use ($passes) {
+        return $passes[$node_id] === 1;
+    }, ARRAY_FILTER_USE_KEY);
+}
+
+/**
+ * The filled titles of a run's boxes: the title of the task each opened,
+ * where the reader may see that task (ws_api_flow_run_titled_tasks()).
+ *
+ * @param array   $viewer
+ * @param array[] $steps ws_flow_run_steps rows
+ * @param array   $graph the version the run follows
+ * @return array node id => title
+ */
+function ws_api_flow_run_titles($viewer, $steps, $graph)
+{
+    $wanted = ws_api_flow_run_titled_tasks($steps, $graph);
+
+    if (empty($wanted)) {
+        return array();
+    }
+
+    $tasks = array();
+    $people = ws_task_assignees_map(array_values($wanted));
+
+    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_map('intval', $wanted)) . ") AND " . ws_task_live_sql()) as $task) {
+        if (ws_can_see_task($viewer, $task, $people[(int) $task['id']] ?? array())) {
+            $tasks[(int) $task['id']] = (string) $task['title'];
+        }
+    }
+
+    return array_intersect_key(array_map(function ($task_id) use ($tasks) {
+        return $tasks[$task_id] ?? '';
+    }, $wanted), array_filter($wanted, function ($task_id) use ($tasks) {
+        return ($tasks[$task_id] ?? '') !== '';
+    }));
+}
+
+/**
  * One box of a run as the API hands it out: which box and its pass (the
  * item of a For each loop, from 1; 0 outside the loops), how it stands, the
  * task it opened, its times, the arrows into it as the run took them, the
@@ -1944,9 +2072,10 @@ function ws_api_flow_step_outputs($kind, $stored, $edit)
  *                           threads_in (none: every arrow untaken)
  * @param array      $jobs   ws_assist_api_run_jobs() of the run, for the
  *                           job of an assist box
+ * @param array      $titles ws_api_flow_run_titles() of the run
  * @return array
  */
-function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = null, $jobs = array())
+function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = null, $jobs = array(), $titles = array())
 {
     $node = ws_flow_graph_node($graph, $step['node_id']);
     $kind = $node ? (string) $node['kind'] : '';
@@ -1957,6 +2086,7 @@ function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = nu
         'pass'        => (int) ($step['pass'] ?? 0),
         'kind'        => $kind,
         'name'        => $node ? ws_flow_graph_box_name($graph, $node) : (string) $step['node_id'],
+        'title'       => $titles[(string) $step['node_id']] ?? null,
         'status'      => (string) $step['status'],
         'outcome'     => ((string) $step['outcome'] !== '') ? (string) $step['outcome'] : null,
         'task_id'     => ($task_id > 0) ? $task_id : null,
@@ -1982,6 +2112,7 @@ function ws_api_flow_run_step_schema()
         'pass'        => 'integer',
         'kind'        => 'string',
         'name'        => 'string',
+        'title'       => 'string?',
         'status'      => 'string',
         'outcome'     => 'string?',
         'task_id'     => 'integer?',
@@ -2034,7 +2165,26 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
     $starter = ((int) $run['started_by'] === (int) $viewer['id']);
     $full = ($steps !== null) && ($graph !== null);
     $edit = ((string) $run['access'] === 'edit');
+
+    // The records an assistant box kept the titles of are named as the reader
+    // may read them now.
+    if ($full) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+        $steps = ws_assist_steps_as_read($viewer, $steps, $graph);
+
+        // So is every record a box read or passed on.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+        $steps = ws_flow_steps_as_read($viewer, $steps, $graph, ws_change_reader_scopes(), $run);
+    }
+
     $states = $full ? ws_flow_step_states($steps) : array();
+    $titles = $full ? ws_api_flow_run_titles($viewer, $steps, $graph) : array();
+
+    if ($titles) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+        $titles = ws_flow_titles_scoped($titles, $steps, $graph, ws_change_reader_scopes(), $run);
+    }
+
     $jobs = ($full && function_exists('ws_assist_api_run_jobs')) ? ws_assist_api_run_jobs((int) $run['id']) : array();
 
     if ($result === null) {
@@ -2049,7 +2199,8 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
         'status'      => (string) $run['status'],
         'access'      => (string) $run['access'],
         'can_cancel'  => ws_flow_run_open($run['status']) && ws_flow_run_cancel_allowed((string) $run['access'], $starter),
-        'started_by'  => (int) $run['started_by'],
+        // 0 for a run nobody pressed; the column keeps the owner there.
+        'started_by'  => ws_flow_run_starter($run),
         'actor_id'    => (int) $run['actor_id'],
         'channel_id'  => (ws_flow_run_channel_id($run) > 0) ? ws_flow_run_channel_id($run) : null,
         'contact_id'  => ws_api_flow_run_contact_id($run),
@@ -2058,8 +2209,8 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
         'updated_at'  => ws_flow_time($run['updated_at']),
         'finished_at' => ws_flow_time($run['finished_at']),
         'result'      => (string) $result,
-        'steps'       => $full ? array_map(function ($step) use ($graph, $edit, $states, $jobs) {
-            return ws_api_flow_run_step_present($step, $graph, $edit, $states, $jobs);
+        'steps'       => $full ? array_map(function ($step) use ($graph, $edit, $states, $jobs, $titles) {
+            return ws_api_flow_run_step_present($step, $graph, $edit, $states, $jobs, $titles);
         }, $steps) : null,
         'graph'       => $full ? ws_api_flow_graph_present($graph, $edit) : null,
     );
@@ -2167,7 +2318,7 @@ function ws_api_flow_runs_list($params)
 function ws_api_flow_runs_page($viewer, $page, $limit)
 {
     $numbers = ws_api_flow_version_numbers($page['rows']);
-    $results = ws_flow_runs_results($page['rows']);
+    $results = ws_flow_runs_results($viewer, $page['rows']);
     $out = array();
 
     foreach ($page['rows'] as $run) {
@@ -2440,14 +2591,16 @@ function ws_api_flow_runs_now($params)
  * @param int    $flow_id
  * @param string $url         '' while it has none
  * @param bool   $starts_runs ws_flow_web_starts_runs()
- * @return array flow_id, url, starts_runs
+ * @param bool   $known       an owner before could read it (ws_flow_web_known())
+ * @return array flow_id, url, starts_runs, known_before
  */
-function ws_api_flow_web_address_present($flow_id, $url, $starts_runs)
+function ws_api_flow_web_address_present($flow_id, $url, $starts_runs, $known = false)
 {
     return array(
-        'flow_id'     => (int) $flow_id,
-        'url'         => ((string) $url !== '') ? (string) $url : null,
-        'starts_runs' => (bool) $starts_runs,
+        'flow_id'      => (int) $flow_id,
+        'url'          => ((string) $url !== '') ? (string) $url : null,
+        'starts_runs'  => (bool) $starts_runs,
+        'known_before' => (bool) $known,
     );
 }
 
@@ -2455,9 +2608,10 @@ function ws_api_flow_web_address_present($flow_id, $url, $starts_runs)
 function ws_api_flow_web_address_schema()
 {
     return array(
-        'flow_id'     => 'integer',
-        'url'         => 'string?',
-        'starts_runs' => 'boolean',
+        'flow_id'      => 'integer',
+        'url'          => 'string?',
+        'starts_runs'  => 'boolean',
+        'known_before' => 'boolean',
     );
 }
 
@@ -2487,7 +2641,9 @@ function ws_api_flows_web_address($params)
 
     $flow = ws_api_flow_editable($viewer, $params['id']);
 
-    api_ok(ws_api_flow_web_address_present((int) $flow['id'], ws_flow_web_address($flow), ws_api_flow_web_starts_runs($flow)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+
+    api_ok(ws_api_flow_web_address_present((int) $flow['id'], ws_flow_web_address($flow), ws_api_flow_web_starts_runs($flow), ws_flow_web_known($flow) !== ''));
 }
 
 // A new secret ends the old address at once; the person's own, as reading it.

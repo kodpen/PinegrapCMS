@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 // Runs $script over the sources of $functions, with the accounts $disabled
 // disabled. The script echoes JSON; null when PHP cannot be started again.
@@ -37,15 +37,13 @@ function workspace_assistant_disabled_reader_test_run(array $disabled, array $fu
 
 	$setup = <<<'PHP'
 function ws_viewer($user) { return array('id' => (int) ($user['id'] ?? 0), 'role' => 3, 'member' => ((int) ($user['id'] ?? 0) > 0)); }
+function ws_viewer_scoped($viewer, $scopes) { return $viewer; }
+function ws_api_reader($viewer) { return $viewer; }
 function ws_change_viewer_for_id($id) { return ((int) $id > 0) ? ws_viewer(array('id' => $id)) : null; }
 function pg_user_id_is_disabled($id) { return in_array((int) $id, $GLOBALS['disabled'], true); }
 PHP;
 
-	$sources = '';
-
-	foreach ($functions as $function) {
-		$sources .= pg_test_function_source($function) . "\n";
-	}
+	$sources = implode("\n", pg_test_functions_followed($functions, $setup . $script));
 
 	file_put_contents($file, '<?php' . "\n" . $setup . "\n"
 		. '$GLOBALS[\'disabled\'] = ' . var_export($disabled, true) . ";\n"
@@ -74,7 +72,7 @@ function test_workspace_assistant_disabled_reader_channel()
 			array("id" => 2, "requested_by" => 8, "status" => "queued"),
 			array("id" => 3, "requested_by" => 7, "status" => "queued")); }
 		function ws_app_reads_channel($viewer, $channel) { return !empty($viewer["member"]) && ($viewer["id"] !== 7); }
-		$asker = ws_claude_channel_asker(array("id" => 30));
+		$asker = ws_claude_channel_asker(array("id" => 30), 0);
 		echo json_encode(array("asker" => $asker ? $asker["id"] : null));';
 
 	foreach (array(array(array(), 9, 'all enabled: the first request\'s asker'), array(array(9), 8, 'a disabled asker: the next request\'s asker'), array(array(9, 8), null, 'nobody left: null')) as $case) {
@@ -88,31 +86,32 @@ function test_workspace_assistant_disabled_reader_channel()
 	}
 }
 
-// The task of a run handed to Claude is read as the person who asked.
+// The task of a run handed to Claude is read as the person who asked. With
+// the account off the request itself is closed: its reader is asked in
+// tests/workspace_request_place_test.php ("task, account off").
 function test_workspace_assistant_disabled_reader_task_of_a_run()
 {
 	$script = '$GLOBALS["reader"] = 0;
-		function ws_task_delegation_context($asker, $row) { $GLOBALS["reader"] = $asker["id"]; return null; }
+		function ws_task_run_given($asker, $row) { $GLOBALS["reader"] = $asker["id"]; return array("context" => null, "error" => "gone"); }
 		$task = ws_api_claude_task_present(array("id" => 1, "task_id" => 5, "requested_by" => 9));
 		echo json_encode(array("reader" => $GLOBALS["reader"], "task" => $task["id"]));';
 
-	foreach (array(array(array(), 9), array(array(9), 0)) as $case) {
-		$result = workspace_assistant_disabled_reader_test_run($case[0], array('ws_api_claude_task_present'), $script);
+	$result = workspace_assistant_disabled_reader_test_run(array(), array('ws_api_claude_task_present'), $script);
 
-		if ($result === null) {
-			return;
-		}
-
-		pg_assert_same(array('reader' => $case[1], 'task' => 0), $result, 'disabled: ' . implode(', ', $case[0]));
+	if ($result === null) {
+		return;
 	}
+
+	pg_assert_same(array('reader' => 9, 'task' => 0), $result, 'read as the person who asked');
 }
 
 // The kinds of change and the records of a request are its asker's.
 function test_workspace_assistant_disabled_reader_request()
 {
-	$script = 'function lang($text) { return $text; }
+	$script = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
+		function lang($text) { return $text; }
 		function api_fail_not_found($what) { echo json_encode(array("asker" => 0, "missing" => $what)); exit(0); }
-		$asker = ws_api_claude_asker(array("requested_by" => 9));
+		$asker = ws_api_claude_asker(array("id" => 0, "requested_by" => 9));
 		echo json_encode(array("asker" => $asker["id"], "missing" => ""));';
 
 	foreach (array(array(array(), array('asker' => 9, 'missing' => '')), array(array(9), array('asker' => 0, 'missing' => 'Request'))) as $case) {
@@ -134,7 +133,7 @@ function test_workspace_assistant_disabled_reader_agent_brief()
 		function ws_agent_request_asker_app($row) { return null; }
 		function ws_agent_waited_row($row) { return $row; }
 		function ws_agent_waited_messages($row, $asker) { return array(); }
-		function ws_task_delegation_context($asker, $row) { echo json_encode(array("id" => $asker["id"], "member" => $asker["member"] ?? null)); exit(0); }
+		function ws_task_run_given($asker, $row) { echo json_encode(array("id" => $asker["id"], "member" => $asker["member"] ?? null)); exit(0); }
 		ws_agent_brief(array("id" => 1, "name" => "Helper", "handle" => "helper"), array("id" => 1, "requested_by" => $asked_by, "channel_id" => 0, "task_id" => 5), array());';
 
 	foreach (array(array(array(), 9, true), array(array(9), 9, false), array(array(), 0, false)) as $case) {

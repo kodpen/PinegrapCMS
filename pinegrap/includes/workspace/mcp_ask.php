@@ -112,9 +112,12 @@ function ws_mcp_alias_named($body, $servers)
  *
  * @param string $body
  * @param int    $message_id
+ * @param int|null $answered the server whose tools or agent gave the answer the
+ *                           message replies to, 0 for none, when the caller read
+ *                           it already (ws_thread_messages_read()); null reads it
  * @return array|null the server's row, whether it is turned on or not
  */
-function ws_mcp_ask_server($body, $message_id = 0)
+function ws_mcp_ask_server($body, $message_id = 0, $answered = null)
 {
     if (!ws_mcp_ready() || empty(ws_mcp_servers())) {
         return null;
@@ -128,6 +131,10 @@ function ws_mcp_ask_server($body, $message_id = 0)
 
     if (((int) $message_id <= 0) || ws_ai_asked($body)) {
         return null;
+    }
+
+    if ($answered !== null) {
+        return ((int) $answered > 0) ? ws_mcp_server((int) $answered) : null;
     }
 
     $message = ws_message((int) $message_id);
@@ -402,6 +409,8 @@ function ws_mcp_ask_start($row, $asker)
     // A reply: the message it answers and, when that is an earlier answer
     // given with the server, the request that answer was for.
     $parent = ((int) $message['parent_id'] > 0) ? ws_message($message['parent_id']) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $forwarded = ws_forwards_told($asker, array($message, $parent));
 
     if ($parent && ((int) $parent['deleted_at'] === 0)) {
         $earlier = (int) db_value("SELECT message_id FROM ws_ai_requests
@@ -411,15 +420,17 @@ function ws_mcp_ask_start($row, $asker)
         $where = $first ? ws_channel($first['channel_id']) : null;
 
         if ($first && $where && ((int) $first['deleted_at'] === 0) && ws_can_read_channel($asker, $where)) {
-            $parts[] = 'Earlier request, by ' . ws_ai_author($first) . ': ' . ws_ai_heard_text($asker, $first, 1500);
+            $parts[] = 'Earlier request, by ' . ws_ai_author($first) . ': ' . ws_forward_told_beside(ws_ai_heard_text($asker, $first, 1500), ws_forwards_told($asker, array($first))[(int) $first['id']] ?? array(), 1500);
         }
 
-        $parts[] = 'The request answers message ' . (int) $parent['id'] . ' by ' . ws_ai_author($parent) . ': ' . ws_ai_heard_text($asker, $parent, 3000);
+        $parts[] = 'The request answers message ' . (int) $parent['id'] . ' by ' . ws_ai_author($parent) . ': ' . ws_forward_told_beside(ws_ai_heard_text($asker, $parent, 3000), $forwarded[(int) $parent['id']] ?? array(), 3000);
         $parts[] = 'Carry the conversation on from there.';
         $parts[] = '';
     }
 
     $request_text = ws_ai_heard_text($asker, $message, 4000);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $parts = array_merge($parts, ws_content_rules_start($request_text));
     // A recording nobody heard: the reason and where the setting is
     // (voice.php).
     $unheard = function_exists('ws_voice_unheard_reason') ? ws_voice_unheard_reason($channel, $message) : '';
@@ -435,8 +446,10 @@ function ws_mcp_ask_start($row, $asker)
         $parts[] = $heard_line;
     }
 
+    // Not the asker's words: beside the request, never in it.
+    $parts = array_merge($parts, ws_forward_told_lines($forwarded[(int) $message['id']] ?? array(), 4000));
     $parts[] = '';
-    $parts[] = 'Answer in ' . ws_ai_request_language($request_text) . '.';
+    $parts[] = 'Answer in ' . ws_ai_request_language($request_text, true) . '.';
 
     return array('ok' => true, 'error' => '', 'state' => ws_mcp_ask_state($server, $asker, $parts, $request_text, false));
 }
@@ -538,6 +551,7 @@ function ws_mcp_ask_state($server, $asker, $parts, $request_text, $on_task)
         'proposals' => array('tasks' => array(), 'changes' => array(), 'mcp_calls' => array()),
         'seen'      => array(),
         'request'   => $request_text,
+        'language'  => ws_ai_request_language($request_text, !$on_task),
         'mcp_calls' => 0,
     );
 }
@@ -571,7 +585,7 @@ function ws_mcp_ask_system_prompt($server, $asker, $on_task = false)
         '- A tool marked [needs approval] changes something on the service. Calling it does not run it: the call waits under your answer until the person who asked approves it, and then runs with their own account. Call one only when the request asks for that change, at most ' . WS_MCP_ASK_MAX_PROPOSED . ' of them. Never write that you changed, created or deleted anything on the service: say what waits for their approval.',
         '- The other tools only read.',
         '- Finish with one call of answer, or of fail when the tools cannot answer the request.',
-        '- Write in the language of the request (on this site usually ' . ws_ai_language_name() . '), short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request. Give the links the service answered with where they help.',
+        '- Write in the language of the request, short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request. Give the links the service answered with where they help.',
     );
 
     $instructions = trim((string) $server['instructions']);
@@ -1191,7 +1205,7 @@ function ws_mcp_call_run($viewer, $change, $channel)
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
     }
 
-    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
+    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id'], 'unattended' => true));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
     if ($decision_id > 0) {

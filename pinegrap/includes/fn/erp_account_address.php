@@ -63,7 +63,7 @@ function pg_erp_account_address($account_id)
 
     return ($offered === '') ? null : array(
         'title' => (string) $row['title'],
-        'own' => trim((string) $row['email']),
+        'own' => trim(pg_privacy_shown_address($row['email'])),
         'invoice' => trim((string) ($row['invoice_email'] ?? '')),
         'offered' => $offered,
     );
@@ -99,7 +99,7 @@ function pg_erp_account_addresses($among = null)
         $offered = pg_erp_address_offered($row['email'], $row['contact_email']);
 
         if ($offered !== '') {
-            $accounts[(int) $row['id']] = array('title' => (string) $row['title'], 'own' => trim((string) $row['email']), 'offered' => $offered);
+            $accounts[(int) $row['id']] = array('title' => (string) $row['title'], 'own' => trim(pg_privacy_shown_address($row['email'])), 'offered' => $offered);
         }
     }
 

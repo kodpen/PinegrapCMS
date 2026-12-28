@@ -15,6 +15,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_refused_answers.php');
 
@@ -115,11 +116,15 @@ function test_form_refused_answers_two_saves_at_once_name_a_field_once()
 	}
 
 	$fields = array(array('id' => '3', 'label' => 'A'), array('id' => '4', 'label' => 'B'));
-	$GLOBALS['_form_refused_kept'] = '';
-	$GLOBALS['_form_refused_other'] = pg_form_refused_new_today('', 7, array(3), date('Y-m-d'))[1];
+	list($first, $second) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($fields) {
+		$GLOBALS['_form_refused_kept'] = '';
+		$GLOBALS['_form_refused_other'] = pg_form_refused_new_today('', 7, array(3), date('Y-m-d'))[1];
 
-	pg_assert_same(array($fields[1]), \PgFormRefused\pg_form_refused_to_log(7, $fields), 'the other save named the first');
-	pg_assert_same(array(), \PgFormRefused\pg_form_refused_to_log(7, $fields));
+		return array(\PgFormRefused\pg_form_refused_to_log(7, $fields), \PgFormRefused\pg_form_refused_to_log(7, $fields));
+	});
+
+	pg_assert_same(array($fields[1]), $first, 'the other save named the first');
+	pg_assert_same(array(), $second);
 }
 
 function test_form_refused_answers_every_way_the_save_answers_says_it()

@@ -10,7 +10,12 @@ description: data/firewall.log fail2ban line format (path= on every line, the ru
 - The BAN line's `rule=` is the rule of the refusal that crossed the threshold (`waf_last_rule()` read in `waf_register_offence()` before its own log rows), `auto-ban` only when none is known; the same rule goes into the ban note (`waf_ban_note()`: `Automatic: <rule>, 5+ firewall events`) and the end of the `ban` row's matched text.
 - `ip=` is ALWAYS the visitor address, never a range (so `<HOST>` matches); a /64 ban goes in `subject=`.
 - Writers: `waf_deny()` (rule via `waf_last_rule()`; `waf_log_event()` remembers the last rule on each call), auto-ban (`waf_register_offence`), login lock, and the shield (`pg_ban_shield_text_log`, a twin copy with `ref=`; reads its key from the mirror's `L` line).
-- Copy-rotated every 5 MB.
+- Rotated past 5 MB, one copy (`firewall.log.1`).
 - RULE: when adding a new deny path, add the log line too.
+
+## How long are its lines kept?
+- As long as the firewall log's rows (`waf_log_retention_days`, 0 keeps them): `waf_text_log_upkeep()`, called by `waf_upkeep()`, so also with the firewall or the text log off.
+- The file in use is never rewritten: fail2ban starts from the top of a changed file and would count its last minutes twice. When its first line is past the period it is rotated, which fail2ban follows.
+- The copy loses its old lines at most once a day, and only when it has not been written to for a day: a line goes at most a day after its period.
 
 Related: docs/memory/waf/waf-ban-shield-mirror.md

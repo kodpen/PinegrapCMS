@@ -27,7 +27,7 @@ function test_classic_cart_lowered_quantity_drops_unit_files()
 	pg_assert_true($update !== false, 'quantity update found');
 
 	$drop = strpos($source, "pg_pfu_quantity_lowered(\$order_item['id'], \$order_item['quantity'], \$posted_quantity);", $update);
-	$shipping = strpos($source, 'update_shipping_cost_for_ship_to($ship_to_id);', $update);
+	$shipping = strpos($source, '$pg_shipping_due[] = $ship_to_id;', $update);
 
 	pg_assert_true($drop !== false, 'files of the units above the new quantity dropped');
 	pg_assert_true($drop < $shipping, 'dropped with the quantity update');

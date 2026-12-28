@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once PG_FUNCTIONS_DIR . '/includes/api/resources/returns.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php';
+require_once PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php';
 
 function returns_without_goods_test_row(array $change = array())
 {

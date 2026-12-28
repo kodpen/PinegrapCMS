@@ -19,4 +19,4 @@ module: shipment_labels
 - `pg_shipment_label_remove_files()` marks a row removed even when `unlink()` failed; not marking would let stuck rows fill every sweep batch. Left as is.
 - Two Cancel presses at once both call the service; the second shows the service's refusal. No lock added.
 - The order screen (`view_order.php`) still draws Request Pickup for an address whose labels' parcels were all handed over; the request then says no label can be collected. Outside the hunt's file.
-- `pg_shipment_label_open()` reports success when the row's INSERT fails (a reference the driver gave twice); not met in practice.
+- `pg_shipment_label_open()` reported success when the row's INSERT failed; since #21055 it says the label is not recorded (`shipment-label-asked-row.md`).

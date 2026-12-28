@@ -423,3 +423,14 @@ function test_product_stock_barcode_announces_only_a_change()
 		pg_assert_contains('pg_marketplace_product_changed((int) $id);', $code, $file . ' still queues the marketplace');
 	}
 }
+
+// An ERP document that takes goods out crosses the line like any other
+// writer: the stock before its first move against the stock left.
+function test_product_stock_events_erp_document_says_low()
+{
+	$apply = pg_test_function_source('erp_stock_apply_pending');
+
+	pg_assert_contains('pg_product_stock_low_line_of((int) $product_id)', $apply);
+	pg_assert_contains('pg_product_stock_low_crossed($line, $before_moves[$product_id], (int) $stock)', $apply);
+	pg_assert_contains("pg_announce('stock.low'", $apply);
+}

@@ -1,6 +1,6 @@
 ---
 name: launch-journey-setup-card
-description: Dashboard card "Set up your site" (cards/launch.php): the launch_journey config_text row, the facts reader, "Do it", "Not for this site", "Hide set-up", the purpose dialog, General's purpose field
+description: Dashboard card "Set up your site" (cards/launch.php): the launch_journey config_text row, the facts reader, "Do it", "Not for this site", "Hide set-up", the purpose dialog, Appearance's purpose field
 module: launch_journey_site
 ---
 
@@ -26,4 +26,4 @@ module: launch_journey_site
 ## How is the purpose chosen?
 - While no purpose is stored the dialog "What is this site for?" opens until "Later", which holds until the next sign-in (`launch-journey-purpose-dialog.md`); the card meanwhile follows the purpose Other.
 - A design template install (`includes/install_design_template.php`) notes `pg_launch_journey_template_purpose()` as `suggested`, picked in the dialog; an unknown template leaves nothing picked.
-- Site Settings › General › Organization: "What is this site for?", the switch "Show the set-up card on the dashboard" (role 0, `general.save.php`, guarded by `launch_form`) and the button "Agency summary" (`launch-summary-agency.md`).
+- Site Settings › Appearance › Dashboard, group Set-up: "What is this site for?", the switch "Show the set-up card on the dashboard" (role 0 alone, `appearance.save.php`, guarded by `launch_form`; in General until #21025) and the button "Agency summary" (`launch-summary-agency.md`).

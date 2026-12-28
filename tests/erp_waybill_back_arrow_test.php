@@ -23,9 +23,10 @@ function erp_waybill_back_arrow_source($file)
 
 function test_erp_waybill_list_link_passes_send_to()
 {
-	$source = erp_waybill_back_arrow_source('erp_waybills.php');
+	$source = erp_waybill_back_arrow_source('includes/fn/erp_waybill_list.php');
 
-	pg_assert_contains("h('edit_erp_waybill.php?id=' . \$id . '&send_to=' . urlencode(REQUEST_URL))", $source, 'the number link carries the filtered list');
+	pg_assert_contains("h('edit_erp_waybill.php?id=' . \$id . '&send_to=' . urlencode(\$back))", $source, 'the number link carries the filtered list');
+	pg_assert_contains("'/erp_waybills.php' . ((\$filter !== '') ? '?filter=' . \$filter : '')", $source, 'the list, not the address the batch was asked from');
 	pg_assert_false(strpos($source, "edit_erp_waybill.php?id=' . \$id . '\\'") !== false, 'no link without send_to');
 }
 

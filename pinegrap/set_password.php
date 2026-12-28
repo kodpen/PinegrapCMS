@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+pg_widget_load('account');
 
 // A GET draws the built-in form. The reset link of a visitor the country
 // restriction keeps to the panel opens here (see forgot_password.php), and so
@@ -145,6 +146,11 @@ if (mysqli_affected_rows(db::$con) < 1) {
 $pg_link_proves = pg_set_password_link_proves_email($token, $user['id'], $user['token_timestamp'], pg_encryption_key_own());
 $pg_proof_notice = pg_set_password_proof_notice_text(pg_set_password_link_proof_apply($user['id'], $pg_link_proves));
 
+// The record of the form or the order that opened the account is the
+// account's from here on, when this link came with it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_record_account.php');
+pg_form_record_link_open((int) $user['id'], $token);
+
 // Setting a password (via the reset link) invalidates every remembered session
 // for this account; a fresh token is minted below for the browser doing it.
 pg_auth_token_revoke_user($user['id']);
@@ -172,8 +178,6 @@ if (!$pg_signed_in) {
 
 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
 connect_user_to_order();
-
-log_activity(pg_log_lang(array('string' => 'User set password and was automatically logged in.')), $user['username']);
 
 // Same as change_password.php: the revoke above dropped this browser's token
 // too, so bind the session to a fresh one or the next request signs it out.

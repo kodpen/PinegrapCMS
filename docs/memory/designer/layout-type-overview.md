@@ -5,7 +5,7 @@ description: Start file for a page type's layout file turned into its widget's d
 
 ## What is it?
 - A classic page with its own layout file (`data/layouts/<page id>.php`) of a mapped type becomes its page type's widget built from that file: the theme's markup stays, each PHP piece becomes a token, a flag, a section or the widget's list, a piece with no element is dropped and reported. Start file of the move: [[legacy-editable-overview]].
-- The move run converts a page only when nothing drops; otherwise the Region panel lists the dropped pieces and "Convert to design elements" converts after the designer's confirm.
+- The move run converts no page type in 2026.11.0 ([[legacy-types-measured]]). In the editor the Region panel lists the dropped pieces and "Convert to design elements" converts after the designer's confirm.
 
 ## Which rules bind it?
 - A layout becomes real design elements, never a PHP area; a piece with no element is dropped and reported (owner 2026-10-27, [[layout-form-converter]]). No schema. The layout file, the page type and its type row stay.

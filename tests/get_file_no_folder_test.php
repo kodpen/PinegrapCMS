@@ -40,11 +40,20 @@ function get_file_no_folder_load()
 		class db { public static $con = null; public static $rows = array(); }
 		function mysqli_query($con, $query) { return (object) array("row" => array_shift(db::$rows)); }
 		function mysqli_fetch_row($result) { return $result->row; }
-		function mysqli_fetch_assoc($result) { return $result->row; }
+		function mysqli_fetch_assoc($result) { $row = $result->row; $result->row = null; return $row; }
 		function escape($text) { return addslashes((string) $text); }
 		' . get_file_no_folder_function('get_file.php', 'db_value') . '
 		' . get_file_no_folder_function('get_file.php', 'db_item') . '
-		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_edit_access') . '
+		' . get_file_no_folder_function('get_file.php', 'db_items') . '
+		const PG_FOLDER_RIGHTS_SECONDS = 2;
+		const PG_FOLDER_RIGHTS_USERS = 100;
+		' . get_file_no_folder_function('includes/authentication.php', '&pg_folder_rights_kept') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_rights_drop') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_rights_id') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_rights_of') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_rights_parent') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_rights_way_up') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_edit_right') . '
 		' . get_file_no_folder_function('includes/authentication.php', 'check_edit_access'));
 }
 
@@ -70,18 +79,21 @@ function test_get_file_no_folder_who_may_edit_is_unchanged()
 	pg_assert_same(false, \PgGetFileNoFolder\check_edit_access('0'), 'a visitor who is not signed in');
 
 	\PgGetFileNoFolder\db::$rows = array(null, null);
-	pg_assert_same(false, \PgGetFileNoFolder\pg_folder_edit_access('0', 12, 3), 'a member, the one who sent the picture included: the record opens it, not the folder');
+	pg_assert_same(false, \PgGetFileNoFolder\pg_folder_edit_right('0', 12, 3), 'a member, the one who sent the picture included: the record opens it, not the folder');
 
 	foreach (array(0, 1, 2) as $role) {
-		pg_assert_same(true, \PgGetFileNoFolder\pg_folder_edit_access('0', 1, $role), 'staff');
+		pg_assert_same(true, \PgGetFileNoFolder\pg_folder_edit_right('0', 1, $role), 'staff');
 	}
 
-	// A folder there is: asked up to the root, or a right on the way.
-	\PgGetFileNoFolder\db::$rows = array(null, array('0'));
-	pg_assert_same(false, \PgGetFileNoFolder\pg_folder_edit_access('5', 12, 3), 'no right up to the root');
+	// A folder there is: asked up to the root, or a right on the way. The rows:
+	// the member's rights, then the folders one by one, as after a write.
+	\PgGetFileNoFolder\pg_folder_rights_drop('UPDATE folder');
+	\PgGetFileNoFolder\db::$rows = array(array('aclfolder_folder' => '9', 'rights' => '2', 'expiration_date' => '0000-00-00'), array('0'));
+	pg_assert_same(false, \PgGetFileNoFolder\pg_folder_edit_right('5', 12, 3), 'no right up to the root');
 
-	\PgGetFileNoFolder\db::$rows = array(null, array('4'), array('rights' => '2', 'parent_folder_id' => '0'));
-	pg_assert_same(true, \PgGetFileNoFolder\pg_folder_edit_access('5', 12, 3), 'the parent folder\'s right');
+	\PgGetFileNoFolder\pg_folder_rights_drop('UPDATE folder');
+	\PgGetFileNoFolder\db::$rows = array(array('aclfolder_folder' => '4', 'rights' => '2', 'expiration_date' => '0000-00-00'), array('4'));
+	pg_assert_same(true, \PgGetFileNoFolder\pg_folder_edit_right('5', 12, 3), 'the parent folder\'s right');
 }
 
 // A comment's file: its page's settings row or the record it stood on may be

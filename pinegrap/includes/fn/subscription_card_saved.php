@@ -171,7 +171,7 @@ function pg_subscription_card_saved_scheduled($lines, $express, $today)
  * @param array $rows  the order's subscriptions rows by order item id; empty
  *                     while they are not written yet
  * @param int   $now
- * @return array list of product, at, amount
+ * @return array list of item (order item id), product, at, amount
  */
 function pg_subscription_card_saved_renewals($order_id, $lines, $rows, $now)
 {
@@ -211,7 +211,7 @@ function pg_subscription_card_saved_renewals($order_id, $lines, $rows, $now)
         $first = pg_subscription_first_renewal($row, $line, $written ? pg_subscription_price_notices((int) $row['id']) : array(), $now);
 
         if ($first !== null) {
-            $renewals[] = array('product' => (string) $line['product']) + $first;
+            $renewals[] = array('item' => (int) $line['order_item_id'], 'product' => (string) $line['product']) + $first;
         }
     }
 

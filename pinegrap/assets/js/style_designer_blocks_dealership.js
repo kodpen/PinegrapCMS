@@ -103,7 +103,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ])
         ]);
         var figures = kit.tag('dl', 'pg-dl-figures col-lg-8 mx-auto', _sdT('Figures'), [
-            figure(_sdT('Range'), '520', 'km'),
+            figure(_sdT('Range (of a car)', null, 'Range'), '520', 'km'),
             figure(_sdT('Charge 10–80%'), '28', _sdT('min')),
             figure(_sdT('Power'), '300', _sdT('hp'))
         ]);
@@ -134,7 +134,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kicker(_sdT('The stock'), 'text-body-secondary mb-2'),
             kit.h('h2', _sdT('Find yours in the stock'), 'pg-dl-type display-5 mb-3'),
             kit.p(_sdT('Every car we have, new and used, with its photos, its history and its price.'), 'lead text-body-secondary mb-4'),
-            kit.div('d-flex flex-wrap justify-content-center gap-2', _sdT('Condition'), [
+            kit.div('d-flex flex-wrap justify-content-center gap-2', _sdT('Condition (new or used)', null, 'Condition'), [
                 kit.link(_sdT('New Cars'), '#', 'btn btn-primary rounded-pill px-4', _sdT('New Cars Link')),
                 kit.link(_sdT('Used Cars'), '#', 'btn btn-secondary rounded-pill px-4', _sdT('Used Cars Link')),
                 kit.link(_sdT('All Cars'), '#', 'btn btn-link link-body-emphasis', _sdT('Stock Link'))

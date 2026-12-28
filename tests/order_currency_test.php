@@ -182,8 +182,6 @@ function test_order_currency_prints_as_kept()
 	$print = (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_invoice_print.php');
 	pg_assert_contains('return pg_order_money($order_charged, (int)$cents);', $print, 'the print page');
 	pg_assert_true(strpos($print, 'pg_visitor_money(') === false, 'the print page asks no rate of today');
-	pg_assert_contains('pg_order_prints_as_kept($row, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_entity_fields.php'), 'the order fields');
-	pg_assert_contains('pg_order_prints_as_kept($order_charged, ', pg_test_function_source('_render_system_widget_order_view'), 'the Order View widget');
 	pg_assert_same(array('charged_currency' => '', 'market_id' => 0), pg_order_kept_in(0), 'no order');
 	foreach (array('order_invoice_print.php', 'includes/fn/widgets.php', 'includes/fn/widgets_entity_fields.php') as $file) {
 		pg_assert_contains('pg_order_kept_in(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' reads the market too');

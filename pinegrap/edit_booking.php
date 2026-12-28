@@ -26,6 +26,7 @@
 include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_link_again.php');
 
@@ -54,7 +55,7 @@ $booking = array();
 // Any id but 0 (a new booking) names an existing one: a negative id ends on
 // "Record not found." like an unknown one, not on the form with an empty row.
 if ($booking_id !== 0) {
-    $booking = db_item("SELECT * FROM bookings WHERE id = '" . $booking_id . "'" . pg_booking_agenda_scope_sql($booking_scope));
+    $booking = pg_booking_agenda_with_rooms(db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings WHERE id = '" . $booking_id . "'" . pg_booking_agenda_scope_sql($booking_scope)));
 
     if (!$booking) {
         output_error(lang('Record not found.') . ' <a href="view_bookings.php">' . h(lang('Go back')) . '</a>.', 404);
@@ -78,12 +79,15 @@ foreach ($booking_services as $booking_service_id => $booking_service) {
 }
 
 $booking_zone = date_default_timezone_get();
+$booking_zone_note = pg_booking_agenda_zone_note(defined('USER_TIMEZONE') ? USER_TIMEZONE : '', $booking_zone, time());
 
 // The staff members the booking may go to, and whether it may move at all.
 $move_service = $booking ? ($booking_services[(int) $booking['service_id']] ?? null) : null;
 $move_open = $booking && pg_booking_move_open($booking, $move_service, $booking_now);
 $move_step = $booking && !empty($_REQUEST['move']);
-$move_targets = $move_step ? pg_booking_move_targets($booking_staff, $booking, $booking_scope) : array();
+// Every room and device, where the booking has one or its service needs one.
+$booking_resources = ($booking && (isset($booking['rooms']) || ((int) ($move_service['needs_resources'] ?? 0) === 1))) ? array_column(pg_booking_resources(), null, 'id') : array();
+$move_targets = $move_step ? pg_booking_move_targets($booking_staff, $booking, $booking_scope, $move_service) : array();
 
 // ---------------------------------------------------------------------------
 // The submitted forms.
@@ -105,16 +109,17 @@ if ($_POST) {
             'notes'      => trim((string) $liveform->get_field_value('notes')),
         );
         $day = (string) $liveform->get_field_value('day');
-        $back = 'edit_booking.php?' . http_build_query(array('service_id' => $fields['service_id'], 'staff_id' => $fields['staff_id'], 'date' => $day));
+        $booking_takers = pg_booking_agenda_takers($booking_offered_services[$fields['service_id']] ?? null, $booking_offered_staff, $booking_scope);
+        $back = 'edit_booking.php?' . http_build_query(array('service_id' => $fields['service_id'], 'staff_id' => isset($booking_takers[$fields['staff_id']]) ? $fields['staff_id'] : '', 'date' => $day));
 
-        foreach (pg_booking_agenda_check($fields, $booking_offered_services, $booking_offered_staff) as $field => $message) {
+        foreach (pg_booking_agenda_check($fields, $booking_offered_services, $booking_takers) as $field => $message) {
             $liveform->mark_error($field, $message);
         }
 
         // The time must still be one the slot engine offers for that day.
         if (!$liveform->check_form_errors()
-            && !in_array($fields['start_at'], pg_booking_agenda_free_slots($booking_offered_services[$fields['service_id']], $booking_offered_staff[$fields['staff_id']], $day, $booking_now), true)) {
-            $liveform->mark_error('start_at', lang('This time has just been taken. Choose another one.'));
+            && !in_array($fields['start_at'], pg_booking_agenda_free_slots($booking_offered_services[$fields['service_id']], $booking_takers[$fields['staff_id']], $day, $booking_now), true)) {
+            $liveform->mark_error('start_at', pg_booking_agenda_taken_text($booking_offered_services[$fields['service_id']], $booking_takers[$fields['staff_id']], $day, $fields['start_at'], $booking_now));
         }
 
         if ($liveform->check_form_errors()) {
@@ -135,7 +140,7 @@ if ($_POST) {
         ), $status, $booking_now, 'panel');
 
         if ($written['answer'] === 'taken') {
-            $liveform->mark_error('start_at', lang('This time has just been taken. Choose another one.'));
+            $liveform->mark_error('start_at', pg_booking_agenda_taken_text($booking_offered_services[$fields['service_id']], $booking_takers[$fields['staff_id']], $day, $fields['start_at'], $booking_now));
             go($back);
         }
 
@@ -144,12 +149,13 @@ if ($_POST) {
             go($back);
         }
 
-        pg_booking_agenda_audit('create', $written['id'], array(), (array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
+        $after = pg_booking_agenda_with_rooms((array) db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
+        pg_booking_agenda_audit('create', $written['id'], array(), $after);
         log_activity('booking #' . (int) $written['id'] . ' was created');
 
         $liveform->remove_form();
         $notice = new liveform('edit_booking');
-        $notice->add_notice(lang('The booking has been created.'));
+        $notice->add_notice(lang('The booking has been created.') . (isset($after['resources']) ? ' ' . h(pg_booking_agenda_rooms_moved_text('', $after['resources'])) : ''));
         go('edit_booking.php?id=' . (int) $written['id']);
     }
 
@@ -191,7 +197,11 @@ if ($_POST) {
         $notice = new liveform('edit_booking');
 
         if ($move_answer === 'ok') {
-            $notice->add_notice(pg_booking_move_answer_text($move_answer));
+            // Without a need and without a room there is nothing to compare.
+            $move_rooms = $booking_resources
+                ? pg_booking_agenda_rooms_moved_text($booking['resources'] ?? '', pg_booking_agenda_with_rooms(array('id' => $booking_id))['resources'] ?? '')
+                : '';
+            $notice->add_notice(pg_booking_move_answer_text($move_answer) . (($move_rooms !== '') ? ' ' . h($move_rooms) : ''));
 
             if ($move_tell) {
                 pg_booking_message_told_notice($notice, $booking, 'rescheduled', $booking_now, $user);
@@ -200,7 +210,9 @@ if ($_POST) {
             go($back);
         }
 
-        $notice->add_error(pg_booking_move_answer_text($move_answer));
+        $notice->add_error((($move_answer === 'taken') && isset($move_targets[$move_choice['staff_id']]))
+            ? pg_booking_agenda_taken_text($move_service, $move_targets[$move_choice['staff_id']], $move_choice['day'], $move_choice['start_at'], $booking_now, $booking_id)
+            : pg_booking_move_answer_text($move_answer));
         go(($move_answer === 'closed') ? $back : pg_booking_move_url($booking_id, array(
             'staff_id' => $move_choice['staff_id'],
             'date'     => $move_choice['day'],
@@ -212,7 +224,7 @@ if ($_POST) {
     // A form drawn before the booking last changed (a second press of Save,
     // another screen or the API) shows the booking as it is now instead of
     // writing its old notes and details over the change.
-    if (pg_booking_agenda_form_stale($_POST['updated_at'] ?? null, $booking)) {
+    if (pg_booking_agenda_form_stale($_POST['updated_at_was'] ?? $_POST['updated_at'] ?? null, $booking)) {
         $liveform->remove_form();
         $notice = new liveform('edit_booking');
         $notice->add_error(lang('The booking was changed meanwhile. Check it and save again.'));
@@ -239,11 +251,30 @@ if ($_POST) {
         $liveform->mark_error($field, $message);
     }
 
+    // Another room or device chosen for a need. A booking that is cancelled or
+    // ended by the same save keeps what it had.
+    $rooms = array('chosen' => array(), 'gone' => array());
+
+    if ($booking_resources && in_array($status, array('requested', 'confirmed'), true)) {
+        $rooms_posted = array();
+        $rooms_needs = pg_booking_agenda_booking_needs($booking, $move_service, $booking_resources, $booking_now)['needs'];
+
+        foreach (array_keys($rooms_needs) as $group) {
+            $rooms_posted[$group] = $liveform->get_field_value('need_' . $group);
+        }
+
+        $rooms = pg_booking_agenda_rooms_chosen($rooms_needs, $rooms_posted);
+
+        foreach ($rooms['gone'] as $group) {
+            $liveform->mark_error('need_' . $group, lang('This room or device has just been taken. Choose another one.'));
+        }
+    }
+
     if ($liveform->check_form_errors()) {
         go($back);
     }
 
-    $customer = pg_booking_customer(array('user_id' => $booking['user_id'], 'name' => $name, 'email' => $email, 'phone' => $phone, 'notes' => $notes));
+    $customer = pg_booking_customer(array('user_id' => $booking['user_id'], 'name' => $name, 'email' => pg_privacy_kept_address($email, $booking['email']), 'phone' => $phone, 'notes' => $notes));
     $cancel = ($status === 'cancelled') && ($booking['status'] !== 'cancelled');
 
     if ($cancel) {
@@ -256,11 +287,11 @@ if ($_POST) {
         $written = pg_booking_confirm(array('id' => $booking_id) + $customer, $status, $booking_now, 'panel');
 
         if ($written['answer'] !== 'ok') {
-            $liveform->add_error(($written['answer'] === 'error') ? lang('The booking could not be saved.') : lang('The booking was changed meanwhile. Check it and save again.'));
+            $liveform->add_error(pg_booking_agenda_write_error(pg_booking_agenda_write_errno($written['answer'])));
             go($back);
         }
 
-        $after = (array) db_item("SELECT * FROM bookings WHERE id = '" . $booking_id . "'");
+        $after = pg_booking_agenda_with_rooms((array) db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings WHERE id = '" . $booking_id . "'"));
         pg_booking_agenda_audit('update', $booking_id, $booking, $after);
         log_activity('booking #' . $booking_id . ' was modified');
 
@@ -277,15 +308,26 @@ if ($_POST) {
 
     // The status it moves from is part of the write, so two screens cannot
     // both move it.
-    if (!pg_booking_agenda_status_write($booking, $status, $customer, $booking_now)) {
+    if (!pg_booking_agenda_status_write($booking, $status, $customer, $booking_now, $rooms['chosen'])) {
+        // Taken between the check above and the write.
+        if ($rooms['chosen'] && (pg_booking_agenda_write_errno() === 1062)) {
+            $rooms_gone = pg_booking_agenda_rooms_chosen(pg_booking_agenda_booking_needs($booking, $move_service, $booking_resources, $booking_now)['needs'], $rooms['chosen'])['gone'];
+
+            foreach ($rooms_gone ? $rooms_gone : array_keys($rooms['chosen']) as $group) {
+                $liveform->mark_error('need_' . $group, lang('This room or device has just been taken. Choose another one.'));
+            }
+
+            go($back);
+        }
+
         // 1062: a request without its slot (a deposit paid after its hold ran
         // out) was confirmed while another booking sits on its start; any
         // other error number is a failed query, no number a change meanwhile.
-        $liveform->add_error(pg_booking_agenda_write_error(mysqli_errno(db::$con)));
+        $liveform->add_error(pg_booking_agenda_write_error(pg_booking_agenda_write_errno()));
         go($back);
     }
 
-    $after = (array) db_item("SELECT * FROM bookings WHERE id = '" . $booking_id . "'");
+    $after = pg_booking_agenda_with_rooms((array) db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings WHERE id = '" . $booking_id . "'"));
     pg_booking_agenda_audit($cancel ? 'cancel' : 'update', $booking_id, $booking, $after);
     log_activity('booking #' . $booking_id . ' was ' . ($cancel ? 'cancelled' : 'modified'));
 
@@ -348,7 +390,7 @@ if ($booking_id === 0) {
     // The choice of service, staff member and day (a GET form: each change
     // draws the day's free times again).
     $choice_service = (int) ($_GET['service_id'] ?? 0);
-    $choice_staff = ($booking_scope !== null) ? (int) $booking_scope : (int) ($_GET['staff_id'] ?? 0);
+    $choice_staff = ($booking_scope !== null) ? (int) $booking_scope : (is_numeric($_GET['staff_id'] ?? null) ? (int) $_GET['staff_id'] : null);
     // The agenda links with an ISO date; the picker sends the site's order.
     $choice_day = (isset($_GET['date']) && is_string($_GET['date'])) ? trim($_GET['date']) : '';
 
@@ -360,12 +402,26 @@ if ($booking_id === 0) {
         $choice_day = date('Y-m-d', $booking_now);
     }
 
-    // One staff member or one service only: chosen already.
-    if (!isset($booking_offered_staff[$choice_staff]) && (count($booking_offered_staff) === 1)) {
-        $choice_staff = (int) key($booking_offered_staff);
+    // The services no staff member takes stand under "No staff member", after
+    // the members; one of them chosen says it by itself.
+    $choice_open = array_filter($booking_offered_services, 'pg_booking_unstaffed');
+    $choice_offered = $booking_offered_staff;
+
+    if ($choice_open && ($booking_scope === null)) {
+        $choice_offered[0] = array('id' => 0, 'name' => lang('No staff member'), 'service_ids' => array_keys($choice_open));
+
+        if (!isset($choice_offered[$choice_staff ?? -1]) && isset($choice_open[$choice_service])) {
+            $choice_staff = 0;
+        }
     }
 
-    $choice_staff_services = isset($booking_offered_staff[$choice_staff]) ? array_intersect_key($booking_offered_services, array_flip($booking_offered_staff[$choice_staff]['service_ids'])) : $booking_offered_services;
+    // One staff member or one service only: chosen already.
+    if (!isset($choice_offered[$choice_staff ?? -1]) && (count($choice_offered) === 1)) {
+        $choice_staff = (int) key($choice_offered);
+    }
+
+    $choice_known = isset($choice_offered[$choice_staff ?? -1]);
+    $choice_staff_services = $choice_known ? array_intersect_key(($choice_staff === 0) ? $choice_open : array_diff_key($booking_offered_services, $choice_open), array_flip($choice_offered[$choice_staff]['service_ids'])) : $booking_offered_services;
 
     if (!isset($choice_staff_services[$choice_service]) && (count($choice_staff_services) === 1)) {
         $choice_service = (int) key($choice_staff_services);
@@ -373,7 +429,7 @@ if ($booking_id === 0) {
 
     $staff_options = '<option value="">' . h(lang('Choose a staff member')) . '</option>';
 
-    foreach ($booking_offered_staff as $booking_member) {
+    foreach ($choice_offered as $booking_member) {
         $staff_options .= '<option value="' . (int) $booking_member['id'] . '"' . (($booking_member['id'] === $choice_staff) ? ' selected' : '') . '>' . h($booking_member['name']) . '</option>';
     }
 
@@ -383,8 +439,10 @@ if ($booking_id === 0) {
         $service_options .= '<option value="' . (int) $booking_service_id . '"' . (($booking_service_id === $choice_service) ? ' selected' : '') . '>' . h($booking_service['name']) . ' (' . h(lang(array('string' => '{var:1} min', 'vars' => array((int) $booking_service['length_minutes'])))) . ')</option>';
     }
 
-    $slots = (isset($booking_offered_staff[$choice_staff]) && isset($choice_staff_services[$choice_service]))
-        ? pg_booking_agenda_free_slots($choice_staff_services[$choice_service], $booking_offered_staff[$choice_staff], $choice_day, $booking_now)
+    $choice_takers = ($choice_known && isset($choice_staff_services[$choice_service])) ? pg_booking_agenda_takers($choice_staff_services[$choice_service], $booking_offered_staff, $booking_scope) : array();
+    $slots_service = isset($choice_takers[$choice_staff ?? -1]) ? pg_booking_agenda_service_on($choice_staff_services[$choice_service], $choice_day, $booking_now) : null;
+    $slots = ($slots_service !== null)
+        ? pg_booking_agenda_free_slots($slots_service, $choice_takers[$choice_staff], $choice_day, $booking_now)
         : null;
 
     $choice_card = '
@@ -400,7 +458,7 @@ if ($booking_id === 0) {
                             </div>
                             <div class="col-12 md:col-6">
                                 <div class="form-field">
-                                    <label class="form-label" for="choice_service">' . h(lang('Service')) . '</label>
+                                    <label class="form-label" for="choice_service">' . h((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))) . '</label>
                                     <select class="form-control" id="choice_service" name="service_id">' . $service_options . '</select>
                                 </div>
                             </div>
@@ -474,11 +532,17 @@ if ($booking_id === 0) {
     } else {
         $slot_options = array(h(lang('Choose a time')) => '');
 
-        foreach (pg_booking_agenda_slot_labels($slots, $choice_staff_services[$choice_service]['length_minutes']) as $slot => $slot_label) {
+        // What it will take: one line when it is the same at every time, else
+        // beside each.
+        $slot_takes = pg_booking_agenda_takes($slots_service, $slots);
+        $slot_same = (count(array_unique($slot_takes)) === 1) ? (string) reset($slot_takes) : '';
+
+        foreach (pg_booking_agenda_takes_labels(pg_booking_agenda_slot_labels($slots, $choice_staff_services[$choice_service]['length_minutes']), $slot_takes, $slot_same) as $slot => $slot_label) {
             $slot_options[h($slot_label)] = (string) $slot;
         }
 
-        $slot_field = $booking_field('start_at', lang('Time'), 'select', array('options' => $slot_options, 'required' => 'required'));
+        $slot_field = $booking_field('start_at', lang('Time'), 'select', array('options' => $slot_options, 'required' => 'required'),
+            ($slot_same !== '') ? lang(array('string' => 'The booking will take: {var:1}', 'vars' => $slot_same)) : '');
     }
 
     if (!$liveform->field_in_session('status')) {
@@ -487,7 +551,7 @@ if ($booking_id === 0) {
 
     $status_options = array(h(lang('Confirmed')) => 'confirmed', h(lang('Requested')) => 'requested');
 
-    $no_staff = !$booking_offered_staff || !$booking_offered_services;
+    $no_staff = !$choice_offered || !$booking_offered_services;
     $output_no_staff = '';
 
     // With nothing to book, the way to the settings where a service and the
@@ -511,17 +575,18 @@ if ($booking_id === 0) {
         'extra classes'       => 'calendar pg-measure-edit',
         'icon'                => 'calendar',
         'heading'             => lang('New booking'),
-        'heading_description' => lang(array('string' => 'Book a free time of a staff member for a customer. Times are in the site\'s time zone ({var:1}).', 'vars' => array($booking_zone))),
+        'heading_description' => lang(array('string' => 'Book a free time for a customer. Times are in the site\'s time zone ({var:1}).', 'vars' => array($booking_zone))),
         'breadcrumb'          => array_merge($booking_breadcrumb, array(array('label' => lang('New booking')))),
     )) . '
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
+    ' . $booking_zone_note . '
     ' . ($no_staff ? $output_no_staff : $choice_card . '
     <form action="edit_booking.php" method="post" id="booking_details">
         ' . get_token_field() . '
         <input type="hidden" name="service_id" value="' . (int) $choice_service . '">
-        <input type="hidden" name="staff_id" value="' . (int) $choice_staff . '">
+        <input type="hidden" name="staff_id" value="' . h((string) $choice_staff) . '">
         <input type="hidden" name="day" value="' . h($choice_day) . '">
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
@@ -572,8 +637,11 @@ if ($move_step) {
     $move_day = is_string($_GET['date'] ?? null) ? trim($_GET['date']) : '';
     $move_day = pg_booking_date_valid($move_day) ? $move_day : pg_date_input_iso($move_day);
     $move_day = pg_booking_date_valid($move_day) ? $move_day : date('Y-m-d', (int) $booking['start_at']);
-    $move_target = pg_booking_move_target(is_scalar($_GET['staff_id'] ?? null) ? (int) $_GET['staff_id'] : 0, $move_targets, (int) $booking['staff_id']);
+    $move_target = pg_booking_move_target(is_numeric($_GET['staff_id'] ?? null) ? (int) $_GET['staff_id'] : null, $move_targets, (int) $booking['staff_id']);
+    $move_slots_service = pg_booking_agenda_service_on($move_service, $move_day, $booking_now, $booking_id);
+    $move_starts = ($move_target !== null) ? pg_booking_move_slots($booking, $move_slots_service, $move_targets[$move_target], $move_day, $booking_now) : null;
     $move_ways = pg_booking_message_ways_now('rescheduled', $booking);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
     echo
     pg_page_shell(array(
@@ -590,9 +658,11 @@ if ($move_step) {
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
+    ' . $booking_zone_note . '
     ' . pg_booking_move_step_html(array(
         'id'         => $booking_id,
         'updated_at' => (int) $booking['updated_at'],
+        'follow'     => pg_record_form_attributes('booking', $booking_id),
         'service'    => (string) $move_service['name'],
         'customer'   => (string) $booking['name'],
         'time'       => pg_booking_agenda_range($booking['start_at'], $booking['end_at'], true),
@@ -602,7 +672,9 @@ if ($move_step) {
         'targets'    => $move_targets,
         'target'     => $move_target,
         'day'        => $move_day,
-        'starts'     => ($move_target > 0) ? pg_booking_move_slots($booking, $move_service, $move_targets[$move_target], $move_day, $booking_now) : null,
+        'starts'     => $move_starts,
+        'rooms'      => $booking['resources'] ?? '',
+        'takes'      => pg_booking_agenda_takes($move_slots_service, (array) $move_starts, array_column($booking['rooms'] ?? array(), 'id')),
         'minutes'    => (int) $move_service['length_minutes'],
         'start'      => is_scalar($_GET['start_at'] ?? null) ? (int) $_GET['start_at'] : 0,
         'tell'       => empty($_GET['quiet']),
@@ -620,10 +692,12 @@ if ($move_step) {
 
 // An existing booking. The stored values come in unless a refused save left
 // the typed ones; a final status posts no status field, the name always.
-if (!$liveform->field_in_session('name')) {
+$typed = $liveform->field_in_session('name');
+
+if (!$typed) {
     $liveform->assign_field_value('status', $booking['status']);
     $liveform->assign_field_value('name', $booking['name']);
-    $liveform->assign_field_value('email', $booking['email']);
+    $liveform->assign_field_value('email', pg_privacy_shown_address($booking['email']));
     $liveform->assign_field_value('phone', $booking['phone']);
     $liveform->assign_field_value('notes', (string) $booking['notes']);
 }
@@ -669,11 +743,48 @@ $link_button = pg_booking_link_again_open($booking, pg_booking_key(), $booking_n
 
 $facts = array(
     lang('Time')    => h(pg_booking_agenda_range($booking['start_at'], $booking['end_at'], true)),
-    lang('Service') => h($service_name),
+    (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')) => h($service_name),
     lang('Staff')   => h($staff_name) . (($staff_state !== '') ? '<div class="small fg-secondary">' . h($staff_state) . '</div>' : ''),
     lang('Source')  => h(pg_booking_agenda_source_label($booking['source'])),
     lang('Created') => h(pg_booking_agenda_time($booking['created_at'], true)),
 );
+
+// The rooms and devices: a select for a need with something to choose from,
+// the rest as text.
+$rooms_view = pg_booking_agenda_booking_needs($booking, $move_service, $booking_resources, $booking_now);
+$rooms_text = $rooms_view['rest'];
+$rooms_fields = '';
+$rooms_open = array_filter($rooms_view['needs'], function ($need) {
+    return count($need['options']) > 1;
+});
+$rooms_number = 0;
+
+foreach ($rooms_view['needs'] as $group => $need) {
+    $rooms_name = 'need_' . $group;
+
+    if (!isset($rooms_open[$group])) {
+        $rooms_text[] = (string) current($need['options']) . (($need['others'] && ($need['had'] > 0)) ? ' (' . lang('no other one is free') . ')' : '');
+        continue;
+    }
+
+    // A choice that was taken meanwhile stands in the list no more.
+    if (!$typed || !isset($need['options'][(int) $liveform->get_field_value($rooms_name)])) {
+        $liveform->assign_field_value($rooms_name, (string) $need['had']);
+    }
+
+    $rooms_told = array_filter(array_intersect_key($booking_resources, $need['options']), function ($resource) {
+        return (int) $resource['customer_sees'] === 1;
+    });
+    $rooms_fields .= $booking_field($rooms_name, (count($rooms_open) > 1) ? lang(array('string' => 'Room or device {var:1}', 'vars' => ++$rooms_number)) : lang('Room or device'), 'select',
+        array('options' => array_map('strval', array_flip(array_map('h', $need['options'])))),
+        $rooms_told ? lang('The customer is not written to about a change.') : '');
+}
+
+if ($rooms_text) {
+    $facts[lang('Room or device')] = h(implode(', ', $rooms_text));
+}
+
+$rooms_faults = pg_booking_agenda_faults_html(pg_booking_agenda_room_faults($booking['rooms'] ?? array(), $booking_resources, $booking, $booking_now));
 
 // The deposit: paid or not, when, and its order for those who may open orders.
 $deposit = pg_booking_deposit_view(pg_booking_deposit_rows(array($booking))[0]);
@@ -733,12 +844,7 @@ if (!pg_booking_cancel_tells_customer($booking, $booking_now)) {
 // The reason is kept only by a cancel, so it shows only while Cancelled is
 // the chosen status.
 $cancel_field = in_array('cancelled', $status_options, true) && ($booking['status'] !== 'cancelled')
-    ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), $cancel_help, $cancel_link) . '</div>
-                            <script>
-                                document.getElementById("status").addEventListener("change", function () {
-                                    document.getElementById("booking_cancel_reason").hidden = (this.value !== "cancelled");
-                                });
-                            </script>'
+    ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), $cancel_help, $cancel_link) . '</div>'
     : '';
 
 // Where it was talked about in the workspace, and the tasks about it.
@@ -775,25 +881,25 @@ pg_page_shell(array(
     ' . (($workspace_button !== '') ? pg_screen_toolbar(array('secondary' => array($workspace_button))) : '') . '
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
+    ' . $booking_zone_note . '
     ' . $liveform->get_warnings() . '
-    ' . $move_notice . '
-    ' . (($link_button !== '') ? '<form action="edit_booking.php" method="post" id="booking_link_form">
+    <div data-pg-records-part="notice">' . $move_notice . (($link_button !== '') ? '<form action="edit_booking.php" method="post" id="booking_link_form">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . (int) $booking['id'] . '">
-    </form>' : '') . '
-    <form action="edit_booking.php" method="post">
+    </form>' : '') . '</div>
+    <form action="edit_booking.php" method="post"' . pg_record_form_attributes('booking', $booking['id'], $typed) . '>
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . (int) $booking['id'] . '">
-        <input type="hidden" name="updated_at" value="' . (int) $booking['updated_at'] . '">
+        <input type="hidden" name="updated_at_was" value="' . (int) $booking['updated_at'] . '">
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 <div class="card mb-7">
-                    <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center flex-wrap gap-3"><h2 class="pg-title-section">' . h(lang('Customer')) . '</h2>' . (($link_button . $contact_link !== '') ? '<div class="d-flex flex-wrap gap-3">' . $link_button . $contact_link . '</div>' : '') . '</div>
+                    <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center flex-wrap gap-3"><h2 class="pg-title-section">' . h(lang('Customer')) . '</h2>' . '<div class="d-flex flex-wrap gap-3" data-pg-records-part="links">' . $link_button . $contact_link . '</div></div>
                     <div class="card-body">
                         ' . $booking_field('name', lang('Name'), 'text', array('maxlength' => '100', 'autocomplete' => 'off') + (pg_booking_agenda_without_customer($booking) ? array() : array('required' => 'required'))) . '
                         <div class="row g-5">
                             <div class="col-12 md:col-6">' . $booking_field('email', lang('E-mail'), 'email', array('maxlength' => '191', 'autocomplete' => 'off', 'aria-describedby' => 'booking_reach_help')) . '</div>
-                            <div class="col-12 md:col-4">' . $phone_field . '</div>
+                            <div class="col-12 md:col-4" data-pg-records-part="phone">' . $phone_field . '</div>
                         </div>
                         <div class="form-text mb-5" id="booking_reach_help">' . h(lang('An e-mail address or a phone number is needed to reach the customer.')) . '</div>
                         ' . $booking_field('notes', lang('Notes'), 'textarea', array('rows' => '4')) . '
@@ -802,18 +908,29 @@ pg_page_shell(array(
             </div>
             <div class="col-12 lg:col-4 2xl:col-3 order-2">
                 <div class="position-sticky" style="top:3.3rem;">
-                    <div class="card mb-7">
+                    <div class="card mb-7" data-pg-records-part="booking">
                         <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center"><h2 class="pg-title-status">' . h(lang('Booking')) . '</h2>' . pg_booking_agenda_badge($booking['status']) . '</div>
                         <div class="card-body">
-                            <dl class="row small mb-5">' . $facts_html . '</dl>
+                            <dl class="row small mb-5">' . $facts_html . '</dl>' . (($rooms_faults !== '') ? '<div class="mb-5">' . $rooms_faults . '</div>' : '') . $rooms_fields . '
                             ' . ($final ? '<p class="small fg-secondary mb-0">' . h(lang('This status is final.')) . '</p>' : $status_field . $cancel_field) . '
                         </div>
                     </div>
                 </div>
             </div>
-            ' . $booking_save_bar(lang('Save'), $move_button) . '
+            ' . $booking_save_bar(lang('Save'), '<div class="d-contents" data-pg-records-part="move">' . $move_button . '</div>') . '
         </div>
     </form>
+    <script>
+        // Heard on the document: the card with the status is drawn again
+        // when the booking changed meanwhile.
+        document.addEventListener("change", function (event) {
+            var reason = document.getElementById("booking_cancel_reason");
+
+            if (reason && (event.target.id === "status")) {
+                reason.hidden = (event.target.value !== "cancelled");
+            }
+        });
+    </script>
 </main>' .
 output_footer();
 

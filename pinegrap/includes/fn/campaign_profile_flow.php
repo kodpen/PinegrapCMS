@@ -52,6 +52,20 @@ function pg_profile_flow_event($action)
 }
 
 /**
+ * The event a head profile becomes: its action's, but the payment for a form
+ * that always takes a fee, where its campaigns start. Pure.
+ *
+ * @param array $profile action; form_fee (pg_form_payment_campaign_start())
+ * @return string
+ */
+function pg_profile_flow_profile_event($profile)
+{
+    $event = pg_profile_flow_event($profile['action'] ?? '');
+
+    return (($event === 'form.submitted') && (($profile['form_fee'] ?? '') === 'always')) ? 'form.paid' : $event;
+}
+
+/**
  * The start box a head profile becomes and, for a calendar event, the
  * Condition that narrows it to that event. Pure.
  *
@@ -61,7 +75,7 @@ function pg_profile_flow_event($action)
  */
 function pg_profile_flow_start($profile)
 {
-    $event = pg_profile_flow_event($profile['action'] ?? '');
+    $event = pg_profile_flow_profile_event($profile);
     $item = (int) ($profile['action_item_id'] ?? 0);
 
     if ($event === '') {
@@ -73,7 +87,7 @@ function pg_profile_flow_start($profile)
     $start = array('event' => $event, 'page_id' => 0, 'status' => '', 'channel_id' => 0, 'tell' => 'failures');
     $condition = null;
 
-    if ($event === 'form.submitted') {
+    if (in_array($event, array('form.submitted', 'form.paid'), true)) {
         $start['page_id'] = $item;
     } elseif ($event === 'contact_group.joined') {
         $start['status'] = (string) $item;
@@ -508,6 +522,8 @@ function pg_profile_flow_convert($profiles, $facts)
         } elseif (!pg_profile_flow_item_fires($profiles[$head]) && !isset($reasons[$head])) {
             // Its start box would hear every order or every form sent.
             $reasons[$head] = array('string' => 'Its action never fires for the item it names, so it sends nothing today.');
+        } elseif ((($profiles[$head]['form_fee'] ?? '') === 'maybe') && !isset($reasons[$head])) {
+            $reasons[$head] = array('string' => 'Its form does not always ask for a fee: the profile starts at the send or at the payment, a flow at one of them only.');
         }
 
         // A follower that is off makes no campaign today, nor do the ones
@@ -756,6 +772,21 @@ function pg_profile_flow_report_lines($plan, $profiles, $stats, $events = array(
 }
 
 /**
+ * The seconds from an automatic campaign's making to its send time, in SQL
+ * over email_campaigns; 0 for one that starts before it was made (a campaign
+ * due at once can, by the second that turned between the two readings).
+ * created_timestamp is unsigned, and an unsigned difference below zero fails
+ * the query (error 1690) even inside GREATEST(0, ...), so the larger of the
+ * two is taken first. Pure.
+ *
+ * @return string SQL
+ */
+function pg_profile_flow_ahead_sql()
+{
+    return '(GREATEST(UNIX_TIMESTAMP(start_time), created_timestamp) - created_timestamp)';
+}
+
+/**
  * What the conversion needs to know besides the profiles, read from the
  * rows, nothing written: each profile's texts (a page's regions), its last
  * 30 days, the start values of each event, each head's owner. Needs the
@@ -792,15 +823,15 @@ function pg_profile_flow_facts($profiles, $now)
             'waiting'    => (int) db_value("SELECT COUNT(*) FROM email_campaigns WHERE email_campaign_profile_id = '" . (int) $id . "' AND status IN ('ready', 'paused')"),
             // Minutes from a campaign's making to its send time: how long a
             // wait until the calendar event's start would hold the run.
-            'ahead'      => (int) db_value("SELECT ROUND(AVG(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
-            'farthest'   => (int) db_value("SELECT ROUND(MAX(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
+            'ahead'      => (int) db_value("SELECT ROUND(AVG(" . pg_profile_flow_ahead_sql() . ") / 60) " . $made),
+            'farthest'   => (int) db_value("SELECT ROUND(MAX(" . pg_profile_flow_ahead_sql() . ") / 60) " . $made),
             'no_contact' => (int) db_value("SELECT COUNT(DISTINCT " . pg_email_address_exact_sql('r.email_address') . ") FROM email_recipients r
                 JOIN email_campaigns c ON c.id = r.email_campaign_id
                 LEFT JOIN contacts k ON " . pg_email_address_columns_sql('k.email_address', 'r.email_address') . "
                 WHERE c.email_campaign_profile_id = '" . (int) $id . "' AND c.created_timestamp >= '" . $since . "' AND k.id IS NULL"),
         );
 
-        $event = pg_profile_flow_event($profile['action']);
+        $event = pg_profile_flow_profile_event($profile);
 
         if ($event === '') {
             continue;
@@ -848,6 +879,11 @@ function pg_profile_flow_dry_run($now, $switched = array(), $ceiling = 0)
         // says so to the converter.
         if (($row['format'] === 'html') && !db_value("SELECT page_id FROM page WHERE page_id = '" . (int) $row['page_id'] . "'")) {
             $row['page_id'] = 0;
+        }
+
+        // Where the campaigns of a form with a fee start.
+        if ($row['action'] === 'custom_form_submitted') {
+            $row['form_fee'] = pg_form_payment_campaign_start((int) $row['action_item_id']);
         }
 
         $profiles[(int) $row['id']] = $row;

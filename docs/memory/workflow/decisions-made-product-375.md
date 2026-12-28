@@ -27,7 +27,7 @@ description: Decisions made, product part 375 (2026-12-25, architect), rules onl
 - A test like `designer_submitter_name_test` holds it.
 
 ## Do a product's custom fields print for the buyer? (architect, 2026-12-25)
-- Each of the four fields has a tick "Print on the packing slip and the order", on for running and new sites; the four ticks share one `config_text` row.
+- Each of the four fields has a tick "Print on the packing slip and the order", on for running sites; a new install starts with field 1's tick off (its seeded label is "Inventory Location") and the other three on; the four ticks share one `config_text` row.
 - A sentence at the setting and under the fields on the product form names both papers. One function answers "is this field printed for the buyer" for every paper a buyer gets.
 
 Related: docs/memory/workspace/workspace-change-names.md, docs/memory/designer/submitted-form-system-fields.md

@@ -16,6 +16,7 @@ module: install_first_day
 
 ## What is the result?
 - One success block on both copies (streamed and plain page): the green Result line "The installation is complete" with seconds, tables, files; the administrator line when the backup had one; `$output_install_buttons` ("Set up your site" filled, "View site" quiet, `first-day-sign-in.md`); the e-mail and config.php notes.
+- After an upgrade the steps' notes stand with it, to-dos above the buttons and what changed folded under them (`update-screen-notes.md`).
 - The heading becomes "Congratulations, the installation is complete!" or, on a fault, "The installation was stopped.".
 - The owed-run result screen (`install-owed-steps.md`, `#pg_install_owed`) is drawn by `includes/fn/install_owed.php` and was not changed.
 

@@ -103,6 +103,9 @@ function ws_assist_area_rows()
     return array(
         'page_info'    => $area(array('page' => array('update')), true, 'folder'),
         'page_text'    => $area(array('page_text' => array('update')), true, 'folder'),
+        // The page tools' proposals (assist_design.php): they are no change of
+        // the catalogue, so it holds no kind.
+        'page_design'  => $area(array(), true, 'folder'),
         'page_new'     => $area(array('page_new' => array('create'), 'page_publish' => array('update')), true, 'folder'),
         'records'      => $area(array('form' => array('update'), 'record_new' => array('create')), true, 'forms'),
         'form_new'     => $area(array('form_new' => array('create')), true),
@@ -110,6 +113,9 @@ function ws_assist_area_rows()
         'comments'     => $area(array('comment' => array('update')), true),
         'redirects'    => $area(array('redirect' => array('update')), true),
         'files'        => $area(array('file' => array('update', 'create')), true),
+        // Pictures and canvas designs a job makes (assist_making.php): a file
+        // and no change of a record, so it holds no kind.
+        'makes'        => $area(array(), true),
         'products'     => $area(array(
             'product'       => array('update'),
             'product_new'   => array('create'),
@@ -120,7 +126,7 @@ function ws_assist_area_rows()
         ), true),
         'review_dates' => $area(array('review_date' => array('update'), 'record_review_date' => array('update')), true),
         'workspace'    => $area(array(
-            'task'           => array('update'),
+            'task'           => array('update', 'create'),
             'task_note'      => array('create'),
             'task_file'      => array('create'),
             'note'           => array('create'),
@@ -140,6 +146,7 @@ function ws_assist_areas()
     $words = array(
         'page_info'    => array(lang('Page information'), lang('title, description, search')),
         'page_text'    => array(lang('Page text'), lang('the words in the visual designer')),
+        'page_design'  => array(lang('Page design'), lang('layout, sections and look in the visual designer')),
         'page_new'     => array(lang('New page'), lang('always opened as a draft')),
         'records'      => array(lang('Blog and collection records'), lang('update, new record')),
         'form_new'     => array(lang('Creating forms and fields'), ''),
@@ -147,6 +154,7 @@ function ws_assist_areas()
         'comments'     => array(lang('Comments'), lang('answer, publish, hide')),
         'redirects'    => array(lang('Redirects'), ''),
         'files'        => array(lang('Files'), ''),
+        'makes'        => array(lang('Pictures and designs'), lang('and documents, kept in the box\'s folder')),
         'products'     => array(lang('Products and stock'), ''),
         'review_dates' => array(lang('Review dates'), ''),
         'workspace'    => array(lang('Workspace'), lang('task, note, calendar event')),
@@ -187,10 +195,40 @@ function ws_assist_area_of($type, $action)
 }
 
 /**
+ * The levels an area is offered at: the area "Pictures and designs" is Off
+ * or Makes (kept as propose: what it makes changes nothing on the site),
+ * the others take every level. Pure.
+ *
+ * @param string $key
+ * @return string[]
+ */
+function ws_assist_area_levels($key)
+{
+    return ((string) $key === 'makes') ? array('off', 'propose') : ws_assist_levels_offered();
+}
+
+/**
+ * A level as its area keeps it: "Pictures and designs" has nothing to read,
+ * so Reads is off there and Applies is Makes. Pure.
+ *
+ * @param string $key
+ * @param string $level
+ * @return string
+ */
+function ws_assist_area_level_kept($key, $level)
+{
+    if ((string) $key !== 'makes') {
+        return (string) $level;
+    }
+
+    return in_array((string) $level, array('propose', 'apply'), true) ? 'propose' : 'off';
+}
+
+/**
  * The level of each area in a box saved before the Permissions tab: page
  * information and records proposed, as the first gate did, and
- * translations, page text, comments and a new page too, so such a box
- * still reads as "Content editor" now that they are ready; the rest read.
+ * translations, page text, page design, comments, a new page and pictures
+ * and designs too, so such a box still reads as "Content editor"; the rest read.
  * A new page is made only once its template page is chosen. Pure.
  *
  * @return array key => level
@@ -200,7 +238,7 @@ function ws_assist_area_defaults()
     $out = array();
 
     foreach (array_keys(ws_assist_area_rows()) as $key) {
-        $out[$key] = in_array($key, array('page_info', 'page_text', 'page_new', 'records', 'translations', 'comments'), true) ? 'propose' : 'read';
+        $out[$key] = in_array($key, array('page_info', 'page_text', 'page_design', 'page_new', 'records', 'translations', 'comments', 'makes'), true) ? 'propose' : 'read';
     }
 
     return $out;
@@ -217,9 +255,10 @@ function ws_assist_preset_keys()
 }
 
 /**
- * The levels a preset sets: "Reads only" reads every area; "Content editor"
- * proposes in the page and record areas, translations and comments and
- * reads the rest; "Full" gives every area the highest level offered, no
+ * The levels a preset sets: "Reads only" reads every area but the
+ * late ones, which are off; "Content editor" proposes in the page and record areas,
+ * translations and comments, makes pictures and designs and reads the
+ * rest; "Full" gives every area the highest level offered, no
  * more than the site's highest. Pure.
  *
  * @param string $preset  reads, editor or full
@@ -235,11 +274,11 @@ function ws_assist_preset_levels($preset, $ceiling)
     foreach (array_keys(ws_assist_area_rows()) as $key) {
         switch ((string) $preset) {
             case 'reads':
-                $out[$key] = 'read';
+                $out[$key] = in_array($key, ws_assist_areas_late(), true) ? 'off' : 'read';
                 break;
 
             case 'editor':
-                $writes = in_array($key, array('page_info', 'page_text', 'page_new', 'records', 'translations', 'comments'), true);
+                $writes = in_array($key, array('page_info', 'page_text', 'page_design', 'page_new', 'records', 'translations', 'comments', 'makes'), true);
                 $out[$key] = ws_assist_level_min($writes ? 'propose' : 'read', $top);
                 break;
 
@@ -250,6 +289,8 @@ function ws_assist_preset_levels($preset, $ceiling)
             default:
                 return array();
         }
+
+        $out[$key] = ws_assist_area_level_kept($key, $out[$key]);
     }
 
     return $out;
@@ -302,8 +343,67 @@ function ws_assist_preset_label($preset)
 }
 
 /**
+ * The areas added after the Permissions tab: a box saved before one of them
+ * has no level for it. Pure.
+ *
+ * @return string[]
+ */
+function ws_assist_areas_late()
+{
+    return array('makes', 'page_design');
+}
+
+/**
+ * Every set of levels a preset gives at any of the site's highest levels,
+ * each once: what a box saved before an area is held against, here and on
+ * the Permissions tab. Pure.
+ *
+ * @return array[] area => level
+ */
+function ws_assist_area_maps()
+{
+    $out = array();
+
+    foreach (ws_assist_preset_keys() as $preset) {
+        foreach (array('apply', 'propose', 'read') as $ceiling) {
+            $levels = ws_assist_preset_levels($preset, $ceiling);
+
+            if (!in_array($levels, $out, true)) {
+                $out[] = $levels;
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The levels of the late areas a box lacks. It keeps what its preset means
+ * now; a box of its own levels has them off. The site's highest level at the
+ * save is not known here, so a box fits a preset at any of them. Pure.
+ *
+ * @param array    $areas   the box's levels, of every area it has one for
+ * @param string[] $missing the late areas it lacks
+ * @return array key => level
+ */
+function ws_assist_areas_before($areas, $missing)
+{
+    $missing = array_fill_keys((array) $missing, 'off');
+    $areas = array_diff_key((array) $areas, $missing);
+
+    foreach (ws_assist_area_maps() as $levels) {
+        if (array_diff_key($levels, $missing) == $areas) {
+            return array_intersect_key($levels, $missing);
+        }
+    }
+
+    return $missing;
+}
+
+/**
  * The level of every area as the box keeps them: a missing area, or one of
- * an unknown level, takes its default. Pure.
+ * an unknown level, takes its default; a late one what the box's preset
+ * means (ws_assist_areas_before()). Pure.
  *
  * @param mixed $areas key => level
  * @return array key => level
@@ -311,6 +411,7 @@ function ws_assist_preset_label($preset)
 function ws_assist_areas_normalize($areas)
 {
     $out = ws_assist_area_defaults();
+    $missing = array();
 
     if (!is_array($areas)) {
         return $out;
@@ -318,11 +419,13 @@ function ws_assist_areas_normalize($areas)
 
     foreach ($out as $key => $level) {
         if (isset($areas[$key]) && is_string($areas[$key]) && in_array($areas[$key], ws_assist_levels(), true)) {
-            $out[$key] = $areas[$key];
+            $out[$key] = ws_assist_area_level_kept($key, $areas[$key]);
+        } elseif (in_array($key, ws_assist_areas_late(), true)) {
+            $missing[] = $key;
         }
     }
 
-    return $out;
+    return $missing ? array_merge($out, ws_assist_areas_before($out, $missing)) : $out;
 }
 
 /**
@@ -424,8 +527,34 @@ function ws_assist_never_normalize($never)
 }
 
 /**
- * Is a record in a "Do not touch" list? A stock change is its product's,
- * a translation its page's or record's. Pure.
+ * The kind of the record a change counts for in "Do not touch": the one its
+ * kind's tag names (ws_change_types()), as the change's id is that record's:
+ * a publication is its page's, a stock change its product's. A kind without
+ * a tag (a comment, a redirect) is a record of its own. Pure.
+ *
+ * @param string      $type
+ * @param string|null $tag  the kind's tag, read from ws_change_types() when not given
+ * @return string
+ */
+function ws_assist_never_type($type, $tag = null)
+{
+    $type = (string) $type;
+
+    // A translation is its page's or record's (assist_translation.php).
+    $item = function_exists('ws_assist_item_type') ? ws_assist_item_type($type) : $type;
+
+    if ($item !== $type) {
+        return $item;
+    }
+
+    $tag = ($tag === null) ? (string) (ws_change_types()[$type]['tag'] ?? '') : (string) $tag;
+
+    return ($tag !== '') ? $tag : $type;
+}
+
+/**
+ * Is the record a change is made to in a "Do not touch" list
+ * (ws_assist_never_type())? Pure.
  *
  * @param array  $never [{type, id}], the site's and the box's
  * @param string $type
@@ -434,8 +563,7 @@ function ws_assist_never_normalize($never)
  */
 function ws_assist_never_has($never, $type, $id)
 {
-    // A translation is its page's or record's (assist_translation.php).
-    $type = ($type === 'stock') ? 'product' : (function_exists('ws_assist_item_type') ? ws_assist_item_type((string) $type) : (string) $type);
+    $type = ws_assist_never_type($type);
 
     foreach ((array) $never as $entry) {
         if (is_array($entry) && ((string) ($entry['type'] ?? '') === $type) && ((int) ($entry['id'] ?? 0) === (int) $id) && ((int) $id > 0)) {
@@ -525,7 +653,8 @@ function ws_assist_gate_answer($facts)
  * an invoice, a kind of ws_change_tier3_types(), a money field, a field its
  * kind lists under tier3 (a page's address and folder), a field of
  * ws_change_tier3_fields() (an order's status or cancellation reason, a
- * stock count), the same map ws_change_tier() reads; else 2. Unlike
+ * stock count, a submission's status) and a new submission, which is made
+ * complete, the same map ws_change_tier() reads; else 2. Unlike
  * ws_change_tier() a field the catalogue does not know (or a create-only
  * one) is not raised: the catalogue refuses it on its own. Pure but for
  * the catalogue.
@@ -538,7 +667,8 @@ function ws_assist_gate_answer($facts)
  */
 function ws_assist_change_tier($type, $action, $fields = array(), $types = null)
 {
-    if (in_array((string) $action, array('delete', 'invoice', 'ship'), true) || in_array((string) $type, ws_change_tier3_types(), true)) {
+    if (in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'email', 'paid', 'credit', 'refund'), true) || in_array((string) $type, ws_change_tier3_types(), true)
+        || (((string) $type === 'form') && ((string) $action === 'create'))) {
         return WS_TIER_IRREVERSIBLE;
     }
 
@@ -697,7 +827,7 @@ function ws_assist_areas_offer($viewer)
 
     foreach (ws_assist_areas() as $key => $area) {
         if ($area['ready']) {
-            $areas[] = array('key' => $key, 'label' => $area['label'], 'help' => $area['help'], 'narrow' => $area['narrow']);
+            $areas[] = array('key' => $key, 'label' => $area['label'], 'help' => $area['help'], 'narrow' => $area['narrow'], 'levels' => ws_assist_area_levels($key));
         }
     }
 
@@ -714,6 +844,8 @@ function ws_assist_areas_offer($viewer)
         $never[] = array('type' => (string) $entry['type'], 'id' => (int) $entry['id'], 'label' => $ref ? (string) $ref['label'] : '#' . (int) $entry['id']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+
     return array(
         'areas'    => $areas,
         'levels'   => ws_assist_levels_offered(),
@@ -722,9 +854,14 @@ function ws_assist_areas_offer($viewer)
         'ceiling'  => (string) $site['ceiling'],
         'never'    => $never,
         'folders'  => ws_assist_folders_offered($viewer),
+        // Why "Pictures and designs" makes none on this server, '' where it does.
+        'makes_closed' => ws_assist_making_offer_text(),
         // The languages translations may be narrowed to.
         'languages' => ws_assist_tr_languages_offered(),
         // The new page area's template pages and "May publish" (assist_page_new.php).
+        // What a box saved before a late area has there, for the tab.
+        'late'      => ws_assist_areas_late(),
+        'late_maps' => ws_assist_area_maps(),
         'page_new'  => function_exists('ws_assist_pn_offer') ? ws_assist_pn_offer($viewer) : null,
     );
 }
@@ -796,11 +933,12 @@ function ws_assist_folder_tree($folder_id)
  * @param string $action
  * @param int    $id     0 for a new record, which no narrowing reaches yet
  * @param string[] $fields the fields a change writes (a translation's languages)
+ * @param string $area   the area of what is no kind of change, '' for the kind's own
  * @return bool
  */
-function ws_assist_scope_reaches($scope, $type, $action, $id, $fields = array())
+function ws_assist_scope_reaches($scope, $type, $action, $id, $fields = array(), $area = '')
 {
-    $key = ws_assist_area_of($type, $action);
+    $key = ((string) $area !== '') ? (string) $area : ws_assist_area_of($type, $action);
     $narrowed = ($key !== '') ? ($scope[$key] ?? null) : null;
 
     // A translation's fields are its languages.

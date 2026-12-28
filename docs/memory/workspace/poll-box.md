@@ -11,8 +11,8 @@ description: The poll box (pollNode(), AQ3 #9647): three shapes and their rule, 
 
 ## What does a row show?
 - A soft bar (`--pg-quiet`) the result fills; choice and winner an inset line (WC1). Label, description, links (new tab, noopener); "Recommended" (`pg-pill pg-tone-blue`), faces and count in `.ws-poll-meta` at its end. Under 576 px or 30 rem a meta with a pill or faces (`.ws-poll-meta-rich`) takes its own last line (messages 4045, 4093).
-- The "Other" row lists the voters' words with their names (none in an anonymous poll). Ticking it opens a words field ("Write your own answer") with Send under it; it is not sent without words. The reader's own words (`my_text`) fill it again.
-- A poll made before has no parts: it draws as the `text` shape, counted and closed as before.
+- The "Other" row lists the voters' words with their names (an anonymous poll's alone: `poll-anonymous-voters.md`). Ticking it opens a words field ("Write your own answer") with Send under it; it is not sent without words. The reader's own words (`my_text`) fill it again.
+- A poll made before has no parts: it draws as the `text` shape.
 
 ## Which states and actions does the box draw?
 - Edited: the question message's own "edited" mark.

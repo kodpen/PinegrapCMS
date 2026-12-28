@@ -200,6 +200,8 @@
 
                 Array.prototype.slice.call(arguments, 1).forEach(function (value, index) {
                     text = text.split('{' + (index + 1) + '}').join(String(value));
+                    // {s1}: the English plural's ending beside the count {1}.
+                    text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
                 });
 
                 return text;
@@ -932,6 +934,7 @@
         var k = kit();
         var pane = self.body;
         var hadFocus = focusedCard(pane);
+        var hadBar = (document.activeElement && pane.contains(document.activeElement)) ? parseInt(document.activeElement.getAttribute('data-ws-btl-bar'), 10) || 0 : 0;
         // The columns stay scrolled sideways as they were.
         var scrolled = (self.colsNode && pane.contains(self.colsNode)) ? self.colsNode.scrollLeft : 0;
 
@@ -970,25 +973,52 @@
             }
 
             self.timeline = self.timeline || window.PGWsTimeline.freshState();
+            // The bar that had the keyboard keeps it, as a card does.
+            self.timeline.focusId = self.timeline.focusId || hadBar;
 
             // The Timeline empties its own place when it draws itself again;
             // what it does not show yet is said under it.
-            var place = k.el('div');
+            var grid = k.el('div');
             var rest = partNode(self, self.data.columns || [], 'timeline');
 
-            pane.appendChild(place);
+            pane.appendChild(grid);
 
             if (rest) {
                 pane.appendChild(rest);
             }
 
-            window.PGWsTimeline.draw(place, {
+            window.PGWsTimeline.draw(grid, {
                 k: k,
                 t: t,
                 data: self.data,
                 scale: prefs.scale,
                 state: self.timeline,
                 open: function (item) { openCard(self, item); },
+                // A row held (item) or let go (null): what is read meanwhile
+                // waits, and near an edge the page scrolls.
+                hold: function (item) {
+                    self.drag = item ? { item: item } : null;
+
+                    if (item) {
+                        edgeStart(self, grid, null, false);
+                    } else {
+                        edgeStop(self);
+                        released(self);
+                    }
+                },
+                near: function (x, y) {
+                    if (self.edge) {
+                        self.edge.move(x, y);
+                    }
+                },
+                // A row put down, as a card dropped on the Board; null where
+                // no place is kept.
+                place: placing(self) ? function (item, from, to, after, before) {
+                    self.drag = null;
+                    edgeStop(self);
+                    place(self, item, from, to, after, before);
+                    draw(self);
+                } : null,
                 // A bar moved: saved as the board's date column saves, the
                 // newest copy of a repeating task asking about the copies
                 // after it; putBack when nothing was saved.
@@ -1226,6 +1256,8 @@
                 } else if (ranked(self)) {
                     placeAt(self, list, column, index, rankBefore(list, column, self.drag.item));
                 }
+
+                markInSight(self, list);
             }
         };
         node.ondragleave = function (event) {
@@ -1303,6 +1335,7 @@
             card.addEventListener('dragstart', function (event) {
                 self.drag = { item: item, column: columnIndex, card: card, height: card.offsetHeight };
                 card.classList.add('ws-cb-dragging');
+                edgeStart(self, self.colsNode, self.colsNode, true);
                 event.dataTransfer.effectAllowed = 'move';
                 event.dataTransfer.setData('text/plain', String(item.id));
 
@@ -1321,6 +1354,7 @@
                 card.classList.remove('ws-cb-dragging');
                 card.style.display = '';
                 self.drag = null;
+                edgeStop(self);
                 placeOff(self);
                 self.columnNodes.forEach(function (node) { node.classList.remove('ws-cb-drop'); });
                 released(self);
@@ -2402,6 +2436,176 @@
 
         if (self.placeNode) {
             self.placeNode.removeAttribute('data-ws-cb-col');
+            self.placeNode.style.marginTop = '';
+        }
+    }
+
+    // ── The view moves while a card is held ──
+    // Near an edge the page scrolls up and down and the board's own strip
+    // sideways, for the mouse and for a finger's drag (the browser's own,
+    // begun by a long press): both send dragover with the pointer's place,
+    // again and again while it rests. One code for the channel's Board, My
+    // Tasks' and a workflow table's.
+    var EDGE = 72;
+    var EDGE_SLOW = 120;
+    var EDGE_FAST = 1400;
+    // How long the last dragover counts: past it the pointer left the window.
+    var EDGE_HOLD = 500;
+
+    // The speed in px a second for a pointer at `at` between the edges start
+    // and end, minus toward start; 0 away from both. Faster the nearer the
+    // edge, fastest on it and a zone's width past it (the bar over the
+    // page's top); a short stretch has narrower zones and a lower top speed,
+    // so a phone's columns, one a screen, do not run past. Pure.
+    function edgeSpeed(at, start, end) {
+        var zone = Math.min(EDGE, (end - start) / 5);
+        var near = Math.min(at - start, end - at);
+        var fast = Math.min(EDGE_FAST, (end - start) * 1.6);
+
+        if ((zone <= 0) || (near >= zone) || (near < -zone)) {
+            return 0;
+        }
+
+        var speed = EDGE_SLOW + ((fast - EDGE_SLOW) * (1 - (Math.max(near, 0) / zone)));
+
+        return ((at - start) < (end - at)) ? -speed : speed;
+    }
+
+    // What scrolls the board up and down: the pane around it, else the page.
+    function pageOf(cols) {
+        for (var node = cols.parentElement; node && (node !== document.body); node = node.parentElement) {
+            if (/auto|scroll/.test(window.getComputedStyle(node).overflowY) && (node.scrollHeight > node.clientHeight + 1)) {
+                return node;
+            }
+        }
+
+        return document.scrollingElement || document.documentElement;
+    }
+
+    // The top and bottom of what is seen of it, under the panel's fixed bar.
+    function pageView(page) {
+        var bar = document.querySelector('.software-navbar.fixed-top');
+        var top = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+        var box = (page === (document.scrollingElement || document.documentElement)) ? null : page.getBoundingClientRect();
+
+        return {
+            top: box ? Math.max(top, box.top) : top,
+            bottom: box ? Math.min(window.innerHeight, box.bottom) : window.innerHeight
+        };
+    }
+
+    // node: what stands in the page scrolled up and down; cols: the strip
+    // scrolled sideways, null for none; drags: the browser's own drag tells
+    // the pointer's place, else whoever holds the row does (edge.move()).
+    function edgeStart(self, node, cols, drags) {
+        edgeStop(self);
+
+        var edge = self.edge = { cols: cols, page: pageOf(node), x: 0, y: 0, seen: 0, last: 0, top: 0, left: 0, frame: 0, over: null, move: null };
+
+        edge.move = function (x, y) {
+            edge.x = x;
+            edge.y = y;
+            edge.seen = window.performance.now();
+
+            if (!edge.frame) {
+                edge.last = edge.seen;
+                edge.top = edge.page.scrollTop;
+                edge.left = cols ? cols.scrollLeft : 0;
+                edge.frame = window.requestAnimationFrame(function (now) { edgeStep(self, edge, now); });
+            }
+        };
+
+        if (drags) {
+            edge.over = function (event) { edge.move(event.clientX, event.clientY); };
+            document.addEventListener('dragover', edge.over, true);
+        }
+
+        // Snapping would pull each small step back.
+        if (cols) {
+            cols.classList.add('ws-cb-held');
+        }
+    }
+
+    function edgeStop(self) {
+        var edge = self.edge;
+
+        self.edge = null;
+
+        if (edge) {
+            window.cancelAnimationFrame(edge.frame);
+
+            if (edge.over) {
+                document.removeEventListener('dragover', edge.over, true);
+            }
+
+            if (edge.cols) {
+                edge.cols.classList.remove('ws-cb-held');
+            }
+        }
+    }
+
+    // Moves node by `by` px. Chromium scrolls by itself in the outermost
+    // pixels: what it moved since `was` counts, or the two would add up.
+    // Whole pixels, since a browser may drop the rest of each step.
+    function edgeMove(node, key, by, was) {
+        var moved = node[key] - was;
+        var rest = Math.round(((by * moved) > 0) ? by - moved : by);
+
+        if ((by * rest) > 0) {
+            node[key] += rest;
+        }
+
+        return node[key];
+    }
+
+    function edgeStep(self, edge, now) {
+        edge.frame = 0;
+
+        if ((self.edge !== edge) || !self.drag || (edge.over && (now - edge.seen > EDGE_HOLD))) {
+            return;
+        }
+
+        var seconds = Math.max(0, Math.min(now - edge.last, 50)) / 1000;
+        var view = pageView(edge.page);
+        var strip = edge.cols ? edge.cols.getBoundingClientRect() : null;
+        var down = edgeSpeed(edge.y, view.top, view.bottom);
+        var side = (strip && (edge.y >= strip.top) && (edge.y <= strip.bottom)) ? edgeSpeed(edge.x, Math.max(0, strip.left), Math.min(window.innerWidth, strip.right)) : 0;
+
+        edge.last = now;
+
+        edge.top = edgeMove(edge.page, 'scrollTop', down * seconds, edge.top);
+
+        if (strip) {
+            edge.left = edgeMove(edge.cols, 'scrollLeft', side * seconds, edge.left);
+        }
+
+        if (down || side) {
+            edge.frame = window.requestAnimationFrame(function (next) { edgeStep(self, edge, next); });
+        }
+    }
+
+    // The drop mark at a column's end stands above the pointer, out of sight
+    // where the page is scrolled far down a taller column beside it: it moves
+    // down the empty part of its column to where it is seen.
+    function markInSight(self, list) {
+        var mark = list.querySelector('.ws-cb-slot');
+        var next = mark ? mark.nextElementSibling : null;
+
+        if (!mark || !self.edge) {
+            return;
+        }
+
+        mark.style.marginTop = '';
+
+        // The held card itself, not drawn, may stand under it.
+        while (next && !next.offsetHeight) {
+            next = next.nextElementSibling;
+        }
+
+        var short = pageView(self.edge.page).top + 8 - mark.getBoundingClientRect().top;
+
+        if (!next && (short > 0)) {
+            mark.style.marginTop = Math.min(short, Math.max(0, list.parentNode.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom)) + 'px';
         }
     }
 
@@ -3395,7 +3599,7 @@
     function stageDelete(self, column, button) {
         var k = kit();
         var stage = column.stage;
-        var line = k.el('p', 'mb-0 fg-secondary', t('cb_stage_delete_line', stage.tasks || 0, stage.heir));
+        var line = k.el('p', 'mb-0 fg-secondary', (stage.tasks === 1) ? t('cb_stage_delete_line_one', stage.heir) : t('cb_stage_delete_line', stage.tasks || 0, stage.heir));
 
         k.ask(t('cb_stage_delete_ask', column.title), t('cb_stage_delete_ok'), true, line).then(function (yes) {
             if (!yes) {
@@ -3642,7 +3846,7 @@
 
         self.rules = data;
         self.autoCount.textContent = String(data.on || 0);
-        self.autoNode.title = t('cb_auto_on', data.on || 0);
+        self.autoNode.title = (data.on === 1) ? t('cb_auto_on_one') : t('cb_auto_on', data.on || 0);
 
         if (JSON.stringify(data.lines || {}) !== before) {
             redrawBoard(self);
@@ -4303,10 +4507,20 @@
         load(board, true);
     }
 
+    // Whether the channel's board is shared by link now, as the channel's
+    // Sharing read it: the open board whose "⋯" menu says otherwise is read
+    // again.
+    function shareLook(open) {
+        if (board && !board.source && board.share && (!!board.share.open !== !!open) && document.body.contains(board.pane)) {
+            load(board, true);
+        }
+    }
+
     window.PGWsChannelBoard = {
         mount: mount,
         mountSource: mountSource,
         stamp: stamp,
+        shareLook: shareLook,
         takesFiles: takesFiles,
         // The view the tab shows, for the screen's address.
         view: function () { return prefs.view; },

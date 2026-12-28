@@ -24,7 +24,7 @@ module: order_completion
 ## How is a line's submitted form created? (A2c3b)
 - `pg_order_line_watcher($line)`: the user `order_items.add_watcher` names (id, email_address), once per line.
 - `pg_order_complete_line_form_create($line, $order, $variable_fields, $product_form, $watcher, $pretty_urls)`, `$order` = id, user_id, contact_id, billing_email_address: when the update found no form; the form and its create fields, the submitter e-mail (buyer and watcher, a copy each, signed links in the buyer's only), the administrator e-mail (`pg_order_form_admin_addresses()`), the `custom_form_submitted` campaigns. Returns the id, 0 for no form page.
-- Origin from the order row (`pg_order_form_origin()`): `tracking_code`, `affiliate_code`, `http_referer`, `ip_address` (the INET_ATON number, written as is; `pg_order_form_insert_query()`, pure).
+- Origin from the order row (`pg_order_form_origin()`): `tracking_code`, `affiliate_code`, `http_referer`, `ip_address` (the INET_ATON number, written as is; `pg_order_form_insert_query()`, pure). The record keeps the line that made it: `order-made-form-record-link.md`.
 - `pg_order_complete_line_watcher($line, $watcher, $submitted_form_id)`: after each unit, the watcher watches the unit's form on the add comment page, once.
 - `tests/form_mail_links_test.php` pins its e-mail path.
 Related: commerce/order-completion.md, commerce/order-completion-line-comments.md, commerce/order-completion-stock-and-spots.md, commerce/order-cancel-gift-cards.md

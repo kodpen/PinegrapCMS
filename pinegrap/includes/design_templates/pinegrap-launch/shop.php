@@ -80,7 +80,7 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('Free tracked delivery in recycled packaging.'),
-        lang('30 days to return, two years of warranty.'),
+        lang('Easy returns, two years of warranty.'),
     ),
     'groups'  => array_merge(array(
         'phones' => array(

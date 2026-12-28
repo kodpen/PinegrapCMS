@@ -232,9 +232,21 @@ function ws_leave_line($kind, $actor, $told)
  */
 function ws_leave_inbox_describe($row, $actor, $base)
 {
-    $told = pg_schema_has('ws_scheduled_notices', 'inbox_id')
-        ? json_decode((string) db_value("SELECT text FROM ws_scheduled_notices WHERE inbox_id = '" . (int) ($row['id'] ?? 0) . "'"), true) : null;
-    $starts_at = (int) db_value("SELECT starts_at FROM ws_events WHERE id = '" . (int) ($row['event_id'] ?? 0) . "'");
+    // Read ahead with the other lines of a list (rows_ahead.php), or here.
+    $notice = ws_row_ahead('notice', (int) ($row['id'] ?? 0));
+    $event = ws_row_ahead('event', (int) ($row['event_id'] ?? 0));
+
+    if ($notice === false) {
+        $notice = pg_schema_has('ws_scheduled_notices', 'inbox_id')
+            ? db_item("SELECT text FROM ws_scheduled_notices WHERE inbox_id = '" . (int) ($row['id'] ?? 0) . "'") : null;
+    }
+
+    if ($event === false) {
+        $event = db_item("SELECT starts_at FROM ws_events WHERE id = '" . (int) ($row['event_id'] ?? 0) . "'");
+    }
+
+    $told = is_array($notice) ? json_decode((string) $notice['text'], true) : null;
+    $starts_at = is_array($event) ? (int) $event['starts_at'] : 0;
 
     return ws_leave_line((string) $row['kind'], $actor, is_array($told) ? $told : array()) + array(
         'url'  => $base . 'workspace_calendar.php' . (($starts_at > 0) ? '?month=' . date('Y-m', $starts_at) . '&event=' . (int) $row['event_id'] : ''),

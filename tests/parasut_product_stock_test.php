@@ -221,12 +221,12 @@ function test_parasut_product_stock_marketplace_cancel_is_told_by_its_user()
 {
 	$cancel = parasut_product_stock_test_source('includes/api/outbound/orders.php', 'mp_order_cancel');
 
-	pg_assert_contains('process_order_cancellation($order_id, $reason, true, 0, false, true)', $cancel);
+	pg_assert_contains("process_order_cancellation(\$order_id, \$reason, true, 0, false, true, ", $cancel);
 
 	$shop = parasut_product_stock_test_source('includes/fn/ecommerce.php', 'process_order_cancellation_locked');
 
 	pg_assert_contains("cancelled_by        = '\" . (int) \$user_id . \"',", $shop);
-	pg_assert_contains('pg_order_stock_put_back($order_id, $stock_source)', $shop, 'the shop\'s cancel puts back through the recorded put-back');
+	pg_assert_contains("pg_order_cancel_stock_back(\$order_id, \$put_stock_back, !empty(\$ask['sent_stock_back']), \$stock_source)", $shop, 'the shop\'s cancel puts back through the recorded put-back');
 	pg_assert_false(strpos($shop, 'inventory_quantity') !== false, 'no stock write of its own');
 }
 

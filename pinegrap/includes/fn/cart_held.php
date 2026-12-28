@@ -207,6 +207,7 @@ function pg_cart_held_remove($order_id, array $line)
 
     db_q("DELETE FROM order_items WHERE id = ? AND order_id = ?", array($line['id'], $order_id));
     db_q("DELETE FROM order_item_gift_cards WHERE order_item_id = ?", array($line['id']));
+    pg_tax_parts_lines_left($line['id']);
     pg_pfu_remove_line_files($line['id']);
     db_q("DELETE FROM form_data WHERE order_item_id = ? AND order_id = ?", array($line['id'], $order_id));
 }
@@ -381,11 +382,11 @@ function pg_cart_held_html(array $lines, $messages, $sign_in_url)
             . h(lang('Remove')) . ': ' . $name . '">' . h(lang('Remove')) . '</button></li>';
     }
 
-    return '<div class="pg-cart-held">' . $messages
+    return pg_shop_html_with_texts('<div class="pg-cart-held">' . $messages
         . '<form method="post" action="' . $action . '">' . $fields . $body . '</ul>'
         . '<div style="' . $row . '; justify-content: space-between"><span>' . h(lang('Subtotal')) . '</span><strong>' . pg_visitor_money($subtotal / 100) . '</strong></div>'
         . '<p class="small text-body-secondary mb-3">' . h(lang('Shipping, taxes and offers are worked out after you sign in.')) . '</p>'
         . ($counted ? ('<button type="submit" name="submit_update_cart" value="1" class="btn btn-outline-secondary mb-3">' . h(lang('Update Cart')) . '</button>') : '')
         . '</form><form method="post" id="' . $remove_form . '" action="' . $action . '">' . $fields . '</form>'
-        . '<p><a class="btn btn-primary" style="height: auto; max-width: 100%; white-space: normal" href="' . h($sign_in_url) . '">' . h(lang('Sign in to see the recipients and go on to payment')) . '</a></p></div>';
+        . '<p><a class="btn btn-primary" style="height: auto; max-width: 100%; white-space: normal" href="' . h($sign_in_url) . '">' . h(lang('Sign in to see the recipients and go on to payment')) . '</a></p></div>');
 }

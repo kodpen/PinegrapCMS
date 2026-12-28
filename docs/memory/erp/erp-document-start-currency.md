@@ -18,6 +18,7 @@ description: Which currency a new ERP invoice, quote, purchase order, receipt or
 - Before, the box kept its number: a last cost of 599.58 TRY became 599.58 USD.
 - Lines the server fills (Minimum stock, Stock Planning) carry their product (`data-erp-picked`), so they behave as picked ones, hint and tax zone rate included.
 - A stored draft's prices are the document's own and are never emptied.
+- A box left empty is stored as 0 and asked about when the invoice is issued: `erp-zero-price-asked.md`.
 
 Tests: `tests/erp_importer_quarter_test.php`, `tests/erp_account_reprice_test.php`.
 

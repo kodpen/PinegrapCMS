@@ -596,19 +596,6 @@ function _pg_sa_verified_addresses()
     return $rows;
 }
 
-// The page the widget is drawn on, as the handler needs it in page_id: the
-// page being drawn, else the one the address names.
-function _pg_sa_page_id()
-{
-    $ctx = pg_sw_render_context();
-    if (!empty($ctx['page_id'])) return (int)$ctx['page_id'];
-    if (isset($_GET['page']) && is_string($_GET['page']) && $_GET['page'] !== '') {
-        $id = (int)db_value("SELECT page_id FROM page WHERE page_name = '" . e($_GET['page']) . "' LIMIT 1");
-        if ($id > 0) return $id;
-    }
-    return function_exists('pg_rendered_page') ? (int)pg_rendered_page() : 0;
-}
-
 // The page's shipping_address_and_arrival_pages row, made when missing and
 // brought in line with the widget's settings. Without $write nothing is
 // written: the widget's settings are drawn over the stored row.
@@ -653,6 +640,7 @@ function _pg_sa_arrival_dates()
 // (pg_checkout_account_name_read()); the default country when none. Also the arrival date chosen before, else the default one.
 function _pg_sa_start_values($lf, $recipient, $ship_to_id, $arrival_dates)
 {
+    pg_widget_load('account');
     $values = array();
     if ($lf->field_in_session('first_name')) {
         foreach (pg_sa_address_fields() as $f) $values[$f] = (string)$lf->get_field_value($f);
@@ -951,6 +939,7 @@ function _pg_sa_state_list_insert(&$node, $name)
 // cfg: next_page_id, address_type (bool), address_type_page_id.
 function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('account');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -1028,7 +1017,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     // empty and goes with them.
     $type_url = '';
     if ($type_on && !empty($settings['address_type_page_id'])) $type_url = _pg_member_page_url($settings['address_type_page_id']);
-    $cart_url = function_exists('pg_sw_cart_url') ? pg_sw_cart_url() : '';
+    $cart_url = pg_sw_cart_url();
     _pg_member_drop_empty_links($tree, array('__address_type_url' => $type_url, '__cart_url' => $cart_url));
 
     // An arrival date row's own flag is decided per row, below.
@@ -1056,6 +1045,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
         foreach ((array)db_items("SELECT code FROM countries WHERE zip_code_required = 1") as $c) $zip[] = (string)$c['code'];
 
         pg_sa_address_labels($tree, '', $values['country']);
+        pg_address_phone_errors_tree_mark($tree, $lf);
         $fill = $values;
         foreach (array('state', 'address_type', 'arrival_date', 'custom_arrival_date', 'shipping_same_as_billing') as $k) unset($fill[$k]);
         _pg_acct_fill_values($tree, $fill, array(

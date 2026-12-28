@@ -20,15 +20,13 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/template_threads.php');
 
-// Craft Brewery is the one shipped template that does not carry these parts
-// yet; it is read here once it does.
 function _tpl_all_ids()
 {
 	$ids = array();
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php') as $file) {
 		$ids[] = basename($file, '.php');
 	}
-	return array_values(array_diff($ids, array('pinegrap-brewery')));
+	return $ids;
 }
 
 // The nodes of a tree with $value at binding $key, with their place in it.
@@ -56,7 +54,7 @@ function _tpl_all_products($tpl)
 
 function test_design_template_all_read_every_template()
 {
-	pg_assert_true(count(_tpl_all_ids()) >= 56, 'the folder is read');
+	pg_assert_true(count(_tpl_all_ids()) >= 57, 'the folder is read');
 }
 
 function test_design_template_all_welcome_mail_confirms_the_address()
@@ -103,7 +101,7 @@ function test_design_template_all_ticket_sellers_list_my_tickets()
 			}
 		}
 	}
-	pg_assert_true(count($sellers) >= 10, 'the templates that sell tickets are found');
+	pg_assert_true(count($sellers) >= 11, 'the templates that sell tickets are found');
 	foreach (array_keys($sellers) as $id) {
 		$tree = _tpl_threads_tpl($id)['widgets']['my_account']['tree'];
 		$list = _tpl_all_bound($tree, 'section', 'tickets');

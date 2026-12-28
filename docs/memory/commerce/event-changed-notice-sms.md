@@ -17,11 +17,12 @@ module: calendar_event_text
 - The store, the event, its day, and one of: will not take place; has moved to (new time, and the new place when that changed too); its place has changed; takes place after all, with what each order holds now. After a move, a name changed in the same save is told too ("It is now called …"). No link and no refund.
 - In the language of the newest order. Several changes are sentences of one text. At most three dates, a longer whole series as first to last (the verb stands after the dates, so a long list must not push it out). The text ends at the order texts' longest message (`pg_sms_message_max_length()`), whole sentences first, then "…".
 - Queued with `pg_sms_enqueue()`, dropped after two days or when the event is over. No `reference`: an event moved, moved back and moved again within a week would be taken for a duplicate.
+- Several events of one day closed at once are one sentence, the day before the list of events (`calendar-close-a-day.md`).
 
 ## What do staff read?
 - How many were told by e-mail and how many by text, and under "could not be told" each person's name, phone number (a link that dials) and orders: on Edit Event's save and Delete, and a date's Remove and Unremove.
 - The names and numbers only for a user who may open orders (role 0 to 2, or Commerce); anybody else reads the count (`pg_calendar_event_notice_show()`). The Site Log keeps counts alone.
-- The API answers counts in `reserved_told` (`api/api-calendar-event-move.md`). A change card approved in the Workspace still tells nobody.
+- The API answers counts in `reserved_told` (`api/api-calendar-event-move.md`). A change card in the Workspace answers counts alone.
 
 Tests: `tests/calendar_event_text_test.php`.
 

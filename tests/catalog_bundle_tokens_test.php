@@ -84,3 +84,15 @@ function test_catalog_bundle_values_component_offer()
 	$none = _pg_catalog_bundle_values(true, $contents, 2000, '$', array(3 => 750));
 	pg_assert_same('', $none['__bundle_saving_formatted'], 'cheaper bought one by one');
 }
+
+// The saving counts every part a sale takes, one switched off or in the
+// Recycle Bin too, whose address and image are not handed on.
+function test_catalog_bundle_values_part_switched_off()
+{
+	$contents = array(
+		array('product_id' => 3, 'price' => 1000, 'quantity' => 2, 'enabled' => '1'),
+		array('product_id' => 4, 'price' => 500, 'quantity' => 1, 'enabled' => '0', 'address_name' => '', 'image_name' => ''),
+	);
+	$bundle = _pg_catalog_bundle_values(true, $contents, 2000, '$');
+	pg_assert_same(pg_visitor_money(5, '$'), $bundle['__bundle_saving_formatted']);
+}

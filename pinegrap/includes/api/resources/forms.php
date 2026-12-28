@@ -47,6 +47,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(__FILE__) . '/form_record_view.php');
 require_once(dirname(__FILE__) . '/form_reply.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/order_made_forms.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/order_made_state.php');
 
 // The condition that keeps a query to the forms an owner may open, on the
 // column that holds the form's page id; empty from the manager role up, which
@@ -67,8 +69,8 @@ function api_form_owner_filter($owner, $page_id_column) {
 }
 
 // The same condition for a given set of folders: the form's page is filed in
-// one of them, and no row passes when there is none. Pure, so the rule can be
-// tested without a database.
+// one of them, a draft in the folder it will be published to, and no row
+// passes when there is none.
 function api_form_folder_filter($folder_ids, $page_id_column) {
 
 	$ids = array();
@@ -91,7 +93,7 @@ function api_form_folder_filter($folder_ids, $page_id_column) {
 
 	sort($ids);
 
-	return $page_id_column . " IN (SELECT page_id FROM page WHERE page_folder IN (" . implode(',', $ids) . "))";
+	return $page_id_column . " IN (SELECT page.page_id FROM page WHERE " . pg_page_judged_folder_sql($ids) . ")";
 
 }
 
@@ -520,11 +522,25 @@ function api_form_field_kind_target($kind, $form_id, $name) {
 
 }
 
+// An API call holds a form's files as POST /files does; the panel's reader of a
+// form (get_form) runs without that file's rules.
+function api_forms_files_load() {
+
+	if (defined('PG_API_ENTRY')) {
+
+		require_once(dirname(__FILE__) . '/files.php');
+
+	}
+
+}
+
 // The files an upload field takes, as POST /files with form_id and field
 // holds them: the picture types for a collection's image field, else what
 // that route takes (api_files_form_field_types()), up to
 // api_files_size_limit() bytes. null for any other field.
 function api_form_field_upload($row) {
+
+	api_forms_files_load();
 
 	if (((string)$row['type'] !== 'file upload') || !function_exists('api_files_form_field_types')) {
 
@@ -724,6 +740,8 @@ function api_form_submission_present($row, $values) {
 
 	$preview = api_form_submission_preview(isset($row['record_url']) ? $row['record_url'] : null, !empty($row['record_visible']), $row['id']);
 
+	$made_by = pg_order_made_forms_api_record($row, api_current_scopes());
+
 	return array(
 		'id'                => (int)$row['id'],
 		'form_id'           => (int)$row['page_id'],
@@ -748,6 +766,17 @@ function api_form_submission_present($row, $values) {
 		// cancelled; fee_ended tells that from a fee still waited for.
 		'paid'              => ($state === 'none') ? null : ($state === 'paid'),
 		'fee_ended'         => in_array($state, array('refunded', 'cancelled'), true) ? $state : null,
+		// The order whose line made the record when it completed, not the one
+		// that pays the form's fee (order_number).
+		'made_by_order_id'      => $made_by['made_by_order_id'],
+		'made_by_order_number'  => $made_by['made_by_order_number'],
+		'made_by_order_item_id' => $made_by['made_by_order_item_id'],
+		// Its order cancelled or its ticket given back (pg_order_made_states()),
+		// set by the handler beside the row; null for one that stands and for
+		// one no order made. The units are the order line's.
+		'ticket_state'          => isset($row['ticket']) ? (string)$row['ticket']['state'] : null,
+		'ticket_units_back'     => isset($row['ticket']) && ($row['ticket']['back'] > 0) ? (int)$row['ticket']['back'] : null,
+		'ticket_units'          => isset($row['ticket']) ? (int)$row['ticket']['quantity'] : null,
 		// Where the record is read on the site (api_form_submission_url()),
 		// set by the handler beside the row; null when no page shows it.
 		'url'               => isset($row['record_url']) ? (string)$row['record_url'] : null,
@@ -1236,7 +1265,7 @@ function api_form_collection_settings($form_page_id) {
 
 	$view = pg_ap_record_page((int)$form_page_id);
 
-	$filters = (($view !== null) && function_exists('pg_sw_record_view_filters')) ? pg_sw_record_view_filters($view['cfg']) : array();
+	$filters = ($view !== null) ? pg_sw_record_view_filters($view['cfg']) : array();
 
 	return array(
 		'share_image_field_id' => $has_share ? (int)$custom['share_image_field_id'] : 0,
@@ -1541,6 +1570,19 @@ function api_form_submissions_for($owner, $params) {
 
 	}
 
+	// How the ticket behind the submission stands; every one by default.
+	if (isset($params['ticket_state']) && ($params['ticket_state'] !== '')) {
+
+		$ticket_sql = pg_order_made_state_sql($params['ticket_state'], array($id));
+
+		if ($ticket_sql !== '') {
+
+			$where[] = $ticket_sql;
+
+		}
+
+	}
+
 	// Oldest first by the submission's id; sort=newest walks it the other way.
 	$descending = api_list_descending($params);
 
@@ -1589,7 +1631,9 @@ function api_form_submissions_for($owner, $params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
-	$seo_scores = pg_seo_record_scores($ids);
+	$seo_scores = pg_seo_record_scores($ids, true);
+
+	$tickets = pg_order_made_states($ids);
 
 	foreach ($rows as $row) {
 
@@ -1598,6 +1642,8 @@ function api_form_submissions_for($owner, $params) {
 		$row['record_url'] = api_form_submission_url($row);
 
 		$row['record_visible'] = isset($visible[$key]);
+
+		$row['ticket'] = isset($tickets[$key]) ? $tickets[$key] : null;
 
 		$row['seo_score'] = isset($seo_scores[$key]) ? $seo_scores[$key] : null;
 
@@ -1653,7 +1699,7 @@ function api_form_submission_select() {
 				" . api_form_submission_quiz_sql() . " AS quiz,
 				forms.order_id, forms.paid_at, orders.order_number,
 				" . pg_form_payment_ended_sql('forms') . " AS fee_ended,
-				" . pg_form_answered_sql('forms') . " AS answered
+				" . pg_form_answered_sql('forms') . " AS answered" . pg_order_made_forms_api_select() . "
 			FROM forms
 			LEFT JOIN orders ON orders.id = forms.order_id";
 
@@ -1662,7 +1708,7 @@ function api_form_submission_select() {
 	return "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.complete,
 			forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp,
 			" . api_form_submission_quiz_sql() . " AS quiz,
-			" . pg_form_answered_sql('forms') . " AS answered
+			" . pg_form_answered_sql('forms') . " AS answered" . pg_order_made_forms_api_select() . "
 		FROM forms";
 
 }
@@ -1690,9 +1736,13 @@ function api_form_submission_owned($form_id, $submission_id, $owner) {
 
 	$row['record_visible'] = isset($visible[(int)$row['id']]);
 
+	$tickets = pg_order_made_states(array((int)$row['id']));
+
+	$row['ticket'] = isset($tickets[(int)$row['id']]) ? $tickets[(int)$row['id']] : null;
+
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
-	$seo_scores = pg_seo_record_scores(array((int)$row['id']));
+	$seo_scores = pg_seo_record_scores(array((int)$row['id']), true);
 
 	$row['seo_score'] = isset($seo_scores[(int)$row['id']]) ? $seo_scores[(int)$row['id']] : null;
 
@@ -1781,7 +1831,7 @@ function api_form_submission_update($params) {
 
 	}
 
-	if (empty($answers) && empty($uploads) && !array_key_exists('complete', $params)) {
+	if (empty($answers) && empty($uploads) && !array_key_exists('complete', $params) && !array_key_exists('give_to_user_id', $params)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
 
@@ -1916,8 +1966,19 @@ function api_form_submission_update($params) {
 
 	}
 
+	// A record without an account given to one, as the screen's Account card.
+	$gives = array_key_exists('give_to_user_id', $params);
+
+	if ($gives) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender_give.php');
+
+		api_form_give_fail(pg_record_give_refused($id, $params['give_to_user_id'], $app['owner']));
+
+	}
+
 	// What the account's leave takes with it, a line a part.
-	$leaves = array();
+	$leaves = $gives ? array('sender' => array(array('part' => 'sender', 'text' => pg_record_give_sentence()))) : array();
 
 	if (($sender !== null) && api_dry_run_requested()) {
 
@@ -1934,6 +1995,13 @@ function api_form_submission_update($params) {
 	}
 
 	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed) + $leaves);
+
+	// Before the other writes: refused, the call has changed nothing.
+	if ($gives) {
+
+		api_form_give_fail(pg_record_give($id, $params['give_to_user_id'], $app['owner'], $app['owner']['username'])['state']);
+
+	}
 
 	// The item as it was, for its revision (collection items only;
 	// includes/fn/record_revisions.php).
@@ -2068,7 +2136,35 @@ function api_form_submission_update($params) {
 
 	$out += api_form_sender_left_present($sender_left, api_has_scope(api_current_scopes(), 'orders:read'));
 
+	$out['sender_given'] = $gives;
+
 	api_ok($out);
+
+}
+
+// Ends an update whose record was not given to the account it named; returns
+// for '' and 'given'.
+function api_form_give_fail($state) {
+
+	if (($state === '') || ($state === 'given')) {
+
+		return;
+
+	}
+
+	if ($state === 'account') {
+
+		api_fail_validation(pg_record_give_refusal($state), 'give_to_user_id');
+
+	}
+
+	if (($state === 'failed') || ($state === 'gone')) {
+
+		api_fail(($state === 'gone') ? 404 : 500, ($state === 'gone') ? 'not_found' : 'record_not_given', pg_record_give_refusal($state));
+
+	}
+
+	api_fail(409, ($state === 'waits') ? 'gift_waits' : 'record_has_account', pg_record_give_refusal($state), 'give_to_user_id');
 
 }
 
@@ -3415,6 +3511,8 @@ function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
 	// POST /files holds a file filed for it.
 	$is_image = (isset($field['kind']) ? (string)$field['kind'] : '') === 'image';
 
+	api_forms_files_load();
+
 	if ($is_image && function_exists('api_files_form_field_types')) {
 
 		$types = api_files_form_field_types(true);
@@ -3769,6 +3867,8 @@ function api_form_submission_create($params) {
 
 	$out += api_form_sender_left_present(null, false);
 
+	$out['sender_given'] = false;
+
 	api_ok($out, 201);
 
 }
@@ -3974,6 +4074,12 @@ function api_form_submission_schema() {
 		'order_number'      => 'string?',
 		'paid'              => 'boolean?',
 		'fee_ended'         => 'string?',
+		'made_by_order_id'      => 'integer?',
+		'made_by_order_number'  => 'string?',
+		'made_by_order_item_id' => 'integer?',
+		'ticket_state'          => 'string?',
+		'ticket_units_back'     => 'integer?',
+		'ticket_units'          => 'integer?',
 		'url'               => 'string?',
 		'visible'           => 'boolean',
 		'preview_url'       => 'string',
@@ -4032,7 +4138,8 @@ function api_form_submission_written_schema() {
 		)),
 		'sender_removed' => 'boolean',
 		'sender_failed'  => 'string?',
-		'fee_order'      => 'object?'
+		'fee_order'      => 'object?',
+		'sender_given'   => 'boolean'
 	);
 
 }

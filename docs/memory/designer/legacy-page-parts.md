@@ -15,7 +15,8 @@ description: The move run's page_parts step (LE2, #11159): region nodes in moved
 
 ## How are Login, Cart and Comments Block made widgets?
 - Server twin of `SD_REGION_WIDGETS_PLAIN`: `pg_ltd_region_widgets_plain()` maps `login`, `cart`, `comments_block` to `login_region`, `cart_link`, `comments`, named or not, in the `frame` step and in `page_parts`.
-- Settings are the widget's defaults (`pg_ltd_widget_config()`): `show_register_link` for the login region, the `pg_comments_widget_options()` defaults for comments, nothing for the cart link. The classic region's own settings are not carried, as in the editor.
+- Settings are the widget's defaults (`pg_ltd_widget_config()`): `show_register_link` for the login region, the `pg_comments_widget_options()` defaults for comments, nothing for the cart link. The classic region's own texts are in the layout, not in the settings.
+- A design drawn with its classic theme (every moved one) gets the region's own markup from `pg_lrs_tree()` (`legacy-moved-look.md`): menu, menu sequence, login, cart, tag cloud. The rest, and a design on Bootstrap 5, get the starters below.
 - Starter layouts in `pg_ltd_widget_tree()` (`widgets_region_starters.php`), twins of `_buildStarterTree()`'s `login_region` and `cart_link`; comments uses `pg_comments_default_tree()`. A change to either starter changes both.
 
 ## Is a resume safe?

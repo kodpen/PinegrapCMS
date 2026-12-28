@@ -101,6 +101,22 @@ function pg_privacy_names_pattern(array $names, $one_word = false)
 }
 
 /**
+ * The pattern of the person's addresses, each whole and not as a part of a
+ * longer one. Pure.
+ *
+ * @param string[] $emails
+ * @return string '' for none
+ */
+function pg_privacy_addresses_pattern(array $emails)
+{
+    $any = array_map(function ($email) {
+        return preg_quote($email, '/');
+    }, array_filter(pg_email_spellings($emails), 'strlen'));
+
+    return $any ? '/(?<![\p{L}\p{N}._%+-])(?:' . implode('|', $any) . ')(?![\p{L}\p{N}-]|\.[\p{L}\p{N}])/iu' : '';
+}
+
+/**
  * A text with the names replaced. Pure.
  *
  * @param string $text
@@ -606,7 +622,7 @@ function pg_privacy_import_reports(array $scope, array $names, $name)
  * @param array $scope  see pg_privacy_erase_scope()
  * @param array $found  see pg_privacy_export_find()
  * @param array $trail  see erp_audit_erase_changes()
- * @return array  the scope with names, bank_cash_ids, bank_ledger_ids,
+ * @return array  the scope with names, usernames, bank_cash_ids, bank_ledger_ids,
  *                bank_line_ids, site_log_ids, product_audit_ids, import_report_ids, and
  *                copied: entry => row id => column => new value
  */
@@ -617,6 +633,7 @@ function pg_privacy_copied_scope(array $scope, array $found, array $trail)
     $names = pg_privacy_person_names($found, $scope, (array) ($trail['titles'] ?? array()));
 
     $scope['names'] = $names;
+    $scope['usernames'] = array_values(array_filter(array_map('strval', array_column((array) ($found['users'] ?? array()), 'user_username')), 'strlen'));
     $scope['bank_cash_ids'] = array_keys($bank['cash']);
     $scope['bank_ledger_ids'] = $bank['ledger'];
     $scope['bank_line_ids'] = $bank['lines'];

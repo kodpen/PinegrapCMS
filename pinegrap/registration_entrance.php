@@ -35,7 +35,7 @@ if (
     // Get the folder for the registration entrance page, so we can determine if
     // the user has edit access to the page.
     // A page in the Recycle Bin does not count.
-    $row = pg_page_type_live_row('registration entrance', 'page_folder AS folder_id');
+    $row = pg_page_type_live_row('registration entrance', 'page_id, page_folder AS folder_id');
     $folder_id = $row ? $row['folder_id'] : '';
 
     // If there is not a registration entrance page or if the user does not have
@@ -44,7 +44,7 @@ if (
     // because we want to allow them to view this screen in case they want to edit it.
     if (
         ($folder_id == '')
-        || (check_edit_access($folder_id) == false)
+        || (pg_page_edit_access($row['page_id'], $folder_id) == false)
     ) {
         send_user_to_login_home();
     }
@@ -182,14 +182,11 @@ if (!$_POST) {
                 setcookie('software[remember_me]', $pg_remember ? 'true' : 'false', time() + 315360000, '/');
             }
 
-            pg_session_sign_in($login_user_id, $username);
+            pg_session_sign_in($login_user_id, $username, 'password');
 
             require_once(dirname(__FILE__) . '/connect_user_to_order.php');
             connect_user_to_order();
             
-            // validation complete - we may now continue
-            log_activity(pg_log_lang(array('string' => 'user logged into registration area')), $username);
-
             send_user_to_login_home();
             
         // else an error does exist
@@ -248,17 +245,28 @@ if (!$_POST) {
         $kvkk = pg_legal_kvkk_settings();
         $register_opts['kvkk_consent'] = pg_legal_kvkk_consent_given($_POST['legal_kvkk'] ?? null, $kvkk['consent']);
 
+        // Where the page the form stood on leads, for the link's page too.
+        $register_opts['send_to'] = $_POST['send_to'] ?? '';
+        $register_opts['return_to'] = $return_to;
+        $register_opts['widget_id'] = $_POST['pg_widget_id'] ?? 0;
+
         // An account opened mails the address typed for it, so how many one
         // address may open is limited. An error marked here comes back with
         // the form; only an account that was opened is counted, so a
-        // mistyped password costs the visitor nothing.
+        // mistyped password costs the visitor nothing. While the site does
+        // not say whether an address has an account, every try counts, by
+        // the visitor and by the typed address, with one refusal.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_write_limit.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
 
         if (CAPTCHA != TRUE) {
             pg_visitor_write_spam_check($register_form);
         }
 
-        if (pg_visitor_write_throttled('account', false)) {
+        $every_try = pg_email_confirmation_on();
+        $typed_throttled = $every_try && pg_visitor_typed_address_throttled($register_form->get_field_value('email'));
+
+        if (pg_visitor_write_throttled('account', $every_try) || $typed_throttled) {
             $register_form->mark_error('', lang('Too many submissions. Please try again later.'));
         }
 
@@ -269,40 +277,10 @@ if (!$_POST) {
 
             pg_visitor_write_throttled('account');
 
-            // The welcome e-mail, when the registration widget names a page
-            // for it (the posted widget, else the site's live one).
-            pg_account_email_send_welcome($registered['user_id'], 'registration', ($return_to !== '') ? (int) ($_POST['pg_widget_id'] ?? 0) : 0);
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_sign_up_done($registered, $register_form, $register_opts));
 
-            $query_string = '';
-
-            // if there is a send to, then add send to to query string
-            if ((isset($_POST['send_to']) == true) && ($_POST['send_to'] != '')) {
-                $query_string = '?send_to=' . urlencode($_POST['send_to']);
-            }
-
-            // The designed page: a send_to it chose (its next page), else
-            // back to itself with the notice its Messages block prints: the
-            // widget's confirmation message or the default sentence. The
-            // legacy screen: the registration confirmation page.
-            if ($return_to !== '') {
-                // A page that refused the visitor is followed only when the
-                // new account may open it.
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
-                $done_url = pg_safe_redirect_path(pg_sign_in_landing($_POST['send_to'] ?? '', $registered['user_id']), '/__none__');
-                if ($done_url === '/__none__') {
-                    $register_form->add_notice(pg_member_confirmation_notice(
-                        pg_member_widget_cfg($_POST['pg_widget_id'] ?? 0, 'registration'),
-                        lang('Thank you for registering. You are now signed in.')));
-                    $done_url = $return_to;
-                }
-                header('Location: ' . URL_SCHEME . HOSTNAME . $done_url);
-                exit();
-            }
-
-            // send user to registration confirmation page
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_confirmation.php' . $query_string);
-
-        // else an error does exist
+        // Else the form again, with its errors or the sentence about the
+        // e-mail, which is the same whatever the address led to.
         } else {
             if ($return_to !== '') {
                 header('Location: ' . URL_SCHEME . HOSTNAME . $return_to);

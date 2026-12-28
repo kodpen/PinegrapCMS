@@ -19,7 +19,7 @@ module: widgets_catalog
 - Yes: `pg_catalog_stock_toggle_value()` asks for `stock=0` then. Before, the click dropped the parameter, and the default put the box on again.
 
 ## What does a visitor see in a group without the chosen attribute?
-- The empty message, and the chip with the attribute's and option's own names ("Color: Mocha") whose cross takes it off. The names are read for the chip alone (`pg_catalog_filter_options_unnamed()`), from options a product on sale has; before, it read "Attribute: #10". A group card never leads there (`catalog-filter-group-cards.md`); the tree and the breadcrumb can.
+- The empty message, and the chip with the attribute's and option's own names ("Color: Mocha") whose cross takes it off. The names are read for the chip alone (`pg_catalog_filter_options_unnamed()`), from options a product on sale the visitor may open has; before, it read "Attribute: #10". A group card never leads there (`catalog-filter-group-cards.md`); the tree and the breadcrumb can.
 
 ## What do search engines get?
 - The canonical link is the group's bare address, as for the filter's own links; the page's structured data has no filter in its addresses. An address with a query is not kept by the page cache.

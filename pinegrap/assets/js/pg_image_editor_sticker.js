@@ -19,11 +19,9 @@
     var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, config = X.config, swatches = X.swatches;
 
     // System fonts only: the stage and the saved overlay draw the same
-    // letters without waiting for a web font.
-    var FONTS = {
-        display: 'Impact, Haettenschweiler, "Arial Narrow Bold", "Franklin Gothic Bold", sans-serif',
-        sans: 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'
-    };
+    // letters without waiting for a web font. The stacks are the text
+    // layers' own; a label in the poster one is drawn regular, never bold.
+    var FONTS = M.TEXT_FONTS;
 
     var TITLES = { burst: 'stickerBurst', check: 'stickerCheck', star: 'stickerStar', heart: 'stickerHeart' };
 
@@ -371,11 +369,19 @@
     // A picture from Files as a layer in the middle of the stage, at most
     // 40 % of the picture; it keeps the file's address and id. One dropped
     // by its address lands under the pointer (dropSpot, dropPlace()), a
-    // dropped tile's on its drop point, taken at the press.
+    // dropped tile's on its drop point, taken at the press. An animated
+    // picture becomes a clip there (clipPicture()).
     Editor.prototype.addFilePicture = function (f) {
         var self = this, spot = this.dropSpot, drop = this.takeTileDrop();
+        var clip = this.clipPicture ? this.clipPicture(f, { k: 0.4, spot: spot || drop, at: this.stickerCentre() }) : Promise.resolve(false);
 
-        this.picture(f.url).then(function (img) {
+        clip.then(function (taken) {
+            return taken ? null : self.picture(f.url);
+        }).then(function (img) {
+            if (!img) {
+                return;
+            }
+
             var vr = self.viewRect(), w = img.naturalWidth || f.width || 1, h = img.naturalHeight || f.height || 1;
             var fit = Math.min(1, 0.4 * vr.w / w, 0.4 * vr.h / h), lw = w * fit, lh = h * fit, c = self.stickerCentre();
             var p = spot ? self.dropPlace(spot, lw, lh) : { x: c[0] - lw / 2, y: c[1] - lh / 2 };

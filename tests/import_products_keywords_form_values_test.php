@@ -35,26 +35,16 @@ function _import_products_form_values_run()
 	return $result;
 }
 
-// Only the turn from off sale to on sale brings the keywords back.
-function test_products_import_enabled_cell_enables()
-{
-	pg_assert_same(true, pg_products_import_enables('1', '0'), 'off sale, put on sale');
-	pg_assert_same(false, pg_products_import_enables('1', '1'), 'stays on sale');
-	pg_assert_same(false, pg_products_import_enables('0', '0'), 'stays off sale');
-	pg_assert_same(false, pg_products_import_enables('0', '1'), 'taken off sale');
-	pg_assert_same(false, pg_products_import_enables('', '0'), 'no cell, or an empty one');
-}
-
-// The keywords are read after the row is written, so a keywords cell of the
-// same row wins.
-function test_products_import_keywords_come_back_after_the_row()
+// The clouds follow the stored row: a keywords cell and an enabled cell of one
+// row both count, and a file sent again unchanged asks nothing.
+function test_products_import_clouds_follow_after_the_row()
 {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php'));
 	$update = strpos($source, "UPDATE products \n");
-	$sync = strpos($source, "if (pg_products_import_enables(\$enabled, \$row_2['enabled'])) {\n                        pg_pb_sync_tag_cloud_keywords(\$product_id, db_value(\"SELECT keywords FROM products");
+	$follow = strpos($source, "if (\$row_changed && (\$enabled_column_exists || \$keywords_column_exists)) {\n                        pg_tag_cloud_follow_products(\$product_id);");
 
-	pg_assert_true(($update !== false) && ($sync !== false) && ($sync > $update), 'the stored keywords, after the update');
-	pg_assert_same(1, substr_count($source, 'pg_pb_sync_tag_cloud_keywords('), 'on the update only');
+	pg_assert_true(($update !== false) && ($follow !== false) && ($follow > $update), 'after the update');
+	pg_assert_true(strpos($source, 'tag_cloud_keywords') === false, 'the rows are written by the shared function alone');
 }
 
 // One submit form column removed every other value of the product.

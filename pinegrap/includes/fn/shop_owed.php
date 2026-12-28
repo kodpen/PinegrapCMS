@@ -33,7 +33,10 @@ function pg_shop_owed_sql($part)
             return pg_schema_has('orders', 'status') ? "SELECT id FROM orders WHERE status IN ('complete', 'exported', 'cancelled') LIMIT 1" : '';
 
         case 'returns':
-            return pg_returns_ready() ? "SELECT id FROM order_returns LIMIT 1" : '';
+            // A buyer's online withdrawal is answered on the same screen.
+            return !pg_returns_ready() ? '' : (pg_schema_has('order_withdrawals')
+                ? "SELECT COALESCE((SELECT id FROM order_returns LIMIT 1), (SELECT id FROM order_withdrawals LIMIT 1))"
+                : "SELECT id FROM order_returns LIMIT 1");
 
         case 'subscriptions':
             return pg_subscriptions_ready() ? "SELECT id FROM subscriptions LIMIT 1" : '';
@@ -132,8 +135,11 @@ function pg_shop_owed_menu_row($target, $link_class)
     }
 
     if ($open['orders']) {
-        $row['badge'] = pg_order_to_ship_menu_count()['count'];
-        $row['badge_title'] = lang(array('string' => '{var:1} order(s) to ship', 'vars' => $row['badge']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_to_ship.php');
+        $to_ship = pg_order_to_ship_menu_count();
+        $row['badge'] = $to_ship['count'];
+        $row['badge_title'] = pg_menu_to_ship_title($to_ship['count']);
+        $row['row_attributes'] = pg_menu_to_ship_mark($to_ship, false);
     }
 
     return $row;
@@ -142,7 +148,8 @@ function pg_shop_owed_menu_row($target, $link_class)
 /**
  * Whether an API route may be called under orders:write while the shop is
  * off: what is done with an order the shop already has. Creating an order
- * and the cart quotes sell, so they are not here. Pure.
+ * (an exchange order too) and the cart quotes sell, so they are not here.
+ * Goods sent again are owed. Pure.
  *
  * @param string $route_id a route's id (api_schema())
  * @return bool
@@ -150,8 +157,8 @@ function pg_shop_owed_menu_row($target, $link_class)
 function pg_shop_owed_writes($route_id)
 {
     return in_array((string) $route_id, array(
-        'orders.update', 'orders.answers.update', 'orders.ship', 'orders.payment.record', 'orders.payment.undo', 'orders.refund.record',
-        'orders.labels.create', 'orders.returns.create', 'returns.update',
+        'orders.update', 'orders.answers.update', 'orders.ship', 'orders.reservations.move', 'orders.reservations.reduce', 'orders.payment.record', 'orders.payment.undo', 'orders.refund.record',
+        'orders.labels.create', 'orders.labels.cancel', 'orders.returns.create', 'orders.send_again', 'returns.update', 'withdrawals.create', 'withdrawals.update', 'orders.proofs.send', 'orders.proofs.approve',
     ), true);
 }
 

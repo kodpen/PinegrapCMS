@@ -67,6 +67,7 @@ function test_workspace_folder_bin_refuses_a_parent()
 	// A long list is cut.
 	$message = pg_recycle_workspace_folder_refusal(2, $rows, array(3, 4, 5));
 	pg_assert_contains('General, Direct message 4, Notes', $message, 'three are named');
+	pg_assert_same(false, strpos(pg_recycle_workspace_folder_refusal(1, $rows, array(2, 3, 5, 6, 9), array(9)), $rows[9]['folder_name']), 'one the File Manager keeps from the person is not named');
 	pg_assert_contains('Notes, …', pg_recycle_workspace_folder_refusal(1, $rows, array(3, 4, 5, 9)), 'more are not');
 }
 
@@ -217,7 +218,6 @@ function name_of($id) { return db_value("SELECT folder_name FROM folder WHERE fo
 
 require PG_FUNCTIONS_DIR . '/includes/authentication.php';
 require PG_FUNCTIONS_DIR . '/includes/explorer/recycle_bin.php';
-require PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/files.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/notes.php';
 $general = array('id' => 1, 'kind' => 'public', 'name' => 'General');

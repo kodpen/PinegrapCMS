@@ -259,7 +259,7 @@ function test_record_revisions_erasure()
 	pg_assert_same(array(), pg_privacy_erase_revision_form_ids(array(), array()));
 
 	$tables = pg_privacy_erase_tables();
-	pg_assert_same(array('find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()), $tables['record_revisions']);
+	pg_assert_same(array('last' => 2, 'find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()), $tables['record_revisions']);
 }
 
 function _record_revisions_migration_step()

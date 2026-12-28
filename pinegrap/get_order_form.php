@@ -16,6 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// Include-only: opened by its address, nothing has defined the constant.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
 
 function get_order_form($properties) {
@@ -71,6 +76,10 @@ function get_order_form($properties) {
                 (products_groups_xref.product_group = '$product_group_id')
                 AND (products.enabled = '1')
             ORDER BY products_groups_xref.sort_order, products.name");
+
+        // A ticket of an event has no box here but the link to its dates.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+        $products = pg_event_ticket_only_rows($products, $product_layout != 'drop-down selection');
 
         // Without a Product Name its Product ID / SKU is the name on the form.
         foreach ($products as $key => $product) {

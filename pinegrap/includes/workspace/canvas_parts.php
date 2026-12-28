@@ -100,17 +100,31 @@ function ws_canvas_own_kind($file_id)
  */
 function ws_canvas_part_rows($message_id)
 {
-    if (!ws_canvas_parts_ready() || ((int) $message_id <= 0)) {
-        return array();
+    return ws_canvas_part_rows_map(array($message_id))[(int) $message_id] ?? array();
+}
+
+/**
+ * The part rows of several messages, in one query.
+ *
+ * @param int[] $message_ids
+ * @return array message id => (part => file id); a message with none is left out
+ */
+function ws_canvas_part_rows_map($message_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $message_ids), function ($id) {
+        return $id > 0;
+    });
+    $map = array();
+
+    if (!$ids || !ws_canvas_parts_ready()) {
+        return $map;
     }
 
-    $rows = array();
-
-    foreach ((array) db_items("SELECT part, file_id FROM ws_canvas_parts WHERE message_id = '" . (int) $message_id . "'") as $row) {
-        $rows[(string) $row['part']] = (int) $row['file_id'];
+    foreach ((array) db_items("SELECT message_id, part, file_id FROM ws_canvas_parts WHERE message_id IN (" . implode(',', $ids) . ")") as $row) {
+        $map[(int) $row['message_id']][(string) $row['part']] = (int) $row['file_id'];
     }
 
-    return $rows;
+    return $map;
 }
 
 /**

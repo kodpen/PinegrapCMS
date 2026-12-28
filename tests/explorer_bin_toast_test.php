@@ -42,14 +42,14 @@ function test_bin_toast_counts_what_the_server_moved()
 	pg_assert_contains('toast(response.message || L.request_failed, false, liveThemeAction(response)', $source, 'which is a danger toast');
 }
 
-// No Delete path counts the selection any more: the two File Manager
-// requests and the Catalog Manager request all go through the helper.
+// No Delete path counts the selection any more: the File Manager
+// request and the Catalog Manager request both go through the helper.
 function test_bin_toast_replaces_the_selection_count()
 {
 	$source = pg_test_bin_toast_source();
 
 	pg_assert_false(strpos($source, 'fmt(L.moved_to_bin_count, [payload.length])') !== false, 'no payload.length count');
 	pg_assert_false(strpos($source, 'fmt(L.moved_to_bin_count, [items.length])') !== false, 'no items.length count');
-	pg_assert_same(3, substr_count($source, 'binToast(response, ') - substr_count($source, 'function binToast(response, '), 'three Delete paths');
+	pg_assert_same(2, substr_count($source, 'binToast(response, ') - substr_count($source, 'function binToast(response, '), 'two Delete paths');
 	pg_assert_same(1, substr_count($source, "redo: { type: 'catalog_recycle', items: payload }\n                }), true);"), 'the catalog path');
 }

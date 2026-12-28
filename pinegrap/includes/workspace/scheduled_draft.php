@@ -33,6 +33,11 @@
  * read. Rows of record_type 'scheduled' made before still open as a new
  * flow (ws_scheduled_draft_flow_open()).
  *
+ * A record changed at a set time ("make the price 14 dollars on 5 January at
+ * 9") is not drafted here: the drafting call answers with the action
+ * "change", and the conversation is sent to propose_flow, whose box "Change a
+ * record" makes it (ws_scheduled_draft_change()).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -111,7 +116,9 @@ function ws_scheduled_draft_sentence($which)
  * @param array  $viewer
  * @param string $text
  * @param int    $channel_id the channel the form was opened in, 0 for none
- * @return array ok, error, data, notes
+ * @return array ok, error, data, notes, amounts (ws_change_currency_metric());
+ *               change (ws_scheduled_draft_change()) and when for a sentence
+ *               that changes a record, which is not drafted here
  */
 function ws_scheduled_draft($viewer, $text, $channel_id = 0)
 {
@@ -150,9 +157,100 @@ function ws_scheduled_draft($viewer, $text, $channel_id = 0)
         return $fail(ws_scheduled_draft_sentence('unreadable'));
     }
 
+    $change = ws_scheduled_draft_change($draft, (array) ($lists['changes'] ?? array()));
+
+    if ($change !== '') {
+        return array('change' => $change, 'when' => is_array($draft['when'] ?? null) ? ws_scheduled_draft_when($draft['when'], $lists) : null)
+            + $fail(ws_scheduled_draft_change_sentence($change));
+    }
+
     $tidy = ws_scheduled_draft_tidy($draft, $lists, mb_substr($text, 0, 60));
 
-    return array('ok' => true, 'error' => '', 'data' => $tidy['data'], 'notes' => $tidy['notes']);
+    // The amounts are held against the person's own line, not this sentence.
+    return ($tidy['error'] !== '') ? $fail($tidy['error']) : array('ok' => true, 'error' => '', 'data' => $tidy['data'], 'notes' => $tidy['notes'], 'amounts' => $tidy['amounts']);
+}
+
+/**
+ * The kinds of record the box "Change a record" of a flow takes, read the
+ * way its form reads them (ws_scheduled_js_config(), ws_flow_change_offers()),
+ * but with those this person may not change, marked: the site says that they
+ * may not, the model does not guess it.
+ *
+ * @param array $viewer
+ * @return array type => label, actions (update, delete), may
+ */
+function ws_scheduled_draft_change_kinds($viewer)
+{
+    $kinds = array();
+
+    foreach (array_diff_key(ws_change_types(), array_flip(ws_scheduled_change_skipped())) as $type => $info) {
+        $kinds[$type] = array('label' => (string) $info['label'], 'actions' => array_values(array_intersect((array) $info['actions'], array('update', 'delete'))));
+    }
+
+    $kinds = array_filter(ws_flow_change_offers(ws_change_flow_kinds($kinds)), function ($info) {
+        return ($info['offered'] ?? true) !== false;
+    });
+
+    foreach ($kinds as $type => $info) {
+        $kinds[$type]['may'] = (bool) ws_change_allowed($viewer, $type, 0);
+    }
+
+    return $kinds;
+}
+
+/**
+ * Whether a draft of the model changes a record, as its action or as what
+ * follows it, and whether a flow makes that change for this person. Pure.
+ *
+ * @param array $draft ws_scheduled_draft_parse()
+ * @param array $kinds ws_scheduled_draft_change_kinds()
+ * @return string '' no change | flow | kind (the box does not take it) | right
+ */
+function ws_scheduled_draft_change($draft, $kinds)
+{
+    $actions = array($draft['action'] ?? null);
+
+    foreach ((array) ($draft['follow'] ?? array()) as $item) {
+        $actions[] = is_array($item) ? ($item['do'] ?? null) : null;
+    }
+
+    $found = array();
+
+    foreach ($actions as $action) {
+        if (!is_array($action) || (($action['type'] ?? '') !== 'change')) {
+            continue;
+        }
+
+        $kind = $kinds[is_scalar($action['record'] ?? null) ? (string) $action['record'] : ''] ?? null;
+        $verb = (($action['action'] ?? '') === 'delete') ? 'delete' : 'update';
+        $found[] = (($kind === null) || !in_array($verb, $kind['actions'], true)) ? 'kind' : ($kind['may'] ? 'flow' : 'right');
+    }
+
+    foreach (array('right', 'kind', 'flow') as $answer) {
+        if (in_array($answer, $found, true)) {
+            return $answer;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * What a person reads when their sentence changes a record and no
+ * conversation goes on from it: where it is done, or why it cannot be.
+ *
+ * @param string $change ws_scheduled_draft_change()
+ * @return string
+ */
+function ws_scheduled_draft_change_sentence($change)
+{
+    if ($change === 'right') {
+        return lang('You may not change a record of this kind.');
+    }
+
+    return ($change === 'kind')
+        ? lang('The box “Change a record” of a flow does not make this change.')
+        : lang('A record is changed at a set time by a flow: on the Flows canvas, start it with “At a time” and add the box “Change a record”.');
 }
 
 /**
@@ -259,6 +357,7 @@ function ws_scheduled_draft_lists($viewer, $channel_id)
         'priorities' => array_keys(ws_task_priorities()),
         'formats'    => array_keys(ws_scheduled_webhook_formats()),
         'outcomes'   => array_keys(ws_scheduled_outcomes()),
+        'changes'    => ws_scheduled_draft_change_kinds($viewer),
     );
 }
 
@@ -273,6 +372,7 @@ function ws_scheduled_draft_lists($viewer, $channel_id)
  */
 function ws_scheduled_draft_messages($text, $lists, $language)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
     $json = function ($value) {
         return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     };
@@ -300,7 +400,7 @@ function ws_scheduled_draft_messages($text, $lists, $language)
         $conditions[] = '{"type":"hours","from":"HH:MM","to":"HH:MM"}: only between these hours.';
 
         if (!empty($lists['metrics'])) {
-            $conditions[] = '{"type":"metric","metric":M,"param":0,"op":"gt|gte|lt|lte|eq|neq","value":number}: a count compared with a number (money in whole units; param is a channel id for the task counts, 0 for all).';
+            $conditions[] = '{"type":"metric","metric":M,"param":0,"op":"gt|gte|lt|lte|eq|neq","value":number}: a count compared with a number (money in whole units; param is a channel id for the task counts, 0 for all).' . ws_change_currency_metric_guide($lists['metrics']);
         }
     }
 
@@ -329,6 +429,8 @@ function ws_scheduled_draft_messages($text, $lists, $language)
     if (!empty($lists['checkins'])) {
         $actions[] = '{"type":"checkin","channel_id":C,"question":"..."}: a check-in, one question the people of a channel each answer on its card (such as what they finished this week and what is in their way).';
     }
+
+    $actions[] = '{"type":"change","record":R,"action":"update|delete"}: changes or deletes a record of the site (a price, a stock, on sale or not, published or not), which a flow does. Only these keys. R is a kind listed under Records, or "" when none listed is what the request changes.';
 
     $days = array();
     $names = array(1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday');
@@ -388,6 +490,7 @@ function ws_scheduled_draft_messages($text, $lists, $language)
         '- Use only the ids listed below. Where the request names no channel or person, use 0 or [].',
         '- Write an e-mail address only when the request writes it; never make one up.',
         '- Texts may use placeholders filled in when it runs: {{date}}, {{weekday}}, {{name}}, {{result}}, {{record}}, {{record_title}}, {{record_link}}, {{record_status}}, {{actor}}, {{customer}}, {{count:METRIC}}.',
+        '- When the request asks for a record to be changed or deleted, use change, never a task or a notification that tells somebody to do it by hand; those only when the request itself asks to be reminded. Never write that a record cannot be changed at a set time: it can.',
         '- missing: one short sentence on what the request leaves open for the person to fill in, or "".',
         '- Write name, the texts and missing in ' . $language . '.',
         '',
@@ -402,6 +505,16 @@ function ws_scheduled_draft_messages($text, $lists, $language)
 
     if (!empty($metrics)) {
         $lines[] = 'Counts (M): ' . $json($metrics);
+    }
+
+    $records = array();
+
+    foreach ((array) ($lists['changes'] ?? array()) as $type => $info) {
+        $records[] = array('record' => (string) $type, 'what' => $info['label'], 'action' => $info['actions']);
+    }
+
+    if (!empty($records)) {
+        $lines[] = 'Records (R): ' . $json($records);
     }
 
     $lines[] = '';
@@ -449,10 +562,11 @@ function ws_scheduled_draft_parse($content)
  * @param array  $draft    ws_scheduled_draft_parse()
  * @param array  $lists    ws_scheduled_draft_lists()
  * @param string $fallback the name when the model gave none
- * @return array data (name, rules, action, follow), notes
+ * @return array data (name, rules, action, follow), notes, error, amounts
  */
 function ws_scheduled_draft_tidy($draft, $lists, $fallback = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
     $notes = array();
     $name = ws_scheduled_draft_line($draft['name'] ?? '', 160);
 
@@ -469,6 +583,7 @@ function ws_scheduled_draft_tidy($draft, $lists, $fallback = '')
 
     $rules = array($when);
     $dropped = false;
+    $sums = array('error' => '', 'amounts' => array(), 'named' => array());
 
     foreach (array_slice(array_values((array) ($draft['conditions'] ?? array())), 0, 6) as $condition) {
         $checked = is_array($condition) ? ws_scheduled_draft_condition($condition, $lists) : null;
@@ -478,7 +593,15 @@ function ws_scheduled_draft_tidy($draft, $lists, $fallback = '')
             continue;
         }
 
-        $rules[] = $checked;
+        $sum = ws_change_currency_metric($checked, $condition['currency'] ?? '', $lists['metrics']);
+        $rules[] = $sum['condition'];
+        $sums['error'] = $sums['error'] ?: $sum['error'];
+        $sums['amounts'] = array_merge($sums['amounts'], $sum['amounts']);
+        $sums['named'] = array_merge($sums['named'], $sum['named']);
+    }
+
+    if ($sums['named']) {
+        $notes[] = ws_change_currency_note(ws_change_currency_words($sums['named']));
     }
 
     if ($dropped) {
@@ -529,6 +652,8 @@ function ws_scheduled_draft_tidy($draft, $lists, $fallback = '')
     return array(
         'data'  => array('name' => $name, 'rules' => $rules, 'action' => $action, 'follow' => $follow),
         'notes' => $notes,
+        'error' => $sums['error'],
+        'amounts' => $sums['amounts'],
     );
 }
 
@@ -857,6 +982,19 @@ function ws_scheduled_draft_ai_offered($row, $asker)
 }
 
 /**
+ * The tool propose_scheduled_action.
+ *
+ * @param callable $tool (name, description, properties, required)
+ * @return array
+ */
+function ws_scheduled_draft_ai_tool($tool)
+{
+    return $tool('propose_scheduled_action', 'Draft a scheduled action, only when the request asks for something to be done later on its own, again and again, or whenever something happens. It is drafted from the sentence as a flow and waits under your answer; the person who asked opens it on the Flows canvas and publishes it. Such a request reads like "every Monday at 9...", "when a task moves to Waiting..." or "remind the team tomorrow at 10": a scheduled action, not a task. A record changed at a set time (a price, taken off sale) is a flow: draft it with propose_flow. Call it once for each action (at most ' . WS_SCHEDULED_DRAFT_PER_ANSWER . ') with the request as one complete sentence. Never write that it is scheduled or set up.', array(
+        'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names, and an amount with its currency exactly as the person wrote it.'),
+    ), array('sentence'));
+}
+
+/**
  * The model asks for a scheduled action: the sentence waits for a call of
  * its own (ws_scheduled_draft_ai_step()), which the next step makes before
  * the conversation goes on. Nothing is drafted here.
@@ -874,14 +1012,20 @@ function ws_scheduled_draft_ai_propose($row, &$state, $args)
         return array('error' => 'sentence is empty: write in one sentence when the scheduled action runs and what it does.');
     }
 
-    $asked = count((array) ($state['scheduled_todo'] ?? array())) + count((array) ($state['proposals']['scheduled'] ?? array()));
+    $flows = (array) ($state['scheduled_flow'] ?? array());
+
+    if (in_array($sentence, $flows, true)) {
+        return array('error' => 'This sentence changes a record, so it is a flow and not a scheduled action. Call propose_flow, or say why it was not drafted.');
+    }
+
+    $asked = count((array) ($state['scheduled_todo'] ?? array())) + count((array) ($state['proposals']['scheduled'] ?? array())) + count($flows);
 
     if ($asked >= WS_SCHEDULED_DRAFT_PER_ANSWER) {
         return array('error' => 'At most ' . WS_SCHEDULED_DRAFT_PER_ANSWER . ' scheduled actions are drafted for one request. Answer with those.');
     }
 
     // The draft takes a model call of its own, and the answer one more.
-    if ((int) ($row['ai_steps'] ?? 0) > WS_AI_MAX_STEPS - 3) {
+    if ((int) ($row['ai_steps'] ?? 0) > ws_ai_request_turns($row, $state) - 3) {
         return array('error' => 'There is no time left to draft it. Answer that it can be built by hand as a flow on the Flows canvas.');
     }
 
@@ -915,6 +1059,14 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
         ? ws_scheduled_draft($asker, $sentence, $here)
         : array('ok' => false, 'error' => lang('The person who asked is no longer a member of the workspace.'), 'data' => null, 'notes' => array());
 
+    // An amount against the currency the person named it in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    $unsaid = $result['ok'] ? ws_change_currency_held($row, (string) ($state['request'] ?? ''), $result['amounts']) : '';
+
+    if ($unsaid !== '') {
+        $result = array('ok' => false, 'error' => $unsaid);
+    }
+
     if ($result['ok']) {
         $made = ws_scheduled_draft_flow_row($asker, $result['data'], $here, $result['notes']);
 
@@ -923,7 +1075,9 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
         }
     }
 
-    if ($result['ok']) {
+    if (($result['change'] ?? '') !== '') {
+        $told = ws_scheduled_draft_change_told($row, $state, $steps, $sentence, $result);
+    } elseif ($result['ok']) {
         $state['proposals']['scheduled'][] = $made['row'];
 
         $outline = ws_scheduled_draft_outline($asker, $result['data'], $here);
@@ -943,6 +1097,8 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
             . json_encode(array('name' => (string) $result['data']['name'], 'steps' => $steps_said, 'left_open' => $open), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
             . ' Nothing runs until ' . ws_person_name($asker['id']) . ' presses Open as a flow on the draft\'s card under your answer, completes what is left open on the canvas and publishes it. Never send them to the Flows screen: the draft is not listed there until it is opened.'
             . ' In your answer say that in a sentence or two, with what is left open; the steps are shown on the draft, so do not list them all.';
+    } elseif ($unsaid !== '') {
+        $told = 'The scheduled action "' . $sentence . '" was not drafted. ' . $unsaid;
     } else {
         $told = 'The scheduled action "' . $sentence . '" could not be drafted: ' . $result['error']
             . ' Say so in your answer: it can still be built by hand as a flow on the Flows canvas.';
@@ -953,6 +1109,49 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
     ws_ai_save($row, $state, $steps + 1);
 
     return 'step';
+}
+
+/**
+ * What the conversation is told of a sentence that changes a record: to
+ * draft it with propose_flow, which is given from the next step on whatever
+ * the words of the request, or why that is not done. The sentence is kept,
+ * so that it is not drafted here a second time.
+ *
+ * @param array  $row      the request
+ * @param array  $state    the conversation, by reference: scheduled_flow, tools_loaded
+ * @param int    $steps    the step that drafted
+ * @param string $sentence
+ * @param array  $result   ws_scheduled_draft(): change, when
+ * @return string
+ */
+function ws_scheduled_draft_change_told($row, &$state, $steps, $sentence, $result)
+{
+    $state['scheduled_flow'][] = $sentence;
+    $told = 'Nothing was drafted yet from "' . $sentence . '": it changes a record of the site. ';
+    $instead = ' Do not draft a task or a reminder in its place unless the request asks for one.';
+
+    if ($result['change'] === 'right') {
+        return $told . 'A flow could do that, but ' . ws_person_name((int) $row['requested_by']) . ' may not change records of this kind. Say so in your answer.' . $instead;
+    }
+
+    // The last call of a request only writes words (ws_ai_step()): the flow
+    // needs one before it.
+    $turn = ($steps + 1) < (ws_ai_request_turns($row, $state) - 1);
+    $given = $turn ? ws_ai_load_tools_run($row, $state, array('names' => array('propose_flow'))) : array('error' => '');
+
+    if ($result['change'] === 'kind') {
+        return $told . 'The box "Change a record" of a flow does not make this change.'
+            . (isset($given['error']) ? '' : ' If another box of propose_flow makes exactly this change, draft it with that.')
+            . ' Otherwise say in your answer that a flow does not make this change.' . $instead;
+    }
+
+    if (isset($given['error'])) {
+        return $told . 'A flow does that, and it could not be drafted in this answer. Say so, and that it is built on the Flows canvas with the start "At a time" and the box "Change a record". Never say that it cannot be done.' . $instead;
+    }
+
+    return $told . 'A flow does that. Call propose_flow now with the same request: the start it asks for'
+        . (is_array($result['when'] ?? null) ? ' (read as ' . json_encode($result['when'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . ')' : '')
+        . ' and a box "Change a record" with the record\'s id, which search_records finds, and the new value as the person wrote it, in the unit the box takes. Never say that a record cannot be changed at a set time.' . $instead;
 }
 
 /**
@@ -1318,6 +1517,8 @@ function ws_scheduled_draft_change_entry($viewer, $row, $people, $can_post, $pro
 function ws_scheduled_draft_flow_input($draft, $money = array())
 {
     $data = is_array($draft['data'] ?? null) ? $draft['data'] : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     $made = ws_flow_graph_from_scheduled($data, $money, 0);
     $name = trim((string) $made['name']);
 

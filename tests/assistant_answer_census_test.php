@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
@@ -36,7 +37,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
  */
 function assistant_answer_census_places()
 {
-	return array('Panel', 'Workspace talk', 'Channel', 'Studio', 'Canvas tab', 'Dashboard');
+	return array('Panel', 'Workspace', 'Channel', 'Studio', 'Canvas tab', 'Dashboard');
 }
 
 /**
@@ -86,7 +87,9 @@ function assistant_answer_census_table()
  */
 function assistant_answer_census_change_shapes()
 {
-	$kinds = pg_test_ws_change_types();
+	// The agenda's kinds and the content kinds (a menu item) stand in files of
+	// their own.
+	$kinds = pg_test_ws_change_types() + ws_ai_agenda_kinds(true) + ws_ai_content_kinds();
 	$actions = array();
 
 	foreach ($kinds as $kind) {
@@ -171,7 +174,9 @@ function test_assistant_answer_census_every_piece_has_a_row()
 		'canvas' => 'operations run on the open canvas by the answer itself',
 		'fill'   => 'values written into the open form by the answer itself, saved by the person',
 		'asked'  => 'the line the answer replies to',
+		'voices' => 'a voice message the person asked for in so many words, heard on its card and kept in the talk alone',
 		'drawing' => 'whether a piece is still to be drawn, no thing drawn',
+		'redrawn' => 'the design of an earlier answer this one changed, drawn on the card where it stands',
 	);
 	$rows = array('pictures' => 'picture', 'videos' => 'video', 'documents' => 'document', 'designs' => 'design', 'pages' => 'live_page', 'links' => 'links', 'feedback' => 'feedback', 'permission' => 'permission');
 

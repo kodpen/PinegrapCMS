@@ -11,7 +11,8 @@ module: user_list_edit
 
 ## How is a change checked and written?
 - `view_users.php` answers `pg_list_edit_request()` before drawing; the edit URL carries the view (`view_users.php?filter=…`).
-- `pg_user_quick_update()`: the editor reaches only a lower role (an administrator anyone), as `edit_user.php`. `pg_user_quick_change()` (pure) decides the one column: role through `pg_user_form_role()` + `pg_user_role_writable()` for the present and the new role, the last enabled administrator keeps the role; username at most 100 characters; a right `yes`/''. Username and e-mail pass `pg_user_write_problem()` with the stored other half.
+- `pg_user_quick_update()`: the editor reaches only a lower role (an administrator anyone), as `edit_user.php`. `pg_user_quick_change()` (pure) decides the one column: role through `pg_user_form_role()` + `pg_user_role_writable()` for the present and the new role, the last enabled administrator keeps the role; username at most 100 characters; a right `yes`/''.
+- Username and e-mail pass `pg_user_write_problem()`, which is asked about the changed one alone (`docs/memory/ui/user-form-untouched-names.md`).
 - One `UPDATE user SET <column>`, stamped (`user_user`, `user_timestamp`), audit line, "user (x) was modified" in the site log; renaming one's own account renames `$_SESSION['sessionusername']`.
 - A right switched off takes its grants as the screen's save does (`pg_user_quick_dropped_grants()`): contact groups once neither contacts nor campaigns are left, calendars with the calendar right while Calendars is on; a `notice` says so. Undo turns the right back on without them.
 - A member raised to the panel, by the role or by a right, gets the notifications kept so far as read (`pg_panel_entry_open()` before and after the write, `pg_notification_seed_user()`), as Edit User does.

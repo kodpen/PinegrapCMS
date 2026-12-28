@@ -5,9 +5,12 @@
  * Assistant column while the person's own switch is on
  * (includes/workspace/assistant_talk_screen_view.php tells it). One value
  * a line, in this order: the screen's name, the open dialog or drawer, then
- * the screen's headings, a table's visible rows, each field's label and
- * value as typed (unsaved too; a rich text field's words, chips), buttons and links by label, notices, and
- * last the focused element.
+ * the screen's headings (a card's header and an open section's title too),
+ * a folded section by its title alone, a table's visible rows, each field's
+ * label and value as typed (unsaved too; a rich text field's words, chips)
+ * with the help line the screen draws for it, buttons and links by label,
+ * notices, the messages of a Workspace conversation that stand in view (who,
+ * when, what), and last the focused element.
  *
  * Never read: a password field, a field or part marked data-pg-secret (a
  * part's text and fields alike), a field whose name says it holds a key,
@@ -31,11 +34,18 @@
 (function () {
     "use strict";
 
+    // The panel's talk and the Studio's Assistant tab both bring it: one reader, one sharing.
+    if (window.pgAssistantWatch) {
+        return;
+    }
+
     // The server's ceiling (WS_TALK_SCREEN_VIEW_MAX), a value's length,
     // and the rows read of one table.
     var MAX = 12000;
     var VALUE = 300;
     var ROWS = 50;
+    // One message of a conversation.
+    var MESSAGE = 1000;
     // A field named for a key, token, secret or password is never read,
     // marked or not (a safety net beside data-pg-secret).
     var SECRET_NAME = /(secret|token|(api|private|access|subscription|licen[cs]e|signing)[_-]?key|passw|passcode|pwd|otp|one-time-code|recovery[_-]?code|verification[_-]?number|cvv|cvc|csc|iban|(card|cc)[_-]?number)/i;
@@ -87,8 +97,9 @@
     // What a node says, in its order: its text, each field in it by its
     // value, and "(not read)" in place of a secret part or field. Nothing
     // of a part that is not seen. bare: without the fields' values (a label
-    // drawn around its field).
-    function words(node, max, bare) {
+    // drawn around its field). title: without the controls beside a title
+    // either, which have lines of their own, nor what is there for the eye only.
+    function words(node, max, bare, title) {
         var out = [];
 
         (function walk(parent) {
@@ -106,8 +117,12 @@
                 var type = field ? String(child.type || "").toLowerCase() : "";
 
                 // The mark of a text an assistant wrote says nothing of the
-                // label it stands in.
-                if (/^(script|style|template|svg|iframe)$/.test(tag) || child.hidden || (type === "hidden") || unseen(child) || hasClass(child, "pg-ai-mark")) {
+                // label it stands in; an icon drawn by its name (expand_more)
+                // is a picture, not a word.
+                if (/^(script|style|template|svg|iframe)$/.test(tag) || child.hidden || (type === "hidden") || unseen(child) || hasClass(child, "pg-ai-mark") || hasClass(child, "material-icons")) {
+                    return;
+                }
+                if (title && (/^(a|button|label)$/.test(tag) || hasClass(child, "menu") || (child.getAttribute("aria-hidden") === "true"))) {
                     return;
                 }
                 if (field) {
@@ -143,6 +158,23 @@
 
     function hasClass(node, name) {
         return !!(node && node.classList && node.classList.contains(name));
+    }
+
+    function titleOf(node) {
+        return words(node, 160, true, true);
+    }
+
+    // The title of a part of the screen that is folded now: a shut
+    // <details> by its summary, a collapsed part by the button that opens
+    // it; '' for anything else.
+    function foldedTitle(node) {
+        if (/^summary$/i.test(node.tagName)) {
+            var section = node.parentElement;
+
+            return (section && /^details$/i.test(section.tagName) && !section.hasAttribute("open")) ? titleOf(node) : "";
+        }
+
+        return ((node.getAttribute("data-bs-toggle") === "collapse") && (node.getAttribute("aria-expanded") === "false")) ? nameOf(node) : "";
     }
 
     // The rich text editor drawn over a text area, or null.
@@ -259,6 +291,51 @@
         return "Field: " + (labelOf(field) || "?") + " = " + (value === "" ? "(empty)" : value);
     }
 
+    // The help lines the screen draws for a field ("Help: ..."): the visible
+    // .form-text its aria-describedby names, a radio's also by its fieldset.
+    function helpLines(field) {
+        var group = (String(field.type || "").toLowerCase() === "radio") ? field.closest("fieldset[aria-describedby]") : null;
+        var ids = [field.getAttribute("aria-describedby"), group ? group.getAttribute("aria-describedby") : ""].join(" ");
+
+        return ids.split(/\s+/).filter(Boolean).map(function (id) {
+            var node = document.getElementById(id);
+            var help = (hasClass(node, "form-text") && shown(node) && !secretPart(node)) ? words(node) : "";
+
+            return help ? "Help: " + help : "";
+        }).filter(Boolean);
+    }
+
+    // Help lines never push out what the screen shows. On a screen too long
+    // to be told whole, a line told before goes first, then the others from
+    // the top, until it fits: a form's plainest fields stand at its top.
+    function fitHelp(lines) {
+        var over = lines.join("\n").length - (MAX - 200);
+        var told = {};
+
+        function drop(test) {
+            lines = lines.filter(function (line) {
+                if ((over <= 0) || !/^Help: /.test(line) || !test(line)) {
+                    return true;
+                }
+
+                over -= line.length + 1;
+
+                return false;
+            });
+        }
+
+        drop(function (line) {
+            var again = !!told["=" + line];
+
+            told["=" + line] = true;
+
+            return again;
+        });
+        drop(function () { return true; });
+
+        return lines;
+    }
+
     function cellText(cell) {
         return secretPart(cell) ? UNREAD : words(cell, 120);
     }
@@ -289,6 +366,41 @@
         }
     }
 
+    // A message as its reader sees it: who and when, then its words and
+    // cards, without the bar over it; '' for one scrolled out of the list.
+    // A line that follows another of the same sender shows no name, so it is
+    // told with the one above.
+    function messageLine(node) {
+        var list = node.closest(".ws-pane");
+        var at = node.getBoundingClientRect();
+        var frame = list ? list.getBoundingClientRect() : null;
+        var main = node.querySelector(".ws-msg-main");
+        var meta = main ? main.querySelector(".ws-msg-meta") : null;
+
+        if ((at.bottom <= (frame ? frame.top : 0)) || (at.top >= (frame ? frame.bottom : window.innerHeight))) {
+            return "";
+        }
+        if (!main) {
+            return "Message: " + words(node, MESSAGE);
+        }
+
+        var said = Array.prototype.filter.call(main.children, function (child) {
+            return (child !== meta) && !child.hidden && !unseen(child) && !hasClass(child, "ws-msg-tools");
+        }).map(function (child) {
+            return child.hasAttribute("data-pg-secret") ? UNREAD : words(child, MESSAGE);
+        }).filter(Boolean).join(" ");
+
+        var who = meta ? words(meta, 160) : "";
+
+        for (var above = node.previousElementSibling; !who && above; above = above.previousElementSibling) {
+            var name = above.querySelector(".ws-msg-meta b");
+
+            who = name ? words(name, 160) : "";
+        }
+
+        return "Message: " + (who ? who + ": " : "") + clean(said, MESSAGE);
+    }
+
     // One part of the screen, in the order it is drawn; told: the parts
     // already said.
     function partLines(root, column, out, told) {
@@ -317,6 +429,8 @@
         });
         var node;
         var inTable = null;
+        // The card header or summary told last: a heading inside it is said.
+        var inTitle = null;
 
         while ((node = walker.nextNode())) {
             var tag = node.tagName.toLowerCase();
@@ -331,8 +445,13 @@
                 continue;
             }
 
-            if (/^h[1-6]$/.test(tag) || (role === "heading")) {
-                var heading = words(node, 160);
+            var folded = shown(node) ? foldedTitle(node) : "";
+
+            if (folded) {
+                inTitle = node;
+                out.push("Folded section: " + folded);
+            } else if (/^h[1-6]$/.test(tag) || (role === "heading")) {
+                var heading = (inTitle && inTitle.contains(node)) ? "" : words(node, 160);
 
                 if (heading) {
                     out.push("Heading: " + heading);
@@ -340,6 +459,13 @@
             } else if (tag === "table") {
                 inTable = node;
                 tableLines(node, out);
+            } else if (node.hasAttribute("data-ws-message") && (hasClass(node, "ws-msg") || hasClass(node, "ws-msg-system"))) {
+                var message = messageLine(node);
+
+                inTable = node;
+                if (message) {
+                    out.push(message);
+                }
             } else if ((tag === "button") || (role === "button") || ((tag === "input") && /^(submit|button|reset)$/.test(node.type))) {
                 var button = shown(node) ? nameOf(node) : "";
 
@@ -356,6 +482,7 @@
 
                 if (line) {
                     out.push(line);
+                    out.push.apply(out, helpLines(node));
                 }
             } else if ((tag === "a") && node.hasAttribute("href")) {
                 var link = nameOf(node);
@@ -368,6 +495,13 @@
 
                 if (notice) {
                     out.push("Notice: " + notice);
+                }
+            } else if ((tag === "summary") || hasClass(node, "card-header")) {
+                var title = titleOf(node);
+
+                if (title) {
+                    inTitle = node;
+                    out.push("Heading: " + title);
                 }
             }
         }
@@ -460,9 +594,9 @@
         partLines(main, column, out, open);
 
         // Neighbouring repeats (a button drawn twice for two widths) once.
-        return joined(out.filter(function (line, index) {
+        return joined(fitHelp(out.filter(function (line, index) {
             return (index === 0) || (line !== out[index - 1]);
-        }), focusLine(column));
+        })), focusLine(column));
     }
 
     // "Also as a picture": one frame of this tab, through the browser's own
@@ -750,7 +884,7 @@
     window.pgAssistantWatch = {
         read: read,
         // The reader's parts, for its tests.
-        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined, label: labelOf, clean: clean, html: htmlWords},
+        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined, label: labelOf, help: helpLines, fitHelp: fitHelp, clean: clean, html: htmlWords, message: messageLine},
         // The same rules for the module that fills the fields
         // (pg_assistant_fill.js): the open dialogs, the editor over a field
         // and whether a field is on the screen.

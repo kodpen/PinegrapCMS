@@ -997,7 +997,7 @@ function mp_n11_package($entry) {
 			'email'      => isset($entry['customerEmail']) ? (string)$entry['customerEmail'] : '',
 			'phone'      => mp_n11_address_field($entry, 'shippingAddress', 'phone'),
 			'company'    => ''
-		),
+		) + mp_n11_tax($entry),
 		'billing'          => mp_n11_address($entry, 'billingAddress'),
 		'shipping_address' => mp_n11_address($entry, 'shippingAddress'),
 		'shipping_cost'    => 0,
@@ -1011,6 +1011,43 @@ function mp_n11_package($entry) {
 		),
 		'lines'            => $lines
 	);
+
+}
+
+// The number the package's invoice is made out to: a company's tax number and
+// tax office, else the person's identity number. Read on the package, then on
+// its billing address, which names the office taxHouse. Pure.
+function mp_n11_tax($entry) {
+
+	$billing = (isset($entry['billingAddress']) && is_array($entry['billingAddress'])) ? $entry['billingAddress'] : array();
+
+	$read = function ($name, $billing_name) use ($entry, $billing) {
+
+		foreach (array(array($entry, $name), array($billing, $billing_name)) as $place) {
+
+			list($row, $key) = $place;
+
+			if (isset($row[$key]) && is_scalar($row[$key]) && (trim((string)$row[$key]) !== '')) {
+
+				return trim((string)$row[$key]);
+
+			}
+
+		}
+
+		return '';
+
+	};
+
+	$company = $read('taxId', 'taxId');
+
+	if ($company !== '') {
+
+		return array('tax_number' => $company, 'tax_office' => $read('taxOffice', 'taxHouse'));
+
+	}
+
+	return array('tax_number' => $read('tcIdentityNumber', 'tcId'), 'tax_office' => '');
 
 }
 

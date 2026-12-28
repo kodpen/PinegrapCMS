@@ -157,6 +157,33 @@ function ws_change_agent_key($agent)
 }
 
 /**
+ * The changes of a body one by one, the steps of a chain among them, each
+ * under the name a refusal gives it. Pure.
+ *
+ * @param mixed $changes the changes, as sent
+ * @return array changes[0], chain[1]... => the change
+ */
+function ws_proposal_changes_flat($changes)
+{
+    $out = array();
+
+    foreach (is_array($changes) ? array_values($changes) : array() as $index => $change) {
+        if (!is_array($change) || !isset($change['chain'])) {
+            $out['changes[' . $index . ']'] = $change;
+            continue;
+        }
+
+        foreach (is_array($change['chain']) ? array_values($change['chain']) : array() as $step => $one) {
+            // A second chain is refused, and its steps are checked before that.
+            $at = 'chain[' . $step . ']';
+            $out[isset($out[$at]) ? 'changes[' . $index . '].' . $at : $at] = $one;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The read scopes the kinds of record these changes name are read with
  * elsewhere in the API (ws_change_own_scope()): a proposal answers with what
  * the record holds now, so a caller must be able to read the kind it
@@ -174,15 +201,16 @@ function ws_proposal_scopes($changes, $types)
 {
     $out = array();
 
-    foreach (is_array($changes) ? $changes : array() as $change) {
+    foreach (ws_proposal_changes_flat($changes) as $change) {
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
         if (isset($types[$type])) {
-            $out[] = ws_change_own_scope($types[$type]);
+            $out[] = (string) ($types[$type]['propose'] ?? ws_change_own_scope($types[$type]));
         }
 
-        // The card's answer names the customer of a new submission.
-        if (($type === 'form') && is_array($change['fields'] ?? null) && isset($change['fields']['contact_id'])) {
+        // The card's answer names the customer of a submission, and an
+        // ERP account's contact, whose card fills a new one.
+        if ((($type === 'form') || ($type === 'erp_account')) && is_array($change['fields'] ?? null) && (isset($change['fields']['contact_id']) || isset($change['fields']['contact']))) {
             $out[] = ws_ai_type_scope('contact');
         }
     }
@@ -212,7 +240,12 @@ function ws_proposal_closed_change($changes, $types)
     foreach (is_array($changes) ? array_values($changes) : array() as $index => $change) {
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
-        if (isset($types[$type]) && (((string) $types[$type]['tag'] === 'user_account') || in_array($type, array('setting', 'own_status', 'own_quiet_hours', 'own_plan'), true))) {
+        // A chain is closed when one of its steps is.
+        if (is_array($change) && isset($change['chain']) && (ws_proposal_closed_change($change['chain'], $types) >= 0)) {
+            return $index;
+        }
+
+        if (isset($types[$type]) && (((string) $types[$type]['tag'] === 'user_account') || in_array($type, array('setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record'), true))) {
             return $index;
         }
     }
@@ -387,16 +420,66 @@ function ws_change_proposal_agent($change)
 }
 
 /**
- * The name of the application that proposed a change.
+ * The name of the application or the model assistant that proposed a change.
  *
  * @param array|null $change ws_ai_changes row
- * @return string '' for a change an assistant proposed
+ * @return string '' for a change Claude, Pinegrap AI or an MCP server's agent proposed
  */
 function ws_change_proposer($change)
 {
     $agent = ws_change_proposal_agent($change);
 
-    return ($agent !== '') ? ws_proposal_name($agent) : '';
+    return ($agent !== '') ? ws_proposal_name($agent) : ws_change_model_name(ws_change_model_agent($change), (int) ($change['message_id'] ?? 0));
+}
+
+/**
+ * The agent a change was proposed under, when a model assistant proposed it.
+ *
+ * @param array|null $change ws_ai_changes row
+ * @return string model:<id>, '' for anybody else's
+ */
+function ws_change_model_agent($change)
+{
+    static $cache = array();
+
+    $request_id = is_array($change) ? (int) ($change['request_id'] ?? 0) : 0;
+
+    if (($request_id <= 0) || !ws_proposals_ready()) {
+        return '';
+    }
+
+    if (!isset($cache[$request_id])) {
+        $agent = (string) db_value("SELECT agent FROM ws_ai_requests WHERE id = '" . $request_id . "'");
+        $cache[$request_id] = (ws_talk_model_id($agent) > 0) ? $agent : '';
+    }
+
+    return $cache[$request_id];
+}
+
+/**
+ * The name of a model assistant that proposed something: its own, and of one
+ * deleted since the name its message is shown with. It goes into the words
+ * of a decision, so it is cleaned as an application's is.
+ *
+ * @param string $agent      ws_ai_requests.agent
+ * @param int    $message_id its answer, 0 for none (a task's change)
+ * @return string '' for no model assistant's agent
+ */
+function ws_change_model_name($agent, $message_id)
+{
+    if (ws_talk_model_id($agent) <= 0) {
+        return '';
+    }
+
+    $known = ws_assistant($agent);
+    $name = $known ? (string) $known['name'] : '';
+
+    if (($name === '') && ((int) $message_id > 0)) {
+        $app_id = (int) db_value("SELECT sender_id FROM ws_messages WHERE id = '" . (int) $message_id . "' AND sender_kind = 'app'");
+        $name = ($app_id > 0) ? (string) ws_app_sender($app_id)['name'] : '';
+    }
+
+    return ws_proposal_name_clean(($name !== '') ? $name : ws_assistant_name($agent));
 }
 
 /**
@@ -564,7 +647,7 @@ function ws_proposal_retry_after($agent, $user_id)
  */
 function ws_proposal_limit_text($seconds)
 {
-    return lang(array('string' => 'This application has made {var:1} proposals for this person in the last hour. Try again in {var:2} seconds.', 'vars' => array(WS_PROPOSALS_PER_HOUR, max(1, (int) $seconds))));
+    return lang(array('string' => 'This application has made {var:1} proposals for this person in the last hour. Try again in {var:2} second{suffix:2}.', 'vars' => array(WS_PROPOSALS_PER_HOUR, max(1, (int) $seconds)), 'suffix' => array('', ((int) $seconds > 1) ? 's' : '')));
 }
 
 /**

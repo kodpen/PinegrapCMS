@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The body of the order invoice writer, up to its closing brace.
@@ -260,12 +261,15 @@ function test_market_feed_item()
 	$site = array('base_url' => 'https://shop.example/', 'detail_page' => 'product', 'currency' => 'EUR', 'default_brand' => '',
 		'market' => array('id' => 3, 'currency' => 'EUR', 'rate' => 0.027, 'rounding' => 'end99'));
 
-	$end = date('Y-m-d', strtotime('+5 days'));
-	$item = pg_product_feed_item($product, array('sale_price' => 119900, 'fixed_price' => 3500,
-		'offers' => array(array('amount' => '0', 'percentage' => '20', 'end_date' => $end))), $site);
+	list($sale_window, $item) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($product, $site) {
+		$end = date('Y-m-d', strtotime('+5 days'));
+
+		return array(pg_product_feed_sale_window($end, time()), pg_product_feed_item($product, array('sale_price' => 119900, 'fixed_price' => 3500,
+			'offers' => array(array('amount' => '0', 'percentage' => '20', 'end_date' => $end))), $site));
+	});
 	pg_assert_same(3500, $item['price'], 'the fixed price');
 	pg_assert_same(2800, $item['sale_price'], '20% off the fixed price');
-	pg_assert_same(pg_product_feed_sale_window($end, time()), $item['sale_window'], 'the last day of that offer');
+	pg_assert_same($sale_window, $item['sale_window'], 'the last day of that offer');
 	pg_assert_same('EUR', $item['currency']);
 	pg_assert_same('35.00 EUR', pg_product_feed_money($item['price'], $item['currency']));
 

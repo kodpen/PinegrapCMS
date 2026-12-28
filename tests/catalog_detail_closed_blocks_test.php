@@ -64,6 +64,7 @@ function catalog_closed_blocks_test_run($expr)
 		. catalog_closed_blocks_test_function($source, '_sdCarouselSampleHtml') . "\n"
 		. catalog_closed_blocks_test_function($source, '_sdPriceBlockHtml') . "\n"
 		. catalog_closed_blocks_test_function($source, '_sdVariantAttrCfg') . "\n"
+		. catalog_closed_blocks_test_function($source, '_sdVariantOptionLabel') . "\n"
 		. catalog_closed_blocks_test_function($source, '_sdVariantAttrHtml') . "\n"
 		. 'console.log(JSON.stringify(' . $expr . '));';
 	$file = tempnam(sys_get_temp_dir(), 'pgcatblocks');
@@ -195,8 +196,7 @@ function test_catalog_closed_blocks_breadcrumb_editor()
 function test_catalog_closed_blocks_payment_rows()
 {
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
-	pg_assert_contains("'payment_method_rows' => function_exists('pg_civ_payment_method_rows')", $screen);
-	pg_assert_contains('pg_civ_payment_method_rows(_pg_civ_payment_settings(false))', $screen);
+	pg_assert_contains("'payment_method_rows' => pg_civ_payment_method_rows(_pg_civ_payment_settings(false)),", $screen);
 
 	$js = catalog_closed_blocks_test_source();
 	$table = catalog_closed_blocks_test_function($js, 'buildTableNodeEl');

@@ -119,7 +119,7 @@ function get_preview_style($properties)
                     // If the device type is set to mobile and a default mobile style id
                     // could not be found, then get desktop style id because we fallback
                     // to a desktop style when a mobile style cannot be found for a page
-                    if (($device_type == 'mobile') && ($style_id == 0)) {
+                    if (($device_type == 'mobile') && !$style_id) {
                         $style_id = get_style($folder_id, 'desktop');
                     }
                     // Otherwise the selected style is not blank, so use that style.
@@ -173,6 +173,9 @@ function get_preview_style($properties)
 // then it will check its parent folders for the style.
 // This function ignores any style that might be being previewed.
 // It just gets the current production style for a page.
+// The page's own style ids come as the row holds them: NULL, '' and 0 all mean
+// "from the folder". They are asked as falsy, never with == 0: on PHP 8 '' == 0
+// is false, and the page would be drawn with no style at all.
 function get_activated_style($properties)
 {
     $page_id = $properties['page_id'];
@@ -187,21 +190,21 @@ function get_activated_style($properties)
         default:
             $style_id = $page_style_id;
             // if the page does not have a desktop style, then get desktop style from parent folders
-            if ($style_id == 0) {
+            if (!$style_id) {
                 $style_id = get_style($folder_id, 'desktop');
             }
             break;
         case 'mobile':
             $style_id = $page_mobile_style_id;
             // if the page does not have a mobile style, then get mobile style from parent folders
-            if ($style_id == 0) {
+            if (!$style_id) {
                 $style_id = get_style($folder_id, 'mobile');
                 // If a mobile style could not be found, then get desktop style and switch device type to desktop,
                 // so that we don't use mobile theme.
-                if ($style_id == 0) {
+                if (!$style_id) {
                     $style_id = $page_style_id;
                     // if the page does not have a desktop style, then get desktop style from parent folders
-                    if ($style_id == 0) {
+                    if (!$style_id) {
                         $style_id = get_style($folder_id, 'desktop');
                     }
                     $device_type = 'desktop';
@@ -349,9 +352,12 @@ function pg_select_page_options($page_id = '', $page_type = '')
 {
     global $user;
     $folders_that_user_has_access_to = array();
+    $judged = array();
     // if user is a basic user, then get folders that user has access to
     if (isset($user['role']) && $user['role'] == 3) {
         $folders_that_user_has_access_to = get_folders_that_user_has_access_to($user['id']);
+        // A draft is offered to who may edit the folder it is published to.
+        $judged = pg_page_draft_judged_folders();
     }
     // A posted value can be anything; only a whole id is kept.
     $keep_id = is_scalar($page_id) ? (int) $page_id : 0;
@@ -360,7 +366,7 @@ function pg_select_page_options($page_id = '', $page_type = '')
     $options = array();
     foreach (pg_select_page_rows($page_type) as $page) {
         // if user has access to folder that page is in, then output option
-        if (check_folder_access_in_array($page['folder_id'], $folders_that_user_has_access_to) != true) {
+        if (check_folder_access_in_array($judged[(int) $page['id']] ?? $page['folder_id'], $folders_that_user_has_access_to) != true) {
             continue;
         }
         $kept = ((int) $page['id'] === $keep_id);
@@ -439,7 +445,7 @@ function select_custom_form($page_id = '', $user = '')
     $forms = pg_submitted_form_list_custom_forms(function ($row) use ($page_id, $user) {
         return !$user
             || ((string) $row['page_id'] === (string) $page_id)
-            || (check_edit_access($row['folder_id']) == true);
+            || (check_edit_access($row['judged_folder']) == true);
     });
 
     $output = '';
@@ -915,11 +921,11 @@ function get_product_group_options($product_group_id = 0, $parent_product_group_
                 } else {
                     $selected = '';
                 }
-                $output .= '<option value="' . $child_product_group['id'] . '"' . $selected . '>' . $indentation . h($child_product_group['name']) . $disabled . '</option>';
+                $output .= '<option value="' . $child_product_group['id'] . '"' . $selected . '>' . $indentation . h(pg_tr_data_text($child_product_group['name'])) . $disabled . '</option>';
                 // Otherwise the format is array, so prepare output for that format.
             } else {
                 $output[] = array(
-                    'label' => $indentation . h($child_product_group['name']) . $disabled,
+                    'label' => $indentation . h(pg_tr_data_text($child_product_group['name'])) . $disabled,
                     'value' => $child_product_group['id']
                 );
             }
@@ -1355,7 +1361,8 @@ function get_error_screen($content)
         // A designed page carrying the error page widget comes first. The
         // starter sites ship a legacy error page, so the other order would
         // never show the one an operator built in the editor.
-        if (!$designed_rendering && function_exists('pg_sw_error_page_id')) {
+        if (!$designed_rendering) {
+            pg_widget_load('error');
             $designed_page_id = pg_sw_error_page_id();
             if ($designed_page_id > 0) {
                 $designed_rendering = true;
@@ -1441,7 +1448,8 @@ function get_forgot_password_screen()
     } else {
         // A site built in the visual page editor keeps this form on the page
         // that carries the forgot password widget. See pg_sw_screen_page_url().
-        $designed_url = function_exists('pg_sw_screen_page_url') ? pg_sw_screen_page_url('forgot password') : '';
+        pg_widget_load('account');
+        $designed_url = pg_sw_screen_page_url('forgot password');
         if ($designed_url !== '') {
             header('Location: ' . URL_SCHEME . HOSTNAME . $designed_url);
             exit();
@@ -1472,7 +1480,8 @@ function get_login_screen()
         // that carries the login widget, so the control panel sends its
         // visitors there too, and after the sign-in they come back to the
         // screen they asked for. See pg_sw_screen_page_url().
-        $designed_url = function_exists('pg_sw_screen_page_url') ? pg_sw_screen_page_url('login') : '';
+        pg_widget_load('account');
+        $designed_url = pg_sw_screen_page_url('login');
         if ($designed_url !== '') {
             header('Location: ' . URL_SCHEME . HOSTNAME . $designed_url);
             exit();
@@ -1566,7 +1575,7 @@ function get_affiliate_welcome_screen()
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true));
         // else there is not an affiliate welcome page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_affiliate_welcome_screen_content.php');
@@ -1639,7 +1648,15 @@ function log_activity($description, $user = '')
     $ip = pg_auth_request_address();
 
     $query = "INSERT INTO log (log_description, log_ip, log_user, log_timestamp) VALUES (?, ?, ?, UNIX_TIMESTAMP())";
-    $result = db_q($query, array((string) $description, (string) $ip, (string) $user)) or output_error(lang('Query failed.'));
+    $result = db_q($query, array((string) $description, (string) $ip, (string) $user));
+    if ($result === false) {
+        // A site that lost tables is mended on the installation screen, so a
+        // missing log must not close it (1146: no such table).
+        if (defined('INSTALL_OR_UPDATE') && (mysqli_errno(db::$con) === 1146)) {
+            return;
+        }
+        output_error(lang('Query failed.'));
+    }
     // The ERP keeps its own lines past the six months this log is kept for
     // (includes/erp/audit.php).
     if (function_exists('erp_audit_log_line')) {
@@ -1652,7 +1669,7 @@ function log_activity($description, $user = '')
     // all log entries before 6 months ago are deleted
     if ($random_number == 1) {
         $query = "DELETE FROM log WHERE log_timestamp < (UNIX_TIMESTAMP() - 15552000)";
-        $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+        $result = db_q($query) or output_error(lang('Query failed.'));
     }
 }
 /**
@@ -1685,7 +1702,9 @@ function pg_log_actor($user, $ip)
 /**
  * Whether a user may clear a log for good (the clear action of the
  * Performance Log, the Firewall Log and the 404 log): administrators, or every
- * user who can open the screen when mass deletion is on.
+ * user who can open the screen when mass deletion is on. The Site Log has a
+ * rule of its own: it is cleared only while mass deletion is on, by an
+ * administrator too (view_log.php).
  *
  * @param mixed $mass_deletion The MASS_DELETION setting.
  * @param mixed $role          The user's role number (USER_ROLE), null when unknown.
@@ -1824,6 +1843,29 @@ function pg_date_input_iso($text)
 
     return sprintf('%04d-%02d-%02d', $year, $month, $day);
 }
+
+/**
+ * Whether the cell of a date column is a date of zeros only, which other
+ * systems write where they have no date: 0, 00000000, 0000-00-00,
+ * 00/00/0000, 00.00.0000, with or without a midnight after it (00:00, or
+ * 00.00 as some countries write a time), and 00:00:00, which is how the sheet
+ * reader gives a workbook's date cell that holds 0.
+ * An importer reads it as an empty cell. Only for a cell known to be a date:
+ * in any other column 0 is a number. An empty text is false. Pure.
+ *
+ * @param mixed $text
+ * @return bool
+ */
+function pg_date_input_zero($text)
+{
+    return is_scalar($text) && (preg_match(
+        '/^(?:0+'
+        . '|0{1,4}\s*([-\/.,])\s*0{1,2}\s*\1\s*0{1,4}(?:(?:\s+|T)0{1,2}:00(?::00(?:\.0+)?)?(?:Z|[-+]00:?00)?|\s+0{1,2}\.00(?:\.00)?)?'
+        . '|0{1,2}:00(?::00)?)$/D',
+        trim((string) $text)
+    ) === 1);
+}
+
 function validate_date_and_time($date_and_time)
 {
     // An ISO date and time ('2026-10-26T17:00'), as an <input
@@ -2131,6 +2173,7 @@ function select_product($selected_value = '', $value_type = 'id')
 // record being edited already points at (see pg_catalog_bin_live_sql()).
 function get_product_options($include_blank_option = true, $keep_id = 0)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choice_search.php');
     $product_options = array();
     if ($include_blank_option) {
         $product_options['-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('product')))) . '-'] = '';
@@ -2151,15 +2194,7 @@ function get_product_options($include_blank_option = true, $keep_id = 0)
     $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
     // loop through each product in order to add it to array
     while ($row = mysqli_fetch_assoc($result)) {
-        $output_disabled_label = '';
-        // If this product is disabled, then output "disabled" next to the name and short description.
-        if ($keep_binned && ((int) $row['id'] === $keep_id)) {
-            $output_disabled_label = ' [' . lang('IN RECYCLE BIN') . ']';
-        } elseif ($row['enabled'] == 0) {
-            $output_disabled_label = ' [' . lang('DISABLED') . ']';
-        }
-        $label = h(pg_product_pair_name($row['name'], $row['short_description'])) . ' (' . prepare_amount($row['price'] / 100) . ')' . $output_disabled_label;
-        $product_options[$label] = $row['id'];
+        $product_options[pg_product_choice_label($row, $keep_binned && ((int) $row['id'] === $keep_id))] = $row['id'];
     }
     return $product_options;
 }
@@ -2985,37 +3020,64 @@ function select_user_role($selected_user_role, $parent_user_role)
     }
     return $output;
 }
-// output options for drop-down selection for selecting a contact group
-function select_contact_group($contact_group_id = '', $user = '')
+/**
+ * The contact groups by name, each with whether a pick list offers it: the
+ * groups the user may use (pg_contact_form_groups()), every group with no
+ * user or above the user role. The rights are one read for the whole list.
+ *
+ * A form that draws several lists of the groups reads them once with this and
+ * hands them to select_contact_group().
+ *
+ * @param array|string $user The signed-in user (validate_user()), empty to
+ *                           offer every group
+ * @return array[] id, name and offered (bool)
+ */
+function pg_contact_group_choices($user = '')
+{
+    $open = null;
+
+    if ($user && ($user['role'] >= 3)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+        $open = array_flip(array_map('intval', array_column(pg_contact_form_groups($user), 'id')));
+    }
+
+    $choices = array();
+    $result = mysqli_query(db::$con, "SELECT id, name FROM contact_groups ORDER BY name") or output_error(lang('Query failed.'));
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $row['offered'] = ($open === null) || isset($open[(int) $row['id']]);
+        $choices[] = $row;
+    }
+
+    return $choices;
+}
+/**
+ * The options of a contact group pick list: the groups the user has access to
+ * and the group chosen now.
+ *
+ * @param int|string   $contact_group_id The group chosen now
+ * @param array|string $user             The signed-in user, empty to offer
+ *                                       every group
+ * @param array|null   $choices          pg_contact_group_choices() of the same
+ *                                       user, when the form draws several lists
+ * @return string
+ */
+function select_contact_group($contact_group_id = '', $user = '', $choices = null)
 {
     $output = '';
-    // get contact groups
-    $query = "SELECT
 
-           id,
+    if ($choices === null) {
+        $choices = pg_contact_group_choices($user);
+    }
 
-           name
+    foreach ($choices as $choice) {
+        $selected = ($choice['id'] == $contact_group_id) ? ' selected="selected"' : '';
 
-        FROM contact_groups
-
-        ORDER BY name";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    while ($row = mysqli_fetch_assoc($result)) {
-        $id = $row['id'];
-        $name = $row['name'];
-        if ($id == $contact_group_id) {
-            $selected = ' selected="selected"';
-        } else {
-            $selected = '';
-        }
-        // if access does not need to be validated
-        // or contact group is the current selected contact group
-        // or user has access to this contact group,
-        // prepare to output contact group option
-        if (!$user || $selected || (validate_contact_group_access($user, $id) == true)) {
-            $output .= '<option value="' . $id . '"' . $selected . '>' . h($name) . '</option>';
+        if ($selected || $choice['offered']) {
+            $output .= '<option value="' . $choice['id'] . '"' . $selected . '>' . h($choice['name']) . '</option>';
         }
     }
+
     return $output;
 }
 // Prepare options for a pick list of offers.
@@ -3247,15 +3309,21 @@ function get_page_type_name($page_type)
  */
 function pg_explorer_page_type_name($page_type)
 {
+    // Kept for the request: a long listing asks for every page.
+    static $kept = array();
+
     $page_type = (string) $page_type;
 
     if (($page_type === '') || ($page_type === 'standard')) {
         return '';
     }
 
-    $name = get_page_type_name($page_type);
+    if (!isset($kept[$page_type])) {
+        $name = get_page_type_name($page_type);
+        $kept[$page_type] = ($name !== null) ? $name : $page_type;
+    }
 
-    return ($name !== null) ? $name : $page_type;
+    return $kept[$page_type];
 }
 /**
  * The stored name of a currency the store lists, '' for a blank code or a
@@ -3298,6 +3366,12 @@ function pg_currency_name_and_code($name, $code)
     $name = trim((string) $name);
 
     return ($name === '') ? $code : pg_currency_label($name) . ' (' . $code . ')';
+}
+// The classes of a member's badge: a theme colours a badge by the class made
+// from its label. '' for no badge.
+function pg_user_badge_class($label)
+{
+    return ((string) $label === '') ? '' : 'software_badge ' . get_class_name((string) $label);
 }
 function get_login_region_content($login_region_id)
 {
@@ -3442,7 +3516,7 @@ function get_login_region_content($login_region_id)
             if ($badge_label == '') {
                 $badge_label = BADGE_LABEL;
             }
-            $output_badge = ' <span class="software_badge ' . h(get_class_name($badge_label)) . '">' . h($badge_label) . '</span>';
+            $output_badge = ' <span class="' . h(pg_user_badge_class($badge_label)) . '">' . h($badge_label) . '</span>';
         }
         $login_region_body = h($_SESSION['sessionusername']) . $output_badge;
     }
@@ -3580,13 +3654,13 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
     }
 
     $country_zones = array();
-    $result = db_q("SELECT " . $countries_xref . "." . $column . " AS zone_id
+    $rows = db_q_rows("SELECT " . $countries_xref . "." . $column . " AS zone_id
         FROM " . $countries_xref . "
         INNER JOIN countries ON countries.id = " . $countries_xref . ".country_id
         WHERE countries.code = ?
-        ORDER BY " . $countries_xref . "." . $column, array((string) $country_code)) or output_error(lang('Query failed.'));
+        ORDER BY " . $countries_xref . "." . $column, array((string) $country_code));
 
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach ($rows as $row) {
         $country_zones[(int) $row['zone_id']] = array();
     }
 
@@ -3594,20 +3668,19 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
         return array();
     }
 
-    $result = db_q("SELECT id FROM countries WHERE code = ?", array((string) $country_code)) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows("SELECT id FROM countries WHERE code = ?", array((string) $country_code));
 
-    // $row is null when the country code is not in the database.
-    $country_id = isset($row['id']) ? (int) $row['id'] : 0;
+    // No row when the country code is not in the database.
+    $country_id = isset($rows[0]['id']) ? (int) $rows[0]['id'] : 0;
 
     // The states of that country each zone lists: a zone with none of them
     // covers the whole country.
-    $result = db_q("SELECT " . $states_xref . "." . $column . " AS zone_id, " . $states_xref . ".state_id
+    $rows = db_q_rows("SELECT " . $states_xref . "." . $column . " AS zone_id, " . $states_xref . ".state_id
         FROM " . $states_xref . "
         INNER JOIN states ON states.id = " . $states_xref . ".state_id
-        WHERE states.country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
+        WHERE states.country_id = ?", array($country_id));
 
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach ($rows as $row) {
         if (isset($country_zones[(int) $row['zone_id']])) {
             $country_zones[(int) $row['zone_id']][] = (int) $row['state_id'];
         }
@@ -3616,17 +3689,17 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
     $state_id = 0;
 
     if ((string) $state_code !== '') {
-        $result = db_q("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id)) or output_error(lang('Query failed.'));
-        $row = mysqli_fetch_assoc($result);
-        $state_id = isset($row['id']) ? (int) $row['id'] : 0;
+        $rows = db_q_rows("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id));
+        $state_id = isset($rows[0]['id']) ? (int) $rows[0]['id'] : 0;
 
         // An address saved before the country had a list, or sent by an
         // application, may hold the state's name.
         if ($state_id === 0) {
-            $result = db_q("SELECT id, code, name FROM states WHERE country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
-
-            while (($state_id === 0) && ($row = mysqli_fetch_assoc($result))) {
-                $state_id = pg_state_is($row, $state_code) ? (int) $row['id'] : 0;
+            foreach (db_q_rows("SELECT id, code, name FROM states WHERE country_id = ?", array($country_id)) as $row) {
+                if (pg_state_is($row, $state_code)) {
+                    $state_id = (int) $row['id'];
+                    break;
+                }
             }
         }
     }
@@ -3652,14 +3725,12 @@ function get_tax_rate_for_address($country_code, $state_code)
         return false;
     }
 
-    $query = "SELECT tax_rate FROM tax_zones WHERE id = ?";
-    $result = db_q($query, array((string) $zone_ids[0])) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows("SELECT tax_rate FROM tax_zones WHERE id = ?", array((string) $zone_ids[0]));
 
     // A zone set to 0.000 is still a zone: a shop that keeps its rates on
     // the articles sets the zone to zero, and treating that as "outside
     // every zone" would stop tax on every product with a rate of its own.
-    return $row['tax_rate'] ?? null;
+    return $rows[0]['tax_rate'] ?? null;
 }
 function generate_order_reference_code()
 {
@@ -4367,6 +4438,23 @@ function pg_forms_request_problem($request)
     return '';
 }
 
+/**
+ * The SQL of a record's number of views, for a query over `forms`: those on
+ * every page of the form added up, since a record that moves to another page
+ * is counted there from 0 (#19424). NULL for a record nobody opened.
+ *
+ * submitted_form_info has no unique key: two rows of one page and record are
+ * both raised by each view, so each counts for its share. Pure.
+ *
+ * @return string
+ */
+function pg_record_views_sql()
+{
+    return "(SELECT ROUND(SUM(pg_seen.number_of_views / (SELECT COUNT(*) FROM submitted_form_info AS pg_twin
+            WHERE pg_twin.submitted_form_id = pg_seen.submitted_form_id AND pg_twin.page_id = pg_seen.page_id)))
+        FROM submitted_form_info AS pg_seen WHERE pg_seen.submitted_form_id = forms.id)";
+}
+
 function get_standard_fields_for_view()
 {
     $standard_fields = array(
@@ -4433,7 +4521,7 @@ function get_standard_fields_for_view()
         array(
             'name' => lang('Number of Views'),
             'value' => 'number_of_views',
-            'sql_name' => 'submitted_form_info.number_of_views',
+            'sql_name' => pg_record_views_sql(),
             'type' => ''
         ),
         array(
@@ -4563,6 +4651,21 @@ function pg_form_list_view_order_sql($order_by)
 function pg_form_list_view_complete_sql($viewer_filtered)
 {
     return $viewer_filtered ? '' : ' AND (forms.complete = 1)';
+}
+
+// The condition that leaves the records of cancelled orders and of tickets
+// given back out of a classic form list view, its RSS feed and its sitemap
+// entries, as out of a designed list (pg_sw_form_list_attendees_sql()). The
+// page type has no setting that lists them.
+function pg_form_list_view_attendees_sql($custom_form_page_id)
+{
+    if ((int) $custom_form_page_id <= 0) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+
+    return pg_order_made_attendees_sql(array((int) $custom_form_page_id));
 }
 
 // The standard fields a classic form list view may sort and filter by, the
@@ -5215,6 +5318,8 @@ function validate_order_item_for_arrival_date($order_item_id)
 }
 function get_update_currency_form()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
     // On a site with markets the visitor changes their country instead: the
     // market holding it decides the currency.
     if (pg_markets_on()) {
@@ -5259,7 +5364,7 @@ function get_update_currency_form()
         // prepare option for currency
         $output_currency_options .= '<option value="' . $currency['id'] . '"' . $selected . '>' . h(pg_currency_label($currency['name'])) . ' (' . h($currency['code']) . ')</option>';
     }
-    return '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" method="post" class="currency" style="text-align: right; margin-top: 15px; margin-bottom: 15px">
+    return '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" method="post" class="currency" style="text-align: right; margin-top: 15px; margin-bottom: 15px"' . pg_form_values_mark('cart') . '>
 
             ' . get_token_field() . '
 

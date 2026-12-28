@@ -167,7 +167,7 @@ function ws_channel_export_sender($message)
 
 /**
  * A poll as one line: its question, each answer with its votes (the words
- * of "Other" beside it unless the poll is anonymous), and whether it is
+ * of "Other" beside it), and whether it is
  * closed or taken back. An agent question has no counts: its answer and who
  * gave it, or whom it waits for.
  *
@@ -188,7 +188,7 @@ function ws_channel_export_poll_line($question, $poll)
         if (!empty($poll['closed'])) {
             $who = trim((string) ($poll['answered_by']['name'] ?? ''));
 
-            return lang(array('string' => 'Agent question: {var:1} — {var:2} ({var:3})', 'vars' => array($question, trim((string) ($poll['answer'] ?? '')), $who)));
+            return lang(array('string' => 'Agent question: {var:1} — {var:2} ({var:3})', 'vars' => array($question, trim((string) preg_replace('/\s+/u', ' ', (string) ($poll['answer'] ?? ''))), $who)));
         }
 
         $asked = array();
@@ -200,15 +200,19 @@ function ws_channel_export_poll_line($question, $poll)
         return lang(array('string' => 'Agent question: {var:1} (waiting for {var:2})', 'vars' => array($question, implode(', ', array_filter($asked)))));
     }
 
+    require_once(dirname(__FILE__) . '/poll_agent_votes.php');
     $answers = array();
 
     foreach ((array) ($poll['options'] ?? array()) as $option) {
-        $line = trim((string) $option['label']) . ' ' . (int) $option['count'];
-        $words = array();
+        $line = ws_poll_split_text(trim((string) $option['label']) . ' ' . (int) $option['count'], (int) $option['count'], (int) ($option['agents'] ?? 0));
+        // An anonymous poll's words come alone, a named one's with the voters.
+        $words = array_map(function ($text) {
+            return trim((string) preg_replace('/\s+/u', ' ', (string) $text));
+        }, array_values((array) ($option['words'] ?? array())));
 
         foreach ((array) ($option['voters'] ?? array()) as $voter) {
             if (trim((string) ($voter['text'] ?? '')) !== '') {
-                $words[] = trim((string) $voter['text']);
+                $words[] = trim((string) preg_replace('/\s+/u', ' ', (string) $voter['text']));
             }
         }
 
@@ -685,6 +689,7 @@ function ws_channel_export_payloads($viewer, $rows)
 
     foreach (array_chunk((array) $rows, WS_CHANNEL_EXPORT_PAGE) as $chunk) {
         $by_id = array();
+        $chunk = ws_rows_as_read($viewer, $chunk);
 
         foreach ($chunk as $row) {
             $by_id[(int) $row['id']] = $row;
@@ -867,7 +872,7 @@ function ws_channel_export_collect($viewer, $channel, &$range)
         $count += count($replies);
 
         if (!empty($replies)) {
-            $messages[$index]['discussion'] = array('title' => (string) $thread['name'], 'messages' => $replies);
+            $messages[$index]['discussion'] = array('title' => ws_titles_as_read($viewer, array($thread), 'name')[0]['name'], 'messages' => $replies);
         }
     }
 
@@ -875,7 +880,7 @@ function ws_channel_export_collect($viewer, $channel, &$range)
 
     // Oldest first, as the messages.
     $decisions = array_reverse(ws_channel_export_keep(ws_channel_decisions($viewer, (int) $channel['id'], null, WS_CHANNEL_EXPORT_MAX, $floor), $range['from'], $range['to']));
-    $bodies = ws_channel_export_bodies(array_map(function ($decision) { return (int) $decision['id']; }, $decisions));
+    $bodies = ws_rows_as_read($viewer, ws_channel_export_bodies(array_map(function ($decision) { return (int) $decision['id']; }, $decisions)));
 
     foreach ($decisions as $index => $decision) {
         $decisions[$index]['body'] = isset($bodies[(int) $decision['id']]) ? ws_channel_export_row_body($bodies[(int) $decision['id']], $decision) : '';

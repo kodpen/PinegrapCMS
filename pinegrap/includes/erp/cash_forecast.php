@@ -345,6 +345,45 @@ function erp_cash_forecast_less_money_held($rows, $unallocated)
 }
 
 /**
+ * The payment terms the accounts of repeating invoices have of their own,
+ * read together.
+ *
+ * @param array $rows  erp_invoice_recurrences()
+ * @return array account id => days, only the accounts with a term
+ */
+function erp_cash_forecast_terms($rows)
+{
+    $ids = array_filter(array_unique(array_map('intval', array_column($rows, 'account_id'))));
+
+    if (!$ids) {
+        return array();
+    }
+
+    return array_map('intval', array_column((array) db_items("SELECT id, payment_days FROM erp_accounts
+        WHERE id IN (" . implode(', ', $ids) . ") AND payment_days > 0"), 'payment_days', 'id'));
+}
+
+/**
+ * The day a repeat's coming invoice falls due, by the rule its run uses
+ * (erp_invoice_recurring_due_date()): an account's term already read is
+ * handed to it as days to pay, and an account without one is asked as no
+ * account, which takes the store's default. Neither reads the account.
+ *
+ * @param array|null $data  The repeat's form_data
+ * @param int        $term  The account's own term in days, 0 for none
+ * @param string     $date  Y-m-d
+ * @return string  Y-m-d
+ */
+function erp_cash_forecast_repeat_due($data, $term, $date)
+{
+    if (!isset($data['due_days']) && ($term > 0)) {
+        $data = array('due_days' => $term);
+    }
+
+    return erp_invoice_recurring_due_date($data, 0, $date);
+}
+
+/**
  * Everything open on the books that is due by the horizon's last day.
  *
  * @param string $today    Y-m-d
@@ -439,7 +478,10 @@ function erp_cash_forecast_items($today, $horizon)
         }
     }
 
-    foreach (erp_invoice_recurrences(true) as $row) {
+    $recurrences = erp_invoice_recurrences(true);
+    $terms = erp_cash_forecast_terms($recurrences);
+
+    foreach ($recurrences as $row) {
         // The invoice it repeats was cancelled: its next run stops it and
         // writes nothing, however far off that run is.
         if (erp_invoice_recurring_source_stops($row['source_status'] ?? null)) {
@@ -457,7 +499,7 @@ function erp_cash_forecast_items($today, $horizon)
 
             $items[] = array(
                 'kind' => 'recurring_invoice',
-                'date' => erp_invoice_recurring_due_date($data, (int) $row['account_id'], $date),
+                'date' => erp_cash_forecast_repeat_due($data, $terms[(int) $row['account_id']] ?? 0, $date),
                 'amount' => $amount,
                 'title' => lang('Repeating invoice'),
                 'party' => (string) ($row['account_title'] ?? ''),

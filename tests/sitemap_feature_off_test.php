@@ -25,7 +25,7 @@ function test_sitemap_lists_no_product_while_the_shop_is_off()
 	$classic = strpos($source, "case 'catalog':");
 	$pages = strpos($source, '$catalog_pages[] = $page;', $classic);
 	pg_assert_contains('if ($shop_open)', substr($source, $classic, $pages - $classic), 'classic catalog pages');
-	pg_assert_contains("foreach (\$shop_open ? pg_sw_widget_pages('catalog_listing') : array() as \$host)", $source, 'pages with a Catalog widget');
+	pg_assert_contains("pg_site_widget_catalogs(\$shop_open ? pg_sw_widget_pages('catalog_listing') : array(), ", $source, 'pages with a Catalog widget');
 }
 
 function test_sitemap_lists_no_event_while_calendars_is_off()
@@ -33,10 +33,7 @@ function test_sitemap_lists_no_event_while_calendars_is_off()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_sitemap_info.php');
 
 	pg_assert_contains("\$calendars_open = (pg_sw_feature_off('calendar_event_view') === '');", $source);
-
-	$classic = strpos($source, "case 'calendar view':");
-	$pages = strpos($source, '$calendar_view_pages[] = $page;', $classic);
-	pg_assert_contains('if ($calendars_open)', substr($source, $classic, $pages - $classic));
+	pg_assert_contains('$event_targets = $calendars_open ? pg_site_event_targets(', $source, 'classic and designed calendar pages');
 }
 
 function test_search_index_reads_no_event_while_calendars_is_off()

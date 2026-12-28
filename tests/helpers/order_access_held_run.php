@@ -60,6 +60,11 @@ function db_values($query)
 	return in_array($GLOBALS['held'], array_map('intval', explode(',', $match[1])), true) ? array((string) $GLOBALS['held']) : array();
 }
 
+function pg_schema_has($table, $column = null)
+{
+	return false;
+}
+
 require PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php';
 
 echo json_encode(pg_order_access_held_lines(4, 17));

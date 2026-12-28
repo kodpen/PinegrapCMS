@@ -94,8 +94,9 @@ function _pg_sm_items($ship_to_id, $order_id, $country, $state)
         WHERE (order_items.order_id = '" . (int)$order_id . "')" . pg_order_item_active_sql() . "
             AND (order_items.ship_to_id = '" . (int)$ship_to_id . "')
         ORDER BY order_items.id");
+    $may_go = pg_products_for_destination(array_column($lines, 'product_id'), $country, $state);
     foreach ($lines as $i => $line) {
-        $lines[$i]['restricted'] = !validate_product_for_destination($line['product_id'], $country, $state);
+        $lines[$i]['restricted'] = !$may_go[(int)$line['product_id']];
     }
     return pg_sm_items_shown($lines,
         (defined('ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE') && ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE)
@@ -229,6 +230,9 @@ function pg_sm_items_tokens($items)
 // pg_checkout_next_page_id()).
 function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('account');
+    pg_widget_load('cart');
+    pg_widget_load('shipping_address');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -322,7 +326,7 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         $sa_url = _pg_member_page_url($sa_page);
         if ($sa_url !== '') $change_url = $sa_url . '?ship_to_id=' . $ship_to_id;
     }
-    $cart_url = function_exists('pg_sw_cart_url') ? pg_sw_cart_url() : '';
+    $cart_url = pg_sw_cart_url();
     _pg_member_drop_empty_links($tree, array('__change_address_url' => $change_url, '__cart_url' => $cart_url));
 
     // A method row's own flag is decided per row, below.
@@ -373,6 +377,7 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         }
     }
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
+    pg_widget_load('checkout_lists');
     pg_sw_list_publish('shipping', pg_sm_list_rows($items));
     $lf->remove();
 

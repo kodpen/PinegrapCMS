@@ -106,7 +106,8 @@ function test_layout_held_form_list()
 function test_layout_type_target()
 {
 	$facts = array('kind' => 'catalog_listing', 'modified' => false, 'held' => array());
-	pg_assert_same(array('page_name' => 'Shop', 'kind' => 'catalog_listing', 'state' => 'convert', 'held' => array()), pg_ltd_type_target('Shop', $facts, false));
+	pg_assert_same(array('page_name' => 'Shop', 'kind' => 'catalog_listing', 'state' => 'look', 'held' => array()), pg_ltd_type_target('Shop', $facts, false));
+	pg_assert_same('convert', pg_ltd_type_target('Shop', $facts, false, array('catalog_listing'))['state'], 'a kind measured to look the same');
 	$facts['held'] = array('featured_items');
 	pg_assert_same('held', pg_ltd_type_target('Shop', $facts, false)['state']);
 	$facts['modified'] = true;

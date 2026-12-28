@@ -48,15 +48,23 @@ function pg_booking_move_open($booking, $service, $now)
  * give its service, the present one first. A viewer who sees only their own
  * bookings gets themselves alone, so they hand none over; a present member
  * who takes no bookings any more is not among them, so their booking moves
- * only together with a hand-over.
+ * only together with a hand-over. A service no staff member takes has the
+ * stand-in 0 (pg_booking_agenda_takers()), after the member of a booking made
+ * before that.
  *
- * @param array    $staff   pg_booking_agenda_staff()
- * @param array    $booking a bookings row
- * @param int|null $scope   pg_booking_agenda_user_scope()'s answer (not false)
+ * @param array      $staff   pg_booking_agenda_staff()
+ * @param array      $booking a bookings row
+ * @param int|null   $scope   pg_booking_agenda_user_scope()'s answer (not false)
+ * @param array|null $service the booking's booking_services row
  * @return array id => row
  */
-function pg_booking_move_targets($staff, $booking, $scope)
+function pg_booking_move_targets($staff, $booking, $scope, $service)
 {
+    if (pg_booking_unstaffed($service)) {
+        return array_intersect_key(pg_booking_offered_staff($staff, $scope), array((int) $booking['staff_id'] => true))
+            + pg_booking_agenda_takers($service, array(), $scope);
+    }
+
     $targets = array();
 
     foreach (pg_booking_offered_staff($staff, $scope) as $id => $member) {
@@ -72,28 +80,29 @@ function pg_booking_move_targets($staff, $booking, $scope)
 
 /**
  * The staff member the step shows (pure): the one asked for, else the
- * present one, else the only one there is; 0 when one must be chosen.
+ * present one, else the only one there is; null when one must be chosen.
  *
- * @param int   $asked
- * @param array $targets pg_booking_move_targets()
- * @param int   $present bookings.staff_id
- * @return int
+ * @param int|null $asked   null for none
+ * @param array    $targets pg_booking_move_targets()
+ * @param int      $present bookings.staff_id
+ * @return int|null
  */
 function pg_booking_move_target($asked, $targets, $present)
 {
-    foreach (array((int) $asked, (int) $present) as $id) {
-        if (isset($targets[$id])) {
-            return $id;
+    foreach (array($asked, $present) as $id) {
+        if (($id !== null) && isset($targets[(int) $id])) {
+            return (int) $id;
         }
     }
 
-    return (count($targets) === 1) ? (int) key($targets) : 0;
+    return (count($targets) === 1) ? (int) key($targets) : null;
 }
 
 /**
  * Whether a booking stands with a member who takes no bookings any more
  * (pure): switched off for bookings, their panel account off or deleted, or
- * taken off the staff list. The edit screen asks to hand it over.
+ * taken off the staff list. The edit screen asks to hand it over. A booking
+ * no staff member takes has none to be gone.
  *
  * @param array $staff    pg_booking_agenda_staff()
  * @param int   $staff_id bookings.staff_id
@@ -103,7 +112,7 @@ function pg_booking_move_member_gone($staff, $staff_id)
 {
     $offered = pg_booking_offered_staff($staff, null);
 
-    return !isset($offered[(int) $staff_id]);
+    return ((int) $staff_id > 0) && !isset($offered[(int) $staff_id]);
 }
 
 /**
@@ -214,7 +223,9 @@ function pg_booking_move_lock_order($from, $to)
  * Writes the move under the locks of both staff members: the overlap check
  * without the booking's own row, then one UPDATE that names the status, the
  * start and the member it was read with. The customer's link is not touched:
- * it opens the booking until its new end.
+ * it opens the booking until its new end. The booking keeps its room or
+ * device where that is free at the new time, else another of the same need is
+ * taken; with none free the move is refused, as an overlap is.
  *
  * @param array $booking  the bookings row read before
  * @param array $service  its booking_services row
@@ -233,17 +244,16 @@ function pg_booking_move_write($booking, $service, $staff_id, $start, $now)
     $answer = '';
 
     foreach (pg_booking_move_lock_order($booking['staff_id'], $staff_id) as $member_id) {
-        $lock = pg_booking_lock_name($member_id);
-
-        if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
+        if (!pg_booking_staff_lock($member_id)) {
             $answer = 'error';
             break;
         }
 
-        $held[] = $lock;
+        $held[] = $member_id;
     }
 
-    if ($answer === '') {
+    // Without a staff member the rooms and devices alone say whether it is free.
+    if (($answer === '') && ($staff_id > 0)) {
         pg_booking_clear_expired_hold($staff_id, $start, $now);
 
         if (pg_booking_overlaps($start, $service, pg_booking_busy_from_rows(pg_booking_rows_near($staff_id, $start, $end, $service, $id), $now))) {
@@ -252,21 +262,29 @@ function pg_booking_move_write($booking, $service, $staff_id, $start, $now)
     }
 
     if ($answer === '') {
-        $result = db_q(
-            "UPDATE bookings SET staff_id = ?, start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
-            WHERE id = ? AND status = ? AND start_at = ? AND staff_id = ?",
-            array($staff_id, $start, $end, $start, (int) $now,
-                $id, (string) $booking['status'], (int) $booking['start_at'], (int) $booking['staff_id']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-        $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
+        $answer = pg_booking_row_write($id, function ($and, $lane = '') use ($booking, $staff_id, $id, $start, $end, $now) {
+            if (($staff_id > 0) && ((int) $booking['staff_id'] <= 0)) {
+                $lane = ', lane = 0';
+            }
 
-        if (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) {
-            $answer = 'changed';
-        }
+            $result = db_q(
+                "UPDATE bookings SET staff_id = ?, start_at = ?, end_at = ?, slot_at = ?, updated_at = ?" . $lane . "
+                WHERE id = ? AND status = ? AND start_at = ? AND staff_id = ?" . $and,
+                array($staff_id, $start, $end, $start, (int) $now,
+                    $id, (string) $booking['status'], (int) $booking['start_at'], (int) $booking['staff_id']));
+            $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
+
+            return (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) ? 'changed' : $answer;
+        }, function ($write) use ($booking, $service, $staff_id, $start, $id, $now) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
+            return pg_booking_resource_write(pg_booking_resource_claim($booking['service_id'], $service, $start, $id, $now), $staff_id, $write);
+        });
     }
 
-    foreach (array_reverse($held) as $lock) {
-        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    foreach (array_reverse($held) as $member_id) {
+        pg_booking_staff_unlock($member_id);
     }
 
     return $answer;
@@ -296,9 +314,13 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
         : array();
     $answer = pg_booking_move_refusal($booking, $service, $targets, $choice, $starts, $now);
 
-    if ($answer === '') {
-        $answer = pg_booking_move_write($booking, $service, $staff_id, (int) $choice['start_at'], $now);
+    if ($answer !== '') {
+        return $answer;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
+    $booking = pg_booking_agenda_with_rooms($booking);
+    $answer = pg_booking_move_write($booking, $service, $staff_id, (int) $choice['start_at'], $now);
 
     if ($answer !== 'ok') {
         return $answer;
@@ -306,7 +328,7 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
 
     $id = (int) $booking['id'];
 
-    pg_booking_agenda_audit('update', $id, $booking, (array) db_item("SELECT * FROM bookings WHERE id = '" . $id . "'"));
+    pg_booking_agenda_audit('update', $id, $booking, pg_booking_agenda_with_rooms((array) db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings WHERE id = '" . $id . "'")));
     log_activity(pg_log_lang(array('string' => 'booking #{var:1} was moved', 'vars' => array($id))), (string) $by);
     pg_booking_changed($id, 'rescheduled', (bool) $tell, $booking);
 
@@ -318,12 +340,15 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
  * made so far (pure).
  *
  * @param int   $id
- * @param array $choice staff_id, date, start_at, quiet; empty ones are left out
+ * @param array $choice staff_id, date, start_at, quiet; empty ones are left
+ *                      out, but staff_id 0 names no staff member
  * @return string
  */
 function pg_booking_move_url($id, $choice = array())
 {
-    return 'edit_booking.php?' . http_build_query(array('id' => (int) $id, 'move' => 1) + array_filter((array) $choice));
+    return 'edit_booking.php?' . http_build_query(array('id' => (int) $id, 'move' => 1) + array_filter((array) $choice, function ($value, $name) {
+        return $value || (($name === 'staff_id') && ($value === 0));
+    }, ARRAY_FILTER_USE_BOTH));
 }
 
 /**
@@ -333,15 +358,16 @@ function pg_booking_move_url($id, $choice = array())
  *
  * @param array $view told (pg_booking_message_ahead_text()), messages (the
  *                    link beside it, HTML), id, updated_at, service, customer, time, staff (the
- *                    booking now), present, scoped, targets, target, day,
+ *                    booking now), present, scoped, targets, target (null for none), day,
  *                    starts (null while no member is chosen), minutes (the service's length),
  *                    start (the time picked before), tell, token (the form
- *                    token's field)
+ *                    token's field), rooms (the names of what the booking has
+ *                    taken), takes (pg_booking_agenda_takes())
  * @return string
  */
 function pg_booking_move_step_html($view)
 {
-    $target = (int) $view['target'];
+    $target = $view['target'];
     $back = 'edit_booking.php?id=' . (int) $view['id'];
     $cancel = '<a class="pg-button pg-button-quiet" href="' . h($back) . '">' . h(lang('Cancel')) . '</a>';
 
@@ -351,7 +377,8 @@ function pg_booking_move_step_html($view)
                     <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-calendar-check"></span></span>
                     <div class="flex-grow-1 min-w-0">
                         <strong class="pg-list-row-title d-block text-wrap text-break">' . h(implode(' · ', array_filter(array($view['service'], $view['customer']), 'strlen'))) . '</strong>
-                        <div class="pg-text-meta text-break">' . h(lang(array('string' => 'Now: {var:1}, {var:2}', 'vars' => array($view['time'], $view['staff'])))) . '</div>
+                        <div class="pg-text-meta text-break">' . h(lang(array('string' => 'Now: {var:1}, {var:2}', 'vars' => array($view['time'], $view['staff'])))) . '</div>' . ((($view['rooms'] ?? '') !== '') ? '
+                        <div class="pg-text-meta text-break">' . h(lang('Room or device') . ': ' . $view['rooms']) . '</div>' : '') . '
                     </div>
                 </div>
             </div>';
@@ -361,10 +388,10 @@ function pg_booking_move_step_html($view)
             . '<p class="pg-text-2 mb-5">' . h(lang('No staff member who takes bookings gives this service.')) . '</p>' . $cancel . '</div></section>';
     }
 
-    if ($view['scoped']) {
+    if ($view['scoped'] || (((int) $view['present'] === 0) && (array_keys($view['targets']) === array(0)))) {
         $staff_field = '<div class="pg-field-label">' . h(lang('Staff member')) . '</div><div class="pg-text-2">' . h($view['targets'][$target]['name'] ?? '') . '</div>';
     } else {
-        $options = ($target === 0) ? '<option value="">' . h(lang('Choose a staff member')) . '</option>' : '';
+        $options = ($target === null) ? '<option value="">' . h(lang('Choose a staff member')) . '</option>' : '';
 
         foreach ($view['targets'] as $id => $member) {
             $name = ((int) $id === (int) $view['present'])
@@ -411,20 +438,22 @@ function pg_booking_move_step_html($view)
             ? lang('Choose a staff member to see the free times.')
             : lang('No free time on this day. Choose another day.')) . '</p>' . $cancel;
     } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
         $items = '';
 
-        foreach (pg_booking_agenda_slot_labels($view['starts'], $view['minutes']) as $start => $label) {
-            $items .= '<label class="pg-seg-item"><input type="radio" class="visually-hidden" name="start_at" value="' . (int) $start . '" required' . (((int) $start === (int) $view['start']) ? ' checked' : '') . '>'
+        foreach (pg_booking_agenda_takes_labels(pg_booking_agenda_slot_labels($view['starts'], $view['minutes']), $view['takes'] ?? array(), $view['rooms'] ?? '') as $start => $label) {
+            // A long name of a room wraps inside its own item.
+            $items .= '<label class="pg-seg-item' . ((($view['takes'][$start] ?? '') !== '') ? ' h-auto max-w-100 text-wrap text-break' : '') . '"><input type="radio" class="visually-hidden" name="start_at" value="' . (int) $start . '" required' . (((int) $start === (int) $view['start']) ? ' checked' : '') . '>'
                 . h($label) . '</label>';
         }
 
         $times = '
-            <form action="edit_booking.php" method="post">
+            <form action="edit_booking.php" method="post"' . ($view['follow'] ?? '') . '>
                 ' . $view['token'] . '
                 <input type="hidden" name="id" value="' . (int) $view['id'] . '">
                 <input type="hidden" name="move" value="1">
                 <input type="hidden" name="updated_at" value="' . (int) $view['updated_at'] . '">
-                <input type="hidden" name="staff_id" value="' . $target . '">
+                <input type="hidden" name="staff_id" value="' . (int) $target . '">
                 <input type="hidden" name="date" value="' . h($view['day']) . '">
                 <div class="pg-field-label" id="move_times_label">' . h(lang('Time')) . '</div>
                 <div class="pg-seg pg-seg-wrap mb-5" role="radiogroup" aria-labelledby="move_times_label">' . $items . '</div>

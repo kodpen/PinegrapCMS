@@ -426,22 +426,10 @@ function test_ap_inbox_unsigned_delete_needs_the_exact_stored_actor()
 
 	pg_assert_same(true, pg_ap_inbox_gone_actor_matches('https://mastodon.example/users/bob', $stored));
 	pg_assert_same(false, pg_ap_inbox_gone_actor_matches('https://mastodon.example/users/alice', $stored));
-	pg_assert_same(false, pg_ap_inbox_gone_actor_matches('https://MASTODON.example/users/bob', $stored));
+	pg_assert_same(true, pg_ap_inbox_gone_actor_matches('https://MASTODON.example/users/bob', $stored), 'a host has no letter case');
 	pg_assert_same(false, pg_ap_inbox_gone_actor_matches('https://mastodon.example/users/bob ', $stored));
 	pg_assert_same(false, pg_ap_inbox_gone_actor_matches('', array('')));
 	pg_assert_same(false, pg_ap_inbox_gone_actor_matches('https://mastodon.example/users/bob', array()));
-}
-
-function test_ap_inbox_exact_actor_condition_compares_bytes()
-{
-	pg_assert_same(
-		array('actor_id = ?', array('https://mastodon.example/users/bob')),
-		pg_ap_actor_condition('actor_id', 'https://mastodon.example/users/bob', false)
-	);
-	pg_assert_same(
-		array('actor_id = ? AND CAST(actor_id AS BINARY) = CAST(? AS BINARY)', array('https://mastodon.example/users/bob', 'https://mastodon.example/users/bob')),
-		pg_ap_actor_condition('actor_id', 'https://mastodon.example/users/bob', true)
-	);
 }
 
 // Collects the PHP warnings and notices a call raises.
@@ -504,7 +492,8 @@ function test_ap_inbox_actor_block_matches_the_same_address_written_otherwise()
 	pg_assert_true(pg_ap_blocked('https://Mastodon.Example/users/bob', $blocks), 'host case');
 	pg_assert_true(pg_ap_blocked('https://mastodon.example./users/bob', $blocks), 'trailing dot');
 	pg_assert_true(pg_ap_blocked('https://mastodon.example:443/users/bob#main-key', $blocks), 'default port');
-	pg_assert_true(pg_ap_blocked('HTTPS://mastodon.example/users/Bob', $blocks), 'scheme and path case, as the database compares');
+	pg_assert_true(pg_ap_blocked('HTTPS://mastodon.example/users/bob', $blocks), 'scheme case');
+	pg_assert_false(pg_ap_blocked('https://mastodon.example/users/Bob', $blocks), 'another letter case of the path is another account');
 	pg_assert_false(pg_ap_blocked('https://mastodon.example/users/bobby', $blocks), 'another account');
 	pg_assert_false(pg_ap_blocked('https://mastodon.example:8443/users/bob', $blocks), 'another port is another server');
 

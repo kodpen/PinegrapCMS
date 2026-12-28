@@ -16,7 +16,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-function pg_install_ui_database_step($liveform)
+function pg_install_ui_database_step($liveform, $password_again = false)
 {
     $body = '<div class="pg-install-grid">'
         . pg_install_ui_field(lang('Database server'), $liveform->output_field(array(
@@ -51,8 +51,8 @@ function pg_install_ui_database_step($liveform)
             'name' => 'db_password',
             'id' => 'db_password',
             'autocomplete' => 'new-password',
-            'aria-describedby' => 'db_password_error',
-        ))), 'db_password')
+            'aria-describedby' => ($password_again ? 'db_password_help ' : '') . 'db_password_error',
+        ))), 'db_password', $password_again ? lang('The language was changed. Type the password again.') : '')
         . '</div>'
         . '<div class="pg-field-help pg-field-error pg-install-fault" id="pg_db_fault" role="alert" hidden></div>';
 

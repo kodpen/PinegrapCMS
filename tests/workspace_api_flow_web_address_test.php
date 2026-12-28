@@ -89,13 +89,13 @@ function test_ws_api_flow_web_address_handlers()
 	pg_assert_contains('ws_api_as_owner(', $renew, 'the Site Log line carries the person\'s name');
 	pg_assert_contains('team devices session (POST /auth/login)', $renew, 'the refusal names the session');
 
-	pg_assert_contains('ws_flow_web_renew_check(', workspace_api_flow_web_source('ws_flow_web_renew'), 'the panel runs the same check');
+	pg_assert_contains('ws_flow_web_renew_check(', workspace_api_flow_web_source('ws_flow_web_renew_write'), 'the panel runs the same check');
 }
 
 function test_ws_api_flow_web_address_present()
 {
 	$present = ws_api_flow_web_address_present(7, '', false);
-	pg_assert_same(array('flow_id' => 7, 'url' => null, 'starts_runs' => false), $present, 'no address yet');
+	pg_assert_same(array('flow_id' => 7, 'url' => null, 'starts_runs' => false, 'known_before' => false), $present, 'no address yet');
 
 	$present = ws_api_flow_web_address_present(7, 'https://x.test/pg/flow_start.php?flow=7&key=ab', true);
 	pg_assert_same('https://x.test/pg/flow_start.php?flow=7&key=ab', $present['url']);

@@ -69,6 +69,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     go(PATH . SOFTWARE_DIRECTORY . '/view_returns.php');
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_panel.php');
+
+// The tab "Withdrawals": what buyers stated online
+// (includes/fn/withdrawal_panel.php).
+if ((($_GET['tab'] ?? '') === 'withdrawals') && pg_withdrawal_panel_shown()) {
+    echo pg_withdrawal_list_screen($user, is_string($_GET['status'] ?? null) ? $_GET['status'] : 'received');
+    exit();
+}
+
 // The status filter is kept for the session, like the order list's.
 if (isset($_GET['status']) && is_string($_GET['status'])) {
     $_SESSION['software']['ecommerce']['view_returns']['status'] = $_GET['status'];
@@ -86,6 +95,9 @@ $reasons = pg_return_reasons();
 $today = date('Y-m-d');
 $list_rows = array();
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_payment.php');
+$payments = pg_return_payments_of_returns($rows);
+
 foreach ($rows as $row) {
     $id = (int) $row['id'];
     $status = (string) $row['status'];
@@ -94,7 +106,8 @@ foreach ($rows as $row) {
 
     foreach ($row['items'] as $item) {
         $quantity += (int) $item['quantity'];
-        $names[] = (string) $item['name'] . ' × ' . (int) $item['quantity'];
+        $names[] = (string) $item['name'] . ' × ' . (int) $item['quantity']
+            . (!empty($item['exchange']) ? ' (' . lang(array('string' => 'Wants instead: {var:1}', 'vars' => array($item['exchange']))) . ')' : '');
     }
 
     $order_number = ((string) $row['order_number'] !== '') ? (string) $row['order_number'] : (string) (int) $row['order_id'];
@@ -102,9 +115,20 @@ foreach ($rows as $row) {
     $output_refund_due = '';
 
     if ($refund_due !== '') {
-        $output_refund_due = (strcmp($today, $refund_due) > 0)
+        $refund_waits = pg_return_refund_waits($row);
+        $output_refund_due = (!$refund_waits && (strcmp($today, $refund_due) > 0))
             ? '<span class="fg-danger fw-semibold">' . h(pg_return_day_text($refund_due)) . '</span>'
             : h(pg_return_day_text($refund_due));
+
+        // What of a part gives money back is worked out on the return's own
+        // screen: the list only says that it is a part.
+        $payment = $payments[(int) $row['order_id']]['payment'] ?? '';
+
+        if ($payment !== '') {
+            $output_refund_due .= '<div class="small fg-secondary text-wrap">' . h(($payment === 'none') ? pg_return_payment_unrecorded_text() : lang('Partially paid')) . '</div>';
+        }
+
+        $output_refund_due .= $refund_waits ? '<div class="small fg-secondary text-wrap">' . h(lang('May wait for the goods')) . '</div>' : '';
     }
 
     // The return's number opens it. Approve Selected acts on the requests
@@ -148,7 +172,7 @@ foreach ($columns as $key => $spec) {
 }
 
 $list_state = pg_list_state('view_returns', $sort_columns, array('sort' => 'requested', 'order' => 'desc'));
-$list = pg_list_table_printed(array('list' => 'view_returns', 'columns' => $columns, 'levels' => $list_state['sorts'], 'rows' => $list_rows, 'ids_field' => 'returns[]'));
+$list = pg_list_table_printed(array('list' => 'view_returns', 'records' => 'return', 'columns' => $columns, 'levels' => $list_state['sorts'], 'rows' => $list_rows, 'ids_field' => 'returns[]'));
 
 $output_not_ready = $ready ? '' : '
                 <div class="alert theme-warning" role="status">' . h(lang('Returns are not installed yet: the database has to be updated first.')) . '</div>';
@@ -191,6 +215,7 @@ echo
             ' . $output_customer_switch . '
             ' . pg_screen_toolbar(array(
                 'primary' => $ready ? array('label' => lang('Record a Return'), 'url' => 'add_return.php', 'icon' => 'bi-plus-lg') : '',
+                'secondary' => pg_withdrawal_tabs_html(false),
                 'search'  => array(
                     pg_list_table_search_box('view_returns'),
                     pg_filter_select('status', pg_return_filter_options(pg_return_status_counts()), $filter, array('label' => lang('Status'), 'action' => 'view_returns.php', 'id' => 'status')),

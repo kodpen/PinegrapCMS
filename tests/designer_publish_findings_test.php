@@ -220,6 +220,103 @@ function test_designer_publish_findings_read_failed_checks()
 	pg_assert_same(array(), $got[1], 'a check not asked for is no finding');
 }
 
+// A page not saved yet has no SEO answer, but its title is known: an empty
+// one is the finding the saved page gets, with the same id and text. A
+// filled title, or one not handed in, gives none; an answer that failed
+// stays a failed check and is judged by nothing else.
+function test_designer_publish_findings_empty_title_before_the_first_save()
+{
+	$got = designer_publish_findings_test_eval('(function () {'
+		. 'var t = { title_present: "The browser title is empty." };'
+		. 'var saved = { status: "success", checks: [{ code: "title_present", status: "fail", label: "The page has no title" }], findings: [], a11y: null, concepts: [] };'
+		. 'return [PgPublishFindings.read({ seo: null, page: { title: "" } }, t),'
+		. ' PgPublishFindings.read({ seo: saved, page: { title: "" } }, t),'
+		. ' PgPublishFindings.read({ seo: null, page: { title: " \t " } }, t),'
+		. ' PgPublishFindings.read({ page: { title: undefined } }, t),'
+		. ' PgPublishFindings.read({ seo: null, page: { title: "Home of ACME" } }, t),'
+		. ' PgPublishFindings.read({ seo: null }, t),'
+		. ' PgPublishFindings.read({ seo: false, page: { title: "" } }, t).map(function (f) { return f.code; }),'
+		. ' PgPublishFindings.read({ seo: null, page: { title: "" } })[0].text]; })()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(1, count($got[0]), 'the first publish');
+	pg_assert_same('seo:title_present::0', $got[0][0]['id']);
+	pg_assert_same('block', $got[0][0]['level']);
+	pg_assert_same('seo', $got[0][0]['group']);
+	pg_assert_same('The browser title is empty.', $got[0][0]['text']);
+	pg_assert_same($got[0], $got[1], 'the second publish gives the same finding');
+	pg_assert_same($got[0], $got[2], 'blanks are no title');
+	pg_assert_same($got[0], $got[3], 'a title never written');
+	pg_assert_same(array(), $got[4], 'a filled title');
+	pg_assert_same(array(), $got[5], 'no page handed in');
+	pg_assert_same(array('a11y_failed', 'seo_failed'), $got[6], 'a failed check stays failed');
+	pg_assert_same('The browser title is empty', $got[7], 'the fallback names the browser title');
+}
+
+// The empty title field, the missing <title> tag and the accessibility row
+// of the same are one finding, and always the title field's, so its id does
+// not change with what the server says.
+function test_designer_publish_findings_empty_title_is_listed_once()
+{
+	$got = designer_publish_findings_test_eval('PgPublishFindings.read({ seo: { status: "success",'
+		. 'checks: [{ code: "title_present", status: "fail", label: "The page has no title" }],'
+		. 'findings: [{ code: "title_tag_missing", occurrences: 1, label: "No title tag" }],'
+		. 'a11y: [{ concept: "page_title", code: "a11y_page_title", label: "No title", occurrences: 1, nodes: [] }],'
+		. 'concepts: [{ concept: "page_title", seo: "title_tag_missing", a11y: "a11y_page_title", editor: [] }] } })');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('seo:title_present::0'), array_column($got, 'id'));
+	pg_assert_same('block', $got[0]['level']);
+	pg_assert_same('page_title', $got[0]['concept']);
+}
+
+// Where "Show me" leads for a finding of the page: the Page Settings pane
+// and the field that put it right, from one table; every pane and field it
+// names is on the designer's screen; another code opens the page's pane.
+function test_designer_publish_findings_settings_place()
+{
+	$got = designer_publish_findings_test_eval('[PgPublishFindings.settings(), PgPublishFindings.settingsPlace("a11y_landmark"), PgPublishFindings.settingsPlace("toString"), PgPublishFindings.settingsPlace("title_present")]');
+
+	if ($got === null) {
+		return;
+	}
+
+	$place = function ($code) use ($got) {
+		return isset($got[0][$code]) ? $got[0][$code]['pane'] . ':' . $got[0][$code]['field'] : '';
+	};
+
+	foreach (array('title_present', 'title_length', 'title_unique', 'title_distinct', 'title_tag_missing', 'a11y_page_title', 'h1_equals_title') as $code) {
+		pg_assert_same('seo:pg_page_title', $place($code), $code);
+	}
+
+	foreach (array('desc_present', 'desc_length', 'desc_unique', 'meta_description_tag_missing') as $code) {
+		pg_assert_same('seo:pg_page_meta_description', $place($code), $code);
+	}
+
+	pg_assert_same('seo:pg_page_noindex', $place('indexable'));
+	pg_assert_same('seo:pg_page_noindex', $place('noindex_but_in_sitemap'));
+	pg_assert_same('seo:pg_page_canonical_url', $place('canonical_missing'));
+	pg_assert_same('seo:pg_page_custom_jsonld', $place('jsonld_invalid'));
+	pg_assert_same('page:pg_search_keywords', $place('keywords'));
+	pg_assert_same('page:sd-page-name', $place('slug'));
+	pg_assert_same(array('pane' => 'page', 'field' => ''), $got[1]);
+	pg_assert_same(array('pane' => 'page', 'field' => ''), $got[2]);
+	pg_assert_same(array('pane' => 'seo', 'field' => 'pg_page_title'), $got[3]);
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+
+	foreach ($got[0] as $code => $to) {
+		pg_assert_contains("\$rail('" . $to['pane'] . "', ", $screen, $code);
+		pg_assert_contains('id="' . $to['field'] . '"', $screen, $code);
+	}
+}
+
 // summary(): "Ready", "n to look at" or "n blocking", with a count per
 // group; a failed check is counted on its own.
 function test_designer_publish_findings_summary()

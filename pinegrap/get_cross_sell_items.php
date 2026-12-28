@@ -167,6 +167,10 @@ function get_cross_sell_items($request) {
         $sql_timestamp = "AND orders.order_date > '" . e($timestamp) . "'";
     }
 
+    // Goods sent again would say the same pair twice, and an exchange pairs
+    // what no customer put together.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     // At most 100: each product read below costs a walk of the group tree
     // and an item query, and only number_of_items of them are answered.
     $ordered_together_products = db_items(
@@ -182,7 +186,7 @@ function get_cross_sell_items($request) {
         WHERE
             ($inclusion)
             $sql_limit
-            AND orders.status != 'incomplete'
+            AND orders.status != 'incomplete'" . pg_order_own_sale_sql() . "
             $sql_timestamp
             $exclusion
             AND products.enabled = '1'
@@ -263,6 +267,7 @@ function get_cross_sell_items($request) {
     $url = ($detail_page_name !== '') ? PATH . encode_url_path($detail_page_name) . '/' : '';
 
     require_once(dirname(__FILE__) . '/get_catalog_item.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
 
     if (!isset($discounted_product_prices)) {
         $discounted_product_prices = get_discounted_product_prices();
@@ -323,6 +328,11 @@ function get_cross_sell_items($request) {
             $item['type'] = 'product';
         }
 
+        // What only pages closed to the visitor list is not suggested.
+        if (($item['type'] === 'product group') ? pg_catalog_group_closed($item['id']) : pg_catalog_product_closed($item['id'])) {
+            continue;
+        }
+
         // Get info for item, like price and etc.
         $response = get_catalog_item(array(
             'item' => $item,
@@ -359,6 +369,10 @@ function get_cross_sell_items($request) {
 
     foreach ($items as $key => $item) {
         $items[$key]['image_url'] = pg_product_picture_url($item['image_name'], PATH);
+
+        if (($item['type'] ?? '') === 'product') {
+            $items[$key] += pg_shop_picture_text_field($item['id'], $item['image_name']);
+        }
     }
 
     return array(

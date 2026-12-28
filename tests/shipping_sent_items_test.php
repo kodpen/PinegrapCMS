@@ -247,5 +247,5 @@ function test_sent_items_mark_of_the_rest_needs_a_screen_that_showed_the_box()
 	pg_assert_contains("\$ship_mark['rest'] && !pg_order_ship_mark_seen(", $screen);
 	pg_assert_contains('name="list_read_at"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php'));
 	pg_assert_contains("> \$list_read_at)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_orders.php'));
-	pg_assert_contains("|| \$mark['rest']", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_ship.php'));
+	pg_assert_contains('!ws_order_ship_takes($mark, $values)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_ship.php'));
 }

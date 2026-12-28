@@ -14,6 +14,7 @@
  *   pgDateTime.parseTime(text) / formatTime(hhmm)
  *   pgDateTime.parseDateTime(text, order) / formatDateTime(iso, order)
  *   pgDateTime.order()                    'day_month' or 'month_day'
+ *   pgDateTime.firstDay()                 the day the week starts on (0 is Sunday), null when its tag does not say
  *   pgDateTime.clockTime(hhmm)            '17:05' on the site's clock ('5:05 PM' with 12 hours)
  *   pgDateTime.timeMode()                 12 or 24, from the data-pg-calendar of its tag
  *   pgDateTime.site()                     true on a site page (pg_site_datetime_inject())
@@ -50,11 +51,18 @@
 
     // ------------------------------------------------------------ formats
 
-    // 'month_day' or 'day_month', from the format the screen printed with
-    // get_date_picker_format() ('m/d/yy' or 'd/m/yy').
+    // 'month_day' or 'day_month': the site's own order, which this file's tag
+    // carries on every screen (settings()). Without it, the format the page
+    // printed with get_date_picker_format() ('m/d/yy' or 'd/m/yy') or in the
+    // panel's head (window.pgSiteDates).
     function dateOrder() {
+        var own = settings().dateOrder;
+        if (own) {
+            return own;
+        }
         var f = window.date_picker_format
             || (window.datetimepicker_options && window.datetimepicker_options.dateFormat)
+            || (window.pgSiteDates && window.pgSiteDates.dateFormat)
             || 'd/m/yy';
         return /^m/i.test(String(f)) ? 'month_day' : 'day_month';
     }
@@ -361,9 +369,10 @@
 
     // ------------------------------------------------------------ clock
 
-    // The clock and the words pg_fields_script() printed on this file's tag
-    // (data-pg-calendar, from pg_calendar_settings()): 12 or 24, the Done
-    // button's word, the calendar's screen-reader names.
+    // What pg_fields_script() printed on this file's tag (data-pg-calendar,
+    // from pg_calendar_settings()): the site's date order, the day the week
+    // starts on, the clock (12 or 24), the Done button's word, the calendar's
+    // screen-reader names.
     var settingsCache = null;
 
     function settings() {
@@ -380,6 +389,8 @@
         settingsCache = {
             site: read.site === true,
             button: read.button || 'btn btn-sm btn-solid theme-primary',
+            dateOrder: (read.dateOrder === 'month_day' || read.dateOrder === 'day_month') ? read.dateOrder : '',
+            firstDay: typeof read.firstDay === 'number' ? read.firstDay : null,
             timeMode: read.timeMode === 24 ? 24 : 12,
             done: read.done || 'Done',
             labels: read.labels || null
@@ -898,7 +909,7 @@
     //   options.onPick(iso)    a day was clicked
     //   options.onMonth(month) another month is shown ('YYYY-MM')
     // Returns { calendar, days(list), destroy() }; days() swaps the days that
-    // can be picked and keeps the month shown.
+    // can be picked and keeps the month shown and a picked day still free.
     function month(el, options) {
         var o = options || {}, target = document.createElement('div'), theme = themeOf(el), calendar = null, stop = null;
         el.appendChild(target);
@@ -964,8 +975,12 @@
         return {
             calendar: calendar,
             days: function (list) {
+                var free = list || [];
                 calendar.set({
-                    enableDates: list || [],
+                    enableDates: free,
+                    selectedDates: (calendar.context.selectedDates || []).filter(function (iso) {
+                        return free.indexOf(iso) !== -1;
+                    }),
                     disableAllDates: true,
                     selectedYear: calendar.context.selectedYear,
                     selectedMonth: calendar.context.selectedMonth
@@ -992,6 +1007,7 @@
         parseDateTime: parseDateTime,
         formatDateTime: formatDateTime,
         clockTime: clockTime,
+        firstDay: function () { return settings().firstDay; },
         timeMode: function () { return settings().timeMode; },
         site: function () { return settings().site; },
         ready: ready,

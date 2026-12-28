@@ -7,6 +7,7 @@ module: payment_current, order_under_payment
 ## Which payment may pay an order?
 - Only the one whose reference the order holds now (`orders.transaction_id`), whichever driver it is. The reference is compared, never the cart's contents or its customer. Architect (2026-12-25), `workflow/decisions-made-product-360.md`.
 - `pg_payment_call()` checks it before a driver's `complete()`, so a checkout, a form's fee and a deposit all keep it; a new caller reads the order under `pg_payment_order_lock()`.
+- The old PayPal Express Checkout, which is no driver, keeps it too: `paypal-express-current-token.md`.
 
 ## Where does an order let go of a payment?
 - One place, `pg_payment_let_go()` (`includes/fn/payment_current.php`), called by `pg_order_under_payment(…, $opening = true)` under the payment lock, when somebody takes the cart over and nothing can come of its payment.

@@ -150,6 +150,7 @@ date_default_timezone_set('Europe/Istanbul');
 require $pg_dir . '/functions.php';
 require $pg_dir . '/includes/workspace/bootstrap.php';
 require_once $pg_dir . '/includes/workspace/ai.php';
+require_once $pg_dir . '/includes/workspace/ai_allowance.php';
 
 $now = time();
 pg_ai_quota_kept(array('enabled' => true, 'limit' => 5000, 'used' => 1900, 'resets_at' => $now + 7200, 'checked' => $now - 10));
@@ -224,7 +225,7 @@ function test_workspace_ai_allowance_left_no_fixed_date_patterns()
 // Claude's half: the same figures by GET /workspace/ai-allowance.
 function test_workspace_ai_allowance_left_route()
 {
-	$routes = array_column(ws_ai_allowance_api_routes(), null, 'id');
+	$routes = array_column(ws_api_routes_for_request(ws_ai_allowance_api_routes()), null, 'id');
 	$route = $routes['workspace.ai_allowance.get'];
 	$now = mktime(22, 0, 0, 12, 22, 2026);
 

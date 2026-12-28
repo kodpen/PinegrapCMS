@@ -34,34 +34,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // ============================================================================
 
 /**
- * The pages whose comment thread a comments widget drew in the current
- * get_page_content() pass, as page id => true, and under 'ids' the ids their
- * markup took (pg_comments_page_own_ids()).
- *
- * get_page_content() starts each widget pass with an empty record and puts
- * the previous one back afterwards, keeping the pass's own record for its
- * classic comments block: an e-mail or another page drawn while a page is
- * drawn (the search index, the SEO pass) neither adds to the page's record
- * nor clears it. Pass an array to replace the record (the previous one comes
- * back); pass nothing to read it.
- *
- * @param array|null $set
- * @return array
- */
-function pg_comments_widget_pages($set = null)
-{
-    static $pages = array();
-
-    if (is_array($set)) {
-        $old = $pages;
-        $pages = $set;
-        return $old;
-    }
-
-    return $pages;
-}
-
-/**
  * A page id as the record keys it: a whole number above 0, or a string of
  * digits naming one. Anything else (0, a sign, letters, spaces, an array, a
  * bool, a fraction) is 0, no page.
@@ -225,36 +197,6 @@ function pg_comments_widget_audience($search, $background, $staff, $signed_in)
         'signed_in' => (bool) $signed_in && !$anonymous,
         'session' => !$anonymous,
     );
-}
-
-/**
- * The comment settings the editor holds for the page it previews, saved or
- * not: array('page_id' => int, 'columns' => column => value), the columns as
- * pg_comment_editor_columns() gives them. pg_designer_preview_widgets() sets
- * it around the Preview and clears it after.
- *
- * Pass an array with a page id to set it; pass anything else to clear it;
- * either way the previous value comes back. Pass nothing to read (null when
- * none is set).
- *
- * @param mixed $set
- * @return array|null
- */
-function pg_comments_preview_page($set = null)
-{
-    static $preview = null;
-
-    if (func_num_args() === 0) {
-        return $preview;
-    }
-
-    $old = $preview;
-    $page_id = (is_array($set) && isset($set['page_id']) && is_scalar($set['page_id']) && !is_bool($set['page_id'])) ? (int) $set['page_id'] : 0;
-    $preview = ($page_id > 0)
-        ? array('page_id' => $page_id, 'columns' => (isset($set['columns']) && is_array($set['columns'])) ? $set['columns'] : array())
-        : null;
-
-    return $old;
 }
 
 /**
@@ -1674,7 +1616,7 @@ function pg_comments_component_census($ids)
             break;
         }
 
-        $rows = db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN (" . implode(',', $now) . ")");
+        $rows = db_page_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN (" . implode(',', $now) . ")");
         $next = array();
 
         foreach ((is_array($rows) ? $rows : array()) as $row) {
@@ -2066,25 +2008,29 @@ function pg_comments_form_hidden_html($token_field, $send_to, $page_id, $item_ty
  * The star rating control (the comment_rating_input section), as review
  * sites draw it: five stars side by side, no number shown, filled up to the
  * chosen one and the rest in outline. Bootstrap btn-check radios named
- * rating, 1-5, ids comment_rating_1..5, one checked ($checked, else 5 as the
- * classic form), in a labelled radio group, so the keyboard and a screen
- * reader meet radios. Each label holds both stars; software.init_comment_forms()
+ * rating, 1-5, ids comment_rating_1..5, none checked until the visitor picks
+ * one, in a labelled radio group, so the keyboard and a screen reader meet
+ * radios. Each label holds both stars; software.init_comment_forms()
  * (frontend.src.js) shows the right one after a change. No inline style.
  *
- * @param mixed $checked the rating to check
+ * @param mixed  $checked  the rating to check, none for anything but 1-5
+ * @param bool   $required whether the form needs a star (a reply does not)
+ * @param string $error    the server's refusal, plain text; '' for none
  * @return string
  */
-function pg_comments_rating_input_html($checked)
+function pg_comments_rating_input_html($checked, $required = true, $error = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_stars.php');
+
     $n = _pg_comments_rating_value($checked);
-    $n = ($n === 0) ? 5 : $n;
     $size = function ($svg) {
         return str_replace('width="16" height="16"', 'width="1.5em" height="1.5em"', $svg);
     };
-    $html = '<div class="d-inline-flex gap-1" role="radiogroup" aria-label="' . h(lang('Rating')) . '" data-pg-comment-stars>';
+    $html = '<div class="d-inline-flex gap-1" role="radiogroup" aria-label="' . h(lang('Rating')) . '"' . ($required ? ' aria-required="true"' : '')
+        . (($error !== '') ? ' aria-invalid="true" aria-describedby="comment_rating_note"' : '') . ' data-pg-comment-stars>';
 
     for ($i = 1; $i <= 5; $i++) {
-        $html .= '<input type="radio" class="btn-check" name="rating" id="comment_rating_' . $i . '" value="' . $i . '" autocomplete="off"' . (($i === $n) ? ' checked' : '') . '>'
+        $html .= '<input type="radio" class="btn-check" name="rating" id="comment_rating_' . $i . '" value="' . $i . '" autocomplete="off"' . (($i === $n) ? ' checked' : '') . ($required ? ' required' : '') . '>'
             . '<label class="btn btn-link p-0 border-0 lh-1" for="comment_rating_' . $i . '">'
             . '<span class="text-warning' . (($i <= $n) ? '' : ' d-none') . '" data-pg-star-on>' . $size(_pg_comments_star_svg(true)) . '</span>'
             . '<span class="text-body-tertiary' . (($i <= $n) ? ' d-none' : '') . '" data-pg-star-off>' . $size(_pg_comments_star_svg(false)) . '</span>'
@@ -2092,7 +2038,7 @@ function pg_comments_rating_input_html($checked)
             . '</label>';
     }
 
-    return $html . '</div>';
+    return $html . '</div>' . pg_comment_stars_note_html('comment_rating_note', $error);
 }
 
 /**
@@ -2416,6 +2362,11 @@ function _pg_comments_form_walk(&$node, $ctx, $in_form, &$wired, &$found, $shown
                 $add['enctype'] = 'multipart/form-data';
             }
 
+            // The page cache may keep the form (pg_form_values_mark()).
+            if (!empty($ctx['values_mark'])) {
+                $add['data-pg-values'] = (string) $ctx['values_mark'];
+            }
+
             $label_slot = (isset($ctx['label_slot']) && is_string($ctx['label_slot']) && preg_match('/^[a-z0-9_]+$/', $ctx['label_slot'])) ? $ctx['label_slot'] : 'pg_comment_form_label';
             $add['data-pg-comment-form'] = '';
             $add['data-pg-comment-label'] = '^^' . $label_slot . '^^';
@@ -2427,7 +2378,7 @@ function _pg_comments_form_walk(&$node, $ctx, $in_form, &$wired, &$found, $shown
             }
 
             _pg_comments_set_attrs($child, array('action' => 1, 'method' => 1, 'enctype' => 1, 'id' => 1, 'novalidate' => 1, 'data-pg-comment-form' => 1, 'data-pg-comment-label' => 1,
-                'data-pg-comment-reply-box' => 1), $add);
+                'data-pg-comment-reply-box' => 1, 'data-pg-values' => 1), $add);
 
             if (!isset($child['children']) || !is_array($child['children'])) {
                 $child['children'] = array();
@@ -2445,6 +2396,12 @@ function _pg_comments_form_walk(&$node, $ctx, $in_form, &$wired, &$found, $shown
 
             if (($publish !== '') && empty($form_found['comment_publish'])) {
                 $hidden .= '<input type="hidden" name="publish" value="' . $publish . '">';
+            }
+
+            // A form whose design shows this visitor no stars is not asked
+            // for one (pg_comment_star_missing()).
+            if (empty($form_found['comment_rating_input'])) {
+                $hidden .= isset($ctx['no_stars']) ? (string) $ctx['no_stars'] : '';
             }
 
             // Who the comment is e-mailed to (pg_comment_box_mail_note())
@@ -2574,12 +2531,14 @@ function _pg_comments_form_walk(&$node, $ctx, $in_form, &$wired, &$found, $shown
  *   stay only inside the wired form. When the visitor does not get a
  *   comment_publish section there (left out, or below a false thread flag),
  *   a staff comment still posts publish = $ctx['publish_default'] ('now' or
- *   'manual'; '' for a visitor who may not publish) as a hidden field. When
+ *   'manual'; '' for a visitor who may not publish) as a hidden field. One
+ *   without a comment_rating_input section posts $ctx['no_stars'] (hidden
+ *   field HTML, '' while the page has no stars). When
  *   the CAPTCHA is on and no comment_captcha section is there, one is put in
  *   before the box holding the send button.
  *
  * $ctx: can_comment, action_url, hidden_html, multipart, label_slot,
- * watcher_checked, publish_default, flags (the thread flags; none: every
+ * watcher_checked, publish_default, no_stars, flags (the thread flags; none: every
  * node counts as shown), state (as _pg_comments_binding_disabled() reads
  * it).
  *
@@ -3537,31 +3496,6 @@ function pg_comments_watcher_count_text($count, $is_watcher, $label_lower)
     }
 
     return '';
-}
-
-/**
- * An e-mail address with its name part hidden: the first letter, then ***
- * and the domain (j***@example.com); an address without @ keeps its first
- * letter; '' stays ''. Pure.
- *
- * @param mixed $email
- * @return string
- */
-function pg_comments_mask_email($email)
-{
-    $email = (is_scalar($email) && !is_bool($email)) ? trim((string) $email) : '';
-
-    if ($email === '') {
-        return '';
-    }
-
-    $at = mb_strrpos($email, '@', 0, 'UTF-8');
-
-    if ($at === false) {
-        return mb_substr($email, 0, 1, 'UTF-8') . '***';
-    }
-
-    return mb_substr($email, 0, min(1, $at), 'UTF-8') . '***' . mb_substr($email, $at, null, 'UTF-8');
 }
 
 /**
@@ -5163,7 +5097,7 @@ function pg_comments_is_email_page($page_id)
  */
 function _pg_comments_widget_page_row($page_id)
 {
-    $page = db_item(
+    $page = db_page_item(
         "SELECT
             page_id,
             page_name,
@@ -5340,8 +5274,9 @@ function _pg_comments_widget_email($tree, $widget_id, $cfg, $ctx)
     // published and in the same thread.
     $parent = null;
 
-    if ($read['parent'] !== null) {
-        $check = pg_comment_parent_ok(_pg_comments_row_int($read['parent'], 'id'), $read['parent'], $thread_page, $type, $item, array());
+    if (pg_comment_parent_told($read['parent'], $thread_page) !== null) {
+        $check = pg_comment_parent_ok(_pg_comments_row_int($read['parent'], 'id'), $read['parent'], $thread_page, $type, $item,
+            array('left_pages' => array(_pg_comments_row_int($read['parent'], 'page_id') => array('staff' => false))));
 
         // Under a product only a verified purchase shows.
         if ($check['accept'] && ($check['parent_id'] > 0) && (!$review || (_pg_comments_row_int($read['parent'], 'verified_order_id') > 0))) {
@@ -5424,10 +5359,14 @@ function _pg_comments_widget_email($tree, $widget_id, $cfg, $ctx)
 function pg_comments_widget_login_url($page_id, $back = null)
 {
     $back = is_string($back) ? $back : pg_visitor_return_url('#software_add_comment');
-    $entrance = pg_page_type_live_row('registration entrance');
+    $entrance = pg_page_read('page folder registration entrance', function () {
+        $row = pg_page_type_live_row('registration entrance');
+
+        return ($row === null) ? null : (string) get_page_name((int) $row['page_id']);
+    });
 
     if ($entrance !== null) {
-        return OUTPUT_PATH . encode_url_path((string) get_page_name((int) $entrance['page_id'])) . '?send_to=' . urlencode($back);
+        return OUTPUT_PATH . encode_url_path($entrance) . '?send_to=' . urlencode($back);
     }
 
     $fallback = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode($back);
@@ -5711,7 +5650,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // The thread: the record the page's form_item_view widget shows, else
     // the page's own. The read thread of a page that shows no record is
     // every comment on the page, as the classic block reads it.
-    $record = function_exists('pg_sw_record_comment_context') ? pg_sw_record_comment_context($page_id) : null;
+    $record = pg_sw_record_comment_context($page_id);
 
     // A legacy form item view page keeps its classic block, which picks the
     // record: the page is not claimed, so the block still draws its thread.
@@ -5804,9 +5743,9 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // draws the same and leaves the session of the user whose request runs
     // it alone: no form state read or used up, no CAPTCHA issued, no token.
     $search = defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true);
-    $background = function_exists('pg_seo_rendering') && pg_seo_rendering();
+    $background = pg_seo_rendering();
     $as = pg_preview_as_viewer();
-    $audience = pg_comments_widget_audience($search, $background, check_edit_access($page['page_folder']) == true, _pg_acct_signed_in());
+    $audience = pg_comments_widget_audience($search, $background, pg_page_edit_access($page_id, $page['page_folder']) == true, _pg_acct_signed_in());
     // A Preview widget draws for the visitor the operator chose, still as a
     // background render with no session of its own.
     if ($as['preview'] && !$search) $audience['signed_in'] = $as['signed_in'];
@@ -5814,6 +5753,8 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         ? array('form_editor_user_id' => $record['form']['form_editor_user_id'], 'form_editor_username' => $record['form']['form_editor_username'])
         : null;
     $viewer = pg_comments_viewer($audience['staff'], $audience['session'] ? $record_form : null, !$audience['session']);
+    // A record that left other pages is shown with their threads.
+    $viewer = pg_comments_viewer_left($viewer, $page_id, $record, $audience['session']);
     $staff = $is_staff = $audience['staff'];
     $signed_in = $audience['signed_in'];
     $user_id = $audience['session'] ? $as['id'] : 0;
@@ -5915,13 +5856,13 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         }
     }
 
-    $allow_new = pg_comments_allow_new($page_id, $post_type, $post_id, $settings['allow_new']);
+    $allow_new = pg_comments_allow_new($page_id, $post_type, $post_id, $settings['allow_new'], 'db_page_items');
 
     // The page of a switched-off product or product group (410) keeps the
     // comments, as the classic block does: no form, no invitation to sign
     // in, nothing to watch. $allow_new stays the thread's own setting, which
     // the staff's open-or-close button shows and changes.
-    $item_off = (pg_comment_catalog_item_state($post_type, $post_id) !== '');
+    $item_off = (pg_comment_catalog_item_state($post_type, $post_id, 'db_page_items') !== '');
     $takes_new = $allow_new && !$item_off;
 
     // A review of a product comes only from somebody who bought it, as on
@@ -5938,7 +5879,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $folder_access = false;
 
     if ($signed_in && ((string) $role === '3')) {
-        $folder_access = (check_folder_access_in_array($page['page_folder'], get_folders_that_user_has_access_to($user_id)) == true);
+        $folder_access = (check_folder_access_in_array(pg_page_judged_folder($page_id, $page['page_folder']), get_folders_that_user_has_access_to($user_id)) == true);
     }
 
     $record_editor = ($record !== null) && ($user_id > 0) && ((int) $record['form']['form_editor_user_id'] === $user_id);
@@ -6044,9 +5985,13 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $proven_email = pg_proven_email_address($user_id, $email);
 
         // The sample account of a Preview watches nothing.
+        if ($record !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+        }
+
         if ($signed_in && !$as['sample']) {
             $who = "(user_id = '" . $user_id . "')" . (($proven_email !== '') ? " || " . pg_email_address_sql('email_address', $proven_email) : '');
-            $is_watcher = ((int) db_value("SELECT COUNT(*) FROM watchers WHERE (" . $who . ") AND (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread)) > 0);
+            $is_watcher = ($record !== null) ? pg_comment_record_watches($page_id, $record['form'], $who) : ((int) db_value("SELECT COUNT(*) FROM watchers WHERE (" . $who . ") AND (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread)) > 0);
 
             // A submitter who is mailed anyway is not asked to watch, as on
             // the classic block.
@@ -6063,7 +6008,9 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         // block counts them.
         $editor_counted = ($record !== null) && ((string) $record['form']['form_editor_username'] !== '') && ($staff || $record_editor);
         $submitter_counted = $submitter_mailed && ($submitter_email !== '');
-        $watcher_count = (int) db_value("SELECT COUNT(*) FROM watchers WHERE (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread))
+        $watcher_count = (($record !== null)
+                ? pg_comment_record_watcher_count($page_id, $record['form'], $audience['session'])
+                : (int) db_value("SELECT COUNT(*) FROM watchers WHERE (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread)))
             + ($editor_counted ? 1 : 0) + ($submitter_counted ? 1 : 0);
     }
 
@@ -6178,6 +6125,12 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $own_send_to = pg_comments_widget_page_url($path, $params, array(), array(), '');
 
     foreach ($drawn as $entry) {
+        // A comment written on a page the record left: who edits it and sees
+        // it waiting is asked of that page.
+        $row_page = _pg_comments_row_int($entry['row'], 'page_id') ?: $page_id;
+        $row_staff = !empty(pg_comments_viewer_on($viewer, $row_page)['staff']);
+        $row_state['is_staff'] = $env['is_staff'] = $row_staff;
+        $row_state['sees_pending'] = $env['sees_pending'] = $row_staff || $form_editor;
         $like = pg_comments_widget_like_row($entry['row'], $likes_on, $like_user, $liked_ids);
         $own_ok = ($own_user > 0) && (pg_comment_own_refusal(array(
             'user_id' => $own_user,
@@ -6200,7 +6153,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         if ($can_reply && (!$questions || ((_pg_comments_row_text($entry['row'], 'kind') === 'question') && !isset($answered_ids[$entry['id']])))) {
             $check = pg_comment_parent_ok($entry['id'], array(
                 'id' => $entry['id'],
-                'page_id' => $page_id,
+                'page_id' => $row_page,
                 'item_type' => _pg_comments_row_text($entry['row'], 'item_type'),
                 'item_id' => _pg_comments_row_int($entry['row'], 'item_id'),
                 'published' => _pg_comments_row_text($entry['row'], 'published'),
@@ -6334,9 +6287,10 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $watcher_box = pg_comments_watcher_box($watching_on, $signed_in, $is_watcher, $notified);
     }
 
+    $rating_error = $lf ? (string) ($lf->field_error_texts()['rating'] ?? '') : '';
     $sections = array(
         'comment_captcha' => ($captcha_on && $lf) ? (string) get_captcha_fields($lf) : '',
-        'comment_rating_input' => ($settings['rating'] && $can_comment) ? pg_comments_rating_input_html($field('rating')) : '',
+        'comment_rating_input' => ($settings['rating'] && $can_comment) ? pg_comments_rating_input_html($field('rating'), !$questions && ($reply_parent === null), $rating_error) : '',
         'comment_publish' => '',
         'comment_watchers' => '',
         'comment_pagination' => $more
@@ -6380,7 +6334,11 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             $fixed[] = pg_comments_watcher_label('', $submitter_email, $shown($submitter_email));
         }
 
-        $listed = db_items(
+        if ($record !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+        }
+
+        $listed = ($record !== null) ? pg_comment_record_watchers_listed($page_id, $record['form']) : db_items(
             "SELECT
                 watchers.id,
                 watchers.email_address,
@@ -6417,10 +6375,13 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_stars.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
     $form = array(
         'can_comment' => $can_comment,
         'action_url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php',
         'anchor' => $form_names['anchor'],
+        'values_mark' => ($can_comment && $audience['session'] && (pg_form_values_mark('comment') !== '')) ? 'comment:' . $page_id : '',
         'hidden_html' => $can_comment
             ? pg_comments_form_hidden_html($token, get_request_uri(), $page_id, $post_type, $post_id, ($reply_parent !== null) ? (int) $reply_parent['id'] : 0, $questions ? 'question' : '')
             : '',
@@ -6432,6 +6393,9 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         // A staff comment from a form without the publish options follows
         // the page's setting, as the classic form's default does.
         'publish_default' => $can_publish ? ($settings['auto_publish'] ? 'now' : 'manual') : '',
+        'no_stars' => ($settings['rating'] && $can_comment && !$questions)
+            ? '<input type="hidden" name="no_stars" value="' . pg_comment_no_stars_mark($page_id) . '">'
+            : '',
         'reply_box' => $options['reply_box'],
         'mail_note' => ($can_comment && ($record !== null) && !$as['sample'])
             ? pg_comment_box_mail_note(array('page_id' => $page_id, 'page_folder' => $page['page_folder'],

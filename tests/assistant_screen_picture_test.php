@@ -24,6 +24,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
 
 // A JPEG of the given size as a data: URL; '' without GD.
 function assistant_screen_picture_test_jpeg($width, $height)
@@ -240,7 +241,8 @@ function test_assistant_screen_picture_menu()
 	pg_assert_contains('data-bs-toggle="menu"', $menu);
 	pg_assert_contains('role="menuitemcheckbox" aria-checked="false" data-pg-assistant-picture', $menu);
 	pg_assert_contains("lang('Also as a picture')", pg_test_function_source('pg_assistant_panel_watch_menu'));
-	pg_assert_contains('pg_assistant_panel_watch_menu()', pg_test_function_source('pg_assistant_panel_column'));
+	pg_assert_contains('pg_assistant_panel_watch_button()', pg_test_function_source('pg_assistant_panel_column'));
+	pg_assert_contains('pg_assistant_panel_watch_menu()', pg_test_function_source('pg_assistant_panel_watch_button'));
 
 	$talk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 	pg_assert_contains('syncing.look_picture = opts.lookPicture() || "";', $talk);

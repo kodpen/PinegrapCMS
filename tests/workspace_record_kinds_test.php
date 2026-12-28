@@ -35,6 +35,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The rights of other modules a reader of tags carries (ws_viewer()).
@@ -141,12 +142,16 @@ function workspace_record_kinds_test_lists()
 
 	// The ERP's documents are tagged and read, never written from the
 	// Workspace (docs/memory/workspace/workspace-record-changes.md), but a
-	// sales quote, which a proposal adds. A cart quote is tag-only too.
-	$tag_only = array_fill_keys(array('invoice', 'waybill', 'receipt', 'edoc'), 'an ERP document is tag-only: no kind of ws_change_types() writes it');
+	// sales quote, which a proposal adds, and an invoice, which it adds as a
+	// draft, issues, sends and e-mails. A cart quote is tag-only too.
+	$tag_only = array_fill_keys(array('waybill', 'receipt', 'edoc'), 'an ERP document is tag-only: no kind of ws_change_types() writes it');
 	$tag_only['cart_quote'] = 'a cart quote is made and changed on its own screens (add_cart_quote.php, view_cart_quotes.php): no kind of ws_change_types() writes it';
 	// A booking moves on the staff agenda only: a status move mails the
 	// customer and frees or takes its slot (pg_booking_changed()).
 	$tag_only['booking'] = 'a booking is changed on the staff agenda (edit_booking.php), where a status move mails the customer and frees or takes its slot: no kind of ws_change_types() writes it';
+
+	// A label is bought and cancelled as its order's change (change_order_label.php).
+	$tag_only['label'] = 'a shipping label is made through its order (action label) and cancelled on the order screen: no kind of ws_change_types() writes it';
 
 	$records = array();
 
@@ -222,6 +227,7 @@ function workspace_record_kinds_test_lists()
 				'file'         => 'a file\'s words are edited in the file manager',
 				'page'         => 'a page is edited in the file manager',
 				'erp_quote'    => 'a sales quote is only added, whole with its lines; it is changed on its own screen',
+				'invoice'      => 'an invoice draft is only added, whole with its lines; it is changed on its own screen',
 			),
 			'others' => array(),
 		),
@@ -229,10 +235,10 @@ function workspace_record_kinds_test_lists()
 			'where'  => 'ws_bulk_types() in includes/workspace/bulk.php',
 			'kinds'  => workspace_record_kinds_test_tags_of(ws_bulk_types()),
 			'except' => $tag_only + array(
-				'order'        => 'left out of bulk changes; a status move may cancel and refund the order (ws_change_write_order())',
 				'user_account' => 'left out of bulk changes; a role is an administrator\'s to give (ws_change_allowed())',
 				'form'         => 'left out of bulk changes; each submitted form holds answers of its own',
 				'erp_quote'    => 'a sales quote is added one at a time, with lines of its own',
+				'invoice'      => 'an invoice is issued, sent and e-mailed one at a time, each by a person',
 			),
 			// An e-mail conversation is no record kind and has no tag of its own:
 			// ws_ai_mk_kinds() adds its change kind (ai_mail_kinds.php). Nor is a
@@ -242,7 +248,7 @@ function workspace_record_kinds_test_lists()
 		'events' => array(
 			'where'  => 'an event of ws_events_catalog() in includes/workspace/watch.php',
 			'kinds'  => array_values(array_unique(workspace_record_kinds_test_events())),
-			'except' => array_fill_keys(array('product_group', 'offer', 'erp_account', 'waybill', 'file'),
+			'except' => array_fill_keys(array('product_group', 'offer', 'erp_account', 'waybill', 'label', 'file'),
 				'no event a scheduled action starts on is about it'),
 			'others' => array('task', 'channel', 'approval'),
 		),
@@ -267,12 +273,13 @@ function workspace_record_kinds_test_lists()
 			'except' => $tag_only + array_fill_keys(array('product_group', 'erp_account', 'form', 'calendar_event'),
 				'its table is not in pg_audit_tables(), as ws_change_audit_target() says') + array(
 				'erp_quote' => 'erp_quotes is not in pg_audit_tables(); its save announces erp.quote.created to the ERP\'s own audit trail',
+				'invoice'   => 'erp_invoices is not in pg_audit_tables(); issuing is told by the ERP\'s own audit trail',
 			),
 		),
 		'customers' => array(
 			'where'  => 'ws_customer_types() in includes/workspace/customer.php',
 			'kinds'  => ws_customer_types(),
-			'except' => array_fill_keys(array('order', 'product', 'product_group', 'offer', 'cart_quote', 'invoice', 'waybill', 'receipt', 'edoc', 'erp_quote', 'form', 'calendar_event', 'booking', 'file', 'page'),
+			'except' => array_fill_keys(array('order', 'product', 'product_group', 'offer', 'cart_quote', 'invoice', 'waybill', 'label', 'receipt', 'edoc', 'erp_quote', 'form', 'calendar_event', 'booking', 'file', 'page'),
 				'a record about a customer, not one: a customer is a contact, a user or a current account'),
 			'others' => array(),
 		),
@@ -281,6 +288,7 @@ function workspace_record_kinds_test_lists()
 			'kinds'  => workspace_record_kinds_test_screen_kinds(),
 			'except' => array(
 				'file' => 'the file manager draws no Workspace button',
+				'label' => 'a label is a document with no screen; its order\'s screen has the button',
 				'page' => 'the page screens draw no Workspace button',
 			),
 			'others' => array(),
@@ -569,7 +577,7 @@ function test_workspace_record_kinds_source_reader_reads_the_change_catalogue()
 {
 	$types = pg_test_ws_change_types();
 
-	pg_assert_same(array('product', 'stock', 'order', 'contact', 'erp_account', 'erp_quote', 'product_group', 'variant_set', 'channel', 'user', 'page', 'file', 'offer', 'form', 'calendar_event', 'task', 'task_note', 'task_file', 'note', 'setting'), array_keys($types), 'the kinds, in their order');
+	pg_assert_same(array('product', 'stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'product_group', 'variant_set', 'channel', 'user', 'page', 'file', 'offer', 'form', 'calendar_event', 'task', 'task_note', 'task_file', 'note', 'setting'), array_keys($types), 'the kinds, in their order');
 
 	pg_assert_same('money', $types['product']['fields']['price'][0], 'the kind of value');
 	pg_assert_same(2147483647, $types['product']['fields']['price'][1], 'a literal limit');
@@ -583,8 +591,8 @@ function test_workspace_record_kinds_source_reader_reads_the_change_catalogue()
 	foreach ($types as $kind => $type) {
 		foreach (array('fields', 'create', 'members') as $part) {
 			foreach ((array) ($type[$part] ?? array()) as $name => $field) {
-				pg_assert_true(is_array($field) && ((count($field) === 4) || in_array(array_slice($field, 4), array(array('whole'), array('order_note')), true)) && is_string($field[0]) && is_string($field[3]),
-					$kind . '.' . $name . ': [kind, limit, label, column], and whole for a code never cut or order_note for the buyer\'s note');
+				pg_assert_true(is_array($field) && ((count($field) === 4) || in_array(array_slice($field, 4), array(array('whole'), array('order_note'), array('may_empty')), true)) && is_string($field[0]) && is_string($field[3]),
+					$kind . '.' . $name . ': [kind, limit, label, column], and whole for a code never cut, order_note for the buyer\'s note or may_empty for a list that may be cleared');
 			}
 		}
 	}

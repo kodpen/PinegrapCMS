@@ -120,6 +120,11 @@ if (($_GET['show_contact_groups'] ?? '') == 'true') {
     $_SESSION['software']['view_contacts']['show_contact_groups'] = false;
 }
 
+// The groups the user may edit, and how many contacts each holds: one read
+// for the Organize dialog and the group picker below.
+$contact_groups = pg_contact_list_groups($user);
+$contact_group_counts = null;
+
 $output_organize_selected_button = '';
 $output_organize_dialog = '';
 
@@ -132,8 +137,9 @@ if ($filter != 'all_duplicate_contacts') {
 
     $output_add_to_contact_groups = '';
     $output_remove_from_contact_groups = '';
+    $contact_group_counts = pg_contact_group_counts(array_column($contact_groups, 'id'));
 
-    foreach (pg_contact_list_organize_groups($user) as $organize_group) {
+    foreach (pg_contact_list_organize_groups($user, $contact_group_counts) as $organize_group) {
         $id = (int) $organize_group['id'];
         $label = h($organize_group['name']) . ' (' . pg_format_number($organize_group['contacts'], 0) . ')';
 
@@ -263,7 +269,6 @@ $_SESSION['software']['view_contacts'] = pg_contact_list_advanced_toggle(
 
 // The list's filters and rows are shared with the action that pages it
 // (includes/fn/contact_list.php).
-$contact_groups = pg_contact_list_groups($user);
 pg_contact_list_prepare($user, $contact_groups, $_REQUEST);
 $list_tab = pg_list_tab_keep('view_contacts', (array) $_SESSION['software']['view_contacts']);
 $list_filter = pg_contact_list_filter($user, $filter, $contact_groups);
@@ -415,7 +420,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     db('START TRANSACTION WITH CONSISTENT SNAPSHOT');
 
     $contact_ids = pg_export_ids("SELECT contacts.id
-             " . $list_filter['from'] . "
+             " . $list_filter['from_ids'] . "
              " . $list_filter['where'] . "
              GROUP BY contacts.id
              ORDER BY contacts.last_name, contacts.first_name, contacts.id", $list_filter['params']);
@@ -518,7 +523,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     // get all contacts that need to be deleted
     $query =
         "SELECT contacts.id
-        " . $list_filter['from'] . "
+        " . $list_filter['from_ids'] . "
         " . $list_filter['where'] . "
         GROUP BY contacts.id";
     $result = db_q($query, $list_filter['params']) or output_error('Query failed.');
@@ -665,6 +670,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         $years[] = $i;
     }
 
+    // The duplicates view has no Organize dialog, so nothing counted them yet.
+    if ($contact_group_counts === null) {
+        $contact_group_counts = pg_contact_group_counts(array_column($contact_groups, 'id'));
+    }
+
     // if the advanced filters are not on, then prepare contact group picklist
     if ($advanced_filters == false) {
         $output_contact_group_options = '';
@@ -679,7 +689,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
             }
 
             // get number of contacts in contact group
-            $number_of_contacts = get_number_of_contacts($contact_group['id'], $require_email = false);
+            $number_of_contacts = $contact_group_counts[(int) $contact_group['id']] ?? 0;
 
             $output_contact_group_options .= '<option value="' . $contact_group['id'] . '"' . $selected . '>' . h($contact_group['name']) . ' (' . pg_format_number($number_of_contacts, 0) . ')</option>';
         }
@@ -772,7 +782,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
 
         foreach ($contact_groups as $contact_group) {
             // get number of contacts in contact group
-            $number_of_contacts = get_number_of_contacts($contact_group['id'], $require_email = false);
+            $number_of_contacts = $contact_group_counts[(int) $contact_group['id']] ?? 0;
 
             // if this contact group should be checked
             if ((is_array(($_SESSION['software']['view_contacts']['contact_groups'] ?? array())) == true) && (in_array($contact_group['id'], ($_SESSION['software']['view_contacts']['contact_groups'] ?? array())) == true)) {

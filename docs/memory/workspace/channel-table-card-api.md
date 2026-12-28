@@ -12,7 +12,7 @@ description: The external API and MCP of a channel table's card and column order
 - `workspace.tables.card` (POST /workspace/tables/{id}/card, 201, dry run): the table's "Show in the channel", through `ws_wtable_card_post_check()` / `ws_wtable_card_post()`. Refusals as the panel's: `not_channel_table` 422, `card_exists` 409, `message_refused` 422, binned or unreached 404. An MCP tool, as posting a message is; Claude only in a channel where it may be asked.
 
 ## Where does a client see the card?
-- `card_message_id` on `WorkspaceTable` (`ws_api_wtable_present()`): the card's message while it still stands in the table's channel (`ws_wtable_card_live()`), else 0. One read per table that has a card.
+- `card_message_id` on `WorkspaceTable` (`ws_api_wtable_present()`): the card's message while it still stands in the table's channel (`ws_wtable_card_live()`), else 0, in one table's read and in the list alike. The list reads the cards' messages in one query (`ws_wtables_cards_live()`); before #21046 it gave 0 for every table.
 
 ## How is a column moved?
 - `position` (1-based) on `workspace.table_columns.update`: `ws_wtable_column_move_check()` before the dry run, `ws_wtable_column_move()` after the rename or options; the dry run's `fields` lists `position`. The Data screen's "Move left" and "Move right" use the same pair.

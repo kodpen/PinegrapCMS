@@ -42,6 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_language.php');
 
 // ─── Disabled functions ──────────────────────────────────────────────────────
 //
@@ -104,6 +105,7 @@ $install_runner = array(
 	'active' => false,
 	'version' => '',
 	'notes' => array(),
+	'told' => array(),
 	'executed' => 0,
 	'skipped' => 0,
 	'lock_name' => '',
@@ -114,6 +116,8 @@ $install_runner = array(
 	'pass_started' => 0,
 	'pass_executed' => 0,
 	'passes' => 0,
+	'undone' => array(),
+	'undone_version' => '',
 );
 
 // ─── Version list and migration files ────────────────────────────────────────
@@ -307,10 +311,15 @@ function install_server_problem($version_string = null) {
 
 // ─── Notes ───────────────────────────────────────────────────────────────────
 
-// A line about what a step did or did not do, kept per version and shown on the screen
-// under the step. "config.waf_enabled already exists" is what tells an operator that the
-// run they are looking at is a second run.
-function install_note($text) {
+// A line about what a step did or did not do, kept per version. All of them stand under
+// the message when the version stops: "config.waf_enabled already exists" is what tells an
+// operator that the run they are looking at is a second run. $kind says whom it speaks to:
+//   tell  a person: what is new or different. Folded under the result of an update that
+//         went well (includes/install/told.php).
+//   do    the operator, who has something to do, check or enter, or something was not
+//         done: shown open under the result. Written through lang().
+//   work  nobody after a run that went well: what was done to a table.
+function install_note($text, $kind = 'tell') {
 
 	global $install_runner;
 
@@ -323,6 +332,12 @@ function install_note($text) {
 	}
 
 	$install_runner['notes'][$version][] = $text;
+
+	if ($kind !== 'work') {
+
+		$install_runner['told'][$version][] = array((string) $text, ($kind === 'do') ? 'do' : 'tell');
+
+	}
 
 	install_progress_write();
 
@@ -339,6 +354,15 @@ function install_notes($version = '') {
 	}
 
 	return isset($install_runner['notes'][$version]) ? $install_runner['notes'][$version] : array();
+
+}
+
+// The notes of this request that speak to people: version => list of array(text, kind).
+function install_told() {
+
+	global $install_runner;
+
+	return $install_runner['told'];
 
 }
 
@@ -436,7 +460,7 @@ function install_ran($text) {
 
 	$install_runner['executed']++;
 
-	install_note($text);
+	install_note($text, 'work');
 
 	return true;
 
@@ -448,9 +472,156 @@ function install_skipped($text) {
 
 	$install_runner['skipped']++;
 
-	install_note($text);
+	install_note($text, 'work');
 
 	return false;
+
+}
+
+// ─── Steps that could not do their work ──────────────────────────────────────
+//
+// A step that lacks something it needs (a table, the site's key) does not fail its version:
+// what is missing may only come once the version is in place. It is not "nothing to do"
+// either. It calls install_undone() with its own name (__FUNCTION__) and what is missing;
+// the result says so instead of calling the update complete, and the step is kept in the
+// config_text row upgrade_undone until a run in which it no longer says it.
+
+function install_undone($step, $text) {
+
+	global $install_runner;
+
+	$version = ($install_runner['undone_version'] != '') ? $install_runner['undone_version'] : $install_runner['version'];
+
+	$install_runner['undone'][$step] = array('version' => (string) $version, 'text' => (string) $text);
+
+	// The result names it among the steps left undone.
+	install_note($text, 'work');
+
+	return false;
+
+}
+
+// The steps kept from earlier runs: step => version and text. What is not of that shape is
+// left out, as the names are called as functions.
+function install_undone_kept() {
+
+	$kept = array();
+
+	foreach ((array) json_decode(install_place('upgrade_undone'), true) as $step => $entry) {
+
+		if ((preg_match('/^upgrade_[0-9]+_[0-9a-z_]+$/', (string) $step) === 1) && is_array($entry) && isset($entry['version'], $entry['text']) && is_string($entry['version']) && is_string($entry['text'])) {
+
+			$kept[$step] = array('version' => $entry['version'], 'text' => $entry['text']);
+
+		}
+
+	}
+
+	return $kept;
+
+}
+
+// Runs the kept steps of the versions before $number, which their own version does not run
+// again. A pass that paused among them runs them again from the first.
+function install_undone_run($number) {
+
+	global $install_runner;
+
+	foreach (install_undone_kept() as $step => $entry) {
+
+		if (version_compare($entry['version'], $number, '>=')) {
+
+			continue;
+
+		}
+
+		install_load_migration($entry['version']);
+
+		if (!function_exists($step)) {
+
+			continue;
+
+		}
+
+		$install_runner['undone_version'] = $entry['version'];
+
+		try {
+
+			$step();
+
+		} finally {
+
+			$install_runner['undone_version'] = '';
+
+		}
+
+	}
+
+}
+
+// Writes down what $number left undone, before the version is written. A kept step of a
+// later version waits for that version.
+function install_undone_settle($number) {
+
+	global $install_runner;
+
+	$kept = install_undone_kept();
+
+	$left = $install_runner['undone'];
+
+	foreach ($kept as $step => $entry) {
+
+		if (version_compare($entry['version'], $number, '>')) {
+
+			$left[$step] = $entry;
+
+		}
+
+	}
+
+	if (($left != $kept) && install_table_exists('config_text')) {
+
+		install_place_keep('upgrade_undone', (count($left) > 0) ? json_encode($left) : '');
+
+	}
+
+}
+
+// What the steps still to be done said is missing, for the result.
+function install_undone_texts() {
+
+	global $install_runner;
+
+	$texts = array();
+
+	foreach (array_merge($install_runner['undone'], install_undone_kept()) as $entry) {
+
+		$texts[] = $entry['text'];
+
+	}
+
+	return array_values(array_unique($texts));
+
+}
+
+// What the request remembers of the schema (pg_schema_has()) and of the settings texts
+// (pg_config_text()) no longer holds for a table a step changed: a step after it would take
+// the table for missing.
+function install_schema_changed($table) {
+
+	if (function_exists('pg_schema_forget')) {
+
+		pg_schema_forget($table);
+
+	}
+
+	if (($table === 'config_text') && function_exists('pg_config_texts_kept')) {
+
+		$kept = &pg_config_texts_kept();
+
+		$kept = array();
+
+	}
 
 }
 
@@ -464,6 +635,8 @@ function install_add_column($table, $column, $definition) {
 	}
 
 	db("ALTER TABLE " . install_quote_name($table) . " ADD " . install_quote_name($column) . " " . $definition);
+
+	install_schema_changed($table);
 
 	return install_ran(lang(array('string' => '{var:1} added', 'vars' => $table . '.' . $column)));
 
@@ -539,6 +712,8 @@ function install_add_columns_instant($table, $columns) {
 
 	}
 
+	install_schema_changed($table);
+
 	foreach (array_keys($missing) as $column) {
 
 		install_ran(lang(array('string' => '{var:1} added', 'vars' => $table . '.' . $column)));
@@ -546,6 +721,51 @@ function install_add_columns_instant($table, $columns) {
 	}
 
 	return true;
+
+}
+
+// The same columns, instantly where the server can, otherwise all of them in one
+// ALTER, so a large table is copied once and not once a column. The copy waits for
+// the next pass when this one has used its time.
+function install_add_columns($table, $columns) {
+
+	if (install_add_columns_instant($table, $columns)) {
+
+		return;
+
+	}
+
+	$missing = array();
+
+	foreach ($columns as $column => $definition) {
+
+		if (!install_column_exists($table, $column)) {
+
+			$missing[$column] = "ADD " . install_quote_name($column) . " " . $definition;
+
+		}
+
+	}
+
+	if (count($missing) == 0) {
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.' . key($missing))));
+
+	}
+
+	db("ALTER TABLE " . install_quote_name($table) . " " . implode(', ', $missing));
+
+	foreach (array_keys($missing) as $column) {
+
+		install_ran(lang(array('string' => '{var:1} added', 'vars' => $table . '.' . $column)));
+
+	}
 
 }
 
@@ -583,6 +803,8 @@ function install_create_table($table, $statement) {
 
 	db($statement);
 
+	install_schema_changed($table);
+
 	return install_ran(lang(array('string' => 'table {var:1} created', 'vars' => $table)));
 
 }
@@ -596,6 +818,8 @@ function install_drop_column($table, $column) {
 	}
 
 	db("ALTER TABLE " . install_quote_name($table) . " DROP " . install_quote_name($column));
+
+	install_schema_changed($table);
 
 	return install_ran(lang(array('string' => '{var:1} dropped', 'vars' => $table . '.' . $column)));
 
@@ -625,6 +849,8 @@ function install_drop_table($table) {
 
 	db("DROP TABLE " . install_quote_name($table));
 
+	install_schema_changed($table);
+
 	return install_ran(lang(array('string' => 'table {var:1} dropped', 'vars' => $table)));
 
 }
@@ -648,6 +874,8 @@ function install_modify_column($table, $column, $definition, $required = true) {
 	}
 
 	db("ALTER TABLE " . install_quote_name($table) . " MODIFY " . install_quote_name($column) . " " . $definition);
+
+	install_schema_changed($table);
 
 	return install_ran(lang(array('string' => '{var:1} changed', 'vars' => $table . '.' . $column)));
 
@@ -706,6 +934,8 @@ function install_rename_column($table, $old, $new, $definition) {
 
 	db("ALTER TABLE " . install_quote_name($table) . " CHANGE " . install_quote_name($old) . " " . install_quote_name($new) . " " . $definition);
 
+	install_schema_changed($table);
+
 	return install_ran(lang(array('string' => '{var:1} renamed to {var:2}', 'vars' => array($table . '.' . $old, $new))));
 
 }
@@ -725,6 +955,10 @@ function install_rename_table($old, $new) {
 	}
 
 	db("RENAME TABLE " . install_quote_name($old) . " TO " . install_quote_name($new));
+
+	install_schema_changed($old);
+
+	install_schema_changed($new);
 
 	return install_ran(lang(array('string' => 'table {var:1} renamed to {var:2}', 'vars' => array($old, $new))));
 
@@ -840,12 +1074,40 @@ function install_pass_spent() {
 
 }
 
+// True once a data walk that began at $since (install_pass_seconds() then) may end its
+// pass: the budget is spent, and the walk had ten seconds of its own. Steps before it may
+// have read past the budget already; without a share of its own the walk would then do one
+// record a pass.
+function install_slice_spent($since) {
+
+	return (install_pass_seconds() >= install_pause_budget())
+		&& ((install_pass_seconds() - $since) >= 10);
+
+}
+
+// Where a data step got to, in a config_text row: '' before it began. The place goes into
+// a backup and comes back with it, so a restored database never skips a record, as a place
+// in a file would. config_text is there from 11.0.48 on.
+function install_place($name) {
+
+	return install_table_exists('config_text') ? (string) db_value("SELECT value FROM config_text WHERE name = '" . e($name) . "'") : '';
+
+}
+
+// Keeps it, before the step pauses and when it is done. A write that fails stops the
+// version (install_query_failed()): a step that pauses with no place kept never ends.
+function install_place_keep($name, $value) {
+
+	db("INSERT INTO config_text (name, value) VALUES ('" . e($name) . "', '" . e($value) . "') ON DUPLICATE KEY UPDATE value = VALUES(value)");
+
+}
+
 // Ends this pass of the version: the note says where it got to, and the loop runs the
 // same version again, in a new request when the screen drives the upgrade one version at
 // a time. Never returns.
 function install_pause($note, $wait = 0) {
 
-	install_note($note);
+	install_note($note, 'work');
 
 	$exception = new InstallPauseException($note);
 
@@ -895,7 +1157,7 @@ function install_query_failed($query, $errno, $error) {
 
 		$install_runner['skipped']++;
 
-		install_note(lang(array('string' => 'already applied (MySQL {var:1}): {var:2}', 'vars' => array($errno, $head))));
+		install_note(lang(array('string' => 'already applied (MySQL {var:1}): {var:2}', 'vars' => array($errno, $head))), 'work');
 
 		install_log($install_runner['version'] . ' skipped, MySQL ' . $errno . ' ' . $error . ' :: ' . $head);
 
@@ -1116,7 +1378,7 @@ function install_lock_message() {
 
 	if (is_array($marker) && !empty($marker['started'])) {
 
-		$since = date('H:i:s', (int) $marker['started']);
+		$since = pg_install_short_time_text((int) $marker['started']);
 
 	}
 
@@ -1451,6 +1713,8 @@ function install_locked_from_key($versions, $from_key) {
 //                            not written; 'next' is the same version, to be run again
 //   'wait'      => int       seconds to let pass before that request
 //   'paused_note' => string  where the version got to
+//   'undone'    => array     what the steps that could not do their work said is missing
+//                            (install_undone())
 // )
 //
 // Without 'one' a version that pauses is run again in the same request, after its wait,
@@ -1484,6 +1748,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 		'paused' => false,
 		'wait' => 0,
 		'paused_note' => '',
+		'undone' => array(),
 	);
 
 	// what the previous run said before it stopped, if it stopped at the version that is next
@@ -1616,9 +1881,9 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 				$function = install_upgrade_function($number);
 
-				if (function_exists($function)) {
+				$has_function = function_exists($function);
 
-					$has_function = true;
+				if ($has_function || (count(install_undone_kept()) > 0)) {
 
 					// A pass ends either with the step returning or with a pause. The
 					// counters are not reset between passes, so the version's total
@@ -1631,9 +1896,17 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 						$install_runner['pass_executed'] = $install_runner['executed'];
 
+						$install_runner['undone'] = array();
+
 						try {
 
-							$function();
+							install_undone_run($number);
+
+							if ($has_function) {
+
+								$function();
+
+							}
 
 						} catch (InstallPauseException $e) {
 
@@ -1673,6 +1946,12 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 				// number. Inside the try: a write that fails (the connection went away
 				// under a long step) is this version's failure, reported like any other,
 				// and the version runs again next time.
+				if ($pause === null) {
+
+					install_undone_settle($number);
+
+				}
+
 				if (($pause === null) && (($key_5_5_0 === false) || ($key >= $key_5_5_0))) {
 
 					db("UPDATE config SET version = '" . e($number) . "'");
@@ -1735,17 +2014,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 			if ($has_function) {
 
-				if (function_exists('get_install_schema_note')) {
-
-					$detail = get_install_schema_note($number);
-
-				}
-
-				if ($detail == '') {
-
-					$detail = lang('the database is updated');
-
-				}
+				$detail = pg_install_schema_note($number);
 
 				$counts = $install_runner['executed'] + $install_runner['skipped'];
 
@@ -1805,6 +2074,8 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 	install_progress_running('');
 
+	$result['undone'] = $result['ok'] ? install_undone_texts() : array();
+
 	// a paused run has already said which version is next: the one that paused
 	if ($result['paused']) {
 
@@ -1861,7 +2132,13 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 			} elseif ($first_key !== 'has_key') {
 
-				install_note(lang('The site has no encryption key yet. System Status says what to do.'));
+				install_note(lang('The site has no encryption key yet. System Status says what to do.'), 'do');
+
+				if (count($result['undone']) > 0) {
+
+					$result['undone'][] = lang('The site has no encryption key yet. System Status says what to do.');
+
+				}
 
 			}
 
@@ -1958,7 +2235,25 @@ function install_heavy_tables() {
 		// visitors.ip_match and its index (11.0.375), and
 		// erp_stock_moves.stock_changed (11.0.376), one row per stock move,
 		// copy their tables where the server cannot add them in place.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves'),
+		// On a site installed or restored before the installer kept the
+		// columns' own character sets, the tables of pg_exact_columns() are
+		// copied once (11.0.392); those that grow with visits, searches,
+		// orders and messages are listed. iyzipay_3ds_state, a row per
+		// payment, is copied where its created_at takes NULL.
+		// erp_invoice_items.unit_price_fine and on_behalf (11.0.397, 11.0.399)
+		// and erp_expenses.on_behalf copy their tables there too, and so does
+		// the new unique key of erp_settlements (11.0.395) and
+		// order_item_components.unit_price (11.0.413), one row a part of a set.
+		// The indexes of 11.0.416 are built over the page views per hour, the
+		// campaign recipients and the Workspace messages; writes go on where
+		// the server builds an index in place, else the table is copied.
+		// comments.remote_actor and remote_id (11.0.420) copy the comments of
+		// a site that ran an earlier shape of this version. The index of
+		// 11.0.432 is built over the order lines.
+		// form_data.part_product_id (11.0.434) copies every submitted form's
+		// and order's answers, one row per field; order_item_components takes
+		// product_title in the same step.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components', 'form_data'),
 	);
 
 }
@@ -2007,7 +2302,8 @@ function install_count_label($count) {
 }
 
 // Whether the user the site connects with may change the schema. SHOW GRANTS answers for
-// the current user; ALL PRIVILEGES on everything or on this database is the usual case.
+// the current user; ALL PRIVILEGES on everything or on this database is the usual case,
+// on a name pattern (`shop\_%`) what phpMyAdmin gives (includes/fn/install_grants.php).
 // Returns array('state' => ok|warning|unknown, 'missing' => array()).
 function install_check_grants() {
 
@@ -2029,97 +2325,32 @@ function install_check_grants() {
 
 	}
 
-	$required = array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX');
+	// How the server compares the database name of a grant.
+	$settings = array('lower_case_table_names' => '0', 'partial_revokes' => 'OFF');
 
-	$found = array();
+	try {
 
-	$through_role = false;
+		foreach (db_items("SHOW VARIABLES WHERE Variable_name IN ('lower_case_table_names', 'partial_revokes')") as $setting) {
 
-	$database = defined('DB_DATABASE') ? DB_DATABASE : '';
-
-	foreach ($rows as $row) {
-
-		$row = (string) $row;
-
-		// GRANT `role`@`%` TO `user`@`host`: the privileges live in the role
-		if (preg_match('/^GRANT\s+`[^`]*`@`[^`]*`(\s*,\s*`[^`]*`@`[^`]*`)*\s+TO\s/i', $row)) {
-
-			$through_role = true;
-
-			continue;
+			$settings[strtolower($setting['Variable_name'])] = (string) $setting['Value'];
 
 		}
 
-		if (!preg_match('/^GRANT\s+(.+?)\s+ON\s+(.+?)\s+TO\s/i', $row, $match)) {
+	} catch (Throwable $e) {
 
-			continue;
-
-		}
-
-		$privileges = strtoupper($match[1]);
-
-		$scope = trim($match[2]);
-
-		// the scope is *.*, `db`.* or `db`.`table`; underscores in the name come back escaped
-		$scope_database = '';
-
-		if ($scope == '*.*') {
-
-			$scope_database = '*';
-
-		} elseif (preg_match('/^`?([^`]+)`?\.\*$/', $scope, $scope_match)) {
-
-			$scope_database = str_replace('\\', '', $scope_match[1]);
-
-		}
-
-		if (($scope_database != '*') && (strcasecmp($scope_database, $database) != 0)) {
-
-			continue;
-
-		}
-
-		if (strpos($privileges, 'ALL PRIVILEGES') !== false) {
-
-			return array('state' => 'ok', 'missing' => array());
-
-		}
-
-		foreach (preg_split('/\s*,\s*/', $privileges) as $privilege) {
-
-			$privilege = trim(preg_replace('/\s*\(.*$/', '', $privilege));
-
-			$found[$privilege] = true;
-
-		}
+		// a server that does not tell is read as one with its defaults
 
 	}
 
-	$missing = array();
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_grants.php');
 
-	foreach ($required as $privilege) {
-
-		if (!isset($found[$privilege])) {
-
-			$missing[] = $privilege;
-
-		}
-
-	}
-
-	if (count($missing) == 0) {
-
-		return array('state' => 'ok', 'missing' => array());
-
-	}
-
-	if ($through_role) {
-
-		return array('state' => 'unknown', 'missing' => $missing);
-
-	}
-
-	return array('state' => 'warning', 'missing' => $missing);
+	return pg_install_grants_state(
+		$rows,
+		defined('DB_DATABASE') ? DB_DATABASE : '',
+		array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX'),
+		((int) $settings['lower_case_table_names'] !== 0),
+		(strtoupper($settings['partial_revokes']) === 'ON')
+	);
 
 }
 
@@ -2528,7 +2759,13 @@ function install_backup_database($database_version) {
 
 	if ((!is_dir($path)) && (!@mkdir($path, 0755, true))) {
 
-		$result['error'] = lang(array('string' => 'The folder {var:1} could not be created under data/backups.', 'vars' => $folder));
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+
+		pg_backup_full_disk_look(dirname($path));
+
+		$full = pg_backup_full_disk_text(pg_backup_needed_bytes(null, false), lang('The backup was not made and nothing half-made was kept.'));
+
+		$result['error'] = ($full !== '') ? $full : lang(array('string' => 'The folder {var:1} could not be created under data/backups.', 'vars' => $folder));
 
 		return $result;
 
@@ -2551,13 +2788,17 @@ function install_backup_database($database_version) {
 
 	} catch (\Throwable $e) {
 
-		$result['error'] = $e->getMessage();
-
 		@unlink($path . '/sql.sql');
 
 		@unlink($path . '/.htaccess');
 
 		@rmdir($path);
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+
+		$full = pg_backup_full_disk_text(pg_backup_needed_bytes(null, false), lang('The backup was not made and nothing half-made was kept.'));
+
+		$result['error'] = ($full !== '') ? $full : $e->getMessage();
 
 		return $result;
 

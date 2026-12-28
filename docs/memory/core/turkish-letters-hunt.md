@@ -9,7 +9,7 @@ description: Bug hunt of names with ı, İ, ş, ğ, ü, ö, ç typed in the wron
 
 ## Which helper is for what?
 - A panel filter box in JavaScript: `window.pgFoldTR()`; inside the Workspace bundle `window.PGWsKit.foldText()`; `workspace_side.js` is a bundle of its own, drawn before the kit exists, so it uses `pgFoldTR()`. No own `toLowerCase()` on a name.
-- A list's SQL search: `pg_list_search_where()`; Workspace columns: `ws_text_like_sql()`.
+- A list's SQL search: `pg_list_search_where()`; Workspace columns: `ws_text_like_sql()`. A person's or company's name: `pg_name_search_column()` in both, `nameHolds()` in `workspace.js` (`data/name-search-without-marks.md`).
 - A name order made in PHP: `pg_geo_label_compare()` (the current language's order); a catalog page's items: `pg_catalog_browse_sort()`.
 - A typed text against a marketplace's list: `mp_match_text_pick()`: case first, then the i letters as one, only when a single text fits. The other marks are not dropped there: that would be a guess.
 - A name filed as the database's GROUP BY files it: `pg_visitor_report_group_key()`.

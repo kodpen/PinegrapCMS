@@ -53,6 +53,7 @@ function erp_api_profit_figures_present($figures)
         'cogs' => api_money($figures['cogs']),
         'cogs_estimated' => api_money($figures['cogs_estimated']),
         'goods_lost' => api_money($figures['goods_lost']),
+        'goods_sent_again' => api_money($figures['goods_sent_again']),
         'gross' => api_money($figures['gross']),
         'purchase_costs' => api_money($figures['purchase_costs']),
         'expenses' => api_money($figures['expenses']),
@@ -76,6 +77,7 @@ function erp_api_profit_figures_schema()
         'cogs' => 'integer',
         'cogs_estimated' => 'integer',
         'goods_lost' => 'integer',
+        'goods_sent_again' => 'integer',
         'gross' => 'integer',
         'purchase_costs' => 'integer',
         'expenses' => 'integer',
@@ -139,12 +141,50 @@ function erp_api_profit_category_present($category)
     );
 }
 
+// An order whose goods were sent again at no price.
+function erp_api_profit_sent_again_present($order)
+{
+    return array(
+        'order_id' => (int) $order['id'],
+        'order_number' => (string) $order['number'],
+        'cost' => api_money($order['amount']),
+    );
+}
+
 /**
- * @param array $report  erp_profit_report()
- * @param int   $limit   How many product and account rows to list
+ * The products of the profit report, all of them, highest first by a figure;
+ * equal ones stay in the report's order. Pure.
+ *
+ * @param array  $products erp_profit_report()'s
+ * @param string $sort     profit (the report's own order), revenue or quantity
  * @return array
  */
-function erp_api_profit_report_present($report, $limit)
+function erp_api_profit_products_sorted($products, $sort)
+{
+    $products = array_values((array) $products);
+
+    if (!in_array($sort, array('revenue', 'quantity'), true)) {
+        return $products;
+    }
+
+    $places = array_keys($products);
+
+    usort($places, function ($a, $b) use ($products, $sort) {
+        return ($products[$b][$sort] <=> $products[$a][$sort]) ?: ($a <=> $b);
+    });
+
+    return array_map(function ($place) use ($products) {
+        return $products[$place];
+    }, $places);
+}
+
+/**
+ * @param array  $report  erp_profit_report()
+ * @param int    $limit   How many product, account and sent-again order rows to list
+ * @param string $sort    erp_api_profit_products_sorted()
+ * @return array
+ */
+function erp_api_profit_report_present($report, $limit, $sort = 'profit')
 {
     return array(
         'from' => (string) $report['from'],
@@ -152,7 +192,7 @@ function erp_api_profit_report_present($report, $limit)
         'currency' => erp_base_currency(),
         'totals' => erp_api_profit_figures_present($report['totals']),
         'months' => array_values(array_map('erp_api_profit_month_present', array_keys($report['months']), array_values($report['months']))),
-        'products' => array_values(array_map('erp_api_profit_product_present', array_slice($report['products'], 0, $limit))),
+        'products' => array_values(array_map('erp_api_profit_product_present', array_slice(erp_api_profit_products_sorted($report['products'], $sort), 0, $limit))),
         'products_count' => count($report['products']),
         'accounts' => array_values(array_map('erp_api_profit_account_present', array_slice($report['accounts'], 0, $limit))),
         'accounts_count' => count($report['accounts']),
@@ -169,11 +209,20 @@ function erp_api_profit_report_present($report, $limit)
             'stock_counts' => api_money($report['goods_lost']['counts']['amount']),
             'short_picks' => api_money($report['goods_lost']['picks']['amount']),
         ),
+        'goods_sent_again_orders' => array_map('erp_api_profit_sent_again_present', array_slice($report['goods_sent_again']['orders'], 0, $limit)),
+        'goods_sent_again_orders_count' => count($report['goods_sent_again']['orders']),
         'uninvoiced_orders' => array(
             'included' => !empty($report['orders']['included']),
             'count' => (int) $report['orders']['count'],
             'net' => api_money($report['orders']['net']),
             'before_books_count' => erp_orders_kept_out_period('before', (string) $report['from'], (string) $report['to'])['count'],
+        ),
+        // Paid on the customer's behalf: in none of the figures above.
+        'on_behalf' => array(
+            'count' => (int) $report['on_behalf']['count'],
+            'invoiced' => api_money($report['on_behalf']['invoiced']),
+            'paid_on' => api_money($report['on_behalf']['paid']),
+            'still_to_pay_on' => api_money($report['on_behalf']['left']),
         ),
     );
 }
@@ -235,11 +284,23 @@ function erp_api_profit_report_schema()
             'stock_counts' => 'integer',
             'short_picks' => 'integer',
         ),
+        'goods_sent_again_orders' => array(array(
+            'order_id' => 'integer',
+            'order_number' => 'string',
+            'cost' => 'integer',
+        )),
+        'goods_sent_again_orders_count' => 'integer',
         'uninvoiced_orders' => array(
             'included' => 'boolean',
             'count' => 'integer',
             'net' => 'integer',
             'before_books_count' => 'integer',
+        ),
+        'on_behalf' => array(
+            'count' => 'integer',
+            'invoiced' => 'integer',
+            'paid_on' => 'integer',
+            'still_to_pay_on' => 'integer',
         ),
     );
 }
@@ -253,7 +314,7 @@ function erp_api_reports_profit($params)
     // each time.
     $report = erp_profit_report($period['from'], $period['to'], array('orders' => !empty($params['orders'])));
 
-    api_ok(erp_api_profit_report_present($report, $limit));
+    api_ok(erp_api_profit_report_present($report, $limit, (string) ($params['sort'] ?? 'profit')));
 }
 
 /* ---------------------------------------------------------------------------
@@ -662,6 +723,9 @@ function erp_api_late_fee_present($account_id, $fee, $charged, $draft_id)
         'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
         'unallocated' => erp_api_late_fee_held_present($fee['held']),
         'unallocated_off' => api_money($fee['held_off']),
+        'own_debt' => erp_api_late_fee_held_present($fee['own_debt']),
+        'own_debt_off' => api_money($fee['own_debt_off']),
+        'held_deposits' => erp_api_late_fee_held_present($fee['deposits']),
         'lines' => array_values(array_map('erp_api_late_fee_line_present', $fee['lines'])),
         'draft_invoice_id' => ((int) $draft_id > 0) ? (int) $draft_id : null,
     );
@@ -687,6 +751,15 @@ function erp_api_late_fee_schema()
             'amount' => 'integer',
         )),
         'unallocated_off' => 'integer',
+        'own_debt' => array(array(
+            'currency' => 'string',
+            'amount' => 'integer',
+        )),
+        'own_debt_off' => 'integer',
+        'held_deposits' => array(array(
+            'currency' => 'string',
+            'amount' => 'integer',
+        )),
         'lines' => array(array(
             'invoice_id' => 'integer',
             'number' => 'string',
@@ -794,6 +867,8 @@ function erp_api_accounts_late_fee_invoice($params)
         'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
         'unallocated' => erp_api_late_fee_held_present($fee['held']),
         'unallocated_off' => api_money($fee['held_off']),
+        'own_debt' => erp_api_late_fee_held_present($fee['own_debt']),
+        'own_debt_off' => api_money($fee['own_debt_off']),
         'invoice_count' => count($fee['lines']),
     ));
 
@@ -861,6 +936,8 @@ function erp_api_dashboard_side_schema()
             'oldest_days' => 'integer',
             'total' => 'integer',
             'unallocated' => 'integer',
+            'held_deposit' => 'integer',
+            'own_debt' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );
@@ -944,6 +1021,7 @@ function erp_api_dashboard_present($data)
             'to' => (string) $month['to'],
             'revenue' => api_money($month['totals']['revenue']),
             'goods_lost' => api_money($month['totals']['goods_lost']),
+            'goods_sent_again' => api_money($month['totals']['goods_sent_again']),
             'gross' => api_money($month['totals']['gross']),
             'net' => api_money($month['totals']['net']),
             'net_margin' => erp_profit_margin($month['totals']['net'], $month['totals']['revenue']),
@@ -987,6 +1065,7 @@ function erp_api_dashboard_schema()
             'to' => 'date',
             'revenue' => 'integer',
             'goods_lost' => 'integer',
+            'goods_sent_again' => 'integer',
             'gross' => 'integer',
             'net' => 'integer',
             'net_margin' => 'number?',
@@ -1038,10 +1117,12 @@ function erp_api_dashboard_for($owner, $params)
     // else it is left out, not shown as zero.
     $cash_visible = api_has_scope(api_current_scopes(), 'erp_cash:read') && erp_api_owner_from($owner)['cash'];
 
+    $open_documents = erp_aging_invoices('', $today);
+
     $data = array(
         'as_of' => $today,
-        'receivables' => erp_aging_summary('sales', $today, $top),
-        'payables' => erp_aging_summary('purchase', $today, $top),
+        'receivables' => erp_aging_summary('sales', $today, $top, $open_documents),
+        'payables' => erp_aging_summary('purchase', $today, $top, $open_documents),
         'month' => erp_profit_report(date('Y-m-01'), date('Y-m-t'), array('orders' => !empty($params['orders']))),
         'unpaid' => function_exists('erp_expense_unpaid_summary') ? erp_expense_unpaid_summary() : array('count' => 0, 'total' => 0, 'overdue' => 0),
         'low_stock' => function_exists('erp_stock_low_count') ? erp_stock_low_count() : 0,

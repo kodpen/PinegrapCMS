@@ -26,6 +26,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_addresses_returns.php');
 
 function test_storefront_address_and_return_routes_take_the_shopper_from_the_token()
 {

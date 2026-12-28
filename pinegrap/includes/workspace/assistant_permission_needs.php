@@ -49,6 +49,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
  */
 function ws_ai_permission_tool_register()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     $kinds = array('ws_ai_store_scope_refusal', 'ws_ai_wk_scope_refusal', 'ws_ai_wf_scope_refusal', 'ws_ai_ws_writes_scope_refusal');
 
     return array(
@@ -56,7 +57,11 @@ function ws_ai_permission_tool_register()
         'refusal' => array(
             'propose_change'      => $kinds,
             'propose_bulk_change' => array_merge($kinds, array('ws_ai_mk_bulk_refusal')),
+            'remember'            => array('ws_ai_wk_scope_refusal'),
+            'correct_memory'      => array('ws_ai_wk_scope_refusal'),
+            'forget_memory'       => array('ws_ai_wk_scope_refusal'),
             'read_site'           => array('ws_ai_reads_scope_refusal'),
+            'read_page_as_visitor' => array('ws_ai_reads_scope_refusal'),
             'read_module'         => array('ws_ai_module_reads_scope_refusal'),
             'find_post_homes'     => array('ws_ai_posts_scope_refusal'),
             'read_posts'          => array('ws_ai_posts_scope_refusal'),
@@ -67,8 +72,8 @@ function ws_ai_permission_tool_register()
             'read_channel', 'read_task', 'view_image', 'propose_task', 'add_task_note', 'propose_scheduled_action',
             'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page',
             'pin_message', 'unpin_message', 'react_message', 'post_message', 'edit_message', 'delete_message', 'set_channel_summary', 'set_channel_topic', 'send_voice_message'),
-        'none'    => array('answer', 'fail', 'load_tools', 'read_talk', 'read_card', 'find_screen', 'look_at_screen', 'fill_screen', 'change_canvas', 'find_photos', 'read_3d_guide', 'draw_3d',
-            'read_my_plans', 'read_ai_allowance', 'draft_feedback', 'match_product_pictures', 'draw_picture', 'make_video', 'write_document'),
+        'none'    => array('answer', 'fail', 'load_tools', 'read_aside', 'read_talk', 'read_card', 'search_past_talks', 'find_screen', 'look_at_screen', 'fill_screen', 'change_canvas', 'find_photos', 'read_3d_guide', 'draw_3d',
+            'read_my_plans', 'read_ai_allowance', 'read_memory', 'draft_feedback', 'match_product_pictures', 'draw_picture', 'make_video', 'write_document', 'ask_person', 'ask_to_watch_screen'),
     );
 }
 
@@ -80,7 +85,7 @@ function ws_ai_permission_tool_register()
 function ws_ai_permission_page_tools()
 {
     return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details',
-        'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe',
+        'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe', 'check_design',
         'add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability', 'place_photo', 'draw_illustration');
 }
 
@@ -109,16 +114,16 @@ function ws_ai_permission_reach($row, $asker)
 
     $reach = array('records' => array(), 'reports' => array(), 'page' => array());
 
-    // A request of the Studio has its page's tools alone.
-    if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
-        return $read[$key] = $reach;
-    }
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
 
     foreach (array_keys(ws_ref_types($asker)) as $type) {
         $reach['records'][$type] = ws_ai_type_scope($type);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai.php');
+
     if (ws_record_ai_request_reads($row) && !empty($asker['member'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai_site.php');
         $ready = ws_record_site_ready();
 
         foreach (ws_record_site_kind_info() as $kind => $info) {
@@ -129,13 +134,25 @@ function ws_ai_permission_reach($row, $asker)
     }
 
     $person = pg_assistant_permission_person_scopes((int) $asker['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
     $catalogue = ws_report_ai_catalogue();
 
     foreach (ws_report_ai_keys_for($person, ws_report_ai_erp_on()) as $report) {
         $reach['reports'][$report] = (string) $catalogue[$report]['scope'];
     }
 
-    if (ws_design_ai() && pg_design_ai_ready() && pg_design_ai_user_may($asker)) {
+    // The Studio reads its page's figures alone, and its page tools ask for
+    // their permission before a request is taken (pg_design_ai_agents()).
+    if ($studio) {
+        $reach['reports'] = array_intersect_key($reach['reports'], array('page' => 1));
+
+        return $read[$key] = $reach;
+    }
+
+    // On a task and in a note a page's proposal needs the asker's talk.
+    $placed = (((int) ($row['note_id'] ?? 0) <= 0) && ((int) ($row['task_id'] ?? 0) <= 0)) || ws_ai_talk_holds($row, $asker);
+
+    if ($placed && ws_design_ai() && pg_design_ai_ready() && pg_design_ai_user_may($asker)) {
         $reach['page'] = pg_design_ai_scopes();
     }
 
@@ -278,12 +295,19 @@ function ws_ai_permission_tools_with($tools, $reach, $app)
  */
 function ws_ai_request_tools($row)
 {
+    if (ws_ai_test_site($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_run.php');
+        return ws_model_test_tools((string) (ws_model_test_now()['job']['key'] ?? ''));
+    }
+
     $tools = ws_ai_tools($row);
     $asker = (ws_ai_permission_origin($row) !== '') ? ws_ai_viewer((int) $row['requested_by']) : null;
     $app = $asker ? ws_ai_app() : null;
 
     // An approval's request only decides.
-    if ($app && !(function_exists('ws_approval_agent_request_of') && ws_approval_agent_request_of($row))) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approval_agents.php');
+
+    if ($app && !ws_approval_agent_request_of($row)) {
         $tools = ws_ai_permission_tools_with($tools, ws_ai_permission_reach($row, $asker), (array) $app['scopes']);
     }
 
@@ -307,17 +331,20 @@ function ws_ai_request_tools($row)
  */
 function ws_ai_permission_tool_run($row, &$state, $name, $args)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
     $asker = (ws_ai_permission_origin($row) !== '') ? ws_ai_viewer((int) $row['requested_by']) : null;
     $app = $asker ? ws_ai_app() : null;
 
     if (!$app) {
-        return ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $args));
+        return ws_ai_permission_stop($row, ws_contact_values_refused($row, $name, ws_contact_values_read($row, $name, ws_ai_tool_run($row, $state, $name, $args)), $args));
     }
 
     if ($name === 'propose_flow') {
         $stop = ws_flow_ai_offered($row, $asker) ? ws_ai_permission_flow_stop($asker, ws_flow_ai_sent_boxes((array) $args)) : null;
 
-        return ws_ai_permission_stop($row, ($stop !== null) ? $stop : ws_ai_tool_run($row, $state, $name, $args));
+        // A flow's Pinegrap AI boxes run through Pinegrap AI's application,
+        // whichever assistant proposes the flow.
+        return ($stop !== null) ? ws_ai_permission_stop($row, $stop, 'ai') : ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $args));
     }
 
     $reach = null;
@@ -332,7 +359,7 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
         }
     }
 
-    $result = ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $args));
+    $result = ws_ai_permission_stop($row, ws_contact_values_refused($row, $name, ws_contact_values_read($row, $name, ws_ai_tool_run($row, $state, $name, $args)), $args));
 
     return ($name === 'search_records') ? ws_ai_permission_search_note($result, (array) $args, ws_ai_permission_waiting($reach['records'], (array) $app['scopes'])) : $result;
 }
@@ -380,7 +407,7 @@ function ws_flow_box_needs($kind, $config = array())
     $none = array('manual', 'task', 'end', 'schedule', 'event', 'join', 'row', 'mention', 'no_order', 'web', 'condition', 'split', 'delay', 'start_flow',
         'set_variable', 'for_each', 'for_each_end', 'constants', 'value', 'post', 'email', 'sms', 'whatsapp', 'notify', 'task_open', 'webhook', 'web_check',
         'task_digest', 'report', 'checkin', 'start_action', 'change', 'lead', 'approval', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get',
-        'list_records', 'contact_group', 'ai', 'agent');
+        'records_find', 'list_records', 'contact_group', 'ai', 'agent');
 
     if (in_array($kind, $none, true)) {
         return array();
@@ -564,7 +591,10 @@ function ws_flow_boxes_question($boxes, $homes)
  */
 function ws_ai_permission_flow_stop($asker, $boxes, $asks = true)
 {
-    $app = ws_ai_app();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
+
+    // Pinegrap AI's, which runs the boxes, whichever assistant drafts them.
+    $app = pg_assistant_permission_app('ai');
 
     // Not set up is no permission: the draft's note says it.
     if (!$app || !$boxes) {
@@ -579,6 +609,7 @@ function ws_ai_permission_flow_stop($asker, $boxes, $asks = true)
         $posts = $posts || ($box['kind'] === 'write_post');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     $homes = $posts ? (array) ws_ai_posts_writable($asker)['homes'] : array();
 
     if ($needs) {
@@ -610,7 +641,10 @@ function ws_ai_permission_flow_stop($asker, $boxes, $asks = true)
  */
 function ws_ai_permission_posts_scope($asker)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
+
     pg_assistant_permission_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     ws_report_ai_api_load();
     $owner = api_load_owner((int) $asker['id']);
 

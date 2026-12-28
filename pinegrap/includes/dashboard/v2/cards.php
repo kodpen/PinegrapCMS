@@ -598,6 +598,7 @@ function pg_dashboard_v2_gate($gate, $user)
             if ($rights === null) {
                 return false;
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
             return ($gate === 'workspace') || !empty($rights['board']) || !empty(ws_led_people($rights['id']));
         case 'notes':
             require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');

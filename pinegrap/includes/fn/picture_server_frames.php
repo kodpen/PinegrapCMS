@@ -501,6 +501,8 @@ function pg_picture_tr_frames_write($dir, $job)
         return false;
     }
 
+    pg_picture_load();
+
     return pg_image_editor_put($dir . '/job.bin', serialize($job));
 }
 
@@ -718,6 +720,8 @@ function pg_picture_tr_frames_png($dir, $i, $image)
         return false;
     }
 
+    pg_picture_load();
+
     return (is_dir($dir) || @mkdir($dir, 0755, true)) && pg_image_editor_put($dir . '/' . sprintf('f%05d.png', (int) $i), $bytes);
 }
 
@@ -774,6 +778,9 @@ function pg_picture_tr_frames_row_held($row, $live, $can, $until, $ffmpeg = null
     $file_id = (int) $row['file_id'];
     $language = (string) $row['language'];
     $dir = pg_picture_tr_frames_dir($file_id, $language);
+
+    pg_picture_load();
+
     $texts = pg_picture_tr_language_texts($file_id, $language);
     $stamp = pg_picture_tr_stamp($file_id, $language, $live['hash'], $texts);
     $job = pg_picture_tr_frames_read($dir);
@@ -819,6 +826,8 @@ function pg_picture_tr_frames_row_held($row, $live, $can, $until, $ffmpeg = null
             return $left('clip');
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
 
     if (!pg_image_draw_frames_fit($set['count'], $set['w'], $set['h'])) {
         return $left('frames');
@@ -952,6 +961,9 @@ function pg_picture_tr_frames_keep($row, $set, $stamp, $fit, $hash, $path)
 {
     $file_id = (int) $row['file_id'];
     $language = (string) $row['language'];
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     $now = pg_picture_tr_live_doc($file_id, (string) $row['name']);
 
     if (!$now || !hash_equals($stamp, pg_picture_tr_stamp($file_id, $language, $now['hash'], pg_picture_tr_language_texts($file_id, $language)))) {
@@ -1017,6 +1029,8 @@ function pg_picture_tr_server_makes_from($can, $formats, $ffmpeg)
  */
 function pg_picture_tr_server_makes()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+
     return pg_picture_tr_server_makes_from(pg_image_draw_can(), pg_anim_encode_formats(), pg_ffmpeg_can());
 }
 

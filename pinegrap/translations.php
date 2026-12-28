@@ -34,6 +34,8 @@ validate_area_access($user, 'manager');
 
 include_once('liveform.class.php');
 
+pg_picture_load();
+
 $liveform = new liveform('translations');
 
 if (!pg_tr_ready()) {
@@ -1453,7 +1455,7 @@ echo pg_page_shell(array(
                 if (window.pgUI) { window.pgUI.dialog.show(document.getElementById("pg_tr_import")); }
             });
         </script>' : '') . '
-        <dialog class="dialog" id="pg_tr_clear_modal" aria-labelledby="pg_tr_clear_modal_title">
+        <dialog class="dialog" id="pg_tr_clear_modal" aria-labelledby="pg_tr_clear_modal_title" data-pg-question>
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_clear_modal_title">' . lang('Clear translations') . '</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -1471,7 +1473,7 @@ echo pg_page_shell(array(
                         <button type="button" class="pg-button pg-button-danger pg-tr-clear" data-machine="' . $clear_machine_count . '" data-all="' . $clear_all_count . '"><i class="bi bi-eraser" aria-hidden="true"></i>' . lang('Clear translations') . '</button>
                     </div>
         </dialog>
-        <dialog class="dialog" id="pg_tr_review_all_modal" aria-labelledby="pg_tr_review_all_modal_title">
+        <dialog class="dialog" id="pg_tr_review_all_modal" aria-labelledby="pg_tr_review_all_modal_title" data-pg-question>
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_review_all_modal_title">' . lang('Approve all') . '</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -1490,7 +1492,7 @@ echo pg_page_shell(array(
                         <button type="button" class="pg-button pg-button-fill pg-tr-review-all-go" data-plain="' . (int) $review_all_count . '" data-flagged="' . (int) $review_all_flagged . '"><i class="bi bi-check2-all" aria-hidden="true"></i>' . lang('Approve') . '</button>
                     </div>
         </dialog>
-        <dialog class="dialog" id="pg_tr_accept_modal" aria-labelledby="pg_tr_accept_modal_title">
+        <dialog class="dialog" id="pg_tr_accept_modal" aria-labelledby="pg_tr_accept_modal_title" data-pg-question>
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_accept_modal_title">' . lang('Keep as in the source and approve') . '</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -1504,7 +1506,7 @@ echo pg_page_shell(array(
                         <button type="button" class="pg-button pg-button-fill pg-tr-accept-go"><i class="bi bi-check2-square" aria-hidden="true"></i>' . lang('Approve') . '</button>
                     </div>
         </dialog>
-        <dialog class="dialog" id="pg_tr_again_modal" aria-labelledby="pg_tr_again_modal_title">
+        <dialog class="dialog" id="pg_tr_again_modal" aria-labelledby="pg_tr_again_modal_title" data-pg-question>
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_again_modal_title">' . lang('Translate again') . '</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -1522,7 +1524,7 @@ echo pg_page_shell(array(
                         <button type="button" class="pg-button pg-button-fill pg-tr-again-go"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Translate again') . '</button>
                     </div>
         </dialog>
-        <dialog class="dialog" id="pg_tr_clear_picked_modal" aria-labelledby="pg_tr_clear_picked_modal_title">
+        <dialog class="dialog" id="pg_tr_clear_picked_modal" aria-labelledby="pg_tr_clear_picked_modal_title" data-pg-question>
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_clear_picked_modal_title">' . lang('Clear translations') . '</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -1559,7 +1561,7 @@ echo pg_page_shell(array(
                         <div class="pg-card-inner mb-5"><div class="pg-card-inner-row">
                             <div class="flex-grow-1 min-w-0">
                                 <label class="pg-list-row-title d-block" for="pg_tr_auto_save">' . lang('Translate on save') . '</label>
-                                <div class="pg-text-meta">' . lang('A saved page, form, form record, product, product group, offer, bookable service, shipping method, mailing list, automatic e-mail, calendar event or picture is sent to the engine by itself.') . '</div>
+                                <div class="pg-text-meta">' . lang('A saved page, form, form record, product, product group, offer, bookable service, shipping method, mailing list, automatic e-mail, calendar event, photo gallery album, photo or picture is sent to the engine by itself.') . '</div>
                                 <div class="pg-text-meta pg-tr-automation-reason pg-tr-auto-save-off"' . (($engine_key === 'manual') ? '' : ' hidden') . '>' . lang('Off with "By hand": there is no engine to send the texts to.') . '</div>
                             </div>
                             <input type="checkbox" class="pg-switch" id="pg_tr_auto_save"' . ($auto_update_on ? ' checked="checked"' : '') . (($engine_key === 'manual') ? ' disabled="disabled"' : '') . '/>

@@ -77,6 +77,7 @@ $user = validate_user();
 header('Content-Type: application/json; charset=utf-8');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+pg_picture_load();
 
 /**
  * Answers with an error and stops. Every answer is JSON: the editor shows
@@ -190,7 +191,7 @@ if (isset($_GET['note'])) {
         ws_file_save_refuse($result['error']);
     }
 
-    $kept = ws_canvas_keep($result['id'], $doc_object, $viewer['id'], $request['pictures'] ?? null);
+    $kept = ws_canvas_keep($result['id'], $doc_object, $viewer['id'], $request['pictures'] ?? null, $request['turns'] ?? null);
 
     echo encode_json(array('status' => 'success', 'mode' => $edited ? 'replace' : 'new', 'id' => (int) $result['id'], 'name' => $result['name'], 'url' => $result['url']) + $kept);
     exit();
@@ -236,7 +237,7 @@ if (isset($_GET['channel'])) {
     }
 
     $saved = ws_message((int) $result['message_id']);
-    $kept = $saved ? ws_canvas_keep((int) $saved['file_id'], $doc_object, $viewer['id'], $request['pictures'] ?? null) : ws_canvas_kept_answer(array(), '');
+    $kept = $saved ? ws_canvas_keep((int) $saved['file_id'], $doc_object, $viewer['id'], $request['pictures'] ?? null, $request['turns'] ?? null) : ws_canvas_kept_answer(array(), '');
 
     if ($saved && ($shown > 0) && pg_image_editor_data_doc_shows($request['doc'] ?? null, $shown)) {
         pg_image_editor_data_show_bind((int) $result['message_id'], $shown, (int) $viewer['id']);
@@ -303,6 +304,7 @@ if ($canvas) {
 
 // The pictures from this computer, kept as files once the canvas is written.
 $pictures = $request['pictures'] ?? null;
+$turns = $request['turns'] ?? null;
 unset($request);
 
 if ($picture['error'] !== '') {
@@ -334,7 +336,7 @@ if (!$result['ok']) {
 $saved = ws_message($message_id);
 $stored = $saved ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $saved['file_id'] . "'") : '';
 
-$kept = ($canvas && $saved) ? ws_canvas_keep((int) $saved['file_id'], $doc_object, $viewer['id'], $pictures) : ws_canvas_kept_answer(array(), '');
+$kept = ($canvas && $saved) ? ws_canvas_keep((int) $saved['file_id'], $doc_object, $viewer['id'], $pictures, $turns) : ws_canvas_kept_answer(array(), '');
 
 echo encode_json(array(
     'status'     => 'success',

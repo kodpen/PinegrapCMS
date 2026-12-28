@@ -28,7 +28,7 @@ module: order_auto_receipt
 - With foreign currencies off, an order in another currency only once it has an invoice.
 
 ## What does the order's ERP card say?
-- `erp_auto_receipt_card_note()`: no till named, or the till deleted, taken off or in another currency, with Choose the till and Record a Receipt; and when Payment Received was taken back, that the receipt still stands.
+- `erp_auto_receipt_card_note()`: no till named, or the till deleted, taken off or in another currency, with Choose the till and Record a Receipt; and when Payment Received was taken back, that the receipt still stands; not for a counter sale whose receipts cover its total (`erp_auto_receipt_waits_again()`).
 
 ## What is known and left?
 - Bank transfer or payment at the door is read from today's text message switch (`pg_order_is_cod()`): an order placed before it was flipped goes to the other method's till.

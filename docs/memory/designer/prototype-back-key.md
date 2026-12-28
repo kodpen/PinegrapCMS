@@ -14,7 +14,7 @@ description: P in the visual editor opens the Prototype view with the selected e
 - "Open in the editor" in the view (`_sdProtoOpenRow()`) keeps the row it opened (`_sdProto.back`, `linkSpot()`): with nothing selected, or the same element still selected with no link picked inside it, P goes back to that exact row, so a menu's third item or a text's second link is found again.
 
 ## Where is the key left alone?
-- `PGProtoHotspots.backKey(e)`: P with no Ctrl, Alt or Meta (Shift and Caps Lock allowed), not held down, not in an IME composition, not taken by an earlier listener; never in a field (input, textarea, select), a text being written in (contentEditable), a dialog, a menu or listbox (letters jump to an item there), a note, the code editor (`.cm-editor`) or the Prototype view itself.
+- `PGProtoHotspots.backKey(e, letter)` (the letter from `_sdKeyLetter()`, `designer-shortcut-letter.md`): P with no Ctrl, Alt or Meta (Shift and Caps Lock allowed), not held down, not in an IME composition, not taken by an earlier listener; never in a field (input, textarea, select), a text being written in (contentEditable), a dialog, a menu or listbox (letters jump to an item there), a note, the code editor (`.cm-editor`) or the Prototype view itself.
 - An e-mail design has no Prototype view (`body.sd-email-design`): `_sdProtoBack()` answers false and the key is not taken.
 - Both listeners ask it: the editor's document (`initKeyboard()`) and the canvas frame (`_sdShortcutKeydown()`), right after the N note key and before the view-mode guard (opening the view changes nothing, so a view-only session may use it).
 

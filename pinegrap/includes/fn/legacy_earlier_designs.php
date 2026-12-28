@@ -212,11 +212,10 @@ function pg_lte_plan_entry($design, $pages, $types, $designer_php, $components =
     $entry['stays'] = pg_ltd_stay_targets($root);
     $entry['designer_php'] = array_values(array_map('strval', (array)$designer_php));
     foreach ((array)$types as $t) {
-        if (($t['state'] ?? '') === 'file') {
-            ++$entry['custom_layouts'];
-        } else {
-            $entry['types'][] = $t;
-        }
+        // As a style's: every page its own layout file draws is counted, and
+        // pg_ltd_plan_groups() takes off those whose file drops nothing.
+        if (($t['state'] ?? '') === 'file' || !empty($t['file'])) ++$entry['custom_layouts'];
+        if (($t['state'] ?? '') !== 'file') $entry['types'][] = $t;
     }
     return $entry;
 }
@@ -313,16 +312,7 @@ function pg_lte_plan($design)
         $pages[] = array('page_id' => $pid, 'page_name' => (string)$page['page_name'], 'tree' => $tree, 'holder' => $holder);
         if ($holder === null && pg_ltd_tree_has_own_system($tree)) $own_system[$pid] = (string)$page['page_name'];
     }
-    $types = array();
-    if ($own_system) {
-        $hosted = pg_hosted();
-        foreach (pg_classic_type_facts(array_keys($own_system), pg_layout_style_override((int)$design['id'])) as $page_id => $facts) {
-            // As the run reads it: a page drawn by its own layout file is
-            // 'convert' only when the file drops no piece.
-            if (!empty($facts['modified']) && !$hosted) $facts['dropped'] = pg_ltd_type_file_dropped($page_id, $facts);
-            $types[] = pg_ltd_type_target($own_system[$page_id], $facts, $hosted);
-        }
-    }
+    $types = $own_system ? array_column(pg_ltd_type_targets($own_system, pg_layout_style_override((int)$design['id'])), 'target') : array();
     $entry = pg_lte_plan_entry($design, $pages, $types, array(), pg_lte_components(array_column($pages, 'tree')));
     $designer = $entry['parts']['designer'];
     if ($designer) {
@@ -352,7 +342,7 @@ function pg_lte_run_start($design_id, $user, $starters = array())
     if ($row === null) return lang('The design is not a Legacy design with pages any more.');
     if ($row['before_split']) return lang('This design was moved before page content went into the pages: send it back to classic, then move it again.');
     $state = pg_lte_state_new($row, $user, time());
-    pg_ltd_starters_keep($starters);
+    $state = pg_ltd_starters_refused_lines($state, pg_ltd_starters_keep($starters));
     pg_ltd_state_write($state);
     return is_file(pg_ltd_state_path()) ? '' : lang('The move could not be started: data/temp is not writable.');
 }

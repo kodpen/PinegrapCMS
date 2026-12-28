@@ -33,6 +33,7 @@ class state
 	public static $mails = array();
 	public static $holder = '';
 	public static $log = array();
+	public static $requests = array();
 }
 
 state::$input = json_decode((string) $argv[1], true) + array('proven' => true, 'session' => 0, 'cookie' => '', 'device' => null, 'mail' => 'sent', 'panel' => false);
@@ -63,6 +64,10 @@ function pg_auth_token_revoke($selector) { db("DELETE FROM auth_tokens WHERE sel
 function pg_panel_entry_open($user_id) { return state::$input['panel']; }
 function pg_staff_lang($build) { state::$holder = 'staff'; return $build(); }
 function pg_outside_mail_lang($person, $build) { state::$holder = $person; return $build(); }
+
+// The support requests' part has its own test (support_request_address_test.php).
+function pg_support_request_address_lines($user_id, $old_address) { state::$requests[] = 'lines ' . $user_id . ' ' . $old_address; }
+function pg_support_requests_follow_account($user_id) { state::$requests[] = 'follow ' . $user_id; }
 
 function email($properties)
 {
@@ -122,4 +127,5 @@ echo json_encode(array(
 	'mails'    => state::$mails,
 	'language' => state::$holder,
 	'log'      => state::$log,
+	'requests' => state::$requests,
 ));

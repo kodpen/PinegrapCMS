@@ -11,10 +11,14 @@
  *   "Lost on unfit goods" of the Returns screen (pg_return_goods_figures()).
  *   Units whose cost still stands in the cost of goods sold are taken off:
  *   the sale is in the report and no return invoice took its cost back, so
- *   they would be counted twice.
+ *   they would be counted twice. An order without an invoice holds no cost of
+ *   a unit given back before it was sent.
  * - Returns refunded without the goods (pg_return_goods_not_back()): every
  *   unit, in the month of the refund, less the same units whose cost still
  *   stands in the cost of goods sold.
+ *   The units of an order whose goods were sent again at no price are in
+ *   neither: the whole cost of what that order took is in a line of its own
+ *   (includes/erp/profit_goods_sent_again.php).
  * - Stock counts: the differences of the counts applied, in the month they
  *   were applied, as the count's screen values them (stock_count_value.php).
  *   Pieces found lower the line.
@@ -42,6 +46,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_value.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_sent_again.php');
 
 /**
  * The goods lost in a period.
@@ -67,7 +72,7 @@ function erp_profit_goods_lost($from, $to, $orders)
         $read = function ($from, $where, $to) {
             return array_merge(pg_return_goods_figures($from, true, $where, $to)['lines'], pg_return_goods_not_back($from, true, $where, $to)['lines']);
         };
-        $lines = $read($start, '', $end);
+        $lines = $read($start, 'NOT ' . erp_profit_goods_sent_again_sql(), $end);
         $sales = erp_profit_goods_lost_sales(array_column($lines, 'order_id'), $orders);
 
         // Return invoices take units back at any time: the returns received
@@ -89,10 +94,12 @@ function erp_profit_goods_lost($from, $to, $orders)
             }
         }
 
-        $picks = !pg_stock_ready() ? array() : (array) db_items("SELECT m.delta, m.created_at, c.avg_cost
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
+        $picks = !pg_stock_ready() ? array() : (array) db_items("SELECT m.delta, m.created_at, " . pg_stock_cost_columns('avg_cost', 'c') . "
             FROM stock_moves m
             LEFT JOIN erp_product_costs c ON c.product_id = m.product_id
-            WHERE m.created_at BETWEEN '" . $start . "' AND '" . $end . "' AND m.reason = 'count' AND m.delta <> 0");
+            WHERE m.created_at BETWEEN '" . $start . "' AND '" . $end . "' AND m.reason = 'count' AND m.delta <> 0
+                AND NOT " . pg_stock_supplier_held_where('m.product_id'));
     }
 
     return erp_profit_goods_lost_fold($lines, $counts, $picks, BASE_CURRENCY_CODE);
@@ -102,12 +109,13 @@ function erp_profit_goods_lost($from, $to, $orders)
  * For the orders of returned goods, whose sale has its cost of goods in the
  * report: the invoice that stands for the order, or the order itself while
  * it has none and the report counts such orders. And what the return
- * invoices took back of each, a set by its parts.
+ * invoices took back of each, a set by its parts; of an order without an
+ * invoice, the returned units its cost of goods leaves out.
  *
  * @param int[] $order_ids
  * @param bool  $orders   erp_profit_goods_lost()'s
  * @return array ['sales' => order id => invoice id, or 'o' and the order's id,
- *                'taken' => invoice id => product id => units]
+ *                'taken' => invoice id, or 'o' and the order's id => product id => units]
  */
 function erp_profit_goods_lost_sales(array $order_ids, $orders)
 {
@@ -131,9 +139,14 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
         }
 
         if ($orders) {
-            foreach ((array) db_values("SELECT orders.id FROM orders WHERE orders.id IN (" . $in . ") AND " . erp_profit_order_open_sql()) as $id) {
-                $found['sales'][(int) $id] = 'o' . (int) $id;
+            $open = (array) db_items("SELECT orders.id, " . (pg_schema_has('orders', 'refunded_amount') ? 'orders.refunded_amount' : '0') . " AS refunded_amount
+                FROM orders WHERE orders.id IN (" . $in . ") AND " . erp_profit_order_open_sql());
+
+            foreach ($open as $order) {
+                $found['sales'][(int) $order['id']] = 'o' . (int) $order['id'];
             }
+
+            $found['taken'] += erp_profit_goods_lost_unsent($open);
         }
 
         if (!$invoices) {
@@ -152,9 +165,115 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
             GROUP BY i.parent_invoice_id, COALESCE(c.product_id, sold.product_id)") as $row) {
             $found['taken'][(int) $row['parent_invoice_id']][(int) $row['product_id']] = (int) round((float) $row['units']);
         }
+
+        if (!$components || !erp_stock_ready()) {
+            continue;
+        }
+
+        foreach (erp_profit_goods_lost_kept($invoices) as $invoice_id => $kept) {
+            foreach ($kept as $product_id => $units) {
+                $found['taken'][$invoice_id][$product_id] = max(0, ($found['taken'][$invoice_id][$product_id] ?? 0) - $units);
+            }
+        }
     }
 
     return $found;
+}
+
+/**
+ * The units of returned sets the buyer kept, by the return invoices of these
+ * invoices: what the sale's own move sent out for the returned sets, less what
+ * the return's moves took back. A return line without any move was issued
+ * before stock was kept and says nothing.
+ *
+ * @param int[] $invoices sales invoice ids, not empty
+ * @return array sales invoice id => product id => units
+ */
+function erp_profit_goods_lost_kept(array $invoices)
+{
+    $kept = array();
+
+    foreach ((array) db_items("SELECT i.parent_invoice_id, sale.product_id,
+            SUM(sale.quantity * back.quantity / sold.quantity
+                - COALESCE((SELECT SUM(m.quantity) FROM erp_stock_moves m
+                    WHERE m.line_id = back.id AND m.kind = 'sales_return' AND m.product_id = sale.product_id), 0)) AS units
+        FROM erp_invoices i
+        INNER JOIN erp_invoice_items back ON back.invoice_id = i.id
+        INNER JOIN erp_invoice_items sold ON sold.id = back.parent_line_id AND sold.quantity > 0
+        INNER JOIN erp_stock_moves sale ON sale.line_id = sold.id AND sale.kind = 'sale'
+        WHERE i.parent_invoice_id IN (" . implode(',', array_map('intval', $invoices)) . ") AND i.doc_type = 'return' AND i.status NOT IN ('draft', 'cancelled')
+            AND EXISTS (SELECT 1 FROM erp_invoice_item_components c WHERE c.line_id = sold.id)
+            AND EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.line_id = back.id AND r.kind = 'sales_return')
+        GROUP BY i.parent_invoice_id, sale.product_id") as $row) {
+        $units = (int) round((float) $row['units']);
+
+        if ($units > 0) {
+            $kept[(int) $row['parent_invoice_id']][(int) $row['product_id']] = $units;
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * The returned units of orders without an invoice that never left the shop:
+ * erp_profit_order_lines() takes them off the cost of goods, so no sale holds
+ * their cost. A unit the order screen refunded with no return is not one of
+ * them. A set by its parts.
+ *
+ * @param array $orders orders rows: id, refunded_amount
+ * @return array 'o' and the order's id => product id => units
+ */
+function erp_profit_goods_lost_unsent(array $orders)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
+
+    // One read answers both: what never left, and what did.
+    $sent = array();
+    $orders = erp_order_profit_with_unsent($orders, function (array $ids) use (&$sent) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+        $sent = pg_orders_units_to_send($ids, 1);
+
+        return $sent;
+    });
+    $unsent = array_filter(array_column($orders, 'unsent', 'id'));
+
+    if (!$unsent) {
+        return array();
+    }
+
+    $back = array();
+
+    foreach (pg_orders_units_refunded(array_map('intval', array_keys($unsent))) as $order_id => $lines) {
+        foreach ($lines as $line_id => $units) {
+            // The units that left are the first a return brings back.
+            $back[$line_id] = min((int) ($unsent[$order_id][$line_id] ?? 0),
+                max(0, $units['returned'] - (int) ($sent[$order_id][$line_id]['sent'] ?? 0)));
+        }
+    }
+
+    $back = array_filter($back);
+    $taken = array();
+
+    if (!$back) {
+        return $taken;
+    }
+
+    $sets = pg_schema_has('order_item_components');
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.order_id, " . ($sets
+            ? "COALESCE(c.product_id, order_items.product_id) AS product_id, COALESCE(c.quantity, 1) AS each_set"
+            : "order_items.product_id, 1 AS each_set") . "
+        FROM order_items" . ($sets ? "
+        LEFT JOIN order_item_components c ON c.order_item_id = order_items.id" : '') . "
+        WHERE order_items.id IN (" . implode(',', array_keys($back)) . ")") as $row) {
+        $sale = 'o' . (int) $row['order_id'];
+        $product_id = (int) $row['product_id'];
+        $taken[$sale][$product_id] = ($taken[$sale][$product_id] ?? 0) + $back[(int) $row['id']] * max(1, (int) $row['each_set']);
+    }
+
+    return $taken;
 }
 
 /**
@@ -223,7 +342,7 @@ function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $
 
     foreach ($lines as $line) {
         $held = ($line['held'] >= $line['units']) ? $line['lost']
-            : (int) pg_round_to_step($line['held'] * $line['cost'], pg_currency_minor_step($currency));
+            : (int) pg_round_to_step(pg_stock_cost_total($line['cost'], $line['held']), pg_currency_minor_step($currency));
         $part = empty($line['without_goods']) ? 'returns' : 'not_back';
         $returns[$part][$line['return_id']] = true;
         $lost[$part]['rows'] = count($returns[$part]);

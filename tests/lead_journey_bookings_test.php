@@ -68,6 +68,7 @@ function pg_booking_ready() { return true; }
 function pg_schema_has() { return true; }
 function pg_config_text() { return ''; }
 function check_edit_access($folder) { return true; }
+function pg_page_draft_judged_folders() { return array(); }
 function ws_viewer_folder_open($viewer, $folder) { return true; }
 function get_folders_that_user_has_access_to($user_id) { return array(); }
 function api_has_scope($scopes, $scope) { return in_array($scope, $scopes, true); }
@@ -104,6 +105,10 @@ function db_q($sql, $params = array())
 
 function db_items($sql)
 {
+	if (strpos($sql, 'user.user_contact') !== false) {
+		return array(array('user_id' => '5', 'user_role' => '3', 'edits_folder' => '0'));
+	}
+
 	if (strpos($sql, 'FROM lead_visits') !== false) {
 		return array(array('id' => '1', 'started_at' => (string) (time() - 86400), 'channel' => 'direct', 'campaign' => '', 'landing_page' => '/', 'pages' => '[]'));
 	}

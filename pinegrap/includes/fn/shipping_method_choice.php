@@ -52,9 +52,10 @@ function pg_shipping_method_choice($method_ids, $pickup_ids, $own)
  *
  * @param string $code 'arrival_date', 'address' or '' when neither is known to be the reason
  * @param bool   $left whether the single method left was selected instead
+ * @param bool   $none whether no method is left to choose: the page says so where the methods stand
  * @return string plain text
  */
-function pg_shipping_method_gone_text($code, $left = false)
+function pg_shipping_method_gone_text($code, $left = false, $none = false)
 {
     if ($code === 'arrival_date') {
         $text = lang('The shipping method you chose is not offered for this arrival date.');
@@ -62,6 +63,10 @@ function pg_shipping_method_gone_text($code, $left = false)
         $text = lang('The shipping method you chose is not offered for this address.');
     } else {
         $text = lang('The shipping method you chose is not offered any more.');
+    }
+
+    if ($none) {
+        return $text;
     }
 
     return $text . ' ' . ($left ? lang('The only one left has been selected.') : lang('Please choose another one.'));
@@ -91,6 +96,27 @@ function pg_shipping_method_choice_for($method_ids, $own, $recipient)
     }
 
     return $choice;
+}
+
+/**
+ * What the error of a refused order says about the method it was sent with. The
+ * page drawn after it lists the methods again and ticks the only one left, so
+ * the error says what that list says.
+ *
+ * @param array $check the refusal of check_shipping_method()
+ * @param array $offer the answer of get_shipping_methods() for the same recipient, the
+ *                     refused method sent as chosen_method_id
+ * @return string plain text
+ */
+function pg_shipping_method_refused_text($check, $offer)
+{
+    if ((($offer['status'] ?? '') !== 'success') || empty($offer['shipping_methods'])) {
+        return pg_shipping_method_gone_text((string) ($check['code'] ?? ''), false, true);
+    }
+
+    $notice = (string) ($offer['choice']['notice'] ?? '');
+
+    return ($notice !== '') ? $notice : (string) ($check['message'] ?? '');
 }
 
 /**

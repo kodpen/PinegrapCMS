@@ -36,6 +36,17 @@ if (!class_exists('db')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
 
 if (is_file(PG_FUNCTIONS_DIR . '/includes/designer_ai.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
@@ -86,6 +97,22 @@ function workspace_ai_step_size_load()
 		workspace_ai_step_size_call('ws_change_allowed') => 'true',
 		workspace_ai_step_size_call('ws_ai_variant_attributes_guide') => "'The shop\\'s attributes: Colour (attribute_id 1; option_id: Red 1, Blue 2, Green 3, Black 4); Size (attribute_id 2; option_id: S 5, M 6, L 7, XL 8)'",
 	)));
+	eval(workspace_ai_step_size_source('ws_bulk_guide', 'workspace_ai_step_size_bulk', array(
+		workspace_ai_step_size_call('ws_bulk_ready') => 'true',
+		workspace_ai_step_size_call('ws_bulk_delete_allowed') => 'true',
+		workspace_ai_step_size_call('ws_change_allowed') => 'true',
+	)));
+	eval(workspace_ai_step_size_source('ws_ai_change_kinds_allowed', 'workspace_ai_step_size_allowed', array(
+		workspace_ai_step_size_call('ws_change_allowed') => 'true',
+	)));
+	eval(workspace_ai_step_size_source('ws_ai_change_kinds_rules', 'workspace_ai_step_size_rules', array(
+		'/ws_ai_changes_guide\(/' => 'workspace_ai_step_size_changes(',
+		'/ws_bulk_guide\(/' => 'workspace_ai_step_size_bulk(',
+	)));
+	eval(workspace_ai_step_size_source('ws_ai_change_kinds_start', 'workspace_ai_step_size_start', array(
+		'/ws_ai_change_kinds_allowed\(/' => 'workspace_ai_step_size_allowed(',
+		'/ws_ai_change_kinds_rules\(/' => 'workspace_ai_step_size_rules(',
+	)));
 	eval(workspace_ai_step_size_source('ws_ai_change_tool_guide', 'workspace_ai_step_size_change_tool', array(
 		'/ws_ai_changes_guide\(/' => 'workspace_ai_step_size_changes(',
 	)));
@@ -96,7 +123,11 @@ function workspace_ai_step_size_load()
 		workspace_ai_step_size_call('ws_report_ai_offered') => 'array_keys(ws_report_ai_catalogue())',
 		"/ws_talk_channel_read\(\\\$row\)\[1\] === ''/" => 'false',
 		'/ws_ai_change_tool_guide\(/' => 'workspace_ai_step_size_change_tool(',
-		'/ws_bulk_guide\(\$asker\)/' => "str_repeat('Bulk guide. ', 170)",
+		// The word "drafts" is there in the asker's own talk, the larger first step.
+		'/ws_ai_draft_reads_told\(\$tools, \$row\)/' => 'ws_ai_draft_reads_added($tools)',
+		'/ws_bulk_guide\(/' => 'workspace_ai_step_size_bulk(',
+		// 3D drawings for a canvas ask the site's licence and its kept state.
+		workspace_ai_step_size_call('pg_drawing_3d_offered') => 'false',
 		// The channel tools come only when the request's words ask for them.
 		workspace_ai_step_size_call('ws_ai_channel_tools') => 'array()',
 		// The look at the screen is offered while the asker's switch is on.
@@ -180,6 +211,80 @@ function test_workspace_ai_step_size_first_step_half()
 	pg_assert_true(workspace_ai_step_size_chars($system, $message, $offered) < workspace_ai_step_size_chars($system, $message, $all), 'fewer than every tool');
 }
 
+// What propose_change says on a site with every kind there is, read in a
+// process of its own (tests/helpers/change_kinds_all.php).
+function workspace_ai_step_size_guides()
+{
+	static $guides = null;
+
+	if ($guides === null) {
+		$guides = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/change_kinds_all.php') . ' guides 2>&1'), true);
+	}
+
+	return (array) $guides;
+}
+
+// A request that may change something is sent the change tools with the key of
+// each kind and the rules of the kinds it names: at most 20,000 characters
+// more than a step without them. On a site with every kind it is held at
+// 13,000 while no rules are told; those take at most WS_AI_CHANGE_KINDS_ROOM.
+function test_workspace_ai_step_size_change_step()
+{
+	workspace_ai_step_size_load();
+
+	$row = array('id' => 1, 'requested_by' => 3, 'channel_id' => 5, 'note_id' => 0, 'task_id' => 0);
+	$size = function ($kinds, $groups) use ($row) {
+		return strlen((string) json_encode(ws_ai_tools_pick(workspace_ai_step_size_tools($row + (($kinds === null) ? array() : array('change_kinds' => $kinds))), $groups), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+	};
+	$bare = $size(array(), array());
+
+	foreach (array(
+		'Deneme Kask ürününün stokunu 20 yap.' => 'stock',
+		'Yeni yıl için yüzde 10 indirim kuponu oluştur.' => 'offer',
+		'Kırmızı kupanın fiyatını 90 yap' => 'product',
+		'Move the event to Friday' => 'calendar_event',
+		'Onu cumaya al' => '',
+	) as $request => $kind) {
+		$kinds = workspace_ai_step_size_start($row, array('id' => 3), $request, $request, '');
+		pg_assert_true(($kind === '') ? !$kinds : in_array($kind, $kinds, true), $request . ': ' . implode(', ', $kinds));
+		$more = $size($kinds, array('change')) - $bare;
+		pg_assert_true($more <= 20000, $request . ': ' . $more . ' characters more than a bare step');
+	}
+
+	// Every kind of the site at once names each, and tells no more than fits.
+	$all = array_keys(workspace_ai_step_size_allowed(array('id' => 3), 5));
+	$kinds = workspace_ai_step_size_start($row, array('id' => 3), str_replace('_', ' ', implode(' ', $all)), '', '');
+	pg_assert_true($size($kinds, array('change')) - $bare <= 20000, 'a request that names every kind: ' . count($kinds));
+
+	foreach (workspace_ai_step_size_tools($row + array('change_kinds' => array())) as $tool) {
+		if ($tool['function']['name'] === 'propose_change') {
+			foreach ($all as $name) {
+				pg_assert_same(1, preg_match('/[:,] ' . $name . '(?=[ ,\n])/', $tool['function']['description']), $name . ' is named');
+			}
+		}
+	}
+
+	$json = function ($text) {
+		return strlen((string) json_encode($text, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+	};
+	$guides = workspace_ai_step_size_guides();
+	$keys = (int) round(array_sum(array_map('strlen', array_keys($guides['kinds']))) / count($guides['kinds'])) + 2;
+	$rules = (int) round(array_sum(array_map('strlen', $guides['told'])) / count($guides['told']));
+	$rest = $size(array(), array('change')) - $bare - $json(workspace_ai_step_size_change_tool(array('id' => 3), 5, false, array()));
+	$more = $rest + $json($guides['short']);
+	$every = $rest + $json($guides['every']);
+	$cost = 'one more kind costs its key, about ' . $keys . ' characters, and its rules, about ' . $rules . ', only in a request that starts with it (at most ' . WS_AI_CHANGE_KINDS_ROOM . ' together)';
+
+	pg_assert_true(count($guides['kinds']) > count($all) + 40, 'every kind there is');
+	pg_assert_true($json($guides['short']) <= 5000, 'the guide of propose_change with no kind told: ' . $json($guides['short']) . ' characters of 5,000 for ' . count($guides['kinds']) . ' kinds; ' . $cost);
+	pg_assert_true($more <= 13000, 'a step with no kind told: ' . $more . ' characters of 13,000; ' . $cost);
+
+	// Over the 20,000 above: a request made up to name each of a hundred kinds
+	// fills the whole room of the rules, on top of every key. No request a
+	// person writes does; the figure is held so that it does not grow unseen.
+	pg_assert_true($every <= 20700, 'a request that names every kind there is: ' . $every . ' characters of 20,700; ' . $cost);
+}
+
 // The system text carries no changes guide and no tool's how-to; those are
 // in the tools' descriptions, so the text is the same for every request of
 // a talk whatever its words.
@@ -204,7 +309,7 @@ function test_workspace_ai_step_size_system_text()
 
 	pg_assert_contains('Records whose changes you may propose', $tools['propose_change'], 'the guide comes with propose_change');
 	pg_assert_contains('red mug', $tools['propose_change'], 'with its example');
-	pg_assert_contains('Bulk guide.', $tools['propose_bulk_change'], 'the bulk guide with its tool');
+	pg_assert_contains('call propose_bulk_change once instead of', $tools['propose_bulk_change'], 'the bulk guide with its tool');
 	pg_assert_contains('remind the team tomorrow at 10', $tools['propose_scheduled_action']);
 	pg_assert_contains('send flow_id with changes', $tools['propose_flow']);
 	pg_assert_contains('<#page:ID>', $tools['read_page']);

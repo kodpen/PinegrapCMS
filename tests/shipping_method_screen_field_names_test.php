@@ -107,6 +107,7 @@ function test_shipping_method_screen_field_names_unchanged()
 		'po_box',
 		'protected',
 		'realtime_rate',
+		'rename_unsaid',
 		'service',
 		'start_time',
 		'status',
@@ -136,7 +137,7 @@ function test_shipping_method_screen_field_names_expanded()
 {
 	$names = pg_shipping_method_screen_field_names_expanded();
 
-	pg_assert_same(70, count($names), 'every posted name, the loops expanded');
+	pg_assert_same(71, count($names), 'every posted name, the loops expanded');
 
 	foreach (array('handle_sun', 'ship_sat', 'available_on_sunday', 'available_on_sunday_cutoff_time', 'item_rate_first_item_excluded', 'base_rate_4_subtotal', 'base_rate_2') as $name) {
 		pg_assert_true(in_array($name, $names, true), $name . ' is posted');

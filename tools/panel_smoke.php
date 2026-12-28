@@ -266,7 +266,8 @@ function panel_smoke_read_from($path, $offset)
 	return (string) file_get_contents($path, false, null, $offset);
 }
 
-if (!defined('PG_TEST_RUNNER')) {
+// tools/site_smoke.php loads this file for its functions.
+if (!defined('PG_TEST_RUNNER') && (realpath($argv[0]) === __FILE__)) {
 	$command = isset($argv[1]) ? $argv[1] : '';
 
 	if (($command === 'urls') && isset($argv[3])) {

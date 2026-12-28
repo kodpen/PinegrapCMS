@@ -184,7 +184,7 @@ function test_customer_value_top_csv()
 	$csv = substr($screen, strpos($screen, "=== 'top'"));
 
 	pg_assert_true(strpos($csv, '!$may_see_names') < strpos($csv, 'pg_csv_download_start('), 'refused without the contacts right');
-	pg_assert_true(strpos($csv, '!$may_see_names') < strpos($csv, 'pg_customer_value_order_names('), 'no name read before the check');
+	pg_assert_true(strpos($csv, '!$may_see_names') < strpos($csv, 'pg_customer_value_top_names('), 'no name read before the check');
 }
 
 // The route reads orders; names need customers:read as well.
@@ -207,7 +207,7 @@ function test_customer_value_api_route()
 	$handler = cv_groups_test_source('api_reports_customer_value');
 
 	pg_assert_true(strpos($handler, "'customers:read'") !== false, 'names asked of customers:read');
-	pg_assert_true(strpos($handler, '$names_shown') < strpos($handler, 'pg_customer_value_order_names('), 'names read only when shown');
+	pg_assert_true(strpos($handler, '$names_shown') < strpos($handler, 'pg_customer_value_top_names('), 'names read only when shown');
 }
 
 // The answer: names only when shown, cells with their group, a summary not

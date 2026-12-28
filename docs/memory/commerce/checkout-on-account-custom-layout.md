@@ -11,7 +11,7 @@ module: checkout_on_account
 - Symptom fixed: a shop with the starter site's checkout turned the setting on and its customers were offered the card only.
 
 ## May the account be the only way to pay?
-- Yes, in the system layout and in a custom one that prints it: it opens the payment section by itself, with the card, PayPal, offline payment and gift cards off (#18785). An older layout file still says there is no payment method.
+- Yes, in the system layout and in a custom one that prints it: it opens the payment section by itself, with every other method and gift cards off (#18785). An older layout file still says there is no payment method.
 - The order preview widget follows the same rule (`pg_op_offer_on_account()`, #18865); before, it offered the account only beside another method and such a shop's buyer could not finish the order.
 - Neither layout, nor the Express Order widget (#18870), offers it with a recurring line; the submit refuses it.
 

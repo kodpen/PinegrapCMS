@@ -38,10 +38,13 @@ if (!defined('ERP_NEXT_NUMBER_DIGITS')) {
  *
  * held: the condition that finds the documents holding numbers of the series;
  * invoices and returns share one table, whose unique key begins with the
- * direction. Purchase invoices are not here: the number that counts on them
- * is the supplier's. Receipts and payments take no number from a series.
+ * direction. last: the column the last document of a series is found by. A
+ * receipt keeps no number column, but its rows are written one after another
+ * under the counter's lock, so the one with the highest id holds the highest
+ * number. Purchase invoices are not here: the number that counts on them is
+ * the supplier's.
  *
- * @return array  key => doc_kind, table, held, label
+ * @return array  key => doc_kind, table, held, label; last where it is not number
  */
 function erp_next_number_kinds()
 {
@@ -54,6 +57,8 @@ function erp_next_number_kinds()
         'waybill' => array('doc_kind' => 'waybill', 'table' => 'erp_waybills', 'held' => '', 'label' => lang('Next delivery note number')),
         'quote' => array('doc_kind' => 'proforma', 'table' => 'erp_quotes', 'held' => '', 'label' => lang('Next quote number')),
         'purchase_order' => array('doc_kind' => 'purchase_order', 'table' => 'erp_purchase_orders', 'held' => '', 'label' => lang('Next purchase order number')),
+        'receipt' => array('doc_kind' => 'collection', 'table' => 'erp_cash_transactions', 'held' => "doc_type = 'collection'", 'last' => 'id', 'label' => lang('Next receipt number')),
+        'payment' => array('doc_kind' => 'payment', 'table' => 'erp_cash_transactions', 'held' => "doc_type = 'payment'", 'last' => 'id', 'label' => lang('Next payment number')),
     );
 }
 
@@ -83,6 +88,10 @@ function erp_next_number_series($key, $invoice_series)
             return erp_quote_series($invoice_series);
         case 'purchase_order':
             return erp_purchase_order_series($invoice_series);
+        case 'receipt':
+            return erp_receipt_series('collection', $invoice_series);
+        case 'payment':
+            return erp_receipt_series('payment', $invoice_series);
         default:
             return $invoice_series;
     }
@@ -95,15 +104,17 @@ function erp_next_number_series($key, $invoice_series)
  * @param array  $kind    of erp_next_number_kinds()
  * @param string $series
  * @param int    $row     erp_number_years()['row']
- * @return array|null ['number' => int (0 for none), 'full' => string]; null
- *                    when the documents could not be read
+ * @return array|null ['number' => int (0 for none; the kind's last column),
+ *                    'full' => string]; null when the documents could not be
+ *                    read
  */
 function erp_next_number_used($kind, $series, $row)
 {
-    $result = erp_query("SELECT number, full_number FROM " . $kind['table'] . "
+    $last = $kind['last'] ?? 'number';
+    $result = erp_query("SELECT " . $last . " AS number, full_number FROM " . $kind['table'] . "
         WHERE " . (($kind['held'] !== '') ? $kind['held'] . " AND " : "") . "series = '" . escape($series) . "'
           AND issue_year = '" . (int) $row . "'
-        ORDER BY number DESC
+        ORDER BY " . $last . " DESC
         LIMIT 1");
 
     if ($result === false) {
@@ -556,7 +567,7 @@ function erp_next_number_other_fields($invoice_series, $style)
     return ($fields === '') ? '' : '
                     <div class="col-12">' . pg_sub_fold(
             lang('Next numbers of the other documents'),
-            lang('Returns, delivery notes, quotes, purchase orders'),
+            lang('Returns, delivery notes, quotes, purchase orders, receipts, payments'),
             '<div class="row gy-5">' . $fields . '
                     </div>',
             'erp_next_numbers'

@@ -282,9 +282,10 @@ function _coc_run($is_admin, $ask, $reason)
 	@mkdir($dir . '/includes/fn', 0777, true);
 	// The module itself is stood in for below.
 	file_put_contents($dir . '/includes/fn/customer_order_cancel.php', '');
+	file_put_contents($dir . '/includes/fn/refund_money_elsewhere.php', '');
 	$code = "define('PG_FUNCTIONS_DIR', " . var_export($dir, true) . ");\n"
 		. "function lang(\$t) { return is_array(\$t) ? \$t['string'] : \$t; }\nfunction e(\$t) { return \$t; }\nfunction pg_staff_lang(\$f) { return \$f(); }\n"
-		. "function pg_order_cancel_reason_text(\$r) { return \$r; }\nfunction pg_schema_has() { return true; }\nfunction pg_payment_provider_select() { return ''; }\n"
+		. "function pg_order_cancel_reason_text(\$r) { return \$r; }\nfunction pg_schema_has() { return true; }\nfunction pg_order_cancel_received() { return null; }\nfunction pg_payment_provider_select() { return ''; }\n"
 		. "function pg_order_status_move() { return 'move'; }\nfunction db_item() { return array('id' => 5, 'status' => 'complete', 'total' => 100, 'paid_at' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'T'); }\n"
 		. "function pg_customer_order_cancel_answer() { return array('can' => " . (($reason === '') ? 'true' : 'false') . ", 'reason' => " . var_export($reason, true) . ", 'line' => 'X', 'url' => '', 'unread' => false); }\n"
 		. "function pg_customer_order_cancel_text(\$a) { return 'why ' . \$a['reason']; }\n"
@@ -298,6 +299,7 @@ function _coc_run($is_admin, $ask, $reason)
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
 	unlink($file);
 	unlink($dir . '/includes/fn/customer_order_cancel.php');
+	unlink($dir . '/includes/fn/refund_money_elsewhere.php');
 	rmdir($dir . '/includes/fn');
 	rmdir($dir . '/includes');
 	rmdir($dir);
@@ -345,13 +347,16 @@ function _coc_refund($switch, $unread, $attempt = null, array $order = array(), 
 	$dir = sys_get_temp_dir() . '/pgcocr' . getmypid();
 	@mkdir($dir . '/includes/fn', 0777, true);
 	file_put_contents($dir . '/includes/fn/refund_money_elsewhere.php', '');
+	// An order that no return paid and no exchange took from.
+	file_put_contents($dir . '/includes/fn/order_return_paid.php', '<?php function pg_order_exchanged_away() { return 0; } function pg_order_money_asked($o) { return (int) $o["total"]; } function pg_order_cancel_plan_kept($plan) { return $plan; }');
+	file_put_contents($dir . '/includes/fn/order_refund_attempts.php', '<?php function pg_refund_attempt_open() { return null; }');
 	$order += array('id' => 5, 'total' => 5000, 'refunded_amount' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'T', 'paid_at' => 900, 'uncharged' => false);
 	$file = $dir . '/run.php';
 	file_put_contents($file, "<?php\ndefine('PG_FUNCTIONS_DIR', " . var_export($dir, true) . ");\ndefine('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND', " . var_export($switch, true) . ");\n"
 		. "\$asked = false;\n\$order = " . var_export($order, true) . ";\n"
 		. "function pg_payment_cancel_driver() { return " . var_export($driver, true) . "; }\nfunction pg_order_card_uncharged(\$o) { return \$o['uncharged']; }\n"
 		. "function pg_order_payment_may_pend(\$m) { return \$m === 'PayPal Checkout'; }\nfunction pg_refund_elsewhere() { global \$asked; \$asked = true; return array('amount' => " . (int) $elsewhere . "); }\n"
-		. "function pg_schema_has() { return true; }\nfunction pg_payment_provider_select() { return ''; }\nfunction db_item() { global \$order; return \$order; }\n"
+		. "function pg_schema_has() { return true; }\nfunction pg_order_cancel_received() { return null; }\nfunction pg_payment_provider_select() { return ''; }\nfunction db_item() { global \$order; return \$order; }\n"
 		. pg_test_function_source('pg_refund_elsewhere_asks')
 		. "\n" . pg_test_function_source('pg_order_cancel_payment_plan')
 		. "\n" . pg_test_function_source('pg_order_cancel_row')
@@ -363,6 +368,8 @@ function _coc_refund($switch, $unread, $attempt = null, array $order = array(), 
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
 	unlink($file);
 	unlink($dir . '/includes/fn/refund_money_elsewhere.php');
+	unlink($dir . '/includes/fn/order_return_paid.php');
+	unlink($dir . '/includes/fn/order_refund_attempts.php');
 	rmdir($dir . '/includes/fn');
 	rmdir($dir . '/includes');
 	rmdir($dir);

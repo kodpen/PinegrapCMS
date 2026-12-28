@@ -51,17 +51,20 @@ function db_item($sql) { return (strpos($sql, 'custom_form_pages') !== false) ? 
 function db_items($sql) { return array(); }
 function db_q($sql, $params = array()) { return true; }
 function pg_form_page_sql($alias) { return '1'; }
+function pg_schema_has($table, $column = '') { return true; }
 function pg_record_revisions_forget($id) {}
 function generate_form_reference_code() { return 'K4M9QZ'; }
 function create_auto_email_campaigns($request) { $GLOBALS['campaigns'][] = $request; }
 function pg_announce($event, $data = array(), $options = array()) { $GLOBALS['told'][] = array($event, $data, $options); return 0; }
 require $pg_dir . '/includes/fn/order_completion.php';
+preg_match('/^function pg_event_number\(.*?^}/ms', file_get_contents($pg_dir . '/includes/fn/events.php'), $m);
+eval($m[0]);
 $source = file_get_contents($pg_dir . '/includes/fn/order_completion.php');
 preg_match('/^function pg_order_complete_line_form_create\(.*?^}/ms', $source, $m);
 eval(str_replace(array('mysqli_insert_id(db::$con)', 'pg_order_complete_line_form_create('), array('2210', 'form_create_under_test('), $m[0]));
 $line = array('order_item_id' => '91', 'product_id' => '5', 'quantity' => '1', 'submit_form_custom_form_page_id' => '4',
 	'submit_form_update' => 1, 'submit_form_update_where_field' => 'reference_code', 'submit_form_update_where_value' => 'X');
-$order = array('id' => 40, 'user_id' => '', 'contact_id' => '884', 'billing_email_address' => 'ada@example.com');
+$order = array('id' => 40, 'order_number' => 1729, 'user_id' => '', 'contact_id' => '884', 'billing_email_address' => 'ada@example.com');
 $out = array();
 PHP
 		. "\n" . $script . "\n" . 'echo json_encode($out);');
@@ -89,7 +92,7 @@ PHP
 
 	pg_assert_same(array(array('form.submitted', array(
 		'id' => 2210, 'form_id' => 4, 'form_name' => 'Warranty', 'reference_code' => 'K4M9QZ', 'contact_id' => 884,
-		'source' => 'order', 'order_id' => 40, 'order_item_id' => 91,
+		'source' => 'order', 'order_id' => 40, 'order_number' => '1729', 'order_item_id' => 91,
 	), array())), $run['told'] ?? $run, 'once, with its order and line, heard by the surveys too');
 	pg_assert_same(1, $run['campaigns'], 'the profiles start as before');
 	pg_assert_same(true, array_key_exists('contact_id', $run['nobody']) && ($run['nobody']['contact_id'] === null), 'no contact');
@@ -172,7 +175,7 @@ function test_order_form_submitted_event_says_its_source_at_every_door()
 function test_order_form_submitted_event_condition_on_the_source()
 {
 	$outputs = array_column(ws_flow_event_outputs()['form.submitted'], null, 'key');
-	pg_assert_same(array('source', 'order_id'), array_keys($outputs));
+	pg_assert_same(array('source', 'source_text', 'order_id', 'order_number'), array_keys($outputs));
 	pg_assert_same(ws_flow_form_sources(), $outputs['source']['values']);
 
 	$graph = array('nodes' => array(array('id' => 'start', 'kind' => 'event', 'label' => 'Sent', 'config' => array('event' => 'form.submitted', 'page_id' => 4))), 'edges' => array());

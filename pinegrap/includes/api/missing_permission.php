@@ -109,7 +109,7 @@ function api_missing_map($schema, $scopes, $facts, $money = true) {
 
 	foreach ((array)$schema as $route) {
 
-		$scope = isset($route['scope']) ? (string)$route['scope'] : '';
+		$scope = api_route_scope($route, $scopes);
 
 		if (!isset($route['id']) || !empty($route['public']) || ($scope === '') || api_has_scope($scopes, $scope)) {
 
@@ -117,7 +117,7 @@ function api_missing_map($schema, $scopes, $facts, $money = true) {
 
 		}
 
-		if (isset($route['mcp']) && (($route['mcp'] === false) || ($route['mcp'] === 'agent'))) {
+		if (isset($route['mcp']) && (($route['mcp'] === false) || in_array($route['mcp'], array('agent', 'claude'), true))) {
 
 			continue;
 

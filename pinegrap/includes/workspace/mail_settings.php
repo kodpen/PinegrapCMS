@@ -20,7 +20,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
-
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_add.php');
 
 /**
@@ -681,16 +680,18 @@ function ws_mail_box_channels($viewer)
 }
 
 /**
- * What the card says after an .eml was brought in.
+ * What the card says after an .eml was brought in. Pure.
  *
- * @param array $result ws_mail_ingest()
+ * @param array      $result ws_mail_ingest()
+ * @param array|null $box    the mailbox it went to: one kept in no channel
+ *                           has none to look in
  * @return array notice (bool), text
  */
-function ws_mail_ingest_message($result)
+function ws_mail_ingest_message($result, $box = null)
 {
     switch ((string) $result['status']) {
         case 'stored':
-            return array('notice' => true, 'text' => lang('The e-mail was brought into its channel.'));
+            return array('notice' => true, 'text' => (ws_mail_box_kept_in($box) === 'mailbox') ? lang('The e-mail was brought into the mailbox.') : lang('The e-mail was brought into its channel.'));
 
         case 'duplicate':
             return array('notice' => true, 'text' => lang('This e-mail is already in the mailbox.'));
@@ -911,7 +912,7 @@ function ws_mail_settings_post($viewer, $action, $liveform, $input = null, $file
         }
 
         $result = ws_mail_ingest((string) file_get_contents((string) $file['tmp_name']), $box);
-        $said = ws_mail_ingest_message($result);
+        $said = ws_mail_ingest_message($result, $box);
 
         if ($said['notice']) {
             $liveform->add_notice($said['text']);
@@ -954,7 +955,7 @@ function ws_mail_settings_post($viewer, $action, $liveform, $input = null, $file
             return;
         }
 
-        $liveform->add_notice(lang(array('string' => 'Connected: {var:1} e-mails in {var:2}.', 'vars' => array(pg_format_number($result['exists'], 0), h((string) $box['folder'])))));
+        $liveform->add_notice(lang(array('string' => 'Connected: {var:1} e-mail{suffix:1} in {var:2}.', 'vars' => array(pg_format_number($result['exists'], 0), h((string) $box['folder'])), 'suffix' => ((int) $result['exists'] === 1) ? '' : 's')));
 
         if ($filled) {
             $liveform->add_notice(lang(array('string' => 'The checking server was set to {var:1}, the name the newest e-mail was checked under.', 'vars' => $result['auth_server'])));
@@ -2411,7 +2412,7 @@ function ws_mail_settings_card($self_url, $viewer, $form = null)
         // The list's rows, or its empty state (the Design examples' "A
         // list's empty state"); a box Add a mailbox left before Finish
         // first (ws_mail_add_waiting_row()).
-        $waiting = (function_exists('ws_mail_add_waiting_row') && empty($_GET['search'])) ? ws_mail_add_waiting_row(ws_mail_add_pending(), $form) : '';
+        $waiting = empty($_GET['search']) ? ws_mail_add_waiting_row(ws_mail_add_pending(), $form) : '';
         $rows = ($boxes || ($waiting !== '')) ? '<div class="pg-card-inner ws-agset-list">' . $waiting . ($boxes ? $rows : '') . '</div>'
             : '<div class="pg-card-inner"><div class="ws-empty py-5"><i class="bi bi-inbox" aria-hidden="true"></i>' . h(lang('No mailbox yet.')) . '</div></div>';
 
@@ -2719,23 +2720,23 @@ function ws_mail_settings_rows($viewer, $boxes, $list, $form)
             'html' => '<div class="pg-card-inner connections-list">' . $accounts . '</div>');
     }
 
-    if (function_exists('ws_mail_rules_html')) {
-        $count = 0;
-        $support = false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');
 
-        foreach ($boxes as $box) {
-            if (ws_mail_rule_box_ok($box)) {
-                $support = true;
-                $count += count(ws_mail_rules($box));
-            }
+    $count = 0;
+    $support = false;
+
+    foreach ($boxes as $box) {
+        if (ws_mail_rule_box_ok($box)) {
+            $support = true;
+            $count += count(ws_mail_rules($box));
         }
-
-        $html = ws_mail_rules_html($boxes, $support ? ws_mail_rule_people() : array(), $form);
-        $rows[] = array('key' => 'ws-mail-rules', 'name' => lang('Incoming mail rules'), 'icon' => 'bi-funnel', 'tone' => '',
-            'line' => !$support ? lang('Rules work in a support box.') : (($count === 0) ? lang('No rules yet.') : (($count === 1) ? lang('1 rule') : lang(array('string' => '{var:1} rules', 'vars' => $count)))),
-            'pill' => null, 'attention' => false,
-            'html' => ($html !== '') ? $html : '<p class="pg-text-meta">' . h(lang('Rules work in a support box.')) . '</p>');
     }
+
+    $html = ws_mail_rules_html($boxes, $support ? ws_mail_rule_people() : array(), $form);
+    $rows[] = array('key' => 'ws-mail-rules', 'name' => lang('Incoming mail rules'), 'icon' => 'bi-funnel', 'tone' => '',
+        'line' => !$support ? lang('Rules work in a support box.') : (($count === 0) ? lang('No rules yet.') : (($count === 1) ? lang('1 rule') : lang(array('string' => '{var:1} rules', 'vars' => $count)))),
+        'pill' => null, 'attention' => false,
+        'html' => ($html !== '') ? $html : '<p class="pg-text-meta">' . h(lang('Rules work in a support box.')) . '</p>');
 
     if (function_exists('ws_mail_blocks_html')) {
         $blocks = ws_mail_blocks_list();

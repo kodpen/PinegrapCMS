@@ -10,7 +10,7 @@ module: units_to_send
 - Before, a note listed every unit of the address and one open note stood in the way of a second: 8 of 10 boxes sent today were a paper that said 10, and the other 2 had none.
 
 ## What may a note not pass?
-- The open notes of an address never list more than was ordered less what was refunded before it was sent. A quantity above it, or a product the address did not order, is refused with the figures (`erp_waybill_units_refusal()`, asked under the order's lock). More goods than ordered are an order sent again (`plans/order-exchanges.md`).
+- The open notes of an address never list more than was ordered less what was refunded before it was sent. A quantity above it, or a product the address did not order, is refused with the figures (`erp_waybill_units_refusal()`, asked under the order's lock). More goods than ordered are an order sent again (`commerce/order-follow.md`).
 - A line without a product that names none of the goods (a pallet) is let through.
 - A line in weight or measure (KGM, LTR: `erp_waybill_measure_units()`) cannot be counted against pieces: it holds all that is left of its product. A note that names none of the order's goods holds all of them. Any other unit (box, set) is counted as it is written.
 

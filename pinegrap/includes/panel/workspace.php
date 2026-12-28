@@ -43,6 +43,38 @@ function pg_panel_ws($request, $action)
         respond(ws_channel_agents_action($action, $request));
     }
 
+    // A model assistant's ability test, from Site Settings.
+    if (in_array($action, array('ws_model_test_start', 'ws_model_test_step', 'ws_model_test_stop'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_run.php');
+        respond(ws_model_test_action($action, $request));
+    }
+
+    // The card an agent's request for a push door puts over a channel's
+    // message box. Before the answers kept for a write sent again: its body
+    // holds a token.
+    if (in_array($action, array('ws_agent_door_ask_token', 'ws_agent_door_ask_dismiss'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_ask.php');
+        respond(ws_agent_door_ask_action($action, $request));
+    }
+
+    // An application agent's security test, from Site Settings.
+    if (in_array($action, array('ws_agent_test_start', 'ws_agent_test_look', 'ws_agent_test_stop'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test_card.php');
+        respond(ws_agent_test_action($action, $request));
+    }
+
+    // The Site keeper's screen (site_keeper.php).
+    if (strpos((string) $action, 'ws_site_keeper_') === 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_screen.php');
+        respond(in_array($action, ws_keeper_screen_actions(), true) ? ws_keeper_screen_action($action, $request) : ws_action_error(lang('Invalid action.')));
+    }
+
+    // The models a provider lists, for a model assistant's form.
+    if ($action === 'ws_model_list') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
+        respond(ws_model_list_action($request));
+    }
+
     // A person's card on their name or picture (person_card.php).
     if (in_array($action, ws_person_card_actions(), true)) {
         respond(ws_person_card_action($action, $request));

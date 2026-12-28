@@ -588,6 +588,7 @@ function test_dashboard_stock_summary_from_row()
 		pg_dashboard_stock_summary_from_row(array('product_count' => '248', 'quantity_total' => '9986', 'stock_value' => '128450000', 'out_of_stock_count' => '7'))
 	);
 	pg_assert_same(12346, pg_dashboard_stock_summary_from_row(array('stock_value' => '12345.5'))['value'], 'rounded, not cut');
+	pg_assert_same(20000, pg_dashboard_stock_summary_from_row(array('stock_value' => '62000', 'supplier_value' => '42000'))['value'], 'what a supplier holds is not worth anything to the shop');
 	pg_assert_same(array('products' => 0, 'pieces' => 0, 'value' => 0, 'out' => 0, 'closed_pieces' => 0, 'closed_value' => 0), pg_dashboard_stock_summary_from_row(false), 'a failed query reads as zero');
 }
 

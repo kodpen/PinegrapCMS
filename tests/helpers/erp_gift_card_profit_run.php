@@ -6,8 +6,10 @@
  * shop given as JSON in the first argument, on an in-memory SQLite copy of the
  * tables they read, in a PHP of its own so its stubs meet no other test's
  * functions. Prints one JSON object for tests/erp_profit_gift_card_test.php,
- * tests/erp_profit_exchange_difference_test.php and
- * tests/erp_profit_goods_lost_test.php.
+ * tests/erp_profit_exchange_difference_test.php,
+ * tests/erp_profit_goods_lost_test.php, tests/erp_profit_unsent_units_test.php,
+ * tests/erp_profit_goods_sent_again_test.php
+ * and tests/erp_on_behalf_reports_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -32,6 +34,9 @@ $shop = json_decode((string) $argv[1], true);
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_ERP_ENTRY', true);
+// The files of the ERP it reads are named below, the rest is stood in for.
+require __DIR__ . '/stand_in_files.php';
+pg_test_stand_in_files(array('/includes/erp/bootstrap.php'));
 define('PG_API_PANEL', true);
 define('ERP_ENABLED', true);
 define('ECOMMERCE', true);
@@ -43,6 +48,7 @@ $sqlite = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
 $pdo = new $sqlite('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->{($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}('IF', function ($condition, $yes, $no) { return $condition ? $yes : $no; }, 3);
+$pdo->{($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}('UNIX_TIMESTAMP', function ($time) { return (int) strtotime($time . ' UTC'); }, 1);
 
 $tables = array(
     'products' => 'id INTEGER PRIMARY KEY, name, short_description, tax_rate, start DEFAULT 0, selection_type DEFAULT \'\', gift_card INTEGER DEFAULT 0,'
@@ -51,9 +57,15 @@ $tables = array(
         . ' tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0, surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0,'
         . ' gift_card_discount INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, payment_method DEFAULT \'\', erp_invoice_id INTEGER DEFAULT 0,'
         . ' erp_account_id INTEGER DEFAULT 0, contact_id INTEGER DEFAULT 0, charged_currency DEFAULT \'\', charged_rate REAL DEFAULT 0,'
-        . ' billing_company DEFAULT \'\', billing_first_name DEFAULT \'\', billing_last_name DEFAULT \'\'',
+        . ' type DEFAULT \'online\', billing_company DEFAULT \'\', billing_first_name DEFAULT \'\', billing_last_name DEFAULT \'\'',
     'order_items' => 'id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, product_name DEFAULT \'\', quantity INTEGER DEFAULT 1, price INTEGER DEFAULT 0,'
-        . ' tax_total INTEGER DEFAULT 0, tax_rate DEFAULT NULL, saved_for_later INTEGER DEFAULT 0, recurring_payment_period DEFAULT \'\', recurring_start_date DEFAULT \'\'',
+        . ' tax_total INTEGER DEFAULT 0, tax_rate DEFAULT NULL, saved_for_later INTEGER DEFAULT 0, recurring_payment_period DEFAULT \'\', recurring_start_date DEFAULT \'\','
+        . ' ship_to_id INTEGER DEFAULT 0, shipped_quantity INTEGER DEFAULT 0, show_shipped_quantity INTEGER DEFAULT 0',
+    'order_refunds' => 'id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER DEFAULT 0, refund_type DEFAULT \'refund\', notes DEFAULT \'\', created_at DEFAULT \'\'',
+    'shipping_tracking_numbers' => 'id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER DEFAULT 0, number DEFAULT \'\', source DEFAULT \'\', status DEFAULT \'\','
+        . ' carrier DEFAULT \'\', tracking_url DEFAULT \'\', status_at INTEGER DEFAULT 0, format_warning DEFAULT \'\','
+        . ' shipped_at INTEGER DEFAULT 0, delivered_at INTEGER DEFAULT 0, created_at INTEGER DEFAULT 0',
+    'shipping_methods' => 'id INTEGER PRIMARY KEY, carrier DEFAULT \'\'',
     'gift_cards' => 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER',
     'ship_tos' => 'order_id INTEGER, shipping_method_id INTEGER, shipping_cost INTEGER',
     'erp_account_transactions' => 'id INTEGER PRIMARY KEY, account_id INTEGER DEFAULT 1, doc_date, kind, direction, amount_base INTEGER, doc_type DEFAULT \'\', doc_id INTEGER DEFAULT 0',
@@ -64,8 +76,8 @@ $tables = array(
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER DEFAULT 0, description DEFAULT \'\', quantity REAL DEFAULT 1,'
         . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0,'
         . ' tax_rate REAL DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_code DEFAULT \'\', withholding_rate REAL DEFAULT 0',
-    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
-    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
+    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER, unit_cost INTEGER DEFAULT 0, unit_cost_fine INTEGER DEFAULT 0',
+    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, avg_cost_fine INTEGER DEFAULT 0, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
     'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, status DEFAULT \'received\', received_at INTEGER, refunded_at INTEGER DEFAULT 0, closed_at INTEGER DEFAULT 0',
     'order_return_items' => 'id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER, fit_quantity INTEGER DEFAULT NULL, fit_location_id INTEGER DEFAULT 0',
     'erp_stock_counts' => 'id INTEGER PRIMARY KEY, title DEFAULT \'\', status DEFAULT \'applied\', applied_at INTEGER',
@@ -78,6 +90,32 @@ $tables = array(
     'erp_order_profit' => 'order_id INTEGER PRIMARY KEY, order_date INTEGER, channel, revenue INTEGER, cost_product INTEGER, cost_payment INTEGER, cost_marketplace INTEGER,'
         . ' cost_shipping INTEGER, cost_other INTEGER, net INTEGER, margin, state, basis DEFAULT \'\', stale INTEGER DEFAULT 0, computed_at',
 );
+
+// A site that has the mark "Paid on the customer's behalf", and expenses.
+if (isset($shop['marked'])) {
+    $tables['products'] .= ', on_behalf INTEGER DEFAULT 0';
+    $tables['orders'] .= ', prices_include_tax INTEGER DEFAULT 0';
+    $tables['erp_accounts'] .= ', tax_number DEFAULT \'\', tax_office DEFAULT \'\', country_code DEFAULT \'\'';
+    $tables['erp_invoices'] .= ', order_id INTEGER DEFAULT 0, full_number DEFAULT \'\', edoc_kind DEFAULT \'\', gib_number DEFAULT \'\', gib_uuid DEFAULT \'\','
+        . ' supplier_invoice_no DEFAULT \'\', supplier_invoice_date DEFAULT \'\', account_tax_number DEFAULT \'\', account_tax_office DEFAULT \'\', account_country_code DEFAULT \'\'';
+    $tables['erp_invoice_items'] .= ', on_behalf INTEGER DEFAULT 0, tax2_rate REAL DEFAULT 0, tax2_amount INTEGER DEFAULT 0, withholding_amount INTEGER DEFAULT 0';
+    $tables['erp_expense_categories'] = 'id INTEGER PRIMARY KEY, name, code DEFAULT \'\', on_behalf INTEGER DEFAULT 0';
+    $tables['erp_cash_accounts'] = 'id INTEGER PRIMARY KEY, name DEFAULT \'\'';
+    $tables['erp_expenses'] = 'id INTEGER PRIMARY KEY, category_id INTEGER DEFAULT 1, status DEFAULT \'paid\', expense_date, due_date DEFAULT \'0000-00-00\','
+        . ' cash_account_id INTEGER DEFAULT 0, account_id INTEGER DEFAULT 0, document_no DEFAULT \'\', currency DEFAULT \'TRY\', supplier DEFAULT \'\', supplier_tax_number DEFAULT \'\','
+        . ' description DEFAULT \'\', tax_deductible INTEGER DEFAULT 1, tax_rate REAL DEFAULT 0, net_base INTEGER, tax_base INTEGER DEFAULT 0, total_base INTEGER, on_behalf INTEGER DEFAULT 0';
+}
+
+// A site that can send the goods of an order again, with sets and the units
+// each line took from the stock.
+if (isset($shop['sent_again'])) {
+    $tables['orders'] .= ', follows_order_id INTEGER DEFAULT 0, follows_kind DEFAULT \'\'';
+    $tables['order_items'] .= ', stock_taken INTEGER DEFAULT NULL, stock_returned INTEGER DEFAULT NULL';
+    $tables['order_item_components'] = 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, product_id INTEGER, quantity INTEGER DEFAULT 1, unit_cost DEFAULT NULL,'
+        . ' stock_taken INTEGER DEFAULT NULL, stock_returned INTEGER DEFAULT NULL';
+    $tables['product_bundle_items'] = 'id INTEGER PRIMARY KEY, bundle_id INTEGER, product_id INTEGER, quantity INTEGER DEFAULT 1, sort_order INTEGER DEFAULT 0';
+    $tables['order_return_item_parts'] = 'id INTEGER PRIMARY KEY, return_id INTEGER, return_item_id INTEGER, product_id INTEGER, quantity INTEGER, kept_quantity INTEGER DEFAULT 0, fit_quantity INTEGER DEFAULT NULL';
+}
 
 foreach ($tables as $name => $columns) {
     $pdo->exec('CREATE TABLE ' . $name . ' (' . $columns . ')');
@@ -119,8 +157,12 @@ function waf_table_has_column($table, $column) { return pg_schema_has($table, $c
 function pg_config_text($key) { return ''; }
 function pg_config_text_save($key, $value) { return true; }
 function erp_shipping_taxed() { return false; }
+// The goods lost load the real reader with the stock counts.
+if (!isset($shop['lost'])) {
+    function pg_orders_units_to_send(array $order_ids, $now = null) { return array(); }
+}
 function erp_stock_ready() { return true; }
-function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
+function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, avg_cost_fine, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
 function pg_returns_ready() { return pg_schema_has('order_returns'); }
 function api_money($amount) { return (int) $amount; }
 function erp_tax_label($key = '') { return 'Tax'; }
@@ -129,8 +171,13 @@ function pg_list_search_fold($text) { return strtolower((string) $text); }
 // The report's small remainders, closed on invoices: this shop closed none.
 function erp_remainder_profit(&$totals, &$months, $from, $to) {}
 
-foreach (array('fn/ecommerce', 'fn/tax_inside', 'fn/xlsx_write', 'fn/order_discount_donation', 'fn/bundles', 'fn/stock_sales', 'fn/stock_locations', 'erp/money', 'erp/stock_counts', 'erp/export', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/cash_rounding', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view', 'erp/api_reports') as $file) {
+foreach (array('fn/ecommerce', 'fn/tax_inside', 'fn/xlsx_write', 'fn/order_discount_donation', 'fn/bundles', 'fn/stock_sales', 'fn/stock_locations', 'fn/store_credit_points', 'fn/shipping', 'erp/money', 'erp/stock_counts', 'erp/export', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/cash_rounding', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view', 'erp/api_reports') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
+}
+
+if (isset($shop['marked'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/rules.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
 }
 
 $out = array('run' => erp_order_profit_run(function () { return 60; }));
@@ -145,6 +192,10 @@ foreach (array('invoices' => false, 'all' => true) as $name => $orders) {
         'revenue' => (int) $totals['revenue'], 'cogs' => (int) $totals['cogs'], 'net' => (int) $totals['net'],
         'uncosted' => (int) $report['uncosted_lines'], 'estimated' => (int) $report['estimated_lines'],
         'products' => array_column($report['products'], 'revenue', 'product_id'),
+        'costs' => array_column($report['products'], 'cost', 'product_id'),
+        'units' => array_column($report['products'], 'quantity', 'product_id'),
+        'account_costs' => array_sum(array_column($report['accounts'], 'cost')),
+        'months' => array_column($report['months'], 'cogs'),
         'accounts' => array_sum(array_column($report['accounts'], 'revenue')),
         'orders' => array((int) $report['orders']['count'], (int) $report['orders']['net']),
     );
@@ -180,20 +231,74 @@ if (isset($shop['from'])) {
 if (isset($shop['lost'])) {
     foreach (array('invoices' => false, 'all' => true) as $name => $orders) {
         $report = erp_profit_report($shop['lost'][0], $shop['lost'][1], array('orders' => $orders));
-        $out['lost'][$name] = array('totals' => $report['totals'], 'months' => $report['months'], 'parts' => $report['goods_lost'], 'uncosted' => $report['uncosted_lines']);
+        $out['lost'][$name] = array('totals' => $report['totals'], 'months' => $report['months'], 'parts' => $report['goods_lost'], 'uncosted' => $report['uncosted_lines'],
+            'sent' => $report['goods_sent_again'] ?? null, 'orders' => $report['orders'], 'products' => array_column($report['products'], 'cost', 'product_id'));
     }
 
-    $path = tempnam(sys_get_temp_dir(), 'pgt');
-    erp_profit_workbook($report, $path);
-    $zip = new ZipArchive();
-    $zip->open($path);
-    $out['workbook'] = (string) $zip->getFromName('xl/worksheets/sheet1.xml') . (string) $zip->getFromName('xl/sharedStrings.xml');
-    $out['workbook_months'] = (string) $zip->getFromName('xl/worksheets/sheet2.xml');
-    $zip->close();
-    unlink($path);
+    // The workbook of a shop with gift cards loads the whole module.
+    if (!array_filter(array_column($shop['products'] ?? array(), 'gift_card'))) {
+        $path = tempnam(sys_get_temp_dir(), 'pgt');
+        erp_profit_workbook($report, $path);
+        $zip = new ZipArchive();
+        $zip->open($path);
+        $out['workbook'] = (string) $zip->getFromName('xl/worksheets/sheet1.xml') . (string) $zip->getFromName('xl/sharedStrings.xml');
+        $out['workbook_months'] = (string) $zip->getFromName('xl/worksheets/sheet2.xml');
+        $zip->close();
+        unlink($path);
+    }
 
     $out['returns_screen'] = pg_return_goods_figures(strtotime($shop['lost'][0] . ' 00:00:00'), true, '', strtotime($shop['lost'][1] . ' 23:59:59'))['lost'];
     $out['api'] = erp_api_profit_report_present($report, 50);
+}
+
+// What the marked lines and expenses leave in each report of the year.
+if (isset($shop['marked'])) {
+    $report = erp_profit_report('2026-01-01', '2026-12-31', array('orders' => true));
+    $vat = erp_vat_report('2026-01-01', '2026-12-31');
+    $rates = function ($rows) {
+        return array_map(function ($row) {
+            return array($row['key'], (float) $row['rate'], (int) $row['net'], (int) $row['tax_amount']);
+        }, array_values((array) $rows));
+    };
+    // The same year asked for one month at a time: a month is read alone.
+    $out['vat_year'] = $vat['documents'];
+    $out['vat_by_month'] = array();
+    foreach (range(1, 12) as $month) {
+        $from = sprintf('2026-%02d-01', $month);
+        $out['vat_by_month'] = array_merge($out['vat_by_month'], erp_vat_report($from, date('Y-m-t', strtotime($from)))['documents']);
+    }
+    $profitability = erp_profitability_report('2026-01-01', '2026-12-31');
+    $out['marked'] = array(
+        'totals' => array_intersect_key($report['totals'], array_flip(array('revenue', 'cogs', 'purchase_costs', 'expenses', 'net'))),
+        'set' => $report['on_behalf'] ?? null,
+        'expenses' => array_column($report['expenses']['categories'], 'cost', 'name'),
+        'vat' => array('rates' => $rates($vat['rates']), 'on_behalf' => $rates($vat['on_behalf'] ?? array()),
+            'expense_tax' => $vat['kinds']['expense']['on_behalf_tax'] ?? null, 'purchase_tax' => $vat['kinds']['purchase']['on_behalf_tax'] ?? null,
+            'withheld' => (int) $vat['kinds']['sales']['withholding'], 'totals' => $vat['totals']),
+        'profitability' => $profitability['on_behalf'] ?? null,
+        'refund' => array_column(db_items("SELECT source_ref, amount FROM erp_order_costs WHERE kind = 'refund'"), 'amount', 'source_ref'),
+    );
+}
+
+// An order's Profit card, and a product's margin beside its order's profit.
+if (!empty($shop['card'])) {
+    // The time the row was worked out is no part of what is compared.
+    if (!function_exists('get_absolute_time')) {
+        function get_absolute_time() { return ''; }
+    }
+
+    if (!function_exists('h')) {
+        function h($text) { return htmlspecialchars((string) $text, ENT_NOQUOTES); }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_view.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
+    $out['card'] = trim((string) preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', erp_order_profit_card($shop['card'], 'complete')))));
+    $out['margins'] = array();
+
+    foreach (array_column($shop['products'], 'id') as $id) {
+        $out['margins'][$id] = pg_product_insights_margin($id, array('start' => 0));
+    }
 }
 
 $out['order'] = array();

@@ -116,7 +116,7 @@ $output_customer = function ($row) {
         $name = '#' . (int) $row['user_id'];
     }
 
-    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '')
+    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h(pg_privacy_shown_address($row['customer_email'], 'words')) . '</div>' : '')
         . (!empty($row['account_deleted']) ? '<div class="small fg-secondary">' . h(lang('Account deleted')) . '</div>' : '');
 };
 
@@ -187,6 +187,14 @@ if ($subscription_id > 0) {
         $facts[] = array(lang('Tax'), h($tax_fact));
     }
 
+    // A renewal is an order like any other to the product's maximum for one
+    // customer, but it is never refused.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+
+    if (in_array($status, array('active', 'past_due', 'paused'), true) && pg_customer_quantity_counts((int) $row['product_id'])) {
+        $facts[] = array(lang('Max. Quantity'), h(lang('Renewals count to the maximum of this product for one customer. A renewal is never refused.')));
+    }
+
     // Where its renewals are delivered; none for a product that is not sent.
     $address = pg_subscription_address_shop_state($row);
 
@@ -230,7 +238,7 @@ if ($subscription_id > 0) {
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . (int) $row['id'] . '">
                     <input type="hidden" name="action" value="' . h($action) . '">
-                    <button type="submit" class="pg-button ' . $button['class'] . '" data-confirm-content="' . h($button['confirm']) . '"><i class="bi bi-' . $button['icon'] . '" aria-hidden="true"></i>' . h($button['label']) . '</button>
+                    <button type="submit" class="pg-button ' . $button['class'] . '" data-confirm-content="' . h($button['confirm']) . '"' . (($action === 'cancel') ? ' data-confirm-cancels' : '') . '><i class="bi bi-' . $button['icon'] . '" aria-hidden="true"></i>' . h($button['label']) . '</button>
                 </form>';
 
         if ($output_primary === '') {

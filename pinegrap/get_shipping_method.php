@@ -242,6 +242,9 @@ function get_shipping_method_content($properties) {
         // preorder_label: "Pre-order, ships from <date>", '' when none runs.
         $order_items = pg_preorder_label_rows($order_items, 'product_id');
 
+        // Which products may go to the address, asked once for all lines.
+        $may_go = pg_products_for_destination(array_column($order_items, 'product_id'), $country_code, $state_code);
+
         foreach ($order_items as $key => $value) {
             $order_item_id = $order_items[$key]['id'];
             $product_id = $order_items[$key]['product_id'];
@@ -306,7 +309,7 @@ function get_shipping_method_content($properties) {
             $total_price = $product_price * $quantity;
 
             // if product is valid for destination address, do not prepare product warning
-            if (validate_product_for_destination($product_id, $country_code, $state_code) == true) {
+            if ($may_go[(int) $product_id]) {
                 $output_product_name = $name;
                 $output_product_description = $output_description;
 
@@ -1019,6 +1022,9 @@ function get_shipping_method_content($properties) {
         // so that we can determine if out of stock message should be show for an order item
         $inventory_quantities = array();
 
+        // Which products may go to the address, asked once for all lines.
+        $may_go = pg_products_for_destination(array_column($items, 'product_id'), $country_code, $state_code);
+
         foreach ($items as $key => $item) {
 
             $item['amount'] = $item['price'] * $item['quantity'];
@@ -1064,7 +1070,7 @@ function get_shipping_method_content($properties) {
 
             $item['product_restriction'] = false;
 
-            if (!validate_product_for_destination($item['product_id'], $country_code, $state_code)) {
+            if (!$may_go[(int) $item['product_id']]) {
                 $item['product_restriction'] = true;
 
                 // remember that an invalid product exists (for later, because we don't need to find any valid shipping methods if there is an invalid product)

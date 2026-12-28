@@ -25,6 +25,6 @@ description: The right "May use assistants" (user.use_assistants): the one funct
 - Studio Assistant tab: `ai_state` answers `switched_off` with the note "Assistants are switched off for your account. An administrator can switch them on." (`ws_assistants_off_note()`), no requests, marks or "Show earlier"; the tab hides the writing box and the scope row. `ai_ask`, `ai_earlier`, `ai_compress` are refused.
 - Dashboard Assistant card: the digest and waiting proposals stay; no talk field, no job box, no "Ask about it"; the job box's place holds the note (`pg_dashboard_v2_ai_switched_off()`).
 - The talk: its gates (`ws_talk_can_read()`) refuse read and post.
-- Write with AI: `pg_ai_write_user_may()` asks it first, so no button is drawn (alt text and the composer's rewrite included) and `ai_write` refuses with the note, Pinegrap AI and the browser's model alike; no note beside fields; marks stay (#15957).
-- Switched off while a request runs: it finishes; the next ask is refused.
+- Write with AI: `pg_ai_write_user_may()` asks it first, so no button is drawn and `ai_write` refuses with the note, Pinegrap AI and the browser's model alike; no note beside fields; marks stay (#15957).
+- A note's question to any assistant is refused. Switched off while a request runs: it stops at its next step.
 - Not gated: what runs without the person asking (a flow's "Complete with an assistant", a repeating task) and an application's key.

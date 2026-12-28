@@ -75,9 +75,9 @@ function test_cli_job_warnings_search_index_request_url_and_progress_page()
 	pg_assert_true($render !== false, 'page render found');
 	pg_assert_true($define < $render, 'defined before the first render');
 
-	$buffer_start = strpos($source, "if (defined('PG_CRON_DISPATCH')) {\n    ob_start();\n}");
+	$buffer_start = strpos($source, "if (defined('PG_CRON_DISPATCH') || \$search_index_new) {\n    ob_start();\n}");
 	$header = strpos($source, "output_header_secure(array(\n    'title' => lang('Update Search Index'),");
-	$buffer_end = strpos($source, "if (defined('PG_CRON_DISPATCH')) {\n    ob_end_clean();\n}");
+	$buffer_end = strpos($source, "if (defined('PG_CRON_DISPATCH') || \$search_index_new) {\n    ob_end_clean();\n}");
 	$footer = strpos($source, "</main>' . output_footer_secure();");
 
 	pg_assert_true(($buffer_start !== false) && ($buffer_start < $header), 'buffer starts before the progress page');

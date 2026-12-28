@@ -92,8 +92,8 @@ function pg_page_list_folder_styles($folders, $device_type)
  * the columns they read exist.
  *
  * @return array filter => array('label', 'description', 'where' => SQL or
- *               '', 'access' => access control type or '', 'join' => SQL
- *               or '', 'select' => SQL or '', 'group' => bool)
+ *               '', 'access' => access control type or '', 'joins' => alias =>
+ *               LEFT JOIN, 'select' => SQL or '', 'group' => bool)
  */
 function pg_page_list_filters()
 {
@@ -170,18 +170,18 @@ function pg_page_list_filters()
             'description' => $filter[1],
             'where' => $filter[2],
             'access' => $filter[3] ?? '',
-            'join' => '',
+            'joins' => array(),
             'select' => '',
             'group' => false,
         );
     }
 
-    $views['my_rss_enabled_pages']['join'] =
+    $views['my_rss_enabled_pages']['joins'] = array('form_fields' =>
         "LEFT JOIN form_list_view_pages ON (form_list_view_pages.page_id = page.page_id) AND (form_list_view_pages.collection = 'a')
-        LEFT JOIN form_fields ON form_fields.page_id = form_list_view_pages.custom_form_page_id";
+        LEFT JOIN form_fields ON form_fields.page_id = form_list_view_pages.custom_form_page_id");
     $views['my_rss_enabled_pages']['group'] = true;
 
-    $views['my_custom_form_pages']['join'] = 'LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id';
+    $views['my_custom_form_pages']['joins'] = array('custom_form_pages' => 'LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id');
     $views['my_custom_form_pages']['select'] = ', custom_form_pages.form_name, custom_form_pages.enabled AS enabled';
 
     return $views;
@@ -210,43 +210,48 @@ function pg_page_list_filter_name($value, $filters = null)
 }
 
 /**
- * The folders whose pages the view may list, or null when every folder's
- * may. A basic user (role 3) sees the folders they can edit; a view kept
- * to an access type (public, private...) sees the folders of that type.
+ * The folders of the access type a view keeps to (public, private...), or
+ * null when it keeps to none. A page is of the type of the folder it sits
+ * in: a draft is private, whichever folder it is published to.
  *
- * @param array  $user   the signed-in user (id, role)
  * @param string $access access control type the view keeps to, or ''
  * @return array|null folder ids
  */
-function pg_page_list_folder_ids($user, $access)
+function pg_page_list_folder_ids($access)
 {
-    $basic = ((int) $user['role'] >= 3);
-
-    if (!$basic && ($access === '')) {
+    if ($access === '') {
         return null;
     }
 
-    if ($basic) {
-        $folder_ids = get_folders_that_user_has_access_to($user['id']);
-    } else {
-        $folder_ids = array();
-        $result = db_q('SELECT folder_id FROM folder', array());
-
-        while ($result && ($row = mysqli_fetch_assoc($result))) {
-            $folder_ids[] = $row['folder_id'];
-        }
-    }
-
     $ids = array();
+    $result = db_q('SELECT folder_id FROM folder', array());
 
-    foreach ($folder_ids as $folder_id) {
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
         // get_access_control_type() reads the folder tree once per request.
-        if (($access === '') || (get_access_control_type($folder_id) == $access)) {
-            $ids[] = (int) $folder_id;
+        if (get_access_control_type($row['folder_id']) == $access) {
+            $ids[] = (int) $row['folder_id'];
         }
     }
 
-    return array_values(array_unique($ids));
+    return $ids;
+}
+
+/**
+ * The condition that keeps a basic user (role 3) to the pages they can
+ * edit, '' for the roles that edit every page. A draft is judged by the
+ * folder it is published to, as the Page Design Studio judges it
+ * (pg_page_judged_folder()).
+ *
+ * @param array $user the signed-in user (id, role)
+ * @return string
+ */
+function pg_page_list_rights_where($user)
+{
+    if ((int) $user['role'] < 3) {
+        return '';
+    }
+
+    return pg_page_judged_folder_sql(get_folders_that_user_has_access_to($user['id']));
 }
 
 /**
@@ -256,9 +261,10 @@ function pg_page_list_folder_ids($user, $access)
  * @param bool       $archive    true for the archive view
  * @param array      $bin        pg_recycle_bin_folder_ids()
  * @param array|null $folder_ids pg_page_list_folder_ids()
+ * @param string     $rights     pg_page_list_rights_where()
  * @return string
  */
-function pg_page_list_where($where, $archive, $bin, $folder_ids)
+function pg_page_list_where($where, $archive, $bin, $folder_ids, $rights = '')
 {
     $parts = array();
 
@@ -277,6 +283,10 @@ function pg_page_list_where($where, $archive, $bin, $folder_ids)
 
     if ($folder_ids !== null) {
         $parts[] = $folder_ids ? '(page.page_folder IN (' . implode(', ', array_map('intval', $folder_ids)) . '))' : '(1 = 0)';
+    }
+
+    if ($rights !== '') {
+        $parts[] = $rights;
     }
 
     return implode(' AND ', $parts);
@@ -360,42 +370,40 @@ function pg_page_list_view($user, $filter)
         'sort_columns' => $sort_columns,
         'sort_levels' => $list_state['sorts'],
         'sort_default' => $sort_default,
-        'join' => $definition['join'],
+        'joins' => $definition['joins'],
         'select' => $definition['select'],
         'group' => $definition['group'],
         'where' => pg_page_list_where(
             $definition['where'],
             ($filter === 'all_my_archived_pages'),
             pg_recycle_bin_folder_ids(),
-            pg_page_list_folder_ids($user, $definition['access'])),
+            pg_page_list_folder_ids($definition['access']),
+            pg_page_list_rights_where($user)),
     );
 }
 
 /**
- * The FROM part every read of the view shares.
+ * The tables a list row's names come from beside page, what the RSS view
+ * asks of a page's form, and the traffic the impact figure sorts by. None of
+ * them picks a row, so the list table driver reads each only where the SQL
+ * names it.
+ *
+ * The traffic is a sum over every page's visits: read for the sort alone.
+ * What a row prints is read for the rows of the batch
+ * (pg_page_list_impacts()).
  *
  * @param array $view pg_page_list_view()
- * @return string
- */
-function pg_page_list_from($view)
-{
-    return 'FROM ' . pg_page_list_joins($view);
-}
-
-/**
- * The page table with the joins every read of the view shares (the FROM
- * part without FROM).
- *
- * @param array $view pg_page_list_view()
- * @return string
+ * @return array alias => LEFT JOIN
  */
 function pg_page_list_joins($view)
 {
-    return 'page
-        LEFT JOIN folder ON page.page_folder = folder.folder_id
-        LEFT JOIN style ON ' . $view['style_join'] . ' = style.style_id
-        LEFT JOIN user ON page.page_user = user.user_id
-        ' . $view['join'];
+    $traffic = pg_seo_traffic_join('page', 'page.page_id', true);
+
+    return array(
+        'folder' => 'LEFT JOIN folder ON page.page_folder = folder.folder_id',
+        'style' => 'LEFT JOIN style ON ' . $view['style_join'] . ' = style.style_id',
+        'user' => 'LEFT JOIN user ON page.page_user = user.user_id',
+    ) + $view['joins'] + (($traffic !== '') ? array('seo_traffic' => $traffic) : array());
 }
 
 /**
@@ -482,8 +490,29 @@ function pg_page_list_select($view)
         page.seo_analysis_current,
         page.sitemap,
         user.user_username,
-        ' . pg_seo_impact_select('page.seo_score', 'page.seo_checked_at') . ',
         page.page_timestamp' . $view['select'];
+}
+
+/**
+ * The pages of a batch with what the impact column prints: the recent visits
+ * of each, read for these pages alone, and the figure they make with the
+ * score (pg_seo_impact_sql() is the same figure for the sort).
+ *
+ * @param array $pages rows of pg_page_list_select()
+ * @return array the rows with seo_views and seo_impact
+ */
+function pg_page_list_impacts($pages)
+{
+    $views = pg_seo_traffic_views('page', array_column($pages, 'page_id'));
+
+    foreach ($pages as $key => $page) {
+        $seen = $views[(int) $page['page_id']] ?? 0;
+        $pages[$key]['seo_views'] = $seen;
+        // A score never worked out is stored as 0, which is no figure.
+        $pages[$key]['seo_impact'] = ((int) $page['seo_checked_at'] > 0) ? pg_seo_impact_value($page['seo_score'], $seen) : null;
+    }
+
+    return $pages;
 }
 
 /**
@@ -510,11 +539,12 @@ function pg_page_list_source($user, $params)
     $view = pg_page_list_view($user, $filter);
     $view['quick_edit'] = pg_page_quick_edit_columns($user);
 
-    // The traffic behind the impact figure joins only the list's read.
     return pg_list_table_source(array(
         'list' => 'view_pages',
+        'records' => 'page',
         'columns' => pg_page_list_columns($view),
-        'from' => pg_page_list_joins($view) . ' ' . pg_seo_traffic_join('page', 'page.page_id'),
+        'from' => 'page',
+        'joins' => pg_page_list_joins($view),
         'where' => $view['where'],
         'id' => 'page.page_id',
         'id_order' => 'desc',
@@ -524,7 +554,7 @@ function pg_page_list_source($user, $params)
         'search' => pg_page_list_search_columns($view),
         'levels' => $view['sort_levels'],
         'rows' => function ($records) use ($view) {
-            return pg_page_list_rows($view, $records);
+            return pg_page_list_rows($view, pg_page_list_impacts($records));
         },
         'params_out' => array('filter' => $view['filter']),
         // The cells change in place on the screen's own endpoint, told the

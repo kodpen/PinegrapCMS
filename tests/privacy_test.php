@@ -276,6 +276,15 @@ function test_consent_log_changes_lists_changed_answers()
 	pg_assert_same(array(array('channel' => 'email', 'purpose' => 'marketing', 'status' => 'refused')), pg_consent_log_changes($current, array('email:marketing' => false)), 'withdrawn');
 	pg_assert_same(array(array('channel' => 'email', 'purpose' => 'marketing', 'status' => 'granted')), pg_consent_log_changes(array(), array('email:marketing' => true)), 'nothing recorded yet');
 	pg_assert_same(array(), pg_consent_log_changes($current, array()), 'no answers');
+
+	// A no said again answers a confirmation mail that was sent since.
+	$no = array('id' => 1, 'created_at' => 10, 'status' => 'refused');
+	$asked = array('id' => 2, 'created_at' => 20, 'status' => 'pending');
+	$again = array(array('channel' => 'email', 'purpose' => 'marketing', 'status' => 'refused'));
+	pg_assert_same($again, pg_consent_log_changes(array('email:marketing' => $no, 'email:group:6' => $asked), array('email:marketing' => false)), 'no again, after the mail');
+	pg_assert_same(array(), pg_consent_log_changes(array('email:marketing' => $no, 'email:group:6' => array('created_at' => 5) + $asked), array('email:marketing' => false)), 'no again, the mail older');
+	pg_assert_same(array(), pg_consent_log_changes(array('email:marketing' => $no, 'email:group:6' => array('status' => 'granted') + $asked), array('email:marketing' => false)), 'no again, the mail answered');
+	pg_assert_same(array(), pg_consent_log_changes(array('sms:marketing' => $no, 'email:group:6' => $asked), array('sms:marketing' => false)), 'another channel');
 }
 
 // Without the table (no connection here) nothing is read or written, and nothing is thrown.

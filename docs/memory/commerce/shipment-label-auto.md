@@ -20,9 +20,9 @@ module: shipment_label_auto
 - Advance orders (#19349): an address with only running pre-orders gets no label yet; the 3 days and `since` count from its day (`pg_shipment_label_auto_ready_sql()`), and the 60 days become 365 while a day is that recent.
 
 ## What happens when it fails?
-- Each address is tried once. A refusal before the service (busy, a marketplace's own label) writes nothing and the address comes back next run. A refusal or unclear answer of the service writes `pg_shipment_label_failed_row()`: state `failed`, reference `failed-<ship_to_id>` (unique with the driver; `INSERT IGNORE`), no number, no file, user 0; plus the Site Log line "The automatic shipping label of order … could not be created".
-- An unclear answer to a label made by hand (Create Label, Create Labels, API) leaves the same failed row with that user's id, inside the address lock (`pg_shipment_label_unclear_mark_due()`), so the run never buys it again; its badge: "The service did not say whether this label was created".
-- Every reader that looks for a label checks `state = 'active'`, so a failed row is never printed, cancelled, picked up or counted; `pg_shipment_label_document()` refuses it. Bulk create and Create Label still offer the address.
+- Each address is tried once. A refusal before the service (busy, a marketplace's own label) writes nothing and the address comes back next run. A refusal of the service writes `pg_shipment_label_failed_row()`: state `failed`, reference `failed-<ship_to_id>` (unique with the driver; `INSERT IGNORE`), no number, no file, user 0; plus the Site Log line "The automatic shipping label of order … could not be created".
+- No clear answer, or a run cut in the middle, leaves the row the service was asked with (state `asked`, `shipment-label-asked-row.md`), so no run buys it again.
+- Every reader that looks for a label checks `state = 'active'`, so a failed row is never printed, cancelled, picked up or counted; `pg_shipment_label_document()` refuses it. Bulk create and Create Label still offer the address of a failed one.
 - Order screen: a danger badge "Automatic label could not be created" with the driver and date, no Print or Cancel. API: `shipments[].labels[].state` `failed` (`shipment-label-api.md`); its document route answers 409 `label_unavailable`.
 
 ## How is it tested?

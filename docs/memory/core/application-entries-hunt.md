@@ -8,7 +8,7 @@ module: application_ranking
 - `includes/fn/application_ranking.php`, `application_decisions.php`, `application_report.php`, their handlers in `edit_application_program.php`, `includes/api/resources/application_programs.php` and the result on `get_form_item_view.php`, on 2026-12-19. Tests: `tests/application_entries_hunt_test.php`.
 
 ## What was fixed?
-- Shortlist cut: judged on four decimals while the Entries tab, Decisions tab and API show two. Totals 7.33, 7.66, 7.50 give 7.4967, shown 7.50, and a cut-off of 7.5 left it out; two entries both shown 6.50 were split by a top 1. Now `pg_application_ranking()` cuts on the shown score and keeps the finer order inside the cut (`application-review-next-round.md`).
+- Shortlist cut: judged on four decimals while the Applications tab, Decisions tab and API show two. Totals 7.33, 7.66, 7.50 give 7.4967, shown 7.50, and a cut-off of 7.5 left it out; two entries both shown 6.50 were split by a top 1. Now `pg_application_ranking()` cuts on the shown score and keeps the finer order inside the cut (`application-review-next-round.md`).
 - "Start round N" moved every shortlisted entry, so one rejected or declined while shortlisted was given out again in the next round. It now moves only undecided and waitlisted entries (`application-review-next-round.md`).
 - Decisions saved together: with "accept the next on the waitlist by itself" on, a row set to Declined above a row set to Waitlisted in one "Save the chosen decisions" called the waitlist before the new waitlisted entry was recorded. `pg_application_decision_changes()` now returns declined last (`application-review-decisions.md`).
 

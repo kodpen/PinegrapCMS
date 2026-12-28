@@ -4,7 +4,7 @@ description: The assistant names a screen as a link (Notes, Tasks, Planning Boar
 ---
 
 ## What was wrong? (#17183)
-- Asked where to take notes, the assistant wrote the Workspace's Notes in bold, not as a link; asked for the link, it said it did not know the site's address. The brief named the screen a line was asked on, never which screens exist or where.
+- Asked where to take notes, the assistant wrote Notes in bold, not as a link, and said it did not know the site's address: the brief never named which screens exist or where.
 
 ## What is the assistant told now?
 - `includes/workspace/assistant_talk_screens.php`. In a channel, a discussion, a talk and the panel's Assistant column (one brief, `ws_ai_briefing()`), `ws_talk_screens_parts()` adds to the standing part: the rule, the `screens` data block (the Workspace's sections the asker may open, one "label: full address" a line) and where the panel screens are found.
@@ -16,11 +16,11 @@ description: The assistant names a screen as a link (Notes, Tasks, Planning Boar
 
 ## Which Markdown links does the message renderer draw? (#17209)
 - `ws_format_text()` (`includes/workspace/render.php`) links `[label](https://…)`, `mailto:` and a site-relative `[label](/path)` (a page of the site, as an answer writes it; one slash only and no backslash, so never another host). Any other `[label](address)` draws its label alone, never the raw marks; the plain text reads the label too.
-- Before #17209 `[Blog Gönderisi Ekle](/blog-ekle)` showed as raw text in the Assistant column.
 
 ## Which links in an answer stay links?
 - `ws_talk_screen_links_keep()` runs on both answer roads: `ws_ai_deliver()` (Pinegrap AI) and `ws_api_claude_answer()` (Claude). Words with no address under the software folder are untouched, nothing read.
 - `ws_talk_screen_links_check()`: a link (Markdown or bare) under this site's software folder stays when its address is one of the asker's screens; a screen address they may not open, or a file that is not in the folder (made up), becomes text (the label; a bare one the screen's name or its plain path). A relative screen link gets the full address. A record's, a file's or another site's address is left as written.
+- `ws_talk_screen_links_check()` is a courtesy, not an access gate: it keeps an answer from offering a screen that would refuse the reader. Each screen checks its own rights, and a tag is resolved with the reader's rights. A record's address passes the check as written, so never rely on it to hide a record.
 
 ## What stands under the answer?
 - In the panel's Assistant column `ws_talk_extras()` passes `ws_talk_screen_link_buttons()` to `ws_talk_link_buttons()`: after the reports' buttons, each screen the answer links that the reader may open, once, same tab, then the tagged records; at most the same limit (`ui/assistant-panel-cards.md`). In a channel the link in the words is the way.
@@ -29,4 +29,4 @@ description: The assistant names a screen as a link (Notes, Tasks, Planning Boar
 ## Tests?
 - `tests/assistant_screen_links_test.php`: the block, the panel gates, find_screen, the link check, the buttons, the wiring.
 
-Related: assistant-screen-rights.md, assistant-screen-block.md, assistant-talk-rules.md, ui/assistant-panel-cards.md, api/agent-guide-panel.md
+Related: assistant-screen-named.md, assistant-screen-rights.md, assistant-screen-block.md, assistant-talk-rules.md, ui/assistant-panel-cards.md, api/agent-guide-panel.md

@@ -29,7 +29,7 @@
 // It is sent when the visitor leaves a page, alongside the request for the
 // next one, and PHP lets one request of a session run at a time, so with a
 // session it waited in session_start() until the next page was drawn.
-if (isset($_POST['vp']) && !isset($_POST['c']) && !isset($_POST['sc']) && !isset($_POST['ad']) && !isset($_POST['xg'])) {
+if (isset($_POST['vp']) && !isset($_POST['c']) && !isset($_POST['ct']) && !isset($_POST['sc']) && !isset($_POST['ad']) && !isset($_POST['xg'])) {
     define('PG_NO_SESSION', true);
 
     $_SESSION = array();
@@ -83,8 +83,10 @@ if (isset($_POST['ad'])) {
 // Clicks and scroll depth (includes/fn/page_clicks.php): a page this site
 // signed today or yesterday, counted in the day's rollup unless the switch
 // is off, the visitor is signed in or refused statistics. It travels with the speed figures of
-// the same beacon, which are then counted below.
-if (isset($_POST['c'])) {
+// the same beacon, which are then counted below. Where the visitor got stuck
+// (ct, includes/fn/page_trouble.php) comes with it, or alone when a form was
+// left after the clicks had been sent.
+if (isset($_POST['c']) || isset($_POST['ct'])) {
     pg_page_clicks_beacon($_POST);
 
     if (!isset($_POST['vp'])) {
@@ -152,6 +154,10 @@ pg_experiment_goal('page', array('page_id' => (int) $page_view['page_id']));
 if ($page_view['exp_only']) {
     exit();
 }
+
+// The returning visitor's cookie, which a page drawn for this visitor would
+// have moved on (only while a page asks who returns, and statistics are allowed).
+pg_audience_returning_touch();
 
 if (defined('VISITOR_TRACKING') && VISITOR_TRACKING) {
 

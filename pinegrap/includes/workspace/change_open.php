@@ -5,8 +5,9 @@
  * Workspace - whether every reader of a channel could open the record a
  * change is on (ws_change_readers_open()), which every text a channel reads
  * of a change asks before it names the record and gives its values
- * (change_names.php), and the folder a record that lies in one is or will be
- * kept in, which its card asks (ws_change_sees()).
+ * (change_names.php), and whether one reader could, which its card asks by
+ * the same functions (ws_change_sees()); and what of a record every visitor
+ * reads on the site, told where the answer is no (ws_change_site_facts()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -81,9 +82,11 @@ function ws_change_channel_people($channel)
 /**
  * Whether each of these people may open the records: the kind's right, and,
  * for the user role, what narrows that right to some of its records. The shop
- * and the ERP are open whole to their right.
+ * and the ERP are open whole to their right. A file only who opens it
+ * (file_readers.php), at every role. Asked of the readers of a channel for a
+ * decision, and of one reader for a card.
  *
- * @param array[] $people ws_change_channel_people()
+ * @param array[] $people ws_change_channel_people(), or one viewer
  * @param string  $type
  * @param int[]   $ids    the records; none for one that is not known
  * @return bool
@@ -93,12 +96,20 @@ function ws_change_people_open($people, $type, $ids)
     $right = (string) (ws_change_types()[(string) $type]['right'] ?? '');
     $narrow = array();
 
+    if ((string) $type === 'file') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+
+        if (!ws_files_open_to_all($people, $ids)) {
+            return false;
+        }
+    }
+
     foreach ($people as $person) {
         if (($right !== '') && empty($person[$right])) {
             return false;
         }
 
-        if (((int) $person['role'] >= 3) && !in_array($right, array('ecommerce', 'erp'), true)) {
+        if (((int) ($person['role'] ?? 9) >= 3) && !in_array($right, array('ecommerce', 'erp'), true)) {
             $narrow[] = $person;
         }
     }
@@ -107,19 +118,26 @@ function ws_change_people_open($people, $type, $ids)
         return !empty($people);
     }
 
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    $opened = $ids ? ws_change_opened(array_column($narrow, 'id'), $type, $ids) : array();
+
+    if ($opened !== null) {
+        foreach ($opened as $theirs) {
+            if (array_diff($ids, $theirs)) {
+                return false;
+            }
+        }
+
+        return !empty($opened);
+    }
+
     // Asked record by record, so not of a change of many.
     if (count($ids) !== 1) {
         return false;
     }
 
-    if (ws_change_in_folder($type)) {
-        $folders = ws_change_folders_of($type, (int) $ids[0], array());
-
-        return !empty($folders) && ws_change_folders_edited(array_column($narrow, 'id'), $folders);
-    }
-
     foreach ($narrow as $person) {
-        if (!ws_change_allowed($person, $type, (int) $ids[0])) {
+        if (!ws_change_allowed($person, $type, $ids[0])) {
             return false;
         }
     }
@@ -128,54 +146,257 @@ function ws_change_people_open($people, $type, $ids)
 }
 
 /**
- * Whether every one of these people below the managers may edit every one of
- * these folders: they were given it, or a folder above it, to edit
- * (pg_folder_edit_access()). One query, however many people.
+ * Which of these records each of these people of the user role opens, in the
+ * same few queries however many there are: what they were given
+ * (ws_change_given_sql()), what lies in a folder where they may edit it, a
+ * review date where the item is theirs as well (view_content_review.php).
+ * The event locations are the managers' (view_calendar_event_locations.php).
+ *
+ * @param int[]  $user_ids people below the managers
+ * @param string $type
+ * @param int[]  $ids      at least one
+ * @return array|null user id => ids; null for a kind asked record by record
+ */
+function ws_change_opened($user_ids, $type, $ids)
+{
+    $user_ids = array_values(array_unique(array_map('intval', $user_ids)));
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    $opened = array_fill_keys($user_ids, array());
+
+    if ((string) $type === 'event_location') {
+        return $opened;
+    }
+
+    $given = ws_change_given_sql($type, implode(',', $user_ids), implode(',', $ids));
+
+    if ($given !== '') {
+        foreach ((array) db_items($given) as $row) {
+            $opened[(int) $row['user_id']][] = (int) $row['record_id'];
+        }
+
+        return $opened;
+    }
+
+    $folders = ws_change_records_folders($type, $ids);
+
+    if ($folders === null) {
+        return null;
+    }
+
+    $given = $folders ? ws_change_folders_given($user_ids, $folders) : array();
+    $review = ws_assist_rd_kind_of($type);
+    $people = array();
+
+    foreach (($review !== '') ? (array) db_items("SELECT item_id, user_id FROM content_review WHERE item_kind = '" . e($review) . "' AND item_id IN (" . implode(',', $ids) . ")") : array() as $row) {
+        $people[(int) $row['item_id']] = (int) $row['user_id'];
+    }
+
+    foreach ($user_ids as $user_id) {
+        foreach ($folders as $id => $folder_id) {
+            if (isset($given[$user_id][$folder_id]) && (($review === '') || (($people[$id] ?? 0) === $user_id))) {
+                $opened[$user_id][] = $id;
+            }
+        }
+    }
+
+    return $opened;
+}
+
+/**
+ * The rows of a channel's changes with 'reached' on each whose record is
+ * asked: whether the reader opens it. A kind is asked once however many of
+ * its cards stand in the channel; ws_change_place_reached() reads the answer
+ * and asks for itself where there is none.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   ws_ai_changes
+ * @return array[] the same rows in the same order
+ */
+function ws_change_rows_reached($viewer, $rows)
+{
+    $asked = array();
+
+    foreach ($rows as $key => $row) {
+        if (((int) $row['record_id'] > 0) && ((string) ($row['action'] ?? '') !== 'bulk') && in_array((string) $row['record_type'], ws_change_asked_together(), true)) {
+            $asked[(string) $row['record_type']][$key] = (int) $row['record_id'];
+        }
+    }
+
+    foreach ($asked as $type => $ids) {
+        $right = (string) (ws_change_types()[$type]['right'] ?? '');
+
+        // Without the kind's right the record is not asked at all.
+        if (($right !== '') && empty($viewer[$right])) {
+            continue;
+        }
+
+        $opened = ws_change_opened(array((int) $viewer['id']), $type, $ids);
+
+        if ($opened === null) {
+            continue;
+        }
+
+        foreach ($ids as $key => $id) {
+            $rows[$key]['reached'] = in_array($id, $opened[(int) $viewer['id']] ?? array(), true);
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The calendars of an event's change its reader is told of: all of them for
+ * the managers and for who asked for a new event, else the ones given to the reader. What is
+ * left out is not said to be there.
+ *
+ * @param array $viewer
+ * @param mixed $ids   calendar ids
+ * @param bool  $asker ws_change_asker_reads()
+ * @return int[]
+ */
+function ws_change_calendars_of($viewer, $ids, $asker)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', array_filter((array) $ids, 'is_scalar')))));
+
+    if ($asker || ((int) $viewer['role'] < 3) || empty($ids)) {
+        return $ids;
+    }
+
+    $given = ws_change_opened(array((int) $viewer['id']), 'calendar', $ids)[(int) $viewer['id']] ?? array();
+
+    return array_values(array_intersect($ids, $given));
+}
+
+/**
+ * The records of a kind that belong to people of the user role, as SQL giving
+ * user_id and record_id. A calendar and an event are theirs by the calendars
+ * given to them (validate_calendar_access()), a contact group, its members and
+ * a contact by the contact groups (validate_contact_group_access(),
+ * pg_contact_owner_sql()), a campaign by having made it (email_campaigns.php).
+ *
+ * @param string $type
+ * @param string $user_ids whole numbers, comma separated
+ * @param string $ids      whole numbers, comma separated
+ * @return string '' for a kind nobody is given
+ */
+function ws_change_given_sql($type, $user_ids, $ids)
+{
+    switch ((string) $type) {
+        case 'calendar_event':
+            return "SELECT DISTINCT u.user_id, x.calendar_event_id AS record_id FROM calendar_events_calendars_xref x
+                INNER JOIN users_calendars_xref u ON u.calendar_id = x.calendar_id
+                WHERE x.calendar_event_id IN (" . $ids . ") AND u.user_id IN (" . $user_ids . ")";
+
+        case 'calendar':
+            return "SELECT DISTINCT user_id, calendar_id AS record_id FROM users_calendars_xref
+                WHERE calendar_id IN (" . $ids . ") AND user_id IN (" . $user_ids . ")";
+
+        case 'contact':
+            return "SELECT DISTINCT u.user_id, x.contact_id AS record_id FROM contacts_contact_groups_xref x
+                INNER JOIN users_contact_groups_xref u ON u.contact_group_id = x.contact_group_id
+                WHERE x.contact_id IN (" . $ids . ") AND u.user_id IN (" . $user_ids . ")";
+
+        case 'contact_group':
+        case 'group_members':
+            return "SELECT DISTINCT user_id, contact_group_id AS record_id FROM users_contact_groups_xref
+                WHERE contact_group_id IN (" . $ids . ") AND user_id IN (" . $user_ids . ")";
+
+        case 'campaign':
+            return "SELECT created_user_id AS user_id, id AS record_id FROM email_campaigns
+                WHERE id IN (" . $ids . ") AND created_user_id IN (" . $user_ids . ")";
+    }
+
+    return '';
+}
+
+/**
+ * Which of a job's records (ws_assist_items) a reader does not open, of the
+ * kinds whose card asks the record: its row on the job's card is then
+ * without the name and the words.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int[]  $ids
+ * @return int[]
+ */
+function ws_change_closed($viewer, $type, $ids)
+{
+    if (!in_array((string) $type, array_merge(array('page', 'file', 'comment', 'folder', 'redirect'), ws_change_right_narrowed()), true)
+        || !$ids || ws_change_people_open(array($viewer), $type, $ids)) {
+        return array();
+    }
+
+    return array_values(array_diff(array_map('intval', $ids), (array) ws_change_opened_by($viewer, $type, $ids)));
+}
+
+/**
+ * Which of these records one reader opens: ws_change_opened() for the user
+ * role; a file also from the managers up, who edit every folder and do not
+ * open every file (file_readers.php).
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int[]  $ids    at least one
+ * @return int[]|null null for a kind asked record by record
+ */
+function ws_change_opened_by($viewer, $type, $ids)
+{
+    if ((string) $type === 'file') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+        $ids = ws_file_ids_opened($viewer, $ids);
+
+        if (!$ids || ((int) ($viewer['role'] ?? 9) < 3)) {
+            return $ids;
+        }
+    }
+
+    $opened = ws_change_opened(array((int) $viewer['id']), $type, $ids);
+
+    return ($opened === null) ? null : array_map('intval', $opened[(int) $viewer['id']] ?? array());
+}
+
+/**
+ * Which of these folders each of these people below the managers may edit:
+ * they were given it, or a folder above it, to edit (pg_folder_edit_access()).
+ * One query, however many people and folders.
  *
  * @param int[] $user_ids
  * @param int[] $folder_ids
- * @return bool
+ * @return array user id => (folder id => true)
  */
-function ws_change_folders_edited($user_ids, $folder_ids)
+function ws_change_folders_given($user_ids, $folder_ids)
 {
     $user_ids = array_values(array_unique(array_map('intval', (array) $user_ids)));
     $rows = pg_folder_access_tree()['rows'];
     $chains = array();
 
-    foreach ((array) $folder_ids as $folder_id) {
-        $chain = array();
-
-        for ($at = (int) $folder_id; isset($rows[$at]) && !isset($chain[$at]); $at = (int) $rows[$at]['folder_parent']) {
-            $chain[$at] = $at;
+    foreach (array_unique(array_map('intval', (array) $folder_ids)) as $folder_id) {
+        for ($at = $folder_id; isset($rows[$at]) && !isset($chains[$folder_id][$at]); $at = (int) $rows[$at]['folder_parent']) {
+            $chains[$folder_id][$at] = $at;
         }
-
-        if (!$chain) {
-            return false;
-        }
-
-        $chains[] = $chain;
     }
 
     if (!$chains || !$user_ids) {
-        return false;
+        return array();
     }
 
     $given = array();
+    $out = array();
 
     foreach ((array) db_items("SELECT aclfolder_user, aclfolder_folder FROM aclfolder
-        WHERE aclfolder_rights = 2 AND aclfolder_user IN (" . implode(',', $user_ids) . ") AND aclfolder_folder IN (" . implode(',', array_unique(array_merge(...$chains))) . ")") as $row) {
+        WHERE aclfolder_rights = 2 AND aclfolder_user IN (" . implode(',', $user_ids) . ") AND aclfolder_folder IN (" . implode(',', array_unique(array_merge(...array_values($chains)))) . ")") as $row) {
         $given[(int) $row['aclfolder_user']][(int) $row['aclfolder_folder']] = true;
     }
 
-    foreach ($user_ids as $user_id) {
-        foreach ($chains as $chain) {
-            if (!array_intersect_key($chain, $given[$user_id] ?? array())) {
-                return false;
+    foreach ($given as $user_id => $theirs) {
+        foreach ($chains as $folder_id => $chain) {
+            if (array_intersect_key($chain, $theirs)) {
+                $out[$user_id][$folder_id] = true;
             }
         }
     }
 
-    return true;
+    return $out;
 }
 
 /**
@@ -295,6 +516,61 @@ function ws_change_comment_item_shown($item_type, $item_id)
 }
 
 /**
+ * The folder each of these records lies in: a page's, a file's (a design's
+ * file is not the user role's), that of the page of a form or a comment, a
+ * folder itself. A draft page counts in the folder it will be published to.
+ *
+ * @param string $type
+ * @param int[]  $ids  at least one
+ * @return array|null id => folder id, without a record that is gone; null for
+ *                    a kind that lies in no folder
+ */
+function ws_change_records_folders($type, $ids)
+{
+    $in = implode(',', array_map('intval', $ids));
+
+    switch ((string) $type) {
+        case 'form':
+        case 'record_new':
+        case 'record_translation':
+        case 'record_review_date':
+            $sql = "SELECT f.id AS id, p.page_id, p.page_folder AS folder FROM forms f INNER JOIN page p ON p.page_id = f.page_id WHERE f.id IN (" . $in . ")";
+            break;
+
+        case 'comment':
+            $sql = "SELECT c.id AS id, p.page_id, p.page_folder AS folder FROM comments c INNER JOIN page p ON p.page_id = c.page_id WHERE c.id IN (" . $in . ")";
+            break;
+
+        case 'page':
+        case 'page_new':
+        case 'form_new':
+        case 'review_date':
+            $sql = "SELECT page_id AS id, page_id, page_folder AS folder FROM page WHERE page_id IN (" . $in . ")";
+            break;
+
+        case 'file':
+            $sql = "SELECT id, folder FROM files WHERE id IN (" . $in . ") AND design <> '1'";
+            break;
+
+        case 'folder':
+            return array_combine($ids, $ids);
+
+        default:
+            return null;
+    }
+
+    $rows = (array) db_items($sql);
+    $judged = ($rows && isset($rows[0]['page_id'])) ? pg_page_draft_judged_folders() : array();
+    $folders = array();
+
+    foreach ($rows as $row) {
+        $folders[(int) $row['id']] = (int) ($judged[(int) ($row['page_id'] ?? 0)] ?? $row['folder']);
+    }
+
+    return $folders;
+}
+
+/**
  * The folders the record of ws_change_in_folder() lies in, or will once the
  * change is made: a new page waits among the drafts and goes to the folder it
  * names.
@@ -313,27 +589,28 @@ function ws_change_folders_of($type, $id, $values)
         return is_scalar($value) ? (int) $value : 0;
     };
 
+    if ($id > 0) {
+        return array_values(array_filter((array) ws_change_records_folders($type, array($id))));
+    }
+
     switch ((string) $type) {
         case 'form':
         case 'record_new':
-            $folders = array(($id > 0)
-                ? db_value("SELECT p.page_folder FROM forms f INNER JOIN page p ON p.page_id = f.page_id WHERE f.id = '" . $id . "'")
-                : db_value("SELECT page_folder FROM page WHERE page_id = '" . $number(((string) $type === 'form') ? 'form_id' : 'form') . "'"));
+            $page_id = $number(((string) $type === 'form') ? 'form_id' : 'form');
+            $folders = array(pg_page_judged_folder($page_id, (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . $page_id . "'")));
             break;
 
         case 'page_new':
         case 'form_new':
-            $folders = ($id > 0)
-                ? array(db_value("SELECT page_folder FROM page WHERE page_id = '" . $id . "'"))
-                : array(pg_page_draft_folder_id(false), $number('folder'));
+            $folders = array(pg_page_draft_folder_id(false), $number('folder'));
             break;
 
         case 'file':
-            $folders = array(($id > 0) ? db_value("SELECT folder FROM files WHERE id = '" . $id . "'") : $number('folder_id'));
+            $folders = array($number('folder_id'));
             break;
 
         case 'folder':
-            $folders = array(($id > 0) ? $id : $number('parent_id'));
+            $folders = array($number('parent_id'));
             break;
 
         default:
@@ -436,6 +713,7 @@ function ws_change_places($type, $record, $change = array())
     $place = $first($record['channel_id'] ?? ($given['channel_id'] ?? 0));
 
     if (($place <= 0) && ($type === 'mail_reply') && ($first($given['conversation_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
         $place = (int) (ws_ai_mk_channel($first($given['conversation_id']))['id'] ?? 0);
     }
 
@@ -505,4 +783,400 @@ function ws_change_readers_open($type, $record, $channel, $change = array())
     }
 
     return ($told === 'team') || ws_change_people_open(ws_change_channel_people($channel), $type, $ids);
+}
+
+/**
+ * The fields of a kind that a page of the site prints: the one that names the
+ * record first. A kind that is not here has no public side. Pure.
+ *
+ * @return array kind => field names (ws_change_types())
+ */
+function ws_change_site_fields()
+{
+    return array(
+        'product'        => array('short_description', 'price'),
+        'calendar_event' => array('name', 'location', 'start_time', 'end_time'),
+    );
+}
+
+/**
+ * What a visitor reads of these records on the site now, by the rules the
+ * site map lists them by (includes/fn/site_records.php). The number of
+ * queries does not grow with the records. A look that fails answers as if none
+ * were on the site: it never stops the change that asked.
+ *
+ * @param string $type
+ * @param int[]  $ids
+ * @return array id => field => value as it is stored, null for one the page
+ *               does not print; a record that is not on the site is left out
+ */
+function ws_change_site_records($type, $ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+
+    if (!$ids || !isset(ws_change_site_fields()[(string) $type])) {
+        return array();
+    }
+
+    try {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_records.php');
+
+        if ((string) $type === 'calendar_event') {
+            return pg_site_events_shown($ids);
+        }
+
+        return array_map(function ($product) {
+            return array('short_description' => $product['name'], 'price' => $product['price']);
+        }, pg_site_products_shown($ids));
+    } catch (\Throwable $error) {
+        return array();
+    }
+}
+
+/**
+ * What the site showed of a record before a change and shows after it: its
+ * name, and what of the rest the change made different; all of it for a new or
+ * a deleted record. Nothing for one that was not on the site at one of the
+ * two: what was not there is not told because it is now, nor the other way
+ * round. Pure.
+ *
+ * @param string     $type
+ * @param string     $action
+ * @param array|null $before one record of ws_change_site_records()
+ * @param array|null $after
+ * @return array[] name, and from, to or both
+ */
+function ws_change_site_facts($type, $action, $before, $after)
+{
+    $facts = array();
+    $needs_before = ((string) $action !== 'create');
+    $needs_after = ((string) $action !== 'delete');
+
+    if (($needs_before && !is_array($before)) || ($needs_after && !is_array($after))) {
+        return array();
+    }
+
+    foreach (ws_change_site_fields()[(string) $type] ?? array() as $place => $name) {
+        $sides = array();
+
+        if ($needs_before) {
+            $sides['from'] = $before[$name] ?? null;
+        }
+
+        if ($needs_after) {
+            $sides['to'] = $after[$name] ?? null;
+        }
+
+        if (in_array(null, $sides, true) || (implode('', $sides) === '')) {
+            continue;
+        }
+
+        if ((count($sides) === 2) && ((string) $sides['from'] === (string) $sides['to'])) {
+            if ($place > 0) {
+                continue;
+            }
+
+            unset($sides['from']);
+        }
+
+        $facts[] = array('name' => $name) + $sides;
+    }
+
+    return $facts;
+}
+
+/**
+ * The public side of a change as value lines, as a decision writes them.
+ *
+ * @param array   $kind  the kind (ws_change_types())
+ * @param string  $type
+ * @param array[] $facts ws_change_site_facts()
+ * @return string[]
+ */
+function ws_change_site_lines($kind, $type, $facts)
+{
+    $lines = array();
+
+    foreach ($facts as $fact) {
+        $shown = array();
+
+        foreach (array_intersect_key($fact, array('from' => 1, 'to' => 1)) as $value) {
+            // The day alone of an event whose hour the page does not print.
+            $shown[] = '“' . (preg_match('/^\d{4}-\d\d-\d\d$/', (string) $value) && ($fact['name'] !== 'name')
+                ? pg_short_time_text((int) strtotime((string) $value), 'date')
+                : ws_change_show($type, $fact['name'], $value, 120)) . '”';
+        }
+
+        $lines[] = (string) (ws_change_field($kind, $fact['name'])[2] ?? $fact['name']) . ': ' . implode(' → ', $shown);
+    }
+
+    return $lines;
+}
+
+/**
+ * What a decision says to readers who may not open the record: its public
+ * side, then the names of the other fields that changed.
+ *
+ * @param array   $kind
+ * @param string  $type
+ * @param string  $action
+ * @param array[] $fields the change's fields
+ * @param array[] $facts  ws_change_site_facts()
+ * @return string[]
+ */
+function ws_change_site_said($kind, $type, $action, $fields, $facts)
+{
+    $told = array_column($facts, 'name');
+    $others = ((string) $action === 'update') ? array_filter((array) $fields, function ($item) use ($told) {
+        return !in_array((string) ($item['name'] ?? ''), $told, true);
+    }) : array();
+
+    return array_merge(ws_change_site_lines($kind, $type, $facts), ws_change_decision_changed($kind, $type, $others));
+}
+
+/**
+ * A record's public side before its change, asked just before the write.
+ *
+ * @param string $type
+ * @param string $action
+ * @param int    $record_id
+ * @return array|null null for a kind without one, a new record and a record
+ *                    that is not on the site
+ */
+function ws_change_site_before($type, $action, $record_id)
+{
+    return ((string) $action === 'create') ? null : (ws_change_site_records($type, array($record_id))[(int) $record_id] ?? null);
+}
+
+/**
+ * The public side of a change just written.
+ *
+ * @param string     $type
+ * @param string     $action
+ * @param int        $record_id
+ * @param array|null $before ws_change_site_before()
+ * @return array[] ws_change_site_facts()
+ */
+function ws_change_site_after($type, $action, $record_id, $before)
+{
+    if (((string) $action === 'delete') || (((string) $action !== 'create') && ($before === null))) {
+        return ws_change_site_facts($type, $action, $before, null);
+    }
+
+    return ws_change_site_facts($type, $action, $before, ws_change_site_records($type, array($record_id))[(int) $record_id] ?? null);
+}
+
+/**
+ * Keeps a change's public side with it, for its card: a reader of the card is
+ * then told what the site showed at the time, without asking the site.
+ *
+ * @param int     $change_id ws_ai_changes
+ * @param array[] $facts     ws_change_site_facts()
+ */
+function ws_change_site_keep($change_id, $facts)
+{
+    if (!$facts) {
+        return;
+    }
+
+    // A deleted record is kept there whole.
+    $held = (string) db_value("SELECT snapshot FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'");
+    $kept = ($held === '') ? array() : json_decode($held, true);
+
+    if (is_array($kept)) {
+        db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(json_encode(array('site' => $facts) + $kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $change_id));
+    }
+}
+
+/**
+ * How many records of a change of many are named by their public side.
+ */
+function ws_change_site_many()
+{
+    return 5;
+}
+
+/**
+ * The public side of the first records of a bulk change before it is made.
+ *
+ * @param array $spec
+ * @param int[] $ids every record it takes
+ * @return array id => ws_change_site_records(); empty where one of the
+ *               records is not on the site
+ */
+function ws_change_site_bulk_before($spec, $ids)
+{
+    if ((string) ($spec['action'] ?? '') === 'create') {
+        return array();
+    }
+
+    $shown = ws_change_site_records((string) ($spec['type'] ?? ''), $ids);
+
+    if (!$ids || (count($shown) !== count(array_unique($ids)))) {
+        return array();
+    }
+
+    ksort($shown);
+
+    return array_slice($shown, 0, ws_change_site_many(), true);
+}
+
+/**
+ * The public side of a bulk change that is done.
+ *
+ * @param array $spec
+ * @param int[] $ids    every record it took
+ * @param array $before ws_change_site_bulk_before()
+ * @return array[] the ws_change_site_facts() of the first records; empty
+ *                 where one of all the records is not on the site
+ */
+function ws_change_site_bulk_after($spec, $ids, $before)
+{
+    if (!$before) {
+        return array();
+    }
+
+    $action = (string) ($spec['action'] ?? 'update');
+    $after = ($action === 'delete') ? array() : ws_change_site_records((string) $spec['type'], $ids);
+
+    if (($action !== 'delete') && (count($after) !== count(array_unique($ids)))) {
+        return array();
+    }
+
+    $facts = array();
+
+    foreach ($before as $id => $shown) {
+        $facts[] = ws_change_site_facts((string) $spec['type'], $action, $shown, $after[$id] ?? null);
+    }
+
+    return array_values(array_filter($facts));
+}
+
+/**
+ * One record of a bulk change by its public side: its name with the rest in
+ * brackets.
+ *
+ * @param array   $kind
+ * @param string  $type
+ * @param array[] $facts ws_change_site_facts()
+ * @return string '' for a record without a name
+ */
+function ws_change_site_record_said($kind, $type, $facts)
+{
+    $name = ws_change_site_name($type, $facts);
+
+    if ($name === '') {
+        return '';
+    }
+
+    $rest = ws_change_site_lines($kind, $type, ws_change_site_beside($type, $facts));
+
+    return '“' . $name . '”' . ($rest ? ' (' . implode(' · ', $rest) . ')' : '');
+}
+
+/**
+ * The records of a bulk change by their public side, in one line.
+ *
+ * @param array   $kind
+ * @param string  $type
+ * @param array[] $records ws_change_site_bulk_after()
+ * @param int     $total   how many the change was made on
+ * @return string
+ */
+function ws_change_site_bulk_said($kind, $type, $records, $total)
+{
+    $said = array_filter(array_map(function ($facts) use ($kind, $type) {
+        return ws_change_site_record_said($kind, $type, (array) $facts);
+    }, (array) $records), 'strlen');
+
+    return $said ? implode(', ', $said) . (((int) $total > count($said)) ? ' …' : '') : '';
+}
+
+/**
+ * The name the site shows of a record, after its change. Pure.
+ *
+ * @param string  $type
+ * @param array[] $facts
+ * @return string
+ */
+function ws_change_site_name($type, $facts)
+{
+    $name = ws_change_site_fields()[(string) $type][0] ?? '';
+
+    foreach ($facts as $fact) {
+        if ((string) ($fact['name'] ?? '') === $name) {
+            return mb_substr((string) ($fact['to'] ?? ($fact['from'] ?? '')), 0, 120);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The facts said beside the name: the name itself only where it changed. Pure.
+ *
+ * @param string  $type
+ * @param array[] $facts
+ * @return array[]
+ */
+function ws_change_site_beside($type, $facts)
+{
+    $name = ws_change_site_fields()[(string) $type][0] ?? '';
+
+    return array_values(array_filter($facts, function ($fact) use ($name) {
+        return ((string) ($fact['name'] ?? '') !== $name) || (isset($fact['from'], $fact['to']));
+    }));
+}
+
+/**
+ * Heads the cards a reader may not read with the public side of their change,
+ * as it was kept when the change was made. One still to be made says its kind
+ * alone: what it proposes is not on the site. Pure.
+ *
+ * @param array[] $rows ws_ai_changes
+ * @param array   $out  ws_changes_map(): the cards by message or request
+ * @return array the cards
+ */
+function ws_change_site_cards($rows, $out)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+    $types = ws_change_types();
+    $kept = array();
+
+    foreach ($rows as $row) {
+        if (isset(ws_change_site_fields()[(string) $row['record_type']]) && in_array((string) $row['status'], array('applied', 'undone'), true)) {
+            $held = json_decode((string) ($row['snapshot'] ?? ''), true);
+
+            if (!empty($held['site']) && is_array($held['site'])) {
+                $kept[(int) $row['id']] = array($row, $held['site']);
+            }
+        }
+    }
+
+    foreach ($out as $place => $cards) {
+        foreach ($cards as $at => $card) {
+            if (empty($card['hidden']) || !isset($kept[(int) ($card['id'] ?? 0)])) {
+                continue;
+            }
+
+            list($row, $facts) = $kept[(int) $card['id']];
+            $type = (string) $row['record_type'];
+
+            if ((string) $row['action'] === 'bulk') {
+                $out[$place][$at]['record_label'] = ws_change_site_bulk_said($types[$type], $type, $facts, (int) ($card['count'] ?? 0));
+                continue;
+            }
+
+            $name = ws_change_site_name($type, $facts);
+
+            if ($name !== '') {
+                $out[$place][$at]['record_label'] = implode(' · ', array_merge(
+                    array(ws_change_kind_said('“' . $name . '” (' . $types[$type]['label'] . ')', (string) $row['action'], (string) $row['status'], ((string) $row['action'] === 'delete') && (ws_change_bin_of($type) === 'site'))),
+                    ws_change_site_lines($types[$type], $type, ws_change_site_beside($type, $facts))
+                ));
+            }
+        }
+    }
+
+    return $out;
 }

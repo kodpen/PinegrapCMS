@@ -83,13 +83,24 @@ function pg_mw_heal_starter_links(&$node)
  * anchor names a part of the page and led nowhere with the suffix.
  * pg_mw_open_anchors() writes them back on the drawn markup.
  *
- * @param array $by_parent pg_sw_list_menu_rows()
+ * $void: 'none' leaves every other address; 'empty' gives an item without
+ * one the address the classic menu gives it (javascript:void(0), which
+ * stays on the spot where "#" goes to the page's top), 'parents' an item
+ * with sub-items too, as an accordion's.
+ *
+ * @param array  $by_parent pg_sw_list_menu_rows()
+ * @param string $void
  * @return array
  */
-function pg_mw_hold_anchors($by_parent)
+function pg_mw_hold_anchors($by_parent, $void = 'none')
 {
     foreach ($by_parent as $parent => $rows) {
         foreach ($rows as $i => $row) {
+            if (($void !== 'none' && $row['__menu_item_url'] === '#') || ($void === 'parents' && $row['__menu_item_has_children'] !== '')) {
+                $by_parent[$parent][$i]['__menu_item_url'] = 'pg-menu-void';
+                $by_parent[$parent][$i]['__menu_item_target'] = $by_parent[$parent][$i]['__menu_item_rel'] = '';
+                continue;
+            }
             if (strlen($row['__menu_item_url']) > 1 && $row['__menu_item_url'][0] === '#') {
                 $by_parent[$parent][$i]['__menu_item_url'] = 'pg-menu-anchor/' . substr($row['__menu_item_url'], 1);
             }
@@ -104,7 +115,29 @@ function pg_mw_hold_anchors($by_parent)
  */
 function pg_mw_open_anchors($html)
 {
-    return str_replace('href="pg-menu-anchor/', 'href="#', $html);
+    return str_replace(array('href="pg-menu-anchor/', 'href="pg-menu-void"'), array('href="#', 'href="javascript:void(0)"'), $html);
+}
+
+/**
+ * Whether the tree holds the classic menu's own list: an element whose id is
+ * software_menu_<name of the menu>, written out or with the menu name's
+ * token. That list is drawn as the classic region draws it: it keeps its id
+ * (a theme styles it, software.init_menu() looks for it) and has the menu's
+ * effect.
+ *
+ * @param array  $node
+ * @param string $menu_name
+ * @return bool
+ */
+function pg_mw_has_classic_list($node, $menu_name)
+{
+    if (!is_array($node) || $menu_name === '') return false;
+    $id = isset($node['props']['id']) && is_string($node['props']['id']) ? $node['props']['id'] : '';
+    if ($id === 'software_menu_^^__menu_name^^' || $id === 'software_menu_' . $menu_name) return true;
+    foreach (isset($node['children']) && is_array($node['children']) ? $node['children'] : array() as $child) {
+        if (pg_mw_has_classic_list($child, $menu_name)) return true;
+    }
+    return false;
 }
 
 /**
@@ -134,11 +167,15 @@ function pg_mw_can_edit_menu($menu_id)
 // ^^__menu_item_target^^ and ^^__menu_item_rel^^ (stamped on the links of
 // an item's address),
 // ^^__menu_item_has_children^^, ^^__menu_item_is_current^^,
-// ^^__menu_item_holds_current^^ ('1' or empty, for conditions).
+// ^^__menu_item_holds_current^^ ('1' or empty, for conditions),
+// ^^__menu_item_class^^ (the classic menu's classes of the item).
 // Tokens: ^^__menu_name^^; ^^__menu_item_id^^ reads 0 outside the main
 // loop, so a list there lists the top level.
 // Flags: has_menu_items, no_menu_items. Messages: 'menu_region' (nothing
 // posts to it; a header block must not take the page's alerts).
+// A tree with the classic menu's own list (pg_mw_has_classic_list(), what the
+// bulk move of classic styles writes) keeps that list's id and gets the
+// menu's Pop-up or Accordion effect.
 // cfg: menu_name (the menu, by its name as the classic region names it).
 function _render_system_widget_menu_region($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
@@ -150,8 +187,9 @@ function _render_system_widget_menu_region($tree_json, $widget_id, $cfg = array(
     if (!is_array($tree)) return '';
 
     $menu_name = isset($cfg['menu_name']) && is_string($cfg['menu_name']) ? trim($cfg['menu_name']) : '';
-    $menu = ($menu_name !== '') ? db_item("SELECT id, name FROM menus WHERE name = '" . e($menu_name) . "'") : null;
+    $menu = ($menu_name !== '') ? db_item("SELECT id, name, effect, first_level_popup_position, second_level_popup_position, active_item_class FROM menus WHERE name = '" . e($menu_name) . "'") : null;
     $menu_id = is_array($menu) ? (int)$menu['id'] : 0;
+    $classic = $menu_id > 0 && pg_mw_has_classic_list($tree, (string)$menu['name']);
 
     $by_parent = array();
     if ($menu_id > 0) {
@@ -163,12 +201,12 @@ function _render_system_widget_menu_region($tree_json, $widget_id, $cfg = array(
         $by_parent = pg_sw_list_menu_rows($items, _pg_sa_page_id(),
             function ($folder_id) { return pg_preview_as_view_access($folder_id) == true; },
             defined('FRONTEND_LANGUAGE') ? function ($name) { return pg_tr_text($name, 'text'); } : null,
-            'pg_menu_page_offline');
+            'pg_menu_page_offline', (string)$menu['active_item_class']);
         // The items' addresses for the page's prefetch list (speculation.php).
         foreach ($by_parent as $level) {
             foreach ($level as $row) pg_speculation_note(array(html_entity_decode($row['__menu_item_url'], ENT_QUOTES | ENT_HTML5, 'UTF-8')));
         }
-        $by_parent = pg_mw_hold_anchors($by_parent);
+        $by_parent = pg_mw_hold_anchors($by_parent, !$classic ? 'none' : ($menu['effect'] === 'Accordion' ? 'parents' : 'empty'));
     }
     $top = isset($by_parent[0]) ? $by_parent[0] : array();
 
@@ -207,7 +245,16 @@ function _render_system_widget_menu_region($tree_json, $widget_id, $cfg = array(
         '__menu_item_id' => '0',
     ));
     $static_html = pg_sw_uniquify_row_ids(pg_sw_sweep_tokens(_pg_sw_fill_tokens($static_html, $static_values)), $widget_id, 1000 + $placed);
+    if ($classic) {
+        $id = ' id="software_menu_' . h((string)$menu['name']);
+        $static_html = str_replace($id . '_pgw' . $widget_id . 'r' . (1000 + $placed) . '"', $id . '"', $static_html);
+    }
     $html = str_replace(array(' target=""', ' rel=""'), '', str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html));
+    // The effect needs the site's own script: an e-mail and a Preview widget
+    // have none.
+    if ($classic && $mode !== 'background' && !pg_preview_as_viewer()['preview'] && empty(pg_sw_render_context()['email'])) {
+        $html .= pg_menu_effect_script($menu);
+    }
 
     if ($menu_id > 0 && $mode !== 'background' && pg_mw_can_edit_menu($menu_id)) {
         $html = pg_sw_add_edit_chip($html, pg_sw_backend_edit_url('view_menu_items.php', $menu_id, array('from' => 'pages')),

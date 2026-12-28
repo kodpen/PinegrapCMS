@@ -33,8 +33,9 @@
  * row's place is saved before it is written, so a slice that dies half way
  * never makes the same record twice when it is carried on.
  *
- * Deleting in bulk is refused unless an administrator allowed it in the
- * Workspace Settings (config.ws_ai_bulk_delete).
+ * Deleting in bulk is refused unless an administrator allowed it in Site
+ * Settings > Accounts and sign-in > Deleting many at once
+ * (config.ws_ai_bulk_delete).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -134,7 +135,7 @@ function ws_bulk_delete_allowed()
  */
 function ws_bulk_types()
 {
-    return array('product', 'stock', 'product_group', 'page', 'file', 'contact', 'offer', 'calendar_event', 'erp_account', 'mail_state', 'task', 'plan_item');
+    return array('product', 'stock', 'product_group', 'page', 'file', 'contact', 'offer', 'calendar_event', 'erp_account', 'mail_state', 'task', 'plan_item', 'order');
 }
 
 /**
@@ -153,6 +154,11 @@ function ws_bulk_operations()
         'values'   => array(''),
         // Its rows name the products and their files (bulk_pictures.php).
         'pictures' => array('images'),
+        // A row each: an order's own steps, an account's payment reminder
+        // (bulk_orders.php, bulk_reminders.php).
+        'run'      => array(),
+        // The same with the texts of its pictures (product_picture_texts.php).
+        'picture_texts' => array('image_alts'),
     );
 }
 
@@ -210,7 +216,7 @@ function ws_bulk_create_rows($type, $rows, $definition = null)
         return $fail(lang('Invalid request.'));
     }
 
-    $allowed = ws_change_fields_for($definition, 'create');
+    $allowed = ws_change_fields_off_card($definition, 'create');
     $required = $definition['required'] ?? array();
     $out = array();
     $seen = array();
@@ -317,9 +323,10 @@ function ws_bulk_create_fields($values)
  *
  * @param array      $spec   checked by ws_bulk_input()
  * @param array|null $viewer the person who applies it: with the user role,
- *                           only the contacts they may open are reached, so
- *                           neither the count nor the sample on the card
- *                           tells of the others
+ *                           only the contacts they may open are reached, and
+ *                           at every role only such files, so neither the
+ *                           count nor the sample on the card tells of the
+ *                           others
  * @return array ids, total
  */
 function ws_bulk_match($spec, $viewer = null)
@@ -405,6 +412,13 @@ function ws_bulk_match($spec, $viewer = null)
     $total = (int) db_value("SELECT COUNT(DISTINCT t." . $key . ")" . $sql);
     $ids = array_map('intval', (array) db_values("SELECT DISTINCT t." . $key . $sql . " ORDER BY t." . $key . " LIMIT " . WS_BULK_MAX));
 
+    if (($spec['type'] === 'file') && is_array($viewer) && $ids) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+        $opened = array_values(array_intersect($ids, ws_file_ids_opened($viewer, $ids)));
+        $total -= count($ids) - count($opened);
+        $ids = $opened;
+    }
+
     return array('ids' => $ids, 'total' => $total);
 }
 
@@ -435,8 +449,25 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         return $fail(lang('bulk is an object of {type, action, scope, field, operation, value}.'));
     }
 
+    // By the names an assistant knows the fields by, or their keys.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $bulk = ws_change_bulk_keyed($bulk);
     $types = ws_change_types();
     $type = (string) ($bulk['type'] ?? '');
+    $named = array();
+
+    // Amounts the person named in another currency, in the shop's.
+    if (!empty($bulk['currency'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+        $sent = ws_change_currency_bulk($bulk);
+
+        if ($sent['error'] !== '') {
+            return $fail($sent['error']);
+        }
+
+        $bulk = $sent['bulk'];
+        $named = $sent['named'];
+    }
 
     $create = ((string) ($bulk['action'] ?? '') === 'create');
 
@@ -460,22 +491,39 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
     // E-mail conversations: a list, its status or holder (ai_mail_kinds.php).
     if ($type === 'mail_state') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_mk_bulk_input($asker, $bulk);
     }
 
     // Tasks and plan items, new or changed (bulk_work.php).
-    if (ws_bulk_work_is(array('type' => $type))) {
+    if (ws_bulk_work_is(array('type' => $type, 'operation' => $bulk['operation'] ?? ''))) {
         return ws_bulk_work_input($asker, array('type' => $type, 'action' => (string) ($bulk['action'] ?? 'update')) + $bulk, $for_proposal);
     }
 
     // New products and variant products: the rows are checked as a single create.
     if ($action === 'create') {
-        return ws_bulk_create_input($asker, $type, $bulk['rows'] ?? null);
+        $made = ws_bulk_create_input($asker, $type, $bulk['rows'] ?? null);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+
+        foreach ($made['ok'] ? array_values((array) ($made['spec']['rows'] ?? array())) : array() as $index => $row) {
+            $markup = ws_plain_fields_values_refusal($type, null, ws_bulk_create_fields($row));
+
+            if ($markup !== '') {
+                return array('ok' => false, 'error' => 'rows[' . (int) $index . ']: ' . $markup, 'spec' => null, 'matched' => 0, 'sample' => array());
+            }
+        }
+
+        if ($made['ok'] && $named) {
+            $made['spec']['named'] = $named;
+        }
+
+        return $made;
     }
 
     // Pictures for many products: rows of a product and its files.
     if (($action === 'update') && ws_bulk_pictures_is($bulk)) {
-        return ($type === 'product') ? ws_bulk_pictures_input($asker, $bulk) : $fail(lang(array('string' => 'The operation {var:1} is for products (type product).', 'vars' => 'pictures')));
+        return ($type === 'product') ? ws_bulk_pictures_input($asker, $bulk) : $fail(lang(array('string' => 'The operation {var:1} is for products (type product).', 'vars' => (string) $bulk['operation'])));
     }
 
     if (($action === 'delete') && !in_array('delete', $types[$type]['actions'], true)) {
@@ -483,7 +531,7 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     }
 
     if (($action === 'delete') && !ws_bulk_delete_allowed()) {
-        return $fail(lang('Deleting records in bulk is switched off under Site Settings › Assistants and agents › Bulk changes. Say so in the answer; an administrator can allow it.'));
+        return $fail(lang('Deleting records in bulk is switched off under Site Settings › Accounts and sign-in › Deleting many at once. Say so in the answer; an administrator can allow it.'));
     }
 
     $spec = array(
@@ -537,6 +585,12 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         }
 
         $spec['scope'] = 'ids';
+
+        // A page of a longer search, named on purpose: how many match
+        // (ws_bulk_page_check()). An application's word is not taken for it.
+        if (!$for_proposal && ((int) ($bulk['of'] ?? 0) > count($spec['ids']))) {
+            $spec['of'] = (int) $bulk['of'];
+        }
     }
 
     if ($action === 'update') {
@@ -550,7 +604,7 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         // A text written by the model may fill more than one field at once
         // (a title and its meta description).
         $names = array_values(array_filter(array_map('trim', explode(',', (string) ($bulk['field'] ?? '')))));
-        $allowed = ws_change_fields_for($types[$type], 'update');
+        $allowed = ws_change_fields_off_card($types[$type], 'update');
 
         if (empty($names) || (($operation !== 'generate') && (count($names) > 1)) || (count($names) > 3)) {
             return $fail(lang('field names the field to change (up to three, separated by commas, for generate).'));
@@ -575,10 +629,15 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
         switch ($operation) {
             case 'set':
-                $value = ws_change_value($field, $bulk['value'] ?? null);
+                // Left out it is a slip; sent empty, it empties the field.
+                if (!array_key_exists('value', $bulk)) {
+                    return $fail(lang('value is the new value; an empty text empties the field.'));
+                }
+
+                $value = ws_change_value($field, $bulk['value']);
 
                 if ($value === null) {
-                    return $fail(ws_change_value_refusal($field, $bulk['value'] ?? null, $names[0]));
+                    return $fail(ws_change_value_refusal($field, $bulk['value'], $names[0]));
                 }
 
                 $spec['value'] = $value;
@@ -587,6 +646,11 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
             case 'percent':
             case 'add':
                 $raw = $bulk['value'] ?? '';
+
+                // An amount added is hundredths, as the one set is.
+                if (($operation === 'add') && ($field[0] === 'money') && ws_change_money_decimal($raw)) {
+                    return $fail(ws_change_value_refusal($field, $raw, $names[0]));
+                }
 
                 // "100 g" added to a weight, in the pounds it is kept in.
                 if (($operation === 'add') && (ws_change_measure($field) !== '')) {
@@ -671,6 +735,24 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     // and the same ones again on the next proposal: refused instead.
     if (ws_bulk_reach_refusal((int) $match['total']) !== '') {
         return $fail(ws_bulk_reach_refusal((int) $match['total']));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    $refusal = ($action === 'update') ? ws_bulk_empty_refusal($asker, $spec, $match['ids']) : '';
+
+    if ($refusal !== '') {
+        return $fail($refusal);
+    }
+
+    // Said before it is applied (ws_bulk_present()).
+    $empties = ($action === 'update') ? ws_bulk_empties($spec, $match['ids']) : 0;
+
+    if ($empties > 0) {
+        $spec['empties'] = $empties;
+    }
+
+    if ($named) {
+        $spec['named'] = $named;
     }
 
     return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, $match['ids']));
@@ -958,7 +1040,7 @@ function ws_bulk_create_sample_row($values, $price, $more = array())
  * @param array $asker
  * @param array $spec
  * @param int[] $ids
- * @return array[] label, from, to
+ * @return array[] id (of a record that is there), label, from, to
  */
 function ws_bulk_sample($asker, $spec, $ids)
 {
@@ -979,6 +1061,8 @@ function ws_bulk_sample($asker, $spec, $ids)
         return $out;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+
     foreach (array_slice($ids, 0, WS_BULK_ROWS * 3) as $id) {
         $record = ws_change_record($spec['type'], $id);
 
@@ -989,13 +1073,13 @@ function ws_bulk_sample($asker, $spec, $ids)
             continue;
         }
 
-        $name = ws_change_record_name($spec['type'], $record);
+        $name = ws_change_card_name($spec['type'], $record);
         $label = ($name !== '') ? $name : '#' . (int) $id;
 
         if ($spec['action'] === 'delete') {
-            $out[] = array('label' => $label, 'from' => '', 'to' => '');
+            $out[] = array('id' => (int) $id, 'label' => $label, 'from' => '', 'to' => '');
         } elseif ($spec['operation'] === 'generate') {
-            $out[] = array('label' => $label, 'from' => ws_change_show($spec['type'], $spec['field'], ws_change_current_value($field, $record), 80), 'to' => '…');
+            $out[] = array('id' => (int) $id, 'label' => $label, 'from' => ws_change_show($spec['type'], $spec['field'], ws_change_current_value($field, $record), 80), 'to' => '…');
         } else {
             $to = ws_bulk_new_value($spec, $field, $record);
 
@@ -1003,11 +1087,9 @@ function ws_bulk_sample($asker, $spec, $ids)
                 continue;
             }
 
-            $out[] = array(
-                'label' => $label,
-                'from'  => ws_change_show($spec['type'], $spec['field'], ws_change_current_value($field, $record), 80),
-                'to'    => ws_change_show($spec['type'], $spec['field'], $to, 80),
-            );
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+            $shown = ws_change_pair_said($spec['type'], $field, array('name' => $spec['field'], 'from' => ws_change_current_value($field, $record), 'to' => $to), 80);
+            $out[] = array('id' => (int) $id, 'label' => $label, 'from' => $shown[0], 'to' => $shown[1]);
         }
 
         if (count($out) >= WS_BULK_ROWS) {
@@ -1030,15 +1112,19 @@ function ws_bulk_summary_unnamed($spec, $count)
 {
     $type = ws_change_types()[$spec['type']] ?? array('label' => $spec['type'], 'fields' => array());
 
+    if (ws_bulk_work_is($spec)) {
+        return ws_bulk_work_summary($spec, $count, false);
+    }
+
     if ($spec['action'] === 'delete') {
-        return lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array($count, $type['label'])));
+        return lang(array('string' => 'Delete {var:1} record{suffix:1} ({var:2})', 'vars' => array($count, $type['label']), 'suffix' => ((int) $count === 1) ? '' : 's'));
     }
 
     $labels = array_map(function ($name) use ($type) {
         return (string) (ws_change_field($type, $name)[2] ?? $name);
     }, (array) (($spec['fields'] ?? array()) ?: array($spec['field'] ?? '')));
 
-    return lang(array('string' => '{var:1}: changed on {var:2} records ({var:3})', 'vars' => array(implode(', ', $labels), $count, $type['label'])));
+    return lang(array('string' => '{var:1}: changed on {var:2} record{suffix:2} ({var:3})', 'vars' => array(implode(', ', $labels), $count, $type['label']), 'suffix' => array('', ((int) $count === 1) ? '' : 's')));
 }
 
 /**
@@ -1077,11 +1163,13 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
     }
 
     if (ws_ai_mk_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_mk_summary($spec, $count);
     }
 
     if (ws_bulk_pictures_is($spec)) {
-        return ws_bulk_pictures_summary((string) $spec['value'], $count);
+        return ws_bulk_pictures_summary(($spec['operation'] === 'picture_texts') ? 'texts' : (string) $spec['value'], $count);
     }
 
     if ($spec['action'] === 'create') {
@@ -1090,38 +1178,38 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
         }));
 
         return ($on_sale > 0)
-            ? lang(array('string' => 'Make {var:1} new records ({var:2}); {var:3} of them go on sale in the shop at once', 'vars' => array($count, $type['label'], $on_sale)))
-            : lang(array('string' => 'Make {var:1} new records ({var:2}), not on sale', 'vars' => array($count, $type['label'])));
+            ? lang(array('string' => 'Make {var:1} new record{suffix:1} ({var:2}); on sale in the shop at once: {var:3}', 'vars' => array($count, $type['label'], $on_sale), 'suffix' => ((int) $count === 1) ? '' : 's'))
+            : lang(array('string' => 'Make {var:1} new record{suffix:1} ({var:2}), not on sale', 'vars' => array($count, $type['label']), 'suffix' => ((int) $count === 1) ? '' : 's'));
     }
 
     if ($spec['action'] === 'delete') {
-        $text = lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array($count, $type['label'])));
+        $text = lang(array('string' => 'Delete {var:1} record{suffix:1} ({var:2})', 'vars' => array($count, $type['label']), 'suffix' => ((int) $count === 1) ? '' : 's'));
     } else {
         switch ($spec['operation']) {
             case 'percent':
-                $text = lang(array('string' => '{var:1}: {var:2} by {var:3}% on {var:4} records ({var:5})', 'vars' => array(
-                    $what, ($spec['value'] < 0) ? lang('lower') : lang('raise'), rtrim(rtrim(number_format(abs($spec['value']), 2, '.', ''), '0'), '.'), $count, $type['label'])));
+                $text = lang(array('string' => '{var:1}: {var:2} by {var:3}% on {var:4} record{suffix:4} ({var:5})', 'vars' => array(
+                    $what, ($spec['value'] < 0) ? lang('lower') : lang('raise'), rtrim(rtrim(number_format(abs($spec['value']), 2, '.', ''), '0'), '.'), $count, $type['label']), 'suffix' => array('', '', '', ((int) $count === 1) ? '' : 's')));
                 break;
 
             case 'add':
                 $field = ws_change_field($type, $spec['field']);
                 $amount = ($field && ($field[0] === 'money')) ? ws_money_out((int) round(abs($spec['value']))) : rtrim(rtrim(number_format(abs($spec['value']), 4, '.', ''), '0'), '.');
                 $amount = ($field && (ws_change_measure($field) !== '')) ? ws_change_show($spec['type'], $spec['field'], $amount) : $amount;
-                $text = lang(array('string' => '{var:1}: {var:2} {var:3} on {var:4} records ({var:5})', 'vars' => array(
-                    $what, ($spec['value'] < 0) ? lang('subtract') : lang('add'), $amount, $count, $type['label'])));
+                $text = lang(array('string' => '{var:1}: {var:2} {var:3} on {var:4} record{suffix:4} ({var:5})', 'vars' => array(
+                    $what, ($spec['value'] < 0) ? lang('subtract') : lang('add'), $amount, $count, $type['label']), 'suffix' => array('', '', '', ((int) $count === 1) ? '' : 's')));
                 break;
 
             case 'generate':
-                $text = lang(array('string' => '{var:1}: written by Pinegrap AI for each of {var:2} records ({var:3}) - {var:4}', 'vars' => array($what, $count, $type['label'], $spec['instruction'])));
+                $text = lang(array('string' => '{var:1}: written by Pinegrap AI for each of {var:2} record{suffix:2} ({var:3}) - {var:4}', 'vars' => array($what, $count, $type['label'], $spec['instruction']), 'suffix' => array('', ((int) $count === 1) ? '' : 's')));
                 break;
 
             case 'values':
-                $text = lang(array('string' => '{var:1}: a value of its own for each of {var:2} records ({var:3})', 'vars' => array($what, $count, $type['label'])));
+                $text = lang(array('string' => '{var:1}: a value of its own for each of {var:2} record{suffix:2} ({var:3})', 'vars' => array($what, $count, $type['label']), 'suffix' => array('', ((int) $count === 1) ? '' : 's')));
                 break;
 
             default:
-                $text = lang(array('string' => '{var:1}: set to “{var:2}” on {var:3} records ({var:4})', 'vars' => array(
-                    $what, ws_change_show($spec['type'], $spec['field'], $spec['value'], 80), $count, $type['label'])));
+                $text = lang(array('string' => '{var:1}: set to “{var:2}” on {var:3} record{suffix:3} ({var:4})', 'vars' => array(
+                    $what, ws_change_show($spec['type'], $spec['field'], $spec['value'], 80), $count, $type['label']), 'suffix' => array('', '', ((int) $count === 1) ? '' : 's')));
         }
     }
 
@@ -1131,9 +1219,13 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
         $group = ws_change_record('product_group', $spec['group_id']);
         $where[] = lang(array('string' => 'in the group “{var:1}”', 'vars' => $group ? ws_change_record_name('product_group', $group) : '#' . (int) $spec['group_id']));
     } elseif ($spec['scope'] === 'search') {
-        $where[] = lang(array('string' => 'whose name holds “{var:1}”', 'vars' => $spec['search']));
+        $where[] = ($spec['type'] === 'contact')
+            ? lang(array('string' => 'whose name, company or e-mail address holds “{var:1}”', 'vars' => $spec['search']))
+            : lang(array('string' => 'whose name holds “{var:1}”', 'vars' => $spec['search']));
     } elseif ($spec['scope'] === 'ids') {
-        $where[] = lang('the records listed');
+        $where[] = !empty($spec['of'])
+            ? lang(array('string' => 'only {var:1} of the {var:2} that match', 'vars' => array($count, (int) $spec['of'])))
+            : lang('the records listed');
     }
 
     if ($spec['only_empty'] !== '') {
@@ -1170,8 +1262,15 @@ function ws_bulk_present($row)
         $rows = ws_change_measure_rows($spec['type'], $spec['field'], $rows);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $converted = empty($spec['named']) ? '' : ws_change_currency_words($spec['named']);
+
     return array(
-        'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '',
+        'summary'  => (isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '')
+            . (($converted !== '') ? ' · ' . lang('Converted') . ': ' . $converted : ''),
         'total'    => $total,
         // A card of pictures or of variant sets holds every row, the ones
         // past the first folded.
@@ -1183,7 +1282,10 @@ function ws_bulk_present($row)
             'failed'  => (int) ($state['failed'] ?? 0),
             'total'   => count((array) $state['ids']),
             'errors'  => array_slice(array_merge(array_filter(array(ws_ai_mk_moved_text($state)), 'strlen'), (array) ($state['errors'] ?? array())), 0, 5),
+            // Beside "Applied by" once it is done.
+            'outcome' => ws_bulk_outcome($state, ($spec['action'] ?? '') === 'create'),
         ) : null,
+        'empties'  => ws_change_empties_said((int) ($spec['empties'] ?? 0)),
         // How an Undo went (ai_mail_kinds.php).
         'undone'   => is_array($state['undone'] ?? null) ? ws_ai_mk_undone_text((int) $state['undone']['done'], (int) $state['undone']['left']) : '',
     );
@@ -1208,7 +1310,7 @@ function ws_bulk_start($viewer, $change)
     }
 
     if (($spec['action'] === 'delete') && !ws_bulk_delete_allowed()) {
-        return array('ok' => false, 'error' => lang('Deleting records in bulk is switched off under Site Settings › Assistants and agents › Bulk changes.'));
+        return array('ok' => false, 'error' => lang('Deleting records in bulk is switched off under Site Settings › Accounts and sign-in › Deleting many at once.'));
     }
 
     // Pinegrap AI may have been switched off since the proposal: every
@@ -1232,9 +1334,14 @@ function ws_bulk_start($viewer, $change)
     $state['failed'] = 0;
     $state['errors'] = array();
     $state['lines'] = array();
+    // Which records or rows were written: change_twins.php.
+    $state['made'] = array();
     $state['started_by'] = (int) $viewer['id'];
     // The products it takes off sale, for the sentence at its end.
     $state['on_sale'] = ws_off_sale_bulk_before($spec, $viewer, $match['ids']);
+    // What every visitor reads of them, for who may not open the records.
+    ws_change_open_load();
+    $state += array_filter(array('site_before' => ws_change_site_bulk_before($spec, $match['ids'])));
 
     db("UPDATE ws_ai_changes SET snapshot = '" . e(json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
             decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
@@ -1299,6 +1406,8 @@ function ws_bulk_step($change_id)
     $type = $spec['type'];
     $step = (($spec['action'] === 'create') || ws_bulk_work_is($spec)) ? WS_BULK_CREATE_STEP : (($spec['operation'] === 'generate') ? WS_BULK_AI_STEP : WS_BULK_STEP);
     $step = ws_bulk_sets_is($spec) ? WS_BULK_SETS_STEP : $step;
+    $pressed = ws_bulk_pressed_is($spec);
+    $since = microtime(true);
     $slice = array_slice($state['ids'], (int) $state['pos'], $step);
     $generated = array();
 
@@ -1319,6 +1428,12 @@ function ws_bulk_step($change_id)
 
             $generated = array();
             $state['errors'][] = lang('Pinegrap AI did not answer for some of the records.');
+        }
+
+        // Refused, the same slice is not sent again (ai_refusal.php).
+        if (isset($generated['refused'])) {
+            $state['errors'] = array_merge(array_diff($state['errors'], array($generated['refused'])), array($generated['refused']));
+            $generated = array();
         }
 
         $state['ai_tries'] = 0;
@@ -1346,7 +1461,21 @@ function ws_bulk_step($change_id)
         ws_change_source(array('kind' => 'person', 'name' => ws_person_name($viewer['id'])));
     }
 
+    // What a killed run left uncertain is looked up before its other rows.
+    if (ws_bulk_orders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+        ws_bulk_orders_settle($viewer, $spec, $state);
+    } elseif ($pressed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+        ws_bulk_reminders_settle($spec, $state);
+    }
+
     foreach ($slice as $id) {
+        // A slow carrier or mail server: the others wait for the next run.
+        if ($pressed && ((microtime(true) - $since) > WS_BULK_PRESSED_SECONDS)) {
+            break;
+        }
+
         $state['pos']++;
 
         if (ws_bulk_work_is($spec)) {
@@ -1360,12 +1489,25 @@ function ws_bulk_step($change_id)
         }
 
         if (ws_bulk_pictures_is($spec)) {
+            $before = (int) $state['done'];
             ws_bulk_pictures_write($viewer, (int) $change['id'], $spec, $state, (int) $id);
+
+            if ((int) $state['done'] > $before) {
+                $state['made'][(int) $id] = (int) $id;
+            }
+
             continue;
         }
 
         if (ws_ai_mk_is($spec)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+            $before = (int) $state['done'];
             ws_ai_mk_bulk_write($viewer, (int) $change['id'], $spec, $state, (int) $id);
+
+            if ((int) $state['done'] > $before) {
+                $state['made'][(int) $id] = (int) $id;
+            }
+
             continue;
         }
 
@@ -1393,7 +1535,9 @@ function ws_bulk_step($change_id)
                     $to = ws_bulk_new_value($spec, $field, $record);
                 }
 
-                if (($to !== null) && ($to !== '')) {
+                // An empty text the model wrote is nothing to write; one
+                // that was asked for empties the field.
+                if (($to !== null) && (($to !== '') || ($spec['operation'] !== 'generate'))) {
                     $values[$name] = $to;
                 }
             }
@@ -1404,6 +1548,12 @@ function ws_bulk_step($change_id)
             }
 
             $check = ws_change_check($viewer, $type, 'update', $record, $values);
+
+            // What an assistant wrote for each record.
+            if (($check === '') && ($spec['operation'] === 'generate')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+                $check = ws_plain_fields_values_refusal($type, $record, $values);
+            }
         }
 
         if ($check !== '') {
@@ -1430,6 +1580,7 @@ function ws_bulk_step($change_id)
         }
 
         $state['done']++;
+        $state['made'][(int) $id] = (int) $id;
 
         if (count($state['lines']) < 30) {
             $state['lines'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>';
@@ -1464,6 +1615,16 @@ function ws_bulk_step($change_id)
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
     ws_message_touch($change['message_id']);
+
+    // What it wrote closes the waiting cards that would write the same.
+    if ($finished && ($state['done'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+        $after = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
+
+        if (is_array($after)) {
+            ws_change_twins_done($after);
+        }
+    }
 
     return array('status' => $finished ? 'applied' : 'applying', 'progress' => ws_bulk_present(array('fields' => $change['fields'], 'snapshot' => json_encode($state)))['progress']);
 }
@@ -1586,6 +1747,7 @@ function ws_bulk_create_row($viewer, $change_id, $spec, &$state, $index)
     }
 
     $state['done']++;
+    $state['made'][(int) $index] = (int) $done['id'];
 
     if (count($state['lines']) < 30) {
         $state['lines'][] = '<#' . $types[$type]['tag'] . ':' . (int) $done['id'] . '>';
@@ -1609,6 +1771,40 @@ function ws_bulk_record_ids($spec, $state)
     $ids = ws_bulk_work_is($spec) ? array_column((array) ($spec['rows'] ?? array()), 'id') : (array) ($state['ids'] ?? array());
 
     return array_values(array_unique(array_filter(array_map('intval', $ids))));
+}
+
+/**
+ * Every record a card of many speaks of: those it was applied to, or those it
+ * would reach now, and those its rows name.
+ *
+ * @param array $row ws_ai_changes
+ * @return int[] none where they are not all known: more than one change takes,
+ *               or a card kept before its rows gave their record
+ */
+function ws_bulk_reached($row)
+{
+    $spec = (array) json_decode((string) $row['fields'], true);
+    $state = (array) json_decode((string) $row['snapshot'], true);
+    $shown = array_map('intval', array_column((array) ($state['sample'] ?? array()), 'id'));
+
+    if (!isset($spec['type']) || (count($shown) !== count((array) ($state['sample'] ?? array())))) {
+        return array();
+    }
+
+    if (isset($state['ids'])) {
+        $ids = ws_bulk_record_ids($spec, $state);
+    } else {
+        // Files as the person who asked reaches them.
+        $match = ws_bulk_match($spec + array('scope' => 'all', 'only_empty' => ''),
+            ((string) $spec['type'] === 'file') ? array('id' => (int) ($row['requested_by'] ?? 0)) : null);
+        $ids = $match['ids'];
+
+        if ($match['total'] > count($ids)) {
+            return array();
+        }
+    }
+
+    return array_values(array_unique(array_merge($ids, $shown)));
 }
 
 /**
@@ -1641,24 +1837,35 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
         ($proposer !== '') ? $proposer : ($by_ai ? 'Pinegrap AI' : 'Claude'), ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => ''), (int) $state['total'], false, $named),
         (int) $state['done'], (int) $state['skipped'], (int) $state['failed']);
     $body = ((int) $change['request_id'] === 0)
-        ? lang(array('string' => 'Bulk change by {var:1}: {var:2}. {var:3} records made, {var:4} left out, {var:5} could not be made.', 'vars' => array_merge(array(ws_person_name($viewer['id'])), array_slice($vars, 1))))
+        ? lang(array('string' => 'Bulk change by {var:1}: {var:2}. {var:3} record{suffix:3} made, {var:4} left out, {var:5} could not be made.', 'vars' => array_merge(array(ws_person_name($viewer['id'])), array_slice($vars, 1)), 'suffix' => array('', '', ((int) $state['done'] === 1) ? '' : 's')))
         : ((($spec['action'] ?? '') === 'create')
-        ? lang(array('string' => 'Bulk change on {var:1}\'s proposal: {var:2}. {var:3} records made, {var:4} left out, {var:5} could not be made.', 'vars' => $vars))
-        : lang(array('string' => 'Bulk change on {var:1}\'s proposal: {var:2}. {var:3} records changed, {var:4} left as they were, {var:5} could not be changed.', 'vars' => $vars)));
+        ? lang(array('string' => 'Bulk change on {var:1}\'s proposal: {var:2}. {var:3} record{suffix:3} made, {var:4} left out, {var:5} could not be made.', 'vars' => $vars, 'suffix' => array('', '', ((int) $state['done'] === 1) ? '' : 's')))
+        : lang(array('string' => 'Bulk change on {var:1}\'s proposal: {var:2}. {var:3} record{suffix:3} changed, {var:4} left as they were, {var:5} could not be changed.', 'vars' => $vars, 'suffix' => array('', '', ((int) $state['done'] === 1) ? '' : 's'))));
 
     if (ws_bulk_work_is($spec)) {
         $body = lang(array('string' => 'On {var:1}\'s proposal: {var:2}. {var:3}', 'vars' => array($vars[0], $vars[1], ws_bulk_work_said($spec, $state))));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $moved = ws_ai_mk_moved_text($state);
     $body .= ($moved !== '') ? ' ' . $moved : '';
 
     if (!empty($state['lines'])) {
-        $body .= "\n" . implode(' ', $state['lines']) . (((int) $state['done'] > count($state['lines'])) ? ' …' : '');
+        $body .= "\n" . implode(' ', $state['lines']) . ((((int) $state['done'] > count($state['lines'])) && (!ws_bulk_pressed_is($spec) || (count($state['lines']) >= 30))) ? ' …' : '');
     }
 
     if (!empty($state['said']) && $named) {
         $body .= "\n" . implode("\n", $state['said']);
+    }
+
+    // What every visitor reads of them, said and kept for its card.
+    $site = ws_change_site_bulk_after($spec, ws_bulk_record_ids($spec, $state), (array) ($state['site_before'] ?? array()));
+    unset($state['site_before']);
+
+    if ($site) {
+        $state = array('site' => $site) + $state;
+        ws_bulk_save_state((int) $change['id'], $state);
+        $body .= $named ? '' : "\n" . ws_change_site_bulk_said(ws_change_types()[$spec['type']], $spec['type'], $site, (int) $state['total']);
     }
 
     // Kept as well for its card, which says it once it is applied.
@@ -1673,7 +1880,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     }
 
     if ($channel && ws_can_post_channel($viewer, $channel)) {
-        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
+        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id'], 'unattended' => true));
         $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
         if ($decision_id > 0) {
@@ -1693,7 +1900,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
 
     ws_task_taken_tell($state['taken'] ?? array(), (int) $viewer['id']);
 
-    log_activity(lang(array('string' => 'a bulk change proposed in the Workspace was applied: {var:1} records changed', 'vars' => (int) $state['done'])), ws_person_name($viewer['id']));
+    log_activity(lang(array('string' => 'a bulk change proposed in the Workspace was applied: {var:1} record{suffix:1} changed', 'vars' => (int) $state['done'], 'suffix' => ((int) $state['done'] === 1) ? '' : 's')), ws_person_name($viewer['id']));
 }
 
 /**
@@ -1720,7 +1927,8 @@ function ws_bulk_continue($limit = 3)
  * @param array $viewer
  * @param array $spec
  * @param int[] $ids
- * @return array|null id => field => text; null when the model did not answer
+ * @return array|null id => field => text, or refused => why when the service
+ *                    refused the request; null when the model did not answer
  */
 function ws_bulk_generate($viewer, $spec, $ids)
 {
@@ -1728,6 +1936,7 @@ function ws_bulk_generate($viewer, $spec, $ids)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
     $types = ws_change_types();
     $type = $types[$spec['type']];
     $limits = array();
@@ -1739,7 +1948,7 @@ function ws_bulk_generate($viewer, $spec, $ids)
     }
 
     foreach ($ids as $id) {
-        $present = ws_ai_record_present($viewer, $spec['type'], (int) $id);
+        $present = ws_ai_money_record($spec['type'], ws_ai_record_present($viewer, $spec['type'], (int) $id));
 
         if (!empty($present['error'])) {
             continue;
@@ -1792,6 +2001,15 @@ function ws_bulk_generate($viewer, $spec, $ids)
         return null;
     }
 
+    if (in_array((int) $response['http'], array(400, 413, 422), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+        $refused = ws_ai_refusal($response);
+
+        if ($refused !== '') {
+            return array('refused' => ws_ai_refusal_words('Pinegrap AI', $refused, $response));
+        }
+    }
+
     $content = (string) ($response['json']['choices'][0]['message']['content'] ?? '');
     $start = strpos($content, '{');
     $end = strrpos($content, '}');
@@ -1824,10 +2042,13 @@ function ws_bulk_generate($viewer, $spec, $ids)
 /**
  * What the model is told about bulk changes, for the person who asked.
  *
- * @param array $asker
+ * @param array         $asker
+ * @param string[]|null $told  the kinds told with their own rules; null for
+ *                             every kind
+ * @param bool          $alone only those rules
  * @return string
  */
-function ws_bulk_guide($asker)
+function ws_bulk_guide($asker, $told = null, $alone = false)
 {
     if (!ws_bulk_ready()) {
         return '';
@@ -1845,46 +2066,41 @@ function ws_bulk_guide($asker)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+
+    $has = function ($kind) use ($kinds, $told) {
+        return in_array($kind, $kinds, true) && (($told === null) || in_array($kind, $told, true) || (($kind === 'product') && in_array('variant_set', $told, true)));
+    };
+    $own = ($has('product') ? ws_bulk_pictures_guide() : '')
+        . (($has('task') || $has('plan_item')) ? ws_bulk_work_guide() : '')
+        . ($has('order') ? ws_bulk_orders_guide() : '')
+        . ($has('erp_account') ? ws_bulk_reminders_guide() : '')
+        . ($has('mail_state') ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
+        . ($has('product') ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually product_name (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; a row filed into a variant set with group_ids takes options, one of each attribute the set varies on, as no other row and no product of the set has; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. '
+            . 'To make several variant products at once, call it once with type variant_set, action create and rows: a JSON list of at most ' . WS_BULK_SETS_MAX . ' objects of the fields a new variant_set takes (name, axes, variants, price, price_rules, parent_name and the shared fields), one per variant product; no name, SKU or barcode twice on the card. One of them alone is a propose_change. ' : '');
+
+    if ($alone) {
+        return $own;
+    }
+
     return '- When the request asks to change many records the same way (every product, the products of a group, every page whose meta description is empty, all files), call propose_bulk_change once instead of propose_change for each: kinds ' . implode(', ', $kinds) . '. '
-        . 'scope all, group (group_id of a product group, for products), search (a word of the name) or ids (a list); one bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
-        . 'operation set (value), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value). '
-        . (in_array('product', $kinds, true) ? ws_bulk_pictures_guide() : '')
-        . (in_array('task', $kinds, true) ? ws_bulk_work_guide() : '')
-        . (in_array('mail_state', $kinds, true) ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
+        . 'scope says which: all for every record of the kind; search for all that hold a word (it looks in ' . ws_bulk_search_told($kinds) . '); group, a product group\'s products (group_id); ids only for records the person named or ticked, never the ids of a list that was cut. '
+        . 'A condition no scope holds (a country, a date) cannot reach them all: say so first in your answer, before what you propose. One bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
+        . 'operation set (value; "" empties the field), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value, "" to empty). '
+        . $own
+        . (($told !== null) ? 'What else a kind takes in bulk comes back with the first call of its type; then make the call again. ' : '')
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
-        . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Assistants and agents › Bulk changes. ')
-        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; a row filed into a variant set with group_ids takes options, one of each attribute the set varies on, as no other row and no product of the set has; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. '
-            . 'To make several variant products at once, call it once with type variant_set, action create and rows: a JSON list of at most ' . WS_BULK_SETS_MAX . ' objects of the fields a new variant_set takes (name, axes, variants, price, price_rules, parent_name and the shared fields), one per variant product; no name, SKU or barcode twice on the card. One of them alone is a propose_change. ' : '')
+        . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Accounts and sign-in › Deleting many at once. ')
         . 'The person who asked sees how many records it reaches and applies it with one click.';
 }
 
 /**
- * Saves the card of the settings screen: whether the assistants may delete
- * in bulk. Administrators only.
- *
- * @param array    $viewer
- * @param liveform $liveform
- */
-function ws_bulk_settings_post($viewer, $liveform)
-{
-    if (!ws_bulk_ready()) {
-        $liveform->add_error(lang('The database has not been upgraded yet.'));
-        return;
-    }
-
-    if ((int) $viewer['role'] !== 0) {
-        $liveform->add_error(lang('Only an administrator can change this.'));
-        return;
-    }
-
-    ws_bulk_settings_save(!empty($_POST['bulk_delete']));
-    $liveform->add_notice(lang('The settings were saved.'));
-}
-
-/**
  * Stores whether the assistants may propose deleting in bulk, with its Site
- * Log line. Both screens call it after their own checks (the database
- * upgraded, an administrator asking).
+ * Log line. security.save.php calls it after its own checks (the database
+ * upgraded, an administrator asking, the value differing).
  *
  * @param bool $allowed
  */
@@ -1898,61 +2114,6 @@ function ws_bulk_settings_save($allowed)
 }
 
 /**
- * The card on the settings screen: the assistants' bulk changes.
- *
- * In the Site Settings dialog ($form given) it has no form of its own: the
- * switch is ws_bulk_delete, saved with the pane's Save, beside a hidden
- * ws_bulk_card that says the card was posted (an unticked box is not).
- *
- * @param string      $self_url
- * @param array       $viewer
- * @param string|null $form the Site Settings form's id; null on Workspace Settings
- * @return string
- */
-function ws_bulk_settings_card($self_url, $viewer, $form = null)
-{
-    if (!ws_bulk_ready()) {
-        return '';
-    }
-
-    $admin = ((int) $viewer['role'] === 0);
-    $dialog = ($form !== null);
-
-    $body = '
-                    <p class="small fg-secondary">' . h(lang('Asked to change many records at once - every product\'s price, the missing meta descriptions of the pages - Pinegrap AI and Claude propose one bulk change. It shows how many records it reaches; the person who asked applies it with their own rights, record by record.')) . '</p>
-                    <div class="form-field mb-5">
-                        <div class="switch"><input class="" type="checkbox" name="' . ($dialog ? 'ws_bulk_delete' : 'bulk_delete') . '" value="1" id="ws_bulk_delete"' . (ws_bulk_delete_allowed() ? ' checked' : '') . ($admin ? '' : ' disabled') . '></div>
-                        <label class="" for="ws_bulk_delete">' . h(lang('The assistants may propose deleting records in bulk')) . '</label>
-                        <div class="form-text">' . h(lang('Off, a request such as "delete every file" is refused. Records with a Recycle Bin go there; the others are deleted for good.')) . '</div>
-                    </div>';
-
-    if ($dialog) {
-        return '
-    <div id="pgset-ws-bulk" class="pg-set-card">
-        <div class="card">
-            <div class="card-header bg-reset border-0 pg-title-section">
-                ' . h(lang('Bulk changes by the assistants')) . '
-            </div>
-            <div class="card-body">
-                ' . ($admin ? '<input type="hidden" name="ws_bulk_card" value="1">' : '') . $body . '
-                    ' . ($admin ? '' : '<div class="form-text">' . h(lang('Only an administrator can change this.')) . '</div>') . '
-            </div>
-        </div>
-    </div>';
-    }
-
-    return '
-            <form method="post" action="' . h($self_url) . '#ws-bulk" class="card mb-7" id="ws-bulk">
-                ' . get_token_field() . '
-                <input type="hidden" name="ws_action" value="bulk">
-                <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-collection me-1" aria-hidden="true"></i>' . h(lang('Bulk changes by the assistants')) . '</h2></div>
-                <div class="card-body">' . $body . '
-                    ' . ($admin ? '<button type="submit" class="pg-button pg-button-fill pg-button-sm"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Save')) . '</button>' : '<div class="form-text">' . h(lang('Only an administrator can change this.')) . '</div>') . '
-                </div>
-            </form>';
-}
-
-/**
  * The texts of bulk changes, on the channel screen.
  *
  * @return array key => text
@@ -1961,20 +2122,20 @@ function ws_bulk_js_strings()
 {
     return array(
         'bulk_label'    => lang('Bulk change'),
-        'bulk_records'  => ws_js_template('{var:1} records', 1),
+        'bulk_records'  => ws_js_template('{var:1} record{suffix:1}', 1),
         'bulk_sample'   => lang('For example'),
         'bulk_progress' => ws_js_template('{var:1} of {var:2} done', 2),
         'bulk_result'   => ws_js_template('{var:1} changed · {var:2} left as they were · {var:3} could not be changed', 3),
         'bulk_running'  => lang('Being applied…'),
-        'bulk_warning'  => ws_js_template('This changes {var:1} records at once. Go on?', 1),
-        'bulk_make_done'      => ws_js_template('A card of {var:1} product drafts is waiting for you to apply it.', 1),
+        'bulk_warning'  => ws_js_template('This changes {var:1} record{suffix:1} at once. Go on?', 1),
+        'bulk_make_done'      => ws_js_template('A card of {var:1} product draft{suffix:1} is waiting for you to apply it.', 1),
         'bulk_make_ignored'   => ws_js_template('Columns not read: {var:1}.', 1),
         'bulk_create_result'  => ws_js_template('{var:1} made · {var:2} left out · {var:3} could not be made', 3),
-        'bulk_create_warning' => ws_js_template('This makes {var:1} new records at once. Go on?', 1),
+        'bulk_create_warning' => ws_js_template('This makes {var:1} new record{suffix:1} at once. Go on?', 1),
         'bulk_rows_all'       => ws_js_template('Show all {var:1}', 1),
         'bulk_rows_fewer'     => lang('Show fewer'),
         'bulk_take_out'       => ws_js_template('Leave {var:1} out', 1),
         'bulk_apply_row'      => ws_js_template('Apply {var:1} alone', 1),
-        'bulk_delete_warning' => ws_js_template('This deletes {var:1} records at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?', 1),
+        'bulk_delete_warning' => ws_js_template('This deletes {var:1} record{suffix:1} at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?', 1),
     );
 }

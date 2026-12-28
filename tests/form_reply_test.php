@@ -44,6 +44,7 @@ function test_form_reply_answered_sql()
 	pg_assert_contains('answer_comment.created_user_id > 0', $sql, 'a guest never answers');
 	pg_assert_contains('answer_comment.created_user_id <> forms.user_id', $sql, 'not the submitter');
 	pg_assert_false(strpos($sql, 'page_id') !== false, 'any page or none');
+	pg_assert_contains('FROM comments AS answer_comment FORCE INDEX (item_id) WHERE', $sql, 'found from the submission\'s own comments, not by walking the site\'s');
 	pg_assert_contains('answer_comment.item_id = f.id', pg_form_answered_sql('f'), 'forms alias');
 	pg_assert_contains('answer_comment.created_user_id <> f.user_id', pg_form_answered_sql('f'), 'forms alias, the submitter');
 }
@@ -139,6 +140,7 @@ function form_reply_test_classes()
 		'includes/fn/comment_announce.php'               => 'by_id',
 		'includes/fn/comment_likes.php'                  => 'site',
 		'includes/fn/comment_own.php'                    => 'site',
+		'includes/fn/comment_record_threads.php'         => 'site',
 		'includes/fn/comment_list_edit.php'              => 'leaves_out',
 		'includes/fn/comment_delete.php'                 => 'attachments',
 		'includes/fn/comments.php'                       => 'meets',
@@ -147,7 +149,6 @@ function form_reply_test_classes()
 		'includes/fn/form_saved_once.php'                => 'site',
 		'includes/fn/forms.php'                          => 'site',
 		'includes/fn/mail.php'                           => 'by_id',
-		'includes/fn/order_completion.php'               => 'site',
 		'includes/fn/output.php'                         => 'site',
 		'includes/fn/page_copy_parts.php'                => 'site',
 		'includes/fn/privacy.php'                        => 'meets',
@@ -163,6 +164,7 @@ function form_reply_test_classes()
 		'includes/migrations/2026.11.0.php'              => 'recount',
 		'includes/notifications.php'                     => 'by_id',
 		'includes/record_files.php'                      => 'attachments',
+		'includes/workspace/assist_names.php'            => 'by_id',
 		'includes/workspace/assist_upkeep.php'           => 'leaves_out',
 		'includes/workspace/change_open.php'             => 'by_id',
 		'includes/workspace/scheduled.php'               => 'waiting',
@@ -576,6 +578,7 @@ function test_form_reply_answered_in_either_place()
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	$db->exec('CREATE TABLE forms (id INTEGER, user_id INTEGER)');
 	$db->exec('CREATE TABLE comments (id INTEGER PRIMARY KEY, item_type TEXT, item_id INTEGER, published TEXT, created_user_id INTEGER, created_timestamp INTEGER)');
+	$db->exec('CREATE INDEX item_id ON comments (item_id)');
 	$db->exec('CREATE TABLE ws_mail_conversations (id INTEGER, source TEXT, source_id INTEGER, customer_email TEXT, last_in_at INTEGER, last_out_at INTEGER)');
 	$db->exec('CREATE TABLE ws_mail_items (conversation_id INTEGER, direction TEXT, user_id INTEGER, send_state TEXT, to_list TEXT, cc_list TEXT, sent_at INTEGER, created_at INTEGER)');
 
@@ -597,6 +600,8 @@ function test_form_reply_answered_in_either_place()
 		'no request, no word'                         => array(null, array(), array(), 0),
 		'no request, a reply'                         => array(null, array(array(5, 200)), array(), 1),
 		'no request, the visitor last'                => array(null, array(array(5, 200), array(0, 300)), array(), 0),
+		'an older reply written later'                => array(null, array(array(0, 300), array(5, 200)), array(), 0),
+		'two of one second, the later row'            => array(null, array(array(0, 300), array(5, 300)), array(), 1),
 	);
 	$id = 0;
 
@@ -617,9 +622,9 @@ function test_form_reply_answered_in_either_place()
 		}
 	}
 
-	// SQLite spells two of the functions otherwise.
+	// SQLite spells two of the functions and the index asked for otherwise.
 	$run = function ($sql) use ($db) {
-		return $db->query(preg_replace(array('/\bGREATEST\(/', '/\bIF\(/'), array('MAX(', 'IIF('), $sql))->fetchAll(PDO::FETCH_COLUMN);
+		return $db->query(preg_replace(array('/\bGREATEST\(/', '/\bIF\(/', '/\bFORCE INDEX \((\w+)\)/'), array('MAX(', 'IIF(', 'INDEXED BY $1'), $sql))->fetchAll(PDO::FETCH_COLUMN);
 	};
 	$said = $run('SELECT ' . pg_form_answered_sql('forms', true) . ' FROM forms ORDER BY id');
 	$waiting = $run('SELECT id FROM forms WHERE NOT ' . pg_form_answered_sql('forms', true));
@@ -672,6 +677,7 @@ $GLOBALS['sql'] = array(); $GLOBALS['lines'] = array(); $GLOBALS['card'] = array
 class db { public static $con; }
 function db($sql) { $GLOBALS['sql'][] = $sql; return true; }
 function db_q($sql, $values) { $GLOBALS['sql'][] = $sql . ' ' . json_encode($values); return true; }
+function db_item($sql) { return null; }
 function mysqli_insert_id_stub() { return 77; }
 function ws_mail_hash($id, $other) { return 'h'; }
 function ws_person_name($id) { return 'Ann'; }
@@ -682,7 +688,7 @@ function ws_mail_message_write($channel, $parent, $item, $body, $file, $name, $n
 function ws_mail_notice_answered($conversation) {}
 function ws_message_touch($id) {}
 $source = file_get_contents($pg_dir . '/includes/fn/form_reply.php');
-eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'mysqli_insert_id_stub()', $source));
+eval('?>' . str_replace(array('mysqli_insert_id(db::$con)', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');"), array('mysqli_insert_id_stub()', ''), $source));
 $request = array('conversation' => array('id' => 4, 'box_id' => 2, 'channel_id' => 3, 'message_id' => 9), 'box' => null, 'reply_to' => '');
 $thread = array('message_id' => 'pg.f1.a@example.co.uk', 'answered' => null, 'headers' => array());
 $out = array('id' => pg_form_reply_request_write($request, $thread, 5, 'a@example.com', 'Re: Contact [#T4]', 'Hello'));

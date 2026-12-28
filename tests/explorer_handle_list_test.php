@@ -39,7 +39,7 @@ function test_explorer_list_handler_lives_in_its_own_file()
 	pg_assert_contains("pg_explorer_handle_list_all_files(\$type, \$request, \$user, \$folders_that_user_has_access_to);", $handler, 'the flat views');
 	pg_assert_contains("if (!defined('PG_FUNCTIONS_DIR')) {", $handler, 'gate');
 	pg_assert_false(strpos($handler, '__FILE__') !== false, 'paths built from PG_FUNCTIONS_DIR');
-	pg_assert_same(2, substr_count($handler, "require_once(PG_FUNCTIONS_DIR . '/seo.php');"), 'seo.php from the product root');
+	pg_assert_same(3, substr_count($handler, "require_once(PG_FUNCTIONS_DIR . '/seo.php');"), 'seo.php from the product root');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');", $explorer, 'loaded by the explorer');
 }
 
@@ -56,11 +56,11 @@ function test_explorer_list_view_type()
 // dropped too.
 function test_explorer_list_filter()
 {
-	pg_assert_same(array('images_only' => false, 'pages_only' => false, 'scope' => ''), pg_explorer_list_filter(array()), 'nothing asked');
-	pg_assert_same(array('images_only' => false, 'pages_only' => false, 'scope' => 'media'), pg_explorer_list_filter(array('file_scope' => 'media')), 'a scope');
-	pg_assert_same(array('images_only' => false, 'pages_only' => false, 'scope' => ''), pg_explorer_list_filter(array('file_scope' => 'nope')), 'an unknown scope');
-	pg_assert_same(array('images_only' => true, 'pages_only' => false, 'scope' => ''), pg_explorer_list_filter(array('file_filter' => 'images', 'file_scope' => 'media')), 'pictures');
-	pg_assert_same(array('images_only' => false, 'pages_only' => true, 'scope' => ''), pg_explorer_list_filter(array('file_filter' => 'pages', 'file_scope' => 'media')), 'pages');
+	pg_assert_same(array('images_only' => false, 'pages_only' => false, 'artifacts_only' => false, 'scope' => ''), pg_explorer_list_filter(array()), 'nothing asked');
+	pg_assert_same(array('images_only' => false, 'pages_only' => false, 'artifacts_only' => false, 'scope' => 'media'), pg_explorer_list_filter(array('file_scope' => 'media')), 'a scope');
+	pg_assert_same(array('images_only' => false, 'pages_only' => false, 'artifacts_only' => false, 'scope' => ''), pg_explorer_list_filter(array('file_scope' => 'nope')), 'an unknown scope');
+	pg_assert_same(array('images_only' => true, 'pages_only' => false, 'artifacts_only' => false, 'scope' => ''), pg_explorer_list_filter(array('file_filter' => 'images', 'file_scope' => 'media')), 'pictures');
+	pg_assert_same(array('images_only' => false, 'pages_only' => true, 'artifacts_only' => false, 'scope' => ''), pg_explorer_list_filter(array('file_filter' => 'pages', 'file_scope' => 'media')), 'pages');
 }
 
 // Days left count whole days since the delete and never go below zero; the
@@ -86,11 +86,11 @@ function test_explorer_bin_entry()
 		pg_explorer_bin_entry(array('item_type' => 'file', 'deleted_at' => $now - 86400 * 40, 'original_parent_id' => 99), 30, $map, $now, 50, 1),
 		'past retention, folder gone');
 
-	pg_assert_same('Website (its folder Docs is in the recycle bin)',
+	pg_assert_same('Website (its folder Docs is in the Recycle Bin)',
 		pg_explorer_bin_entry(array('item_type' => 'folder', 'deleted_at' => $now, 'original_parent_id' => 8), 30, $map, $now, 50, 1)['origin_name'],
 		'folder in the bin, unparked');
 
-	pg_assert_same('Website (its folder Inner is in the recycle bin)',
+	pg_assert_same('Website (its folder Inner is in the Recycle Bin)',
 		pg_explorer_bin_entry(array('item_type' => 'page', 'deleted_at' => $now, 'original_parent_id' => 9), 30, $map, $now, 50, 1)['origin_name'],
 		'folder below a binned folder');
 

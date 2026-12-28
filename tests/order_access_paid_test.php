@@ -16,12 +16,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function _order_access_paid_run()
 {
 	static $result = null;
 
 	if ($result === null) {
-		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_access_paid_run.php') . ' 2>&1');
+		// The helper and the code it runs each read today's date.
+		$output = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+			return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_access_paid_run.php') . ' 2>&1');
+		});
 		$parts = explode('@@RESULT@@', $output);
 		$result = (count($parts) === 2) ? json_decode($parts[1], true) : null;
 
@@ -281,7 +286,7 @@ function test_order_access_paid_every_way_opens()
 function test_order_access_paid_store_folder()
 {
 	foreach (array('order_completion' => array("\$context['lines']", '$user_id'), 'local_order' => array('$site_lines', '$buyer_id')) as $module => $names) {
-		pg_assert_contains("if (!pg_order_paid_access_store_folder_waits(pg_order_paid_access_held_lines(" . $names[0] . ", \$collected['access_waits']))) {\n        pg_order_complete_private_access(" . $names[1] . ");",
+		pg_assert_contains("!pg_order_paid_access_store_folder_waits(pg_order_paid_access_held_lines(" . $names[0] . ", \$collected['access_waits']))) {\n        pg_order_complete_private_access(" . $names[1] . ");",
 			_order_access_paid_source('includes/fn/' . $module . '.php'), $module);
 	}
 

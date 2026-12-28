@@ -52,6 +52,9 @@ $screen_url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/mark
    Steps the script asks for
    --------------------------------------------------------------------------- */
 
+// The session as pg_session_release() wrote it, once a step let it go.
+$mp_products_session = null;
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 	header('Content-Type: application/json; charset=utf-8');
@@ -87,6 +90,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 	if ((strpos($action, 'list_') === 0) && mp_can($account['provider'], 'category_tree')) {
 
+		// These may ask the marketplace for its categories or their
+		// attributes: the browser's other requests do not wait for that.
+		if (in_array($action, array('list_fetch_categories', 'list_form', 'list_category'), true)) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+			$mp_products_session = pg_session_release();
+
+		}
+
 		mp_products_listing_step($account, $action, $id, $user);
 
 	}
@@ -115,6 +128,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			pg_time_limit(120);
 
 		}
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+		$mp_products_session = pg_session_release();
 
 		list($page, $run) = mp_remote_products_read_start(
 			(isset($_POST['page']) && is_scalar($_POST['page'])) ? (int) $_POST['page'] : 0,
@@ -228,6 +245,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
    --------------------------------------------------------------------------- */
 
 function mp_products_respond($payload, $status = 200) {
+
+	global $mp_products_session;
+
+	if ($mp_products_session !== null) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+		pg_session_settle($mp_products_session);
+
+	}
 
 	set_response_code($status);
 
@@ -1712,6 +1739,7 @@ function mp_products_repricing_view($account, $view, $data) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 	echo '
 		</nav>
 		' . pg_list_table_search_box($list) . '

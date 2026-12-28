@@ -8,7 +8,7 @@ module: company_renamed
 
 - The Organization card (Settings, General) and a Workspace change proposal write the same fields and both call `pg_company_renamed()` with the details read before the save. Nearly every screen, mail and document reads them when it is made, so it follows by itself.
 - E-mail campaigns not yet `complete` were stored ready to send, with the sender's name and the footer's name and address written out: they take the new ones, where the stored text is exactly the old one. A completed campaign keeps its text: it is the record of what was mailed.
-- The sender name of a campaign profile and the product feeds' Seller name, both offered filled in with the organization's name, follow when they still equal the old one.
+- The sender name of a campaign profile, offered filled in with the organization's name, and a stored Seller name of the product feeds follow when they still equal the old one. A Seller name left empty is the organization's name at each build, so it follows by itself (`commerce/product-feed-seller.md`).
 - A campaign's sender e-mail address follows only for a gift card's e-mail, which the software fills in itself. Elsewhere the old address may be kept on purpose, so it is only listed.
 
 ## Which seller does an invoice print after the change?

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<!--
+  Pinegrap ERP - the list of hours that goes with an invoice made from the
+  time on a channel's tasks (includes/erp/hours_list.php). It has the
+  placeholders of the invoice template, rows (day, person, work, time, rate,
+  amount), changes and invoice_totals. The style of a store's own invoice
+  template is put in after this one's.
+-->
+<html lang="{{language}}">
+<head>
+<meta charset="utf-8">
+<title>{{label.list_title}} {{invoice.full_number}}</title>
+<style>
+    @page { size: {{paper}} portrait; margin: 14mm 14mm 18mm 14mm; }
+    body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; color: #222; margin: 0; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { vertical-align: top; }
+    .head td { padding: 0; }
+    .logo { max-height: 60px; max-width: 200px; margin-bottom: 6px; }
+    .seller { font-size: 9pt; line-height: 1.35; }
+    .seller .name { font-size: 12pt; font-weight: bold; margin-bottom: 3px; }
+    .doc { text-align: right; }
+    .doc .title { font-size: 18pt; font-weight: bold; letter-spacing: 1px; color: #333; }
+    .doc table { width: auto; margin-left: auto; margin-top: 6px; }
+    .doc td { padding: 2px 0 2px 12px; font-size: 9pt; white-space: nowrap; }
+    .doc td.k { color: #666; }
+    .doc td.v { font-weight: bold; text-align: right; }
+    .rule { border-top: 2px solid #333; margin: 12px 0; }
+    .party { font-size: 9.5pt; line-height: 1.4; overflow-wrap: anywhere; }
+    .party .label { font-size: 8pt; color: #666; letter-spacing: 1px; margin-bottom: 3px; }
+    .party .name { font-weight: bold; font-size: 11pt; }
+    .lines { margin-top: 14px; }
+    .lines th { background: #efefef; border-bottom: 1px solid #999; padding: 6px 5px; font-size: 8.5pt; text-align: left; }
+    .lines td { border-bottom: 1px solid #ddd; padding: 5px; font-size: 9pt; overflow-wrap: anywhere; }
+    .lines .n { text-align: right; white-space: nowrap; }
+    .lines .c { text-align: center; }
+    .lines .muted { color: #666; font-size: 8pt; margin-top: 1px; }
+    .totals { width: auto; margin-left: auto; margin-top: 12px; page-break-inside: avoid; }
+    .totals td { padding: 3px 0 3px 20px; font-size: 9.5pt; }
+    .totals td.v { text-align: right; white-space: nowrap; }
+    .totals tr.grand td { border-top: 2px solid #333; font-weight: bold; font-size: 11pt; padding-top: 6px; }
+    .totals tr.muted td { color: #666; font-size: 8.5pt; }
+    .foot { position: fixed; bottom: -8mm; left: 0; right: 0; font-size: 7.5pt; color: #777; border-top: 1px solid #ccc; padding-top: 4px; }
+    .foot td { padding: 0; }
+    .foot td.r { text-align: right; }
+    .cancelled-ribbon { border: 2px solid #b00020; color: #b00020; text-align: center; font-weight: bold; font-size: 16pt; letter-spacing: 4px; padding: 4px 0; margin-bottom: 10px; }
+    .foot .cancelled { color: #b00020; font-weight: bold; letter-spacing: 1px; }
+    .lines td.day { white-space: nowrap; }
+    .lines tr.sum td { border-top: 1px solid #333; border-bottom: 0; font-weight: bold; }
+    /* invoice style */
+</style>
+</head>
+<body>
+{{#invoice.is_cancelled}}<div class="cancelled-ribbon">{{label.cancelled}}</div>{{/invoice.is_cancelled}}
+
+<table class="head">
+    <tr>
+        <td style="width:58%">
+            <div class="seller">
+                {{#seller.logo_data_uri}}<img class="logo" src="{{seller.logo_data_uri}}" alt=""><br>{{/seller.logo_data_uri}}
+                <div class="name">{{seller.title}}</div>
+                {{#seller.address_lines}}{{text}}<br>{{/seller.address_lines}}
+                {{#seller.vkn}}{{label.tax_id}}: <b>{{seller.vkn}}</b>{{/seller.vkn}}
+                {{#seller.tax_office}} &nbsp;{{label.tax_office}}: <b>{{seller.tax_office}}</b>{{/seller.tax_office}}<br>
+                {{#seller.web_address}}{{seller.web_address}}{{/seller.web_address}}
+                {{#seller.email}} &nbsp;{{seller.email}}{{/seller.email}}{{#seller.phone}} &nbsp;<span dir="ltr">{{seller.phone}}</span>{{/seller.phone}}
+            </div>
+        </td>
+        <td class="doc">
+            <div class="title">{{label.list_title}}</div>
+            <table>
+                {{#invoice.full_number}}<tr><td class="k">{{label.invoice_no}}</td><td class="v">{{invoice.full_number}}</td></tr>{{/invoice.full_number}}
+                <tr><td class="k">{{label.invoice_date}}</td><td class="v">{{invoice.issue_date}}</td></tr>
+            </table>
+        </td>
+    </tr>
+</table>
+
+<div class="rule"></div>
+
+<table>
+    <tr>
+        <td style="width:58%">
+            <div class="party">
+                <div class="label">{{label.bill_to}}</div>
+                <div class="name">{{account.title}}</div>
+                {{#account.address_lines}}{{text}}<br>{{/account.address_lines}}
+                {{#account.tax_number}}{{label.account_tax_id}}: <b>{{account.tax_number}}</b>{{/account.tax_number}}
+                {{#account.tax_office}} &nbsp;{{label.tax_office}}: <b>{{account.tax_office}}</b>{{/account.tax_office}}<br>
+                {{#account.email}}{{account.email}}{{/account.email}}
+                {{#account.phone}} &nbsp;{{account.phone}}{{/account.phone}}
+            </div>
+        </td>
+        <td></td>
+    </tr>
+</table>
+
+<table class="lines">
+    <thead>
+        <tr>
+            <th style="width:13%">{{label.day}}</th>
+            {{#show_names}}<th style="width:20%">{{label.person}}</th>{{/show_names}}
+            <th>{{label.work}}</th>
+            <th class="n" style="width:9%">{{label.time}}</th>
+            {{#show_rates}}<th class="n" style="width:13%">{{label.rate}}</th>
+            <th class="n" style="width:14%">{{label.amount}}</th>{{/show_rates}}
+        </tr>
+    </thead>
+    <tbody>
+        {{#rows}}
+        <tr>
+            <td class="day">{{day}}</td>
+            {{#show_names}}<td>{{person}}</td>{{/show_names}}
+            <td>{{work}}</td>
+            <td class="n">{{time}}</td>
+            {{#show_rates}}<td class="n">{{rate}}</td>
+            <td class="n">{{amount}}</td>{{/show_rates}}
+        </tr>
+        {{/rows}}
+        {{#changes}}
+        <tr>
+            <td></td>
+            {{#show_names}}<td></td>{{/show_names}}
+            <td>{{caption}}</td>
+            <td class="n">{{time}}</td>
+            {{#show_rates}}<td></td>
+            <td class="n">{{amount}}</td>{{/show_rates}}
+        </tr>
+        {{/changes}}
+        <tr class="sum">
+            <td>{{label.sum}}</td>
+            {{#show_names}}<td></td>{{/show_names}}
+            <td></td>
+            <td class="n">{{sum_time}}</td>
+            {{#show_rates}}<td></td>
+            <td class="n">{{sum_amount}}</td>{{/show_rates}}
+        </tr>
+    </tbody>
+</table>
+
+{{#show_rates}}
+<table class="totals">
+    {{#invoice_totals}}<tr{{#grand}} class="grand"{{/grand}}><td>{{caption}}</td><td class="v">{{amount}}</td></tr>
+    {{/invoice_totals}}
+</table>
+{{/show_rates}}
+
+<div class="foot">
+    <table>
+        <tr>
+            <td>{{#invoice.is_cancelled}}<span class="cancelled">{{label.cancelled}}</span> &nbsp;&middot;&nbsp; {{/invoice.is_cancelled}}{{seller.title}} &nbsp;&middot;&nbsp; {{invoice.title}} {{invoice.full_number}} &nbsp;&middot;&nbsp; {{label.list_title}}</td>
+            <td class="r">{{label.generated_at}}: {{generated_at}}</td>
+        </tr>
+    </table>
+</div>
+
+</body>
+</html>

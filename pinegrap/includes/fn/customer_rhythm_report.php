@@ -37,7 +37,8 @@ define('PG_CUSTOMER_RHYTHM_CUSTOMER_ORDERS', 1000);
 
 /**
  * The order that counts as the customer coming back after their last
- * reminder (H13): the first of their own orders (not a marketplace order)
+ * reminder (H13): the first of their own orders (not a marketplace order,
+ * and not an exchange of an earlier one)
  * placed after the reminder and at most 14 days after it. Null when there
  * was no reminder, one already counted, or no such order. Pure.
  *
@@ -54,13 +55,14 @@ function pg_customer_rhythm_came_back($orders, $reminded_at, $came_back_order_id
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $end = $reminded_at + (PG_CUSTOMER_RHYTHM_CAME_BACK_DAYS * 86400);
     $found = null;
 
     foreach ((array) $orders as $order) {
         $time = (int) $order['order_date'];
 
-        if ((isset($order['type']) && ((string) $order['type'] === 'marketplace')) || ($time <= $reminded_at) || ($time > $end)) {
+        if ((isset($order['type']) && ((string) $order['type'] === 'marketplace')) || !pg_order_is_own_sale($order) || ($time <= $reminded_at) || ($time > $end)) {
             continue;
         }
 
@@ -396,6 +398,25 @@ function pg_customer_rhythm_days_since($row, $now)
 }
 
 /**
+ * How long ago a time was, by the calendar as the date beside it reads:
+ * "today", "1 day ago" for all of yesterday, "12 days ago". Pure.
+ *
+ * @param int $time
+ * @param int $now
+ * @return string
+ */
+function pg_customer_rhythm_days_ago($time, $now)
+{
+    // Noon to noon: a day of 23 or 25 hours is one day too.
+    $noon = function ($at) {
+        return mktime(12, 0, 0, (int) date('n', $at), (int) date('j', $at), (int) date('Y', $at));
+    };
+    $days = (int) max(0, round(($noon((int) $now) - $noon((int) $time)) / 86400));
+
+    return ($days === 0) ? lang('today') : lang(array('string' => '{var:1} day{suffix:1} ago', 'vars' => $days, 'suffix' => ($days === 1) ? '' : 's'));
+}
+
+/**
  * The list's columns; the keys are its sort codes.
  *
  * @param bool $names  whether the reader may see names
@@ -490,7 +511,7 @@ function pg_customer_rhythm_list_row($record, $names, $now, $may_name = false)
         'expected' => pg_list_cell(h(pg_report_view_money((int) $record['expected_value'], $symbol)), 'text-end'),
         'chance' => pg_list_cell(h(lang(array('string' => '{var:1}%', 'vars' => array((int) $record['chance'])))), 'text-end'),
         'orders' => pg_list_cell(pg_format_number((int) $record['orders'], 0), 'text-end'),
-        'last' => pg_list_cell($date($record['last_order_at']) . '<div class="fg-secondary small">' . h(lang(array('string' => '{var:1} days ago', 'vars' => array(pg_customer_rhythm_days_since($record, $now))))) . '</div>', 'text-nowrap', array('data-pg-sort-value' => (string) (int) $record['last_order_at'])),
+        'last' => pg_list_cell($date($record['last_order_at']) . (((int) $record['last_order_at'] > 0) ? '<div class="fg-secondary small">' . h(pg_customer_rhythm_days_ago($record['last_order_at'], $now)) . '</div>' : ''), 'text-nowrap', array('data-pg-sort-value' => (string) (int) $record['last_order_at'])),
         'interval' => pg_list_cell(($interval > 0) ? h(lang(array('string' => '{var:1} days', 'vars' => array($interval)))) : '<span class="fg-secondary">—</span>', 'text-end'),
         'next_due' => pg_list_cell($date($record['next_due_at']), 'text-nowrap', array('data-pg-sort-value' => (string) (int) $record['next_due_at'])),
     ), $figures));
@@ -587,6 +608,8 @@ function pg_customer_rhythm_list_source($user, $params)
         'list' => 'customer_rhythm',
         'columns' => pg_customer_rhythm_list_columns($names),
         'from' => $from,
+        // The names join one row each: only a search needs them to count.
+        'count_from' => 'customer_rhythm',
         'where' => ($stage !== '') ? 'customer_rhythm.stage = ?' : '',
         'params' => ($stage !== '') ? array(pg_customer_rhythm_stage_code($stage)) : array(),
         'id' => 'customer_rhythm.id',
@@ -754,9 +777,10 @@ function pg_customer_rhythm_may_change($user)
  * @param array $settings
  * @param array $closed_rows  the closed periods, or their rows as typed
  *                            (pg_shop_closed_periods_fields_html())
+ * @param string $calendar_line  pg_settings_calendar_line(), under them
  * @return string HTML
  */
-function pg_customer_rhythm_settings_html($settings, $closed_rows)
+function pg_customer_rhythm_settings_html($settings, $closed_rows, $calendar_line = '')
 {
     $switch = function ($name, $title, $text, $on) {
         return '<div class="pg-card-inner-row"><div class="pg-look-grow"><label class="pg-list-row-title" for="' . $name . '">' . h($title) . '</label><div class="pg-text-meta" id="' . $name . '_help">' . h($text) . '</div></div>'
@@ -780,7 +804,7 @@ function pg_customer_rhythm_settings_html($settings, $closed_rows)
                     . $number('rhythm_lead_days', lang('Days before the due day'), lang('A product is due this many days before its due day.'), $settings['lead_days'], 0, 30) . '
                 </div>
                 <div class="pg-card-inner mt-5">' . $switch('rhythm_share', lang('Hold back one customer in ten'), lang('One due customer in ten gets no reminder, so the return rate of those reminded can be compared with theirs.'), $settings['share']) . '</div>
-                ' . pg_shop_closed_periods_fields_html($closed_rows) . '
+                ' . pg_shop_closed_periods_fields_html($closed_rows) . $calendar_line . '
                 <div class="mt-5"><button type="submit" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>
             </form>
         </section>';
@@ -826,7 +850,8 @@ function pg_customer_rhythm_report_html($user, $stage, $names, $refused = null)
     $settings = pg_customer_rhythm_settings();
     $now = time();
     $closed = pg_customer_rhythm_closed($now);
-    $settings_html = pg_customer_rhythm_may_change($user) ? pg_customer_rhythm_settings_html(($refused !== null) ? $refused['settings'] : $settings, ($refused !== null) ? $refused['rows'] : pg_shop_closed_periods()) : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
+    $settings_html = pg_customer_rhythm_may_change($user) ? pg_customer_rhythm_settings_html(($refused !== null) ? $refused['settings'] : $settings, ($refused !== null) ? $refused['rows'] : pg_shop_closed_periods(), pg_settings_calendar_line($user)) : '';
 
     if ($summary === null) {
         list(, $pass) = pg_customer_rhythm_pass_read();
@@ -952,18 +977,20 @@ function pg_customer_rhythm_report_html($user, $stage, $names, $refused = null)
         </tr>';
     }
 
-    if ($rows === '') {
-        $rows = '<tr><td colspan="5" class="fg-secondary">' . h(lang('No product has a rhythm yet: it needs 10 repeat purchases from 5 customers, or its group does.')) . '</td></tr>';
-    }
+    // Without a product the sentence stands in the frame, not in a cell over
+    // columns a phone does not show.
+    $products_html = ($rows === '')
+        ? '<p class="fg-secondary m-5">' . h(lang('No product has a rhythm yet: it needs 10 repeat purchases from 5 customers, or its group does.')) . '</p>'
+        : '<table class="pg-report-table">
+                    <thead><tr><th>' . h(lang('Product')) . '</th><th class="text-end">' . h(lang('Days per unit')) . '</th><th class="text-end">' . h(lang('Repeat purchases')) . '</th><th class="text-end">' . h(lang('Customers')) . '</th><th>' . h(lang('Learnt from')) . '</th></tr></thead>
+                    <tbody>' . $rows . '</tbody>
+                </table>';
 
     $output .= '
         <section class="pg-card pg-report-frame mt-7" aria-labelledby="pg_rhythm_products_title">
             <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="pg_rhythm_products_title">' . h(lang('Products with a rhythm')) . '</h3><span class="pg-report-frame-note">' . h(lang(array('string' => 'Days per unit between two purchases by the same customer, over 24 months. {var:1} products have a rhythm; those with the most repeat purchases are shown.', 'vars' => array(pg_format_number((int) ($summary['products_all'] ?? 0), 0))))) . '</span></div>
             <div class="pg-report-frame-body">
-                <table class="pg-report-table">
-                    <thead><tr><th>' . h(lang('Product')) . '</th><th class="text-end">' . h(lang('Days per unit')) . '</th><th class="text-end">' . h(lang('Repeat purchases')) . '</th><th class="text-end">' . h(lang('Customers')) . '</th><th>' . h(lang('Learnt from')) . '</th></tr></thead>
-                    <tbody>' . $rows . '</tbody>
-                </table>
+                ' . $products_html . '
             </div>
         </section>';
 
@@ -1051,7 +1078,7 @@ function _pg_customer_rhythm_orders_read($where, $params)
 {
     $columns = array('id', 'order_date', 'total', 'currency_code', 'status', 'billing_email_address', 'contact_id');
 
-    foreach (array('refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
+    foreach (array('follows_kind', 'return_paid', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
         if (pg_schema_has('orders', $column)) {
             $columns[] = $column;
         }

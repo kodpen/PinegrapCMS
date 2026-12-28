@@ -255,7 +255,8 @@ function test_workspace_mail_send_answers_find_the_conversation()
 
 	$find = workspace_mail_send_test_source('includes/workspace/mail.php');
 	pg_assert_contains("AND rfc_message_hash IN (\" . implode(',', \$hashes) . \") AND conversation_id > 0", $find, 'references: anyone');
-	pg_assert_contains("AND \" . pg_email_address_sql('customer_email', \$from_email));", $find, 'the tag: the customer only');
+	pg_assert_contains("if (is_array(\$row) && \$row && (pg_email_address_matches(\$from_email, (string) \$row['customer_email'])", $find, 'the tag: the customer only');
+	pg_assert_contains("|| pg_email_address_matches(\$from_email, pg_support_request_address_now(\$row)))) {", $find, 'or the address the customer is answered at');
 
 	$send = workspace_mail_send_test_source('includes/workspace/mail_send.php');
 	pg_assert_contains("e(\$input['to'][0])", $send, 'the customer is the first To');

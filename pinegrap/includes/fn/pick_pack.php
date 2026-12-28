@@ -23,6 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // order_packs.status values.
 if (!defined('PG_PACK_OPEN')) {
     define('PG_PACK_OPEN', 0);
@@ -406,17 +408,20 @@ function pg_pick_pack_expand_bundles(array $items, array $components)
  *
  * @param array $components the line's pg_pick_pack_bundle_components() rows
  * @param int   $units      the bundle line's units
- * @return array rows: 'units', 'code', 'name' ('' for a product since removed)
+ * @return array rows: 'units', 'code' ('' for a product since removed), 'name'
+ *               (pg_order_part_name(); '' for a product with a code alone)
  */
 function pg_pick_bundle_contents(array $components, $units)
 {
     $out = array();
 
     foreach ($components as $row) {
+        $code = (string) (isset($row['code']) ? $row['code'] : '');
+        $title = pg_product_title_text(isset($row['short_description']) ? $row['short_description'] : '');
         $out[] = array(
             'units' => max(0, (int) (isset($row['quantity']) ? $row['quantity'] : 0)) * max(0, (int) $units),
-            'code' => (string) (isset($row['code']) ? $row['code'] : ''),
-            'name' => pg_product_title_text(isset($row['short_description']) ? $row['short_description'] : ''),
+            'code' => $code,
+            'name' => (($title === '') && ($code !== '')) ? '' : pg_order_part_name($title, $code),
         );
     }
 
@@ -425,9 +430,10 @@ function pg_pick_bundle_contents(array $components, $units)
 
 /**
  * The name and code of a line on the pick list and on Pack: the product's
- * own, else what the order line kept. A bundle's component keeps no name, so
- * one deleted since the sale reads as on the packing slip instead of being a
- * line of units with no word. Pure.
+ * own, else what the order line kept. A bundle's component deleted since the
+ * sale has the name it was sold under and no code; one sold before names were
+ * kept reads as on the packing slip instead of being a line of units with no
+ * word. Pure.
  *
  * @param array $item catalog_id (null for a deleted product), code,
  *                    short_description, product_name
@@ -444,7 +450,7 @@ function pg_pick_line_names(array $item)
     }
 
     return array(
-        'name' => (($name === '') && !$known) ? lang('A removed product') : $name,
+        'name' => (($name === '') && !$known) ? pg_order_part_name('', '') : $name,
         'code' => $known ? (string) (isset($item['code']) ? $item['code'] : '') : $sold_as,
     );
 }
@@ -675,25 +681,59 @@ function pg_pick_picked_toggle(array $picked, $key, $on)
 }
 
 /**
- * The pick list as the picker sees it: each line with its key and whether
- * it is ticked and its place in shelf order ('place', where an unticked
- * line goes back to), the lines still to pick in shelf order and the ticked
- * ones after them, and how many of all are ticked.
+ * The lines of a wave with their key, whether each is ticked, and whether it
+ * asks for a tick. A line with nothing in the shop asks for none: judged by
+ * what is here now ('here'), by how the picker's screen drew it, and in an
+ * All picked wave by its missing tick alone, since the wave was finished
+ * without it; goods that came in later are for the next wave.
  *
- * @param array $lines  pg_pick_list_totals() lines, in shelf order
+ * @param array $lines  pg_pick_list_totals() lines; one with 'here'
+ *                      (pg_pack_lines_with_states()) is judged by it
  * @param array $picked the wave's ticked line keys
- * @return array 'lines', 'done', 'total'
+ * @param int   $status PG_WAVE_* of the wave
+ * @param array $drawn  keys of the lines the screen drew without a box
+ * @return array the lines, each with 'key', 'picked', 'asks' and 'later'
+ *               (its goods came in after the wave was finished)
  */
-function pg_pick_list_ticked(array $lines, array $picked)
+function pg_pick_lines_asked(array $lines, array $picked, $status = PG_WAVE_OPEN, array $drawn = array())
 {
     $picked = array_flip(array_map('strval', $picked));
+    $drawn = array_flip(array_map('strval', $drawn));
+
+    foreach ($lines as $i => $line) {
+        $key = pg_pick_line_key($line['product_id'], isset($line['location_id']) ? $line['location_id'] : 0);
+        $here = !isset($line['here']) || ((int) $line['here'] > 0);
+        $finished = ((int) $status === PG_WAVE_PICKED);
+        $lines[$i]['key'] = $key;
+        $lines[$i]['picked'] = isset($picked[$key]);
+        $lines[$i]['asks'] = isset($picked[$key]) || ($here && !$finished && !isset($drawn[$key]));
+        $lines[$i]['later'] = $here && $finished && !isset($picked[$key]);
+    }
+
+    return $lines;
+}
+
+/**
+ * The pick list as the picker sees it: pg_pick_lines_asked() with each
+ * line's place in shelf order ('place', where an unticked line goes back
+ * to), the lines still to pick in shelf order and the ticked ones after
+ * them, and how many of those that ask for a tick are ticked.
+ *
+ * @param array $lines  as pg_pick_lines_asked(), in shelf order
+ * @param array $picked the wave's ticked line keys
+ * @param int   $status PG_WAVE_* of the wave
+ * @param array $drawn  keys of the lines the screen drew without a box
+ * @return array 'lines', 'done', 'total'
+ */
+function pg_pick_list_ticked(array $lines, array $picked, $status = PG_WAVE_OPEN, array $drawn = array())
+{
     $open = array();
     $done = array();
+    $total = 0;
 
-    foreach (array_values($lines) as $place => $line) {
+    foreach (array_values(pg_pick_lines_asked($lines, $picked, $status, $drawn)) as $place => $line) {
         $line['place'] = $place;
-        $line['key'] = pg_pick_line_key($line['product_id'], isset($line['location_id']) ? $line['location_id'] : 0);
-        $line['picked'] = isset($picked[$line['key']]);
+        $total += $line['asks'] ? 1 : 0;
 
         if ($line['picked']) {
             $done[] = $line;
@@ -702,7 +742,7 @@ function pg_pick_list_ticked(array $lines, array $picked)
         }
     }
 
-    return array('lines' => array_merge($open, $done), 'done' => count($done), 'total' => count($lines));
+    return array('lines' => array_merge($open, $done), 'done' => count($done), 'total' => $total);
 }
 
 /**
@@ -726,18 +766,37 @@ function pg_pick_wave_status_after($status, $done, $total)
 
 /**
  * A wave's status from the lines on its list now and its ticked keys: what
- * a tick works out, and what an order leaving the wave changes.
+ * a tick works out, and what an order leaving the wave changes. Lines that
+ * all ask for no tick leave the status as it is.
  *
  * @param int   $status PG_WAVE_*
  * @param array $lines  the wave's pick list lines
  * @param array $picked the wave's ticked line keys
+ * @param array $drawn  keys of the lines the screen drew without a box
  * @return int PG_WAVE_*
  */
-function pg_pick_wave_status_now($status, array $lines, array $picked)
+function pg_pick_wave_status_now($status, array $lines, array $picked, array $drawn = array())
 {
-    $list = pg_pick_list_ticked($lines, $picked);
+    $list = pg_pick_list_ticked($lines, $picked, $status, $drawn);
+
+    if ($lines && ($list['total'] === 0)) {
+        return (int) $status;
+    }
 
     return pg_pick_wave_status_after($status, $list['done'], $list['total']);
+}
+
+/**
+ * Whether a refund can change a wave's status: an Open list without a tick
+ * stays Open whatever its lines are (pg_pick_wave_status_now()). Pure.
+ *
+ * @param int    $status PG_WAVE_*
+ * @param string $picked pick_waves.picked
+ * @return bool
+ */
+function pg_pick_wave_status_may_move($status, $picked)
+{
+    return ((int) $status !== PG_WAVE_OPEN) || (bool) json_decode((string) $picked, true);
 }
 
 /**
@@ -1090,12 +1149,14 @@ function pg_pack_lines_build(array $items, $stored)
  * What order_packs.scan_lines keeps of a pack's lines: the product, the
  * units wanted and scanned; names and pictures are read again each time.
  * Refunded units still in the box ('over') stay counted, so the next reading
- * finds them.
+ * finds them. Units that left before the address's first pack was begun are
+ * kept as 'apart'.
  *
  * @param array $lines the pack's lines
+ * @param array $apart product id => units
  * @return array
  */
-function pg_pack_scan_lines_store(array $lines)
+function pg_pack_scan_lines_store(array $lines, array $apart = array())
 {
     $out = array();
 
@@ -1105,6 +1166,16 @@ function pg_pack_scan_lines_store(array $lines)
             'quantity' => (int) $line['quantity'],
             'scanned' => (int) (isset($line['scanned']) ? $line['scanned'] : 0) + (int) (isset($line['over']) ? $line['over'] : 0),
         );
+
+        if (!empty($apart[(int) $line['product_id']])) {
+            $out[count($out) - 1]['apart'] = (int) $apart[(int) $line['product_id']];
+            unset($apart[(int) $line['product_id']]);
+        }
+    }
+
+    // A product with nothing left to pack is on no line.
+    foreach ($apart as $id => $units) {
+        $out[] = array('product_id' => (int) $id, 'quantity' => 0, 'scanned' => 0, 'apart' => (int) $units);
     }
 
     return $out;
@@ -1258,7 +1329,7 @@ function pg_pack_count_fixes($on, $found, array $missing, array $tracked)
 }
 
 /**
- * The units of a product that orders waiting to be sent hold at a
+ * The units of a product that orders not yet sent hold at a
  * location: a short pick's count is the shelf less these. Each other
  * address counts what its lines took from the stock; the short pack's own
  * address counts only its units not yet scanned and not missing, as those
@@ -1295,7 +1366,7 @@ function pg_pack_held_units(array $rows, $location_id, $own_ship_to_id, $own_off
 
 /**
  * The count a short pick writes: the units found on the shelf less those
- * held by orders waiting to be sent, never below 0.
+ * held by orders not yet sent, never below 0.
  *
  * @param int $shelf units found on the shelf
  * @param int $held  pg_pack_held_units()

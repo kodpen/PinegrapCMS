@@ -14,17 +14,19 @@
 (function () {
     'use strict';
 
-    // "100", "100.5", "100,50", "1.250,00", "1,250.00", "1 250,00" → number,
-    // null when the text holds no digit. With both separators the last one is
-    // the decimal one; a separator seen more than once groups thousands; a
+    // The figure as a dot-decimal text with every decimal typed ("-1234.56"),
+    // '' without a digit: pg_amount_typed_figure().
+    // "100", "100.5", "100,50", "1.250,00", "1,250.00", "1 250,00": with
+    // both separators the last one is the decimal one; a separator seen more than once groups thousands; a
     // single one with one or two digits after it is the decimal one, and with
     // three ("1.250") the site's separators (pg_number_separators()) decide
     // when one to three digits with no leading zero stand before it ("0,025"
     // and "1234.567" are decimals).
-    window.pgTypedAmount = function (text, separators) {
+    window.pgTypedFigure = function (text, separators) {
         var s = String(text === null || text === undefined ? '' : text).replace(/[\s\u00a0]/g, '');
-        var negative = (s.charAt(0) === '-');
+        var minus = (s.charAt(0) === '-') ? '-' : '';
         s = s.replace(/[^0-9.,]/g, '');
+        if (!/[0-9]/.test(s)) { return ''; }
         var lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
         var decimal = '';
         if (lastDot !== -1 && lastComma !== -1) {
@@ -39,15 +41,14 @@
                 }
             }
         }
-        var number;
-        if (decimal) {
-            var at = s.lastIndexOf(decimal);
-            number = s.substring(0, at).replace(/[.,]/g, '') + '.' + s.substring(at + 1).replace(/[.,]/g, '');
-        } else {
-            number = s.replace(/[.,]/g, '');
-        }
-        var n = parseFloat(number);
-        if (isNaN(n)) { return null; }
-        return negative ? -n : n;
+        if (!decimal) { return minus + s.replace(/[.,]/g, ''); }
+        var at = s.lastIndexOf(decimal);
+        return (minus + (s.substring(0, at).replace(/[.,]/g, '') || '0') + '.' + s.substring(at + 1)).replace(/\.$/, '');
+    };
+
+    // pgTypedFigure() as a number, null when the text holds no digit.
+    window.pgTypedAmount = function (text, separators) {
+        var n = parseFloat(window.pgTypedFigure(text, separators));
+        return isNaN(n) ? null : n;
     };
 })();

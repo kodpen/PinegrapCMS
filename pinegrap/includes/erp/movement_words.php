@@ -56,7 +56,7 @@ function erp_outsider_movement_facts(array $rows)
         $ids = implode(',', $cancelled);
 
         foreach ((array) db_items("SELECT r.doc_id, r.account_id, r.direction, r.description,
-                c.id AS receipt_id, c.direction AS receipt_direction, c.doc_date AS receipt_date
+                c.id AS receipt_id, " . erp_receipt_number_select('c') . " AS receipt_number, c.direction AS receipt_direction, c.doc_date AS receipt_date
             FROM erp_cash_transactions r
             LEFT JOIN erp_cash_transactions c ON c.id = r.doc_id AND c.doc_type IN ('collection', 'payment')
             WHERE r.doc_type = 'cancel' AND r.doc_id IN (" . $ids . ")") as $reversal) {
@@ -96,10 +96,11 @@ function erp_outsider_movement_text(array $row, array $facts)
         $cheque = $facts['cheques'][$doc_id];
         $kinds = erp_cheque_kinds();
 
-        return lang(array(
+
+        return erp_receipt_line_text($row['full_number'] ?? '', lang(array(
             'string' => ((string) $cheque['status'] === 'endorsed') ? '{var:1} passed on' : '{var:1} bounced',
             'vars' => trim(($kinds[(string) $cheque['kind']] ?? '') . ' ' . (string) $cheque['serial_no']),
-        ));
+        )));
     }
 
     // The other reversals (an exchange difference, a remainder) are worded by
@@ -148,9 +149,9 @@ function erp_outsider_reversal_text(array $reversal)
 
     return lang(array(
         'string' => ((string) $reversal['receipt_direction'] === 'out')
-            ? 'Cancellation of payment #{var:1} dated {var:2}'
-            : 'Cancellation of receipt #{var:1} dated {var:2}',
-        'vars' => array((int) $reversal['receipt_id'], erp_document_date($reversal['receipt_date'])),
+            ? 'Cancellation of payment {var:1} dated {var:2}'
+            : 'Cancellation of receipt {var:1} dated {var:2}',
+        'vars' => array(erp_receipt_name(array('id' => $reversal['receipt_id'], 'full_number' => $reversal['receipt_number'] ?? '')), erp_document_date($reversal['receipt_date'])),
     ));
 }
 

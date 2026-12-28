@@ -36,7 +36,7 @@ function erp_bank_statement_steps_send_once($source, $what)
 function test_erp_bank_statement_steps_columns_kept()
 {
 	$source = erp_bank_statement_steps_source('erp_bank_statement.php');
-	$map = substr($source, strpos($source, "if (\$action === 'map') {"), 1600);
+	$map = substr($source, strpos($source, "if (\$action === 'map') {"), 2400);
 
 	// The rule is checked on the screen before the build, and the posted
 	// columns go to the session with the missing select marked.

@@ -516,7 +516,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
     foreach (array(
         array('apps', lang('Apps')),
         array('releases', lang('What\'s New')),
-        array('services', lang('Services')),
+        array('services', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services'))),
         array('about', lang('About')),
         array('blog', lang('Dev Notes')),
         array('support', lang('Get Help')),
@@ -610,7 +610,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('Studio'), 'h6 text-uppercase small fw-bold mb-3'),
                     $list(array(
-                        $link(lang('Services'), '{{page:services}}', $plain),
+                        $link((lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), '{{page:services}}', $plain),
                         $link(lang('How I Work'), '{{page:process}}', $plain),
                         $link(lang('About'), '{{page:about}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),

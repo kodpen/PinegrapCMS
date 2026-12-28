@@ -416,7 +416,9 @@ function pg_ffmpeg_video($binary, $set, $frames, $mix, $out, $seconds = null)
     $size = (int) @filesize($out);
     $head = (string) @file_get_contents($out, false, null, 0, 4096);
 
-    if (($size <= 0) || ($size >= pg_ffmpeg_limits()['bytes']) || !function_exists('pg_image_editor_animation_type')
+    pg_picture_load();
+
+    if (($size <= 0) || ($size >= pg_ffmpeg_limits()['bytes'])
         || (pg_image_editor_animation_type($head) !== $set['format'])) {
         @unlink($out);
 
@@ -766,6 +768,8 @@ function pg_ffmpeg_can($recheck = false)
 
     $path = PG_FUNCTIONS_DIR . '/data/temp/ffmpeg.json';
     $state = json_decode((string) @file_get_contents($path), true);
+
+    pg_picture_load();
 
     if ($recheck || !is_array($state) || (($state['signature'] ?? '') !== $signature) || !is_array($state['can'] ?? null)) {
         $state = array('signature' => $signature, 'can' => pg_ffmpeg_probe($binary));

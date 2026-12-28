@@ -312,7 +312,7 @@ $press_quotes = array(
 $buy_promises = array(
     array('icon' => 'bi-truck', 'title' => lang('Free delivery'), 'text' => lang('Every phone ships free, tracked, in recycled packaging.')),
     array('icon' => 'bi-arrow-repeat', 'title' => lang('Trade in your old phone'), 'text' => lang('Ask for a quote; the credit comes off your new phone.')),
-    array('icon' => 'bi-arrow-counterclockwise', 'title' => lang('30 days to return'), 'text' => lang('Not the one for you? Send it back within 30 days.')),
+    array('icon' => 'bi-arrow-counterclockwise', 'title' => lang('Easy returns'), 'text' => lang('Not the one for you? Send it back.')),
     array('icon' => 'bi-tools', 'title' => lang('Two-year warranty'), 'text' => lang('Repairs at our service centre, collected from your door.')),
 );
 

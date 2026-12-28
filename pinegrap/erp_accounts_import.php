@@ -28,6 +28,7 @@ if (!validate_erp_access($user, 'write')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_accounts_import');
 
@@ -153,6 +154,7 @@ function erp_import_discard()
         $path = erp_import_temp_path($staged['token']);
         if (($path !== '') && is_file($path)) {
             @unlink($path);
+            @unlink($path . PG_IMPORT_MARK_ENDING);
         }
     }
 
@@ -290,6 +292,16 @@ function erp_import_step_map($staged, $read, $mapping, $plan, $mode, $kind, $kin
     foreach ($plan as $entry) {
         $badge = '';
         $detail = '';
+
+        if (!empty($entry['erased'])) {
+            $output_rows .= '
+                                    <tr>
+                                        <td class="text-end fg-secondary">' . (int) $entry['line'] . '</td>
+                                        <td class="text-nowrap"><span class="badge theme-secondary">' . h(lang('Skip')) . '</span></td>
+                                        <td colspan="' . max(1, count($shown)) . '">' . h(pg_import_erased_reason()) . '</td>
+                                    </tr>';
+            continue;
+        }
 
         if (!empty($entry['errors'])) {
             $counts['error']++;
@@ -515,7 +527,8 @@ function erp_import_step_result($outcome)
                     <h2 class="card-header bg-reset border-0 pg-title-section">
                         ' . lang('Import complete.') . '
                     </h2>
-                    <div class="card-body">' . $output_counts . '
+                    <div class="card-body">' . $output_counts . ((($outcome['erased'] ?? 0) > 0) ? '
+                        <p class="mb-0" role="status">' . h(pg_import_erased_count_text($outcome['erased'])) . '</p>' : '') . '
                     </div>
                 </div>
                 ' . $output_table . '
@@ -618,6 +631,9 @@ if ($step === 'upload') {
         go($self_url);
     }
 
+    // The workbook it comes from may have been marked while it waited.
+    pg_import_marks_add($path . PG_IMPORT_MARK_ENDING, pg_import_marks_of_workbook());
+
     $_SESSION['software']['erp_import'] = array(
         'token' => $token,
         'delimiter' => $delimiter,
@@ -695,8 +711,9 @@ if ($step === 'upload') {
         $liveform->mark_error('map', lang('Two columns are mapped to one field. Choose another field for one of them, or skip it.'));
     } elseif (isset($_POST['submit_run'])) {
 
-        $plan = erp_import_plan($read['rows'], $mapping, $defaults);
-        $outcome = erp_import_run($plan, $mode, (int) $user['id']);
+        $mark = $staged['path'] . PG_IMPORT_MARK_ENDING;
+        $plan = erp_import_plan($read['rows'], $mapping, $defaults, pg_import_marks_read($mark));
+        $outcome = erp_import_run($plan, $mode, (int) $user['id'], $mark);
 
         erp_import_discard();
 
@@ -721,7 +738,7 @@ if (is_array($all)) {
     $total_rows = count($all['rows']);
 }
 
-$plan = erp_import_plan(array_slice($read['rows'], 0, $preview_rows), $mapping, $defaults);
+$plan = erp_import_plan(array_slice($read['rows'], 0, $preview_rows), $mapping, $defaults, pg_import_marks_read($staged['path'] . PG_IMPORT_MARK_ENDING));
 
 echo erp_import_page($liveform, erp_import_step_map($staged, $read, $mapping, $plan, $mode, $defaults['kind'], $kind_options, $fields, $total_rows, $clashes), $list_url);
 $liveform->remove_form();

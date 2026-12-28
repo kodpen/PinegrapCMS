@@ -5,7 +5,7 @@ module: drawing_3d_page
 ---
 
 ## What does the page "3D drawings" on Connections show?
-- `connections.php?service=drawing_3d`, a row of the group AI (`includes/fn/drawing_3d_page.php`, #20506). Three cards: "Status", "Today" (in the place of Connection details, as nothing is typed) and "Where it is used".
+- `connections.php?service=drawing_3d`, a row of the group AI (`includes/fn/drawing_3d_page.php`, #20506). Four cards: "Status", "Today" (in the place of Connection details, as nothing is typed) "Applications" (their share of the day, `platform/drawing-3d-applications-share.md`) and "Where it is used".
 - "Status": pill, one sentence, "Check again" with the time of the last answer; "the last try got no answer" when it was asked since and nobody answered, "the last try was refused: 422 …" when the address refused it.
 - "Today": Drafts, Drawings, Turning objects and loops, "12 of 100" with the bar and tones of Pinegrap AI's counter (`pg_ai_quota_view()`), and when they start again, in the reader's own clock. Under a bar "This site's share: 8 of 50" where the address tells one, and whose number ran out (`pg_drawing_3d_used_text()`). A number the address refused reads full until the time it named. Hidden while 3D drawings are off or not in the licence.
 - "Where it is used": the switch "Offer 3D drawings on this site", then the Artifact Canvas, and the Workspace assistants and the API once each can draw.
@@ -24,7 +24,7 @@ module: drawing_3d_page
 
 ## Who sees it, who switches it?
 - Whoever may open Connections (a manager or above), whatever the Workspace does: the row, the page, "Check again" and the switch all ask `pg_drawing_3d_page_may_open()`. The row names no Site Settings card (`found_at`), so the searches lead to Connections alone.
-- Architect (2026-12-25): the gate is who may open Connections, nothing more; the page's states say the rest. A canvas on a site without the Workspace has 3D too (`plans/canvas-3d-drawings-rules.md`). Under Pinegrap AI's gate, as first built, a site with the Workspace off had neither row nor switch.
+- Architect (2026-12-25): the gate is who may open Connections, nothing more; the page's states say the rest. A canvas on a site without the Workspace has 3D too (`platform/drawing-3d-rules.md`). Under Pinegrap AI's gate, as first built, a site with the Workspace off had neither row nor switch.
 - The switch posts at once and is logged.
 - It writes `enabled` of the `connect_apps` row `drawing_3d` (`pg_drawing_3d_switch()`); no row means on, so the first "off" makes it. A demonstration site has no switch.
 

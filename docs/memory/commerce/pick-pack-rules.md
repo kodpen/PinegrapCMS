@@ -22,7 +22,7 @@ module: pick_pack
 ## What do the pick list's ticks follow?
 - `pg_pick_line_key()` is `product:location`; `pg_pick_picked_toggle()` keeps each key once, sorted; `pg_pick_list_ticked()` puts ticked lines after the rest (shelf order kept) and counts only keys of lines on the list.
 - `pg_pick_line_bin()`: a line's shelf at its location; the location-0 address (typed before locations) only for the default location (#11341). `pg_pick_list_location_names()`: each line names its location when the list spans more than one.
-- `pg_pick_wave_status_now()` (status from the lines left and the ticks) feeds `pg_pick_wave_status_after()`: every line ticked is Picked (`PG_WAVE_PICKED`), an untick Open again, Closed stays; an empty list is never Picked.
+- `pg_pick_wave_status_now()` (status from the lines left and the ticks) feeds `pg_pick_wave_status_after()`: every line that asks for a tick ticked (`pick-pack-nothing-here.md`) is Picked, an untick Open again, Closed stays; an empty list is never Picked.
 - `pg_pick_ship_by_tone()`: `late` before today, `today`, else ''. `pg_pick_single_item_address()` (K7): of the addresses wanting the scanned product and not done, oldest ship-by (unknown last), then order, then address id.
 
 ## What does the pick list total?

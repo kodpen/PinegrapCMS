@@ -60,7 +60,7 @@ function pg_import_squarespace_mapping($file = '')
 
     return array(
         'product_group' => array('label' => lang('Product group the categories go under'), 'type' => 'product_group', 'required' => false),
-        'file_folder'   => array('label' => lang('Folder for pictures'), 'type' => 'folder', 'required' => false),
+        'file_folder'   => pg_import_folder_row('pictures'),
         'weight_unit'   => pg_import_measure_unit_row('weight_unit', 'lb'),
         'dimension_unit' => pg_import_measure_unit_row('dimension_unit', 'in'),
     );
@@ -174,6 +174,24 @@ function pg_import_squarespace_open($file)
     fclose($handle);
 
     return $cursor;
+}
+
+/**
+ * Where the site content XML breaks off, the WordPress reader's answer; null
+ * for a whole file and for a CSV.
+ *
+ * @param array $cursor
+ * @return array{last:string}|null
+ */
+function pg_import_squarespace_cut($cursor)
+{
+    if (($cursor['format'] ?? '') !== 'xml') {
+        return null;
+    }
+
+    require_once(__DIR__ . '/wordpress.php');
+
+    return pg_import_wordpress_cut((array) $cursor['wxr']);
 }
 
 /**

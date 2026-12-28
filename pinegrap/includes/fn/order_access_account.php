@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
+
 /**
  * The folders the lines grant private access to, each once. A product that
  * grants private access without a folder only sets the buyer's start page and
@@ -146,7 +148,7 @@ function pg_order_access_cart_lines($order_id)
         "SELECT
             order_items.product_id,
             order_items.quantity,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             products.grant_private_access,
             products.private_folder,
             products.membership_renewal
@@ -412,8 +414,8 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
 
 /**
  * What an order sold and gave to no account, and why. Read from the order as
- * it stands: a cancelled or incomplete order, a counter sale and lines
- * refunded in full wait for nothing, and what the account with the billing
+ * it stands: a cancelled or incomplete order, a counter sale, goods sent
+ * again and lines refunded in full wait for nothing, and what the account with the billing
  * e-mail was given since is left out. Membership days wait only for an
  * account that exists: without one they are the contact's, who becomes a
  * member by registering.
@@ -425,17 +427,20 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
  */
 function pg_order_access_waiting($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $order_id = (int) $order_id;
     $nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0, 'order_id' => $order_id);
 
     $order = db_item(
-        "SELECT status, user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type") . "
+        "SELECT status, user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type")
+            . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : '') . "
         FROM orders
         WHERE id = '$order_id'");
 
     if (!is_array($order)
         || ((int) $order['user_id'] > 0)
         || ((string) $order['type'] === 'local')
+        || !pg_order_gave($order)
         || !in_array((string) $order['status'], array('complete', 'exported'), true)) {
         return $nothing;
     }
@@ -530,12 +535,16 @@ function pg_order_access_line_messages($order_id)
         ORDER BY order_items.id ASC");
 
     $lines = is_array($lines) ? $lines : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+    $same = pg_account_opening_same_receipt($order_id);
 
+    // Where the receipt reads the same for every address, an e-mail of its
+    // own says what waits (pg_account_opening_order_mail()).
     return pg_order_access_receipt_texts(
         $lines,
-        pg_order_access_waiting($order_id),
+        $same ? array() : pg_order_access_waiting($order_id),
         (string) db_value("SELECT status FROM orders WHERE id = '$order_id'") === 'cancelled',
-        pg_order_access_ended_folders($order_id, $lines));
+        $same ? array() : pg_order_access_ended_folders($order_id, $lines));
 }
 
 /**
@@ -804,6 +813,7 @@ function pg_order_access_last_order($user_id, $product_sql)
 
     // A file request (get_file.php) does not load it.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
     $page = (string) get_page_type_url('view order');
 
@@ -814,7 +824,7 @@ function pg_order_access_last_order($user_id, $product_sql)
         WHERE
             " . pg_order_rights_orders_sql($user_id) . "
             AND (orders.status IN ('complete', 'exported'))
-            AND (" . $product_sql . ")";
+            AND (" . $product_sql . ")" . pg_order_gave_sql();
 
     if (($page !== '') && pg_order_access_page_reorders($page)) {
         $order = db_item("SELECT orders.id, orders.order_number" . $sold . "
@@ -923,12 +933,14 @@ function pg_order_access_bought($user_id, $today)
 {
     pg_order_paid_access_visit_open(pg_order_rights_orders_sql($user_id));
     pg_preorder_visit_open(pg_order_rights_orders_sql($user_id), $today);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
     $rows = db_items(
-        "SELECT DISTINCT
+        "SELECT
             products.id,
-            products.short_description AS name,
-            aclfolder.expiration_date
+            " . pg_order_line_title_sql() . " AS name,
+            aclfolder.expiration_date,
+            MAX(order_items.id) AS line_id
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
@@ -938,13 +950,35 @@ function pg_order_access_bought($user_id, $today)
             AND (orders.status IN ('complete', 'exported'))
             AND (products.grant_private_access = '1')
             AND (products.private_folder > 0)
-            AND (aclfolder.aclfolder_rights = 1)" . pg_preorder_access_open_sql() . "
-        ORDER BY products.short_description ASC, products.id ASC");
+            AND (aclfolder.aclfolder_rights = 1)" . pg_order_gave_sql() . pg_preorder_access_open_sql() . "
+        GROUP BY products.id, " . pg_order_line_title_sql() . ", aclfolder.expiration_date
+        ORDER BY name ASC, products.id ASC");
+    $rows = pg_order_access_newest_names(is_array($rows) ? $rows : array());
 
     return array_merge(
-        pg_order_access_bought_rows(is_array($rows) ? $rows : array(), $today),
+        pg_order_access_bought_rows($rows, $today),
         pg_order_paid_access_bought_rows($user_id),
         pg_preorder_bought_rows($user_id, $today));
+}
+
+/**
+ * One row for each product: bought again after it was renamed, it is named as
+ * on the newest line. Pure.
+ *
+ * @param array $rows id, name, line_id
+ * @return array the rows kept, in their order
+ */
+function pg_order_access_newest_names(array $rows)
+{
+    $newest = array();
+
+    foreach ($rows as $row) {
+        $newest[(int) $row['id']] = max($newest[(int) $row['id']] ?? 0, (int) $row['line_id']);
+    }
+
+    return array_values(array_filter($rows, function ($row) use ($newest) {
+        return (int) $row['line_id'] === $newest[(int) $row['id']];
+    }));
 }
 
 /**

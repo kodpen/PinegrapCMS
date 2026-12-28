@@ -48,13 +48,15 @@ function _record_view_counts_ends_with($haystack, $needle)
 function test_record_view_counts_order_sql_counters()
 {
 	$views = pg_sw_counter_order_sql('number_of_views', 'DESC', 12, null, true);
-	pg_assert_contains('MAX(pg_ord_i.number_of_views)', $views);
-	pg_assert_contains("pg_ord_i.page_id = '12'", $views);
-	pg_assert_contains('pg_ord_i.submitted_form_id = forms.id', $views);
+	// As the number is shown: on every page of the form, added up.
+	pg_assert_same('IFNULL(' . pg_record_views_sql() . ', 0) DESC', $views);
+	pg_assert_contains('pg_seen.submitted_form_id = forms.id', $views);
+	pg_assert_false(strpos($views, "'12'") !== false, 'no page is asked');
 	pg_assert_true(_record_view_counts_ends_with($views, ' DESC'));
 
 	$comments = pg_sw_counter_order_sql('number_of_comments', 'ASC', 12, null, true);
 	pg_assert_contains('MAX(pg_ord_i.number_of_comments)', $comments);
+	pg_assert_contains("pg_ord_i.page_id = '12'", $comments);
 	pg_assert_true(_record_view_counts_ends_with($comments, ' ASC'));
 
 	// Never a join: a duplicate counter row must not print a record twice.
@@ -84,7 +86,7 @@ function test_record_view_counts_order_sql_recent_views()
 	$week = pg_sw_counter_order_sql('recent_views', 'DESC', 12, 7, true);
 	pg_assert_contains('SUM(pg_ord_s.views)', $week);
 	pg_assert_contains('submitted_form_view_stats', $week);
-	pg_assert_contains("pg_ord_s.page_id = '12'", $week);
+	pg_assert_false(strpos($week, 'pg_ord_s.page_id') !== false, 'the views on every page of the form');
 	pg_assert_contains('DATE_SUB(CURDATE(), INTERVAL 6 DAY)', $week);
 
 	pg_assert_contains('INTERVAL 0 DAY', pg_sw_counter_order_sql('recent_views', 'DESC', 12, 1, true));
@@ -101,7 +103,7 @@ function test_record_view_counts_order_sql_hostile_input()
 {
 	pg_assert_true(_record_view_counts_ends_with(pg_sw_counter_order_sql('number_of_views', 'ASC; DROP', 12, null, true), ' DESC'));
 
-	$page = pg_sw_counter_order_sql('number_of_views', 'DESC', '12 OR 1=1', null, true);
+	$page = pg_sw_counter_order_sql('number_of_comments', 'DESC', '12 OR 1=1', null, true);
 	pg_assert_contains("pg_ord_i.page_id = '12')", $page);
 	pg_assert_false(strpos($page, 'OR 1=1') !== false);
 

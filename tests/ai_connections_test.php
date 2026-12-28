@@ -34,10 +34,17 @@ function test_ai_connections_one_per_model_provider_of_the_registry()
 		pg_assert_same(array($provider), $registry[$id]['covers']['model'], $id . ' covers its model provider');
 	}
 
-	pg_assert_same(7, count(pg_ai_connection_services()), 'seven providers take a key; a custom address is no service');
+	pg_assert_same(10, count(pg_ai_connection_services()), 'ten providers take a key; a custom address is no service');
+	pg_assert_same(array_values(array_diff(array_keys(ws_model_providers()), array('custom'))), array_values(pg_ai_connection_services()), 'every provider with an address of its own kind, in the list\'s order');
+	pg_assert_same(array_keys(pg_ai_connection_services()), array_values(array_intersect(array_keys($registry), array_keys(pg_ai_connection_services()))), 'the registry lists them in the same order');
+
+	foreach (pg_ai_connection_services() as $id => $provider) {
+		pg_assert_same(ws_model_providers()[$provider]['name'], $registry[$id]['name'], $id . ' has one name on both lists');
+	}
+
 	pg_assert_same('ai_openai', pg_ai_connection_store_key('openai'), 'kept among the service entries under ai_<provider>');
 	pg_assert_true(!pg_ai_connection_known('custom'), 'a custom address has no connection');
-	pg_assert_same(93, pg_connections_count(), 'the figure stays');
+	pg_assert_same(96, pg_connections_count(), 'the figure stays');
 }
 
 function test_ai_connections_move_first_key_becomes_the_connection()

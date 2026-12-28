@@ -26,4 +26,4 @@ description: The sheet of the last six Site Settings panes as folded rows (SEO, 
 - The other opened rows: each plan says in words how they are put together from the same parts.
 - The sample names, counts and addresses are made up.
 
-Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/screen-composition-rules.md, docs/memory/plans/settings-scan-findings.md
+Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/screen-composition-rules.md

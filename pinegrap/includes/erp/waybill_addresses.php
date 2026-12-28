@@ -23,6 +23,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * The addresses of an order that take delivery notes, with the open notes of
  * each and what is on none. Pure.
@@ -168,7 +170,7 @@ function erp_waybill_addresses_read_many(array $order_ids)
 
     // The lines erp_waybill_order_address() reads for a single address.
     $items = $several ? $by_order("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
-            products.short_description, products.selection_type AS product_selection_type
+            " . pg_order_line_title_sql() . " AS short_description, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id IN (" . implode(', ', $several) . ") AND order_items.saved_for_later = 0

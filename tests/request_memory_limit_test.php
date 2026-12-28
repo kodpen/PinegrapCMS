@@ -4,8 +4,8 @@
  *
  * What an ordinary request takes under PHP's default memory_limit of 128 MB
  * without OPcache, as a budget: the bare load of a visitor's page, a panel
- * screen, a Site API call and the general job, each in a process of its own,
- * in Turkish. A request adds its own work to its load: 5 to 15 MB on a
+ * screen, a Site API call and the general job (tools/load_peaks.php), each in
+ * a process of its own, in Turkish. A request adds its own work to its load: 5 to 15 MB on a
  * visitor's page or a list. Also the one function that raises the limit, and
  * what the installer and System Status advise.
  *
@@ -19,74 +19,22 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// Runs PHP code in a process of its own; array(exit code, output).
-function request_memory_limit_test_run($code, $limit, $settings = '')
-{
-	$file = tempnam(sys_get_temp_dir(), 'pg_request_memory_');
-
-	file_put_contents($file, '<?php
-define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
-' . $code);
-
-	$lines = array();
-	$exit = 1;
-
-	exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable_cli=0 -d memory_limit=' . $limit . ' -d display_errors=1 ' . $settings . ' ' . escapeshellarg($file) . ' 2>&1', $lines, $exit);
-
-	unlink($file);
-
-	return array($exit, implode("\n", $lines));
-}
-
-// The peak in MB of a load, with the words of a page of $words words read in
-// Turkish; null when the process ended before.
-function request_memory_limit_test_peak($load, $limit)
-{
-	list($exit, $output) = request_memory_limit_test_run('
-define("ECOMMERCE", true);
-define("SOFTWARE_LANGUAGE", "tr");
-require_once(PG_FUNCTIONS_DIR . "/functions.php");
-' . $load . '
-$words = array_keys((array) json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . "/includes/local/tr/s.json"), true));
-foreach (array_slice($words, 0, 2000) as $word) {
-	lang((string) $word);
-}
-echo "peak:" . (memory_get_peak_usage(true) / 1048576);', $limit);
-
-	$at = strpos($output, 'peak:');
-
-	pg_assert_true(($exit === 0) && ($at !== false), 'the load is read under ' . $limit . ': ' . substr($output, 0, 300));
-
-	return ($at === false) ? null : (float) substr($output, $at + 5);
-}
-
-// Each load, its ceiling in MB and the limit it is read under. The first two
-// have to leave a request its own 16 MB and 12 more under PHP's default; the
-// others do not fit it, live by the raise (pg_memory_limit_raise()) and may
-// only not grow. The general job loads its part of the Workspace; a tick with
-// something due loads the whole module, which the Site API line holds and guards.
-function request_memory_limit_test_loads()
-{
-	return array(
-		"a visitor's page" => array(100, '128M', ''),
-		'a panel screen' => array(100, '128M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("dashboard");'),
-		'the general job, nothing due' => array(100, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("job");'),
-		'a Site API call' => array(172, '256M', 'define("PG_API_ENTRY", true); define("PG_INIT_LOADED", true); require_once(PG_FUNCTIONS_DIR . "/includes/api/bootstrap.php"); require_once(PG_FUNCTIONS_DIR . "/includes/workspace/api.php");'),
-	);
-}
+require_once(dirname(__DIR__) . '/tools/load_peaks.php');
 
 function test_request_memory_limit_each_load_keeps_its_budget()
 {
-	foreach (request_memory_limit_test_loads() as $name => $load) {
-		$peak = request_memory_limit_test_peak($load[2], $load[1]);
+	foreach (pg_loads() as $name => $load) {
+		$peak = pg_load_peak($load);
 
-		if ($peak === null) {
+		if (!is_array($peak)) {
+			pg_assert_true(false, 'the load of ' . $name . ' is read under ' . $load[1] . ': ' . substr($peak, 0, 300));
+
 			continue;
 		}
 
-		fwrite(STDOUT, sprintf("%s, bare load in Turkish: %.1f MB of its %d on PHP %s\n", $name, $peak, $load[0], PHP_VERSION));
+		fwrite(STDOUT, pg_load_line($name, $load, $peak) . "\n");
 
-		pg_assert_true($peak <= $load[0], sprintf('the bare load of %s stays within %d MB, it takes %.1f: run php tools/measure_load.php and see which file grew or came in that only one screen, one driver or one job needs (docs/memory/platform/request-memory-limit.md)', $name, $load[0], $peak));
+		pg_assert_true($peak['used'] <= $load[0], sprintf('the bare load of %s stays within %d MB, it takes %.2f: run php tools/measure_load.php and see which file grew or came in that only one screen, one driver or one job needs (docs/memory/platform/request-memory-limit.md)', $name, $load[0], $peak['used']));
 	}
 }
 
@@ -94,17 +42,76 @@ function test_request_memory_limit_each_load_keeps_its_budget()
 // functions.php nor a file it loads brings them.
 function test_request_memory_limit_files_loaded_where_used()
 {
-	list($exit, $output) = request_memory_limit_test_run('define("ECOMMERCE", true); require_once(PG_FUNCTIONS_DIR . "/functions.php"); echo "loaded:" . implode(",", array_map("basename", get_included_files()));', '256M');
+	list($exit, $output) = pg_load_run('define("ECOMMERCE", true); require_once(PG_FUNCTIONS_DIR . "/functions.php"); echo "loaded:" . implode(",", array_map("basename", get_included_files()));', '256M');
 
 	pg_assert_true(($exit === 0) && (strpos($output, 'loaded:') !== false), 'functions.php is read: ' . substr($output, 0, 300));
 
 	$loaded = explode(',', substr($output, (int) strpos($output, 'loaded:') + 7));
 
-	pg_assert_true(in_array('form_account.php', $loaded, true), 'the list holds what every request loads');
-
-	foreach (array('form_account_mails.php', 'form_gives.php', 'form_finish.php') as $file) {
+	// The mails of the press on a confirmation link.
+	foreach (array('form_join_mail.php', 'form_submitted_mail.php') as $file) {
 		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/includes/fn/' . $file) && !in_array($file, $loaded, true), $file . ' is not part of every request');
 	}
+
+	pg_assert_true(in_array('form_account.php', $loaded, true), 'the list holds what every request loads');
+
+	foreach (array('bank_number.php', 'customer_quantity_limit.php', 'form_account_mails.php', 'form_gives.php', 'form_finish.php', 'form_paid_link.php', 'privacy_erase_state.php', 'privacy_retention_overview.php', 'explorer_artifacts.php') as $file) {
+		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/includes/fn/' . $file) && !in_array($file, $loaded, true), $file . ' is not part of every request');
+	}
+
+	$office = array_filter($loaded, function ($file) {
+		return (strpos($file, 'office') === 0) && ($file !== 'office_load.php');
+	});
+
+	pg_assert_same(array(), array_values($office), 'the office files are not part of every request');
+
+	pg_assert_same(array(), array_values(array_intersect(request_memory_limit_picture_files(), $loaded)), 'the picture files are not part of every request');
+}
+
+// The one loader brings every office file functions.php leaves out, the second
+// call as well as the first, and after one of them was loaded alone.
+function test_request_memory_limit_the_office_files_come_together()
+{
+	list($exit, $output) = pg_load_run('require_once(PG_FUNCTIONS_DIR . "/functions.php"); require_once(PG_FUNCTIONS_DIR . "/includes/fn/office.php"); pg_office_load(); pg_office_load(); echo "loaded:" . implode(",", array_map("basename", get_included_files()));', '256M');
+
+	pg_assert_true(($exit === 0) && (strpos($output, 'loaded:') !== false), 'the office files are read: ' . substr($output, 0, 300));
+
+	$loaded = explode(',', substr($output, (int) strpos($output, 'loaded:') + 7));
+
+	foreach (array('', '_pptx_design', '_edit', '_formula', '_shift', '_sheets', '_format', '_size', '_docx_format', '_docx_kind', '_docx_paragraphs', '_docx_link', '_docx_table', '_docx_picture', '_new') as $part) {
+		pg_assert_true(in_array('office' . $part . '.php', $loaded, true), 'office' . $part . '.php is loaded');
+	}
+}
+
+// The files pg_picture_load() brings, the ones image_editor.php requires
+// among them.
+function request_memory_limit_picture_files()
+{
+	return array(
+		'image_editor.php', 'image_editor_data.php', 'image_editor_design.php', 'image_editor_drop.php',
+		'image_editor_unkept.php', 'image_editor_words.php', 'picture_translation.php', 'picture_drawing.php',
+		'drawing_3d.php', 'drawing_3d_layer.php', 'drawing_3d_things.php', 'problem_report.php',
+		'problem_report_send.php', 'push_broker.php',
+	);
+}
+
+// The one loader brings every picture file, after one of them was loaded
+// alone and called twice; the two files every panel page asks for its marks
+// answer without the rest.
+function test_request_memory_limit_the_picture_files_come_together()
+{
+	$names = 'implode(",", array_map("basename", get_included_files()))';
+
+	list($exit, $output) = pg_load_run('require_once(PG_FUNCTIONS_DIR . "/functions.php"); require_once(PG_FUNCTIONS_DIR . "/includes/fn/picture_translation.php"); pg_picture_load(); pg_picture_load(); echo "loaded:" . ' . $names . ';', '256M');
+
+	pg_assert_true(($exit === 0) && (strpos($output, 'loaded:') !== false), 'the picture files are read: ' . substr($output, 0, 300));
+	pg_assert_same(array(), array_values(array_diff(request_memory_limit_picture_files(), explode(',', substr($output, (int) strpos($output, 'loaded:') + 7)))), 'every picture file is loaded');
+
+	list($exit, $output) = pg_load_run('require_once(PG_FUNCTIONS_DIR . "/functions.php"); define("USER_LOGGED_IN", true); $tag = pg_picture_tr_auto_tag(); echo "tag:" . $tag . "loaded:" . ' . $names . ';', '256M');
+
+	pg_assert_same(0, $exit, 'the panel\'s footer asks the marks: ' . substr($output, 0, 300));
+	pg_assert_true(strpos($output, 'picture_translation.php') !== false, 'the file of the marks is loaded');
+	pg_assert_true(strpos($output, 'image_editor.php') === false, 'the rest of the picture files is not');
 }
 
 function test_request_memory_limit_raise()
@@ -118,11 +125,11 @@ function test_request_memory_limit_raise()
 		array('-1', '', array(true, 0, 0), 'no limit is left alone'),
 		array('128M', '200 * 1024 * 1024', array(true, 200 * 1024 * 1024, 128 * 1024 * 1024), 'as far as it is asked'),
 	) as $case) {
-		list(, $output) = request_memory_limit_test_run(sprintf($code, $case[1]), $case[0]);
+		list(, $output) = pg_load_run(sprintf($code, $case[1]), $case[0]);
 		pg_assert_same($case[2], json_decode($output, true), $case[3]);
 	}
 
-	list(, $output) = request_memory_limit_test_run(sprintf($code, ''), '128M', '-d disable_functions=ini_set');
+	list(, $output) = pg_load_run(sprintf($code, ''), '128M', '-d disable_functions=ini_set');
 	pg_assert_same(array(false, 128 * 1024 * 1024, 128 * 1024 * 1024), json_decode($output, true), 'a host that forbids it: said, without a word on the page');
 }
 
@@ -166,7 +173,7 @@ function test_request_memory_limit_ran_out()
 	$errors = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/errors.php');
 	pg_assert_contains("defined('USER_ROLE') && ((int) USER_ROLE < 3)", $errors, 'staff only');
 
-	list(, $output) = request_memory_limit_test_run('
+	list(, $output) = pg_load_run('
 require PG_FUNCTIONS_DIR . "/functions.php";
 require PG_FUNCTIONS_DIR . "/includes/fn/memory_limit.php";
 ini_set("display_errors", "0");

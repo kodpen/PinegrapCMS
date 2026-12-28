@@ -141,7 +141,7 @@ function payment_iyzico_threeds_return_test_completed_line()
 function payment_iyzico_threeds_return_test_refused_line($code, $group, $message, $md_status = '1')
 {
 	return lang(array(
-		'string' => 'Iyzipay 3D Secure payment for order #{var:1} was not accepted: code {var:2}, group {var:3}, message {var:4} (payment {var:5}, conversation {var:6}, mdStatus {var:7}).',
+		'string' => 'iyzico 3D Secure payment for order #{var:1} was not accepted: code {var:2}, group {var:3}, message {var:4} (payment {var:5}, conversation {var:6}, mdStatus {var:7}).',
 		'vars'   => array(438, $code, $group, $message, '24680', '123456789', $md_status)));
 }
 
@@ -337,7 +337,7 @@ function test_payment_iyzico_threeds_return_needs_its_row_and_order()
 
 		pg_assert_false($answer['success'], $label);
 		pg_assert_same(lang('Session could not be verified. Please try again.'), $answer['error'], $label);
-		pg_assert_same(array(lang(array('string' => 'Iyzipay 3D Secure answer matches no payment started for order #{var:1} (conversation {var:2}).', 'vars' => array($order_id, $conversation_id)))), $answer['log'], $label);
+		pg_assert_same(array(lang(array('string' => 'iyzico 3D Secure answer matches no payment started for order #{var:1} (conversation {var:2}).', 'vars' => array($order_id, $conversation_id)))), $answer['log'], $label);
 		pg_assert_same(array(), $store['claimed'], $label . ': the row is not claimed');
 		pg_assert_same(array(), $http->posts, $label . ': iyzico is not asked');
 		pg_assert_same(array('installment' => 3), $answer['state'], $label . ': the wait goes on');
@@ -352,7 +352,7 @@ function test_payment_iyzico_threeds_return_is_taken_once()
 
 	pg_assert_false($answer['success']);
 	pg_assert_same(lang('Session could not be verified. Please try again.'), $answer['error']);
-	pg_assert_same(array(lang(array('string' => 'Iyzipay 3D Secure answer was already used (conversation {var:1}).', 'vars' => array('123456789')))), $answer['log']);
+	pg_assert_same(array(lang(array('string' => 'iyzico 3D Secure answer was already used (conversation {var:1}).', 'vars' => array('123456789')))), $answer['log']);
 	pg_assert_same(array(array('91', '24680')), $store['claimed']);
 	pg_assert_same(array(), $http->posts, 'iyzico is not asked');
 	pg_assert_same(array('installment' => 3), $answer['state']);
@@ -364,7 +364,7 @@ function test_payment_iyzico_threeds_return_bank_and_fraud_refusals()
 		'3-D Secure failed' => array(
 			array('status' => 'failure', 'errorCode' => '5002', 'errorMessage' => '3D doğrulaması başarısız', 'paymentId' => '24680'),
 			lang('3D Secure verification failed. Please try again.'),
-			array(lang(array('string' => 'Iyzipay 3D Secure verification failed (error 5002) for payment {var:1}.', 'vars' => array('24680'))))),
+			array(lang(array('string' => 'iyzico 3D Secure verification failed (error 5002) for payment {var:1}.', 'vars' => array('24680'))))),
 		'not paid' => array(
 			array('status' => 'failure', 'errorCode' => '10051', 'errorGroup' => 'NOT_SUFFICIENT_FUNDS', 'errorMessage' => 'Kart limiti yetersiz, yetersiz bakiye'),
 			lang(array('string' => 'Your bank did not approve the payment ({var:1}). Please check your card with your bank or try another card.', 'vars' => array('Kart limiti yetersiz, yetersiz bakiye'))),
@@ -372,7 +372,7 @@ function test_payment_iyzico_threeds_return_bank_and_fraud_refusals()
 		'fraud' => array(
 			payment_iyzico_threeds_return_test_paid(array('fraudStatus' => -1)),
 			lang('Payment was found to be risky and rejected.'),
-			array(lang(array('string' => 'Iyzipay rejected payment {var:1} as fraud.', 'vars' => array('24680'))))),
+			array(lang(array('string' => 'iyzico rejected payment {var:1} as fraud.', 'vars' => array('24680'))))),
 	);
 
 	foreach ($cases as $label => $case) {
@@ -392,7 +392,7 @@ function test_payment_iyzico_threeds_return_bank_and_fraud_refusals()
 	$review = payment_iyzico_threeds_return_test_complete(payment_iyzico_threeds_return_test_post(), array('installment' => 3), $store);
 
 	pg_assert_true($review['success'], 'a payment under review completes the order, as before');
-	pg_assert_same(array(lang(array('string' => 'Iyzipay holds payment {var:1} for a fraud review.', 'vars' => array('24680'))), payment_iyzico_threeds_return_test_completed_line()), $review['log']);
+	pg_assert_same(array(lang(array('string' => 'iyzico holds payment {var:1} for a fraud review.', 'vars' => array('24680'))), payment_iyzico_threeds_return_test_completed_line()), $review['log']);
 }
 
 // What iyzico refuses is told by its code. A reason on the card's side is
@@ -454,7 +454,7 @@ function test_payment_iyzico_threeds_return_stops_at_a_failed_verification()
 		pg_assert_false($answer['success'], $label);
 		pg_assert_same(lang('3D Secure verification failed. Please try again.'), $answer['error'], $label);
 		pg_assert_same(array(lang(array(
-			'string' => 'Iyzipay 3D Secure verification was not passed for order #{var:1}: status {var:2}, mdStatus {var:3} ({var:4}), payment {var:5}, conversation {var:6}.',
+			'string' => 'iyzico 3D Secure verification was not passed for order #{var:1}: status {var:2}, mdStatus {var:3} ({var:4}), payment {var:5}, conversation {var:6}.',
 			'vars'   => array(438, 'failure', ($md_status !== '') ? $md_status : '-', pg_payment_iyzico_md_status_meaning($md_status), $payment_id, '123456789')))), $answer['log'], $label);
 		pg_assert_same(array(), $http->posts, $label . ': iyzico is not asked');
 		pg_assert_same(array(), $store['claimed'], $label . ': the row is not claimed');
@@ -563,8 +563,8 @@ function test_payment_iyzico_threeds_return_cancels_a_payment_for_another_total(
 		pg_assert_same('/payment/cancel', $http->posts[1]['path'], $label);
 		pg_assert_same(legacy_iyzico_void_request('24680', '123456789', 'Order total changed during 3D Secure verification'), $http->posts[1]['body'], $label);
 		pg_assert_same(array(
-			lang(array('string' => 'Iyzipay payment {var:1} does not match order #{var:2}: the order totals {var:3}, the payment was started for {var:4}, iyzico took {var:5} (expected {var:6}).', 'vars' => array('24680', 438, $figures[0], $figures[1], $figures[2], $figures[3]))),
-			lang(array('string' => 'Iyzipay payment {var:1} was cancelled: {var:2}.', 'vars' => array('24680', 'Order total changed during 3D Secure verification'))),
+			lang(array('string' => 'iyzico payment {var:1} does not match order #{var:2}: the order totals {var:3}, the payment was started for {var:4}, iyzico took {var:5} (expected {var:6}).', 'vars' => array('24680', 438, $figures[0], $figures[1], $figures[2], $figures[3]))),
+			lang(array('string' => 'iyzico payment {var:1} was cancelled: {var:2}.', 'vars' => array('24680', 'Order total changed during 3D Secure verification'))),
 		), $answer['log'], $label);
 		pg_assert_same(array(), $answer['state'], $label);
 	}
@@ -576,7 +576,7 @@ function test_payment_iyzico_threeds_return_cancels_a_payment_for_another_total(
 
 	$refused = payment_iyzico_threeds_return_test_complete(payment_iyzico_threeds_return_test_post(), array('installment' => 3), $store);
 
-	pg_assert_same(lang(array('string' => 'Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}', 'vars' => array('24680', 'Order total changed during 3D Secure verification', 'İptal süresi geçti'))), $refused['log'][1]);
+	pg_assert_same(lang(array('string' => 'iyzico payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}', 'vars' => array('24680', 'Order total changed during 3D Secure verification', 'İptal süresi geçti'))), $refused['log'][1]);
 }
 
 // In the protected currency iyzico's amount is converted at today's rate,
@@ -609,7 +609,7 @@ function test_payment_iyzico_threeds_return_in_the_protected_currency()
 		$answer = payment_iyzico_threeds_return_test_complete(payment_iyzico_threeds_return_test_post(), array('installment' => 3), $store, array('settings' => $settings));
 
 		pg_assert_false($answer['success'], 'paid ' . $paid);
-		pg_assert_same(lang(array('string' => 'Iyzipay payment {var:1} does not match order #{var:2}: the order totals {var:3}, the payment was started for {var:4}, iyzico took {var:5} (expected {var:6}).', 'vars' => array('24680', 438, '107.14', '107.14', pg_payment_decimal($cents), '3.28'))), $answer['log'][0], 'paid ' . $paid);
+		pg_assert_same(lang(array('string' => 'iyzico payment {var:1} does not match order #{var:2}: the order totals {var:3}, the payment was started for {var:4}, iyzico took {var:5} (expected {var:6}).', 'vars' => array('24680', 438, '107.14', '107.14', pg_payment_decimal($cents), '3.28'))), $answer['log'][0], 'paid ' . $paid);
 	}
 }
 

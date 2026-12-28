@@ -359,8 +359,31 @@ function pg_search_tuning_save($synonyms_text, $promoted_text)
 }
 
 /**
+ * The file a promoted address opens, read by its name as get_file.php reads
+ * the one it is asked for. What router.php cuts from the front of an address
+ * before it looks the name up is cut here too: a language's prefix and the
+ * older "files/" and "pages/".
+ *
+ * @param string $name the address without its query and anchor
+ * @return array|null files row, as pg_file_open() takes one; null for no file
+ */
+function pg_search_promoted_file($name)
+{
+    do {
+        $before = $name;
+        $name = pg_short_link_without_language((string) preg_replace('#^(?:pages|files)/#i', '', $name));
+    } while ($name !== $before);
+
+    $file = ($name !== '') ? db_item("SELECT id, name, folder AS folder_id, attachment FROM files WHERE name = '" . e($name) . "'") : null;
+
+    return is_array($file) ? $file : null;
+}
+
+/**
  * A result row of the search widget for a promoted address: a page the
- * visitor may not view, or one left out of site search, is no row (null).
+ * visitor may not view, one left out of site search, or a file the visitor
+ * may not open (pg_file_open(), asked as at the file's own address) is no
+ * row (null).
  * The title is the one given, else the page's title, else the address.
  *
  * @param array $entry pg_search_promoted_for()
@@ -375,8 +398,19 @@ function pg_search_promoted_row(array $entry)
     $title = (string) ($entry['title'] ?? '');
     $excerpt = '';
 
-    $page = (strpos($name, '/') === false)
-        ? db_item("SELECT page.page_title, page.page_meta_description, page.page_folder, page.page_search,
+    // A file answers before a page of the same name, as in router.php.
+    $file = pg_search_promoted_file($name);
+
+    if ($file !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+
+        if (!pg_file_open($file)['open']) {
+            return null;
+        }
+    }
+
+    $page = (($file === null) && (strpos($name, '/') === false))
+        ? db_item("SELECT page.page_id, page.page_title, page.page_meta_description, page.page_folder, page.page_search,
                           folder.folder_archived
                    FROM page LEFT JOIN folder ON folder.folder_id = page.page_folder
                    WHERE page.page_name = '" . e($name) . "' LIMIT 1")
@@ -386,7 +420,7 @@ function pg_search_promoted_row(array $entry)
         // A page in an archived folder or in the Recycle Bin answers 410, as
         // the other result lists leave it out.
         if (((string) $page['page_search'] !== '1') || ((string) $page['folder_archived'] !== '0')
-            || pg_folder_binned($page['page_folder']) || !check_view_access($page['page_folder'], true)) {
+            || pg_folder_binned($page['page_folder']) || !pg_page_view_access($page['page_id'], $page['page_folder'], true)) {
             return null;
         }
 

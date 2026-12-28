@@ -62,7 +62,7 @@ function pg_help_url($properties = array())
  * two addresses); its script is fetched by window.pgCodeEditorUse()
  * (backend.src.js) the first time a code field is drawn.
  */
-function output_control_panel_header_includes($include_assistant = true, $help_topic = '')
+function output_control_panel_header_includes($help_topic = '')
 {
     $help_url = pg_help_url(array('topic' => (string) $help_topic));
 
@@ -83,31 +83,17 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         define('CUSTOM_CSS', '');
     }
 
-    // The AI chat's UI module is a third-party script. The chat launcher
-    // (chat_backend.src.js) loads it on demand when a staff member opens the
-    // AI conversation, so nothing in the panel depends on it being in <head>.
-    // Fetching it from every panel page would hand the vendor a request per
-    // page view and run remote code on every screen, so the preload is off
-    // unless config.php defines CHAT_AI_PRELOAD as true; the URL then follows
-    // the same CHAT_AI_SCRIPT_URL override the launcher uses.
-    //
-    // Session-less pages (the public API console) are served under a strict
-    // Content Security Policy and to anonymous readers, so the preload is
-    // skipped there in every case.
-    $assistant_snippet = '';
-    if ($include_assistant && defined('CHAT_AI_PRELOAD') && CHAT_AI_PRELOAD) {
-        $assistant_script_url = defined('CHAT_AI_SCRIPT_URL')
-            ? CHAT_AI_SCRIPT_URL
-            : 'https://c8abaf1b-df32-4155-b457-369ebc482dc2.search.ai.cloudflare.com/assets/v0.0.40/search-snippet.es.js';
-        $assistant_snippet = '<script type="module" src="' . h($assistant_script_url) . '"></script>';
-    }
-
     // Strings the panel scripts (backend.src.js, via lang() / pgLang()) ask
     // for at run time. Every key must also exist in the language file; the
     // client falls back to the English key when an entry is missing.
     $translate = array(
         'No data available in table' => lang('No data available in table'),
         'Query failed.' => lang('Query failed.'),
+        // An open form whose record an assistant changed (pg_record_follow.js).
+        'This record has changed.' => lang('This record has changed.'),
+        'This record has changed. The screen shows the new values.' => lang('This record has changed. The screen shows the new values.'),
+        'This record was deleted or put in the Recycle Bin.' => lang('This record was deleted or put in the Recycle Bin.'),
+        'Reload' => lang('Reload'),
         'Hold, move and reposition' => lang('Hold, move and reposition'),
         'Pin' => lang('Pin'),
         'Remove' => lang('Remove'),
@@ -236,12 +222,15 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Backup Manager' => lang('Backup Manager'),
         'Replace' => lang('Replace'),
         'The backup was not taken.' => lang('The backup was not taken.'),
+        'This button is answered now. If the answer to the button you pressed just before has not come, press that button again.' => lang('This button is answered now. If the answer to the button you pressed just before has not come, press that button again.'),
         "The server's answer to the backup step could not be read ({var}). The server's PHP error log may say why." => lang("The server's answer to the backup step could not be read ({var}). The server's PHP error log may say why."),
         'Label Designer' => lang('Label Designer'),
         'Library not loaded.' => lang('Library not loaded.'),
         'Drag fields to canvas' => lang('Drag fields to canvas'),
         'Reset to Default' => lang('Reset to Default'),
         'Cancel' => lang('Cancel'),
+        // The way out of a question before a cancellation (pgConfirm()).
+        'Do Not Cancel' => lang('Do Not Cancel'),
         'Save Template' => lang('Save Template'),
         'SKU' => lang('SKU'),
         'Product Name' => lang('Product Name'),
@@ -339,7 +328,9 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           const theme = (storedTheme && storedTheme !== "auto") ? storedTheme : (prefersDark ? "dark" : "light");
           document.documentElement.setAttribute("data-bs-theme", theme);
-        })();   
+        })();
+        // The removed AI Chat\'s talks kept in the browser are cleared.
+        try { localStorage.removeItem("chat-page-sessions"); } catch (e) {}
     </script>
     ' . pg_light_draw_script() . '
     <style>@layer colors, config, root, reboot, layout, content, forms, components, vendor, custom, helpers, utilities;</style>
@@ -356,7 +347,6 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     <script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/Inputmask-5.x/bindings/inputmask.binding.js"></script>
     <script>window.pgCodeEditorConfig = ' . pg_code_editor_json(pg_code_editor_urls()) . ';</script>
     ' . pg_control_panel_stylesheet_tags() . '
-    ' . $assistant_snippet . '
     ' . pg_js_bundle_tags('assets/js/backend.min.js', false) . '
     <style>' . pg_style_tag_css(CUSTOM_CSS) . '</style>';
 
@@ -660,7 +650,8 @@ function pg_logo_markup($id_suffix = '')
  * navigation that never happens shows nothing: a cancelled confirm() never
  * navigates, a cancelled "unsaved changes" prompt is read back from the
  * beforeunload event, and an answer that turns out to be a download (it
- * carries the pg_download cookie, pg_download_marker_hook()) clears the bar.
+ * carries the pg_download cookie, pg_download_marker_hook()) clears the bar
+ * and tells the page (the event pg:file-came).
  *
  * Deliberately self-contained — markup, style hook and script arrive
  * together, right after <body>, so the curtain is up before any stylesheet or
@@ -765,7 +756,12 @@ function pg_preloader_markup()
                 wait = 0;
                 if ((e && e.defaultPrevented) || prompted()) return;
                 root.classList.add('pg-is-leaving');
-                poll = setInterval(function () { if (dropMarker()) settle(); }, 400);
+                poll = setInterval(function () {
+                    if (!dropMarker()) return;
+                    settle();
+                    // The page stays; the form keeper frees the button.
+                    window.dispatchEvent(new Event('pg:file-came'));
+                }, 400);
             }, 150);
         }
 
@@ -1944,6 +1940,12 @@ function pg_list_edit_table($url, $columns)
             }
         }
 
+        // The marks a box of a finer price is written out with
+        // (erp_price_box_marks_told()); the page loads pg_price_box.js.
+        if (isset($column['price_box'])) {
+            $entry['price_box'] = (array) $column['price_box'];
+        }
+
         // A searching select asks this address for its choices as the
         // operator types (GET source&q=text answering {results: [{id, text}]}).
         if (isset($column['source'])) {
@@ -2395,7 +2397,9 @@ function pg_record_head(array $head)
     $actions = (string) ($head['actions'] ?? '');
     $media = (string) ($head['media'] ?? '');
 
-    return '<div class="pg-record-head">' . (($media !== '') ? '
+    // part: the head follows its record while the screen is open
+    // (assets/js/pg_record_follow.js).
+    return '<div class="pg-record-head"' . (!empty($head['part']) ? ' data-pg-records-part="head"' : '') . '>' . (($media !== '') ? '
                 <div class="pg-record-head-media">' . $media . '</div>' : '') . '
                 <div class="pg-record-head-main">
                     <div class="pg-record-head-line">
@@ -2590,6 +2594,23 @@ function pg_empty_state($icon, $title, $message = '', $action_label = '', $actio
 
     $output .= '</div>';
     return $output;
+}
+
+
+/**
+ * The row of a table that has nothing to list: the sentence in the middle of
+ * the visible part of the table (.pg-table-empty, backend.src.css). Centred
+ * over all columns it was cut on a phone, where the table scrolls sideways.
+ * The row keeps its place when the table is sorted. The table's parent is
+ * the element that scrolls.
+ *
+ * @param int    $columns  How many columns the table has
+ * @param string $html     The sentence, as HTML (lang() text)
+ * @return string
+ */
+function pg_table_empty_row($columns, $html)
+{
+    return '<tr data-pg-sort-fixed><td colspan="' . max(1, (int) $columns) . '" class="pg-table-empty"><div>' . $html . '</div></td></tr>';
 }
 
 
@@ -2817,7 +2838,7 @@ function output_header_secure($properties = false)
     ' . pg_panel_favicon_secure_links(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', pg_panel_favicon_staff(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '
     <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
-    ' . output_control_panel_header_includes(false) . pg_secure_rtl_stylesheet($output_html_attrs) . '
+    ' . output_control_panel_header_includes() . pg_secure_rtl_stylesheet($output_html_attrs) . '
 </head>
 <body' . $output_body_class . '>
 ' . pg_output_email_off_open();
@@ -3287,13 +3308,11 @@ function output_header($properties = false)
     // open or shut as the session keeps it, with its script (the
     // pg_assistant bundle). Not in the toolbar over a site page, nor where
     // the bar's controls stand in the main menu's drawer: that is the Page
-    // Design Studio, which has an Assistant of its own; nor on the
-    // Workspace screen, where the talk is a conversation of its own and the
-    // button leads to it. Read from the rights, the config row and the user
-    // row the header already holds, the person's "May use assistants" once
-    // the talk's schema step has run; a registered agent is asked once a
-    // session in a while
-    // (pg_assistant_panel_agents()).
+    // Design Studio, which has an Assistant of its own. Read from the
+    // rights, the config row and the user row the header already holds, the
+    // person's "May use assistants" once the talk's schema step has run; the
+    // model assistants the column lists are asked only when neither of the
+    // product's own is on (pg_assistant_panel_models()).
     $output_ask_button = '';
     $output_ask_drawer = '';
     $output_ask_script = '';
@@ -3306,16 +3325,9 @@ function output_header($properties = false)
         // The person's right first, read off the row validate_user()
         // loaded: the button's own question then finds the answer kept
         // and asks no query.
-        $output_ask_allowed = pg_assistant_panel_shown(true, $user)
-            && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false) || pg_assistant_panel_agents());
-        $output_ask_shown = $output_ask_allowed && ($output_assistant_screen !== 'workspace.php');
-
-        // On the Workspace screen the button opens the talk there, a row
-        // of its list, and the talk is drawn by the same script.
-        if ($output_ask_allowed && !$output_ask_shown) {
-            $output_ask_button = pg_assistant_panel_workspace_button();
-            $output_ask_script = pg_js_bundle_tags_once('assets/js/pg_assistant.min.js');
-        }
+        $output_ask_shown = pg_assistant_panel_shown(true, $user)
+            && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false)
+                || pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, pg_assistant_panel_models()));
     }
     if ($output_ask_shown) {
         $output_assistant_open = pg_assistant_panel_is_open();
@@ -3615,7 +3627,7 @@ function output_header($properties = false)
         ' . $output_favicon . '
         <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
-        ' . output_control_panel_header_includes(true, $help_topic) . '
+        ' . output_control_panel_header_includes($help_topic) . '
         ' . $output_tour_head . '
         ' . $output_ask_script . '
         ' . (isset($properties['head']) ? $properties['head'] : '') . '
@@ -3966,6 +3978,8 @@ function pg_account_menu($user, $options = array())
 
         $help .= $row('https://kodpen.com/iletisim', 'bi-headset', lang('Developer Customer Support'), $new_tab, true);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/vendor_feedback.php');
+
         // Send feedback: a window of the panel (pg_vendor_feedback_dialog(),
         // printed with the page), never in demo mode.
         if (pg_vendor_feedback_shown(false, pg_demo())) {
@@ -4293,9 +4307,14 @@ function pg_shortcuts_dialog()
  */
 function pg_picture_tr_auto_tag()
 {
-    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || !function_exists('pg_picture_tr_marked')) {
+    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) {
         return '';
     }
+
+    // Every panel page asks the marks: the two files that read them, and the
+    // whole family only for a row that waits.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing.php');
 
     // An animation's rows come marked (anim): the script takes one under its
     // bound of frames times pixels. One found too large to copy is left out
@@ -4306,6 +4325,7 @@ function pg_picture_tr_auto_tag()
         // A drawing whose picture is still missing comes first.
         return array_merge(pg_picture_drawing_queue(), pg_picture_tr_marked() ? pg_picture_tr_queue_kinds(200) : array());
     }, function ($rows) {
+        pg_picture_load();
         $file = 'assets/js/picture_auto.js';
 
         return pg_image_editor_includes() . pg_picture_tr_auto_script(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $file . '?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file), $rows);
@@ -4653,6 +4673,11 @@ function output_menu($properties = false)
             $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_calendar_event_locations.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-geo-alt bi-me-2\'>' . lang('Event Locations') . '</a>';
             $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_calendar_event_location.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-plus-lg bi-me-2\'>' . lang(array('string' => 'Create {var:1}', 'vars' => lang('Calendar Event Location'))) . '</a>';
         }
+        // CALENDARS > Visitors by kind: while event tickets are on.
+        if (pg_event_tickets_on()) {
+            $menu_items[4]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
+            $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/event_visitors.php\'' . $output_parent_target . ' class=\'' . $menu_link_class . 'bi-bar-chart bi-me-2\'>' . lang('Visitors by kind') . '</a>';
+        }
         // CALENDARS > Bookings: once a booking service exists, for those the
         // agenda opens to (includes/fn/booking_agenda.php).
         if (pg_menu_bookings_open($user)) {
@@ -4944,12 +4969,12 @@ function output_menu($properties = false)
             // The row's count is the orders All Orders' quick filter "To ship"
             // keeps, over every period: the entry under All Orders opens that
             // list, so the opened panel shows what the count is about.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_to_ship.php');
             $orders_to_ship = pg_order_to_ship_menu_count();
             $menu_items[10]['badge'] = $orders_to_ship['count'];
-            $menu_items[10]['badge_title'] = lang(array('string' => '{var:1} order(s) to ship', 'vars' => $menu_items[10]['badge']));
-            if ($menu_items[10]['badge'] > 0) {
-                $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . h(pg_order_to_ship_menu_url($orders_to_ship['oldest'], time())) . '\'' . $output_parent_target . ' data-pg-menu-label=\'' . h(lang('To ship')) . '\' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-box-seam bi-me-2 pg-menu-has-badge\'>' . lang('To ship') . pg_menu_count_badge($menu_items[10]['badge'], $menu_items[10]['badge_title']) . '</a>';
-            }
+            $menu_items[10]['badge_title'] = pg_menu_to_ship_title($orders_to_ship['count']);
+            $menu_items[10]['row_attributes'] = pg_menu_to_ship_mark($orders_to_ship, true);
+            $menu_items[10]['data-bs-content'] .= pg_menu_to_ship_entry($orders_to_ship, $output_parent_target);
             $menu_items[10]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
             $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?status=incomplete\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-basket bi-me-2\'>' . lang('Shopping Carts') . '</a>';
             $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?type=online\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-cart bi-me-2\'>' . lang('All Online Orders') . '</a>';
@@ -5138,6 +5163,7 @@ function output_menu($properties = false)
             $menu_items[15]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
             $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-calculator bi-me-2\'>' . lang('All Tax Zones') . '</a>';
             $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_tax_zone.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-plus-lg bi-me-2\'>' . lang(array('string' => 'Create {var:1}', 'vars' => lang('Tax Zone'))) . '</a>';
+            $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/tax_report.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-percent bi-me-2\'>' . lang('Tax Report') . '</a>';
             $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/oss_report.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-globe-europe-africa bi-me-2\'>' . lang('One-Stop Shop Report') . '</a>';
             // ECOMMERCE > Referral Sources and Currencies. Site Settings › Store
             // Lists has them too, but a role 3 user does not get that row.
@@ -5654,6 +5680,7 @@ function output_menu($properties = false)
         case 'view_queue_places.php':
         case 'edit_queue_place.php':
         case 'queue_desk.php':
+        case 'event_visitors.php':
             $active_menu = 4;
             break;
         case 'view_submitted_forms.php':
@@ -5698,6 +5725,7 @@ function output_menu($properties = false)
         case 'add_user.php':
         case 'edit_user.php':
         case 'user_held.php':
+        case 'user_hand_over.php':
         case 'import_users.php':
             $active_menu = 8;
             break;
@@ -5792,6 +5820,7 @@ function output_menu($properties = false)
         case 'workspace_calendar.php':
         case 'workspace_my_calendar.php':
         case 'workspace_meeting_link.php':
+        case 'site_keeper.php':
         case 'workspace_timeline.php':
         case 'workspace_mcp.php':
         case 'workspace_settings.php':
@@ -5818,12 +5847,15 @@ function output_menu($properties = false)
         case 'view_orders.php':
         case 'view_order.php':
         case 'edit_order_answers.php':
+        case 'edit_order_tax_number.php':
+        case 'edit_order_staff_note.php':
         case 'order_proof.php':
         case 'view_orders_for_contact.php':
         case 'add_order.php':
         case 'view_parasut_inbox.php':
         case 'view_returns.php':
         case 'view_return.php':
+        case 'view_withdrawal.php':
         case 'view_delivery_problems.php':
         case 'add_return.php':
         case 'view_cart_quotes.php':
@@ -5912,6 +5944,7 @@ function output_menu($properties = false)
         case 'view_tax_zones.php':
         case 'add_tax_zone.php':
         case 'edit_tax_zone.php':
+        case 'tax_report.php':
         case 'oss_report.php':
         case 'view_countries.php':
         case 'add_country.php':
@@ -6225,7 +6258,7 @@ function pg_menu_explorer_side($area, $user, $toolbar, &$menu_tail)
         'api'     => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php',
         'base'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/',
         'target'  => ($toolbar == true) ? '_parent' : '',
-        'quick'   => pg_explorer_side_quick($area, (int) $user['role'], $erp),
+        'quick'   => pg_explorer_side_quick($area, (int) $user['role'], $erp, pg_schema_has('file_versions', 'artifact')),
         'loading' => lang('Loading…'),
         'error'   => lang('Something went wrong. Please try again.'),
         'retry'   => lang('Try again'),
@@ -7547,7 +7580,8 @@ function get_toolbar_page_row($page_id)
  * Whether this user may be told what a page is, and offered what to do with it.
  *
  * The two gates the toolbar dropdown applied: a plain user needs edit rights
- * somewhere at all, and on this page's own folder. Memoized because both
+ * somewhere at all, and on the folder that decides about this page
+ * (pg_page_judged_folder()). Memoized because both
  * pg_page_facts() and pg_page_actions() ask, and the answer for a plain user
  * costs a walk of the whole folder tree.
  *
@@ -7619,7 +7653,7 @@ function pg_page_facts($page_id, $style_id, $user, $send_to = null)
     $facts = array();
     $row = get_toolbar_page_row($page_id);
 
-    if (!is_array($row) || !pg_page_properties_visible($row['page_folder'], $user)) {
+    if (!is_array($row) || !pg_page_properties_visible(pg_page_judged_folder($page_id, $row['page_folder']), $user)) {
         return $facts;
     }
 
@@ -7873,7 +7907,7 @@ function pg_page_actions($page_id, $style_id, $user, $send_to = null)
     $groups = array();
     $row = get_toolbar_page_row($page_id);
 
-    if (!is_array($row) || !pg_page_properties_visible($row['page_folder'], $user)) {
+    if (!is_array($row) || !pg_page_properties_visible(pg_page_judged_folder($page_id, $row['page_folder']), $user)) {
         return $groups;
     }
 
@@ -8050,7 +8084,7 @@ function pg_page_preview_tools($page_id, $style_id, $user, $send_to = null)
     $none = array('html' => '', 'css' => '');
     $row = get_toolbar_page_row($page_id);
 
-    if (!is_array($row) || !pg_page_properties_visible($row['page_folder'], $user)) {
+    if (!is_array($row) || !pg_page_properties_visible(pg_page_judged_folder($page_id, $row['page_folder']), $user)) {
         return $none;
     }
 

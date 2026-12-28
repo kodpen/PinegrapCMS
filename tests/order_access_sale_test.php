@@ -146,7 +146,7 @@ function test_sign_in_return_is_wired()
 	$home = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 	pg_assert_true(strpos($home, 'pg_sign_in_landing(') < strpos($home, 'pg_sign_in_site_page_closed('), 'the landing, then the closed check');
 
-	foreach (array('includes/fn/content.php', 'includes/fn/membership_activation.php', 'membership_entrance.php', 'registration_entrance.php') as $file) {
+	foreach (array('includes/fn/content.php', 'includes/fn/membership_activation.php', 'membership_entrance.php', 'includes/fn/email_confirmation.php') as $file) {
 		pg_assert_contains('pg_sign_in_landing(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 
@@ -185,5 +185,5 @@ function test_order_view_told_flags_and_values()
 	$told = order_access_sale_test_told(array('account_email' => 'a&b@example.test', 'waiting' => 'x'));
 	pg_assert_same(array('has_new_account', 'has_access_waiting'), array_keys(array_filter(pg_order_view_told_flags($told))));
 	pg_assert_same('a&amp;b@example.test', pg_order_view_told_values($told)['__new_account_email'], 'escaped once');
-	pg_assert_same(count(pg_order_view_told_flags($told)), count(pg_order_view_told_values($told)), 'a flag for each');
+	pg_assert_same(count(pg_order_view_told_flags($told)) + 1, count(pg_order_view_told_values($told)), 'a flag for each, and the words of the link to withdraw');
 }

@@ -87,6 +87,7 @@ function workspace_change_limits_test_upgrade_tables()
 {
 	return array(
 		'erp_accounts'  => 'created by the ERP module\'s upgrade (2026.4.4); its tax_number was widened to 32 later in the same version',
+		'erp_invoices'  => 'created by the ERP module\'s upgrade (2026.4.4)',
 		'erp_quotes'    => 'created by the ERP module\'s upgrade (2026.4.4, step 4.92)',
 		'ws_channels'   => 'created by the Workspace\'s upgrade (2026.4.4)',
 		'ws_tasks'      => 'created by the Workspace\'s upgrade (2026.4.4)',
@@ -116,6 +117,8 @@ function workspace_change_limits_test_upgrade_columns()
 		'erp_accounts.country_code'  => 2,
 		'erp_accounts.currency'      => 3,
 		'erp_accounts.invoice_email' => 255,
+		'erp_invoices.currency'      => 3,
+		'erp_invoices.notes'         => 16383,
 		'erp_quotes.currency'        => 3,
 		'erp_quotes.notes'           => 16383,
 		'ws_channels.summary'        => 16383,
@@ -162,6 +165,7 @@ function workspace_change_limits_test_columns_elsewhere()
 		'contacts.tax_number'         => 'added by an upgrade step (2026.1.17)',
 		'contacts.tax_office'         => 'added by an upgrade step (2026.1.17)',
 		'orders.notes'                => 'added by an upgrade step (2026.11.0, TEXT); 1,000 letters, as the checkout keeps it',
+		'orders.staff_note'           => 'added by an upgrade step (2026.11.0, TEXT); 2,000 letters, as View Order keeps it',
 		'files.content'               => 'not a column: the file on disk, read by ws_change_record() and written by the file writer',
 		'page.canonical_url'          => 'added by an upgrade step (2026.11.0); ws_change_types() offers the field only where the column is',
 		'config.chat_widget_title'    => 'added by an upgrade step (2026.4.2, VARCHAR(100)); ws_change_types() offers the field only where the column is',

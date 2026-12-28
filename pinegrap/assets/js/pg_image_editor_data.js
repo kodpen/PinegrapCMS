@@ -68,6 +68,13 @@
         return pts.map(function (q, i) { return (i ? 'L' : 'M') + q[0] + ' ' + q[1]; }).join('') + (close ? 'Z' : '');
     }
 
+    // The weight a mark's words are drawn in: never one the browser makes up.
+    function drawnWeight(l, m) {
+        var c = M.dataCheck(l.data);
+
+        return M.textWeightDrawn({ font: c.ok ? c.data.font : 'g:Inter', weight: m.weight });
+    }
+
     function dataNode(l) {
         var g = document.createElementNS(SVGNS, 'g'), cx = l.x + l.w / 2, cy = l.y + l.h / 2, font = family(l);
 
@@ -86,7 +93,7 @@
                 n.setAttribute('y', String(m.y));
                 n.setAttribute('font-family', font);
                 n.setAttribute('font-size', String(m.size));
-                n.setAttribute('font-weight', String(m.weight));
+                n.setAttribute('font-weight', String(drawnWeight(l, m)));
                 n.setAttribute('fill', m.fill);
                 n.setAttribute('text-anchor', m.anchor);
                 n.textContent = m.v;
@@ -121,7 +128,7 @@
 
         this.dataMarksOf(l).forEach(function (m) {
             if (m.t === 'text') {
-                g.font = m.weight + ' ' + m.size + 'px ' + font;
+                g.font = drawnWeight(l, m) + ' ' + m.size + 'px ' + font;
                 g.textAlign = (m.anchor === 'middle') ? 'center' : ((m.anchor === 'end') ? 'right' : 'left');
                 g.textBaseline = 'alphabetic';
                 g.fillStyle = m.fill;

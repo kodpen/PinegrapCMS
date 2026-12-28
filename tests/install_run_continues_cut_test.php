@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
 
+require_once PG_FUNCTIONS_DIR . '/includes/install/run.php';
+
 function install_run_cut_test_source($path)
 {
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
@@ -118,15 +120,19 @@ function test_install_cut_request_the_server_finished_shows_its_result()
 	pg_assert_false(pg_install_progress_done(''), 'nor no file');
 	pg_assert_false(pg_install_progress_done('{"done":"1"}'), 'nor a broken one');
 
+	pg_assert_same(pg_install_ui_cut_done(), pg_install_progress_result('{"done":true,"undone":""}'), 'a complete run: the plain result');
+	pg_assert_same(pg_install_ui_cut_done(), pg_install_progress_result(''), 'and without a file');
+	pg_assert_same('<p>x</p>', pg_install_progress_result('{"done":true,"undone":"<p>x<\\/p>"}'), 'steps left undone: the result the run wrote');
+
 	$source = install_run_cut_test_source('install/index.php');
 
 	// The continuation the lock turns away after the cut request finished the installation.
 	pg_assert_contains('$install_cut_progress_done = pg_install_progress_done($install_cut_progress);', $source, 'the refused continuation reads the progress first');
 	pg_assert_contains('@file_put_contents($install_progress_file, $install_cut_progress, LOCK_EX);', $source, 'and keeps it, which the new stream would empty');
-	pg_assert_contains("<div id=\"pg_stream_result\">' . pg_install_ui_cut_done() . '</div>", $source, 'it says the installation is complete, with the way on');
+	pg_assert_contains("<div id=\"pg_stream_result\">' . pg_install_progress_result(\$install_cut_progress) . '</div>", $source, 'it says the installation is complete, with the way on');
 	pg_assert_contains("lang('The connection was cut before the answer reached this window, but the server finished the installation.')", install_run_cut_test_source('includes/install/run.php'), 'in one place');
 
 	// The screen that reads the end from the progress file shows the way on too.
 	pg_assert_contains('if ((answer) && (answer.done === true) && (!answer.error) && ($("#pg_run_result").children().length === 0)) {', $source, 'a cut run the server finished gets its result block');
-	pg_assert_contains('pg_install_stream_complete(pg_install_cut_done_html);', $source, 'with Control Panel');
+	pg_assert_contains('pg_install_stream_complete(answer.undone || pg_install_cut_done_html);', $source, 'with Control Panel');
 }

@@ -24,7 +24,8 @@
 // lists that week's days; an events list reads its day's ^^__day_key^^
 // (Ymd). The renderer
 // publishes the rows (_render_system_widget_calendar_view()); the monthly
-// and weekly views fill them, the upcoming view has none. Days of the
+// and weekly views fill them, the upcoming view has none; the daily view
+// gives the seven days of its strip and the events of its day alone. Days of the
 // neighbouring months pad the first and last week of a month and hold no
 // events, as in the classic grid.
 //
@@ -76,6 +77,10 @@ function pg_sw_list_calendar_sources()
                 array('__day_is_today', lang('Today (1 or empty)')),
                 array('__day_is_outside', lang('Day of another month (1 or empty)')),
                 array('__day_event_count', lang('Number of events')),
+                array('__day_weekday_short', lang('Short day name')),
+                array('__day_long_date', lang('Date with the day of the week')),
+                array('__day_url', lang('Address that opens the day')),
+                array('__day_is_picked', lang('The day shown (1 or empty)')),
             ),
         ),
         'calendar.events' => array(
@@ -100,9 +105,21 @@ function pg_sw_list_calendar_sources()
                 array('__event_calendar_names', lang('Calendars')),
                 array('__event_is_all_day', lang('All-day event (1 or empty)')),
                 array('__event_ical_url', lang('Add to my calendar — .ics file (href)')),
+                array('__event_places_text', lang('Places left in words ("12 left" or "Full")')),
+                array('__event_is_full', lang('Full (1 or empty)')),
+                array('__event_is_bookable', lang('Can be reserved now (1 or empty)')),
+                array('__event_began_earlier', lang('Began on an earlier day (1 or empty)')),
             ),
         ),
     );
+}
+
+// The tokens that hold an address on the event's own page: both are empty
+// where the site has no such page, and a link to either is then drawn as text
+// (pg_sw_lists_unlink()), by the event loop and by the events list.
+function pg_sw_calendar_event_addresses()
+{
+    return array('__event_url', '__event_ical_url');
 }
 
 // The English day names from the first day of the week ('monday' or
@@ -209,9 +226,17 @@ function pg_sw_calendar_view_occurrences($occurrences, $first_day, $last_day, $e
 // (a week) marks none. $events_by_day: Y-m-d => the event values of
 // _pg_sw_calendar_event_values() for each event that day. $today: Y-m-d.
 // A grid over more than six weeks is cut at six, as no month needs more.
-function pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $events_by_day, $week_start, $date_format, $today)
+// $day_url: a function giving the address that opens a day (a midnight), null
+// for none. $picked: the one day (Y-m-d) whose events are read, '' when the
+// whole grid's are; its strip may start on any day of the week.
+function pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $events_by_day, $week_start, $date_format, $today, $day_url = null, $picked = '')
 {
     $names = _pg_sw_list_calendar_day_names($week_start);
+    if ($picked !== '') {
+        $names = array();
+        foreach (pg_sw_calendar_grid_days($grid_start, $grid_end, 7) as $ts) $names[] = date('l', $ts);
+        $week_start = strtolower($names[0]);
+    }
     $weekdays = array();
     foreach ($names as $name) {
         // The dictionary's own short names (Pzt, Cmt …), as the classic
@@ -228,7 +253,9 @@ function pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $events_
         if ($i % 7 === 0) {
             // The ISO week of the week's Monday: a Sunday-first week's
             // Sunday still belongs to the week before.
-            $monday  = ($week_start === 'sunday') ? strtotime('+1 day', $ts) : $ts;
+            // A Saturday-first week's Saturday does too.
+            $to_monday = array('sunday' => 1, 'saturday' => 2);
+            $monday  = isset($to_monday[$week_start]) ? strtotime('+' . $to_monday[$week_start] . ' day', $ts) : $ts;
             $weeks[] = array('__week_key' => (string)$week, '__week_number' => (string)(int)date('W', $monday));
             $days[$week] = array();
         }
@@ -238,9 +265,9 @@ function pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $events_
         $list    = array();
         if (!$outside && isset($events_by_day[$key]) && is_array($events_by_day[$key])) {
             foreach ($events_by_day[$key] as $vals) {
-                // As the event loop draws it: an event without a page links
-                // nowhere rather than to this page.
-                if (isset($vals['__event_url']) && $vals['__event_url'] === '') $vals['__event_url'] = '#';
+                // As the event loop draws it: an event without a page is
+                // text, not a link.
+                if (isset($vals['__event_url']) && $vals['__event_url'] === '') $vals['unlinked'] = pg_sw_calendar_event_addresses();
                 $list[] = $vals;
             }
         }
@@ -252,7 +279,12 @@ function pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $events_
             '__day_weekday'     => lang(date('l', $ts)),
             '__day_is_today'    => ($key === $today) ? '1' : '',
             '__day_is_outside'  => $outside ? '1' : '',
-            '__day_event_count' => (string)count($list),
+            // The other days of a strip are not read.
+            '__day_event_count' => ($picked !== '' && $key !== $picked) ? '' : (string)count($list),
+            '__day_weekday_short' => lang(substr(date('l', $ts), 0, 3)),
+            '__day_long_date'   => _pg_sw_long_date($ts),
+            '__day_url'         => $day_url ? (string)$day_url($ts) : '',
+            '__day_is_picked'   => ($picked !== '' && $key === $picked) ? '1' : '',
         );
         $days[$week][] = $row;
         $days[0][]     = $row;

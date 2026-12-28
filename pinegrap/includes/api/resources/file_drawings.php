@@ -20,6 +20,9 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/files.php');
+require_once(dirname(__FILE__) . '/file_drawings_3d.php');
+
 // What the drawing is built from, loaded only by a call that draws.
 function api_file_drawings_load() {
 
@@ -83,6 +86,8 @@ function api_file_drawing_unknown_field($layers, $fields) {
 // $own is the file's (width, height), or null without one.
 function api_file_drawing_board($width, $height, $own) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
+
 	$min = PG_DESIGN_AI_PICTURE_SIDE_MIN;
 
 	$max = PG_DESIGN_AI_PICTURE_SIDE_MAX;
@@ -142,6 +147,7 @@ function api_file_drawing_base($value) {
 
 	$value = trim((string)$value);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_parts.php');
 	$found = ctype_digit($value)
 		? ws_canvas_split_file_by_id((int)$value, 0, true)
 		: ws_canvas_split_file($value, 0, true);
@@ -179,6 +185,8 @@ function api_file_drawing_base($value) {
 // board. Pure.
 function api_file_drawing_with_base($doc, $base) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
+
 	$doc = json_decode(json_encode($doc));
 
 	$cover = pg_design_ai_picture_cover($base, $doc->artboard->width, $doc->artboard->height);
@@ -193,9 +201,13 @@ function api_file_drawing_with_base($doc, $base) {
 // is about.
 function api_file_drawing_refusal($made) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
+
 	switch ($made['code']) {
 
 		case 'background':
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
 
 			return ws_canvas_from_svg_error_text('background');
 
@@ -214,6 +226,7 @@ function api_file_drawing_refusal($made) {
 
 		default:
 
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
 			$text = ws_canvas_edit_error_text($made['code']);
 
 	}
@@ -225,20 +238,33 @@ function api_file_drawing_refusal($made) {
 // Reads the call into a canvas document. Every refusal of the drawing ends
 // the request here.
 //
-// Answers doc, words (texts, texts_left, pictures_left) and photo (the
-// photo whose format is kept, or null).
+// Answers doc, words (texts, texts_left, pictures_left), photo (the photo
+// whose format is kept, or null), ground (the 3D draft that goes under
+// everything, or null) and laid (what stands on its things).
 function api_file_drawing_read($params) {
 
 	$svg = isset($params['svg']) ? (string)$params['svg'] : '';
 
 	$layers = $params['layers'] ?? null;
 
-	if (($svg !== '') === !empty($layers)) {
+	$operations = $params['operations'] ?? array();
+
+	$drawing = (string)($params['drawing'] ?? '');
+
+	if ($operations && ($drawing === '')) {
+
+		api_fail_validation(lang('operations goes with drawing: it says what is made on the new canvas.'), 'operations');
+
+	}
+
+	// What stands on the things of a drawing may be all there is over it.
+	if (($svg !== '') ? !empty($layers) : (empty($layers) && !$operations)) {
 
 		api_fail_validation(lang('Send either svg or layers, not both and not neither.'), 'svg');
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
 	$background = ws_canvas_svg_background($params['background'] ?? null);
 
 	if ($background === null) {
@@ -261,12 +287,39 @@ function api_file_drawing_read($params) {
 
 	}
 
+	$ground = null;
+
+	if ($drawing !== '') {
+
+		if ($base) {
+
+			api_fail_validation(lang('Send either file or drawing, not both.'), 'drawing');
+
+		}
+
+		api_file_drawing_3d_open();
+
+		$ground = api_file_drawing_3d_ground($drawing, api_current_app());
+
+		if (is_string($ground)) {
+
+			api_fail_validation($ground, 'drawing');
+
+		}
+
+	}
+
 	$width = isset($params['width']) ? (int)$params['width'] : null;
 
 	$height = isset($params['height']) ? (int)$params['height'] : null;
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_parts.php');
+
+	pg_picture_load();
+
 	if ($svg !== '') {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 		$made = ws_canvas_from_svg(pg_picture_drawing_svg($svg, $width, $height), $background, 'words', ws_canvas_split_resolver(0, true));
 
 		if ($made['error'] !== '') {
@@ -282,6 +335,16 @@ function api_file_drawing_read($params) {
 		$doc = $made['doc'];
 
 		$words = $made['words'];
+
+		if ($ground) {
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+		}
+
+		if ($ground && ws_canvas_design3d_hidden($svg, $doc->artboard)) {
+
+			api_fail_validation(ws_canvas_design3d_hidden_text(), 'svg');
+
+		}
 
 		// The writer says itself whether the picture waits.
 		unset($doc->picture);
@@ -299,7 +362,7 @@ function api_file_drawing_read($params) {
 
 		}
 
-		$board = api_file_drawing_board($width, $height, $base ? array($base['width'], $base['height']) : null);
+		$board = api_file_drawing_board($width, $height, $base ? array($base['width'], $base['height']) : ($ground ? $ground['board'] : null));
 
 		if ($board === null) {
 
@@ -345,13 +408,37 @@ function api_file_drawing_read($params) {
 
 	}
 
-	return array('doc' => $doc, 'words' => $words, 'photo' => $photo);
+	$laid = array();
+
+	if ($operations) {
+
+		$made = api_file_drawing_3d_laid($doc, $drawing, $operations, api_current_app(), ws_canvas_write_file_resolver(0, true));
+
+		if (isset($made['error'])) {
+
+			api_fail_validation($made['error'], $made['field']);
+
+		}
+
+		$doc = $made['doc'];
+
+		$laid = $made['laid'];
+
+		$ground['op'] = null;
+
+		$words['texts'] += count(array_keys(array_column($laid, 'type'), 'text', true));
+
+	}
+
+	return array('doc' => $doc, 'words' => $words, 'photo' => $photo, 'ground' => $ground, 'laid' => $laid);
 
 }
 
 function api_file_drawings_create($params) {
 
 	$app = api_current_app();
+
+	pg_picture_load();
 
 	// The layers live in the file's versions: without the table only flat
 	// pixels would be saved.
@@ -390,16 +477,35 @@ function api_file_drawings_create($params) {
 		'name'   => $name,
 		'width'  => (int)$doc->artboard->width,
 		'height' => (int)$doc->artboard->height
-	) + $read['words']);
+	) + $read['words'] + array('laid' => $read['laid']));
+
+	$laid = null;
+
+	if ($read['ground']) {
+
+		$laid = pg_picture_drawing_3d_ground($doc, $read['ground'], $folder, (int)$app['owner']['id'], api_file_drawing_3d_context());
+
+		if (!$laid) {
+
+			api_fail(503, 'service_unavailable', lang('This 3D draft\'s picture could not be fetched. Nothing was made. Try again later.'));
+
+		}
+
+		$doc = $laid['doc'];
+
+	}
 
 	$written = pg_picture_drawing_write((int)$app['owner']['id'], $doc, array(
 		'folder'      => $folder,
 		'name'        => $name,
 		'description' => isset($params['description']) ? (string)$params['description'] : '',
 		'photo'       => $read['photo'],
+		'own'         => $laid ? pg_picture_drawing_3d_paths($laid) : array(),
 		'panel'       => true,
 		// Only a file any visitor may fetch is drawn into the picture.
 		'paths'       => function($src) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
 
 			return ws_canvas_draw_picture_path($src, 0, 0);
 
@@ -407,6 +513,12 @@ function api_file_drawings_create($params) {
 	));
 
 	if ($written['error'] !== '') {
+
+		if ($laid) {
+
+			pg_picture_drawing_3d_forget($laid);
+
+		}
 
 		api_fail_server($written['error']);
 
@@ -422,6 +534,8 @@ function api_file_drawings_create($params) {
 	pg_announce('file.created', array('id' => $id, 'name' => $written['name']), array('listeners' => false));
 
 	api_ok(array('file' => api_file_present(api_row(api_file_select() . " WHERE files.id = '" . $id . "' LIMIT 1"))) + $read['words'] + array(
+		'laid'        => $read['laid'],
+		'drawing'     => $laid ? ($laid['full'] ? 'full' : 'draft') : '',
 		'pending'     => $written['pending'],
 		'layers_kept' => $written['kept'],
 		'layers_why'  => pg_image_editor_canvas_why_text($written['why'])

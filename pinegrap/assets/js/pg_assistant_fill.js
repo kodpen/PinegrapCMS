@@ -1765,7 +1765,7 @@
     }
 
     function counted(text, n, title) {
-        return String(text || "").replace("{n}", n).replace("{title}", title || "");
+        return String(text || "").replace("{n}", n).replace("{title}", function () { return title || ""; });
     }
 
     function names(job, keys) {
@@ -1857,7 +1857,9 @@
         if (job.state === "undone") {
             foot.appendChild(el("span", "", words.undone));
         } else if (job.rows.length) {
-            foot.appendChild(el("span", "", words.unsaved));
+            var said = el("span", "", words.unsaved);
+
+            foot.appendChild(said);
             if (!job.old) {
                 var back = el("button", "pg-assistant-card-undo", words.undo);
 
@@ -1874,8 +1876,8 @@
                         report(job);
                     });
                 });
-                foot.appendChild(document.createTextNode(" \u00B7 "));
-                foot.appendChild(back);
+                said.appendChild(document.createTextNode("\u00A0\u00B7 "));
+                said.appendChild(back);
             }
         }
         if (foot.childNodes.length) {
@@ -1992,15 +1994,6 @@
             }
         }
 
-        function press(className, text, does) {
-            var node = el("button", "pg-button pg-button-sm " + className, text);
-
-            node.type = "button";
-            node.addEventListener("click", does);
-
-            return node;
-        }
-
         // A card that is over, with its Close.
         function over(node, words) {
             var holder = el("div", "pg-assistant-outside-card");
@@ -2053,9 +2046,9 @@
         }
 
         function failedTo() {
-            var line = waiting.node.querySelector("[role='alert']") || waiting.node.appendChild(el("p", "pg-text-meta"));
+            var line = waiting.node.querySelector("[role='alert']");
 
-            line.setAttribute("role", "alert");
+            line.hidden = false;
             line.textContent = waiting.data.words.failed;
             busy(false);
         }
@@ -2075,24 +2068,56 @@
             waiting = null;
         }
 
+        function fillIn() {
+            busy(true);
+            act("take").done(function (answer) {
+                var got = (answer && (answer.status === "success")) ? (answer.data || {}) : null;
+
+                if (!got) {
+                    failedTo();
+                } else if (got.fill) {
+                    write(got.fill);
+                } else if (got.card) {
+                    // Other values came since it was drawn: they are
+                    // shown, nothing is written.
+                    waiting.data = got.card;
+                    waiting.busy = false;
+                    draw();
+                } else {
+                    put(gone(waiting.data.words));
+                    waiting = null;
+                }
+            }).fail(failedTo);
+        }
+
+        function dismiss() {
+            busy(true);
+            act("dismiss").done(function (answer) {
+                if (!answer || (answer.status !== "success")) {
+                    failedTo();
+                    return;
+                }
+                home(waiting.node);
+                take(waiting.node);
+                waiting = null;
+            }).fail(failedTo);
+        }
+
+        // The frame every card that asks for a yes has (pg_assistant_ask.js).
+        // Decided, it goes away or the written fill's card takes its place.
         function draw() {
             var data = waiting.data;
             var words = data.words;
-            var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-fill");
-            var title = el("div", "pg-assistant-card-title");
-
-            title.setAttribute("role", "status");
-            title.appendChild(icon("bi-input-cursor-text"));
-            title.appendChild(el("span", "", data.title));
-            node.appendChild(title);
-            data.rows.forEach(function (row, index) {
+            var facts = data.rows.map(function (row, index) {
                 var one = el("div", "pg-assistant-card-row");
 
                 one.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
                 one.appendChild(document.createTextNode(row.said));
                 one.hidden = !waiting.open && (index >= ROWS);
-                node.appendChild(one);
+
+                return one;
             });
+
             if (data.rows.length > ROWS) {
                 var more = el("button", "pg-assistant-card-undo pg-assistant-card-fold", waiting.open ? words.fewer : counted(words.all, data.rows.length));
 
@@ -2103,46 +2128,22 @@
                     draw();
                     waiting.node.querySelector(".pg-assistant-card-fold").focus();
                 });
-                node.appendChild(more);
+                facts.push(more);
             }
-            node.appendChild(el("p", "pg-text-meta", words.unsaved));
 
-            var foot = el("div", "pg-assistant-card-foot");
+            var node = window.pgAssistantAsk.card({
+                kind: "fill",
+                id: data.id,
+                icon: "bi-input-cursor-text",
+                title: data.title,
+                does: words.unsaved,
+                facts: facts,
+                trouble: window.pgAssistantAsk.trouble(""),
+                buttons: [{rank: "yes", text: words.fill, run: fillIn}, {rank: "no", text: words.dismiss, run: dismiss}]
+            });
 
-            foot.appendChild(press("pg-button-fill", words.fill, function () {
-                busy(true);
-                act("take").done(function (answer) {
-                    var got = (answer && (answer.status === "success")) ? (answer.data || {}) : null;
-
-                    if (!got) {
-                        failedTo();
-                    } else if (got.fill) {
-                        write(got.fill);
-                    } else if (got.card) {
-                        // Other values came since it was drawn: they are
-                        // shown, nothing is written.
-                        waiting.data = got.card;
-                        waiting.busy = false;
-                        draw();
-                    } else {
-                        put(gone(words));
-                        waiting = null;
-                    }
-                }).fail(failedTo);
-            }));
-            foot.appendChild(press("pg-button-ghost pg-assistant-card-dismiss", words.dismiss, function () {
-                busy(true);
-                act("dismiss").done(function (answer) {
-                    if (!answer || (answer.status !== "success")) {
-                        failedTo();
-                        return;
-                    }
-                    home(waiting.node);
-                    take(waiting.node);
-                    waiting = null;
-                }).fail(failedTo);
-            }));
-            node.appendChild(foot);
+            node.className += " pg-assistant-fill";
+            node.querySelector(".pg-assistant-card-title").setAttribute("role", "status");
             put(node);
             waiting.node = node;
         }
@@ -2183,8 +2184,44 @@
         };
     }
 
+    // A value the server has just drawn, into the same field of the open
+    // page (pg_record_follow.js): told by the fresh page's own field, so a
+    // price or a date comes in the form the server writes it. Answers a
+    // promise of '' or why the field did not take it.
+    function put(el, fresh) {
+        var type = typeOf(el);
+        var value = fresh.value;
+
+        if (type === "checkbox") {
+            value = fresh.checked;
+        } else if (type === "radio") {
+            // Of a group only the one that is on now is pressed.
+            return fresh.checked ? restore({el: el, els: [el], type: type}, el.value) : Promise.resolve("");
+        } else if (fresh.options) {
+            var chosen = Array.prototype.filter.call(fresh.options, function (option) {
+                return option.selected;
+            }).map(function (option) {
+                return [option.value, option.textContent];
+            });
+
+            value = (type === "multi") ? chosen : (chosen[0] || null);
+        } else if (type === "picker") {
+            var box = fresh.closest("[data-pg-picker-field]");
+            var meta = box ? box.querySelector(".pg-pfield-meta") : null;
+            var kept = box ? box.querySelector("input[type='hidden']") : null;
+
+            value = [kept ? kept.value : "", fresh.value, meta ? meta.textContent : ""];
+        } else if ((type === "") || el.hasAttribute("data-pg-date-selects")) {
+            return Promise.resolve("shut");
+        }
+
+        return restore({el: el, els: [el], type: type}, value);
+    }
+
     window.pgAssistantFill = {
         form: form,
+        put: put,
+        still: still,
         under: under,
         outside: outside,
         // This loading of the page, the first part of each look's id, and

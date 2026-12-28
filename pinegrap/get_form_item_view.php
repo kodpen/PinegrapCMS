@@ -51,7 +51,7 @@ function get_form_item_view($properties) {
     // notice.
     if (
         !$form_id and empty($reference_code)
-        and check_edit_access(db_value("SELECT page_folder FROM page WHERE page_id = '" . e($page_id) . "'"))
+        and pg_page_edit_access($page_id, db_value("SELECT page_folder FROM page WHERE page_id = '" . e($page_id) . "'"))
     ) {
 
         $output =
@@ -155,10 +155,16 @@ function get_form_item_view($properties) {
 
         // Get folder id that custom form is in, in order to check if user has edit access to custom form.
         // We will use this in several places below.
-        $query = "SELECT page_folder FROM page WHERE page_id = ?";
+        // Whether the form is switched on decides who may still change a sent answer.
+        $query =
+            "SELECT page.page_folder, custom_form_pages.enabled
+            FROM page
+            LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
+            WHERE page.page_id = ?";
         $result = db_q($query, array((string) $custom_form_page_id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $folder_id = $row['page_folder'];
+        $form_enabled = $row['enabled'] ?? null;
 
         // If submitter security is enabled, then determine if visitor has access to view this submitted form.
         // Edit Submitted Form asks the same rule before it saves an edit posted from this page.
@@ -174,7 +180,7 @@ function get_form_item_view($properties) {
                     'user_id'             => $submitted_form['submitter_id'],
                     'form_editor_user_id' => $submitted_form['form_editor_user_id'],
                 ),
-                $folder_id);
+                pg_page_judged_folder($custom_form_page_id, $folder_id));
 
             // If user does not have view access, then output error.
             if ($view_access == FALSE) {
@@ -183,6 +189,9 @@ function get_form_item_view($properties) {
             }
         }
         
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+        $submitted_form = is_array($submitted_form) ? pg_account_opening_record_shown($submitted_form) : $submitted_form;
+
         // assume that the visitor does not have edit access until we find out otherwise
         $edit_access = false;
         
@@ -210,7 +219,7 @@ function get_form_item_view($properties) {
                 ($user['role'] < 3)
                 || (($user['id'] == $submitted_form['submitter_id']) and !$submitted_form['complete'])
                 || (($user['id'] == $submitted_form['submitter_id']) && ($submitted_form_editable_by_submitter == '1'))
-                || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == true))
+                || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == true))
             ) {
                 $edit_access = true;
                 $delete_access = true;
@@ -218,6 +227,31 @@ function get_form_item_view($properties) {
             // else if the user is the form editor, then the user has access to edit the submitted form, but not delete it
             } else if ($user['id'] == $submitted_form['form_editor_user_id']) {
                 $edit_access = true;
+            }
+        }
+
+        // A form that is switched off keeps its sent answers from everybody but
+        // staff; Edit Submitted Form refuses the post by the same rule.
+        $output_answers_closed = '';
+
+        if (
+            $edit_access
+            && !(isset($user['id']) && (($user['role'] < 3) || ($user['manage_forms'] && pg_page_edit_access($custom_form_page_id, $folder_id))))
+        ) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers_closed.php');
+
+            $answer = array(
+                'complete'            => $submitted_form['complete'] ?? 0,
+                'form_editor_user_id' => $submitted_form['form_editor_user_id'] ?? 0,
+            );
+
+            if (pg_form_answers_closed($form_enabled, $answer, $user['id'] ?? 0, true)) {
+                $delete_access = false;
+            }
+
+            if (pg_form_answers_closed($form_enabled, $answer, $user['id'] ?? 0)) {
+                $edit_access = false;
+                $output_answers_closed = '<p class="software_answers_closed">' . h(pg_form_answers_closed_sentence()) . '</p>';
             }
         }
         
@@ -232,7 +266,7 @@ function get_form_item_view($properties) {
             // if the visitor has office use only access, then remember that
             if (
                 (isset($user['role']) && ($user['role'] < 3))
-                || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
+                || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == TRUE))
                 || ($user['id'] == $submitted_form['form_editor_user_id'])
             ) {
                 $office_use_only_access = TRUE;
@@ -895,6 +929,8 @@ function get_form_item_view($properties) {
             $custom_fields_with_data = array();
 
             $fields = array();
+            // Field id => the stored answers of a field with options.
+            $choices = array();
 
             while ($row = mysqli_fetch_assoc($result)) {
                 $fields[] = $row;
@@ -943,6 +979,9 @@ function get_form_item_view($properties) {
                 }
                 
                 $submitted_form['field_' . $field['form_field_id']] = $data;
+                if (pg_cf_type_has_options($field['type'])) {
+                    $choices[(int) $field['form_field_id']] = $field['data'];
+                }
                
                 // if there is data for this field, remember that for conditionals later
                 if ($data != '') {
@@ -1108,8 +1147,18 @@ function get_form_item_view($properties) {
             // get all variables so they can be replaced with data
             preg_match_all('/\^\^(.*?)\^\^(%%(.*?)%%)?/i', $output, $variables, PREG_SET_ORDER);
 
+            // In an e-mail a chosen option prints its text where a reader
+            // reads it; the page prints what is stored.
+            $option_texts = array();
+            $option_places = array();
+            if ($choices && !empty(pg_sw_render_context()['email'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+                $option_texts = pg_form_mail_option_texts($custom_form_page_id);
+                $option_places = $option_texts ? pg_form_mail_option_places($output, true) : array();
+            }
+
             // loop through the variables in order to replace them with data
-            foreach ($variables as $variable) {
+            foreach ($variables as $variable_index => $variable) {
                 $whole_string = $variable[0];
                 $field_name = $variable[1];
 
@@ -1202,6 +1251,9 @@ function get_form_item_view($properties) {
                     if ($checkbox_text !== null) {
                         $data = $checkbox_text;
                     } else {
+                        if (isset($option_texts[(int) $field_id], $choices[(int) $field_id]) && !empty($option_places[$variable_index])) {
+                            $data = pg_form_mail_option_text($option_texts[(int) $field_id], $choices[(int) $field_id]) ?? $data;
+                        }
                         $data = prepare_form_data_for_output($data, $field_type, $prepare_for_html, $date_format);
                     }
 
@@ -1304,6 +1356,7 @@ function get_form_item_view($properties) {
                     pg_cf_new_account_link($submitted_form['id']),
                     pg_cf_new_account_for_submitter(),
                     pg_cf_new_account_link_mailed($submitted_form['id']));
+                $output_auto_registration .= pg_account_opening_block(pg_account_opening_form_told($submitted_form['id']), true);
                 
                 $output_buttons = '';
                 
@@ -1326,7 +1379,7 @@ function get_form_item_view($properties) {
                         $output_edit_button = '<a href="' . h($edit_url) . '" class="software_button_primary">' . lang('Edit') . '</a>';
                     }
                     
-                    $output_buttons = '<div>' . $output_back_button . $output_edit_button . '<br />&nbsp;</div>';
+                    $output_buttons = $output_answers_closed . '<div>' . $output_back_button . $output_edit_button . '<br />&nbsp;</div>';
                 }
                 
                 $liveform = new liveform('form_item_view');
@@ -1377,7 +1430,7 @@ function get_form_item_view($properties) {
                 $auto_registration_set_password_url = $auto_registration ? pg_cf_new_account_link($submitted_form['id']) : '';
                 $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_submitter, pg_cf_new_account_link_mailed($submitted_form['id'])) : '';
 
-                $output = $output_application_result . render_layout(array(
+                $output = $output_application_result . pg_account_opening_alert(pg_account_opening_form_told($submitted_form['id'])) . render_layout(array(
                     'page_id' => $page_id,
                     'messages' => $liveform->get_messages(),
                     'content' => $output,
@@ -1390,6 +1443,12 @@ function get_form_item_view($properties) {
                     'auto_registration_for_submitter' => $auto_registration_for_submitter,
                     'back_button_url' => $back_button_url,
                     'edit_button_url' => $edit_button_url));
+
+                // Beside the layout, not through it: one written by hand prints
+                // only what it knows.
+                if (!$form_id) {
+                    $output .= $output_answers_closed;
+                }
 
                 $liveform->remove_form();
             }

@@ -23,6 +23,8 @@
 include('init.php');
 include_once('liveform.class.php');
 
+pg_picture_load();
+
 $user = validate_user();
 
 // This screen serves two areas out of one shell.  view_product_groups.php sets
@@ -74,6 +76,10 @@ if (($explorer_area != 'catalog') && defined('WORKSPACE_ENABLED') && WORKSPACE_E
 // (pg_backup_role_allowed()). Without it the Backups rows are not drawn, and
 // every backup handler and the download below refuse the request as well.
 $explorer_backups = pg_backup_role_allowed($user['role']);
+
+// The files made in the Artifact Canvas, while the mark can be read.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/explorer_artifacts.php');
+$explorer_artifacts = ($explorer_area != 'catalog') && pg_artifacts_ready();
 
 // This screen no longer links across to the other area at all -- neither from
 // the sidebar nor from the menu at the top right -- so it no longer has to
@@ -199,7 +205,7 @@ if ($explorer_area == 'catalog') {
 
 } else {
 
-    if (isset($_GET['view']) && in_array($_GET['view'], array('files', 'images', 'pages'), true)) {
+    if (isset($_GET['view']) && in_array($_GET['view'], array('files', 'images', 'pages', 'artifacts'), true)) {
         $initial_mode = 'all';
     } elseif (isset($_GET['view']) && ($_GET['view'] == 'shared') && ($user['role'] <= 2)) {
         $initial_mode = 'shared';
@@ -211,8 +217,11 @@ if ($explorer_area == 'catalog') {
         $initial_mode = 'erp';
     }
 
-    $initial_filter = (isset($_GET['view']) && in_array($_GET['view'], array('images', 'pages'), true)) ? $_GET['view'] : '';
+    $initial_filter = (isset($_GET['view']) && in_array($_GET['view'], $explorer_artifacts ? array('images', 'pages', 'artifacts') : array('images', 'pages'), true)) ? $_GET['view'] : '';
 }
+
+// ?view=artifacts&kind=video opens the Artifacts view on one kind.
+$initial_kind = (($initial_filter == 'artifacts') && isset($_GET['kind']) && in_array($_GET['kind'], pg_artifact_kinds(), true)) ? $_GET['kind'] : '';
 
 // ?view=erp&erp=sales_invoices opens one of the ERP folders. Only the shape of
 // the key is checked here; the listing falls back to the top for a key it does
@@ -368,6 +377,13 @@ $explorer_lang = array(
     'image_editor' => lang('Edit in Artifact Canvas'),
     // The Artifact Canvas's icon (SVG) before its name in the menu and the tools.
     'image_editor_icon' => pg_design_canvas_icon_one_colour(),
+    'artifacts' => lang('Artifacts'),
+    'artifact_made' => lang('Made in the Artifact Canvas'),
+    'artifact_versions' => lang('{var:1} version(s)'),
+    'artifacts_empty' => lang('Nothing made in the Artifact Canvas yet.'),
+    // One of a kind, as a file's badge and details say it, and the chips'.
+    'artifact_kinds' => array('picture' => lang('Picture'), 'animation' => lang('Animation'), 'video' => lang('Video'), 'presentation' => lang('Presentation')),
+    'artifact_chips' => array('' => lang('All'), 'picture' => lang('Pictures'), 'animation' => lang('Animations'), 'video' => lang('Videos'), 'presentation' => lang('Presentations')),
     'image_export' => lang('Export settings…'),
     'new_image' => lang('New Image'),
     // The New menu's name window (askNewFileName()): its title per kind
@@ -523,7 +539,7 @@ $explorer_lang = array(
     'delete_permanently' => lang('Delete Permanently'),
     'page_style' => lang('Page Style'),
     'bin_banner' => lang('Items here are deleted permanently after {var:1} days.'),
-    'bin_confirm_empty' => lang('WARNING: {var:1} item(s) in the recycle bin will be permanently deleted.'),
+    'bin_confirm_empty' => lang('WARNING: {var:1} item(s) in the Recycle Bin will be permanently deleted.'),
     'open_forms' => lang('Open Forms'),
     'make_home_again' => lang('Make it the home page again'),
     'open_name_holder' => lang('Open the folder holding the name'),
@@ -619,7 +635,7 @@ $explorer_lang = array(
     'short_link_url_note' => lang('Enter URL that visitor should be redirected to'),
     'short_link_named' => lang('The short link has been created. Now give it the name people will type.'),
     'short_link_name_note' => lang('What people type after the address of the site. Renaming it changes the link; the old one stops working.'),
-    'short_link_delete_confirm' => lang('{var:1} short link(s) will be deleted for good. Short links have no recycle bin.'),
+    'short_link_delete_confirm' => lang('{var:1} short link(s) will be deleted for good. Short links have no Recycle Bin.'),
     'link_mode' => lang('How it opens'),
     'link_mode_permanent' => lang('Permanent: an address you name, for good'),
     'link_mode_once' => lang('One-time: a generated address, for the first visit only'),
@@ -655,7 +671,7 @@ $explorer_lang = array(
     'extract_here' => lang('Extract here'),
     'extract_confirm' => lang('{var:1} will be extracted into a new folder. File types that can run on a web site (php, htaccess, web.config and similar) are not extracted.'),
     'archive_name' => lang('archive'),
-    'backup_delete_confirm' => lang('{var:1} item(s) will be deleted from the server for good. There is no recycle bin for backups. Continue?'),
+    'backup_delete_confirm' => lang('{var:1} item(s) will be deleted from the server for good. There is no Recycle Bin for backups. Continue?'),
     'permissions' => lang('Permissions'),
     'current_permissions' => lang('Current permissions'),
     'apply_to_contents' => lang('Apply to everything inside as well'),
@@ -1013,7 +1029,11 @@ $explorer_lang = array(
 // key.  A step names the control it points at by the label the screen prints
 // (Filters, Grid view, More actions), never by its place or shape alone: the
 // bubble is read aloud, and "the sliders beside it" names nothing to look for.
-$explorer_tour_key = ($explorer_area == 'catalog') ? 'explorer_catalog.4' : 'explorer_files.4';
+$explorer_tour_key = ($explorer_area == 'catalog') ? 'explorer_catalog.4' : 'explorer_files.5';
+
+// The site's own days, as the bin's cleanup applies them (30 when unset).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention_overview.php');
+$explorer_bin_days = pg_recycle_days_applied(pg_schema_has('config', 'recycle_retention_days') ? db_value("SELECT recycle_retention_days FROM config") : 0);
 
 $explorer_tour = ($explorer_area == 'catalog')
     ? array(
@@ -1048,7 +1068,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'bin',
             'title' => lang('The Recycle Bin'),
-            'text' => lang('A deleted group or product is switched off and waits here instead of disappearing, and a group brings everything under it along. Restoring puts it back the way it was. Anything still here after 30 days is removed for good.')),
+            'text' => lang(array('string' => 'A deleted group or product is switched off and waits here instead of disappearing, and a group brings everything under it along. Restoring puts it back the way it was. Anything still here after {var:1} day{suffix:1} is removed for good.', 'vars' => $explorer_bin_days, 'suffix' => ($explorer_bin_days === 1) ? '' : 's'))),
         array(
             'at' => 'more',
             'title' => lang('Everything else'),
@@ -1058,6 +1078,10 @@ $explorer_tour = ($explorer_area == 'catalog')
             'at' => 'tree',
             'title' => lang('The folder tree'),
             'text' => lang('Every folder on the site is here, in the File Manager panel of the main menu (on the left). Clicking one opens it, and its arrow shows or hides the folders inside it. Right-click a folder for its own menu: a new folder, rename, access rules, settings and delete. Dragging one onto another moves it.')),
+        array(
+            'at' => 'artifacts',
+            'title' => lang('Artifacts'),
+            'text' => lang('Artifacts lists everything made in the Artifact Canvas, whatever folder it is in: pictures, animations, videos and presentations. Double-click one, or press Enter on it, and it opens in the canvas with its layers. A small badge marks the same files in every other view.')),
         array(
             'at' => 'tree_menu',
             'title' => lang('The folder menu'),
@@ -1081,7 +1105,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'bin',
             'title' => lang('The Recycle Bin'),
-            'text' => lang('Deleted folders, pages and files wait here instead of disappearing, and restoring one puts it back where it came from. Anything still here after 30 days is removed for good.')),
+            'text' => lang(array('string' => 'Deleted folders, pages and files wait here instead of disappearing, and restoring one puts it back where it came from. Anything still here after {var:1} day{suffix:1} is removed for good.', 'vars' => $explorer_bin_days, 'suffix' => ($explorer_bin_days === 1) ? '' : 's'))),
         array(
             'at' => 'more',
             'title' => lang('Everything else'),
@@ -1107,6 +1131,9 @@ echo
                 'tour' => $explorer_tour_key,
             )
     );
+
+// The file window's Office preview (its scripts and words, further down).
+pg_office_load();
 ?>
 <main id="content" class="container-fluid p-0">
 <style>@layer custom {
@@ -1214,7 +1241,8 @@ echo
 #explorer_tree_pane .tree-label { overflow: hidden; text-overflow: ellipsis; }
 #explorer_tree_pane .tree-section-label { font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pg-fg-3); padding: .55rem .45rem .2rem; user-select: none; }
 #explorer_tree_pane > .tree-row { margin-bottom: .06rem; }
-#explorer_content { flex: 1 1 auto; min-width: 0; overflow: auto; position: relative; padding: .75rem; }
+/* Rows added above the ones drawn move the scroll themselves (drawMore()). */
+#explorer_content { flex: 1 1 auto; min-width: 0; overflow: auto; overflow-anchor: none; position: relative; padding: .75rem; }
 #explorer_preview_pane { width: 330px; min-width: 330px; overflow: auto; border-left: 1px solid var(--pg-border-color-translucent); padding: 1rem; }
 #explorer_preview_pane iframe { width: 100%; height: 280px; border: 1px solid var(--pg-border-color-translucent); border-radius: .6rem; background: #fff; }
 #explorer_preview_pane img.preview-media { max-width: 100%; max-height: 280px; border-radius: .6rem; }
@@ -1330,6 +1358,24 @@ html.pg-light-draw .item-thumb.pg-lazy { animation: none; }
   box-shadow: 0 1px 3px rgba(0, 0, 0, .22);
 }
 .explorer-item .thumb-wrap .access-badge { right: 2px; bottom: 2px; }
+/* Made in the Artifact Canvas: the kind on the same plate, in the corner
+   above the access badge. */
+.explorer-item .artifact-badge {
+  position: absolute; right: -5px; top: 1px;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.5em; height: 1.5em; font-size: .85rem; line-height: 1;
+  color: var(--pg-primary-fg-emphasis);
+  background: var(--pg-bg-body);
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .22);
+}
+.explorer-item .thumb-wrap .artifact-badge { right: 2px; top: 2px; }
+/* The kinds over the Artifacts view: one row, which scrolls sideways inside
+   itself where it is wider than the screen. */
+#explorer_artifact_kinds { flex: 0 0 auto; padding: .4rem .9rem; border-bottom: 1px solid var(--pg-border-color-translucent); overflow-x: auto; scrollbar-width: none; }
+#explorer_artifact_kinds::-webkit-scrollbar { display: none; }
+#explorer_artifact_kinds .pg-seg-item { flex: 0 0 auto; }
 /* A video's frame: a play mark in a round dark scrim in the middle and the
    length as a small dark pill in the lower right corner, left of the access
    badge. Both wait for the frame, so a video without one shows neither. */
@@ -1506,6 +1552,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 #explorer_list_table .list-icon .access-badge { right: -6px; bottom: -3px; font-size: .62rem; }
 #explorer_list_table .thumb-wrap { position: relative; display: inline-block; }
 #explorer_list_table .thumb-wrap .access-badge { right: -4px; bottom: -3px; font-size: .62rem; }
+#explorer_list_table .artifact-badge, #explorer_list_table .thumb-wrap .artifact-badge { right: -5px; top: -4px; font-size: .62rem; }
 /* One line, cut with an ellipsis. The cell already carries the whole name in
    its title attribute, so nothing is lost by not printing all of it. */
 #explorer_list_table .list-name {
@@ -1753,7 +1800,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 #file_scope_label { display: inline-block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 }</style>
 
-<div id="explorer_app" class="my-3" data-area="<?php echo $explorer_area; ?>">
+<div id="explorer_app" class="my-3" data-area="<?php echo $explorer_area; ?>"<?php echo ($explorer_area == 'catalog') ? ' data-pg-records="product_group product"' : ''; ?>>
     <!-- Drawn in the order of a phone's two rows: New, the search box and
          the more menu, then the tools on one line that scrolls sideways.
          From 768 px up each part takes its old place in the one bar by
@@ -1815,6 +1862,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         <li><hr class="menu-divider" /></li>
                         <li class="area-files"><button type="button" class="menu-item" id="all_files_menu_item"><span class="bi bi-file-earmark-image me-3"></span><?php echo lang('Files'); ?></button></li>
                         <li class="area-files"><button type="button" class="menu-item" id="all_images_menu_item"><span class="bi bi-images me-3"></span><?php echo lang('Pictures'); ?></button></li>
+                        <?php if ($explorer_artifacts) { ?>
+                        <li class="area-files"><button type="button" class="menu-item" id="all_artifacts_menu_item"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('Artifacts'); ?></button></li>
+                        <?php } ?>
                         <li class="area-files"><button type="button" class="menu-item" id="all_pages_menu_item"><span class="bi bi-window-stack me-3"></span><?php echo lang('Pages'); ?></button></li>
                         <?php if ($user['role'] <= 2) { ?>
                         <li class="area-files"><button type="button" class="menu-item" id="short_links_menu_item"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Links'); ?></button></li>
@@ -1917,6 +1967,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
          not visible is a folder that looks half empty for no reason anybody can
          see, so this strip is drawn only when there is something to say and is
          the first thing under the toolbar when there is. -->
+    <div id="explorer_artifact_kinds" class="d-none"></div>
     <div id="explorer_filters_bar" class="d-none align-items-center flex-wrap gap-3" style="padding:.4rem .9rem;border-bottom:1px solid var(--pg-border-color-translucent);font-size:.78rem;"></div>
     <div id="recycle_banner" class="d-none align-items-center flex-wrap gap-3" style="padding:.45rem .9rem;border-bottom:1px solid var(--pg-border-color-translucent);background:var(--pg-warning-bg-subtle);font-size:.82rem;">
         <span class="bi bi-trash3 fg-emphasis-warning"></span>
@@ -1932,6 +1983,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                  in the same interface either way. -->
             <div class="tree-row area-files" id="all_files_quick" role="link" tabindex="0"><span class="tree-toggle"></span><span class="bi bi-file-earmark-image fg-primary"></span><span class="tree-label"><?php echo lang('Files'); ?></span></div>
             <div class="tree-row area-files" id="all_images_quick" role="link" tabindex="0"><span class="tree-toggle"></span><span class="bi bi-images fg-primary"></span><span class="tree-label"><?php echo lang('Pictures'); ?></span></div>
+            <?php if ($explorer_artifacts) { ?>
+            <div class="tree-row area-files" id="all_artifacts_quick" role="link" tabindex="0"><span class="tree-toggle"></span><span class="d-inline-flex fg-primary"><?php echo pg_design_canvas_icon_one_colour(''); ?></span><span class="tree-label"><?php echo lang('Artifacts'); ?></span></div>
+            <?php } ?>
             <div class="tree-row area-files" id="all_pages_quick" role="link" tabindex="0"><span class="tree-toggle"></span><span class="bi bi-window-stack fg-primary"></span><span class="tree-label"><?php echo lang('Pages'); ?></span></div>
             <?php if ($user['role'] <= 2) { ?>
             <div class="tree-row area-files" id="short_links_quick" role="link" tabindex="0"><span class="tree-toggle"></span><span class="bi bi-link-45deg fg-primary"></span><span class="tree-label"><?php echo lang('Short Links'); ?></span></div>
@@ -2408,7 +2462,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 <!-- Recursive folder delete: pre-flight summary + type-the-name confirmation,
      then the explorer API: the folder and everything in it to the recycle
      bin, or the hard delete where the bin is off. -->
-<dialog class="dialog" id="folder_delete_modal" aria-labelledby="folder_delete_title" style="border-radius: 1rem;">
+<dialog class="dialog" id="folder_delete_modal" aria-labelledby="folder_delete_title" data-pg-question style="border-radius: 1rem;">
             <div class="dialog-header border-0">
                 <h5 class="dialog-title fg-danger" id="folder_delete_title"><span class="bi bi-trash me-3"></span><span id="folder_delete_title_text"><?php echo lang('Delete Folder and Contents'); ?></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>
@@ -2479,7 +2533,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      (the one filled button) saves as Save does and closes once the save
      answered; Close without saving throws the changes away; Cancel, Escape
      and the close button go back to the file. -->
-<dialog class="dialog pg-dialog-centered" id="file_close_modal" aria-labelledby="file_close_title">
+<dialog class="dialog pg-dialog-centered" id="file_close_modal" aria-labelledby="file_close_title" data-pg-question>
     <div class="dialog-header align-items-start gap-3">
         <span class="pg-icon-tile pg-icon-tile-lg pg-tone-warning" aria-hidden="true"><span class="bi bi-exclamation-triangle"></span></span>
         <h5 class="dialog-title min-w-0 flex-grow-1 text-break" id="file_close_title"></h5>
@@ -2500,7 +2554,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      as Edit Page offers for a page. Short links are a manager area, so a
      basic user is told whom to ask instead. Cancel, Escape and the close
      button leave the name as it was. -->
-<dialog class="dialog pg-dialog-centered" id="file_rename_modal" aria-labelledby="file_rename_title" aria-describedby="file_rename_to">
+<dialog class="dialog pg-dialog-centered" id="file_rename_modal" aria-labelledby="file_rename_title" data-pg-question aria-describedby="file_rename_to">
     <div class="dialog-header align-items-start gap-3">
         <span class="pg-icon-tile pg-icon-tile-lg pg-tone-warning" aria-hidden="true"><span class="bi bi-link-45deg"></span></span>
         <div class="min-w-0 flex-grow-1">
@@ -2631,6 +2685,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         mode: '<?php echo $initial_mode; ?>',
         allFilter: '<?php echo $initial_filter; ?>',
         fileScope: '<?php echo $initial_scope; ?>',
+        // The Artifacts view: the kind chosen ('' is all), how many there are
+        // of each, and its own order, newest change first until another is
+        // picked; the other views' order is kept aside while it is on screen.
+        artifactKind: '<?php echo $initial_kind; ?>',
+        artifactCounts: null,
+        artifactSort: null,
+        sortOutsideArtifacts: null,
         sharedGroups: [],
         backupPath: '',
         backupCrumbs: [],
@@ -2667,6 +2728,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // its message and the bar under it.
         items: { folders: [], pages: [], files: [] },
         ordered: [],
+        // The part of `ordered` that is in the page: from, up to but not
+        // including to (drawMore()).
+        drawnFrom: 0,
+        drawnTo: 0,
+        drawnKey: '',
         selection: {},
         lastIndex: -1,
         // Where the keyboard is standing. Separate from lastIndex, which is
@@ -2928,6 +2994,137 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
+    // The rows of a long listing, put together again from its columns: the
+    // other half of pg_explorer_rows_packed(). What few rows share (a style,
+    // a score with its labels) is one object in all of them, never changed.
+    function unpackRows(packed) {
+
+        if (!packed || Array.isArray(packed)) { return packed || []; }
+
+        var rows = [];
+
+        var names = Object.keys(packed.columns);
+
+        for (var index = 0; index < packed.count; index++) { rows.push({}); }
+
+        names.forEach(function (name) {
+
+            var column = packed.columns[name];
+
+            rows.forEach(function (row, at) {
+                row[name] = column.each ? column.each[at] : (column.set ? column.set[column.at[at]] : column.all);
+            });
+
+            (column.but || []).forEach(function (other) { rows[other[0]][name] = other[1]; });
+        });
+
+        // A text made of the row's other columns, once those are in place.
+        names.forEach(function (name) {
+
+            var of = packed.columns[name].of;
+
+            if (!of) { return; }
+
+            rows.forEach(function (row) {
+
+                var texts = row[name];
+
+                if (!Array.isArray(texts)) { return; }
+
+                row[name] = of.reduce(function (text, own, at) {
+                    var value = (own === 'timestamp') ? (new Date(row[own] * 1000).toISOString().slice(0, 19) + 'Z') : row[own];
+                    return text + value + texts[at + 1];
+                }, texts[0]);
+            });
+        });
+
+        return rows;
+    }
+
+    // ── The visits of a long listing's pages ────────────────────────────
+    //
+    // A listing of more pages than the server sums the visits of at once comes
+    // without them. Wherever the Impact of such a page is drawn stands a mark
+    // (impactCellHtml()), and the figures are asked for the marks in the page;
+    // sorted by Impact, for every page once.
+    var visitsAsked = {};
+    var visitsTimer = null;
+
+    function askPageVisits() {
+
+        window.clearTimeout(visitsTimer);
+        visitsTimer = window.setTimeout(function () {
+
+            var sorted = (state.sort.key === 'impact') && (!!state.items) &&
+                state.items.pages.some(function (page) { return page.visits_wait; });
+            var ids = [];
+
+            if (visitsAsked.all) { return; }
+
+            if (sorted) {
+                visitsAsked.all = true;
+            } else {
+                document.querySelectorAll('[data-visits-of]').forEach(function (mark) {
+                    var id = Number(mark.getAttribute('data-visits-of'));
+                    if ((!visitsAsked[id]) && (ids.length < 500)) { visitsAsked[id] = true; ids.push(id); }
+                });
+
+                if (ids.length === 0) { return; }
+            }
+
+            var seq = loadSeq;
+
+            // Without an answer the marks stay and the next draw asks again.
+            var failed = function () {
+                if (seq !== loadSeq) { return; }
+                delete visitsAsked.all;
+                ids.forEach(function (id) { delete visitsAsked[id]; });
+            };
+
+            api({ type: 'explorer_list', page_visits: sorted ? 'all' : ids }, function (response) {
+                if (seq !== loadSeq) { return; }
+                if (response.status !== 'success') { failed(); return; }
+                showPageVisits(response, sorted ? null : ids);
+            }, failed);
+        }, 60);
+    }
+
+    // Gives the pages their figures: those asked for, or every page (null).
+    function showPageVisits(response, ids) {
+
+        var places = {};
+        var asked = {};
+        var pages = {};
+
+        response.ids.forEach(function (id, at) { places[id] = at; });
+        (ids || []).forEach(function (id) { asked[id] = true; });
+
+        state.items.pages.forEach(function (page) {
+
+            if (ids && (!asked[page.id])) { return; }
+
+            var at = places[page.id];
+
+            page.impact = (at === undefined) ? null : response.impact[at];
+            page.views = (at === undefined) ? 0 : response.views[at];
+            page.visits_wait = false;
+            pages[page.id] = page;
+        });
+
+        // The order was waiting for the figures too.
+        if ((!ids) && (state.sort.key === 'impact')) {
+            renderContent();
+            applySelectionClasses();
+        }
+
+        document.querySelectorAll('[data-visits-of]').forEach(function (mark) {
+            var page = pages[mark.getAttribute('data-visits-of')];
+            if (page) { mark.outerHTML = impactCellHtml(page, mark.hasAttribute('data-inline')); }
+        });
+
+        askPageVisits();
+    }
+
     // What a request without a usable answer is told as. A 503 is the server
     // saying that it, or its database, is away for a moment; the action may
     // have been carried out before that.
@@ -2975,7 +3172,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // Pictures, or from Files narrowed to documents, comes back there.
         if (state.mode === 'all') {
             return explorerUrl + '?view=' + (state.allFilter || 'files') +
-                (((state.allFilter === '') && state.fileScope) ? ('&scope=' + encodeURIComponent(state.fileScope)) : '');
+                (((state.allFilter === '') && state.fileScope) ? ('&scope=' + encodeURIComponent(state.fileScope)) : '') +
+                artifactKindQuery();
         }
 
         return explorerUrl + (state.folderId > 0 ? ('?folder=' + state.folderId) : '');
@@ -3056,8 +3254,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function load(folderId, done) {
         var seq = ++loadSeq;
 
-        // Leaving the ERP folders gives the folders their own order back.
+        // Leaving the ERP folders gives the folders their own order back, and
+        // so does leaving the Artifacts view.
         leaveErpSort();
+        if (insideArtifacts()) { enterArtifactSort(); } else { leaveArtifactSort(); }
 
         var key = listingKey(folderId);
 
@@ -3092,7 +3292,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return;
         }
 
-        var payload = { type: 'explorer_list' };
+        var payload = { type: 'explorer_list', rows_packed: 1 };
 
         if (state.mode === 'all') {
             payload.view_mode = 'all_files';
@@ -3137,17 +3337,23 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             state.breadcrumb = response.breadcrumb || [];
             state.caps = response.capabilities || {};
             state.diskUsage = response.disk_usage || '';
-            state.items = { folders: response.folders || [], pages: response.pages || [], files: response.files || [] };
+            state.items = { folders: response.folders || [], pages: unpackRows(response.pages), files: unpackRows(response.files) };
+            visitsAsked = {};
             state.recycle = response.recycle || { available: false, folder_id: 0, retention_days: 0, inside: false, count: 0 };
             state.binEntries = response.bin_entries || {};
             state.selection = {};
             state.lastIndex = -1;
+            state.artifactCounts = response.artifact_counts || null;
+
+            // A kind with nothing in it has no chip: an old link to it, or
+            // the last one of it deleted, shows all of them.
+            if (!artifactCount(state.artifactKind)) { state.artifactKind = ''; }
 
             var query = (state.mode === 'all') ? ('?view=' + (state.allFilter || 'files')) : (state.folderId > 0 ? ('?folder=' + state.folderId) : '');
 
             if ((state.mode === 'all') && (state.allFilter === '') && (state.fileScope !== '')) { query += '&scope=' + encodeURIComponent(state.fileScope); }
 
-            setAddress('view_folders.php' + query);
+            setAddress('view_folders.php' + query + artifactKindQuery());
 
             document.getElementById('new_page_item').classList.toggle('d-none', !state.caps.can_create_pages);
             dragPreviewHold = false;
@@ -3264,6 +3470,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if ((state.area === 'catalog') || !state.erpAllowed) { return; }
 
         if (!insideErp()) {
+            leaveArtifactSort();
             state.sortOutsideErp = state.sort;
             state.sort = state.erpSort || { key: 'date', dir: 'desc' };
         }
@@ -3280,6 +3487,109 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         state.erpSort = state.sort;
         state.sort = state.sortOutsideErp;
         state.sortOutsideErp = null;
+    }
+
+    // ── The files made in the Artifact Canvas ──────────────────────────
+
+    function insideArtifacts() { return (state.mode === 'all') && (state.allFilter === 'artifacts'); }
+
+    function enterArtifactSort() {
+        if (state.sortOutsideArtifacts) { return; }
+        state.sortOutsideArtifacts = state.sort;
+        state.sort = state.artifactSort || { key: 'timestamp', dir: 'desc' };
+    }
+
+    function leaveArtifactSort() {
+        if (!state.sortOutsideArtifacts) { return; }
+        state.artifactSort = state.sort;
+        state.sort = state.sortOutsideArtifacts;
+        state.sortOutsideArtifacts = null;
+    }
+
+    // The part of the address that keeps the chosen kind.
+    function artifactKindQuery() {
+        return (insideArtifacts() && state.artifactKind) ? ('&kind=' + state.artifactKind) : '';
+    }
+
+    // How many the view holds of a kind, of all of them for ''.
+    function artifactCount(kind) {
+        return (state.artifactCounts && state.artifactCounts[kind || 'all']) || 0;
+    }
+
+    var artifactKindsDrawn = '';
+
+    // The chips over the view; a kind the site has none of is left out.
+    function renderArtifactKinds() {
+        var bar = document.getElementById('explorer_artifact_kinds');
+        var shown = insideArtifacts() && (artifactCount('') > 0);
+
+        bar.classList.toggle('d-none', !shown);
+
+        // Drawn again only when a count changed, so a pressed chip keeps the
+        // focus.
+        var html = !shown ? '' : ('<div class="pg-seg" role="group" aria-label="' + esc(L.artifacts) + '">' +
+            Object.keys(L.artifact_chips).filter(artifactCount).map(function (kind) {
+                return '<button type="button" class="pg-seg-item" data-artifact-kind="' + kind + '">' +
+                    esc(L.artifact_chips[kind]) + ' <span class="pg-seg-count">' + artifactCount(kind) + '</span></button>';
+            }).join('') + '</div>');
+
+        if (html !== artifactKindsDrawn) {
+            bar.innerHTML = html;
+            artifactKindsDrawn = html;
+        }
+
+        bar.querySelectorAll('[data-artifact-kind]').forEach(function (chip) {
+            var chosen = (chip.getAttribute('data-artifact-kind') === state.artifactKind);
+            chip.setAttribute('aria-pressed', String(chosen));
+            if (chosen) { chip.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+        });
+    }
+
+    // Another kind of the same list: nothing is asked of the server, and the
+    // search stays.
+    function chooseArtifactKind(kind) {
+        state.artifactKind = kind;
+
+        setAddress(currentSendTo());
+        updateCreateLinks();
+        renderContent();
+        applySelectionClasses();
+        renderStatusbar();
+
+        var chosenItems = selectedItems();
+        renderPreview(chosenItems.length === 1 ? chosenItems[0] : null);
+    }
+
+    // The badge of a file made in the Artifact Canvas, in every view.
+    var ARTIFACT_ICONS = { picture: 'bi-brush', animation: 'bi-collection-play', video: 'bi-film', presentation: 'bi-file-earmark-slides' };
+
+    function artifactBadgeHtml(item) {
+        if (!ARTIFACT_ICONS[item.artifact]) { return ''; }
+
+        return '<span class="artifact-badge bi ' + ARTIFACT_ICONS[item.artifact] + '" role="img" aria-label="' +
+            esc(L.artifact_made + ': ' + L.artifact_kinds[item.artifact]) + '"></span>';
+    }
+
+    // Whether the file has the menu's "Edit in Artifact Canvas".
+    function itemCanvasDoor(item) {
+        return (item.kind === 'file') && !item.erp && !item.backup && !item.closed && !item.short_link &&
+            (!!item.pptx_canvas || itemCanvasVideo(item) || (!!item.is_image && !!item.can_edit));
+    }
+
+    function openItemCanvas(item) {
+        if (item.pptx_canvas && !item.erp) {
+            openDesignCanvasFor(item);
+        } else if (itemCanvasVideo(item)) {
+            openVideoCanvasFor(item);
+        } else {
+            openImageEditorFor(item);
+        }
+    }
+
+    // After the canvas made a file in a folder: the Artifacts view lists it
+    // where it stands, any other place shows the folder it landed in.
+    function showCanvasFile(folderId) {
+        if (insideArtifacts() || (folderId === state.folderId)) { reload(); } else { exitAllFiles(folderId); }
     }
 
     // One listing: the folders at the top, one folder's documents, or a
@@ -4328,7 +4638,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     function loadShortLinks(seq, done) {
 
-        var payload = { type: 'explorer_short_links_list' };
+        var payload = { type: 'explorer_short_links_list', rows_packed: 1 };
 
         if (state.viewTypeExplicit) { payload.view_type = state.viewType; }
 
@@ -4353,7 +4663,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (response.capabilities) { state.caps = Object.assign({}, state.caps, response.capabilities); }
             if (response.recycle) { state.recycle = response.recycle; }
 
-            state.items = { folders: [], pages: [], files: response.files || [] };
+            state.items = { folders: [], pages: [], files: unpackRows(response.files) };
             state.selection = {};
             state.lastIndex = -1;
 
@@ -4509,6 +4819,31 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         load(insideCatalog() ? state.groupId : state.folderId, done);
     }
 
+    // A group or a product was changed elsewhere (pg_record_follow.js): the
+    // listing is read again and what was selected stays selected. While a
+    // name is typed it waits for the box to be left.
+    document.getElementById('explorer_app').pgRecordsList = {
+        again: function again() {
+            var typing = document.activeElement;
+
+            if (state.mode !== 'catalog') { return; }
+            if (typing && typing.closest('#explorer_content') && /^(INPUT|TEXTAREA)$/.test(typing.tagName)) {
+                typing.addEventListener('blur', function () { window.setTimeout(again, 1000); }, { once: true });
+                return;
+            }
+
+            var kept = selectedItems();
+
+            return new Promise(function (done) {
+                reload(function () {
+                    kept = kept.map(function (item) { return findItem(item.kind, item.id); }).filter(Boolean);
+                    if (kept.length) { setSelection(kept, kept[0]); }
+                    done();
+                });
+            });
+        }
+    };
+
     // Expansion follows navigation: exactly the folders on the current path
     // stay open, so stepping back up folds what was opened on the way down.
     function syncTreeToPath() {
@@ -4610,11 +4945,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             var listingImages = (state.allFilter === 'images');
             var listingPages  = (state.allFilter === 'pages');
+            var listingArtifacts = insideArtifacts();
 
             return {
                 folder: false,
-                upload: !listingPages,
-                file:   (!listingPages && !listingImages),
+                upload: (!listingPages && !listingArtifacts),
+                file:   (!listingPages && !listingImages && !listingArtifacts),
                 // A picture drawn here lands as a picture, so unlike a new
                 // text file it is at home in the Pictures view as well: the
                 // only list it would not show up in is the one of pages.
@@ -4793,6 +5129,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         document.getElementById('new_image_item').classList.toggle('d-none', catalogArea || backupArea || insideShortLinks());
         // A presentation is a canvas too, made where a new image is.
         document.getElementById('new_presentation_item').classList.toggle('d-none', catalogArea || backupArea || insideShortLinks());
+
+        // The canvas's two doors come first in the Artifacts view.
+        var newMenu = document.getElementById('new_image_item').parentNode;
+        var canvasBefore = insideArtifacts() ? newMenu.firstElementChild : document.getElementById('new_visual_page_item');
+
+        if (canvasBefore !== document.getElementById('new_image_item')) {
+            newMenu.insertBefore(document.getElementById('new_image_item'), canvasBefore);
+            newMenu.insertBefore(document.getElementById('new_presentation_item'), canvasBefore);
+        }
 
         // Taking a backup is offered only where backups live.
         document.getElementById('create_backup_item').classList.toggle('d-none', !backupArea);
@@ -5084,13 +5429,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }
 
         if (state.mode === 'all') {
-            var allIcon = { images: 'bi-images', pages: 'bi-window-stack' }[state.allFilter] || 'bi-file-earmark-image';
-            var allName = { images: L.pictures, pages: L.pages }[state.allFilter] || (state.fileScope ? fileScopeLabel(state.fileScope) : L.files);
+            var allIcon = { images: 'bi-images', artifacts: L.image_editor_icon, pages: 'bi-window-stack' }[state.allFilter] || 'bi-file-earmark-image';
+            var allName = { images: L.pictures, artifacts: L.artifacts, pages: L.pages }[state.allFilter] || (state.fileScope ? fileScopeLabel(state.fileScope) : L.files);
 
             document.getElementById('explorer_breadcrumb').innerHTML =
                 '<nav><ol class="breadcrumb">' +
                 '<li class="breadcrumb-item"><a href="#" draggable="false" data-folder-id="0" class="pg-link-secondary"><span class="bi bi-hdd me-1"></span>' + esc(L.root) + '</a></li>' +
-                '<li class="breadcrumb-item active fg-body fw-semibold" aria-current="page"><span class="bi ' + allIcon + ' me-1"></span>' + esc(allName) + '</li>' +
+                '<li class="breadcrumb-item active fg-body fw-semibold" aria-current="page">' + menuIcon(allIcon, 'me-1') + esc(allName) + '</li>' +
                 '</ol></nav>';
             return;
         }
@@ -5310,6 +5655,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     function renderFilterChrome() {
 
+        renderArtifactKinds();
+
         var wrap = document.getElementById('explorer_filter_wrap');
         var badge = document.getElementById('explorer_filter_count');
         var bar = document.getElementById('explorer_filters_bar');
@@ -5359,7 +5706,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return;
         }
 
-        var total = state.items.folders.length + state.items.pages.length + state.items.files.length;
+        var total = insideArtifacts() ? artifactCount(state.artifactKind)
+            : (state.items.folders.length + state.items.pages.length + state.items.files.length);
 
         var chips = '<span class="fg-secondary"><i class="bi bi-sliders me-1"></i>' +
             esc(fmt(L.filters_on, [active.length])) + ' · ' + esc(fmt(L.filters_showing, [state.ordered.length, total])) + '</span>';
@@ -5379,8 +5727,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function visibleItems() {
         var filter = searchFold(state.filter);
         var narrowing = activeFilters();
+        var kind = insideArtifacts() ? state.artifactKind : '';
 
         function match(item) {
+
+            if (kind && (item.artifact !== kind)) { return false; }
 
             for (var index = 0; index < narrowing.length; index++) {
                 if (!filterKeeps(narrowing[index], item)) { return false; }
@@ -5565,19 +5916,18 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     // A picture that will not load becomes the file glyph in the same box, so a
     // screen of missing files is never a screen of the browser's broken-image
-    // icons. The wrapper keeps its access badge.
+    // icons. The wrapper keeps its badges.
     function thumbBroken(img) {
         var wrap = img.parentNode;
         var fallback = img.getAttribute('data-fallback');
 
         // A video's frame: the icon the file had before, its marks gone and
-        // its access badge kept.
+        // its badges kept.
         if (fallback && wrap && wrap.parentNode && wrap.classList.contains('thumb-wrap')) {
             var plain = document.createElement('span');
-            var keep = wrap.querySelector('.access-badge');
 
             plain.className = fallback;
-            if (keep) { plain.appendChild(keep); }
+            wrap.querySelectorAll('.access-badge, .artifact-badge').forEach(function (keep) { plain.appendChild(keep); });
             wrap.parentNode.replaceChild(plain, wrap);
             return;
         }
@@ -5612,11 +5962,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }, { root: root || null, rootMargin: '320px 0px', threshold: 0.01 });
     }
 
-    // Run after every render: hand each fresh tile to the observer. Where
-    // IntersectionObserver is missing, every tile still goes through the same
-    // in-flight cap, so the burst is bounded even without the visibility part.
+    // Run after every render and every portion added to it: hand each fresh
+    // tile, once, to the observer. Where IntersectionObserver is missing, every
+    // tile still goes through the same in-flight cap, so the burst is bounded
+    // even without the visibility part.
     function armThumbLoader() {
-        var pending = document.querySelectorAll('#explorer_content img.pg-lazy[data-src]');
+        var pending = document.querySelectorAll('#explorer_content img.pg-lazy[data-src]:not([data-armed])');
+
+        Array.prototype.forEach.call(pending, function (img) { img.setAttribute('data-armed', ''); });
 
         if (typeof IntersectionObserver === 'undefined') {
             Array.prototype.forEach.call(pending, function (img) { thumbQueue.push(img); });
@@ -5687,6 +6040,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return '<span class="' + sizeClass + ' bi ' + icon + ' ' + item.access_control_type + '"' +
                 (item.draft ? ' title="' + esc(L.draft_hint) + '"' : '') + '>' + badge + '</span>';
         }
+
+        badge += artifactBadgeHtml(item);
 
         if (item.video_frame && !item.erp && withPicture) { return videoThumbHtml(item, big, badge); }
 
@@ -5854,6 +6209,180 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return (item.type || '').toUpperCase();
     }
 
+    // ── A long listing is drawn in portions ─────────────────────────────
+    //
+    // state.ordered holds every item of the listing; the page holds the part
+    // of it from drawnFrom to drawnTo. Drawing twenty thousand rows took eight
+    // seconds. The rest is drawn as the pane is scrolled near either end of
+    // the part, and an item somebody jumps to (End, a typed letter, a name
+    // just given) brings the part around it. The selection, the search, the
+    // order and the counts are read from state, never from the page, so they
+    // cover the items not drawn yet; whatever needs an item's element asks
+    // drawnElement().
+    var DRAW_ITEMS = 200;     // items drawn at a time
+    var DRAW_AHEAD = 1200;    // px past the pane's edges that are kept drawn
+
+    function itemsHost() {
+        return document.querySelector('#explorer_list_table tbody') || document.getElementById('explorer_grid');
+    }
+
+    function itemsHtml(from, to) {
+
+        var html = '';
+        var columns = (state.viewType === 'grid') ? null : listColumns();
+
+        state.ordered.slice(from, to).forEach(function (item, offset) {
+
+            var index = from + offset;
+
+            if (!columns) {
+                var classes = itemClasses(item);
+                html += '<div class="explorer-item' + classes + (catalogSubName(item) !== '' ? ' has-subname' : '') + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '"' + assistantRefAttrs(item) + '>' +
+                    '<div class="item-card hover-lift" title="' + esc(item.name + (catalogSubName(item) !== '' ? ' — ' + catalogSubName(item) : '')) + '">' +
+                    SEL_DOT_HTML +
+                    stockDotHtml(item) +
+                    seoChipHtml(item) +
+                    '<div class="item-thumb-area">' + itemIconHtml(item, true) + '</div>' +
+                    '<div class="item-name" data-role="name">' + esc(item.name) + '</div>' +
+                    (catalogSubName(item) !== '' ? ('<div class="item-subname">' + esc(catalogSubName(item)) + '</div>') : '') +
+                    '<div class="item-flags">' + itemFlagsHtml(item) + '</div>' +
+                    '</div></div>';
+                return;
+            }
+
+            html += '<tr class="explorer-item' + itemClasses(item) + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '" aria-rowindex="' + (index + 2) + '"' + assistantRefAttrs(item) + '>';
+
+            columns.forEach(function (column) {
+
+                var cls = 'py-1 ' + (column.cls ? (column.cls + ' ') : '') + (column.at ? ('pg-at-' + column.at) : '');
+
+                html += '<td class="' + cls + '" data-col-id="' + column.id + '">' + column.cell(item) + '</td>';
+            });
+
+            html += '</tr>';
+        });
+
+        return html;
+    }
+
+    // The part a full draw starts with. A redraw of the same listing (a
+    // reload, a column switched) keeps the part that was drawn, so the pane
+    // stays where it was scrolled to; any other starts at its first item.
+    // Says whether the part was kept.
+    function drawnPartStart(container) {
+
+        var key = [lastListingKey, state.viewType, state.filter, state.artifactKind, activeFilters().join(','), state.sort.key, state.sort.dir].join('|');
+        var kept = (key === state.drawnKey) && (container.scrollTop > 0) && (state.drawnFrom < state.ordered.length);
+
+        if (!kept) { state.drawnFrom = 0; state.drawnTo = 0; }
+
+        state.drawnKey = key;
+        state.drawnTo = Math.min(state.ordered.length, Math.max(state.drawnTo, state.drawnFrom + DRAW_ITEMS));
+
+        return kept;
+    }
+
+    // One portion more, below the part drawn or above it. Whole rows of tiles
+    // are added above, so the tiles already there keep their places, and the
+    // pane is scrolled by the height added: what is on screen does not move.
+    function drawMore(above) {
+
+        var host = itemsHost();
+        var pane = document.getElementById('explorer_content');
+        var from = state.drawnTo;
+        var to = Math.min(state.ordered.length, from + DRAW_ITEMS);
+        var shift = 0;
+
+        if (above) {
+            to = state.drawnFrom;
+            from = Math.max(0, to - (Math.ceil(DRAW_ITEMS / gridColumns()) * gridColumns()));
+        }
+
+        if ((!host) || (to <= from)) { return false; }
+
+        if (above) {
+
+            var first = host.firstElementChild;
+            var top = first ? first.getBoundingClientRect().top : 0;
+
+            host.insertAdjacentHTML('afterbegin', itemsHtml(from, to));
+            state.drawnFrom = from;
+
+            shift = first ? (first.getBoundingClientRect().top - top) : 0;
+            pane.scrollTop += shift;
+
+        } else {
+            host.insertAdjacentHTML('beforeend', itemsHtml(from, to));
+            state.drawnTo = to;
+        }
+
+        armThumbLoader();
+        askPageVisits();
+        marqueeGrown(shift);
+
+        return true;
+    }
+
+    // Draws until the pane has DRAW_AHEAD pixels of items past both edges, or
+    // the listing ends. A pane that is not shown has no height and waits.
+    function drawAround() {
+
+        var pane = document.getElementById('explorer_content');
+
+        if ((!pane) || (pane.clientHeight === 0)) { return; }
+
+        while ((state.drawnTo < state.ordered.length) &&
+            ((pane.scrollHeight - pane.scrollTop - pane.clientHeight) < DRAW_AHEAD) && drawMore(false)) { }
+
+        while ((state.drawnFrom > 0) && (pane.scrollTop < DRAW_AHEAD) && drawMore(true)) { }
+    }
+
+    // Sees to it that the item at this place is drawn: the part grows to it
+    // when it is near, else the part around it takes the drawn one's place.
+    function drawItemAt(index) {
+
+        var host = itemsHost();
+
+        if ((!host) || (index < 0) || (index >= state.ordered.length)) { return; }
+
+        if ((index >= (state.drawnFrom - DRAW_ITEMS)) && (index < (state.drawnTo + DRAW_ITEMS))) {
+            while ((index < state.drawnFrom) && drawMore(true)) { }
+            while ((index >= state.drawnTo) && drawMore(false)) { }
+            return;
+        }
+
+        var start = Math.max(0, index - (DRAW_ITEMS / 2));
+
+        state.drawnFrom = start - (start % gridColumns());
+        state.drawnTo = Math.min(state.ordered.length, state.drawnFrom + DRAW_ITEMS);
+
+        hideRowTips(host);
+        host.innerHTML = itemsHtml(state.drawnFrom, state.drawnTo);
+        armThumbLoader();
+        askPageVisits();
+        document.getElementById('explorer_content').scrollTop = 0;
+        drawAround();
+    }
+
+    // The name an inline rename turns into a box, brought into view: an item
+    // just made can stand anywhere in the listing.
+    function drawnNameElement(item) {
+
+        var element = drawnElement(item);
+
+        revealVertically(element);
+
+        return element ? element.querySelector('[data-role="name"]') : null;
+    }
+
+    // An item's element, drawn first when it was not in the page yet.
+    function drawnElement(item) {
+
+        drawItemAt(state.ordered.indexOf(item));
+
+        return document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]');
+    }
+
     function renderContent() {
         var container = document.getElementById('explorer_content');
         var cursorItem = state.ordered[state.cursor];
@@ -5877,6 +6406,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             });
         }
 
+        var keptPart = drawnPartStart(container);
         var html = '';
 
         if (state.ordered.length === 0) {
@@ -5913,25 +6443,23 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 emptyText = L.search_nothing_matches;
             }
 
-            html = '<div class="text-center my-12 empty-note"><span class="bi ' + emptyIcon + ' pg-display-4 d-block mb-3 ' +
-                esc((state.current && !insideCatalog() && !insideBin()) ? state.current.access_control_type : '') + '"></span>' +
-                esc(emptyText) + '</div>';
+            else if (insideArtifacts()) {
+                emptyIcon = '';
+                emptyText = L.artifacts_empty;
+            }
+
+            html = '<div class="text-center my-12 empty-note">' +
+                (emptyIcon ? ('<span class="bi ' + emptyIcon + ' pg-display-4 d-block mb-3 ' +
+                    esc((state.current && !insideCatalog() && !insideBin()) ? state.current.access_control_type : '') + '"></span>')
+                    : ('<span class="pg-display-4 d-block mb-3">' + L.image_editor_icon + '</span>')) +
+                esc(emptyText) +
+                // The canvas's two doors, as in the New menu.
+                (emptyIcon ? '' : ('<div class="d-flex flex-wrap justify-content-center gap-3 mt-5">' +
+                    '<button type="button" class="pg-button pg-button-quiet" data-role="artifact-new">' + menuIcon(L.image_editor_icon, '') + esc(L.new_image) + '</button>' +
+                    '<button type="button" class="pg-button pg-button-quiet" data-role="artifact-new-presentation">' + menuIcon('bi-file-earmark-slides', '') + esc(L.new_presentation) + '</button></div>')) +
+                '</div>';
         } else if (state.viewType === 'grid') {
-            html = '<div id="explorer_grid">';
-            state.ordered.forEach(function (item, index) {
-                var classes = itemClasses(item);
-                html += '<div class="explorer-item' + classes + (catalogSubName(item) !== '' ? ' has-subname' : '') + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '"' + assistantRefAttrs(item) + '>' +
-                    '<div class="item-card hover-lift" title="' + esc(item.name + (catalogSubName(item) !== '' ? ' — ' + catalogSubName(item) : '')) + '">' +
-                    SEL_DOT_HTML +
-                    stockDotHtml(item) +
-                    seoChipHtml(item) +
-                    '<div class="item-thumb-area">' + itemIconHtml(item, true) + '</div>' +
-                    '<div class="item-name" data-role="name">' + esc(item.name) + '</div>' +
-                    (catalogSubName(item) !== '' ? ('<div class="item-subname">' + esc(catalogSubName(item)) + '</div>') : '') +
-                    '<div class="item-flags">' + itemFlagsHtml(item) + '</div>' +
-                    '</div></div>';
-            });
-            html += '</div>';
+            html = '<div id="explorer_grid">' + itemsHtml(state.drawnFrom, state.drawnTo) + '</div>';
         } else {
             // Backups have no site columns to show, and the catalog has its own.
             var siteColumns = !insideBackups() && !insideCatalog();
@@ -5940,7 +6468,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             var columns = listColumns();
             var sortCaret = (state.sort.dir === 'desc') ? 'bi-caret-down-fill' : 'bi-caret-up-fill';
 
-            html = '<table id="explorer_list_table"><colgroup>';
+            html = '<table id="explorer_list_table" aria-rowcount="' + (state.ordered.length + 1) + '"><colgroup>';
 
             // Only the columns this viewport actually shows get a <col>. A
             // narrow screen hides the cells of the rest with d-none, which
@@ -5979,20 +6507,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             html += '</tr></thead><tbody>';
 
-            state.ordered.forEach(function (item, index) {
-
-                html += '<tr class="explorer-item' + itemClasses(item) + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '"' + assistantRefAttrs(item) + '>';
-
-                columns.forEach(function (column) {
-
-                    var cls = 'py-1 ' + (column.cls ? (column.cls + ' ') : '') + (column.at ? ('pg-at-' + column.at) : '');
-
-                    html += '<td class="' + cls + '" data-col-id="' + column.id + '">' + column.cell(item) + '</td>';
-                });
-
-                html += '</tr>';
-            });
-
+            html += itemsHtml(state.drawnFrom, state.drawnTo);
             html += '</tbody></table>';
         }
 
@@ -6007,6 +6522,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         html += '<div id="explorer_upload_overlay"><div class="text-center fw-bold fg-primary"><span class="bi bi-cloud-arrow-up fs-4xl d-block"></span>' + esc((state.mode === 'all') ? L.drop_to_pick_folder : L.drop_to_upload) + '</div></div>';
         hideRowTips(container);
         container.innerHTML = html;
+
+        // Another listing, or another order of it, opens at its top when only
+        // its first part is drawn.
+        if ((!keptPart) && (state.drawnTo < state.ordered.length)) { container.scrollTop = 0; }
 
         // The tiles just drawn carry their address in data-src; hand them to
         // the loader so they fetch a few at a time as they come into view.
@@ -6028,6 +6547,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 });
             });
         }
+
+        drawAround();
+        askPageVisits();
 
         // Last, because the chip strip says how many rows came through
         // the filters and that number is only known once they have run.
@@ -6117,7 +6639,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // The Files and Pictures views list nothing but files: the styles,
         // impact and features of folders and pages stay empty there, and the
         // SEO score the marks column sorts by is a page's.
-        var filesColumns = (state.mode === 'all') && ((state.allFilter === '') || (state.allFilter === 'images'));
+        var filesColumns = (state.mode === 'all') && ((state.allFilter === '') || (state.allFilter === 'images') || insideArtifacts());
         var columns = [];
 
         columns.push({ id: 'icon', w: touchOnly ? 76 : 46, cls: 'text-center', cell: function (item) { return (touchOnly ? SEL_DOT_HTML : '') + itemIconHtml(item, false); } });
@@ -7192,7 +7714,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (!item) { return null; }
 
-        return document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]');
+        return drawnElement(item);
     }
 
     // Brings an item into view up or down only. A list row is as wide as the
@@ -7387,7 +7909,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (item.kind === 'folder') { load(item.id, highlightTree); return; }
         if (item.kind === 'page') { window.open(item.url, '_blank'); return; }
 
-        // A file opens in the file window, on this screen; one you may only
+        // A file made in the Artifact Canvas opens there with its layers;
+        // its file window is in the context menu and the details.
+        if (item.artifact && !insideBin() && itemCanvasDoor(item)) { openItemCanvas(item); return; }
+
+        // Any other file opens in the file window, on this screen; one you may only
         // look at, or one in the bin (whose window would rename or rewrite
         // it), opens as itself, as the bin's Open in new tab does.
         if (item.can_edit && !insideBin()) {
@@ -8057,6 +8583,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (item.description) {
                 rows += '<tr><th>' + esc(L.description) + '</th><td class="text-break">' + esc(item.description) + '</td></tr>';
             }
+            if (item.artifact) {
+                rows += '<tr><th>' + esc(L.artifact_made) + '</th><td>' + esc(L.artifact_kinds[item.artifact]) + ' · ' +
+                    esc(fmt(L.artifact_versions, [item.artifact_versions])) + '</td></tr>';
+            }
         }
 
         if (item.kind === 'folder' && !item.backup) {
@@ -8235,6 +8765,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             '<table class="table table-sm"><tbody>' + rows + '</tbody></table>' +
             seoSection;
 
+        askPageVisits();
         bindBinActions(pane);
 
         var fileEditButton = pane.querySelector('[data-role="file-edit"]');
@@ -8352,6 +8883,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // panel says over which days they were counted).
     function impactCellHtml(item, inline) {
         if (item.kind !== 'page') { return ''; }
+
+        // Asked for once it is drawn (askPageVisits()).
+        if (item.visits_wait) {
+            return '<span class="fg-secondary" data-visits-of="' + item.id + '"' + (inline ? ' data-inline' : '') + '>…</span>';
+        }
 
         if (item.impact === null || item.impact === undefined) {
             return '<span class="fg-secondary">–</span>';
@@ -8569,7 +9105,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (item) {
             if (!state.selection[itemKey(item)]) { setSelection([item], item); }
 
-            element = document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]');
+            element = drawnElement(item);
 
             revealVertically(element);
         }
@@ -9071,19 +9607,23 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             } else {
                 var actions = newActions();
 
+                var canvasMenu =
+                    menuItem(L.image_editor_icon, L.new_image, 'new_image_link', !actions.image) +
+                    menuItem('bi-file-earmark-slides', L.new_presentation, 'new_presentation_link', !actions.image);
+
                 var newMenu =
+                    (insideArtifacts() ? canvasMenu : '') +
                     menuItem('bi-folder-plus', L.new_folder, 'new_folder', !actions.folder) +
                     menuItem('bi-upload', L.upload_file, 'upload_link', !actions.upload) +
                     menuItem('bi-file-earmark-plus', L.create_file, 'create_file_link', !actions.file) +
                     menuItem('bi-file-earmark-excel', L.new_name_titles.xlsx, 'new_spreadsheet_link', !actions.file) +
                     menuItem('bi-file-earmark-word', L.new_name_titles.docx, 'new_document_link', !actions.file) +
-                    menuItem(L.image_editor_icon, L.new_image, 'new_image_link', !actions.image) +
-                    menuItem('bi-file-earmark-slides', L.new_presentation, 'new_presentation_link', !actions.image) +
+                    (insideArtifacts() ? '' : canvasMenu) +
                     ((state.caps.can_create_pages && canVisualPages) ? menuItem('bi-magic', L.new_visual_page, 'new_visual_page', !actions.page) : '') +
                     (state.caps.can_create_pages ? menuItem('bi-window-plus', canVisualPages ? L.new_page_legacy : L.new_page, 'new_page_link', !actions.page) : '') +
                     (actions.short_link ? menuItem('bi-link-45deg', L.short_link, 'new_short_link') : '');
 
-                var anyAction = actions.folder || actions.upload || actions.file || actions.page || actions.short_link;
+                var anyAction = actions.folder || actions.upload || actions.file || actions.image || actions.page || actions.short_link;
 
                 html += menuSubmenu('bi-plus-lg', L.new_label, newMenu, !anyAction);
                 html += menuDivider();
@@ -9578,7 +10118,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 }
                 break;
             case 'image_editor':
-                if (item && item.pptx_canvas && !item.erp) { openDesignCanvasFor(item); } else if (item && itemCanvasVideo(item)) { openVideoCanvasFor(item); } else if (item) { openImageEditorFor(item); }
+                if (item) { openItemCanvas(item); }
                 break;
             case 'image_export':
                 if (item) { openImageEditorFor(item, null, 'optimise'); }
@@ -11040,7 +11580,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (item.token) { toast(L.link_no_rename, false); return; }
 
-        var element = document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"] [data-role="name"]');
+        var element = drawnNameElement(item);
 
         if (!element) { return; }
 
@@ -11068,11 +11608,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // renaming it: the moment somebody knows what to call a link is the moment
     // they have just said where it points.
 
-    function shortLinkSelectHtml(id, label, list, note) {
+    // source: the address the choices are searched at while typing; the list
+    // then holds only the link's own.
+    function shortLinkSelectHtml(id, label, list, note, source) {
 
         var html = '<div class="mb-5">' +
             '<label class="form-label" for="' + id + '">' + esc(label) + '</label>' +
-            '<select class="form-control" id="' + id + '">' +
+            '<select class="form-control" id="' + id + '"' +
+                (source ? ' data-pg-combobox data-pg-min-length="1" data-pg-source="' + esc(source) + '"' : '') + '>' +
             '<option value="">- ' + esc(L.select_one) + ' -</option>';
 
         (list || []).forEach(function (option) {
@@ -11127,7 +11670,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             case 'product':
                 html = shortLinkPageHtml('catalog_detail_page', L.catalog_detail_page) +
-                    shortLinkSelectHtml('sl_product', L.product, options.product);
+                    shortLinkSelectHtml('sl_product', L.product, options.product, '', options.product_source);
                 break;
 
             case 'url':
@@ -11414,6 +11957,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             lists.file_field = response.file_field || '';
             lists.url_note = response.url_note || '';
             lists.page_fields = response.page_fields || {};
+            lists.product_source = response.product_source || '';
 
             if (!response.kept) { shortLinkOptions = lists; }
 
@@ -11562,7 +12106,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                 var focus = document.getElementById(fieldMap[response.field] || '');
 
-                if (focus) { focus.focus(); }
+                // A drawn combobox is reached at its toggle.
+                if (focus) { (focus.pgComboboxToggle || focus).focus(); }
 
                 return;
             }
@@ -11601,7 +12146,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     }
 
     function beginBackupRename(item) {
-        var element = document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"] [data-role="name"]');
+        var element = drawnNameElement(item);
 
         if (!element) { return; }
 
@@ -12147,7 +12692,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (!itemRenamable(item)) { return; }
 
-        var element = document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"] [data-role="name"]');
+        var element = drawnNameElement(item);
 
         if (!element) { return; }
 
@@ -12359,10 +12904,18 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                 if (response.status !== 'success') { toast(response.message || L.request_failed, false); restore(); return; }
 
-                undoToast(response.message || L.updated, pushUndo({
+                var entry = pushUndo({
                     undo: { type: 'catalog_field', id: item.id, field: field, value: original },
                     redo: { type: 'catalog_field', id: item.id, field: field, value: value }
-                }));
+                });
+
+                // A new price that subscriptions follow: the server's own
+                // markup with the links, kept until closed.
+                if (response.message_html) {
+                    toast(response.message_html, true, { label: L.undo, run: function () { undoEntry(entry); } }, { html: true, tone: 'warning', sticky: true, stacked: true });
+                } else {
+                    undoToast(response.message || L.updated, entry);
+                }
 
                 reload();
             });
@@ -12709,9 +13262,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 send: canvasSend(),
                 // The New image dialog's "Open a design file" writes a canvas a
                 // page before the editor closes: the folder shows them now.
-                onCreated: function () {
-                    if (folderId !== state.folderId) { exitAllFiles(folderId); } else { reload(); }
-                },
+                onCreated: function () { showCanvasFile(folderId); },
                 onSave: function (result) {
 
                     var response = result.file || {};
@@ -12730,13 +13281,54 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     // Somewhere other than where the operator is standing --
                     // the flat views create into the top folder -- so the
                     // screen goes to where the picture actually landed.
-                    if (folderId !== state.folderId) { exitAllFiles(folderId); } else { reload(); }
+                    showCanvasFile(folderId);
                 }
             }).catch(function () { toast(L.image_editor_missing, false); });
         });
     }
 
     // ── Delete (selection in the content area) ──────────────────────────
+
+    // Asks which live flows send a page of the selection as an e-mail, before
+    // the delete is confirmed, and hands on the server's sentence ('' when
+    // none does). A selection without a page or a folder holding something is
+    // not asked about. Without an answer nothing goes on, since the person
+    // would not be told.
+    var mailFlowsAsked = false;
+
+    function askMailFlows(selected, then) {
+        var items = selected.filter(function (item) {
+            return (item.kind === 'page') || ((item.kind === 'folder') && !item.empty);
+        }).map(function (item) { return { kind: item.kind, id: item.id }; });
+
+        if (items.length === 0) { then(''); return; }
+
+        askMailFlowsOf({ items: items }, then);
+    }
+
+    // The same of what the request names: items, or all of the Recycle Bin.
+    function askMailFlowsOf(what, then) {
+        // A second press while the answer is on its way.
+        if (mailFlowsAsked) { return; }
+
+        mailFlowsAsked = true;
+
+        api(Object.assign({ type: 'explorer_delete_check' }, what), function (response) {
+            mailFlowsAsked = false;
+
+            if (response.status !== 'success') { toast(response.message || L.request_failed, false); return; }
+
+            then(response.mail_flows || '');
+        }, function (xhr) {
+            mailFlowsAsked = false;
+            toast(failedText(xhr), false);
+        });
+    }
+
+    // A warning inside the delete window.
+    function deleteWarning(text) {
+        return '<div class="alert theme-warning mb-5"><p class="mb-0"><span class="bi bi-exclamation-triangle me-3" aria-hidden="true"></span>' + esc(text) + '</p></div>';
+    }
 
     function deleteSelection() {
         var selected = selectedItems();
@@ -12785,42 +13377,34 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 return;
             }
 
+            var moveToBin = function (items, done) {
+
+                api({ type: 'explorer_recycle_delete', items: items }, function (response) {
+
+                    done();
+
+                    if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }
+
+                    var moved = binnedItems(response, items);
+
+                    binToast(response, items.length,
+                        pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } }));
+
+                    reload();
+                });
+            };
+
             // Anything else -- several items, or a folder among them -- goes
             // through the same modal with one word typed instead of a name.
             // This is the delete most worth stopping for, and it used to be the
-            // one that got the plain browser box.
-            if ((selected.length > 1) || (fullFolders.length > 0)) {
-
-                openDeleteSelectionModal(selected, 'bin', function (items, done) {
-
-                    api({ type: 'explorer_recycle_delete', items: items }, function (response) {
-
-                        done();
-
-                        if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }
-
-                        var moved = binnedItems(response, items);
-
-                        binToast(response, items.length,
-                            pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } }));
-
-                        reload();
-                    });
-                });
-
-                return;
-            }
-
-            api({ type: 'explorer_recycle_delete', items: payload }, function (response) {
-
-                if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }
-
-                var moved = binnedItems(response, payload);
-
-                binToast(response, payload.length,
-                    pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } }));
-
-                reload();
+            // one that got the plain browser box. A lone page opens it only
+            // when a live flow sends that page as an e-mail.
+            askMailFlows(selected, function (flows) {
+                if ((selected.length > 1) || (fullFolders.length > 0) || flows) {
+                    openDeleteSelectionModal(selected, 'bin', moveToBin, '', flows);
+                } else {
+                    moveToBin(payload, function () {});
+                }
             });
             return;
         }
@@ -12840,13 +13424,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return;
         }
 
-        openDeleteSelectionModal(selected, 'hard', function (items, done) {
+        askMailFlows(selected, function (flows) {
+            openDeleteSelectionModal(selected, 'hard', function (items, done) {
 
-            api({ type: 'explorer_hard_delete', items: items }, function (response) {
-                done();
-                binDeleteToast(response);
-                reload();
-            });
+                api({ type: 'explorer_hard_delete', items: items }, function (response) {
+                    done();
+                    binDeleteToast(response);
+                    reload();
+                });
+            }, '', flows);
         });
     }
 
@@ -12864,13 +13450,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return;
         }
 
-        openDeleteSelectionModal(selected, 'purge', function (items, done) {
+        askMailFlows(selected, function (flows) {
+            openDeleteSelectionModal(selected, 'purge', function (items, done) {
 
-            api({ type: 'explorer_hard_delete', items: items }, function (response) {
-                done();
-                binDeleteToast(response);
-                reload();
-            });
+                api({ type: 'explorer_hard_delete', items: items }, function (response) {
+                    done();
+                    binDeleteToast(response);
+                    reload();
+                });
+            }, '', flows);
         });
     }
 
@@ -12947,11 +13535,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function emptyRecycleBin() {
         if (state.recycle.count === 0) { return; }
 
-        if (!window.confirm(fmt(L.bin_confirm_empty, [state.recycle.count]))) { return; }
+        askMailFlowsOf({ all: true }, function (flows) {
+            if (!window.confirm(fmt(L.bin_confirm_empty, [state.recycle.count]) + (flows ? '\n\n' + flows : ''))) { return; }
 
-        api({ type: 'explorer_hard_delete', all: true }, function (response) {
-            binDeleteToast(response);
-            reload();
+            api({ type: 'explorer_hard_delete', all: true }, function (response) {
+                binDeleteToast(response);
+                reload();
+            });
         });
     }
 
@@ -13002,9 +13592,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             // Form fields that upload into the folder keep pointing at it.
             if (response.upload_fields > 0) {
-                html += '<div class="alert theme-warning mb-5"><p class="mb-0"><span class="bi bi-exclamation-triangle me-3" aria-hidden="true"></span>' +
-                    esc(fmt(L.delete_folder_upload_fields, [String(response.upload_fields)])) + '</p></div>';
+                html += deleteWarning(fmt(L.delete_folder_upload_fields, [String(response.upload_fields)]));
             }
+
+            // The live flows that send a page of the folder as an e-mail.
+            if (response.mail_flows) { html += deleteWarning(response.mail_flows); }
 
             if (blocked) {
                 html += '<div class="alert theme-warning mb-0">';
@@ -13065,8 +13657,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // one name to type, and that is exactly the delete worth stopping for --
     // it used to be the plain browser confirm box while the careful one was
     // reserved for the smaller case. Same modal, same shape, one agreed word
-    // instead of a name.
-    function openDeleteSelectionModal(selected, mode, run, note) {
+    // instead of a name. warning: the live flows that mail a page of it
+    // (askMailFlows()).
+    function openDeleteSelectionModal(selected, mode, run, note, warning) {
 
         // One badge per kind that is actually in the selection, store rows
         // included -- the same modal serves the folders and the catalog, so
@@ -13119,6 +13712,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (note) {
             html += '<p class="empty-note mb-5">' + esc(note) + '</p>';
         }
+
+        if (warning) { html += deleteWarning(warning); }
 
         // Typing the word is for a deletion that takes something away without
         // warning; needsWord() says which ones those are.
@@ -14739,6 +15334,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         markTreeRow(document.getElementById('all_files_quick'), (state.mode === 'all') && (state.allFilter === ''));
         markTreeRow(document.getElementById('all_images_quick'), (state.mode === 'all') && (state.allFilter === 'images'));
+        markTreeRow(document.getElementById('all_artifacts_quick'), insideArtifacts());
         markTreeRow(document.getElementById('all_pages_quick'), (state.mode === 'all') && (state.allFilter === 'pages'));
         var shortLinksRow = document.getElementById('short_links_quick');
         if (shortLinksRow) { markTreeRow(shortLinksRow, state.mode === 'short_links'); }
@@ -14767,7 +15363,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function enterAllFiles(filter, scope) {
         if (state.area === 'catalog') { return; }
         state.mode = 'all';
-        state.allFilter = ((filter === 'images') || (filter === 'pages')) ? filter : '';
+        state.allFilter = ((filter === 'images') || (filter === 'artifacts') || (filter === 'pages')) ? filter : '';
+        // The row and the menu entry ask for every kind.
+        state.artifactKind = '';
         // A narrowing belongs to the Files view alone, and picking the view
         // again from the menu is a way of asking for all of it.
         state.fileScope = ((state.allFilter === '') && scope) ? scope : '';
@@ -15036,6 +15634,19 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     document.getElementById('all_files_menu_item').addEventListener('click', function () { enterAllFiles(); });
     document.getElementById('all_images_quick').addEventListener('click', function () { enterAllFiles('images'); });
     document.getElementById('all_images_menu_item').addEventListener('click', function () { enterAllFiles('images'); });
+    // Not drawn while the site's upgrade has not run.
+    if (document.getElementById('all_artifacts_quick')) {
+        document.getElementById('all_artifacts_quick').addEventListener('click', function () { enterAllFiles('artifacts'); });
+        document.getElementById('all_artifacts_menu_item').addEventListener('click', function () { enterAllFiles('artifacts'); });
+    }
+    document.getElementById('explorer_artifact_kinds').addEventListener('click', function (event) {
+        var chip = event.target.closest('[data-artifact-kind]');
+        if (chip) { chooseArtifactKind(chip.getAttribute('data-artifact-kind')); }
+    });
+    document.getElementById('explorer_content').addEventListener('click', function (event) {
+        var door = event.target.closest('[data-role^="artifact-new"]');
+        if (door) { createBlankImage(door.getAttribute('data-role') === 'artifact-new-presentation'); }
+    });
     document.getElementById('all_pages_quick').addEventListener('click', function () { enterAllFiles('pages'); });
     document.getElementById('all_pages_menu_item').addEventListener('click', function () { enterAllFiles('pages'); });
     // Drawn for managers and above only, like the shared and backup rows below.
@@ -15971,7 +16582,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function openBulkProductsPanel(products) {
         if (products.length === 0) { return; }
 
-        api({ type: 'explorer_bulk_product_options' }, function (response) {
+        api({ type: 'explorer_bulk_product_options', items: products.map(function (product) { return product.id; }) }, function (response) {
             if (response.status !== 'success') { toast(response.message || L.request_failed, false); return; }
 
             var body = document.getElementById('bulk_products_offcanvas_body');
@@ -16041,8 +16652,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 ], L.bulk_price_note) +
                 bulkCompanion('bulk_price_wrap',
                     '<label class="form-label" for="bulk_price_value">' + esc(L.amount) + '</label>' +
-                    '<input type="text" inputmode="decimal" id="bulk_price_value" class="form-control" aria-describedby="bulk_price_value_hint" />' +
-                    '<div class="form-text" id="bulk_price_value_hint">' + L.bulk_price_hint_html + '</div>') +
+                    '<input type="text" inputmode="decimal" id="bulk_price_value" class="form-control" aria-describedby="bulk_price_value_hint' + (response.price_subscriptions_html ? ' bulk_price_subscriptions' : '') + '" />' +
+                    '<div class="form-text" id="bulk_price_value_hint">' + L.bulk_price_hint_html + '</div>' +
+                    (response.price_subscriptions_html ? '<div class="form-text mt-3" id="bulk_price_subscriptions">' + response.price_subscriptions_html + '</div>' : '')) +
                 '<hr />' +
                 bulkSelect('bulk_inventory', L.bulk_inventory_label, [['1', L.yes], ['0', L.no]]) +
                 bulkSelect('bulk_quantity_mode', L.bulk_quantity_label, [
@@ -16148,8 +16760,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     set: set
                 }, function (saveResponse) {
 
-                    // A product switched off that is still sold elsewhere: the
-                    // server's own markup with the links, kept until closed.
+                    // A product switched off that is still sold elsewhere, or
+                    // a new price that subscriptions follow: the server's own
+                    // markup with the links, kept until closed.
                     if (saveResponse.message_html) {
                         toast(saveResponse.message_html, saveResponse.status !== 'error', null, { html: true, tone: 'warning', sticky: true });
                     } else {
@@ -16348,16 +16961,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             save: { mode: 'new', folderId: source.folder_id, name: source.name },
             designFile: { url: source.url, name: source.name },
             send: canvasSend(),
-            onCreated: function () {
-                if (source.folder_id !== state.folderId) { exitAllFiles(source.folder_id); } else { reload(); }
-            },
+            onCreated: function () { showCanvasFile(source.folder_id); },
             onSave: function (result) {
 
                 var response = result.file || {};
 
                 toast(fmt(L.saved_named, [response.name || source.name]), true);
 
-                if (source.folder_id !== state.folderId) { exitAllFiles(source.folder_id); } else { reload(); }
+                showCanvasFile(source.folder_id);
             }
         }).catch(function () { toast(L.image_editor_missing, false); });
     }
@@ -17689,6 +18300,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     var content = document.getElementById('explorer_content');
 
+    // The rest of a long listing is drawn as it is scrolled to.
+    content.addEventListener('scroll', drawAround, { passive: true });
+    window.addEventListener('resize', drawAround);
+
     // -- Rubber-band selection ------------------------------------------
     //
     // A drag that starts on empty content draws a band and selects whatever
@@ -17764,6 +18379,30 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         marqueeState.keys = keys;
         marqueeState.indexes = indexes;
         marqueeState.hit = new Uint8Array(count);
+    }
+
+    // A portion of rows was drawn while the band is out (drawMore()): they are
+    // measured with the rest, what the band holds stays held, and the band's
+    // start moves with the content by the height that was added above it.
+    function marqueeGrown(shift) {
+        if (!marqueeState || !marqueeState.hit) { return; }
+
+        var held = {};
+        var keys = marqueeState.keys;
+
+        for (var i = 0; i < keys.length; i++) {
+            if (marqueeState.hit[i]) { held[keys[i]] = true; }
+        }
+
+        marqueeMeasure();
+
+        for (var k = 0; k < marqueeState.keys.length; k++) {
+            if (held[marqueeState.keys[k]]) { marqueeState.hit[k] = 1; }
+        }
+
+        marqueeState.originY += shift;
+        marqueeState.lastTop = -1;
+        marqueeState.lastBottom = -1;
     }
 
     function marqueeFrame() {
@@ -18659,6 +19298,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         switch (at) {
 
             case 'tree': return { target: 'explorer_tree_pane', placement: 'right', padding: 4, radius: 14 };
+            case 'artifacts': return { target: 'all_artifacts_quick', placement: 'right', padding: 4, radius: 8 };
             case 'new': return { target: 'new_menu_button', placement: 'bottom' };
             case 'search': return { target: 'filter_input', placement: 'bottom' };
             case 'all_row': return { target: 'all_products_quick', placement: 'right', padding: 4, radius: 8 };
@@ -18855,7 +19495,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             step.title = entry.title;
             step.text = entry.text;
 
-            if ((entry.at === 'tree') || (entry.at === 'all_row')) {
+            if ((entry.at === 'tree') || (entry.at === 'all_row') || (entry.at === 'artifacts')) {
                 step.skipIf = function () { return !treeOnScreen(); };
             }
 

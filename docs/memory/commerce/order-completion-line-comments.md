@@ -13,7 +13,7 @@ module: order_completion
 ## How are comments added?
 - One per unit when `submit_form_quantity_type` is "One Form per Quantity", else one (`pg_order_line_unit_count()`, pure); the same rule as the submitted forms.
 - `pg_order_line_comment_target()` (pure): on a form item view the unit's own form (`item_type` `submitted_form`), else no item; null (no comment) when the product comments only on an updated form and the unit's was not updated.
-- Per comment, as before: an updated form's `allow_new_comments_for_items` rows deleted, the comment inserted, scheduled comments with `publish_cancel` cancelled, `submitted_form_info` rewritten (views kept), the administrator, submitter (form item view with a submitter page) and watcher (watcher page) e-mails.
+- Per comment, as before: an updated form's `allow_new_comments_for_items` rows deleted, the comment inserted, scheduled comments with `publish_cancel` cancelled, the record's counters rebuilt by `pg_comment_refresh_record_info()`, the administrator, submitter (form item view with a submitter page) and watcher (watcher page) e-mails.
 - Before, a unit with no form read an unset `$forms[n]` (a notice); now it is no form.
 
 ## How is the page e-mailed?

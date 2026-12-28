@@ -28,4 +28,4 @@ module: importers
 - No `product.created` announcement and no SEO rescore, as the product CSV import: the nightly job scores them. Pictures only once `includes/import/media.php` is there (`pg_import_media_fetch()`, images only); without it the made item carries a note.
 
 ## How is it undone?
-- `pg_import_unwrite_product()`: `pg_catalog_bin_product()` (Recycle Bin), then each of its groups that holds no live product or group is binned when it is a variant set, or a group the import's person made (`user`, `timestamp` ≥ the import's start), walking up to the parents. Groups have no `import_items` kind, so this is how a category made on the way goes.
+- `pg_import_unwrite_product()`: `pg_catalog_bin_product()` (Recycle Bin, with the undo's mark: `import-undone-products.md`), then each of its groups that holds no live product or group is binned when it is a variant set, or a group the import's person made (`user`, `timestamp` ≥ the import's start), walking up to the parents. Groups have no `import_items` kind, so this is how a category made on the way goes.

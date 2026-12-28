@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function test_proven_email_verified_at_values()
 {
 	pg_assert_same(false, pg_email_verified_at_counts(0), 'not proven');
@@ -77,7 +79,10 @@ function test_viewer_filter_dynamic_values()
 	pg_assert_same(pg_filter_unknown_viewer(), get_dynamic_value('viewers email address'), 'signed out, address');
 	pg_assert_same('', pg_report_dynamic_value('viewer', '', 'username'), 'a report, signed out');
 	pg_assert_same('', pg_report_dynamic_value('viewers email address', '', 'email address'), 'a report, signed out, address');
-	pg_assert_same(date('Y-m-d'), get_dynamic_value('current date'), 'a date value');
+	list($today, $given) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(date('Y-m-d'), get_dynamic_value('current date'));
+	});
+	pg_assert_same($today, $given, 'a date value');
 
 	$_SESSION['sessionusername'] = 'jane';
 	pg_assert_same('jane', get_dynamic_value('viewer'), 'signed in');

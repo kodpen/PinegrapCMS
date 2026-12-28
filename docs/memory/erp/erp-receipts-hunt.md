@@ -21,5 +21,5 @@ description: Bug hunt of Record a Receipt / Record a Payment and the receipt scr
 - Escaping on both screens, breadcrumb and back title included (`pg_page_shell()` escapes them).
 
 ## What was left?
-- Removing or adding an allocation does not ask the period lock: an invoice dated inside a filed period can be reopened or closed by an allocation change. Product question: does the lock hold allocations, and by which date (the receipt's or the invoice's)?
+- Allocations of the locked period: decided since, `erp-settlement-change-day.md`.
 - With foreign currency on, an invoice stored with a blank currency cannot be paid on Record a Receipt (it reads as a currency of its own). No current path writes such an invoice; none was found on a site.

@@ -312,6 +312,32 @@ function pg_commission_order_refund_sql($ready)
 }
 
 /**
+ * The number of the order a commission's order was exchanged for, for a
+ * select that joins orders; '' on a site without the columns yet.
+ *
+ * @param bool $ready whether orders has follows_order_id and follows_kind
+ * @return string
+ */
+function pg_commission_order_follows_sql($ready)
+{
+    return $ready ? ", IF(orders.follows_kind = 'exchange', (SELECT followed.order_number FROM orders AS followed WHERE followed.id = orders.follows_order_id), '') AS exchanged_order_number" : '';
+}
+
+/**
+ * The line a commission of an exchange order carries under its order's
+ * number, '' for any other. Pure.
+ *
+ * @param array $record a row with exchanged_order_number
+ * @return string escaped
+ */
+function pg_commission_list_first_order($record)
+{
+    $number = (string) ($record['exchanged_order_number'] ?? '');
+
+    return ($number === '') ? '' : '<div class="small fg-secondary fw-normal">' . h(lang(array('string' => 'Exchange for order {var:1}', 'vars' => array($number)))) . '</div>';
+}
+
+/**
  * The badge of a commission whose order's money went back in full or in
  * part, by the payment or by gift cards, '' otherwise. A partial refund moves no commission, so whoever pays
  * it sees that the sale it was worked out on got smaller; the refund that
@@ -383,7 +409,7 @@ function pg_commission_edit_summary($record)
     if (((int) ($record['order_id'] ?? 0) > 0) && ((string) ($record['order_number'] ?? '') !== '')) {
         $order = '<a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $record['order_id'] . '">' . h($record['order_number']) . '</a>';
     }
-    $rows[lang('Order')] = $order . pg_commission_list_cancelled_badge($record['order_status'] ?? null) . pg_commission_list_refunded_badge($record);
+    $rows[lang('Order')] = $order . pg_commission_list_cancelled_badge($record['order_status'] ?? null) . pg_commission_list_refunded_badge($record) . pg_commission_list_first_order($record);
 
     if (array_key_exists('product_name', $record)) {
         $rows[lang('Product')] = h(pg_product_pair_name($record['product_name'], $record['product_short_description'] ?? ''));
@@ -435,7 +461,7 @@ function pg_commission_edit_layout($cards, $record, $buttons)
                         </div>
                         <div class="col-12 lg:col-4 2xl:col-3 order-2">
                             <!-- 3.3rem: the fixed control panel header covers the top of the window. -->
-                            <div class="position-sticky" style="top:3.3rem;">' . pg_commission_edit_summary($record) . '
+                            <div class="position-sticky" style="top:3.3rem;" data-pg-records-part="summary">' . pg_commission_edit_summary($record) . '
                             </div>
                         </div>
                         <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
@@ -508,7 +534,7 @@ function pg_commission_list_row($commission)
         'status' => pg_list_cell('<span class="badge ' . ($badges[$status] ?? 'theme-secondary fw-light') . '">' . h(lang(ucwords($status))) . '</span>' . pg_commission_list_cancelled_badge($commission['order_status'] ?? null) . pg_commission_list_refunded_badge($commission)),
         'amount' => pg_list_cell(h(pg_base_move_past_commission_text($commission)), 'align-middle text-end'),
         'frequency' => pg_list_cell(h(pg_commission_list_periods()[(string) $commission['period']] ?? lang(ucwords((string) $commission['period'])))),
-        'order_number' => pg_list_cell(h($commission['order_number'])),
+        'order_number' => pg_list_cell(h($commission['order_number']) . pg_commission_list_first_order($commission)),
         'product' => pg_list_cell(h($product)),
         'created' => pg_list_cell(pg_commission_list_when($commission['created_timestamp'], (string) $commission['created_username'])),
         'last_modified' => pg_list_cell(pg_commission_list_when($commission['last_modified_timestamp'], (string) $commission['last_modified_username'])),
@@ -559,6 +585,7 @@ function pg_commission_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_commissions',
+        'records' => 'commission',
         'columns' => pg_commission_list_columns(),
         'from' => pg_commission_list_from(),
         'where' => '(commissions.created_timestamp >= ?) AND (commissions.created_timestamp <= ?)',
@@ -566,7 +593,7 @@ function pg_commission_list_source($user, $params)
         'id' => 'commissions.id',
         'id_order' => 'desc',
         'select' => 'commissions.id, commissions.affiliate_code, commissions.reference_code, commissions.status, commissions.amount,
-            commissions.created_timestamp, commissions.last_modified_timestamp, contacts.affiliate_name, orders.order_number, orders.status AS order_status' . pg_commission_order_refund_sql(pg_schema_has('orders', 'refunded_amount')) . ',
+            commissions.created_timestamp, commissions.last_modified_timestamp, contacts.affiliate_name, orders.order_number, orders.status AS order_status' . pg_commission_order_refund_sql(pg_schema_has('orders', 'refunded_amount')) . pg_commission_order_follows_sql(pg_schema_has('orders', 'follows_order_id') && pg_schema_has('orders', 'follows_kind')) . ',
             recurring_commission_profiles.period, recurring_commission_profiles.product_name,
             recurring_commission_profiles.product_short_description,
             created_user.user_username AS created_username, last_modified_user.user_username AS last_modified_username',
@@ -773,7 +800,7 @@ function pg_commission_list_totals(array $rows)
  * What commission.status_changed carries for a commission moved to $status:
  * the row's identity and money, the new and the old status. Pure.
  *
- * @param array  $row    id, reference_code, affiliate_code, order_id, amount, status (the status before)
+ * @param array  $row    id, reference_code, affiliate_code, order_id, order_number, amount, status (the status before)
  * @param string $status the status written
  * @return array
  */
@@ -786,6 +813,7 @@ function pg_commission_status_event($row, $status)
         'previous_status' => (string) ($row['status'] ?? ''),
         'affiliate_code'  => (string) ($row['affiliate_code'] ?? ''),
         'order_id'        => ((int) ($row['order_id'] ?? 0) > 0) ? (int) $row['order_id'] : null,
+        'order_number'    => pg_event_number($row['order_number'] ?? ''),
         'amount'          => (int) ($row['amount'] ?? 0),
     );
 }
@@ -965,6 +993,7 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
         if (mysqli_affected_rows(db::$con) > 0) {
             // Queued while the row is still locked: the next save's event
             // gets a later queue number.
+            $written['order_number'] = ((int) $row['order_id'] > 0) ? db_value("SELECT order_number FROM orders WHERE id = '" . (int) $row['order_id'] . "'") : '';
             pg_announce('commission.status_changed', pg_commission_status_event($written, $status));
             db("COMMIT");
 

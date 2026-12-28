@@ -81,7 +81,8 @@ function test_install_encryption_key()
 
 	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
-	pg_assert_contains("}, pg_install_encryption_key(\$install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', generate_encryption_key()));", $installer, 'the installer writes the key the helper chooses');
+	pg_assert_contains("\$install_encryption_key = pg_install_encryption_key(\$install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', (\$install_site_key !== '') ? \$install_site_key : generate_encryption_key());", $installer, 'the helper chooses the key');
+	pg_assert_contains('}, $install_encryption_key);', $installer, 'the installer writes it');
 }
 
 function test_install_fill_confirm_fields()
@@ -380,7 +381,7 @@ function test_install_unfinished_restore_hint()
 	pg_assert_contains('Choose the same backup', $backup);
 	pg_assert_true(strpos($new_site, 'backup') === false, 'a new site names no backup');
 	pg_assert_contains('with a design template or with the design chosen later', $new_site);
-	pg_assert_contains('pg_install_unfinished_restore_hint($install_unfinished_baseline)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'));
+	pg_assert_contains('pg_install_unfinished_restore_hint($install_unfinished_baseline, ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'));
 }
 
 function test_install_admin_problems()

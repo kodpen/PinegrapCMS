@@ -114,14 +114,14 @@ function pg_sms_message_events()
             'kind'    => 'booking',
             'label'   => lang('Booking confirmed'),
             'text'    => lang('^^store^^: Your booking for ^^service^^ on ^^date^^ at ^^time^^ is confirmed. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
+            'fields'  => array('store', 'name', 'service', 'resource', 'date', 'time', 'manage_url', 'contact'),
             'booking' => true,
         ),
         'booking_reminder' => array(
             'kind'    => 'booking',
             'label'   => lang('Booking reminder'),
             'text'    => lang('^^store^^: A reminder of your booking for ^^service^^ on ^^date^^ at ^^time^^. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
+            'fields'  => array('store', 'name', 'service', 'resource', 'date', 'time', 'manage_url', 'contact'),
             'note'    => lang('Sent before a confirmed booking starts, at the reminder hours of the booking settings.'),
             'booking' => true,
         ),
@@ -129,7 +129,7 @@ function pg_sms_message_events()
             'kind'    => 'booking',
             'label'   => lang('Booking rescheduled'),
             'text'    => lang('^^store^^: Your booking for ^^service^^ has been moved to ^^date^^ at ^^time^^. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
+            'fields'  => array('store', 'name', 'service', 'resource', 'date', 'time', 'manage_url', 'contact'),
             'booking' => true,
         ),
         'booking_cancelled' => array(
@@ -477,10 +477,10 @@ function pg_sms_message_settings_fields()
 
         $html .= '
                                         <div class="col-12">
-                                            <div class="d-flex align-items-center gap-5">
-                                                <input type="checkbox" class="pg-switch" name="' . h($name) . 'on" id="' . h($name) . 'on" value="1"' . ($settings[$event]['on'] ? ' checked="checked"' : '') . '/>
+                                            <div id="' . h($name) . 'on_cell"><div class="d-flex align-items-center gap-5">
+                                                <input type="checkbox" class="pg-switch" name="' . h($name) . 'on" id="' . h($name) . 'on" data-pg-feedback-in="' . h($name) . 'on_cell" value="1"' . ($settings[$event]['on'] ? ' checked="checked"' : '') . '/>
                                                 <label class="pg-text-2" for="' . h($name) . 'on" id="' . h($name) . 'label">' . h($definition['label']) . '</label>
-                                            </div>
+                                            </div></div>
                                             <textarea name="' . h($name) . 'text" id="' . h($name) . 'text" aria-labelledby="' . h($name) . 'label" class="form-control mt-3" rows="2" maxlength="' . (int) pg_sms_message_max_length() . '">' . h($text) . '</textarea>
                                             <div class="form-text">' . lang(array('string' => 'Fields: {var:1}', 'vars' => array(h(pg_sms_message_field_list($definition['fields']))))) . '</div>
                                             ' . pg_built_in_text_note($settings[$event]['text'], $english[$event]) . (isset($definition['note']) ? '
@@ -623,8 +623,10 @@ function pg_sms_order_texted($order)
  */
 function pg_sms_message_order($order_id, $ship_to_id = 0, $numbers = array())
 {
+    // id, status and order_date tell an order a move of the base currency has
+    // not reached yet (pg_order_in_move()): its total is in the old base.
     $order = db_item(
-        "SELECT order_number, billing_first_name, billing_phone_number, billing_country, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
+        "SELECT id, status, order_date, order_number, billing_first_name, billing_phone_number, billing_country, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
         FROM orders
         WHERE id = '" . (int) $order_id . "'");
 

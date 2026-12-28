@@ -470,6 +470,8 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
 
     $span_events = (($span_from !== $from) || ($span_to !== $to)) ? ws_events_between($span_from, $span_to) : $events;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
+
     foreach ($user_ids as $user_id) {
         $capacity = ws_capacity($user_id);
         $person_departments = $departments[$user_id] ?? array();
@@ -1431,6 +1433,8 @@ function ws_event_save_check($viewer, $data)
     $meeting_url = null;
 
     if (array_key_exists('meeting_url', $data) && ws_meetings_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+
         $meeting_url = ws_meeting_url_clean($data['meeting_url']);
 
         if ($meeting_url === false) {
@@ -1573,7 +1577,7 @@ function ws_event_department_of($scope, $row, $can_edit)
 function ws_event_contact_of($viewer, $event)
 {
     $contact_id = (int) ($event['contact_id'] ?? 0);
-    $row = ($contact_id > 0) ? db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . $contact_id . "'") : null;
+    $row = ($contact_id > 0) ? db_item("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id = '" . $contact_id . "'") : null;
 
     if (!is_array($row)) {
         return null;
@@ -1682,6 +1686,8 @@ function ws_event_save($viewer, $data)
     }
 
     if (ws_meetings_ready() && ($event_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+
         ws_meeting_link_set($event_id, $current, ($meeting_url !== null) ? $meeting_url : (string) ($current['meeting_url'] ?? ''), $all_day ? 0 : $starts_at);
     }
 
@@ -1918,9 +1924,11 @@ function ws_board($viewer, $from, $days = 7, $department_id = 0, $only_me = fals
         $user_ids = array((int) $viewer['id']);
     }
 
+    ws_capacities_ahead($user_ids);
     $agent_rule = ($agent_channels === null) ? null : ws_tasks_agent_rule(ws_tasks_agent_channels(), $agent_channels);
     $grid = ws_plan_grid_told($viewer, ws_plan_grid($user_ids, $from, $to, null, 0, true, $agent_rule));
     $people = ws_people($user_ids);
+    $departments = ws_users_department_ids($user_ids);
     $day_list = array();
 
     foreach (ws_days($from, $to) as $date) {
@@ -1960,7 +1968,7 @@ function ws_board($viewer, $from, $days = 7, $department_id = 0, $only_me = fals
             'capacity'    => ws_capacity($user_id),
             'unscheduled' => $grid[$user_id]['unscheduled'],
             'cells'       => $cells,
-            'departments' => ws_user_department_ids($user_id),
+            'departments' => $departments[$user_id] ?? array(),
             'time'        => (($spent !== null) && ws_task_time_ready()) ? array(
                 'planned'       => $planned,
                 'planned_label' => ws_minutes_label($planned),

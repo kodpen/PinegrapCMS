@@ -277,6 +277,14 @@ function api_store_shipping_method_schema() {
 
 }
 
+// What POST and PATCH /store/shipping-methods/{id} answer with: the method,
+// and what the write has to say beside it (api_answer_warnings()).
+function api_store_shipping_method_updated_schema() {
+
+	return api_store_shipping_method_schema() + array('warnings' => 'string[]');
+
+}
+
 function api_store_shipping_method_zone_ids($ids) {
 
 	$zones = array();
@@ -1634,7 +1642,17 @@ function api_store_shipping_methods_create($params) {
 
 function api_store_shipping_methods_update($params) {
 
-	$prepared = api_store_shipping_method_write_prepare($params, api_store_shipping_method_load_or_fail($params['id']));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_rename.php');
+
+	$row = api_store_shipping_method_load_or_fail($params['id']);
+
+	$prepared = api_store_shipping_method_write_prepare($params, $row);
+
+	// Another name reaches the orders that already used the method: said in
+	// warnings, in a rehearsal too, and the change is made.
+	$renamed = pg_shipping_method_renamed_text($prepared['id'], (string)$row['name'], (string)$prepared['columns']['name']);
+
+	api_answer_warnings(($renamed !== '') ? array($renamed) : array());
 
 	api_dry_run_stop('updated', 'shipping_method', array('id' => $prepared['id'], 'name' => $prepared['columns']['name']));
 

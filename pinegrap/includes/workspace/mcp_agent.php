@@ -661,7 +661,9 @@ function ws_mcp_agent_request_state($row, $viewer = null)
             break;
 
         default:
-            $label = trim(lang(array('string' => '@{var:1} could not answer', 'vars' => $alias)) . ': ' . (string) $row['error'], ': ');
+            // Written nowhere else in a channel: the line's title has it whole.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+            $label = trim(lang(array('string' => '@{var:1} could not answer', 'vars' => $alias)) . ': ' . ws_fail_said($row), ': ');
             $icon = 'bi-exclamation-circle';
             break;
     }
@@ -818,7 +820,7 @@ function ws_mcp_agent_text($asker, $body, $limit)
  */
 function ws_mcp_agent_heard($asker, $row, $limit)
 {
-    $text = ws_mcp_agent_text($asker, (string) $row['body'], $limit);
+    $text = ws_mcp_agent_text($asker, (string) ws_rows_as_read($asker, array($row))[0]['body'], $limit);
 
     if (!function_exists('ws_voice_state_of') || !ws_voice_is_recording((string) ($row['file_name'] ?? ''))) {
         return $text;
@@ -929,8 +931,10 @@ function ws_mcp_agent_touch($row)
  */
 function ws_mcp_agent_fail($row, $reason, $status = 'failed')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+
     db("UPDATE ws_ai_requests SET status = '" . (($status === 'cancelled') ? 'cancelled' : 'failed') . "',
-            error = '" . e(trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $reason), 0, 250))) . "',
+            " . ws_fail_columns(ws_fail_whole($reason)) . ",
             answered_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 
@@ -971,8 +975,9 @@ function ws_mcp_agent_drop_pending($row, $reason, $by = 0)
     db("UPDATE ws_mcp_calls SET status = 'dismissed', finished_at = '" . time() . "' WHERE id IN (" . $ids . ") AND status = 'pending'");
 
     if (function_exists('ws_changes_ready') && ws_changes_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
         db("UPDATE ws_ai_changes SET status = '" . (((int) $by > 0) ? 'dismissed' : 'failed') . "',
-                error = '" . (((int) $by > 0) ? '' : e(mb_substr((string) $reason, 0, 250))) . "',
+                error = '" . (((int) $by > 0) ? '' : e(ws_fail_short($reason))) . "',
                 decided_by = '" . (int) $by . "', decided_at = '" . time() . "'
             WHERE request_id = '" . (int) $row['id'] . "' AND record_type = 'mcp_call' AND record_id IN (" . $ids . ") AND status = 'pending'");
     }
@@ -1007,6 +1012,7 @@ function ws_mcp_agent_context($row)
         return $fail(lang('That MCP server could not be found.'));
     }
 
+    ws_person_ask_again((int) $row['requested_by']);
     $asker = ws_ai_viewer((int) $row['requested_by']);
 
     if (!$asker) {
@@ -1164,18 +1170,27 @@ function ws_mcp_agent_call_end($call, $error)
  * the request for the next one to carry on.
  *
  * @param array  $row
- * @param array  $context      as ws_mcp_agent_context() answers it
  * @param string $tool         the tool that answered
  * @param string $answer
  * @param int    $call_id      the record of the call
  * @param string $conversation the agent's conversation, '' for none
  * @return bool answered
  */
-function ws_mcp_agent_post($row, $context, $tool, $answer, $call_id, $conversation = '')
+function ws_mcp_agent_post($row, $tool, $answer, $call_id, $conversation = '')
 {
     $current = (string) db_value("SELECT status FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "'");
 
     if ($current !== 'running') {
+        return false;
+    }
+
+    // The agent may have worked for minutes: whoever asked, the place and the
+    // agent in it are asked anew before its answer is written.
+    $context = ws_mcp_agent_context($row);
+
+    if ($context['error'] !== '') {
+        ws_mcp_agent_fail($row, $context['error']);
+
         return false;
     }
 
@@ -1331,9 +1346,10 @@ function ws_mcp_agent_request_text($row, $context, $earlier = null, $carried = f
  *
  * @param array  $context as ws_mcp_agent_context() answers it
  * @param string $text    ws_mcp_agent_request_text()
+ * @param string $said    the person's own words, for the answer's language
  * @return string
  */
-function ws_mcp_agent_preamble($context, $text)
+function ws_mcp_agent_preamble($context, $text, $said = '')
 {
     $channel = $context['channel'];
     $name = $channel ? (string) $channel['name'] : '';
@@ -1349,7 +1365,7 @@ function ws_mcp_agent_preamble($context, $text)
         ws_ai_briefing_head($context['asker'], 'agent', '@' . $context['server']['alias']),
         ws_ai_agent_place($kind, $name, $context['task'] ? ws_task_number($context['task']['id']) : ''),
         $text,
-        ws_ai_request_language($text)
+        ws_ai_request_language(($said !== '') ? $said : $text, !$context['task'])
     );
 }
 
@@ -1384,7 +1400,10 @@ function ws_mcp_agent_run($row, $timeout)
     $text = ws_mcp_agent_request_text($row, $context, $earlier, $conversation !== '');
 
     if (ws_mcp_agent_preamble_on($server)) {
-        $text = ws_mcp_agent_preamble($context, $text);
+        // On a task the labels and the title stand around the instruction.
+        $said = $context['task'] ? trim((string) $row['note_text']) : '';
+        $said = ($context['task'] && ($said === '')) ? $context['task']['title'] . ' ' . $context['task']['description'] : $said;
+        $text = ws_mcp_agent_preamble($context, $text, $said);
     }
 
     $arguments = array($tool['argument'] => $text);
@@ -1468,7 +1487,7 @@ function ws_mcp_agent_run($row, $timeout)
         return false;
     }
 
-    return ws_mcp_agent_post($row, $context, $tool['name'], $answer, $call_id, $kept);
+    return ws_mcp_agent_post($row, $tool['name'], $answer, $call_id, $kept);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1697,7 +1716,7 @@ function ws_mcp_agent_approved($viewer, $change, $call, $server)
     // The call ran: the proposal is applied even when the answer could not
     // be posted any more (the request was stopped meanwhile); the line under
     // the message says that.
-    ws_mcp_agent_post($row, $context, $tool, $answer, (int) $call['id'], $kept);
+    ws_mcp_agent_post($row, $tool, $answer, (int) $call['id'], $kept);
 
     $reply_id = (int) db_value("SELECT reply_message_id FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "' AND status = 'answered'");
 
@@ -1823,7 +1842,7 @@ function ws_mcp_agent_poll($row, $timeout)
                 return false;
             }
 
-            return ws_mcp_agent_post($row, $context, $tool, $outcome['answer'], $call ? (int) $call['id'] : 0, $outcome['conversation']);
+            return ws_mcp_agent_post($row, $tool, $outcome['answer'], $call ? (int) $call['id'] : 0, $outcome['conversation']);
 
         case 'failed':
             $error = trim(lang('The work ended with an error') . ': ' . $task['error'], ': ');
@@ -2028,7 +2047,9 @@ function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
             }
 
             $status = 'working';
-            ws_mcp_agent_poll($row, $timeout);
+            ws_request_carry(function () use ($row, $timeout) {
+                return ws_mcp_agent_poll($row, $timeout);
+            });
 
             if ((time() - $started) >= $budget) {
                 return array('status' => $status);
@@ -2055,7 +2076,9 @@ function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
 
         $status = 'working';
         ws_mcp_agent_touch($row);
-        ws_mcp_agent_run(array_merge($row, array('status' => 'running')), $timeout);
+        ws_request_carry(function () use ($row, $timeout) {
+            return ws_mcp_agent_run(array_merge($row, array('status' => 'running')), $timeout);
+        });
 
         if ((time() - $started) >= $budget) {
             break;
@@ -2220,7 +2243,8 @@ function ws_mcp_agent_answer_view($request, $body)
 function ws_mcp_agent_inbox_describe($viewer, $row, $channel_name, $base)
 {
     $message = ((int) $row['message_id'] > 0) ? ws_message((int) $row['message_id']) : null;
-    $request = $message ? (ws_mcp_agent_answers_map(array((int) $message['id']))[(int) $message['id']] ?? null) : null;
+    $request = $message ? ws_row_ahead('mcp_answer', $message['id']) : null;
+    $request = ($request === false) ? (ws_mcp_agent_answers_map(array((int) $message['id']))[(int) $message['id']] ?? null) : $request;
     $server = $request ? ws_mcp_server((int) $request['mcp_server_id']) : null;
 
     return array(

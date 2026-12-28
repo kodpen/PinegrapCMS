@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
+
 /**
  * The most conversations one card changes: its Undo is one request.
  */
@@ -62,6 +64,7 @@ function ws_ai_mk_kinds()
     return array(
         'mail_state' => array(
             'label'   => lang('E-mail conversation'),
+            'area'    => 'contacts', 'hint' => 'close, take over',
             'right'   => '',
             'tag'     => '',
             'scope'   => ws_ai_mk_scopes()['mail_state']['scopes'][0],
@@ -401,17 +404,6 @@ function ws_change_write_mail_state($viewer, $action, $record, $values)
 /* ---------------------------------------------------------------------------
    Many conversations on one card (bulk.php)
    --------------------------------------------------------------------------- */
-
-/**
- * Whether a bulk change is of this kind. Pure.
- *
- * @param mixed $spec
- * @return bool
- */
-function ws_ai_mk_is($spec)
-{
-    return is_array($spec) && ((string) ($spec['type'] ?? '') === 'mail_state');
-}
 
 /**
  * Why Pinegrap AI may not propose this bulk change: its application lacks a

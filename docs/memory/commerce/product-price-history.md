@@ -11,7 +11,7 @@ description: product_price_history (2026.11.0, 11.0.2, PR #545): one row per cha
 
 ## How do writers record a change?
 - After the write, `pg_price_history_record($ids, $source)` (`includes/fn/price_history.php`): it reads the stored price, compares it with the product's newest row not of source `offer` (MAX(id)) and writes a row only when price or currency differs; against an offer row every save during an offer would write one. The same price again writes nothing, so a screen that cannot tell whether the price changed calls it on every save.
-- Bulk writers call `pg_price_history_queue($id, $source)` after each write and `pg_price_history_flush()` after the loop. The queue writes every 500 products and from a shutdown function, so an import stopped by `output_error()` or the time limit keeps the rows of the prices it changed.
+- Bulk writers call `pg_price_history_queue($id, $source)` after each write and `pg_price_history_flush()` after the loop. The queue writes every 500 products and from a shutdown function, so a writer stopped by `output_error()` or the time limit keeps its rows; Import Products flushes with each row.
 - It never stops the request: failures go to the error log (`Price history: ... failed`); the next save of that product catches up.
 - `pg_pb_delete_product()` calls `pg_price_history_forget()`: MySQL 5.7 may reuse a deleted product's id after a restart.
 

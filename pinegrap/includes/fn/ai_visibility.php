@@ -341,7 +341,7 @@ function pg_ai_unfetched_pages($first, $last, $limit = 50)
     // (get_sitemap_info.php): an error, login, account, checkout or detail page.
     $unlisted = array();
 
-    if (function_exists('pg_sw_widget_pages') && function_exists('pg_sw_page_type_widgets') && function_exists('pg_sitemap_unlisted_widget_types')) {
+    if (function_exists('pg_sw_widget_pages') && function_exists('pg_sitemap_unlisted_widget_types')) {
         foreach (pg_sitemap_unlisted_widget_types(pg_sw_page_type_widgets()) as $widget_type) {
             foreach (pg_sw_widget_pages($widget_type) as $widget_page) {
                 $unlisted[(int) $widget_page['page_id']] = true;

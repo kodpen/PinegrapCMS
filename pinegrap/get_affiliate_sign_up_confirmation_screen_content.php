@@ -18,7 +18,10 @@
 
 function get_affiliate_sign_up_confirmation_screen_content()
 {
-    $output =
+    // What was said about a new address (affiliate_sign_up_form.php).
+    $address_told = (string) ($_SESSION['software']['affiliate_sign_up_confirmation']['address_told'] ?? '');
+
+    $output = (($address_told !== '') ? '<p>' . h($address_told) . '</p>' : '') .
         '<table>
             <tr>
                 <td>' . lang('First Name') . ':</td>

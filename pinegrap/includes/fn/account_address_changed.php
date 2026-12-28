@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What follows when the e-mail address of an account has changed: the old
- * address is told and the account's other sessions end. Loaded by the code
- * that writes the address.
+ * address is told, the account's other sessions end and its support requests
+ * keep a line of it. Loaded by the code that writes the address.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,11 +19,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
 
 /**
  * Called by every write of an account's e-mail address, right after it. The
  * account's sessions end, but for the one that made the change when it is
- * the account's own; then the old address is told, when it was proven. An
+ * the account's own; then the old address is told, when it was proven, and
+ * the account's support requests are written the change. An
  * address that differs in letter case or in the spelling of its domain is no
  * change. An import and an erasure of personal data do not call it.
  *
@@ -48,6 +50,11 @@ function pg_account_address_changed($user_id, $old_address, $new_address, $was_p
     if ($was_proven && ($old_address !== '')) {
         pg_account_address_tell_old($user_id, $old_address);
     }
+
+    // Its support requests: each keeps a line with the old address and
+    // follows now when the new one is proven already.
+    pg_support_request_address_lines($user_id, $old_address, (bool) $was_proven);
+    pg_support_requests_follow_account($user_id);
 
     return true;
 }

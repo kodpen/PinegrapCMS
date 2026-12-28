@@ -17,6 +17,11 @@ description: The course block family (course- prefix, Courses group): four hidde
 - No display utility on the hidden roots, nor on a list's first `li` (the row the script hides): a `d-*` class is `!important` and would beat `[hidden]`. The row's inner `div` lays out the name and badge, `flex-wrap` so a long badge drops under the name at 390 px. Before #13402 the `li` had `d-flex` and the sample row stayed on the site.
 - Every text the script writes comes from the page's labels (`pg_course_blocks_labels()`), so the stored words are the editor's sample.
 
+## Why does the bar state its own height?
+- The older starter themes (`theme-blue.css`, `-foundrygreen`, `-maroon`, `-orange`) hold `.progress { height: auto; }` and load after User Styles, so the empty bar was 0 px high there (#21273). The themes stay as they are.
+- A new block wears `pg-progress-12`: `height: .75rem` on the bar, and `min-height: .75rem` on its fill, which holds the bar open where a theme wins the height. A height the owner gives the bar still wins: the bar cuts a taller fill.
+- A block placed before gets the same `min-height` on its fill from `drawFill()` in `pg_course.js`, and on the canvas from the `[data-pg-course-bar]` rule of `IFRAME_CSS`; the stored page is not rewritten.
+
 ## What in style_designer.src.js serves it?
 - `IFRAME_CSS`: `[data-pg-course][hidden] { display:block !important; }` draws the roots on the canvas; inner hidden parts stay hidden.
 - `_SD_PAGE_SCRIPTS`: the Preview loads `assets/js/pg_course.js` (without the page's settings it leaves the blocks as they are).

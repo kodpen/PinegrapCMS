@@ -26,7 +26,7 @@ module: bundles, order_view
 
 ## What stays open?
 - #19839 a part that gives membership days, tickets, a page or a form gives nothing; #19840 a part on pre-order; #19841 market and account prices of the parts in a summed price; #19843 the buyer's papers do not name the contents.
-- A return names the bundle, never the broken part: staff write it in the note and type the amount.
+- A return names the bundle and lists its parts as sold; staff say which came back and which the buyer kept ([[product-set-shown-whole]]). The refund's amount is typed.
 - Best sellers, Order Reports and Edit Product's Performance card count a bundle by its own line, as decided (`product-insights.md`).
 
 ## What was not tried?

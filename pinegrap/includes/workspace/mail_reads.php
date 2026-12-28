@@ -96,10 +96,54 @@ function ws_mail_read_rows($viewer, $rows)
         return;
     }
 
+    $newest = array();
+
     foreach ((array) db_items("SELECT conversation_id, MAX(id) AS item_id FROM ws_mail_items
-        WHERE id IN (" . implode(',', $ids) . ") AND conversation_id > 0 GROUP BY conversation_id") as $row) {
-        ws_mail_read_mark((int) $viewer['id'], (int) $row['conversation_id'], (int) $row['item_id']);
-        ws_mail_notice_read((int) $viewer['id'], (int) $row['conversation_id']);
+        WHERE id IN (" . implode(',', $ids) . ") AND conversation_id > 0 GROUP BY conversation_id ORDER BY conversation_id") as $row) {
+        $newest[(int) $row['conversation_id']] = (int) $row['item_id'];
+    }
+
+    if ($newest) {
+        ws_mail_read_marks_write((int) $viewer['id'], $newest);
+        ws_mail_notice_read((int) $viewer['id'], array_keys($newest));
+    }
+}
+
+/**
+ * ws_mail_read_mark() for several conversations: one read of the marks, one
+ * write of those that move. Opening the same channel again writes nothing.
+ * The rows are written in the order of their key, so that two people who
+ * open a channel at the same moment never wait for each other in a circle.
+ *
+ * @param int   $user_id
+ * @param array $newest conversation id => item id, by conversation id
+ * @return void
+ */
+function ws_mail_read_marks_write($user_id, $newest)
+{
+    if ((int) $user_id <= 0) {
+        return;
+    }
+
+    ksort($newest);
+    $marks = ws_mail_read_marks($user_id, array_keys($newest));
+    $values = array();
+
+    foreach ($newest as $conversation_id => $item_id) {
+        if (!isset($marks[$conversation_id]) || ($marks[$conversation_id] < (int) $item_id)) {
+            $values[] = "('" . (int) $conversation_id . "', '" . (int) $user_id . "', '" . (int) $item_id . "')";
+        }
+    }
+
+    if ($values) {
+        db("INSERT INTO ws_mail_reads (conversation_id, user_id, item_id)
+            VALUES " . implode(', ', $values) . "
+            ON DUPLICATE KEY UPDATE item_id = GREATEST(item_id, VALUES(item_id))");
+    }
+
+    // Read now: the reminders that brought them back are done (mail_remind.php).
+    if (function_exists('ws_mail_reminds_read')) {
+        ws_mail_reminds_read($user_id, array_keys($newest));
     }
 }
 

@@ -276,7 +276,7 @@ function test_offline_offer_every_checkout_asks_it()
 function test_offline_offer_staff_submit_keeps_the_order()
 {
 	$source = _offline_offer_source('express_order.php');
-	$at = (int) strpos($source, '$sql_offline_payment_allowed = "offline_payment_allowed');
+	$at = (int) strpos($source, '$offline_payment_allowed[\'offline_payment_allowed\'] = ');
 	pg_assert_contains("(\$pg_checkout_page !== null) && (\$pg_checkout_page['widget'] === null)", substr($source, $at - 300, 300));
 }
 

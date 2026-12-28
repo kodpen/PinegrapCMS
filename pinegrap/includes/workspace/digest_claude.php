@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
+
 /**
  * Does Claude's application hold a scope?
  *
@@ -175,8 +177,13 @@ function ws_digest_claude_run_reached($run)
  */
 function ws_digest_claude_gather($asker, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
     $digest = ws_digest_config();
-    $topics = ws_digest_sheet_topics(array('channel_id' => (int) $digest['channel_id'], 'agent' => 'claude'), $asker, $digest['topics']);
+    $shape = array('channel_id' => (int) $digest['channel_id'], 'agent' => 'claude', 'requested_by' => (int) ($asker['id'] ?? 0));
+    // For everybody who reads the digest's channel.
+    $asker = $asker ? ws_ai_asker($shape, $asker) : null;
+    $topics = ws_digest_sheet_topics($shape, $asker, $digest['topics']);
 
     return array('topics' => $topics, 'rows' => $topics ? ws_digest_sheet($asker, $topics, (int) $now, 'claude') : array());
 }

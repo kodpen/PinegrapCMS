@@ -71,10 +71,13 @@ function answer($sql)
 		return $setup['languages'] ? array(array('code' => 'de', 'enabled' => 1, 'auto_update' => $setup['auto'] ? 1 : 0, 'engine' => 'google', 'sort_order' => 1)) : array();
 	}
 	if (strpos($sql, "owner_type = 'form_records' AND owner_id = '14'") !== false) {
-		return $setup['shown'] ? array(array('used' => 1, 'data' => $setup['text'])) : array();
+		return $setup['shown'] ? array_merge(array(array('used' => 1, 'data' => $setup['text'], 'file_id' => null)), empty($setup['cover']) ? array() : array(array('used' => 1, 'data' => '', 'file_id' => '9'))) : array();
 	}
 	if (preg_match('/^SELECT .*full_description.* FROM (products|product_groups)/', $sql)) {
-		return array(array('id' => 5, 'full_description' => $setup['text'], 'details' => '') + array_fill_keys(array('short_description', 'keywords', 'title', 'meta_description', 'out_of_stock_message'), ''));
+		return array(array('id' => 5, 'full_description' => $setup['text'], 'details' => '') + array_fill_keys(array('name', 'short_description', 'keywords', 'title', 'meta_description', 'out_of_stock_message'), ''));
+	}
+	if (strpos($sql, 'WHERE f.id IN (9)') !== false) {
+		return array(array('id' => 9, 'folder' => 3));
 	}
 	if (strpos($sql, 'FROM files f') !== false) {
 		return (strpos($sql, 'banner.png') !== false) ? array(array('id' => 7, 'folder' => 3)) : array();
@@ -100,6 +103,8 @@ function pg_tr_engine($key) { return array('ready' => true); }
 function pg_tr_target_languages() { return pg_tr_languages(false); }
 function pg_tr_known_languages() { return array('de' => array('German', 'Deutsch', 'de_DE', '', '', 0)); }
 function pg_tr_load() {}
+function pg_picture_load() {}
+function pg_tr_normalize($text, $format = 'text') { return trim((string) $text); }
 function pg_tr_field_segments($field, $html, &$position) { return array(); }
 
 // The modules without the functions stood in for above.
@@ -107,6 +112,7 @@ foreach (array('includes/fn/translate.php', 'includes/fn/picture_translation.php
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $module);
 	$source = preg_replace('/\nfunction (pg_tr_load|pg_tr_field_segments)\(/', "\nfunction real_$1(", $source);
 	$source = str_replace('(int) mysqli_affected_rows(db::$con)', '1', $source);
+	$source = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');", '', $source);
 	$source = str_replace("function pg_picture_tr_mark_set(", "function real_mark_set(", $source);
 	eval('?>' . $source);
 }
@@ -133,6 +139,30 @@ function picture_translation_records_lines($log, $part)
 	return array_values(array_filter($log, function ($line) use ($part) {
 		return strpos($line, $part) !== false;
 	}));
+}
+
+// A post saved with a cover that has words: its languages wait from the save
+// on, and its words get a job of their own.
+function test_picture_translation_records_cover_waits()
+{
+	$log = picture_translation_records_run('pg_tr_records_saved(14, 5)', array('text' => '<p>No picture</p>', 'cover' => true));
+
+	if ($log === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($log['error']), 'it ran: ' . (isset($log['error']) ? $log['error'] : ''));
+	$rows = picture_translation_records_lines($log, 'INSERT IGNORE INTO file_translation');
+	pg_assert_same(1, count($rows), 'one insert');
+	pg_assert_contains("('9', 'de', 0,", $rows[0], 'the cover waits');
+	pg_assert_same(1, count(picture_translation_records_lines($log, 'MARK')), 'the mark is set');
+
+	$read = picture_translation_records_lines($log, "form_fields.type = 'file upload'");
+	pg_assert_contains("files.attachment = '0'", $read[0], 'an upload\'s languages would open to more people than it');
+	pg_assert_contains("complete = '1'", $read[0], 'a draft waits for nothing');
+
+	$log = picture_translation_records_run('pg_tr_records_saved(14, 5)', array('cover' => true, 'languages' => false));
+	pg_assert_same(array(), picture_translation_records_lines($log, 'file_translation'), 'a site in one language');
 }
 
 // A blog post saved with a picture that has words: its row waits and the

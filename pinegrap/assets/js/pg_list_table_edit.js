@@ -526,6 +526,13 @@
         return group;
     }
 
+    /** The line under a price box goes once the box holds another figure. */
+    function settlePrice(quick) {
+        if (quick && quick.def.price_box && window.pgPriceBox) {
+            window.pgPriceBox.settle(quick.control);
+        }
+    }
+
     D.openField = function (cell) {
         var self = this;
         var def = this.editDef(cell);
@@ -609,6 +616,15 @@
         cell.pgQuickHtml = cell.innerHTML;
         cell.pgQuickName = rowNameText(cell);
         cell.pgQuick = { control: control, note: note, def: def };
+
+        if (def.price_box) {
+            // The line under a price box is named after its box.
+            control.id = note.id + '-box';
+            control.addEventListener('input', function () {
+                settlePrice(cell.pgQuick);
+            });
+        }
+
         cell.textContent = '';
         cell.appendChild(control);
         cell.appendChild(note);
@@ -780,6 +796,7 @@
             tintSelect(quick.control);
         }
 
+        settlePrice(quick);
         this.fieldNote(cell, '');
     };
 
@@ -849,9 +866,10 @@
 
     /**
      * One cell's value to the screen's endpoint, with the value the cell
-     * opened with; resolves its answer.
+     * opened with; resolves its answer. A value applied to many rows names
+     * the records (told) its earlier answers had something to say about.
      */
-    D.post = function (field, id, value, was) {
+    D.post = function (field, id, value, was, told) {
         var body = new FormData();
         var self = this;
 
@@ -860,6 +878,10 @@
         body.append('id', id);
         body.append('value', value);
         body.append('was', was);
+
+        if (told) {
+            body.append('notice_ids', told.join(','));
+        }
 
         // Sent again once when the page's token had gone stale.
         return window.pgPanelToken.ask(function () {
@@ -941,6 +963,7 @@
                 this.showSearch(cell, String(view.value));
             } else if (!typed && cell.pgQuick) {
                 cell.pgQuick.control.value = String(view.value);
+                settlePrice(cell.pgQuick);
 
                 if (cell.pgQuick.control.tagName === 'SELECT') {
                     tintSelect(cell.pgQuick.control);
@@ -1032,6 +1055,12 @@
 
         if (!quick) {
             return;
+        }
+
+        // What the person wrote in a price box is written out as it is read,
+        // before it is compared and sent (pg_price_box.js).
+        if (quick.def.price_box && cell.pgQuickTyped && window.pgPriceBox) {
+            window.pgPriceBox.leave(quick.control, quick.def.price_box);
         }
 
         if (cell.pgQuickBusy) {
@@ -1152,9 +1181,11 @@
      * value its cell shows (or the write's 'was' for a row not on screen);
      * resolves the changes written and the number refused.
      */
-    D.writeAll = function (writes) {
+    D.writeAll = function (writes, tell) {
         var self = this;
         var changes = [];
+        var told = tell ? [] : null;
+        var notice = '';
         var failed = 0;
         var chain = Promise.resolve();
 
@@ -1163,7 +1194,7 @@
                 var cell = self.fieldCell(write.row, write.field);
                 var before = cell ? (cell.getAttribute('data-pg-edit-value') || '') : null;
 
-                return self.post(write.field, write.id, write.value, (before === null) ? String(write.was || '') : before).then(function (data) {
+                return self.post(write.field, write.id, write.value, (before === null) ? String(write.was || '') : before, told).then(function (data) {
                     if (!data.ok) {
                         failed++;
 
@@ -1180,13 +1211,19 @@
                         self.takeSaved(cell, data);
                     }
 
+                    // Each answer is about every row written so far.
+                    if (told && Array.isArray(data.notice_ids)) {
+                        told = data.notice_ids;
+                        notice = String(data.notice_html || '');
+                    }
+
                     changes.push({ id: write.id, field: write.field, before: (before === null) ? write.before : before, after: (data.value !== undefined) ? data.value : write.value });
                 });
             });
         });
 
         return chain.then(function () {
-            return { changes: changes, failed: failed };
+            return { changes: changes, failed: failed, notice: notice };
         });
     };
 
@@ -1201,6 +1238,12 @@
             if (typeof window.pgToast === 'function') {
                 window.pgToast({ message: text, variant: 'danger', delay: 6000 });
             }
+        }
+
+        // One notice for all the rows, with links the server wrote and
+        // escaped: it stays until it is closed.
+        if (result.notice && (typeof window.pgToast === 'function')) {
+            window.pgToast({ html: result.notice, variant: 'warning' });
         }
 
         this.say(text);
@@ -1226,7 +1269,7 @@
         this.applyPending = null;
         this.drawApply();
 
-        this.writeAll(writes).then(function (result) {
+        this.writeAll(writes, true).then(function (result) {
             self.edits.record(result.changes);
             self.finishWrite(result, T.text(self.texts.applied, result.changes.length));
         });

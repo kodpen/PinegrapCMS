@@ -55,7 +55,7 @@ function test_folder_access_save_writes_only_rights()
 {
 	$handler = pg_test_access_drawer_source('includes/explorer/handle_folder_access.php');
 
-	pg_assert_contains('pg_explorer_folder_access_entries($request[\'user_rights\'])', $handler);
+	pg_assert_contains('pg_explorer_folder_access_entries($request[\'user_rights\'], $stored)', $handler);
 	pg_assert_contains("DELETE FROM aclfolder WHERE (aclfolder_user = ", $handler);
 	pg_assert_contains("if (\$entry['rights'] > 0) {", $handler);
 	pg_assert_true(strpos($handler, 'UPDATE aclfolder SET') === false, 'no update of a zero row');

@@ -208,3 +208,31 @@ function test_prototype_comment_mode_threads_are_numbered_with_their_answers()
 
 	pg_assert_same(array(array(3, 1, 'a', false, array(3, 6)), array(5, 2, 'b', true, array(5))), $out);
 }
+
+// A press beside every node (the empty part under a short page) lands on
+// <html>: the nearest node takes the comment, the pin on its nearest edge.
+function test_prototype_comment_mode_press_beside_the_content_takes_the_nearest_node()
+{
+	$res = prototype_comment_mode_test_node(
+		'var sent = [];'
+		. 'function node(id, l, t, r, b) { return { getAttribute: function () { return id; }, closest: function (q) { return q === "[data-pg-node]" ? this : null; },'
+		. ' getBoundingClientRect: function () { return { left: l, top: t, right: r, bottom: b, width: r - l, height: b - t }; } }; }'
+		. 'var nodes = [node("outer", 0, 0, 400, 60), node("inner", 0, 0, 400, 60), node("hidden", 0, 500, 0, 500)];'
+		. 'var html = { closest: function () { return null; } };'
+		. 'window.addEventListener = function () {}; window.parent = { postMessage: function (m) { sent.push(m); } };'
+		. 'var document = { querySelector: function () { return null; }, querySelectorAll: function () { return nodes; }, body: null };'
+		. 'var root = {}, cfg = {}, pgComment = { on: true };'
+		. pg_proto_frame_comment_script()
+		. 'function press(t, x, y) { pgComment.click({ target: t, clientX: x, clientY: y, preventDefault: function () {}, stopImmediatePropagation: function () {} }); }'
+		. 'press(html, 100, 520); press(nodes[1], 200, 30); nodes = []; press(html, 100, 520);'
+		. 'out = sent;'
+	);
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(2, count($res), 'a page with nothing drawn sends no place');
+	pg_assert_same(array('place', 'outer', 25, 100, 100, 520), array($res[0]['pgPrototype'], $res[0]['node'], $res[0]['x'], $res[0]['y'], $res[0]['vx'], $res[0]['vy']), 'the outer of two equal nodes, its lower edge, the box where the press was');
+	pg_assert_same(array('inner', 50, 50), array($res[1]['node'], $res[1]['x'], $res[1]['y']), 'a press on a node stays its own');
+}

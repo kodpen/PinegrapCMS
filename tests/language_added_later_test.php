@@ -49,7 +49,7 @@ function test_language_added_later_software_wording_is_not_counted()
 	pg_assert_same(1, $counts['total'], 'one step back');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/render.php');
-	pg_assert_true(strpos($source, 'if (pg_tr_render_software_text($normalized, $format)) {') !== false, 'asked when no translation is found');
+	pg_assert_true(strpos($source, '&& pg_tr_render_software_text($normalized, $format)) {') !== false, 'asked when no translation is found');
 }
 
 // The source language's own row is not on the Languages screen. Its prefix

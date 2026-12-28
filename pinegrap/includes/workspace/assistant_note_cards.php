@@ -71,7 +71,7 @@ function ws_ai_note_talk_refusal($row, $asker)
 
     $assistant = (string) ($row['agent'] ?? 'claude');
 
-    return ws_talk_open_refusal(ws_talk_ready(), $assistant, !empty($asker['member']), ws_user_may_use_assistants((int) $asker['id']), ws_talk_assistant_on($assistant));
+    return ws_talk_open_refusal(ws_talk_ready(), $assistant, !empty($asker['member']), ws_user_may_use_assistants((int) $asker['id']), ws_talk_assistant_on($assistant), ws_talk_closed_reason($assistant));
 }
 
 /**
@@ -204,7 +204,7 @@ function ws_ai_note_line_open($row)
     }
 
     try {
-        $app = ((string) ($row['agent'] ?? 'claude') === 'claude') ? ws_claude_app() : ws_ai_app();
+        $app = ws_talk_assistant_app((string) ($row['agent'] ?? 'claude'));
         $line = ws_ai_note_talk_post($row, array(), array('app_id' => (int) ($app['id'] ?? 0)));
 
         if ($line > 0) {

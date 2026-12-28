@@ -92,7 +92,7 @@ if ($mr === null) {
         'icon' => 'form',
         'help' => 'forms#submitted-forms',
         'heading' => h(lang('My reviews')),
-        'heading_description' => lang('The entries given to you to score. Others\' scores stay hidden.'),
+        'heading_description' => lang('The applications given to you to score. Others\' scores stay hidden.'),
     )) . '
 <main id="content" class="container-fluid">
     ' . $liveform->get_messages() . '

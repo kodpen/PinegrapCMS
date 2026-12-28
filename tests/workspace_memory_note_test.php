@@ -80,7 +80,7 @@ function test_workspace_memory_note_in_the_shared_write_path()
 {
 	pg_assert_contains("'changed'", pg_test_function_source('ws_memory_save'));
 	pg_assert_contains("'added'", pg_test_function_source('ws_memory_save'));
-	pg_assert_contains('ws_memory_note(', pg_test_function_source('ws_memory_save'));
+	pg_assert_contains('ws_memory_note_of(', pg_test_function_source('ws_memory_save'));
 	pg_assert_contains("'deleted'", pg_test_function_source('ws_memory_delete'));
 	pg_assert_contains('ws_memory_note(0,', pg_test_function_source('ws_memory_move_general'), 'a move is a change of the general memory');
 	pg_assert_contains('ws_api_memory_writer($viewer)', pg_test_function_source('ws_api_memory_delete'), 'an agent\'s delete is named as the agent');

@@ -19,17 +19,17 @@ module: address_order
 - China, Hong Kong, Japan, both Koreas, Macao, Taiwan and Thailand have a second format for their own letters; one such letter in the address picks it.
 
 ## Which name comes first?
-- `pg_person_name($first, $last, $country, $salutation, $suffix)`; no country: the site's.
+- `pg_person_name($first, $last, $country, $salutation, $suffix)`; a contact's is `business_country` (`core/contact-one-name.md`); none: the site's.
 - As CLDR: Han, Kana, Hangul, Khmer, Sinhala, Tamil, Telugu letters put the family name first in every country; in shared letters only HU, VN (Latin) and MN (Cyrillic). "Taro Yamada" in Latin letters keeps the given name first.
 
 ## What did the architect decide?
-Architect (2026-12-24): no short list typed by hand; a tool builds it once from Google's address data (local format for local letters, else the Latin one) and CLDR's names, for every country whose order there differs from today's. A name without an address takes its own country's order, else the site's. One function for each; the shop's address follows the shop's country.
+Architect (2026-12-24): no short list typed by hand; a tool builds it once from Google's address data (local format for local letters, else the Latin one) and CLDR's names, for every country whose order there differs from today's. A name without an address takes its own country's order. One function for each; the shop's address follows the shop's country.
 
 ## What is left?
 - Layout templates a site copies (`includes/templates/` order_receipt, view_order, order_preview, shipping_method, my_account): read token by token.
 - Names SQL still joins: a list's Author Name (`pg_sw_submitter_name_sql()`) and the API's subscription customers. Lists still sort and search given name first.
 - An ERP account's title made from a person's name: an e-document takes its last word for the surname (`erp_edoc_person_name()`), so a paper prints "János Nagy".
-- Names joined in PHP elsewhere (`referral.php`, `sms_campaigns.php` ...), the privacy export, the verified address.
+- Names joined in PHP (`referral.php`, `sms_campaigns.php` ...), the privacy export, the verified address.
 
 ## Where is it tested?
 - `tests/address_order_test.php`: every kept country against today's text, each listed one with fields missing, names, the tool.

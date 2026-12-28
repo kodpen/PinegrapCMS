@@ -10,7 +10,7 @@ module: product_off_sale
 - Before, no screen said so, and a faulty batch taken off sale went on being sent (#19101, PR #19605).
 
 ## Where is it said?
-- Panel: Edit Product's save, the products list's quick switch, Change Selected (`edit_products.php`), the Catalog Manager's own switch and its bulk edit. The notice stays until it is closed.
+- Panel: Edit Product's save, the products list's quick switch (one answer for a value applied to the selected rows), Change Selected (`edit_products.php`), the Catalog Manager's own switch and its bulk edit. The notice stays until it is closed.
 - Workspace: a change card, one product's or a bulk one, says it before it is approved; the decision, the quick edit's answer and the assistant's card say it after.
 - The product import: one sentence for the whole file, bundles counted and never named, with the link to the view of them.
 - Site API and MCP: `POST`/`PATCH /products/{id}` answer with `warnings`, a list of plain sentences, empty when there is nothing to say; a dry run too.
@@ -26,7 +26,7 @@ module: product_off_sale
 - The Catalog Manager's switch and bulk edit answer with the plain text in `message` and the same with links in `message_html`, which the notice shows until it is closed.
 - A bundle that is off sale or in the Recycle Bin is not named. Up to three bundles are named; more are counted, with a link to the products list's view "Bundles With a Product Off Sale" (`off_sale_part_bundles`).
 - The products list draws its messages after `pg_page_shell()` has begun: before it a warning prints as site markup, unreadable in the dark theme.
-- Subscriptions: active and past due, the ones the renewal charges; a paused one is not counted. The count and the list it links to (`view_subscriptions.php?renews=<product ids>`) read one condition, `pg_subscription_operator_where()`.
+- Subscriptions: active and past due, the ones the renewal charges; a paused one is not counted (confirmed 1, 2026-12-25). The count and the list it links to (`view_subscriptions.php?renews=<product ids>`) read one condition, `pg_subscription_operator_where()`.
 
 ## What was left?
 - A recurring payment kept by the payment service itself, without a row in `subscriptions`, is not counted.

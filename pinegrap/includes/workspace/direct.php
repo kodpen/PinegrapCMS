@@ -178,6 +178,7 @@ function ws_directs_for($viewer)
         $people[(int) $person['id']] = ws_person_brief($person);
     }
 
+    $team = ws_members_among($ids);
     $disabled = ws_disabled_ids($ids);
     $out = array();
 
@@ -193,7 +194,7 @@ function ws_directs_for($viewer)
             'last_message_id' => (int) $row['last_message_id'],
             'last_message_at' => (int) $row['last_message_at'],
             'unread'          => (int) $row['unread'],
-            'read_only'       => ((int) $row['archived_at'] > 0) || !ws_rights_for_id($other)['member'] || in_array($other, $disabled, true),
+            'read_only'       => ((int) $row['archived_at'] > 0) || empty($team[$other]) || in_array($other, $disabled, true),
             'person'          => $people[$other],
         );
     }
@@ -437,6 +438,7 @@ function ws_direct_action_classes()
         'ws_canvas_restore'    => 'item',
         'ws_share_link_make'   => 'item',
         'ws_share_link_revoke' => 'item',
+        'ws_share_links_stop_all' => 'item',
         'ws_share_link_board_make' => 'item',
         'ws_highlight_set'     => 'item',
         'ws_check'             => 'item',
@@ -447,11 +449,14 @@ function ws_direct_action_classes()
         'ws_poll_close'        => 'item',
         'ws_approval_create'   => 'item',
         'ws_approval_guest_resend' => 'item',
+        'ws_approval_guests_send' => 'item',
         'ws_approval_close'    => 'item',
         'ws_ack_request'       => 'item',
         'ws_ack_people'        => 'item',
         'ws_task_save'         => 'item',
         'ws_task_time_unlink'  => 'item',
+        'ws_time_rates'        => 'item',
+        'ws_time_rates_save'   => 'item',
         'ws_meeting_transfer'  => 'item',
         'ws_channel_customer'  => 'item',
         'ws_channel_customer_history' => 'item',
@@ -691,13 +696,13 @@ function ws_talks_address_allowed($get)
 
 /**
  * The talk of the chat's that workspace.php was asked to open in the
- * channel view's place: ?chat=N a conversation, ?chat=ai staff's AI Chat,
- * ?chat_with=N a talk with an account outside the team. Null while the chat
- * is off or nothing of it is asked.
+ * channel view's place: ?chat=N a conversation, ?chat_with=N a talk with an
+ * account outside the team. Null while the chat is off or nothing of it is
+ * asked.
  *
  * @param array $get     the query
  * @param bool  $chat_on pg_chat_enabled()
- * @return array|null chat ('ai' or the id, 0 with chat_with), with
+ * @return array|null chat (the id, 0 with chat_with), with
  */
 function ws_chat_talk_asked($get, $chat_on)
 {
@@ -707,10 +712,6 @@ function ws_chat_talk_asked($get, $chat_on)
 
     $chat = (string) ($get['chat'] ?? '');
     $with = (int) ($get['chat_with'] ?? 0);
-
-    if ($chat === 'ai') {
-        return array('chat' => 'ai', 'with' => 0);
-    }
 
     if (((int) $chat > 0) || ($with > 0)) {
         return array('chat' => ($with > 0) ? 0 : (int) $chat, 'with' => max(0, $with));
@@ -905,6 +906,7 @@ function ws_direct_event_quiet($event, $payload)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/groups.php');
     $channel_id = ws_webhook_event_channel_id((array) $payload);
 
     if ($channel_id <= 0) {

@@ -5,7 +5,7 @@ module: collection_rows
 ---
 
 ## What happens to a record's rows when it is deleted?
-- Owner (2026-11-16): the rows are deleted with the record. `pg_submitted_form_delete()` reads the row ids first (`pg_coll_rows_held_ids()`), deletes the record, then each row through `pg_submitted_form_delete()` (`pg_coll_rows_delete_rows()`); the rows' file names join the returned list.
+- Owner (2026-11-16): the rows are deleted with the record. `pg_submitted_form_delete()` reads the row ids first (`pg_coll_rows_held_ids($ids, true)`: less a row another record still lists), deletes the record, then each row through `pg_submitted_form_delete()` (`pg_coll_rows_delete_rows()`); the rows' file names join the returned list.
 - A row that lists rows of its own takes them with it; a list pointing back at a deleted record finds nothing, so a loop ends.
 - Every path (record screen, Delete Selected, Delete All Forms, the API, the rows writer's removed row) goes through it.
 

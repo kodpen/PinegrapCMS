@@ -22,6 +22,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+
 /**
  * Whether the customer may cancel this placed order now, and if not, why.
  *
@@ -189,7 +192,7 @@ function pg_customer_order_cancel_lines($order_id)
     $lines = db_items(
         "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.ship_to_id, order_items.shipped_quantity,
             order_items.calendar_event_id, order_items.recurrence_number, " . $waits . " AS preorder_waits,
-            products.short_description, products.gift_card, products.membership_renewal, products.grant_private_access,
+            " . pg_order_line_title_sql() . " AS short_description, products.gift_card, products.membership_renewal, products.grant_private_access,
             products.private_folder, products.send_to_page, products.email_page, products.id AS product_row
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
@@ -400,18 +403,24 @@ function pg_customer_order_cancel_text(array $answer)
 }
 
 /**
- * pg_customer_order_cancel_text() for a page, with the link to the booking.
+ * pg_customer_order_cancel_text() for a page, with the link to the booking
+ * and, where the buyer can still withdraw from the order, to that page.
  *
- * @param array $answer
+ * @param array  $answer
+ * @param string $withdraw_url pg_withdrawal_order_url()
  * @return string HTML
  */
-function pg_customer_order_cancel_html(array $answer)
+function pg_customer_order_cancel_html(array $answer, $withdraw_url = '')
 {
     $html = h(pg_customer_order_cancel_text($answer));
 
     // The utilities keep the link's look where a theme colours every link.
     if (($html !== '') && ($answer['reason'] === 'booking') && ($answer['url'] !== '')) {
         $html .= ' <a class="alert-link text-reset text-decoration-underline" href="' . h($answer['url']) . '">' . h(lang('Open the booking\'s page')) . '</a>';
+    }
+
+    if (($html !== '') && ((string) $withdraw_url !== '')) {
+        $html .= ' <a class="alert-link text-reset text-decoration-underline" href="' . h($withdraw_url) . '">' . h(pg_withdrawal_online_label()) . '</a>';
     }
 
     return $html;
@@ -421,12 +430,13 @@ function pg_customer_order_cancel_html(array $answer)
  * The block the order page shows while it offers no cancel. It stands as
  * long as the reason does, so it has no close button.
  *
- * @param array $answer pg_customer_order_cancel_answer()
+ * @param array  $answer       pg_customer_order_cancel_answer()
+ * @param string $withdraw_url pg_withdrawal_order_url()
  * @return string HTML, '' when the order may be cancelled
  */
-function pg_customer_order_cancel_block(array $answer)
+function pg_customer_order_cancel_block(array $answer, $withdraw_url = '')
 {
-    $html = pg_customer_order_cancel_html($answer);
+    $html = pg_customer_order_cancel_html($answer, $withdraw_url);
 
     return ($html === '') ? '' : '<div class="alert alert-secondary" role="note"><i class="bi bi-info-circle me-1"></i>' . $html . '</div>';
 }

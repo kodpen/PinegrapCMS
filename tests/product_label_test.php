@@ -45,6 +45,7 @@ function product_label_test_data($ids)
 		eval('namespace PgProductLabel;
 			class Shop { public static $queries = 0; }
 			function pg_file_page_address($name) { return ($name === "") ? "" : "/" . $name; }
+			function pg_product_attribute_value_text($attribute_id, $label) { return $label . (($attribute_id == 2) ? " cm" : ""); }
 			function pg_product_attribute_several_sql($column) { return " AND " . $column . " NOT IN (9)"; }
 			function pg_product_pictures_read($names) { Shop::$queries++; return array("own" => array("front.jpg" => true), "tiles" => array("tile.png" => true)); }
 			function db_items($sql) {
@@ -52,7 +53,7 @@ function product_label_test_data($ids)
 				if (strpos($sql, "FROM products_attributes_xref") !== false) {
 					\pg_assert_contains("sort_order", $sql);
 					\pg_assert_contains("products_attributes_xref.attribute_id NOT IN (9)", $sql, "no attribute a product can have several of");
-					return array(array("product_id" => "3", "label" => "Red"), array("product_id" => "3", "label" => "XL"));
+					return array(array("product_id" => "3", "attribute_id" => "1", "label" => "Red"), array("product_id" => "3", "attribute_id" => "2", "label" => "12"));
 				}
 				return array(
 					array("id" => "3", "name" => "MUG-3", "short_description" => "Mug <big>", "price" => "123450", "image_name" => "front.jpg"),
@@ -76,7 +77,7 @@ function test_product_label_data_of_some_products()
 
 	pg_assert_same(array(3, 4, 5, 6), array_keys($labels), 'by product id');
 	pg_assert_same(array('sku', 'short_description', 'price', 'attributes', 'productImageSrc'), array_keys($labels[3]));
-	pg_assert_same('Red, XL', $labels[3]['attributes'], 'the options in their order');
+	pg_assert_same('Red, 12 cm', $labels[3]['attributes'], 'the options in their order, a number with its unit');
 	pg_assert_same('', $labels[4]['attributes'], 'none of another product');
 	pg_assert_same('Mug <big>', $labels[3]['short_description'], 'the label escapes it');
 	pg_assert_same('', $labels[4]['short_description'], 'an empty name is text');

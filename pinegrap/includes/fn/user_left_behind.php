@@ -60,7 +60,12 @@ function pg_user_scheduled_campaigns_sql($table, $last, $maker, $user_id, $colum
  */
 function pg_user_left_behind_queries($user_id, $workspace)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $id = (int) $user_id;
+
+    if ($workspace) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    }
 
     return array(
         'bookings' => array('booking_staff', 'user_id', "FROM bookings INNER JOIN booking_staff ON booking_staff.id = bookings.staff_id
@@ -72,9 +77,8 @@ function pg_user_left_behind_queries($user_id, $workspace)
         'tasks'   => array('ws_task_assignees', 'user_id', "FROM ws_task_assignees a INNER JOIN ws_tasks t ON t.id = a.task_id
             WHERE a.user_id = '" . $id . "' AND t.status IN ('todo', 'doing', 'waiting')" . ($workspace ? ' AND ' . ws_task_live_sql('t') : '')),
         'keys'    => array('api_apps', 'owner_user_id', "FROM api_apps WHERE owner_user_id = '" . $id . "' AND status = 'active'"),
-        'notes'   => array('ws_notes', 'owner_channel_id', "FROM ws_notes n WHERE n.user_id = '" . $id . "'" . ($workspace ? ws_note_own_sql('n') : '') . "
-            AND NOT EXISTS (SELECT 1 FROM ws_note_shares s WHERE s.note_id = n.id)"),
-        'tables'  => array('ws_wtables', 'channel_id', "FROM ws_wtables WHERE user_id = '" . $id . "' AND channel_id = 0 AND deleted_at = 0"),
+        'notes'   => array('ws_notes', 'owner_channel_id', 'FROM ws_notes WHERE ' . ((($id > 0) && $workspace) ? pg_privacy_own_notes_where(array($id), ws_note_channel_owner_ready()) : '1 = 0')),
+        'tables'  => array('ws_wtables', 'channel_id', "FROM ws_wtables WHERE " . ($workspace ? ws_wtable_own_sql($id) : "user_id = '" . $id . "' AND channel_id = 0") . ' AND deleted_at = 0'),
     );
 }
 
@@ -84,7 +88,8 @@ function pg_user_left_behind_queries($user_id, $workspace)
  *
  * @param int $user_id
  * @return int[] bookings, visits, flows, waiting, campaigns, tasks, keys,
- *               notes, tables, named (running flows of other people that
+ *               notes, tables, talks (conversations with the assistants),
+ *               named (running flows of other people that
  *               name the person)
  */
 function pg_user_left_behind($user_id)
@@ -100,6 +105,8 @@ function pg_user_left_behind($user_id)
 
     $counts['campaigns'] = (int) db_value(pg_user_scheduled_campaigns_sql('email_campaigns', 'last_modified_user_id', 'created_user_id', $id))
         + (pg_schema_has('sms_campaigns', 'updated_by') ? (int) db_value(pg_user_scheduled_campaigns_sql('sms_campaigns', 'updated_by', 'created_by', $id)) : 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+    $counts['talks'] = pg_privacy_own_talks_erase(array($id), false);
     $counts['named'] = 0;
 
     if ($workspace) {
@@ -108,6 +115,26 @@ function pg_user_left_behind($user_id)
     }
 
     return $counts;
+}
+
+/**
+ * How many notes nobody else can open these accounts have together, which
+ * go with them. Each account is asked by itself, as each is deleted by
+ * itself.
+ *
+ * @param int[] $user_ids
+ * @return int
+ */
+function pg_user_own_notes_count(array $user_ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
+    $count = 0;
+
+    foreach ($user_ids as $user_id) {
+        $count += pg_privacy_own_notes_erase(array($user_id), false);
+    }
+
+    return $count;
 }
 
 /**
@@ -161,8 +188,9 @@ function pg_user_left_behind_phrases($counts, $when, $hidden = array())
         'campaigns' => 'scheduled campaigns that are put on hold: {var:1}',
         'tasks'     => 'open tasks given to the account: {var:1}',
         'keys'      => 'application keys that stop working: {var:1}',
-        'notes'     => 'notes nobody else can open: {var:1}',
-        'tables'    => 'tables nobody can open any more: {var:1}',
+        'notes'     => 'Notes nobody else can open are deleted for good: {var:1}.',
+        'talks'     => 'Conversations with assistants are deleted for good: {var:1}.',
+        'tables'    => 'Tables whose new owner is asked for next: {var:1}.',
     );
     $phrases = array();
 
@@ -197,7 +225,12 @@ function pg_user_left_behind_text($counts, $hidden = array())
 {
     $phrases = pg_user_left_behind_phrases($counts, 'delete', $hidden);
 
-    return $phrases ? lang(array('string' => 'What is left behind: {var:1}.', 'vars' => implode('; ', $phrases))) : '';
+    // The notes and conversations go with the account and the tables are asked about next: a
+    // sentence of its own each.
+    $notes = trim(trim(($phrases['notes'] ?? '') . ' ' . ($phrases['talks'] ?? '')) . ' ' . ($phrases['tables'] ?? ''));
+    unset($phrases['notes'], $phrases['talks'], $phrases['tables']);
+
+    return trim(($phrases ? lang(array('string' => 'What is left behind: {var:1}.', 'vars' => implode('; ', $phrases))) : '') . ' ' . $notes);
 }
 
 /**
@@ -568,6 +601,26 @@ function pg_user_still_have_text(array $counts, $action = 'delete')
 }
 
 /**
+ * The selected users a deletion by this editor reaches: neither their own
+ * account nor a role they may not delete.
+ *
+ * @param array $editor   the signed-in user: id, role
+ * @param int[] $user_ids
+ * @return int[]
+ */
+function pg_user_deletable_ids($editor, array $user_ids)
+{
+    $ids = implode(',', array_filter(array_map('intval', $user_ids)));
+
+    if ($ids === '') {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values('SELECT user_id FROM user WHERE user_id IN (' . $ids . ") AND user_id != '" . (int) $editor['id'] . "'"
+        . (((int) $editor['role'] === 0) ? '' : " AND user_role > '" . (int) $editor['role'] . "'")));
+}
+
+/**
  * What the users list's Delete Selected adds to its question: one person's
  * things by amount, several people's by how many have them. Who the deletion
  * would skip (delete_users.php) is left out: one's own account and a role
@@ -589,8 +642,7 @@ function pg_user_delete_selected_question($editor, array $user_ids)
         return array('text' => '', 'cancel_text' => '', 'cancel_label' => '', 'link' => '', 'link_text' => '');
     }
 
-    $ids = db_values('SELECT user_id FROM user WHERE user_id IN (' . $ids . ") AND user_id != '" . (int) $editor['id'] . "'"
-        . (((int) $editor['role'] === 0) ? '' : " AND user_role > '" . (int) $editor['role'] . "'"));
+    $ids = pg_user_deletable_ids($editor, $user_ids);
 
     if (count($ids) === 1) {
         $has = pg_user_still_has((int) $ids[0], $editor);
@@ -604,6 +656,13 @@ function pg_user_delete_selected_question($editor, array $user_ids)
         $cancel_text = pg_user_still_have_text($has, 'cancel');
     }
 
+    // What cannot be undone is said before the delete; what is left behind is
+    // said after it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_tables_left.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+    $notes = pg_user_left_behind_text(array('notes' => pg_user_own_notes_count($ids), 'talks' => pg_privacy_own_talks_erase($ids, false), 'tables' => count(pg_user_tables_left($ids))));
+    $text = trim($notes . ' ' . $text);
+    $cancel_text = trim($notes . ' ' . $cancel_text);
     $way = pg_user_shown_records_way($has['records']);
 
     return array(

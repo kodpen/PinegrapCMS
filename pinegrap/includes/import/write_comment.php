@@ -6,9 +6,9 @@
  * comment of an export joins the thread of the record or page its post
  * became.
  *
- * - On a record it is written on the form's record page (its first form
- *   item view page), as the comments widget and add_comment.php write a
- *   record's comments; on a page, on the page itself.
+ * - On a record it is written on the form's record page, designed or
+ *   classic (item_page.php), as the comments widget and add_comment.php
+ *   write a record's comments; on a page, on the page itself.
  * - parent names the comment it answers by source key, so threads are kept
  *   once comments.parent_id is there; a parent not imported reads as none.
  * - A held comment is written unpublished, for the moderation screen.
@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/import/write_record.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/import/item_page.php');
 
 /**
  * A comment's text as the comments table keeps it: plain text, paragraphs
@@ -64,6 +65,69 @@ function pg_import_comment_target_problem($data, $target_id)
 }
 
 /**
+ * Where a comment goes and its text, or why it is not written: the writer
+ * and the check both ask it. In the check a post of the same file stands for
+ * the row the run will have made before the comment (its ids are 0 here).
+ *
+ * @param array $item
+ * @param array $import pg_import_get()
+ * @return array{reason:string,page_id:int,item_type:string,item_id:int,message:string}
+ */
+function pg_import_comment_place($item, $import)
+{
+    $data = (array) ($item['data'] ?? array());
+    $post_kind = (string) ($data['post_kind'] ?? '');
+    $post_key = (string) ($data['post'] ?? '');
+    $place = array('reason' => '', 'page_id' => 0, 'item_type' => '', 'item_id' => 0, 'message' => '');
+    $in_file = isset($import['check']['posts'][pg_import_check_post($post_kind, $post_key)]);
+    $target_id = (!$in_file && in_array($post_kind, array('record', 'page'), true)) ? pg_import_item_id(pg_import_related_ids($import), $post_kind, $post_key) : 0;
+    $problem = pg_import_comment_target_problem($data, $in_file ? 1 : $target_id);
+
+    if ($problem !== null) {
+        return array('reason' => $problem['reason']) + $place;
+    }
+
+    // The import made it, and somebody deleted it since; one in the Recycle
+    // Bin is still there.
+    if (!$in_file && !pg_import_item_there($post_kind, $target_id)) {
+        return array('reason' => lang('The post of this comment was deleted on this site since.')) + $place;
+    }
+
+    if ($post_kind === 'record') {
+        $form_page_id = $in_file ? 0 : (int) db_value("SELECT page_id FROM forms WHERE id = '" . $target_id . "'");
+        $place['page_id'] = (int) (pg_import_item_page($form_page_id, $target_id, true)['page_id'] ?? 0);
+        $place['item_type'] = 'submitted_form';
+        $place['item_id'] = $target_id;
+
+        if ($in_file ? empty($import['check']['item_page']) : ($place['page_id'] <= 0)) {
+            return array('reason' => lang('The form has no page that shows its records, so its comments have nowhere to go.')) + $place;
+        }
+    } else {
+        $place['page_id'] = $target_id;
+    }
+
+    $place['message'] = pg_import_comment_text((string) ($data['message'] ?? ''));
+
+    if ($place['message'] === '') {
+        $place['reason'] = lang('The comment is empty.');
+    }
+
+    return $place;
+}
+
+/**
+ * The check's question for one comment (pg_import_refusal()).
+ *
+ * @param array $item
+ * @param array $import pg_import_get()
+ * @return string
+ */
+function pg_import_precheck_comment($item, $import = array())
+{
+    return pg_import_comment_place($item, $import)['reason'];
+}
+
+/**
  * @param array $item
  * @param array $import pg_import_get()
  * @return array{result:string,id:int,reason:string}
@@ -72,37 +136,16 @@ function pg_import_write_comment($item, $import)
 {
     $data = (array) ($item['data'] ?? array());
     $related = pg_import_related_ids($import);
-    $post_kind = (string) ($data['post_kind'] ?? '');
-    $target_id = in_array($post_kind, array('record', 'page'), true) ? pg_import_item_id($related, $post_kind, (string) ($data['post'] ?? '')) : 0;
-    $problem = pg_import_comment_target_problem($data, $target_id);
+    $place = pg_import_comment_place($item, $import);
 
-    if ($problem !== null) {
-        return $problem;
+    if ($place['reason'] !== '') {
+        return array('result' => 'skipped', 'id' => 0, 'reason' => $place['reason']);
     }
 
-    if ($post_kind === 'record') {
-        $form_page_id = (int) db_value("SELECT page_id FROM forms WHERE id = '" . $target_id . "'");
-        $page_id = ($form_page_id > 0) ? (int) db_value("SELECT page_id FROM form_item_view_pages
-            WHERE custom_form_page_id = '" . $form_page_id . "' AND collection = 'a'
-            ORDER BY page_id LIMIT 1") : 0;
-        $item_type = 'submitted_form';
-        $item_id = $target_id;
-
-        if ($page_id <= 0) {
-            return array('result' => 'skipped', 'id' => 0, 'reason' => lang('The form has no page that shows its records, so its comments have nowhere to go.'));
-        }
-    } else {
-        $page_id = $target_id;
-        $item_type = '';
-        $item_id = 0;
-    }
-
-    $message = pg_import_comment_text((string) ($data['message'] ?? ''));
-
-    if ($message === '') {
-        return array('result' => 'skipped', 'id' => 0, 'reason' => lang('The comment is empty.'));
-    }
-
+    $page_id = $place['page_id'];
+    $item_type = $place['item_type'];
+    $item_id = $place['item_id'];
+    $message = $place['message'];
     $published = !empty($data['published']) ? '1' : '0';
     $time = (int) ($data['time'] ?? 0);
     $time = ($time > 0) ? $time : time();

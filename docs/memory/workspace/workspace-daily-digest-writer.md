@@ -9,6 +9,9 @@ description: The daily digest's writer where nobody chose one: Pinegrap AI when 
 ## Who writes it then?
 - The writer is Pinegrap AI when `ws_ai_ready()`, else Claude when `ws_claude_ready()`, else Pinegrap AI: `ws_digest_writer()` (pure), applied in `ws_digest_config()` through `ws_digest_with_writer()`, so "Written by", the row's line, Claude's summary and the dashboard card read one value.
 
+## Can a model assistant write it?
+- Yes, once it passed its test and is ready (`ws_digest_writers()`, `talk-assistants-list.md`): it reads with its own application and writes in a channel it was added to, Pinegrap AI on or off. It is never the default. One that is not ready any more stays shown as "not ready" and writes nothing.
+
 ## What does a Save store?
 - A Save stores what "Written by" shows. Off, picking another writer than the one shown sets `by` to the administrator saving (`ws_digest_by()`), so it reads as a choice; keeping Claude as shown does not.
 

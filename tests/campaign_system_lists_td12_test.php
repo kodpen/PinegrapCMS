@@ -25,7 +25,6 @@ function campaign_system_lists_td12_files()
 		'view_email_campaigns' => 'view_email_campaigns.php',
 		'view_email_campaign_profiles' => 'view_email_campaign_profiles.php',
 		'view_visitor_reports' => 'view_visitor_reports.php',
-		'view_not_found_log' => 'view_not_found_log.php',
 		'backups' => 'backups.php',
 		'cloudflare_dns' => 'cloudflare.php',
 		'database_engine' => 'database_engine.php',
@@ -44,11 +43,7 @@ function test_campaign_system_lists_td12_printed()
 		pg_assert_contains("pg_list_state('" . $list . "'", $source, $file . ': sort kept under its list name');
 		pg_assert_contains("pg_js_bundle_tags('assets/js/pg_list_table.min.js')", $source, $file . ': driver loaded');
 
-		if ($list !== 'view_not_found_log') {
-			// The 404 log keeps its server search, which also finds the
-			// addresses past the rows read.
-			pg_assert_contains("pg_list_table_search_box('" . $list . "')", $source, $file . ': search box');
-		}
+		pg_assert_contains("pg_list_table_search_box('" . $list . "')", $source, $file . ': search box');
 	}
 }
 

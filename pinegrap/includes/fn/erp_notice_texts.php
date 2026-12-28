@@ -202,7 +202,7 @@ function erp_notice_sentence($key, $vars = array())
         // Names neither number: the log is never deleted and the bell is
         // pushed to phones (erp_auto_invoice_tax_number_reason()).
         case 'tax_number_differs':
-            return lang('The tax number on the contact card is not the one on the account the invoice would be written to. Check them, then issue the invoice from the order\'s Invoice and delivery documents card.');
+            return lang('The tax number of the order is not the one on the account the invoice would be written to. Check them, then issue the invoice from the order\'s Invoice and delivery documents card.');
 
         // Values: the two totals as written.
         case 'total_mismatch':

@@ -29,7 +29,7 @@ module: local_order, subscription_renewal, subscription_own_currency, marketplac
 ## Which price goes to a marketplace?
 - The stored price, the rate beside it (`mp_product_vat_rate()`) as before; rules, floor and margin start from it. Turning the setting changes `mp_pricing_tax_key()` (" in" at its end), so the scheduled job sends again every listing whose price or tax it moves; one with an own price or without tax does not move.
 
-## What does not follow yet?
-- The invoice of a counter sale and of a renewal while the ERP is on (`erp_order_lines()`, PT5).
+## And their invoice?
+- With the ERP on, the invoice of a counter sale and of a renewal is what was paid, by the order's own mark (`erp/prices-with-tax-books.md`; confirmed 1, 2026-12-25).
 
 Related: docs/memory/commerce/prices-with-tax-rule.md, docs/memory/commerce/prices-with-tax-cart.md, docs/memory/commerce/marketplace-price.md, docs/memory/commerce/subscriptions-renewal-tax-rate.md

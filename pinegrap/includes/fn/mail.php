@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/Exception.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/PHPMailer.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/SMTP.php';
+// PgMailMessage: PHPMailer's message with its added headers folded, not encoded.
+require_once PG_FUNCTIONS_DIR . '/includes/mail/message.php';
 // pg_smtp_tls_prepare(), pg_smtp_tls_repair(): the SMTP connection's TLS.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php';
@@ -625,7 +627,7 @@ function send_comment_email_to_administrators($comment_id)
             } else {
                 $subject = lang(array('string' => 'A {var:1} has been added and published.', 'vars' => $comment_label_lowercase));
             }
-            $body = lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $comment_label_lowercase)) . ':' . "\n" . "\n" . lang('Display Name') . ': ' . $comment['name'] . "\n" . "\n" . pg_comment_parent_mail_line($parent) . pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $comment['message'] . "\n";
+            $body = lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $comment_label_lowercase)) . ':' . "\n" . "\n" . lang('Display Name') . ': ' . $comment['name'] . "\n" . "\n" . pg_comment_parent_mail_line(pg_comment_parent_told($parent, $comment['page_id'])) . pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $comment['message'] . "\n";
             // A record's comment on a designed page links with the record's ?r=,
             // as add_comment.php's own mail does; every comment shows and a
             // comments widget opens the page of the thread that holds this one.
@@ -768,10 +770,11 @@ function send_comment_email_to_custom_form_submitter($comment_id)
             // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
             // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
             // as before, with the markup in its System region.
+            pg_widget_load('comments');
             if (pg_comments_page_has_widget($comments_submitter_email_page_id)) {
-                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
+                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true, 'comment_id' => (int) $comment_id));
             } else {
-                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
+                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true));
             }
 
             return $body;
@@ -864,42 +867,56 @@ function send_comment_email_to_watchers($comment_id)
     // A form record its page would answer with 404 (a draft under the record
     // view's filters) is mailed to no watcher: the e-mail page draws it by
     // id, past those filters.
-    if (($email_page_id != '') && !pg_comment_watcher_record_live($item_type, ($item_type == 'submitted_form') ? pg_comment_record_view_state($page_id, $item_id) : null)) {
+    // A record that moved between pages of its form is followed on all of
+    // them, and a comment left behind goes out while another page shows it.
+    $record_state = (($email_page_id != '') && ($item_type == 'submitted_form')) ? pg_comment_record_view_state($page_id, $item_id) : null;
+    $record_thread = null;
+    if ($record_state !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+        $record_thread = pg_comment_record_mail($page_id, $item_id, $record_state);
+        $record_state = $record_thread['state'];
+    }
+    if (!pg_comment_watcher_record_live($item_type, $record_state)) {
         return;
     }
     // if the page to be e-mailed still exists, then continue to e-mail watchers
     if ($email_page_id != '') {
-        // get all watchers for this page and etc.
-        $query = "SELECT
+        if ($record_thread !== null) {
+            $watchers = pg_comment_record_watchers($page_id, $record_thread['form'], $record_thread['pages']);
+        } else {
+            // get all watchers for this page and etc.
+            $query = "SELECT
 
-                watchers.user_id,
+                    watchers.user_id,
 
-                watchers.email_address AS watcher_email_address,
+                    watchers.email_address AS watcher_email_address,
 
-                user.user_email AS user_email_address
+                    user.user_email AS user_email_address
 
-            FROM watchers
+                FROM watchers
 
-            LEFT JOIN user ON watchers.user_id = user.user_id
+                LEFT JOIN user ON watchers.user_id = user.user_id
 
-            WHERE
+                WHERE
 
-                (watchers.page_id = ?)
+                    (watchers.page_id = ?)
 
-                AND (watchers.item_id = ?)
+                    AND (watchers.item_id = ?)
 
-                AND (watchers.item_type = ?)";
-        $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $item_type)) or output_error(lang('Query failed.'));
-        $watchers = array();
-        // loop through all watchers in order to add them to array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $watchers[] = $row;
+                    AND (watchers.item_type = ?)";
+            $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $item_type)) or output_error(lang('Query failed.'));
+            $watchers = array();
+            // loop through all watchers in order to add them to array
+            while ($row = mysqli_fetch_assoc($result)) {
+                $watchers[] = $row;
+            }
         }
+        $home_pages = ($record_thread !== null) ? $record_thread['home'] : array();
         // Only a watcher who may open the page right now is written to, by
         // the page's own view rule: the e-mail carries the comment's text. A
         // record view for signed-in visitors needs a login like a folder.
-        $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null), function ($user_id) use ($page_folder) {
-            return pg_comment_watcher_can_view($page_folder, $user_id);
+        $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(pg_page_is_draft($page_folder) ? 'private' : get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null) && ((count($home_pages) === 0) || pg_comment_record_mail_opens($home_pages)), function ($user_id) use ($page_folder, $page_id, $home_pages) {
+            return pg_comment_watcher_can_view($page_folder, $user_id, $page_id) && ((count($home_pages) === 0) || pg_comment_record_mail_opens($home_pages, $user_id));
         });
         // Somebody the submitter e-mail tells of this comment is not told twice.
         $watchers = pg_comment_watchers_without($watchers, pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writer_user_id));
@@ -950,10 +967,11 @@ function send_comment_email_to_watchers($comment_id)
             // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
             // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
             // as before, with the markup in its System region.
+            pg_widget_load('comments');
             if (pg_comments_page_has_widget($comments_watcher_email_page_id)) {
-                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
+                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true, 'comment_id' => (int) $comment_id));
             } else {
-                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
+                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true));
             }
 
             return $body;
@@ -1625,18 +1643,36 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
             continue;
         }
 
-        if ($format !== 'html') {
-            $body = rtrim($body) . "\n\n^^" . $field['name'] . '^^';
-            continue;
-        }
-
-        $paragraph = '<p style="font-family: arial; font-size: 14px; text-align: center; margin: 15px 0; padding: 0 20px">^^' . $field['name'] . '^^</p>';
-        $at = strripos($body, '<div class="software_email_footer"');
-        $at = ($at === false) ? strripos($body, '</body>') : $at;
-        $body = ($at === false) ? $body . $paragraph : substr($body, 0, $at) . $paragraph . substr($body, $at);
+        $body = pg_mail_body_ended($body, $format, '^^' . $field['name'] . '^^');
     }
 
     return $body;
+}
+
+/**
+ * A mail's body with one more paragraph at its end, before the footer of a
+ * page. Pure.
+ *
+ * @param string $body
+ * @param string $format html or plain_text
+ * @param string $text   as the format takes it; '' leaves the body as it is
+ * @return string
+ */
+function pg_mail_body_ended($body, $format, $text)
+{
+    if ((string) $text === '') {
+        return $body;
+    }
+
+    if ($format !== 'html') {
+        return rtrim($body) . "\n\n" . $text;
+    }
+
+    $paragraph = '<p style="font-family: arial; font-size: 14px; text-align: center; margin: 15px 0; padding: 0 20px">' . $text . '</p>';
+    $at = strripos($body, '<div class="software_email_footer"');
+    $at = ($at === false) ? strripos($body, '</body>') : $at;
+
+    return ($at === false) ? $body . $paragraph : substr($body, 0, $at) . $paragraph . substr($body, $at);
 }
 
 // Create function that is used to see if auto email campaigns need to be created after a specific action has occurred
@@ -1651,6 +1687,8 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // order_id: Used by the order_abandoned, order_review_request and access_ending actions.
 // due_profile_id: The one profile the campaign is made of, now: the caller has
 // already counted its schedule (pg_access_ending_mails_run()).
+// purpose: 'commercial' or 'transactional' for the profiles of that purpose alone.
+// profile_id: The one profile to make a campaign of, on its own schedule.
 // contact_id: The ID of the contact that generated the action.
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
@@ -1658,6 +1696,7 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // opt-out still counts.
 // fields: An array of mail-merge fields (e.g. so ^^order_number^^ can be replaced in subject/body).
 // unless_named: Names of fields whose text is put at the end of the body when the profile's text does not use the field.
+// ending: A closure given the profile and the recipient's address; what it returns, as the profile's format takes it, is put at the end of the body.
 // data: An array of misc data that will be passed to get_page_content(), so custom PHP on page can
 // use the data.
 // subject: A closure that is given a profile's subject and returns the one to fill in, for a
@@ -1693,6 +1732,8 @@ function pg_auto_campaigns_write($properties)
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
         'due_profile_id'                   => 0,
+        'purpose'                          => '',
+        'profile_id'                       => 0,
         'contact_id'                       => '',
         'email_address'                    => '',
         'fields'                           => array(),
@@ -1705,7 +1746,8 @@ function pg_auto_campaigns_write($properties)
     $order_id = $properties['order_id'];
     $due_profile_id = (int) $properties['due_profile_id'];
     $contact_id = $properties['contact_id'];
-    $email_address = $properties['email_address'];
+    // An erased person has no address to write to.
+    $email_address = pg_privacy_shown_address($properties['email_address']);
     $fields = $properties['fields'];
     $data = $properties['data'];
     // If a contact id was not passed and there is no email address, then abort.
@@ -1796,6 +1838,10 @@ function pg_auto_campaigns_write($properties)
 
             " . (($due_profile_id > 0) ? "AND (email_campaign_profiles.id = '" . $due_profile_id . "')" : '') . "
 
+            " . (((int) $properties['profile_id'] > 0) ? "AND (email_campaign_profiles.id = '" . (int) $properties['profile_id'] . "')" : '') . "
+
+            " . (($properties['purpose'] !== '') ? "AND (email_campaign_profiles.purpose = '" . e($properties['purpose']) . "')" : '') . "
+
         ORDER BY email_campaign_profiles.name ASC");
     if ($action === 'calendar_event_reserved') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
@@ -1841,7 +1887,7 @@ function pg_auto_campaigns_write($properties)
         } else {
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
             // Get html for page.
-            $body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, $data));
+            $body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true) + (array) $data));
             // A link made with the editor's Link button to a field holding a whole address (^^review_url^^, ^^tracking_url^^, ...) was stored with http:// in front of it.
             $body = pg_mail_merge_address_hrefs($body);
             $body = pg_auto_campaign_page_translated($body);
@@ -1863,7 +1909,7 @@ function pg_auto_campaigns_write($properties)
 				    ' . $commercial_content . '
 				</div>
 				</body>';
-            $body = preg_replace('/<\/body>/i', $footer, $body);
+            $body = preg_replace('/<\/body>/i', pg_regex_replacement($footer), $body);
         }
         // No hard wrap: email() sends through PHPMailer, which encodes a line
         // over 998 characters as quoted-printable; a cut wrap split words,
@@ -1877,6 +1923,7 @@ function pg_auto_campaigns_write($properties)
                 'format' => $email_campaign_profile['format']
             ));
         }
+        $body = !empty($properties['ending']) ? pg_mail_body_ended($body, $email_campaign_profile['format'], $properties['ending']($email_campaign_profile, $email_address)) : $body;
         // Prepare start date and time for email campaign.
         // We start with the schedule base and then use the length of the schedule to calculate the start timestamp.
         // The calculated start timestamp goes back or forward at least the amount of the schedule length (e.g. 5 days)
@@ -2670,6 +2717,48 @@ function pg_mail_thread_headers($headers)
 }
 
 /**
+ * A header as the lines it is sent in, without the last line end: folded at
+ * its white space so that a line stays within 78 characters where it can, a
+ * word (an address, a message id) never broken. Pure.
+ *
+ * @param string $name
+ * @param string $value plain ASCII
+ * @param string $eol   the message's line end
+ * @return string '' for a value that is empty, holds a line break or another
+ *                control character, or has a word no line of 998 characters
+ *                (RFC 5322, section 2.1.1) takes: such a header is not sent
+ */
+function pg_mail_header_fold($name, $value, $eol)
+{
+    if (preg_match('/[^\x20-\x7E]/', $name . $value) === 1) {
+        return '';
+    }
+
+    $words = preg_split('/ +/', $value, -1, PREG_SPLIT_NO_EMPTY);
+
+    if (!$words) {
+        return '';
+    }
+
+    $lines = array();
+    $line = $name . ': ' . array_shift($words);
+
+    foreach ($words as $word) {
+        if (strlen($line) + 1 + strlen($word) <= 78) {
+            $line .= ' ' . $word;
+            continue;
+        }
+
+        $lines[] = $line;
+        $line = ' ' . $word;
+    }
+
+    $lines[] = $line;
+
+    return (max(array_map('strlen', $lines)) <= 998) ? implode($eol, $lines) : '';
+}
+
+/**
  * What stands in the BCC copy of a campaign mail where the customer's own
  * preferences or unsubscribe link was written out.
  *
@@ -2916,7 +3005,7 @@ function email($properties)
     $unanswered = false;
     $smtp_route = '';
 
-    $mail = new PHPMailer(true);
+    $mail = new PgMailMessage(true);
 
     // Why a message did not go is read by staff (the log, the mail queue, the
     // bell), also when a visitor's request sends it: every reason below is
@@ -3096,9 +3185,15 @@ function email($properties)
         // VERP: a queued or campaign message to one recipient carries a
         // signed token in its return path, so the bounce mailbox can tell
         // whose delivery failed (includes/fn/mail_bounces.php). Not through
-        // a connected account, whose provider sets its own return path.
+        // a connected account, whose provider sets its own return path. With
+        // PHP's mail() the token stands in a header (pg_mail_bounce_way()).
         if (!$connection && !empty($properties['bounce_ref']) && function_exists('pg_mail_bounce_return_path_for')) {
-            $mail->Sender = pg_mail_bounce_envelope($mail->Sender, pg_mail_bounce_return_path_for((string) $properties['bounce_ref'], $to));
+            $bounce_way = pg_mail_bounce_way($mail->Sender, pg_mail_bounce_return_path_for((string) $properties['bounce_ref'], $to), $mail->Mailer === 'mail');
+            $mail->Sender = $bounce_way['sender'];
+
+            if ($bounce_way['header'] !== '') {
+                $mail->addCustomHeader(pg_mail_bounce_header_name(), $bounce_way['header']);
+            }
         }
         if (!empty($header_reply_to)) {
             $mail->addReplyTo($header_reply_to);
@@ -3326,6 +3421,7 @@ function email($properties)
             $log .= pg_log_lang(array('string' => 'Body')) . ":\n" . $body;
         }
 
+        $log = pg_mail_failure_unnamed($log, $to, $properties);
         log_activity($log);
 
         // 'permanent' asks for the notice only when no later attempt can
@@ -3389,7 +3485,17 @@ function pg_mail_failure_body_shown($properties)
 {
     if (!is_array($properties)) return false;
     $format = isset($properties['format']) ? $properties['format'] : 'plain_text';
-    return ($format !== 'html') && empty($properties['secret']);
+    return ($format !== 'html') && empty($properties['secret']) && !isset($properties['unnamed']);
+}
+
+// The failure entry of a message whose recipient the site no longer keeps:
+// 'unnamed' => the word that stands for the address, wherever the entry or
+// the server's own answer in it has the address. Other entries stay as they
+// are. Pure.
+function pg_mail_failure_unnamed($log, $to, $properties)
+{
+    if (!is_array($properties) || !isset($properties['unnamed'])) return $log;
+    return str_ireplace(array_filter(array_map('strval', (array) $to), 'strlen'), (string) $properties['unnamed'], $log);
 }
 
 // Looks at 3 different areas of a submitted form in order to determine
@@ -3560,7 +3666,7 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
 
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($custom_form['submitter_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+                $body = get_page_content($custom_form['submitter_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true, 'form_id' => $form_id));
 
                 if ((int) $contact_id > 0) {
                     $body = pg_tr_email($body);
@@ -3658,7 +3764,7 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
 
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($custom_form['administrator_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+                $body = get_page_content($custom_form['administrator_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true, 'form_id' => $form_id));
                 $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
 
             }
@@ -3681,11 +3787,14 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
     }
 
     // Check if there are auto e-mail campaigns that should be
-    // created based on this custom form being submitted.
-    create_auto_email_campaigns(array(
-        'action' => 'custom_form_submitted',
-        'action_item_id' => $custom_form['page_id'],
-        'contact_id' => $contact_id));
+    // created based on this custom form being submitted. Those of a record
+    // with a fee order start at its payment (pg_form_payment_campaigns()).
+    if (!pg_form_payment_ready() || ((int) db_value("SELECT order_id FROM forms WHERE id = '" . (int) $form_id . "'") <= 0)) {
+        create_auto_email_campaigns(array(
+            'action' => 'custom_form_submitted',
+            'action_item_id' => $custom_form['page_id'],
+            'contact_id' => $contact_id));
+    }
 
     return true;
 }

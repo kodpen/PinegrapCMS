@@ -254,6 +254,7 @@ function ws_api_canvas_one_returns()
                 'picture'  => 'string',
                 'layers'   => 'integer',
                 'version'  => 'integer',
+                'warnings' => 'string[]',
             ),
             'page'    => array(
                 'size'      => 'integer',
@@ -419,6 +420,7 @@ function ws_api_canvas_one_present($viewer, $message)
                 'picture'  => $drawing['picture'],
                 'layers'   => count($drawing['layers']),
                 'version'  => $drawing['version'],
+                'warnings' => $drawing['warnings'],
             ),
             // The page part is read from its versions: the bytes of the
             // document itself are fetched by the page's own address.
@@ -637,6 +639,7 @@ function ws_api_canvases_drawing_put($params)
     $part = ws_canvas_part_message($found['message'], 'drawing');
 
     if ($part !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_starts.php');
         $words = ws_api_canvas_new_version($viewer, $part, $found['channel'], $params);
     } else {
         ws_api_canvas_part_check($params, lang('The canvas has a drawing now: read it again.'));
@@ -660,6 +663,8 @@ function ws_api_canvas_part_check($params, $changed)
         api_fail(409, 'conflict', $changed);
     }
 
+    pg_picture_load();
+
     if (!ws_canvas_parts_ready() || !pg_file_versions_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
@@ -675,6 +680,8 @@ function ws_api_canvas_part_check($params, $changed)
  */
 function ws_api_canvas_part_keep($message, $part, $file_id)
 {
+    pg_picture_load();
+
     if (!ws_canvas_part_add((int) $message['id'], $part, $file_id, ws_api_canvas_table_binder(ws_api_writer_app_id()))) {
         pg_file_versions_delete_file($file_id);
         ws_upload_discard($file_id);
@@ -738,8 +745,10 @@ function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
 {
     $agent = ws_api_canvas_agent($channel);
     $words = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_starts.php');
     $doc = ws_api_canvas_svg_doc($params, $channel, $agent, $words);
     $name = ws_canvas_file_name((string) $message['file_name']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
     $png = ws_canvas_blank_png($doc->artboard->width, $doc->artboard->height, $doc->artboard->background);
 
     api_dry_run_stop('created', 'workspace_canvas_part', array(
@@ -757,12 +766,15 @@ function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
 
     $why = '';
 
+    pg_picture_load();
+
     if (!pg_image_editor_canvas_keep((int) $stored['file_id'], $doc, (int) $viewer['id'], 'agent', false, 0, $why)) {
         ws_upload_discard($stored['file_id']);
         api_fail(503, 'service_unavailable', pg_image_editor_canvas_layers_why_text($why));
     }
 
     ws_api_canvas_part_keep($message, 'drawing', (int) $stored['file_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
     ws_canvas_draw_now(array('file_id' => (int) $stored['file_id']) + $message);
 
     return $words;

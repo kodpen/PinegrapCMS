@@ -198,7 +198,7 @@ function ws_picture_line_many($without, $count, $gone = 0)
     }
 
     return array(
-        'text' => lang(array('string' => 'On sale without a picture of their own once applied: {var:1} of {var:2} products.', 'vars' => array((int) $without, (int) $count))) . pg_product_pictures_gone_text($gone),
+        'text' => lang(array('string' => 'On sale without a picture of their own once applied: {var:1} of {var:2} product{suffix:2}.', 'vars' => array((int) $without, (int) $count), 'suffix' => array('', ((int) $count === 1) ? '' : 's'))) . pg_product_pictures_gone_text($gone),
         'url'  => pg_product_no_picture_list_url(),
         'link' => lang('Products on sale without a picture'),
     );
@@ -215,7 +215,7 @@ function ws_picture_line_many($without, $count, $gone = 0)
 function ws_picture_line_no_group_many($without, $count)
 {
     return ($without > 0)
-        ? lang(array('string' => 'In no product group once applied, so the shop\'s lists and its search do not show them: {var:1} of {var:2} products.', 'vars' => array((int) $without, (int) $count)))
+        ? lang(array('string' => 'In no product group once applied, so the shop\'s lists and its search do not show them: {var:1} of {var:2} product{suffix:2}.', 'vars' => array((int) $without, (int) $count), 'suffix' => array('', ((int) $count === 1) ? '' : 's')))
         : '';
 }
 

@@ -65,7 +65,7 @@ if ($type == 'record') {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
     $record = db_item(
-        "SELECT forms.id, page.page_folder
+        "SELECT forms.id, forms.page_id, page.page_folder
         FROM forms
         LEFT JOIN page ON page.page_id = forms.page_id
         WHERE forms.id = '" . (int) $id . "'");
@@ -74,7 +74,7 @@ if ($type == 'record') {
         exit(lang('Sorry, we could not find that record.'));
     }
 
-    if (($user['role'] > 2) && (!$user['manage_forms'] || !check_edit_access($record['page_folder']))) {
+    if (($user['role'] > 2) && (!$user['manage_forms'] || !pg_page_edit_access($record['page_id'], $record['page_folder']))) {
         log_activity(lang('access denied to forms'), $_SESSION['sessionusername']);
         exit(lang('Access denied.'));
     }
@@ -109,7 +109,7 @@ if ($type == 'page') {
         exit(lang('Sorry, we could not find that record.'));
     }
 
-    if (!check_edit_access($seo_page_folder)) {
+    if (!pg_page_edit_access($id, $seo_page_folder)) {
         log_activity(lang('access denied to SEO detail because user does not have access to page'), $_SESSION['sessionusername']);
         exit(lang('Access denied.'));
     }
@@ -153,7 +153,7 @@ if ($type == 'page') {
             page_id AS id,
             page_name AS name,
             seo_score,
-            " . (pg_seo_schema_ready() ? "seo_flags," : "'0' AS seo_flags,") . "
+            " . (pg_seo_schema_ready() ? "seo_flags, seo_checked_at," : "'0' AS seo_flags,") . "
             seo_analysis,
             seo_analysis_current
         FROM page
@@ -165,7 +165,7 @@ if ($type == 'page') {
             id,
             name,
             seo_score,
-            " . (pg_seo_schema_ready() ? "seo_flags," : "'0' AS seo_flags,") . "
+            " . (pg_seo_schema_ready() ? "seo_flags, seo_checked_at," : "'0' AS seo_flags,") . "
             seo_analysis,
             seo_analysis_current
         FROM products
@@ -177,7 +177,7 @@ if ($type == 'page') {
             id,
             name,
             seo_score,
-            " . (pg_seo_schema_ready() ? "seo_flags," : "'0' AS seo_flags,") . "
+            " . (pg_seo_schema_ready() ? "seo_flags, seo_checked_at," : "'0' AS seo_flags,") . "
             seo_analysis,
             seo_analysis_current
         FROM product_groups

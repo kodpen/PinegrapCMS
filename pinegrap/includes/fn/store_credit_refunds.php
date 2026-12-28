@@ -226,6 +226,24 @@ function pg_credit_refund_order_money(array $order, $amount)
 }
 
 /**
+ * The reason kept on the card of a refund. The customer reads it on their
+ * account and in the credit's mail, so it is in the site's language, not in
+ * the panel's of whoever gives the refund.
+ *
+ * @param string $order_number
+ * @param int    $return_id the return request, 0 for a cancelled order
+ * @return string
+ */
+function pg_credit_refund_reason($order_number, $return_id = 0)
+{
+    return pg_site_lang(function () use ($order_number, $return_id) {
+        return ((int) $return_id > 0)
+            ? lang(array('string' => 'Refund of return request #{var:1} of order #{var:2}', 'vars' => array((int) $return_id, (string) $order_number)))
+            : lang(array('string' => 'Refund of cancelled order #{var:1}', 'vars' => array((string) $order_number)));
+    });
+}
+
+/**
  * Issues the card of a refund: kind 'refund', never expiring, the site's
  * bonus on top of the part that earns it, in the base currency at the
  * order's rate (pg_credit_refund_card_base()).
@@ -308,7 +326,8 @@ function pg_credit_refund_cancel_mail_body($data)
  *                        (pg_refund_elsewhere_asks())
  * @return array ok, error, card_id, amount, credit, mailed; without that
  *               confirmation also code 'money_elsewhere' and elsewhere
- *               (pg_refund_elsewhere())
+ *               (pg_refund_elsewhere()); code 'refund_unclear' and attempt
+ *               (its id) while a refund attempt of the order is open
  */
 function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null, $money_elsewhere = null)
 {
@@ -362,6 +381,14 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     if (((string) $order['status'] !== 'cancelled') || !in_array((string) $order['refund_status'], array('manual_required', 'failed', 'pending'), true)) {
         return $fail(lang('This order is not waiting for a refund.'));
+    }
+
+    // An attempt nobody knows the end of may have sent this money already.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $attempt = pg_refund_attempt_open((int) $order['id']);
+
+    if ($attempt !== null) {
+        return array('code' => 'refund_unclear', 'attempt' => (int) $attempt['id']) + $fail(pg_refund_attempt_held_text($order, $attempt));
     }
 
     // A counter sale's user_id is the cashier: the credit is its buyer's.
@@ -419,6 +446,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     $release = function () use ($order, $erp_lock) {
         if ($erp_lock === 1) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             erp_order_invoice_lock((int) $order['id'], false);
         }
     };
@@ -465,7 +493,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     $order_number = pg_order_log_number($order);
     $issued = pg_credit_refund_issue($account_id, $amount,
-        'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate, pg_order_money_step((int) $order['id']));
+        pg_credit_refund_reason($order_number), (int) $staff_id, (int) $owed['payment'], $rate, pg_order_money_step((int) $order['id']));
 
     if ($issued['card_id'] <= 0) {
         if ($erp_on) {
@@ -549,8 +577,26 @@ function pg_credit_refund_cancel_rows($amount, $payment)
 }
 
 /**
+ * Where the e-mail of a cancelled order's refund given as store credit goes,
+ * '' when none can be sent.
+ *
+ * @param int $order_id
+ * @return string
+ */
+function pg_credit_refund_cancel_mail_to($order_id)
+{
+    if (!defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+
+    return pg_order_mail_address((int) $order_id);
+}
+
+/**
  * Tells the customer of a cancelled order that its refund became store
- * credit, at pg_order_mail_address(), through the mail queue.
+ * credit, at pg_credit_refund_cancel_mail_to(), through the mail queue.
  *
  * @param array $order  orders row
  * @param int   $amount the refund in minor units
@@ -559,10 +605,9 @@ function pg_credit_refund_cancel_rows($amount, $payment)
  */
 function pg_credit_refund_cancel_mail(array $order, $amount, $credit)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
-    $to = pg_order_mail_address((int) ($order['id'] ?? 0));
+    $to = pg_credit_refund_cancel_mail_to((int) ($order['id'] ?? 0));
 
-    if (($to === '') || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
+    if ($to === '') {
         return false;
     }
 

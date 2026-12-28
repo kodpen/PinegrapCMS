@@ -102,7 +102,7 @@ function test_order_rights_reader_course_member_orders()
 {
 	$source = _order_rights_reader_function('pg_course_member_orders');
 
-	pg_assert_contains('" . pg_order_rights_orders_sql($user_id) . "', $source, 'the account\'s site orders and the counter sales made to it');
+	pg_assert_contains('" . pg_order_given_orders_sql($user_id) . "', $source, 'the account\'s site orders and the counter sales made to it');
 	pg_assert_same(false, strpos($source, 'orders.user_id'), 'never by user_id here');
 }
 

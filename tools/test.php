@@ -23,9 +23,10 @@
  * pg_assert_same() (strict ===), pg_assert_true(), pg_assert_false() and
  * pg_assert_contains(); a failed assertion is counted and the test carries
  * on, an exception (or a PHP warning/notice, which is turned into one) ends
- * the test as ERROR. pinegrap/functions.php and the ERP money module are
- * already loaded; anything that queries the database belongs in a sandbox
- * check (tools/setup_sandbox.sh), not here.
+ * the test as ERROR. pinegrap/functions.php, the ERP money module the
+ * office files (pg_office_load()) and the picture files (pg_picture_load())
+ * are already loaded; anything that queries the database belongs in a
+ * sandbox check (tools/setup_sandbox.sh), not here.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -68,6 +69,16 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+
+// The office, the picture and the widget families' files, which functions.php
+// leaves to what uses them: many tests call them by name. That the product loads them on every way to them is read
+// from the code (tests/functions_manifest_load_test.php), not seen here.
+pg_office_load();
+pg_picture_load();
+
+foreach (array('accessibility', 'account', 'ad_region', 'affiliate_sign_up', 'billing_information', 'booking', 'calendar', 'cart', 'cart_link', 'cart_lists', 'catalog', 'checkout_lists', 'comments', 'data_view', 'error', 'express_order', 'folder_view', 'gallery', 'google_reviews', 'language', 'list_sources', 'menu', 'order_form', 'order_lists', 'order_preview', 'part_forms', 'photo_gallery', 'shipping_address', 'shipping_method', 'starters', 'tag_cloud', 'wishlist') as $family) {
+	pg_widget_load($family);
+}
 
 // -- assertions --------------------------------------------------------------
 

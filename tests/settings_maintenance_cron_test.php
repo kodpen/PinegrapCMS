@@ -72,11 +72,12 @@ function test_settings_maintenance_cron_rows()
 	pg_assert_same('Recommended: once a week', $rows['backup']['schedule'], 'its schedule');
 	pg_assert_same('With every run of the general job', $rows['hook']['schedule'], 'an inline job runs on every run');
 	pg_assert_same('pgset-cron-auto-backup-guide', pg_maintenance_cron_guide_id('auto_backup'), 'the drawer id');
+	pg_assert_contains('<li id="pgsub-cron-seo"', pg_maintenance_cron_list_html($rows, true), 'a row a link can land on');
 }
 
 function test_settings_maintenance_cron_steps()
 {
-	$job = array('label' => 'SEO structure', 'interval' => 86400, 'dispatch' => true);
+	$job = array('label' => 'HTML structure', 'interval' => 86400, 'dispatch' => true);
 	$steps = pg_maintenance_cron_steps('seo_analyze_job', $job, 'Linux', '/usr/local/bin/php -q /x/seo_analyze_job.php');
 
 	pg_assert_true(count($steps) >= 4, 'open, add, schedule, its note and the general job');

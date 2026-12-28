@@ -295,7 +295,7 @@ if (!$_POST && isset($record_import['main'])) {
             $liveform->mark_error('custom_form_page_id', lang('The selected custom form could not be found. Please choose a different custom form.'));
 
         // if user does not have access to custom form, prepare error
-        } elseif (check_edit_access($row['page_folder']) == false) {
+        } elseif (!pg_page_edit_access($custom_form_page_id, $row['page_folder'])) {
             log_activity(lang('access denied to import submitted forms because user does not have access to modify folder that custom form is in'), $_SESSION['sessionusername']);
             $liveform->mark_error('custom_form_page_id', lang('You do not have access to import submitted forms for that custom form. Please choose a different custom form.'));
 

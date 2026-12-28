@@ -267,6 +267,7 @@ function test_address_line_length_asks_about_the_ten_columns()
 	$script = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
 function lang($text) { return $text; }
+function pg_address_labels($country) { return array('city' => 'City', 'state' => 'State / Province'); }
 function pg_schema_column_type($table, $column)
 {
 	return (($table . '.' . $column) === $GLOBALS['short']) ? 'varchar(50)' : 'varchar(255)';

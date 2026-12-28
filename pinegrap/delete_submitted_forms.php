@@ -60,14 +60,14 @@ if (!empty($_POST['rows_count'])) {
     $rows_form_ids = array();
 
     foreach ((array) $form_ids as $form_id) {
-        $folder = db_item("SELECT page.page_folder AS folder_id FROM forms LEFT JOIN page ON forms.page_id = page.page_id WHERE forms.id = '" . (int) $form_id . "'");
+        $folder = db_item("SELECT forms.page_id, page.page_folder AS folder_id FROM forms LEFT JOIN page ON forms.page_id = page.page_id WHERE forms.id = '" . (int) $form_id . "'");
 
-        if ($folder && (check_edit_access($folder['folder_id']) == true)) {
+        if ($folder && (pg_page_edit_access($folder['page_id'], $folder['folder_id']))) {
             $rows_form_ids[] = (int) $form_id;
         }
     }
 
-    $rows_held = pg_coll_rows_held_ids($rows_form_ids);
+    $rows_held = pg_coll_rows_held_ids($rows_form_ids, true);
 
     $question = pg_coll_rows_delete_question(
         lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('submitted form(s)')))),
@@ -145,7 +145,7 @@ if ($form_ids) {
     // loop through all forms that were selected for deletion
     foreach ($form_ids as $form_id) {
         // get folder id so we can validate access to this form
-        $query = "SELECT page.page_folder as folder_id
+        $query = "SELECT forms.page_id, page.page_folder as folder_id
                  FROM forms
                  LEFT JOIN page ON forms.page_id = page.page_id
                  WHERE forms.id = ?";
@@ -160,7 +160,7 @@ if ($form_ids) {
         }
 
         // if user has access to edit this form's custom form then user has access to delete form
-        if (check_edit_access($row['folder_id']) == true) {
+        if (pg_page_edit_access($row['page_id'], $row['folder_id'])) {
             // The record with its files, signatures, views and comment thread.
             if (pg_submitted_form_delete($form_id, array('mail' => !empty($_POST['tell_customer']))) === false) {
                 output_error(lang('Query failed.'));

@@ -135,7 +135,7 @@ foreach ($statements as $row) {
 }
 
 if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . lang('No statement taken in yet.') . '</td></tr>';
+    $output_rows = pg_table_empty_row(5, lang('No statement taken in yet.'));
 }
 
 echo
@@ -194,7 +194,7 @@ pg_page_shell([
                             <div class="form-text">' . lang('Download the statement from internet banking as Excel (.xlsx or .xls), OpenDocument (.ods) or CSV and take it in as it is; the first sheet is read and the bank\'s title rows above the transactions are skipped. You choose the columns on the next screen; they are remembered for this bank account. A line already taken in is not added twice.') . ' ' . h(lang(array('string' => 'Up to {var:1} MB.', 'vars' => erp_upload_mb_text($statement_max)))) . '</div>
                         </div>
                         ' . pg_csv_set_field($liveform->get_field_value('encoding')) . '
-                        <button type="submit" class="btn btn-solid theme-primary w-100 mt-5"><i class="bi bi-upload me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Take in')) . '</span></button>
+                        <button type="submit" class="pg-button pg-button-fill w-100 mt-5"><i class="bi bi-upload" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Take in')) . '</span></button>
                         <p class="small fg-secondary mt-3 mb-0" role="status" aria-live="polite" data-erp-send-once-status></p>
                     </div>
                 </form>' : '') . '

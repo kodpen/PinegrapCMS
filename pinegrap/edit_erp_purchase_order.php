@@ -188,7 +188,7 @@ $action_button = function ($action, $label, $icon, $class, $confirm = '') use ($
     $look = (strpos($class, 'pg-button') === 0);
     return '<form method="post" action="' . $self_action . '" class="' . ($menu ? 'disable_shortcut' : 'd-inline') . '">' . get_token_field()
         . '<input type="hidden" name="id" value="' . $order_id . '" /><input type="hidden" name="erp_action" value="' . h($action) . '" />'
-        . '<button type="submit" class="' . (($menu || $look) ? '' : 'btn btn-sm ') . $class . '"' . (($confirm !== '') ? ' data-confirm-content="' . h($confirm) . '"' : '') . '><i class="bi ' . $icon . ($menu ? ' me-3' : ($look ? '' : ' me-1')) . '" aria-hidden="true"></i>' . $label . '</button></form>';
+        . '<button type="submit" class="' . (($menu || $look) ? '' : 'btn btn-sm ') . $class . '"' . (($confirm !== '') ? ' data-confirm-content="' . h($confirm) . '"' : '') . (($action === 'cancelled') ? ' data-confirm-cancels' : '') . '><i class="bi ' . $icon . ($menu ? ' me-3' : ($look ? '' : ' me-1')) . '" aria-hidden="true"></i>' . $label . '</button></form>';
 };
 
 // What has come against each line, and the invoices it came on.
@@ -264,7 +264,7 @@ if ($editable) {
                 <td>' . (int) $line['line_no'] . '</td>
                 <td class="text-break">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description']) . '</td>
                 <td class="text-end text-nowrap">' . $quantity($line['quantity'], $line['unit_code'] ?? '') . '</td>
-                <td class="text-end">' . $money($line['unit_price']) . '</td>
+                <td class="text-end">' . h(erp_price_out(erp_price_exact($line, 'unit_price'), (string) $order['currency'])) . '</td>
                 <td class="text-end">' . (((int) $line['discount_amount'] > 0) ? $money($line['discount_amount']) : '') . '</td>
                 <td class="text-end">' . h(erp_percent_text($line['tax_rate'])) . '</td>
                 <td class="text-end">' . $money($base + (int) $line['tax_total']) . '</td>
@@ -403,7 +403,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break">' . h((string) $mail['to_address'])
+                <td class="text-break">' . h(pg_privacy_shown_address($mail['to_address'], 'words'))
                     . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—') . '</td>
                 <td><span class="badge theme-' . h($mail_status[1]) . '">' . h($mail_status[0]) . '</span></td>
@@ -438,7 +438,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                     ' . erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
-                    <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
+                    <button type="submit" class="pg-button pg-button-sm pg-button-quiet"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
                     <span class="small fg-secondary" role="status" aria-live="polite" data-erp-send-once-status></span>
                 </div>
             </form>';

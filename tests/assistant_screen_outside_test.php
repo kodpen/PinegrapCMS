@@ -502,10 +502,10 @@ function test_assistant_screen_outside_looked_drawn()
 function node(tag) {
 	return {tag: tag, className: "", textContent: "", title: "", kids: [], appendChild: function (one) { this.kids.push(one); return one; }, addEventListener: function () {}};
 }
-global.window = {};
+global.window = global;
 global.document = {readyState: "loading", addEventListener: function () {}, createElement: node, createDocumentFragment: function () { return node("#"); }};
 JS;
-	$script .= "\n" . $js . "\n" . <<<'JS'
+	$script .= "\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_watch_switch.js') . "\n" . $js . "\n" . <<<'JS'
 var rows = window.pgAssistantWatching({on: "Watching"}, {id: "a", said: "X <i> looked, 1", before: "", name: "X <i>", after: " looked, 1"}, function () {}).kids;
 var empty = window.pgAssistantWatching({on: "Watching"}, null, function () {}).kids[1];
 console.log(JSON.stringify([rows[1].title, rows[1].kids.map(function (one) { return one.tag + ":" + one.textContent; }), empty.className, empty.kids.length]));

@@ -29,16 +29,17 @@ if (!defined('PG_ORDER_NOTE_MAX')) {
 
 /**
  * A typed note as it is stored: plain text without tags, its line breaks
- * kept, cut at PG_ORDER_NOTE_MAX letters. Pure.
+ * kept, cut at $max letters. Pure.
  *
  * Only what is written as a tag goes: "I <3 it", "< 5 kg", "<me@site.com>"
  * and "<https://…>" are words of the buyer, which strip_tags() would take
  * with everything after them.
  *
  * @param mixed $value
+ * @param int   $max the longest text, in letters
  * @return string '' for no note
  */
-function pg_order_note_text($value)
+function pg_order_note_text($value, $max = PG_ORDER_NOTE_MAX)
 {
     if (!is_scalar($value)) {
         return '';
@@ -61,7 +62,7 @@ function pg_order_note_text($value)
 
     $text = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text);
 
-    return rtrim(mb_substr(trim($text), 0, PG_ORDER_NOTE_MAX, 'UTF-8'));
+    return rtrim(mb_substr(trim($text), 0, $max, 'UTF-8'));
 }
 
 /**

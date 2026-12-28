@@ -253,7 +253,7 @@ function test_renewal_vat_id_paused_and_retried_rows()
 
 	$sql = pg_subscription_vat_rows_sql();
 	pg_assert_contains("s.status IN ('active', 'past_due') AND (s.next_charge_at > 0)", $sql);
-	pg_assert_contains('(o.tax_exempt = 1) AND (o.vat_id <> \'\')', $sql, 'reverse charge alone');
+	pg_assert_contains('(o.tax_exempt = 1) AND (o.vat_id NOT IN (\'\', \'*erased*\'))', $sql, 'reverse charge alone');
 }
 
 // The box's exemption stays for ever; a sale in the shop's own country is no

@@ -203,9 +203,9 @@ function pg_cart_quote_lines_clean($given)
  * @param array $lines    list of product_id, quantity (cart_quote_items)
  * @param array $products product id => products row (enabled, selection_type,
  *                        gift_card, inventory, inventory_quantity, backorder,
- *                        minimum_quantity, maximum_quantity)
+ *                        minimum_quantity, maximum_quantity, set_most)
  * @return array add (list of product_id, quantity), skipped (list of
- *               product_id, reason: missing | unavailable | stock)
+ *               product_id, reason: missing | unavailable | date | stock)
  */
 function pg_cart_quote_plan(array $lines, array $products)
 {
@@ -224,6 +224,12 @@ function pg_cart_quote_plan(array $lines, array $products)
 
         if (((string) ($product['enabled'] ?? '0') !== '1') || ((string) ($product['selection_type'] ?? '') === 'donation')) {
             $skipped[] = array('product_id' => $id, 'reason' => 'unavailable');
+            continue;
+        }
+
+        // A ticket of an event is sold with its date alone.
+        if (!empty($product['needs_date'])) {
+            $skipped[] = array('product_id' => $id, 'reason' => 'date');
             continue;
         }
 
@@ -249,6 +255,16 @@ function pg_cart_quote_plan(array $lines, array $products)
             $quantity = pg_product_form_pieces($product['form_quantity_type'], $quantity, 0);
         }
 
+        // And for the pieces of a part of a set, none when one set has more.
+        if (isset($product['set_most'])) {
+            $quantity = min($quantity, (int) $product['set_most']);
+        }
+
+        if ($quantity < 1) {
+            $skipped[] = array('product_id' => $id, 'reason' => 'unavailable');
+            continue;
+        }
+
         if (((int) ($product['inventory'] ?? 0) === 1) && ((int) ($product['backorder'] ?? 0) !== 1)) {
             $stock = (int) ($product['inventory_quantity'] ?? 0);
 
@@ -264,6 +280,27 @@ function pg_cart_quote_plan(array $lines, array $products)
     }
 
     return array('add' => $add, 'skipped' => $skipped);
+}
+
+/**
+ * What the link's page says of the products a plan left out because they are
+ * tickets of an event: a paragraph each, with the link to the event's page.
+ *
+ * @param array $skipped pg_cart_quote_plan()['skipped']
+ * @return string HTML, '' for none
+ */
+function pg_cart_quote_dates_html(array $skipped)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    $html = '';
+
+    foreach ($skipped as $line) {
+        if ($line['reason'] === 'date') {
+            $html .= '<p>' . pg_event_ticket_only_html(pg_event_ticket_only_refusal($line['product_id'])) . '</p>';
+        }
+    }
+
+    return $html;
 }
 
 /**
@@ -380,6 +417,11 @@ function pg_cart_quote_create_refusal($contact_id, $contact_found, array $clean,
                 'vars'   => (int) $line['product_id'])));
         }
 
+        // A ticket of an event is sold with its date alone.
+        if ((string) ($product['date_refusal'] ?? '') !== '') {
+            return array('code' => 'product_unavailable', 'field' => 'lines', 'error' => $product['date_refusal']);
+        }
+
         // A smaller limit of the product cuts the line in the cart, which
         // says so (pg_cart_quote_plan()).
         $quantity_refusal = pg_line_quantity_refusal_text($product, (int) $line['quantity'], 'quote');
@@ -422,11 +464,11 @@ function pg_cart_quote_open_refusal($quote, $now, $action)
  * is for, the cart or order it filled, and its lines as product ids and
  * quantities. Never the link: only its hash is kept. Pure.
  *
- * @param array $quote cart_quotes row
+ * @param array $quote cart_quotes row, and its order's order_number
  * @param array $lines list of product_id, quantity (pg_cart_quote_lines())
  * @param int   $now
- * @return array id, status, state, contact_id, order_id, valid_until (UTC,
- *               null for no end), items
+ * @return array id, status, state, contact_id, order_id, order_number (null
+ *               while it is a cart), valid_until (UTC, null for no end), items
  */
 function pg_cart_quote_event_payload(array $quote, array $lines, $now)
 {
@@ -439,13 +481,14 @@ function pg_cart_quote_event_payload(array $quote, array $lines, $now)
     $until = (int) ($quote['valid_until'] ?? 0);
 
     return array(
-        'id'          => (int) $quote['id'],
-        'status'      => (string) $quote['status'],
-        'state'       => pg_cart_quote_state($quote, $now),
-        'contact_id'  => (int) ($quote['contact_id'] ?? 0),
-        'order_id'    => (int) ($quote['order_id'] ?? 0),
-        'valid_until' => ($until > 0) ? gmdate('Y-m-d\TH:i:s\Z', $until) : null,
-        'items'       => $items,
+        'id'           => (int) $quote['id'],
+        'status'       => (string) $quote['status'],
+        'state'        => pg_cart_quote_state($quote, $now),
+        'contact_id'   => (int) ($quote['contact_id'] ?? 0),
+        'order_id'     => (int) ($quote['order_id'] ?? 0),
+        'order_number' => pg_event_number($quote['order_number'] ?? ''),
+        'valid_until'  => ($until > 0) ? gmdate('Y-m-d\TH:i:s\Z', $until) : null,
+        'items'        => $items,
     );
 }
 
@@ -496,6 +539,12 @@ function pg_cart_quote_create_check($contact_id, $lines, $valid_until, $now = nu
 
         foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, form, form_quantity_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, maximum_quantity FROM products WHERE id IN (" . implode(',', $ids) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
             $products[(int) $row['id']] = $row;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+        foreach (array_keys(pg_event_ticket_only(array_keys($products))) as $id) {
+            $products[$id]['date_refusal'] = pg_event_ticket_only_refusal($id);
         }
     }
 
@@ -593,7 +642,7 @@ function pg_cart_quote_open_check($quote_id, $action, $now = null)
  * quote that cannot be read is not announced.
  *
  * @param string    $event cart_quote.created | .applied | .ordered | .cancelled
- * @param int|array $quote the quote's id, or its cart_quotes row as it is now
+ * @param int|array $quote the quote's id, or its cart_quotes row as it is now with its order's order_number
  * @param array     $extra what the event adds to pg_cart_quote_event_payload()
  * @return void
  */
@@ -603,7 +652,7 @@ function pg_cart_quote_announce($event, $quote, $extra = array())
         return;
     }
 
-    $row = is_array($quote) ? $quote : db_item("SELECT * FROM cart_quotes WHERE id = '" . (int) $quote . "'");
+    $row = is_array($quote) ? $quote : db_item("SELECT cart_quotes.*, (SELECT order_number FROM orders WHERE orders.id = cart_quotes.order_id) AS order_number FROM cart_quotes WHERE id = '" . (int) $quote . "'");
 
     if (!is_array($row)) {
         return;
@@ -668,6 +717,18 @@ function pg_cart_quote_products(array $lines)
         $products[(int) $row['id']] = $row;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+    foreach (array_keys(pg_event_ticket_only(array_keys($products))) as $id) {
+        $products[$id]['needs_date'] = true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_piece_limit.php');
+
+    foreach (pg_bundle_piece_limits(array_keys($products)) as $id => $limit) {
+        $products[$id]['set_most'] = pg_bundle_piece_most($limit);
+    }
+
     return $products;
 }
 
@@ -689,7 +750,8 @@ function pg_cart_quote_cart_products($order_id)
  *
  * @param string $token
  * @return array state (open | ordered | expired | cancelled | invalid),
- *               lines (list of name, quantity), skipped (count), valid_until
+ *               lines (list of name, quantity), skipped (count), valid_until,
+ *               dates of an open one (pg_cart_quote_dates_html())
  */
 function pg_cart_quote_view($token)
 {
@@ -721,6 +783,7 @@ function pg_cart_quote_view($token)
     }
 
     $view['skipped'] = count($plan['skipped']);
+    $view['dates'] = pg_cart_quote_dates_html($plan['skipped']);
 
     return $view;
 }
@@ -864,8 +927,6 @@ function pg_cart_quote_order_completed($order_id)
         return;
     }
 
-    $order_number = null;
-
     // The order is complete by now: a failed write leaves the quote open
     // rather than stopping the rest of the completion. Each quote moves on
     // its own, so only one that moved is announced.
@@ -877,11 +938,7 @@ function pg_cart_quote_order_completed($order_id)
             continue;
         }
 
-        if ($order_number === null) {
-            $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
-        }
-
-        pg_cart_quote_announce('cart_quote.ordered', (int) $quote_id, array('order_number' => $order_number));
+        pg_cart_quote_announce('cart_quote.ordered', (int) $quote_id);
     }
 }
 
@@ -974,7 +1031,7 @@ function pg_cart_quote_lines_summary(array $lines, $shown = 3)
  * names both, or the one of them the contact has. The e-mail address is never
  * read: the list opens with the store's right alone. Pure.
  *
- * @param array $contact first_name, last_name, company
+ * @param array $contact first_name, last_name, company, business_country
  * @return string unescaped, '' when the contact has neither
  */
 function pg_cart_quote_contact_text(array $contact)
@@ -984,6 +1041,7 @@ function pg_cart_quote_contact_text(array $contact)
         'first_name' => $contact['first_name'] ?? '',
         'last_name'  => $contact['last_name'] ?? '',
         'company'    => $company,
+        'business_country' => $contact['business_country'] ?? '',
     ));
 
     return (($company === '') || ($name === $company)) ? $name : $name . ' · ' . $company;
@@ -1014,7 +1072,7 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
         $where[] = "q.id = '" . (int) $quote_id . "'";
     }
 
-    $rows = (array) db_items("SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, u.user_username AS creator
+    $rows = (array) db_items("SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, c.business_country, u.user_username AS creator
         FROM cart_quotes AS q
         LEFT JOIN contacts AS c ON c.id = q.contact_id
         LEFT JOIN user AS u ON u.user_id = q.created_by

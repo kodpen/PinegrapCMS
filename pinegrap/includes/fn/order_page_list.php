@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
@@ -207,9 +209,9 @@ function pg_order_page_list_type_sql($type)
 /**
  * The advanced filters: their conditions and the joins they need. The
  * order_items and ship_tos joins repeat an order, so every reader takes the
- * orders distinct.
+ * orders distinct. The card number is compared as $user is shown it.
  */
-function pg_order_page_list_advanced(array $state, $order_date_type)
+function pg_order_page_list_advanced(array $state, $order_date_type, $user = null)
 {
     $value = function ($name) use ($state) {
         return (string) ($state[$name] ?? '');
@@ -237,6 +239,8 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
         $columns[$name] = 'orders.' . $name;
     }
 
+    $columns['card_number'] = pg_order_card_number_sql($user);
+
     if (AFFILIATE_PROGRAM == true) {
         $columns['affiliate_code'] = 'orders.affiliate_code';
     }
@@ -261,21 +265,22 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
     }
 
     // order_items.product_name is the SKU (products.name); the name people
-    // know is products.short_description, so the filter matches either. A
+    // know is products.short_description, or the title the line keeps
+    // (pg_order_line_title_sql()), so the filter matches any of them. A
     // subquery, not a join: the order items exports read order_items
     // directly, without the order_items join.
     if ($value('product_name')) {
         $where .= ' AND (' . $like('order_items.product_name', $value('product_name'))
             . ' OR (order_items.product_id IN (SELECT products.id FROM products WHERE ' . $like('products.short_description', $value('product_name')) . '))'
-            . pg_order_list_bundle_name_sql("'" . escape(pg_list_like_pattern($value('product_name'))) . "'", pg_schema_has('order_item_components')) . ')';
+            . (pg_order_line_title_ready() ? ' OR ' . $like('order_items.product_title', $value('product_name')) : '')
+            . pg_order_list_bundle_name_sql("'" . escape(pg_list_like_pattern($value('product_name'))) . "'", pg_schema_has('order_item_components'), pg_order_part_title_ready()) . ')';
         $joins['order_items'] = ' LEFT JOIN order_items ON orders.id = order_items.order_id';
     }
 
-    // The methods the filter offers: none, the built-in ones it has always
-    // listed and each redirect driver's (pg_payment_driver_methods()).
+    // The methods the filter offers: none, and every one a checkout stores.
     $payment_method = (string) ($state['payment_method'] ?? 'any');
 
-    if (in_array($payment_method, array_merge(array('', 'Credit/Debit Card', 'PayPal Express Checkout', 'Offline Payment'), array_keys(pg_payment_driver_methods())), true)) {
+    if (in_array($payment_method, array_merge(array(''), pg_payment_method_values()), true)) {
         $where .= " AND (orders.payment_method = '" . escape($payment_method) . "')";
     }
 
@@ -375,6 +380,8 @@ function pg_order_page_list_filter(array $state, $user)
     }
 
     if ($filter['profit_on']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
         $filter['type'] .= ' ' . erp_order_profit_filter_sql((string) ($state['profit'] ?? ''));
     }
 
@@ -452,7 +459,7 @@ function pg_order_page_list_filter(array $state, $user)
 
     // The orders without a ship date have read the shipping status above.
     $advanced = $advanced_on
-        ? pg_order_page_list_advanced((($date_type === 'no_ship_date') ? array('shipping_status' => 'any') : array()) + $state, $date_type)
+        ? pg_order_page_list_advanced((($date_type === 'no_ship_date') ? array('shipping_status' => 'any') : array()) + $state, $date_type, $user)
         : array('where' => '', 'joins' => array_fill_keys(array('order_items', 'ship_tos', 'billing_states', 'billing_countries', 'shipping_states', 'shipping_countries'), ''));
     $filter['where'] .= $advanced['where'];
     $filter['joins'] = $advanced['joins'];
@@ -584,9 +591,11 @@ function pg_order_page_list_amount_term($term, array $separators, $symbol)
  *                           first: a counter sale's pill stands over any other
  * @param string $cards      pg_order_gift_card_redeemed_sql(): an order of
  *                           total 0 they gave anything of was paid by them
+ * @param string $cancelled_received pg_counter_sale_cancel_received_sql(), ''
+ *                           while the payment of counter sales is not recorded
  * @return string a CASE; '' for no pill
  */
-function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refund, $short, $awaiting, $cod = '', $part = '', $received = '', $cards = '0')
+function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refund, $short, $awaiting, $cod = '', $part = '', $received = '', $cards = '0', $cancelled_received = '')
 {
     $unknown = $paid_known ? pg_transfer_payment_unknown_sql() : '';
 
@@ -602,6 +611,7 @@ function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refund, 
         . " WHEN orders.payment_method = 'Offline Payment' THEN 'offline' ELSE 'paypal' END"
         . ' WHEN ' . $refund . " = 'refunded' THEN 'refunded' WHEN " . $refund . " = 'partly' THEN 'partly' WHEN " . $on_account . " <> 0 THEN 'account'"
         . (($unknown !== '') ? ' WHEN ' . $unknown . " THEN ''" : '')
+        . (($paid_known && ($cancelled_received !== '')) ? " WHEN orders.type = 'local' AND orders.status = 'cancelled' AND orders.paid_at = 0 THEN CASE WHEN " . $cancelled_received . " >= orders.total THEN 'paid' WHEN " . $cancelled_received . " > 0 THEN '' ELSE 'not_received' END" : '')
         . ($paid_known ? " WHEN orders.status = 'cancelled' AND orders.paid_at = 0 AND ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ' OR ' . pg_order_card_uncharged_sql() . ") THEN 'not_received'" : '')
         . " ELSE 'paid' END";
 }
@@ -635,8 +645,9 @@ function pg_order_page_list_pill_search(array $filter)
 
     $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, pg_order_refund_state_sql(), $short, $quick('awaiting_payment'),
         pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '',
-        ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id')) : '',
-        pg_counter_sale_payment_recorded() ? pg_counter_sale_received_sql() : '', pg_order_gift_card_redeemed_sql());
+        ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id'), pg_order_cancel_received_ready()) : '',
+        pg_counter_sale_payment_recorded() ? pg_counter_sale_received_sql(pg_order_cancel_received_ready()) : '', pg_order_gift_card_redeemed_sql(),
+        pg_counter_sale_payment_recorded() ? pg_counter_sale_cancel_received_sql(pg_order_cancel_received_ready()) : '');
 
     // An address counts as begun with a parcel that left the shop or a counted
     // line partly sent.
@@ -719,13 +730,13 @@ function pg_order_page_list_search(array $filter)
     $amount = 'FORMAT(' . pg_order_page_list_amount_sql() . ' / 100, 2)';
     $columns = array(
         'orders.order_number',
-        pg_order_page_list_customer_sql(),
-        'orders.billing_first_name',
-        'orders.billing_last_name',
+        pg_name_search_column(pg_order_page_list_customer_sql()),
+        pg_name_search_column('orders.billing_first_name'),
+        pg_name_search_column('orders.billing_last_name'),
         // The product the Products cell names: the first line's.
-        "(SELECT COALESCE(NULLIF(line_product.short_description, ''), line.product_name) FROM order_items AS line LEFT JOIN products AS line_product ON line_product.id = line.product_id"
+        "(SELECT " . pg_order_line_name_sql('line', 'line_product') . " FROM order_items AS line LEFT JOIN products AS line_product ON line_product.id = line.product_id"
             . ' WHERE line.order_id = orders.id' . pg_order_item_active_sql('line') . ' ORDER BY line.id LIMIT 1)',
-        'user.user_username',
+        pg_name_search_column('user.user_username'),
         'orders.tracking_code',
         // The parcels' numbers, which a carrier's list and a customer's call
         // name; the Action cell opens them.
@@ -777,6 +788,11 @@ function pg_order_page_list_rows(array $records, array $filter, array $quick_edi
 {
     $ids = array_column($records, 'id');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    if ($filter['profit_on']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
+    }
+
     $context = array(
         'proofs' => pg_order_proofs_waiting($ids),
         'cart_totals' => pg_order_list_cart_totals($records),
@@ -879,6 +895,9 @@ function pg_order_page_list_row(array $row, array $context)
     }
 
     if ($context['profit_on']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
+
         // The profit is counted in the base currency whatever the order's.
         $cells['profit'] = pg_list_cell(erp_order_profit_list_cell($context['profits'][$id] ?? null));
 
@@ -944,6 +963,7 @@ function pg_order_page_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_orders',
+        'records' => 'order',
         'columns' => pg_order_page_list_columns($filter['profit_on'], $quick_edit),
         'from' => $from,
         'where' => str_replace('?', "' ? '", $where),

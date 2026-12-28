@@ -5,8 +5,7 @@
  * Tests for how the Workspace's Pinegrap AI loop (includes/workspace/ai.php)
  * reads the gateway's refusal for the licence's allowance (HTTP 429,
  * quota_exceeded, with its reason and Retry-After), the sentence the asker is
- * shown for it, the answer an earlier step already wrote, and the asker's
- * own name dropped from the start of a channel answer.
+ * shown for it, and the answer an earlier step already wrote.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -114,25 +113,13 @@ function test_workspace_ai_allowance_written_answer_is_found()
 	pg_assert_same('', ws_ai_written_answer(array('messages' => array(array('role' => 'assistant', 'content' => 'functions.read_record({"kind":"order"})')))), 'a tool call written as words');
 }
 
-function test_workspace_ai_mention_drops_the_askers_plain_name()
+// The attempt given back while the licence's other calls run: the column is
+// unsigned, and one taken off a count that an edit set back to 0 fails the
+// query before GREATEST(…, 0) reads it.
+function test_workspace_ai_allowance_attempt_given_back_never_below_zero()
 {
-	$asker = array('username' => 'admin', 'name' => 'Ayşe Kaya');
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
-	pg_assert_same('Bugün 12 sipariş var.', ws_ai_drop_asker_name('@admin Bugün 12 sipariş var.', $asker), 'the user name');
-	pg_assert_same('Bugün 12 sipariş var.', ws_ai_drop_asker_name('@ADMIN, Bugün 12 sipariş var.', $asker), 'any case, a comma');
-	pg_assert_same('Bugün 12 sipariş var.', ws_ai_drop_asker_name('@admin: Bugün 12 sipariş var.', $asker), 'a colon');
-	pg_assert_same('Bugün 12 sipariş var.', ws_ai_drop_asker_name('@Ayşe Kaya Bugün 12 sipariş var.', $asker), 'the name');
-	pg_assert_same('Bugün 12 sipariş var.', ws_ai_drop_asker_name('@ayşe kaya, Bugün 12 sipariş var.', $asker), 'the name in any case');
-}
-
-function test_workspace_ai_mention_keeps_everything_else()
-{
-	$asker = array('username' => 'admin', 'name' => 'Ayşe Kaya');
-
-	pg_assert_same('<@user:4> Bugün 12 sipariş var.', ws_ai_drop_asker_name('<@user:4> Bugün 12 sipariş var.', $asker), 'a tag');
-	pg_assert_same('@mehmet Bugün 12 sipariş var.', ws_ai_drop_asker_name('@mehmet Bugün 12 sipariş var.', $asker), 'someone else');
-	pg_assert_same('Bugün @admin 12 sipariş açtı.', ws_ai_drop_asker_name('Bugün @admin 12 sipariş açtı.', $asker), 'in the middle');
-	pg_assert_same('@administrator Bugün.', ws_ai_drop_asker_name('@administrator Bugün.', $asker), 'a longer name that starts the same');
-	pg_assert_same('@admin', ws_ai_drop_asker_name('@admin', $asker), 'nothing after it: kept');
-	pg_assert_same('@admin Bugün.', ws_ai_drop_asker_name('@admin Bugün.', array('username' => '', 'name' => '')), 'no names');
+	pg_assert_contains('ai_attempts = IF(ai_attempts > 0, ai_attempts - 1, 0)', $source);
+	pg_assert_true(strpos($source, 'GREATEST(ai_attempts - 1') === false, 'no difference is taken before the count is asked');
 }

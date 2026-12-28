@@ -6,7 +6,8 @@
  * the page as the proposal leaves it is read for links that lead nowhere,
  * pictures and files that are not there, data bound to a page that is gone
  * and components left unfinished (a shared component that no longer
- * exists, a place's values no field takes, sample text left in).
+ * exists, a place's values no field takes, sample text left in, a tab with
+ * no pane).
  *
  * Only what the proposal brings is held against it: a problem the page
  * already had before the change is not its problem. The check is a script,
@@ -42,17 +43,22 @@ function pg_design_ai_check_kinds()
 /**
  * What a tree holds that the check reads: links (href, bound page id),
  * files (pictures' sources, file addresses in the page CSS), data (bound
- * elements), components (shared components placed, sample text) and the
- * element ids an anchor can reach. The inside of a shared_ref is the
- * component's, never the page's.
+ * elements), components (shared components placed, sample text), tabs
+ * (pg_design_ai_check_tab()) and the element ids an anchor can reach. The
+ * inside of a shared_ref is the component's, never the page's.
  *
  * @param array $tree
- * @return array links, files, data, components, texts, anchors
+ * @return array links, files, data, components, texts, anchors, tabs,
+ *               scripted (a raw HTML element brings a script)
  */
 function pg_design_ai_check_collect($tree)
 {
-    $out = array('links' => array(), 'files' => array(), 'data' => array(), 'components' => array(), 'texts' => array(), 'anchors' => array());
-    $walk = function ($node) use (&$walk, &$out) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
+    $out = array('links' => array(), 'files' => array(), 'data' => array(), 'components' => array(), 'texts' => array(), 'anchors' => array(),
+        'tabs' => array(), 'scripted' => false);
+    // $in: '' | tabs (inside a .nav-tabs list) | island (a widget's inside).
+    $walk = function ($node, $in = '') use (&$walk, &$out) {
         if (!is_array($node)) {
             return;
         }
@@ -96,13 +102,21 @@ function pg_design_ai_check_collect($tree)
             $out['data'][] = array('node' => $id, 'keys' => array_keys($bound), 'page_id' => $page_id);
         }
 
+        $island = function_exists('pg_design_ai_island_kind') && (pg_design_ai_island_kind($node) !== '');
+        $in = $island ? 'island' : ((($in === '') && preg_match('/(^|\s)nav-tabs(\s|$)/', pg_design_ai_check_word($props['cssClass'] ?? ''))) ? 'tabs' : $in); /* @pg-site-output */
+        $tab = (($in !== 'island') && !isset($bound['href'])) ? pg_design_ai_check_tab($type, $props, $attrs, $in === 'tabs') : null;
+
+        if ($tab) {
+            $out['tabs'][] = array('node' => $id, 'words' => pg_design_ai_check_tree_words($node) ?: ($attrs['aria-label'] ?? '')) + $tab;
+        }
+
         // A link's address: its own prop, else the one in its attributes. A
         // Bootstrap toggle opens a part of the page, never an address; one
         // bound to the data gets its address from there.
         $href = isset($props['href']) && is_scalar($props['href']) ? (string) $props['href'] : '';
         $href = (trim($href) !== '') ? $href : (isset($attrs['href']) ? $attrs['href'] : null);
 
-        if (($href !== null || pg_design_ai_check_is_link($type, $props)) && !isset($attrs['data-bs-toggle']) && !isset($bound['href']) && !isset($bound['action'])) {
+        if (!$tab && ($href !== null || pg_design_ai_check_is_link($type, $props)) && !isset($attrs['data-bs-toggle']) && !isset($bound['href']) && !isset($bound['action'])) {
             $out['links'][] = array('node' => $id, 'href' => (string) $href);
         }
 
@@ -115,6 +129,10 @@ function pg_design_ai_check_collect($tree)
         // The links written in a text, and the element ids its markup
         // gives (<h2 id="faq">), which a #name link reaches.
         foreach (array('text', 'html') as $key) {
+            if (isset($props[$key]) && is_string($props[$key]) && (stripos($props[$key], '<script') !== false)) {
+                $out['scripted'] = true;
+            }
+
             if (isset($props[$key]) && is_string($props[$key]) && (stripos($props[$key], '<a') !== false)) {
                 foreach (pg_design_ai_check_text_links($props[$key]) as $one) {
                     $out['links'][] = array('node' => $id, 'href' => $one);
@@ -141,14 +159,14 @@ function pg_design_ai_check_collect($tree)
 
         // The words a visitor reads, for sample text left in; an island's
         // words are the widget's or the component's.
-        $words = (function_exists('pg_design_ai_island_kind') && (pg_design_ai_island_kind($node) !== '')) ? '' : pg_design_ai_check_words($props);
+        $words = $island ? '' : pg_design_ai_check_words($props);
 
         if ($words !== '') {
             $out['texts'][] = array('node' => $id, 'text' => $words);
         }
 
         foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
-            $walk($child);
+            $walk($child, $in);
         }
     };
 
@@ -206,6 +224,77 @@ function pg_design_ai_check_attrs($props)
     }
 
     return $out;
+}
+
+/**
+ * A tab of the page: a role="tab" element, a Bootstrap tab toggle or a button
+ * of a .nav-tabs list. None is a control that opens something else, one that
+ * is switched off, one with a script of its own, and a link that leads to a
+ * page or to an anchor (it is read as a link). Pure.
+ *
+ * @param string $type
+ * @param array  $props
+ * @param array  $attrs pg_design_ai_check_attrs()
+ * @param bool   $listed inside a .nav-tabs list
+ * @return array|null pane (the element id it shows, '' for none), toggle
+ *                    (Bootstrap works it: its target is all it goes by)
+ */
+function pg_design_ai_check_tab($type, $props, $attrs, $listed)
+{
+    $toggle = strtolower(trim($attrs['data-bs-toggle'] ?? ''));
+    $tag = ($type === 'semantic') ? strtolower(pg_design_ai_check_word($props['tag'] ?? '')) : '';
+
+    if (($toggle !== '') ? !in_array($toggle, array('tab', 'pill', 'list'), true)
+        : ((strtolower(trim($attrs['role'] ?? '')) !== 'tab') && !($listed && ($tag === 'button')))) {
+        return null;
+    }
+
+    if (isset($attrs['disabled']) || isset($attrs['data-bs-slide-to']) || preg_match('/(^|\s)disabled(\s|$)/', pg_design_ai_check_word($props['cssClass'] ?? ''))
+        || preg_grep('/^on[a-z]+$/', array_keys($attrs))) {
+        return null;
+    }
+
+    $href = trim(pg_design_ai_check_word($props['href'] ?? ''));
+    $href = ($href !== '') ? $href : trim($attrs['href'] ?? '');
+    $target = trim($attrs['data-bs-target'] ?? '');
+
+    if (($target === '') && ($href !== '') && ($href !== '#')) {
+        if ($toggle === '') {
+            return null;
+        }
+
+        $target = $href;
+    }
+
+    // Any other selector than an id may name an element of a widget.
+    if (($target !== '') && ($target !== '#') && !preg_match('/^#[^\s.:>\[#]+$/', $target)) {
+        return null;
+    }
+
+    $pane = ltrim($target, '#');
+
+    if (($pane === '') && ($toggle === '')) {
+        $pane = trim($attrs['aria-controls'] ?? '');
+    }
+
+    return array('pane' => $pane, 'toggle' => ($toggle !== ''));
+}
+
+/**
+ * The words of an element with those of what it holds. Pure.
+ *
+ * @param array $node
+ * @return string
+ */
+function pg_design_ai_check_tree_words($node)
+{
+    $words = array(pg_design_ai_check_words(is_array($node['props'] ?? null) ? $node['props'] : array()));
+
+    foreach (is_array($node['children'] ?? null) ? $node['children'] : array() as $child) {
+        $words[] = is_array($child) ? pg_design_ai_check_tree_words($child) : '';
+    }
+
+    return trim(preg_replace('/\s+/u', ' ', implode(' ', $words)));
 }
 
 /**
@@ -356,7 +445,8 @@ function pg_design_ai_check_patterns($rows, $now)
  *                     (pg_link_resolve_env()), languages (prefix =>
  *                     code), pages (page id => true: the pages a link by id
  *                     may name), components (shared component id => its
- *                     tree; a missing id is gone)
+ *                     tree; a missing id is gone), scripted (the page or its
+ *                     design brings a script of its own)
  * @return array counts (kind => how many were read), problems (kind,
  *               code, value, node)
  */
@@ -456,6 +546,14 @@ function pg_design_ai_check_findings($found, $known)
 
         if (!empty(pg_co_leftovers($components[$one['id']], $one['place']))) {
             $add('components', 'place_left', ($one['name'] !== '') ? $one['name'] : (string) $one['id'], $one['node']);
+        }
+    }
+
+    // Tabs without Bootstrap's toggle may be worked by a script of the page:
+    // only the browser sees whether they are.
+    foreach ($found['tabs'] as $one) {
+        if ((($one['pane'] === '') || !isset($anchors[$one['pane']])) && ($one['toggle'] || (!$found['scripted'] && empty($known['scripted'])))) {
+            $add('components', 'tab_no_pane', pg_design_ai_cut_words($one['words'], 60), $one['node']);
         }
     }
 
@@ -568,9 +666,10 @@ function pg_design_ai_check_result($before, $after)
  *
  * @param array $before the page's tree
  * @param array $after  the tree with the change made
+ * @param int   $page_id the page, for whether it brings a script of its own
  * @return array see pg_design_ai_check_result()
  */
-function pg_design_ai_check($before, $after)
+function pg_design_ai_check($before, $after, $page_id = 0)
 {
     $env = pg_link_resolve_env();
     $found_before = pg_design_ai_check_collect($before);
@@ -583,6 +682,7 @@ function pg_design_ai_check($before, $after)
         'languages' => function_exists('pg_tr_prefix_map') ? (array) pg_tr_prefix_map() : array(),
         'pages' => array(),
         'components' => array(),
+        'scripted' => in_array(false, array_column($found_after['tabs'], 'toggle'), true) && pg_design_ai_check_scripted($page_id),
     );
 
     $page_ids = array();
@@ -678,6 +778,28 @@ function pg_design_ai_check($before, $after)
 }
 
 /**
+ * Does a page or its design bring a script of its own, beside Bootstrap's?
+ *
+ * @param int $page_id
+ * @return bool
+ */
+function pg_design_ai_check_scripted($page_id)
+{
+    $row = ($page_id > 0) ? db_item("SELECT page.page_custom_js, style.style_custom_js FROM page LEFT JOIN style ON page.page_style = style.style_id
+        WHERE page.page_id = '" . (int) $page_id . "' LIMIT 1") : null;
+
+    foreach (is_array($row) ? $row : array() as $text) {
+        foreach ((array) pg_design_asset_list((string) $text) as $entry) {
+            if (is_array($entry) && (($entry['enabled'] ?? true) !== false) && !pg_design_asset_is_sentinel($entry) && (($entry['type'] ?? 'js') !== 'json') && (trim(pg_design_ai_check_word($entry['content'] ?? '')) !== '')) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
  * One problem in a person's words.
  *
  * @param array $problem kind, code, value
@@ -704,6 +826,8 @@ function pg_design_ai_check_problem_text($problem)
             return lang(array('string' => 'The shared component “{var:1}” no longer exists', 'vars' => array($value)));
         case 'place_left':
             return lang(array('string' => 'The shared component “{var:1}” has values no field takes', 'vars' => array($value)));
+        case 'tab_no_pane':
+            return lang(array('string' => 'The tab “{var:1}” shows nothing', 'vars' => array($value)));
         case 'sample_text':
             return lang(array('string' => 'A sample text is left: “{var:1}”', 'vars' => array($value)));
     }
@@ -740,11 +864,11 @@ function pg_design_ai_check_present($check)
         $read = array();
 
         if ((int) ($counts['links'] ?? 0) > 0) {
-            $read[] = lang(array('string' => '{var:1} links', 'vars' => array((int) $counts['links'])));
+            $read[] = ((int) $counts['links'] === 1) ? lang('1 link') : lang(array('string' => '{var:1} links', 'vars' => array((int) $counts['links'])));
         }
 
         if ((int) ($counts['files'] ?? 0) > 0) {
-            $read[] = lang(array('string' => '{var:1} files', 'vars' => array((int) $counts['files'])));
+            $read[] = lang(array('string' => '{var:1} file{suffix:1}', 'vars' => array((int) $counts['files']), 'suffix' => ((int) $counts['files'] === 1) ? '' : 's'));
         }
 
         $line = $read ? lang(array('string' => 'Checked on the page · {var:1}, no problems', 'vars' => array(implode(', ', $read)))) : lang('Checked on the page · no problems');
@@ -781,6 +905,7 @@ function pg_design_ai_check_brief($check)
         'page_gone' => 'a link kept by page id names page %s, which is gone',
         'component_gone' => 'the shared component "%s" no longer exists',
         'place_left' => 'the shared component "%s" has place values no open field takes',
+        'tab_no_pane' => 'the tab "%s" has no pane on the page, so pressing it shows nothing: give it a pane and point data-bs-target at its id, with data-bs-toggle="tab"',
         'sample_text' => 'a sample text is left: "%s"',
     );
 
@@ -797,45 +922,4 @@ function pg_design_ai_check_brief($check)
     }
 
     return implode('; ', $lines);
-}
-
-/**
- * The server's check of what a conversation proposes, for each page, as
- * the model reads it before its answer is written: '' a page with none.
- *
- * @param array $row   ws_ai_requests
- * @param array $state the conversation state (proposals.pages)
- * @return string[]
- */
-function pg_design_ai_check_left($row, $state)
-{
-    $out = array();
-
-    foreach ((array) ($state['proposals']['pages'] ?? array()) as $item) {
-        // A shared component is checked on the pages that place it.
-        if ((int) ($item['component_id'] ?? 0) > 0) {
-            continue;
-        }
-
-        $page = pg_design_ai_page((int) ($item['page_id'] ?? 0));
-        $tree = $page ? pg_design_ai_base_tree($row, $page) : null;
-
-        if (!$tree) {
-            continue;
-        }
-
-        $result = pg_design_ai_apply_ops($tree, (array) $item['ops']);
-
-        if (!$result['ok']) {
-            continue;
-        }
-
-        $brief = pg_design_ai_check_brief(pg_design_ai_check($tree, pg_design_ai_photo_filled_tree($result['tree'], $result['place'])));
-
-        if ($brief !== '') {
-            $out[] = 'page ' . (int) $page['page_id'] . ': ' . $brief . '.';
-        }
-    }
-
-    return $out;
 }

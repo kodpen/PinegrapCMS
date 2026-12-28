@@ -168,6 +168,60 @@ function pg_feedback_ws_words($text)
 }
 
 /**
+ * A comment as the follow-up's description quotes it, a "> " on every line.
+ * Pure.
+ *
+ * @param mixed $comment
+ * @return string '' without a comment
+ */
+function pg_feedback_followup_quote($comment)
+{
+    $words = pg_feedback_ws_words($comment);
+
+    if ($words === '') {
+        return '';
+    }
+
+    $lines = array();
+
+    foreach (preg_split('/\R/u', $words) as $line) {
+        $lines[] = rtrim('> ' . $line);
+    }
+
+    return implode("\n", $lines);
+}
+
+/**
+ * A follow-up's description once its answer's comment changed: the quote of
+ * the earlier comment gives way to the new one, which goes to the end when
+ * the earlier one does not stand there. What staff wrote stays. Pure.
+ *
+ * @param string $description the task's, as it stands
+ * @param mixed  $before      the comment before the write
+ * @param mixed  $after       the comment now
+ * @return string
+ */
+function pg_feedback_followup_requote($description, $before, $after)
+{
+    $text = str_replace(array("\r\n", "\r"), "\n", (string) $description);
+    $old = pg_feedback_followup_quote($before);
+    $new = pg_feedback_followup_quote($after);
+
+    if ($old === $new) {
+        return (string) $description;
+    }
+
+    $lined = "\n" . $text . "\n";
+    $place = ($old === '') ? false : strpos($lined, "\n" . $old . "\n");
+
+    if ($place !== false) {
+        return trim(substr($lined, 0, $place) . (($new === '') ? '' : "\n" . $new) . substr($lined, $place + strlen($old) + 1), "\n");
+    }
+
+    return (($new === '') || (strpos($lined, "\n" . $new . "\n") !== false)) ? (string) $description : ltrim(rtrim($text) . "\n" . $new, "\n");
+}
+
+/**
  * The follow-up task of a low score, as ws_followup_task_open() takes it:
  * for its owner, on the survey's channel, tagged with the person and the
  * record, due in two days and reminded then, the comment quoted as data.
@@ -191,16 +245,10 @@ function pg_feedback_followup_input(array $row, array $survey, $owner_id, $chann
     $range = pg_feedback_range($survey['kind']);
     $name = pg_feedback_ws_words($survey['name']);
     $description = lang(array('string' => 'The answer to the survey {var:1}: {var:2} of {var:3}.', 'vars' => array($name, (int) $row['score'], (int) ($range[1] ?? 0))));
-    $comment = pg_feedback_ws_words($row['comment'] ?? '');
+    $quote = pg_feedback_followup_quote($row['comment'] ?? '');
 
-    if ($comment !== '') {
-        $lines = array();
-
-        foreach (preg_split('/\R/u', $comment) as $line) {
-            $lines[] = rtrim('> ' . $line);
-        }
-
-        $description .= "\n" . implode("\n", $lines);
+    if ($quote !== '') {
+        $description .= "\n" . $quote;
     }
 
     return array(
@@ -210,7 +258,7 @@ function pg_feedback_followup_input(array $row, array $survey, $owner_id, $chann
         'channel_id'  => max(0, (int) $channel_id),
         'assignees'   => array((int) $owner_id),
         'priority'    => 'high',
-        'due_date'    => date('Y-m-d', (int) $now + PG_FEEDBACK_FOLLOWUP_DAYS * 86400),
+        'due_date'    => date('Y-m-d', pg_calendar_days_later(PG_FEEDBACK_FOLLOWUP_DAYS, (int) $now)),
     );
 }
 
@@ -299,6 +347,8 @@ function pg_feedback_answered(array $before, array $survey, $now)
 
         if (pg_feedback_followup_due($before, (int) $row['band'])) {
             pg_feedback_followup_start($row, $survey, $received, $now);
+        } elseif ((int) $row['task_id'] > 0) {
+            pg_feedback_followup_comment($before, $row);
         }
     } catch (\Throwable $exception) {
         log_activity(pg_log_lang(array(
@@ -416,6 +466,35 @@ function pg_feedback_followup_start(array $row, array $survey, array $received, 
 }
 
 /**
+ * The score is kept as the page opens and starts the follow-up, the comment
+ * comes with Send: the task opened by then gets it too, changed as the
+ * person it was opened as.
+ *
+ * @param array $before the row before the write
+ * @param array $row    the row now
+ * @return void
+ */
+function pg_feedback_followup_comment(array $before, array $row)
+{
+    if (((string) ($before['comment'] ?? '') === (string) ($row['comment'] ?? '')) || !pg_feedback_workspace()) {
+        return;
+    }
+
+    $task = ws_task((int) $row['task_id']);
+    $description = is_array($task) ? pg_feedback_followup_requote($task['description'], $before['comment'] ?? '', $row['comment'] ?? '') : '';
+
+    if (!is_array($task) || ($description === (string) $task['description'])) {
+        return;
+    }
+
+    $viewer = ws_change_viewer_for_id((int) $task['creator_id']);
+
+    if (is_array($viewer) && !empty($viewer['member'])) {
+        ws_task_update($viewer, $task, array('description' => $description));
+    }
+}
+
+/**
  * The general job's escalation: a follow-up still open 48 hours after its
  * task was opened gets the survey's escalation user, told as anyone handed
  * a task is (the inbox and the task's own notices). Claimed first, once.
@@ -515,7 +594,8 @@ function pg_feedback_followup_where(array $tags)
 
 /**
  * The survey answer a follow-up task is about, for its drawer: the survey,
- * the score, the comment and the outcome with its choices. Null for any
+ * the score, the comment, the extra answers and the outcome with its
+ * choices. Null for any
  * other task.
  *
  * @param int     $task_id
@@ -531,17 +611,24 @@ function pg_feedback_followup_part($task_id, array $tags)
     }
 
     $row = db_item(
-        "SELECT r.score, r.comment, r.outcome, s.name, s.kind
+        "SELECT r.score, r.comment, r.answers, r.outcome, s.name, s.kind
         FROM feedback_responses r
         JOIN feedback_surveys s ON s.id = r.survey_id
         WHERE (r.task_id = '" . (int) $task_id . "') AND (" . implode(' OR ', $where) . ")
         ORDER BY r.id DESC
         LIMIT 1");
 
-    if (!is_array($row)) {
-        return null;
-    }
+    return is_array($row) ? pg_feedback_followup_part_present($row) : null;
+}
 
+/**
+ * The drawer's part from its row. Pure but for lang().
+ *
+ * @param array $row score, comment, answers, outcome, name, kind
+ * @return array
+ */
+function pg_feedback_followup_part_present(array $row)
+{
     $range = pg_feedback_range($row['kind']);
     $outcomes = array();
 
@@ -553,6 +640,7 @@ function pg_feedback_followup_part($task_id, array $tags)
         'title'    => lang('Survey answer'),
         'score'    => lang(array('string' => 'Score in {var:1}: {var:2} of {var:3}', 'vars' => array((string) $row['name'], (int) $row['score'], (int) ($range[1] ?? 0)))),
         'comment'  => (string) ($row['comment'] ?? ''),
+        'answers'  => pg_feedback_answers_read($row['answers'] ?? null),
         'outcome'  => pg_feedback_outcome_valid((string) $row['outcome']),
         'outcomes' => $outcomes,
         'label'    => lang('How did it end?'),

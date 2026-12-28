@@ -99,7 +99,7 @@ function test_place_list_order_follows_the_list()
 
 	$views = pg_place_list_order(42, array('order_by_field' => 'number_of_views', 'detail_page_id' => 9), $lookup, false);
 	pg_assert_contains('number_of_views', $views['sql'], 'the most viewed first, as the list');
-	pg_assert_contains("page_id = '9'", $views['sql']);
+	pg_assert_contains(pg_record_views_sql(), $views['sql'], 'on every page of the form');
 
 	$two = pg_place_list_order(42, array('order_by_field' => 'submitted_form_id', 'order_by_direction' => 'ASC', 'order_by_2_field' => 'city', 'order_by_2_direction' => 'DESC'), $lookup, false);
 	pg_assert_same(0, strpos($two['sql'], 'forms.id ASC, '), 'the first order first');
@@ -534,4 +534,15 @@ function test_place_list_find_site_bound()
 
 	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/place_map.php') . pg_test_read_source(PG_FUNCTIONS_DIR . '/place_coordinates.php');
 	pg_assert_same(false, strpos($panel, 'pg_place_list_find_site_held'), 'the panel\'s lookups keep their own spacing');
+}
+
+// On a right-to-left page a number such as "+1 555 000 00 00" was drawn from
+// its last group to its first, and "9.8 km" with the unit in front.
+function test_place_list_cards_keep_numbers_in_order()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
+	$card = substr($js, (int) strpos($js, 'function card('), 2500);
+
+	pg_assert_contains("piece.dir = 'ltr';", $card, 'the phone');
+	pg_assert_contains("length.dir = 'auto';", $card, 'the distance');
 }

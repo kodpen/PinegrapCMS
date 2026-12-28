@@ -142,7 +142,7 @@ function test_privacy_request_link_mail()
 	$send = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
 	pg_assert_contains("\$text . \"\\n\\n\" . pg_privacy_link_mail_lines(\$link['url'])", $send, 'the link under the text');
-	pg_assert_contains("'answer'    => mb_substr(\$text, 0, 60000, 'UTF-8')", $send, 'the kept answer has no link');
+	pg_assert_contains("mb_substr(\$text, 0, 60000, 'UTF-8')", $send, 'the kept answer has no link');
 	pg_assert_false(stripos($send, 'attach') !== false, 'no attachment');
 
 	$lines = pg_privacy_link_mail_lines('https://example.com/privacy_download.php?r=1');

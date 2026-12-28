@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
 
 /**
@@ -160,7 +161,7 @@ function ws_claude_fill_check($row, $fill)
 
     return array(
         'error' => $checked['error'],
-        'told'  => ws_claude_fill_present(array('fields' => count($checked['fields']), 'not_written' => $checked['refused'], 'unsure' => $checked['unsure'])),
+        'told'  => ws_claude_fill_present(array('fields' => count($checked['fields']), 'written' => ($checked['error'] === '') ? ws_ai_fill_written($look, $checked['fields']) : array(), 'not_written' => $checked['refused'], 'unsure' => $checked['unsure'])),
     );
 }
 
@@ -185,6 +186,7 @@ function ws_claude_fill_present($told)
 
     return array(
         'fields'      => (int) ($told['fields'] ?? 0),
+        'written'     => array_values((array) ($told['written'] ?? array())),
         'not_written' => $list($told['not_written'] ?? array()),
         'unsure'      => $list($told['unsure'] ?? array()),
     );
@@ -195,6 +197,7 @@ function ws_claude_fill_schema()
 {
     return array(
         'fields'      => 'integer',
+        'written'     => array(array('key' => 'string', 'label' => 'string', 'from' => 'string', 'to' => 'string')),
         'not_written' => array(array('key' => 'string', 'why' => 'string')),
         'unsure'      => array(array('key' => 'string', 'why' => 'string')),
     );
@@ -290,23 +293,6 @@ function ws_claude_fill_fields($row)
     $look = (ws_claude_fill_refused_now($row) === '') ? ws_ai_fill_look_of((int) ($row['id'] ?? 0)) : null;
 
     return $look ? ws_ai_fill_look_text($look) : '';
-}
-
-/**
- * How a value is written, by its field's type. Pure.
- *
- * @param string[] $but types left out
- * @return string
- */
-function ws_claude_fill_types_text($but = array())
-{
-    $kinds = array();
-
-    foreach (array_diff_key(ws_ai_fill_types(), array_flip($but)) as $type => $words) {
-        $kinds[] = $type . ': ' . $words;
-    }
-
-    return implode('; ', $kinds);
 }
 
 /**

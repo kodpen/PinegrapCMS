@@ -61,7 +61,7 @@ function test_refund_once_refund_dialog()
 	pg_assert_contains('payment_refund_sent', $source, 'sent flag');
 	pg_assert_contains('setAttribute("aria-busy", "true")', $source, 'busy dialog');
 	pg_assert_contains('event.persisted', $source, 'reset on a page restored from the cache');
-	pg_assert_contains('pg_order_refund_send($order_id, array(', $source, 'refunds through the shared function');
+	pg_assert_contains('pg_order_refund_send($order_id, $refund_ask)', $source, 'refunds through the shared function');
 	$send = pg_test_function_source('pg_order_refund_send');
 	pg_assert_contains('pg_payment_refund_lock_name(', $send, 'server lock');
 	pg_assert_contains('pg_payment_refund_locks_take(array($lock), 0)', $send, 'lock taken without waiting');

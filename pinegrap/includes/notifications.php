@@ -66,19 +66,20 @@ function pg_notification_targets_available()
 // ended or failed (flow_finished), a Let people know box told one
 // (scheduled_notice), a flow was shared with one (flow_shared; the Flows
 // screen opens with the Workspace off), a deleted account's flows were
-// stopped (flows_stopped). With the Workspace switched off the
+// stopped (flows_stopped), a flow shared with one got a new owner
+// (flow_taken_over). With the Workspace switched off the
 // bell shows these lines while flows run. Pure.
 function pg_notification_flow_kinds()
 {
-	return array('flow_finished', 'scheduled_notice', 'flow_shared', 'flows_stopped');
+	return array('flow_finished', 'scheduled_notice', 'flow_shared', 'flows_stopped', 'flow_taken_over');
 }
 
 // The kinds of Workspace inbox line Data writes: a table was shared with one
-// (wtable_shared). Data answers with the Workspace off (pg_data_enabled()),
+// (wtable_shared) or got one as its new owner (wtable_taken). Data answers with the Workspace off (pg_data_enabled()),
 // so the bell shows them then too. Pure.
 function pg_notification_data_kinds()
 {
-	return array('wtable_shared');
+	return array('wtable_shared', 'wtable_taken');
 }
 
 // The kinds of Workspace inbox line incoming e-mail writes: a conversation
@@ -183,8 +184,9 @@ function pg_notification_off_line($user_id, $inbox_id)
 
 // Whether the Workspace inbox line a bell row points at is still its
 // person's to see (ws_inbox_row_visible(), as ws_bell_describe() asks it). A
-// line that is gone keeps the row: its title was written for that day. One
-// read per line and person per request; the badge asks it of unread rows only.
+// line that is gone keeps the row: its title was written for that day. Asked
+// once per line and person per request; a list is read ahead for it
+// (pg_notification_ws_lines_ahead()).
 function pg_notification_ws_line_open($user_id, $inbox_id)
 {
 	static $open = array();
@@ -200,21 +202,77 @@ function pg_notification_ws_line_open($user_id, $inbox_id)
 	if (!isset($open[$key])) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-		$row = ws_ready() ? db_item("SELECT * FROM ws_inbox WHERE id = '" . $inbox_id . "' AND user_id = '" . $user_id . "'") : null;
+		$row = ws_ready() ? ws_inbox_row($inbox_id, $user_id) : null;
 
 		if (!is_array($row) || empty($row)) {
 			$open[$key] = true;
 		} else {
 			include_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 
-			$user = pg_load_user_row($user_id);
-			$viewer = is_array($user) ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false);
-
-			$open[$key] = (bool) ws_inbox_row_visible($viewer, $row);
+			$open[$key] = (bool) ws_inbox_row_visible(ws_bell_viewer($user_id), $row);
 		}
 	}
 
 	return $open[$key];
+}
+
+// How many bell rows are read ahead at a time.
+if (!defined('PG_NOTIFICATION_AHEAD')) {
+	define('PG_NOTIFICATION_AHEAD', 500);
+}
+
+// Reads the Workspace lines of one person among these bell rows together,
+// with the channels, messages, tasks, notes and plans they name, so that
+// pg_notification_ws_line_open() and pg_notification_display() read nothing
+// more for each. The rows of other kinds and of other people are left alone.
+//
+// @param array[] $rows     notifications rows, with their target and reference
+// @param int     $user_id
+// @param bool    $describe the rows are drawn too, not asked alone
+// @return bool true when the caller forgets it (ws_rows_ahead_forget())
+function pg_notification_ws_lines_ahead($rows, $user_id, $describe = false)
+{
+	$user_id = (int) $user_id;
+	$lines = array();
+	$workspace_on = defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED;
+
+	foreach ($rows as $row) {
+		$line = (int) ($row['reference_id'] ?? 0);
+
+		if ((($row['action'] ?? '') == 'workspace') && ($user_id > 0) && ((int) ($row['target_user_id'] ?? 0) === $user_id) && ($line > 0)
+			&& ($workspace_on || pg_notification_off_line($user_id, $line))) {
+			$lines[] = $line;
+		}
+	}
+
+	if (empty($lines)) {
+		return false;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	include_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+
+	return ws_ready() && ws_bell_lines_ahead($user_id, $lines, $describe);
+}
+
+// These bell rows in their order, each page of them read ahead for the person
+// before its first row is given. With $describe the rows are drawn by the
+// caller; without it they are only asked for (pg_notification_visible()).
+function pg_notification_rows_ahead($rows, $user_id, $describe = false)
+{
+	foreach (array_chunk(is_array($rows) ? $rows : array(), PG_NOTIFICATION_AHEAD) as $page) {
+		$ahead = pg_notification_ws_lines_ahead($page, $user_id, $describe);
+
+		try {
+			foreach ($page as $row) {
+				yield $row;
+			}
+		} finally {
+			if ($ahead) {
+				ws_rows_ahead_forget();
+			}
+		}
+	}
 }
 
 // Can this person see this notification?
@@ -264,24 +322,25 @@ function pg_notification_visible($notification, $rights)
 	}
 
 	// A customer's return request, or their word that the goods are on their
-	// way back: for whoever manages the orders (includes/fn/returns.php).
+	// way back: for whoever manages the orders (includes/fn/returns.php), as
+	// is a buyer's online withdrawal (includes/fn/withdrawal_staff.php).
 	// An order sold beyond the stock (pg_stock_oversold_warn()) reaches whoever
 	// the out_stock line reaches, and so does an order whose folder access
 	// or membership found no account to go to (pg_order_access_notify()), or
 	// whose gift cards a person has to send (pg_order_gift_cards_held_notify()),
 	// or a line of which needs a proof (pg_order_proof_notify_staff()).
-	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'order_proof') || ($action == 'subscription_no_card')) {
+	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'order_withdrawal') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'customer_quantity') || ($action == 'order_proof') || ($action == 'subscription_no_card')) {
 
 		// An API caller's rights also say whether its scopes hold
 		// orders:read (api_notifications_rights()); the panel's and the
 		// push sender's carry no such key.
-		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'order_proof') || ($action == 'subscription_no_card'))
+		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'order_withdrawal') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'customer_quantity') || ($action == 'order_proof') || ($action == 'subscription_no_card'))
 			&& isset($rights['orders_read']) && !$rights['orders_read']) {
 			return false;
 		}
 
 		// While the shop is off the lines about what it still owes stay.
-		$parts = array('order_return' => 'returns', 'subscription_no_card' => 'subscriptions', 'new_order' => 'orders', 'access_waits' => 'orders', 'gift_cards_wait' => 'orders');
+		$parts = array('order_return' => 'returns', 'order_withdrawal' => 'returns', 'subscription_no_card' => 'subscriptions', 'new_order' => 'orders', 'access_waits' => 'orders', 'gift_cards_wait' => 'orders');
 
 		return $rights['manage_ecommerce'] && (isset($parts[$action]) ? pg_shop_part_open($parts[$action]) : (ECOMMERCE === true));
 	}
@@ -493,9 +552,10 @@ function pg_notification_visible($notification, $rights)
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
-	// A repeating invoice that ended or was not written, and what a customer
-	// did with a sales quote through its link: for whoever may use the ERP.
-	if (in_array($action, array('erp_invoice_repeat', 'erp_quote_signed', 'erp_quote_declined', 'erp_quote_change'), true)) {
+	// A repeating invoice or expense that ended or was not written, and what a
+	// customer did with a sales quote through its link: for whoever may use the
+	// ERP.
+	if (in_array($action, array('erp_invoice_repeat', 'erp_expense_repeat', 'erp_quote_signed', 'erp_quote_declined', 'erp_quote_change'), true)) {
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
@@ -624,7 +684,7 @@ function pg_notification_comment_visible($notification, $rights)
 			WHERE comments.id = '" . escape($comment_id) . "'");
 
 		$access[$key] = !pg_notification_comment_own($comment['created_user_id'] ?? 0, $rights['id'])
-			&& (pg_folder_edit_access($comment['page_folder'] ?? '', $rights['id'], $rights['role']) == true);
+			&& (pg_folder_edit_right($comment['page_folder'] ?? '', $rights['id'], $rights['role']) == true);
 	}
 
 	return $access[$key];
@@ -651,7 +711,7 @@ function pg_notification_form_visible($notification, $rights)
 			LEFT JOIN page ON page.page_id = forms.page_id
 			WHERE forms.id = '" . escape($form_id) . "'");
 
-		$access[$key] = (pg_folder_edit_access($folder_id, $rights['id'], $rights['role']) == true);
+		$access[$key] = (pg_folder_edit_right($folder_id, $rights['id'], $rights['role']) == true);
 	}
 
 	return $access[$key];
@@ -909,6 +969,7 @@ function pg_notification_display($notification, $reader_role = null)
 		'fold'        => '',
 		// A missed call's Call back address (ws_call_notice_back_url()).
 		'call_back'   => '',
+		'button'      => '',
 		// The bell's short title and the channel under it (ws_bell_title());
 		// the push banner keeps the whole sentence in title.
 		'short'       => '',
@@ -933,7 +994,8 @@ function pg_notification_display($notification, $reader_role = null)
 
 		// title is the order number, order_total what happened (requested;
 		// shipped when the customer sent the goods back; refund_due and
-		// refund_overdue from the daily reminder) and form_id the return
+		// refund_overdue from the daily reminder, refund_unrecorded in place
+		// of either while no payment is recorded) and form_id the return
 		// (pg_return_notify_staff()), whose screen the line opens.
 		$number = h($notification['title']);
 		switch ((string) ($notification['order_total'] ?? '')) {
@@ -949,6 +1011,10 @@ function pg_notification_display($notification, $reader_role = null)
 				$display['title'] = lang('The refund of a return is overdue.');
 				$display['short'] = lang(array('string' => 'Refund overdue #{var:1}', 'vars' => array($number)));
 				break;
+			case 'refund_unrecorded':
+				$display['title'] = lang('Payment not recorded: check it, then refund or close the return');
+				$display['short'] = lang(array('string' => 'Payment not recorded #{var:1}', 'vars' => array($number)));
+				break;
 			default:
 				$display['title'] = lang('A customer asked to return goods.');
 				$display['short'] = lang(array('string' => 'Return asked for #{var:1}', 'vars' => array($number)));
@@ -958,6 +1024,32 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['url']     = ((int) ($notification['form_id'] ?? 0) > 0)
 			? 'view_return.php?id=' . (int) $notification['form_id']
 			: 'view_order.php?id=' . (int) $notification['order_id'];
+		$display['icon']    = 'assets/images/notification-order.png';
+		$display['badge']   = 'assets/images/notification-order-badge.png';
+		$display['action']  = $action;
+
+	} elseif ($action == 'order_withdrawal') {
+
+		// title is the order number, order_total what happened (stated;
+		// waits_3 and waits_10 from the general job) and form_id the statement
+		// (pg_withdrawal_notify()).
+		$number = h($notification['title']);
+		switch ((string) ($notification['order_total'] ?? '')) {
+			case 'waits_3':
+				$display['title'] = lang('A withdrawal has waited for your answer for 3 days.');
+				$display['short'] = lang(array('string' => 'Withdrawal waits #{var:1}', 'vars' => array($number)));
+				break;
+			case 'waits_10':
+				$display['title'] = lang('A withdrawal has waited for your answer for 10 days. The money is due 14 days after it.');
+				$display['short'] = lang(array('string' => 'Withdrawal waits #{var:1}', 'vars' => array($number)));
+				break;
+			default:
+				$display['title'] = lang('A buyer withdrew from an order.');
+				$display['short'] = lang(array('string' => 'Withdrawal #{var:1}', 'vars' => array($number)));
+		}
+		$display['details'] = lang('Order Number') . ': #' . $number;
+		$display['brief']   = $display['title'];
+		$display['url']     = 'view_withdrawal.php?id=' . (int) $notification['form_id'];
 		$display['icon']    = 'assets/images/notification-order.png';
 		$display['badge']   = 'assets/images/notification-order-badge.png';
 		$display['action']  = $action;
@@ -1023,6 +1115,19 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['details'] = lang('Order Number') . ': #' . $number;
 		$display['short']   = lang(array('string' => 'Gift cards wait #{var:1}', 'vars' => array($number)));
 		$display['brief']   = lang('The order is paid. Its gift cards wait to be sent.');
+		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
+		$display['icon']    = 'assets/images/notification-order.png';
+		$display['badge']   = 'assets/images/notification-order-badge.png';
+		$display['action']  = $action;
+
+	} elseif ($action == 'customer_quantity') {
+
+		// title is the order number (pg_customer_quantity_paid_notify()).
+		$number = h($notification['title']);
+		$display['title']   = lang('An order went past a product\'s maximum for one customer.');
+		$display['details'] = lang('Order Number') . ': #' . $number;
+		$display['short']   = lang(array('string' => 'Past the maximum #{var:1}', 'vars' => array($number)));
+		$display['brief']   = lang('The order is taken. Its history says which product.');
 		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
 		$display['icon']    = 'assets/images/notification-order.png';
 		$display['badge']   = 'assets/images/notification-order-badge.png';
@@ -1155,6 +1260,7 @@ function pg_notification_display($notification, $reader_role = null)
 				$display['glyph']       = (string) ($described['icon'] ?? '');
 				$display['join']        = (string) ($described['join'] ?? '');
 				$display['call_back']   = (string) ($described['call_back'] ?? '');
+				$display['button']      = (string) ($described['button'] ?? '');
 				$display['fold']        = (string) ($described['fold'] ?? '');
 				$display['short']       = pg_notification_title_name((string) ($described['short'] ?? ''), (string) ($described['who'] ?? ''));
 				$display['place']       = h((string) ($described['place'] ?? ''));
@@ -1515,6 +1621,51 @@ function pg_notification_display($notification, $reader_role = null)
 		}
 
 		$display['url']         = ((int) $repeat['source_invoice_id'] > 0) ? 'edit_erp_invoice.php?id=' . (int) $repeat['source_invoice_id'] . '#erp-recurring' : 'erp_invoice_recurrences.php';
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-arrow-repeat';
+		$display['action']      = $action;
+
+	} elseif ($action == 'erp_expense_repeat') {
+
+		// title is what happened, form_id the repeat and order_total the date
+		// (erp_alert_expense_repeat(), includes/erp/alerts.php). The link
+		// opens the repeat's card on the expense it started from. An expense
+		// may have no supplier and no description: it is then called by its
+		// category, as on the Expenses screen.
+		$repeat = db_item("SELECT r.source_expense_id, r.supplier, r.description, c.name AS category_name
+			FROM erp_expense_recurrences r
+			LEFT JOIN erp_expense_categories c ON c.id = r.category_id
+			WHERE r.id = '" . (int) ($notification['form_id'] ?? 0) . "' LIMIT 1");
+		$repeat = is_array($repeat) ? $repeat : array();
+		$name   = lang('Expense');
+
+		foreach (array('supplier', 'description', 'category_name') as $column) {
+			if (trim((string) ($repeat[$column] ?? '')) !== '') {
+				$name = trim((string) $repeat[$column]);
+				break;
+			}
+		}
+
+		$vars = array(h($name), h(prepare_form_data_for_output((string) ($notification['order_total'] ?? ''), 'date', false)));
+
+		switch ((string) $notification['title']) {
+			case 'ended':
+				$display['title']       = lang('A repeating expense has ended');
+				$display['description'] = lang(array('string' => '{var:1}: the last date of the repeat was {var:2}. Start it again if the expense goes on.', 'vars' => $vars));
+				break;
+
+			case 'skipped':
+				$display['title']       = lang('A repeating expense was left out');
+				$display['description'] = lang(array('string' => '{var:1}: the expense of {var:2} was not written, as the books are locked for that day. The repeat goes on without it.', 'vars' => $vars));
+				break;
+
+			default:
+				$display['title']       = lang('A repeating expense was not written');
+				$display['description'] = lang(array('string' => '{var:1}: the expense of {var:2} could not be written and is tried again every day. The reason is on the repeat.', 'vars' => $vars));
+		}
+
+		$display['url']         = ((int) ($repeat['source_expense_id'] ?? 0) > 0) ? 'edit_erp_expense.php?id=' . (int) $repeat['source_expense_id'] . '#erp-recurring' : 'erp_expenses.php';
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['glyph']       = 'bi-arrow-repeat';
@@ -2110,7 +2261,7 @@ function pg_notification_module($action)
 {
 	$action = (string) $action;
 
-	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'gift_cards_wait', 'order_proof', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
+	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'order_withdrawal', 'access_waits', 'gift_cards_wait', 'customer_quantity', 'order_proof', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
 		return 'shop';
 	}
 

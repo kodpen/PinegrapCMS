@@ -124,6 +124,8 @@ function pg_proto_visitors_live_pages($style_id)
  */
 function pg_proto_visitors($request, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     if (!pg_page_clicks_may_view($user)) {
         return array('status' => 'error', 'message' => lang('Permission denied.'));
     }

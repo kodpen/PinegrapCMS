@@ -59,6 +59,9 @@ define('WS_GUEST_COOKIE', 'pg_ws_guest');
 /** How long a session from a one-time link lasts without being used, in seconds. */
 define('WS_GUEST_IDLE', 30 * 86400);
 
+/** How long an ended guest session is kept, then the job deletes it. */
+define('WS_GUEST_SESSION_KEEP', 30 * 86400);
+
 /** The longest a timed link can be made for, in seconds. */
 define('WS_GUEST_LONGEST', 90 * 86400);
 
@@ -149,7 +152,11 @@ function ws_guest($guest_id)
         return null;
     }
 
-    $row = db_item("SELECT * FROM ws_guests WHERE id = '" . (int) $guest_id . "'");
+    $row = ws_row_ahead('guest', $guest_id);
+
+    if ($row === false) {
+        $row = db_item("SELECT * FROM ws_guests WHERE id = '" . (int) $guest_id . "'");
+    }
 
     return is_array($row) ? $row : null;
 }
@@ -624,13 +631,20 @@ function ws_channel_share_guests($channel_id, $open_only = false)
  * still opens (a one-time link that was opened keeps the guest in)? The
  * assistants are asked in it as in an unshared channel, by the team alone:
  * a guest's line asks nobody; voice messages are not written out there.
+ * The answer is kept for the process, which in the background may outlive a
+ * share: a job, and a box that writes a job's values, forget it first.
  *
- * @param array $channel
+ * @param array|null $channel
+ * @param bool       $again   forget the answers kept
  * @return bool
  */
-function ws_channel_share_open($channel)
+function ws_channel_share_open($channel, $again = false)
 {
     static $cache = array();
+
+    if ($again) {
+        $cache = array();
+    }
 
     if (!ws_shares_ready() || !is_array($channel) || ws_channel_is_guest($channel)) {
         return false;
@@ -1125,6 +1139,36 @@ function ws_guest_cookie_renewed($session, $now)
 }
 
 /**
+ * Which guest sessions are deleted now: ended WS_GUEST_SESSION_KEEP ago, by
+ * hand, by their link's end or, without one, by not being used for
+ * WS_GUEST_IDLE. Pure.
+ *
+ * @param int $now
+ * @return string  SQL condition on ws_guest_sessions
+ */
+function ws_guest_sessions_past_sql($now)
+{
+    $before = (int) $now - WS_GUEST_SESSION_KEEP;
+
+    return "((ended_at > 0 AND ended_at < '" . $before . "') OR (expires_at > 0 AND expires_at < '" . $before . "')
+        OR (expires_at = 0 AND last_seen_at < '" . ($before - WS_GUEST_IDLE) . "'))";
+}
+
+/**
+ * Deletes the guest sessions past their time (the Workspace recurring job).
+ * The Workspace switched off keeps none of them longer.
+ *
+ * @param int $limit
+ * @return void
+ */
+function ws_guest_sessions_sweep($limit = 2000)
+{
+    if (ws_guests_ready()) {
+        db("DELETE FROM ws_guest_sessions WHERE " . ws_guest_sessions_past_sql(time()) . " LIMIT " . (int) $limit);
+    }
+}
+
+/**
  * The first three parts of the guest's address (IPv4), or the first four
  * groups (IPv6): enough to tell two places apart, not a person.
  *
@@ -1432,7 +1476,7 @@ function ws_guest_agent_apps()
                 $claude_facts = $facts;
             } elseif (((int) $row['app_id'] > 0) && !isset($apps[(int) $row['app_id']])) {
                 $name = trim((string) $row['name']);
-                $apps[(int) $row['app_id']] = array('name' => ($name !== '') ? $name : '@' . $row['handle'], 'tag' => '@' . $row['handle'], 'badge' => lang('AI agent')) + $facts;
+                $apps[(int) $row['app_id']] = array('name' => ($name !== '') ? $name : '@' . $row['handle'], 'tag' => '@' . $row['handle'], 'badge' => lang('AI agent'), 'by_answer' => ($row['kind'] === 'model')) + $facts;
             }
         }
     }
@@ -1907,6 +1951,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
     // carries nothing of the message, so only kept lines are read further.
     $traces = ws_message_delete_traces_map(array_filter($rows, function ($row) { return (int) $row['deleted_at'] > 0; }));
     $rows = array_values(array_filter($rows, function ($row) use ($traces) { return ws_guest_row_shown($row, $traces) !== ''; }));
+    $rows = ws_titles_as_read(array('id' => 0, 'guest_id' => $guest_id), $rows, 'body');
     $kept = array_values(array_filter($rows, function ($row) { return (int) $row['deleted_at'] === 0; }));
 
     $all_ids = array_map(function ($row) { return (int) $row['id']; }, $rows);
@@ -1935,6 +1980,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
 
     // MCP agents' answers are kept in their askers' names (mcp_agent.php).
     $mcp = function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map($all_ids) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
+    $models = ws_answer_models_map(array_column(array_filter($rows, function ($row) {
+        return ($row['sender_kind'] === 'app');
+    }), 'id'));
     $staff_rows = array_filter($kept, function ($row) { return $row['sender_kind'] !== 'guest'; });
     $refs = ws_guest_refs(array_map(function ($row) { return (string) $row['body']; }, $staff_rows));
     $checks = function_exists('ws_checks_map') ? ws_checks_map($ids) : array();
@@ -1966,7 +2015,9 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
     $canvases = (!empty($file_ids) && function_exists('ws_canvas_message_states')) ? ws_canvas_message_states($file_ids) : array();
     $pages = array();
 
-    if (!empty($file_ids) && function_exists('pg_file_versions_ready') && pg_file_versions_ready()) {
+    pg_picture_load();
+
+    if (!empty($file_ids) && pg_file_versions_ready()) {
         $pages = array_flip(array_map('intval', (array) db_values("SELECT DISTINCT file_id FROM file_versions
             WHERE file_id IN (" . implode(',', array_map('intval', $file_ids)) . ") AND format = 'html'")));
     }
@@ -2009,7 +2060,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
         } elseif ($agent) {
             $sender = array('name' => $agent_apps[(int) $row['sender_id']]['name']) + ws_app_sender((int) $row['sender_id']);
             $badge = $agent_apps[(int) $row['sender_id']]['badge'];
-            $facts = array('role' => (string) $agent_apps[(int) $row['sender_id']]['role'], 'model' => (string) $agent_apps[(int) $row['sender_id']]['model']);
+            // A model assistant's answer names the model that wrote it, not
+            // the one set today.
+            $facts = array('role' => (string) $agent_apps[(int) $row['sender_id']]['role'], 'model' => !empty($agent_apps[(int) $row['sender_id']]['by_answer'])
+                ? (string) ($models[$id] ?? '') : (string) $agent_apps[(int) $row['sender_id']]['model']);
         } else {
             $sender = $staff ? ($people[(int) $row['sender_id']] ?? null) : ws_guest_sender((int) $row['sender_id']);
         }
@@ -2083,7 +2137,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
             $quoted_mcp = is_array($quoted) && function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map(array((int) $quoted['id'])) : array();
 
             if (ws_guest_quote_reached($quoted, $channel_id, $floor, array_keys($agent_apps), !empty($quoted_mcp))) {
-                $quoted_body = (string) $quoted['body'];
+                $quoted_body = (string) ws_titles_as_read(array('id' => 0, 'guest_id' => $guest_id), array($quoted), 'body')[0]['body'];
 
                 if (!empty($quoted_mcp)) {
                     $quoted_view = ws_mcp_agent_answer_view(current($quoted_mcp), $quoted_body);
@@ -2194,7 +2248,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
  * @param array $poll  ws_polls_map() entry
  * @param bool  $agent the poll's message is an agent's
  * @param int   $now
- * @return array id, readonly, withdrawn, multiple, closed, closes, voters, voted, options
+ * @return array id, readonly, withdrawn, question, multiple, anonymous, closed, closes, voters, voted, options
  */
 function ws_guest_poll_view($poll, $agent, $now)
 {
@@ -2210,6 +2264,8 @@ function ws_guest_poll_view($poll, $agent, $now)
             'voters'  => array_map(function ($voter) { return (string) $voter['name']; }, (array) ($option['voters'] ?? array())),
             'other'   => !empty($option['other']),
             'my_text' => (string) ($option['my_text'] ?? ''),
+            // The words of an anonymous poll (poll_anonymous.php).
+            'words'   => array_values((array) ($option['words'] ?? array())),
         );
     }
 
@@ -2222,10 +2278,15 @@ function ws_guest_poll_view($poll, $agent, $now)
         // An agent's question is the team's to answer (ws_guest_vote()).
         'readonly'  => (bool) $agent || $withdrawn,
         'withdrawn' => $withdrawn,
+        // An agent question is called a question (ws_poll_withdrawn_text()).
+        'question'  => !empty($poll['agent_question']),
         'multiple'  => !empty($poll['multiple']),
+        'anonymous' => !empty($poll['anonymous']),
         'closed'    => $closed,
         'closes'    => (string) ($poll['closes'] ?? ''),
         'voters'    => (int) ($poll['voters'] ?? 0),
+        // Not all of them people: the count is said without the word.
+        'agents_voted' => (int) ($poll['agent_voters'] ?? 0) > 0,
         'voted'     => !empty($poll['voted']),
         'options'   => $options,
     );
@@ -2335,9 +2396,10 @@ function ws_guest_poll_reached($poll, $message, $channel_id, $floor)
  * @param int   $poll_id
  * @param int[] $option_ids
  * @param string $other_text the words on the "Other" row
+ * @param bool   $told       the page said that an anonymous poll shows them
  * @return array ok, error
  */
-function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '')
+function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '', $told = true)
 {
     $poll = function_exists('ws_poll') ? ws_poll((int) $poll_id) : null;
     $message = $poll ? db_item("SELECT id, channel_id, deleted_at FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'") : null;
@@ -2379,6 +2441,12 @@ function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '')
 
     if (!$worded['ok']) {
         return array('ok' => false, 'error' => $worded['error']);
+    }
+
+    $untold = ws_poll_words_untold($poll, $text, $told);
+
+    if ($untold !== '') {
+        return array('ok' => false, 'error' => $untold);
     }
 
     require_once(dirname(__FILE__) . '/poll_vote_write.php');
@@ -2963,7 +3031,7 @@ function ws_guest_handle($action, $request)
             return $reacted['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $reacted['error']);
 
         case 'vote':
-            $voted = ws_guest_vote($context, (int) ($request['poll_id'] ?? 0), (array) ($request['option_ids'] ?? array()), ws_guest_request_text($request['other_text'] ?? ''));
+            $voted = ws_guest_vote($context, (int) ($request['poll_id'] ?? 0), (array) ($request['option_ids'] ?? array()), ws_guest_request_text($request['other_text'] ?? ''), !empty($request['other_shown']));
 
             return $voted['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $voted['error']);
 
@@ -3021,8 +3089,8 @@ function ws_guest_page_strings()
         'offline'      => lang('The connection was lost. Trying again…'),
         'hint'         => lang('Enter sends, Shift+Enter starts a new line.'),
         'download'     => lang('Download'),
-        'group_files'  => ws_js_template('{var:1} files', 1),
-        'group_more_files' => ws_js_template('{var:1} more files', 1),
+        'group_files'  => ws_js_template('{var:1} file{suffix:1}', 1),
+        'group_more_files' => ws_js_template('{var:1} more file{suffix:1}', 1),
         'task'         => lang('Task'),
         'preview_not_ready' => lang('The preview is not ready yet.'),
         'page_by'      => ws_js_template('Live page by @{var:1}. It is the agent\'s work, not the site\'s.', 1),
@@ -3030,11 +3098,15 @@ function ws_guest_page_strings()
         'page_close'   => lang('Close'),
         'page_full_screen' => lang('Full screen'),
         'poll_voters'  => ws_js_template('{var:1} people voted', 1),
+        'poll_voters_one' => lang('1 person voted'),
+        'poll_voters_all' => ws_js_template('{var:1} voted', 1),
         'poll_closed'  => lang('The poll is closed.'),
         'poll_closes'  => ws_js_template('Closes {var:1}', 1),
         'poll_multiple' => lang('You can choose more than one.'),
         'poll_taken_back' => lang('The asker took this poll back.'),
+        'question_taken_back' => lang('The question was taken back.'),
         'poll_other'   => lang('Write your own answer'),
+        'poll_other_shown' => lang('Your words are shown to everyone without your name.'),
         'approval'     => lang('Approval request'),
         'privacy'      => lang('Only the people of the site in this conversation read what you write here.'),
         'read_only'    => lang('This conversation was shared with you to read only.'),

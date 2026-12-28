@@ -73,7 +73,7 @@ function test_submitter_email_match_readers_ask_proven_address()
 		'get_form_list_view.php' => 2,
 		'get_page.php' => 2,
 		'get_form_view_directory_screen_content.php' => 2,
-		'get_page_content.php' => 2,
+		'get_page_content.php' => 3,
 		'includes/fn/application_decisions.php' => 1,
 	);
 

@@ -32,6 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
 require_once __DIR__ . '/order_gift_cards_paid.php';
 
 /**
@@ -440,7 +441,7 @@ function pg_order_paid_access_waiting_lines($order_id)
             order_items.id AS order_item_id,
             order_items.product_id,
             order_items.quantity,
-            products.short_description AS name,
+            " . pg_order_line_title_sql() . " AS name,
             products.membership_renewal,
             products.grant_private_access,
             products.private_folder,
@@ -515,7 +516,7 @@ function pg_order_paid_access_bought_rows($user_id)
             order_items.id AS order_item_id,
             order_items.quantity,
             products.id,
-            products.short_description AS name
+            " . pg_order_line_title_sql() . " AS name
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
@@ -524,7 +525,7 @@ function pg_order_paid_access_bought_rows($user_id)
             AND (orders.status IN ('complete', 'exported'))
             AND " . pg_order_paid_access_waits_sql() . "
             AND ((products.membership_renewal > 0) OR ((products.grant_private_access = '1') AND (products.private_folder > 0)))" . pg_order_item_active_sql() . "
-        ORDER BY products.short_description ASC, products.id ASC");
+        ORDER BY name ASC, products.id ASC");
 
     $list = array();
     $returned = array();

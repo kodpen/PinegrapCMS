@@ -9,7 +9,7 @@ description: Panel date, date-and-time and time fields open our calendar, never 
 
 ## How does a new panel field opt in?
 - The hook of its type: `data-pg-date`, `data-pg-datetime` or `data-pg-time` (`data-pg-time="hh:mm"`: a 24-hour text time). A native `<input type="date|datetime-local|time">` stays the hidden store and keeps posting ISO (`2026-11-09`, `2026-11-09T17:05`, `17:05`); `min`/`max` bound the calendar, `required` stays on it. A text input keeps the site's text (`pg-date-stores.md`). Month and week inputs have no control: use a date.
-- Print `get_date_picker_format() . pg_fields_script()` with the field, in the part that draws it (a settings card, a dialog), never only in a part printed now and then: the orders list prints them only with its advanced filters open. `pg_fields_script()` prints once per request, so a call whose output is dropped leaves later fields plain.
+- Print `pg_fields_script()` with the field (it knows the site's date order: `date-field-site-order.md`), in the part that draws it (a settings card, a dialog), never only in a part printed now and then: the orders list prints them only with its advanced filters open. `pg_fields_script()` prints once per request, so a call whose output is dropped leaves later fields plain.
 - Built by a script: set the type and the hook together (`pgDateField()` in `workspace.js`), put it in the page, `pgFields.init(node)`; write values with `pgDatePicker.set()` or `pgFields.refresh(el)`.
 - Help text: `pgBindFieldHelp()` skips date hooks; tie it by hand (`aria-describedby` on the field, the id on the help). The box takes the field's `aria-describedby`, `aria-label`, `placeholder` and `title`.
 

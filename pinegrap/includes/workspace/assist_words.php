@@ -1,0 +1,281 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the closing words of a job of the "Complete with an assistant"
+ * flow box: what the assistant wrote is kept with how its changes stood
+ * then, and the sentence people read is made of it and of what became of the
+ * changes since. The tags in it are named for the card's reader; a value
+ * that leaves the card holds no names of records. Loaded where it is used,
+ * not with the module.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * What a job says now of its changes. Words written with every change
+ * applied stay beside the count; words written while one still waited are
+ * out of date once it is decided, so they stand apart under it. Pure but
+ * for lang().
+ *
+ * @param array $said   text, total, applied (the changes as the words were
+ *                      written), claims (the words say it is done)
+ * @param array $counts ws_assist_counts() of the changes now
+ * @return array text (the whole), short (the sentence alone, '' where the
+ *               text's own first sentences serve)
+ */
+function ws_assist_words_now($said, $counts)
+{
+    $text = (string) $said['text'];
+    $total = (int) $counts['proposed'];
+    $applied = (int) $counts['applied'];
+    $claims = !empty($said['claims']);
+
+    if ($total === 0) {
+        return array('text' => $text, 'short' => '');
+    }
+
+    if ((int) $counts['pending'] > 0) {
+        // Words of a job that had proposed nothing yet do not tell of these.
+        return array('text' => ws_assist_answer_words($text, $total, $applied, $claims || ((int) $said['total'] === 0)), 'short' => '');
+    }
+
+    if (($applied === $total) && ((int) $said['total'] > 0) && ((int) $said['applied'] === (int) $said['total'])) {
+        return array('text' => ws_assist_answer_words($text, $total, $applied, $claims), 'short' => '');
+    }
+
+    if ($applied === $total) {
+        $short = ws_assist_answer_words('', $total, $applied, false);
+    } elseif ($applied > 0) {
+        $short = lang(array('string' => 'Applied {var:1} of {var:2} changes.', 'vars' => array($applied, $total)));
+    } elseif ((int) $counts['undone'] > 0) {
+        $short = lang(array('string' => '{var:1} change{suffix:1} undone.', 'vars' => (int) $counts['undone'], 'suffix' => ((int) $counts['undone'] === 1) ? '' : 's'));
+    } else {
+        $short = lang('None of the proposed changes was applied.');
+    }
+
+    // Words that say it is done are not repeated where it is not.
+    $kept = (($claims && ($applied < $total)) || ($text === '')) ? '' : "\n\n" . lang('Written when it was proposed:') . "\n" . $text;
+
+    return array('text' => $short . $kept, 'short' => $short);
+}
+
+/**
+ * How the changes of a job stand, its page designs among them; one a newer
+ * proposal took the place of is not counted.
+ *
+ * @param array $job     ws_assist_jobs
+ * @param int   $request 0 for the whole job, else one request's changes
+ * @return array ws_assist_counts()
+ */
+function ws_assist_words_counts($job, $request = 0)
+{
+    $rows = array();
+    $replaced = array();
+
+    foreach (ws_assist_log_lines((string) ($job['log'] ?? '')) as $line) {
+        if (((string) $line['kind'] === 'decided') && ((string) ($line['values']['status'] ?? '') === 'replaced')) {
+            $replaced[(int) $line['values']['change']] = true;
+        }
+    }
+
+    foreach ((array) db_items("SELECT id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"
+        . (((int) $request > 0) ? " AND request_id = '" . (int) $request . "'" : '')) as $row) {
+        if (!isset($replaced[(int) $row['id']])) {
+            $rows[] = $row;
+        }
+    }
+
+    if (pg_schema_has('design_proposals', 'request_id')) {
+        $newer = array();
+
+        foreach ((array) db_items("SELECT p.id, p.page_id, p.status, p.decided_by FROM ws_ai_requests r JOIN design_proposals p ON p.request_id = r.id
+            WHERE r.assist_job_id = '" . (int) $job['id'] . "'" . (((int) $request > 0) ? " AND r.id = '" . (int) $request . "'" : '') . " ORDER BY p.id DESC") as $row) {
+            // Dismissed by nobody with a newer one of its page: replaced.
+            if (((string) $row['status'] === 'dismissed') && ((int) $row['decided_by'] === 0) && isset($newer[(int) $row['page_id']])) {
+                continue;
+            }
+
+            $newer[(int) $row['page_id']] = true;
+            $rows[] = array('status' => ((string) $row['status'] === 'reverted') ? 'undone' : (string) $row['status']);
+        }
+    }
+
+    return ws_assist_counts(array(), $rows);
+}
+
+/**
+ * Keeps the assistant's own words of an answer (ws_assist_answered()) with
+ * how its changes stand, and writes the job's sentence of them. A reply
+ * under the card keeps the words the job had; an answered question's take
+ * their place.
+ *
+ * @param array  $row  ws_ai_requests
+ * @param string $text the answer, the asker's tag taken off
+ */
+function ws_assist_words_kept($row, $text)
+{
+    $job = ws_assist_job((int) $row['assist_job_id']);
+
+    if (!$job || (ws_assist_followup_of($row) === 'reply')) {
+        return;
+    }
+
+    // Every later reader finds the tags in their right form, and none beside
+    // its record's name (kind_tags.php).
+    $text = ws_loose_tags_read((string) $text, function ($tokens) use ($job) {
+        return ws_loose_tag_names((int) ($job['actor_id'] ?? 0), $tokens);
+    }, true);
+
+    // Each record of a list has an answer and changes of its own.
+    $request = ((string) $job['mode'] === 'list') ? (int) $row['id'] : 0;
+    $counts = ws_assist_words_counts($job, $request);
+    $said = array(
+        'text'    => mb_substr((string) $text, 0, WS_ASSIST_ANSWER_MAX),
+        'total'   => (int) $counts['proposed'],
+        'applied' => (int) $counts['applied'],
+        'claims'  => ((int) $counts['proposed'] > 0) && ws_ai_claims_done((string) $text, array('proposals' => array('changes' => array(1)))),
+        'request' => $request,
+        'short'   => '',
+    );
+
+    ws_assist_config_change((int) $job['id'], function ($config) use ($said) {
+        return array('said' => $said) + $config;
+    });
+    ws_assist_words_renew((int) $job['id']);
+}
+
+/**
+ * Writes a job's sentence again from its changes as they are now. A job
+ * whose words were not kept is left as it is.
+ *
+ * @param int $job_id
+ */
+function ws_assist_words_renew($job_id)
+{
+    $job = ws_assist_job((int) $job_id);
+    $said = $job ? (json_decode((string) $job['config'], true)['said'] ?? null) : null;
+
+    if (!is_array($said)) {
+        return;
+    }
+
+    $now = ws_assist_words_now($said, ws_assist_words_counts($job, (int) $said['request']));
+    $text = mb_substr($now['text'], 0, WS_ASSIST_ANSWER_MAX);
+
+    if ($now['short'] !== (string) $said['short']) {
+        ws_assist_config_change((int) $job['id'], function ($config) use ($now) {
+            $config['said']['short'] = $now['short'];
+
+            return $config;
+        });
+    } elseif ($text === (string) $job['summary']) {
+        return;
+    }
+
+    db_q("UPDATE ws_assist_jobs SET summary = ? WHERE id = ?", array($text, (int) $job['id']));
+    ws_assist_card_touch((int) $job['id']);
+}
+
+/**
+ * The sentence of a job for its card and its box's summary. Pure.
+ *
+ * @param array $job ws_assist_jobs
+ * @return string
+ */
+function ws_assist_words_short($job)
+{
+    $config = json_decode((string) ($job['config'] ?? ''), true);
+    $short = (string) ($config['said']['short'] ?? '');
+
+    // A tag cut by the length is left out whole.
+    return ($short !== '') ? $short : rtrim((string) preg_replace('/<[@#][a-z_]*:?[0-9]*$/', '', ws_assist_two_sentences((string) ($job['summary'] ?? ''))));
+}
+
+/**
+ * The values of an ended job's box with no names of records: a record's tag
+ * reads as a word of its kind, as in every text that goes to others
+ * (ws_plain_refs_neutral()), a person's as the name everyone reads.
+ *
+ * @param array $job  ws_assist_jobs
+ * @param array $data ws_assist_result_data()'s values
+ * @return array
+ */
+function ws_assist_words_values($job, $data)
+{
+    foreach (array('summary', 'answer', 'questions') as $key) {
+        // Words kept before, and a question, which is kept as it came.
+        $data[$key] = ws_loose_tags_read((string) ($data[$key] ?? ''));
+        $tokens = ws_tokens($data[$key]);
+
+        if (!$tokens) {
+            continue;
+        }
+
+        $people = array_filter($tokens, function ($token) {
+            return $token['sigil'] === '@';
+        });
+        $refs = ws_plain_refs_neutral($tokens) + ($people ? ws_refs_resolve((array) ws_ai_viewer((int) ($job['actor_id'] ?? 0)), $people) : array());
+
+        // The tags alone: the lines and marks of the text stay as written.
+        $data[$key] = preg_replace_callback('/<[@#](' . ws_token_types_pattern() . '):([0-9]{1,10})>/', function ($match) use ($refs) {
+            return (string) ($refs[$match[1] . ':' . (int) $match[2]]['label'] ?? '');
+        }, $data[$key]);
+    }
+
+    return $data;
+}
+
+/**
+ * Cards whose texts name a tagged record as their reader may read it, as a
+ * message does; the tags of all of them are read together.
+ *
+ * @param array   $viewer
+ * @param array[] $cards  ws_assist_card_data() by message id
+ * @return array[]
+ */
+function ws_assist_words_named($viewer, $cards)
+{
+    $each = function ($card, $do) {
+        // The assistant's own words; a row's line also holds a record's values.
+        $card['line'] = $do(ws_loose_tags_read((string) ($card['line'] ?? '')));
+
+        foreach ($card['rows'] ?? array() as $at => $row) {
+            $card['rows'][$at]['line'] = $do((string) ($row['line'] ?? ''));
+        }
+
+        foreach ($card['questions'] ?? array() as $at => $question) {
+            $card['questions'][$at]['text'] = $do(ws_loose_tags_read((string) ($question['text'] ?? '')));
+        }
+
+        return $card;
+    };
+    $tokens = array();
+
+    foreach ($cards as $card) {
+        $each($card, function ($text) use (&$tokens) {
+            $tokens = array_merge($tokens, ws_tokens($text));
+
+            return $text;
+        });
+    }
+
+    if (!$tokens) {
+        return $cards;
+    }
+
+    $refs = ws_refs_resolve($viewer, $tokens);
+
+    return array_map(function ($card) use ($each, $viewer, $refs) {
+        return $each($card, function ($text) use ($viewer, $refs) {
+            return ws_tokens($text) ? ws_plain_line($viewer, $text, $refs) : $text;
+        });
+    }, $cards);
+}

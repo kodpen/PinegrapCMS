@@ -91,7 +91,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 ])
             ])
         ], '6');
-        var words = kit.col(_sdT('Release'), [
+        var words = kit.col(_sdT('Release (of a record)', null, 'Release'), [
             eyebrow(_sdT('Out Now'), 'mb-3'),
             kit.h('h1', _sdT('Night Bus Hymns'), 'display-3 fw-bold mb-2'),
             kit.p(_sdT('The second album') + ' · ' + _sdT('Eleven songs'), 'text-body-secondary fw-semibold mb-3'),
@@ -163,13 +163,13 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('h2', _sdT('Tour Dates'), 'display-5 fw-bold mb-2'),
                 kit.p(_sdT('The Night Bus Hymns tour, from the home harbour to the clubs of the north.'), 'text-body-secondary mb-0')
             ]),
-            kit.div('col-lg-4 text-lg-end', _sdT('Tour Links'), [
+            kit.div('col-lg-4 text-lg-end', _sdT('Tour Links (of a band)', null, 'Tour Links'), [
                 kit.link(_sdT('Book us for your city'), '#', 'link-body-emphasis fw-semibold', _sdT('Booking Link'))
             ])
         ]);
         return kit.section('py-5', _sdT('Music (Tour Dates)'), [
             fx(head, { effect: 'fade', trigger: 'view', duration: 800 }),
-            fx(kit.tag('ol', 'list-unstyled border-top mb-0', _sdT('Shows'), [
+            fx(kit.tag('ol', 'list-unstyled border-top mb-0', _sdT('Shows (concerts)', null, 'Shows'), [
                 show(_sdT('Fri'), _sdT('This week'), _sdT('Istanbul'), _sdT('Harbour Hall'), 'few_left'),
                 show(_sdT('Sat'), _sdT('This week'), _sdT('Ankara'), _sdT('The Old Mill'), 'sold_out'),
                 show(_sdT('Sun'), _sdT('This week'), _sdT('Izmir'), _sdT('Seafront Stage'), 'on_sale'),
@@ -222,7 +222,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('A four-piece from the harbour who write loud, warm songs about night buses, late shifts and the long way home.'), 'mb-4'),
             kit.tag('dl', 'pg-music-sheet mb-4', _sdT('Facts'), [
                 fact(_sdT('Genre'), _sdT('Indie rock')),
-                fact(_sdT('From'), _sdT('Istanbul')),
+                fact(_sdT('From (a place)', null, 'From'), _sdT('Istanbul')),
                 fact(_sdT('Line-up'), _sdT('Vocals, guitar, bass and drums')),
                 fact(_sdT('Record Label'), _sdT('Released on our own label, distributed worldwide')),
                 fact(_sdT('Latest Release'), _sdT('Night Bus Hymns'))

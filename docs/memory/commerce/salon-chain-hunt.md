@@ -18,7 +18,7 @@ description: Bug hunt of a hair salon chain with three branches over two months:
 - The counter sale of the shampoo and its stock, the walk-in queue's desk.
 
 ## What was left, known or decided?
-- A booking names no branch (#19134); hours are of a stylist, not of a branch; no package of visits is counted; no report of income by stylist or by stock location; a counter sale takes from the default location (#5042).
+- A booking names the place of its service, not a branch (`booking-service-place.md`); hours are of a stylist, not of a branch; no package of visits is counted; no report of income by stylist or by stock location; a counter sale takes from the default location (#5042).
 - The price left to pay after a deposit is not on the booking. A stylist's full day is handed over one booking at a time.
 - An order that is deleted leaves its number in `bookings.order_id`; nothing reads wrong from it.
 

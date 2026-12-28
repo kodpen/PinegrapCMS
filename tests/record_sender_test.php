@@ -33,7 +33,7 @@ function _record_sender_load()
 
 	$source = '';
 
-	foreach (array('pg_record_sender_account_of', 'pg_record_sender_target', 'pg_record_sender_effects', 'pg_record_sender_leave', 'pg_record_sender_steps', 'pg_record_sender_fee_end', 'pg_record_sender_put_back') as $name) {
+	foreach (array('pg_record_sender_account_of', 'pg_record_sender_target', 'pg_record_sender_effects', 'pg_record_sender_request_goes', 'pg_record_sender_leave', 'pg_record_sender_steps', 'pg_record_sender_fee_end', 'pg_record_sender_put_back') as $name) {
 		$source .= pg_test_function_source($name) . "\n";
 	}
 
@@ -43,6 +43,10 @@ function _record_sender_load()
 		function pg_proven_email_address($user_id, $email) {
 			$row = $GLOBALS["_sender"]["users"][(int) $user_id] ?? null;
 			return ($row && $row["proven"]) ? trim((string) $email) : "";
+		}
+		function pg_support_request_account_addresses($user_id) {
+			$row = $GLOBALS["_sender"]["users"][(int) $user_id] ?? null;
+			return $row ? array_merge($row["proven"] ? array($row["user_email"]) : array(), $row["earlier"] ?? array()) : null;
 		}
 		function pg_user_enabled_sql($alias = "") { return ""; }
 		function pg_schema_has($table, $column = "") { return true; }
@@ -96,7 +100,7 @@ function _record_sender_leave($address, array $record = array(), $sender_id = 7,
 		'fee'       => null,
 		'ended'     => null,
 		'followers' => array(array('id' => '501', 'user_id' => '7', 'page_id' => '6', 'item_id' => '31', 'item_type' => 'submitted_form', 'email_address' => '')),
-		'requests'  => array(array('id' => '12', 'channel_id' => '3', 'user_id' => '7', 'contact_id' => '70')),
+		'requests'  => array(array('id' => '12', 'channel_id' => '3', 'customer_email' => 'old@example.de', 'user_id' => '7', 'contact_id' => '70')),
 		'users'     => array(
 			7  => $user(7, 'jonas', 'jonas@example.de', 70, true),
 			8  => $user(8, 'marie', 'Marie@example.fr', 80, true),
@@ -143,7 +147,7 @@ function test_record_sender_the_record_goes_to_the_proven_account()
 	pg_assert_same(array('state' => 'moved', 'user_id' => 8, 'staff' => false, 'failed' => '', 'fee' => null), array_replace(array_flip(array('state', 'user_id', 'staff', 'failed', 'fee')), $left));
 	pg_assert_same(array(
 		'START TRANSACTION',
-		'UPDATE ws_mail_conversations SET user_id = ?, contact_id = ? WHERE id = ? <8|80|12>',
+		'UPDATE ws_mail_conversations SET user_id = ?, contact_id = ? WHERE id = ? <0|0|12>',
 		'DELETE FROM watchers WHERE id IN (501)',
 		'UPDATE forms SET user_id = ?, contact_id = ? WHERE (id = ?) AND (user_id = ?) <8|80|31|7>',
 		'follow',
@@ -157,6 +161,37 @@ function test_record_sender_the_record_goes_to_the_proven_account()
 	pg_assert_contains('marie', $GLOBALS['_sender']['log'][0][0]);
 	pg_assert_contains('IP address was removed', $GLOBALS['_sender']['log'][0][0], 'that it was');
 	pg_assert_false(strpos($GLOBALS['_sender']['log'][0][0], '3232235777') || strpos($GLOBALS['_sender']['log'][0][0], '192.168.1.1'), 'not what it was');
+}
+
+function test_record_sender_a_request_made_with_the_new_address_goes_along()
+{
+	_record_sender_leave('marie@example.fr', array(), 7, '', array('requests' => array(
+		array('id' => '12', 'channel_id' => '3', 'customer_email' => 'MARIE@example.fr', 'user_id' => '7', 'contact_id' => '70'),
+		array('id' => '13', 'channel_id' => '3', 'customer_email' => 'old@example.de', 'user_id' => '7', 'contact_id' => '44'),
+	)));
+	pg_assert_contains('<8|80|12>', $GLOBALS['_sender']['sql'][1], 'made with it');
+	pg_assert_contains('<0|44|13>', $GLOBALS['_sender']['sql'][2], 'made with another: tied to no account, another contact stays');
+}
+
+function test_record_sender_the_first_account_keeps_a_request_of_its_own_address()
+{
+	$writes = function ($email, array $users = array()) {
+		_record_sender_load();
+		$row = array('id' => '12', 'channel_id' => '3', 'customer_email' => $email, 'user_id' => '7', 'contact_id' => '70');
+		_record_sender_leave('marie@example.fr', array(), 7, '', array('requests' => array($row)) + ($users ? array('users' => $users) : array()));
+
+		return array_values(preg_grep('/^UPDATE ws_mail_conversations/', $GLOBALS['_sender']['sql']));
+	};
+	$user = function ($id, $email, $proven, array $earlier = array()) {
+		return array('user_id' => $id, 'user_username' => 'u' . $id, 'user_email' => $email, 'user_contact' => $id * 10, 'proven' => $proven, 'earlier' => $earlier);
+	};
+	$marie = $user(8, 'marie@example.fr', true);
+
+	pg_assert_same(array(), $writes('JONAS@example.de'), 'made with its proven address: not touched');
+	pg_assert_contains('<0|0|12>', $writes('jonas@example.de', array(7 => $user(7, 'jonas@example.de', false), 8 => $marie))[0], 'not proven');
+	pg_assert_contains('<0|0|12>', $writes('jonas@example.de', array(8 => $marie))[0], 'the first account is gone');
+	pg_assert_same(array(), $writes('before@example.de', array(7 => $user(7, 'jonas@example.de', true, array('before@example.de')), 8 => $marie)), 'an earlier address it speaks for');
+	pg_assert_contains('<0|0|12>', $writes('marie@example.fr', array(7 => $user(7, 'jonas@example.de', true, array('marie@example.fr')), 8 => $marie))[0], 'both accounts speak for it: tied to none');
 }
 
 function test_record_sender_no_account_until_the_address_is_proven()
@@ -178,9 +213,9 @@ function test_record_sender_what_is_left_alone()
 	pg_assert_same('gone', _record_sender_leave('marie@example.fr', array(), 8)['state'], 'the record names another account by now');
 	pg_assert_same(array(), $GLOBALS['_sender']['sql']);
 
-	_record_sender_leave('marie@example.fr', array('contact_id' => 55), 7, '', array('requests' => array(array('id' => '12', 'channel_id' => '3', 'user_id' => '7', 'contact_id' => '55'))));
+	_record_sender_leave('marie@example.fr', array('contact_id' => 55), 7, '', array('requests' => array(array('id' => '12', 'channel_id' => '3', 'customer_email' => 'old@example.de', 'user_id' => '7', 'contact_id' => '55'))));
 	pg_assert_contains('<8|55|31|7>', $GLOBALS['_sender']['sql'][3], 'a record filled in for somebody else keeps that contact');
-	pg_assert_contains('<8|55|12>', $GLOBALS['_sender']['sql'][1], 'and so does its request');
+	pg_assert_contains('<0|55|12>', $GLOBALS['_sender']['sql'][1], 'and so does its request');
 }
 
 // The unpaid order ends last, while the record still names it, and the record
@@ -225,7 +260,7 @@ function test_record_sender_only_its_own_order_goes()
 {
 	$sender = array('user_id' => 7, 'user_contact' => 70);
 
-	pg_assert_true(pg_record_sender_fee_own(array('user_id' => '7', 'contact_id' => '55'), $sender));
+	pg_assert_true(pg_record_sender_fee_own(array('customer_email' => 'jonas@example.de', 'user_id' => '7', 'contact_id' => '55'), $sender));
 	pg_assert_true(pg_record_sender_fee_own(array('user_id' => '0', 'contact_id' => '70'), $sender));
 	pg_assert_false(pg_record_sender_fee_own(array('user_id' => '0', 'contact_id' => '0'), $sender), 'typed in by staff for a caller: the caller\'s');
 	pg_assert_false(pg_record_sender_fee_own(array('user_id' => '0', 'contact_id' => '0'), array('user_id' => 7, 'user_contact' => 0)));
@@ -290,6 +325,21 @@ function _record_sender_effects(array $changes = array())
 }
 
 // The question before the save: a line only for what it touches.
+function test_record_sender_lines_leave_out_a_request_that_stays()
+{
+	$request = array('id' => '12', 'channel_id' => '3', 'customer_email' => 'jonas@example.de', 'user_id' => '7', 'contact_id' => '70', 'own' => true);
+	$gone = array('id' => '13', 'customer_email' => 'old@example.de', 'own' => false) + $request;
+	$to = array('kept' => false, 'user_id' => 8, 'username' => 'marie', 'contact_id' => 80, 'address' => 'marie@example.fr');
+	$open = array('may_open' => function () { return true; });
+
+	foreach (array('address known' => $to, 'not known yet' => null) as $label => $target) {
+		pg_assert_false(isset(pg_record_sender_lines(_record_sender_effects(array('requests' => array($request))), $target, true, $open)['support_request']), $label);
+		$html = pg_record_sender_lines(_record_sender_effects(array('requests' => array($request, $gone))), $target, true, $open)['support_request']['html'];
+		pg_assert_contains('#T13', $html, $label);
+		pg_assert_false(strpos($html, '#T12'), $label);
+	}
+}
+
 function test_record_sender_lines_name_only_what_goes()
 {
 	$to = array('kept' => false, 'user_id' => 8, 'username' => 'marie', 'contact_id' => 80);

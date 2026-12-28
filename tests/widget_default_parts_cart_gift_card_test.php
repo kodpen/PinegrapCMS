@@ -232,11 +232,11 @@ function test_widget_parts_cart_gift_card_editor_twin()
 		. $cut("\n    var SW_CART_SCHEDULE_CONTROLS = {", "\n    };\n");
 	foreach (array('_sdDefaultParts', '_sdPartTokenOf', '_sdPartHost', '_sdPartEl', '_sdPartWhen', '_sdPartPlaced', '_sdPartItemLegend',
 		'_sdPartCartGiftCardField', '_sdPartCartItemGiftCard', '_sdPartCartScheduleField', '_sdPartCartItemSchedule',
-		'_sdPartValue', '_sdPartCartFormControl', '_sdPartCartItemForm', '_sdMainLoop', '_sdDefaultLoopTails') as $fn) {
+		'_sdPartValue', '_sdPartCartFormControl', '_sdPartCartItemForm', '_sdMainLoop', '_sdDefaultLoopTails', '_sdLoopBlocksInRows') as $fn) {
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}
 	$tree = _pcgc_tree(array(_pcgc_node('content', array('contentType' => 'paragraph', 'text' => '^^__item_gift_card_html^^'))));
-	$stubs = "var _n = 0; function gid() { return 'n' + (++_n); }\nfunction _sdT(s) { return s; }\n"
+	$stubs = "var _n = 0; function gid() { return 'n' + (++_n); }\nfunction _sdT(s, v, plain) { return plain || s; }\n"
 		. "function _sdListIsSourced(n) { return !!(n && n.type === 'loop_area' && n.props && typeof n.props.source === 'string' && n.props.source !== ''); }\n"
 		. "function createNode(type, props, children) { return { _id: gid(), type: type, props: props || {}, children: children || [] }; }\n";
 	$script = 'var tree = ' . json_encode($tree) . ', bare = ' . json_encode(_pcgc_tree()) . ";\n"

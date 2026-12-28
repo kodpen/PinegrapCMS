@@ -85,7 +85,7 @@ function test_reservation_and_watcher_forms_take_one_id()
 {
 	$reserve = pg_test_read_source(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 
-	pg_assert_contains("pg_request_single_values(array('calendar_event_id', 'page_id', 'recurrence_number', 'waiting_list', 'email_address'));", $reserve, 'reservation fields');
+	pg_assert_contains("pg_request_single_values(array('calendar_event_id', 'page_id', 'recurrence_number', 'waiting_list', 'email_address', 'waiting_kind'));", $reserve, 'reservation fields');
 	pg_assert_contains("new liveform('reserve_calendar_event', \$_POST['calendar_event_id'] ?? 0);", $reserve, 'reservation form entry');
 	pg_assert_contains("get_calendar_event(\$calendar_event_id, \$recurrence_number) ?: array('published' => 0, 'name' => '');", $reserve, 'an unknown event stops as an unpublished one');
 
@@ -110,9 +110,9 @@ function test_custom_form_guest_rows_bind_numbers()
 	$part = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
 	pg_assert_contains("user = '\" . (int) \$user_id . \"',", $part, 'contact update');
 	pg_assert_contains("user = ?,\n                        timestamp = UNIX_TIMESTAMP()\";\n            \$result = db_q(\$query, array((int) \$user_id))", $part, 'new contact');
-	pg_assert_contains("description = '',\n                        \" . pg_cf_new_contact_opt_in_sql((int) \$contact_group_id)", $part, 'new contact names its description');
+	pg_assert_contains("description = '',\n                        \" . pg_cf_new_contact_opt_in_sql(\$sign_up_group_id)", $part, 'new contact names its description');
 	pg_assert_contains("\$expiration_date = '0000-00-00';", $part, 'offer code with no end date');
-	pg_assert_contains("'\" . (int) USER_ID . \"',", $part, 'offer code user');
+	pg_assert_contains("'\" . (defined('USER_ID') ? (int) USER_ID : 0) . \"',", $part, 'offer code user');
 }
 
 // The billing step of a guest checkout wrote the guest's user id '' into
@@ -123,5 +123,5 @@ function test_billing_guest_rows_bind_numbers()
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/billing_information.php');
 
 	pg_assert_contains("    \$user_id = 0;\n    \$contact_id = 0;\n", $source, 'a guest has user 0');
-	pg_assert_contains("\"INSERT INTO contacts\n            SET\n                description = '',\n", $source, 'new contact names its description');
+	pg_assert_contains("\"INSERT INTO contacts\n            SET\n                description = '',\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/checkout_contact.php'), 'new contact names its description');
 }

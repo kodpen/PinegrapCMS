@@ -142,7 +142,13 @@
     // marketing the three advertising types. Through the site's own gtag
     // when it has one, otherwise queued on dataLayer the way gtag queues it
     // (an Arguments object, not an array), for a tag that loads later.
+    // While staff act as a customer (data-staff) every answer goes out as
+    // denied: the one stored in this browser is not the customer's.
     function signal(choices) {
+        if (root.getAttribute('data-staff')) {
+            choices = {};
+        }
+
         var marketing = choices.marketing ? 'granted' : 'denied';
         var states = {
             ad_storage: marketing,
@@ -396,12 +402,17 @@
 
     Array.prototype.forEach.call(document.querySelectorAll('iframe[data-pg-player]'), wire);
 
+    // The categories started last on this page, and the cookie as it was then.
+    var running = {};
+    var seen = raw();
+
     // A held script is re-created as a live one in the same place. External
     // scripts keep their relative order (async off unless the original asked
     // for it), the way they would have run had they not been held. Without
     // announce no pg:consent event goes out: the notice still waits for an
     // answer, and the pop-ups open only after one.
     function start(choices, announce) {
+        running = choices;
         var held = document.querySelectorAll('script[type="text/plain"][data-pg-consent]');
 
         Array.prototype.forEach.call(held, function (node) {
@@ -524,6 +535,7 @@
         });
 
         report(previous, write(merged));
+        seen = raw();
 
         // Before anything starts, and before a reload, so a tag that is
         // already running stops being granted at once.
@@ -948,6 +960,33 @@
         signal(stored);
         start(stored, false);
     }
+
+    // Back from the browser's own cache the page goes on as it was left. What
+    // was withdrawn since then cannot be stopped in place, so the page loads
+    // anew; what was allowed since then starts.
+    window.addEventListener('pageshow', function (event) {
+        var now = read() || {};
+        var category;
+
+        if (!event.persisted || raw() === seen) {
+            return;
+        }
+
+        for (category in LETTERS) {
+            if (LETTERS.hasOwnProperty(category) && running[category] && !now[category]) {
+                location.reload();
+                return;
+            }
+        }
+
+        seen = raw();
+        signal(now);
+        start(now, answered(now));
+
+        if (answered(now) && !card.hidden) {
+            hide();
+        }
+    });
 
     if (ready && location.hash !== '#cookie-settings') {
         rest();

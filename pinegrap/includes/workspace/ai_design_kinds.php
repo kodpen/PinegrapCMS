@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
+
 /**
  * The permissions of the application each kind of the design is read and
  * written under: the scopes of the Site API's /design routes. Pure.
@@ -57,6 +59,7 @@ function ws_ai_dk_kinds($ready = null)
     if (!empty($ready['revisions'])) {
         $kinds['page_restore'] = $page + array(
             'label'  => lang('Earlier version of a page'),
+            'area'   => 'pages', 'hint' => 'earlier version',
             'fields' => array('revision' => array('int', array(1, 2147483647), lang('Revision'), '__revision')),
             'tier3'  => array('revision'),
             'guide'  => 'Puts an earlier version of a page back, live at once unless the page is a draft. id is the page\'s (search_records type page); revision is one of the numbers search_records gives for type page_restore with the page\'s id as the query. The page\'s name, title, settings and times stay, and what it shows now stays in its History. Only a person applies it, by its own button',
@@ -66,6 +69,7 @@ function ws_ai_dk_kinds($ready = null)
     if (!empty($ready['times'])) {
         $kinds['page_times'] = $page + array(
             'label'  => lang('Publish times of a page'),
+            'area'   => 'pages', 'hint' => 'goes on, comes off',
             'fields' => array(
                 'publish_at'   => array('text', 40, lang('Goes on the site'), '__publish_at'),
                 'unpublish_at' => array('text', 40, lang('Comes off the site'), '__unpublish_at'),
@@ -78,6 +82,7 @@ function ws_ai_dk_kinds($ready = null)
     if (!empty($ready['bundles'])) {
         $kinds['bundle_publish'] = array(
             'label'       => lang('Release bundle'),
+            'area'        => 'pages', 'hint' => 'a release',
             'right'       => 'designs',
             'tag'         => '',
             'scope'       => 'design:read',
@@ -93,36 +98,6 @@ function ws_ai_dk_kinds($ready = null)
     }
 
     return $kinds + ws_ai_dp_kinds();
-}
-
-/**
- * Whether only a person's own press applies a kind: no leave given for a
- * job, no agent's tier, no flow and no scheduled change. Pure but for the
- * catalogue.
- *
- * @param string     $type
- * @param array|null $types ws_change_types()
- * @return bool
- */
-function ws_change_person_only($type, $types = null)
-{
-    $types = ($types === null) ? ws_change_types() : $types;
-
-    return !empty($types[(string) $type]['person_only']);
-}
-
-/**
- * The kinds a flow's boxes may offer, from a list keyed by kind: the ones
- * only a person applies are left out. Pure but for the catalogue.
- *
- * @param array $kinds
- * @return array
- */
-function ws_change_flow_kinds($kinds)
-{
-    return array_filter((array) $kinds, function ($type) {
-        return !ws_change_person_only($type);
-    }, ARRAY_FILTER_USE_KEY);
 }
 
 /**
@@ -148,7 +123,7 @@ function ws_ai_dk_allowed($viewer, $type)
 function ws_ai_dk_user($viewer)
 {
     return array('id' => (int) $viewer['id'], 'role' => (int) $viewer['role'],
-        'username' => (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"));
+        'username' => ws_account_username($viewer['id']));
 }
 
 /**
@@ -619,10 +594,10 @@ function ws_ai_dk_rows($viewer, $kind, $try, $id, $max)
 
     $out = array();
 
-    foreach ((array) db_items("SELECT id, name, status, publish_at FROM page_bundle WHERE " . (($id > 0) ? "id = '" . $id . "'" : 'name ' . $like) . " ORDER BY id DESC LIMIT " . (int) $max) as $row) {
+    foreach ((array) db_items("SELECT id, name, status, publish_at" . ws_ai_changed_sql('page_bundle') . " FROM page_bundle WHERE " . (($id > 0) ? "id = '" . $id . "'" : 'name ' . $like) . " ORDER BY id DESC LIMIT " . (int) $max) as $row) {
         $out[] = array('id' => (int) $row['id'], 'name' => (string) $row['name'], 'status' => (string) $row['status'],
             'publish_at' => str_replace('T', ' ', pg_page_schedule_format($row['publish_at'])),
-            'waiting_pages' => ws_ai_dk_titles(ws_ai_dk_bundle_titles(ws_ai_dk_bundle_items($row['id'], true))));
+            'waiting_pages' => ws_ai_dk_titles(ws_ai_dk_bundle_titles(ws_ai_dk_bundle_items($row['id'], true)))) + ws_ai_changed_of($row);
     }
 
     return $out;
@@ -646,7 +621,8 @@ function ws_ai_dk_revision_rows($page_id, $max)
 
     return array(array('id' => $page['page_id'], 'page' => $page['page_name'], 'revisions' => array_map(function ($row) {
         return array('revision' => $row['revision_no'], 'at' => date('Y-m-d H:i', $row['created_at']), 'by' => $row['user_username'], 'source' => $row['source']);
-    }, pg_page_revisions_list($page['page_id'], $max))));
+    }, pg_page_revisions_list($page['page_id'], $max)), // Who published each is told beside it.
+        'last_changed' => ws_ai_changed_told(array('__changed_at' => $page['page_timestamp']), false)));
 }
 
 /**
@@ -662,7 +638,7 @@ function ws_ai_dk_revision_rows($page_id, $max)
  */
 function ws_ai_dk_design_rows($viewer, $id, $like, $max)
 {
-    $rows = (array) db_items("SELECT style.style_id AS id, style.style_name AS name, COUNT(page.page_id) AS pages
+    $rows = (array) db_items("SELECT style.style_id AS id, style.style_name AS name, COUNT(page.page_id) AS pages" . ws_ai_changed_sql('style', '', 'style_id') . "
         FROM style LEFT JOIN page ON page.page_style = style.style_id
         WHERE " . pg_designer_listed_style_sql() . " AND " . (($id > 0) ? "style.style_id = '" . (int) $id . "'" : 'style.style_name ' . $like) . "
         GROUP BY style.style_id, style.style_name ORDER BY style.style_id DESC LIMIT " . (int) $max);
@@ -673,6 +649,8 @@ function ws_ai_dk_design_rows($viewer, $id, $like, $max)
 
     $params = array('id' => (int) $id, 'limit' => (int) $max);
     $review = ws_ai_setting_call(function () use ($viewer, $params) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
+
         return array(
             'prototype_comments'  => array_map('api_design_prototype_comment_present', api_design_prototype_review_rows($viewer, $params, 'prototype_comments', pg_proto_comments_ready(), array('resolved_at = 0'))['rows']),
             'prototype_approvals' => api_design_prototype_verdicts_read($viewer, $params)['rows'],

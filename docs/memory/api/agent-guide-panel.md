@@ -23,4 +23,4 @@ module: agent_guide_panel, panel_screens
 - Plan agent-page-words PW1: an agent on pinegrap.com could not change a sentence on the long home page by clicking the canvas; the topic named only the Assistant box and the two tools, though Ctrl+F already replaced words (`designer/designer-find-replace-scopes.md`, `designer/tree-search.md`).
 
 ## How big is it?
-- Measured at PA5 (2026-12-14): 3,926 bytes for an administrator with every module on (3,559 before the `asking` section) (limit 4,096, `agent-guide-engine.md`). `tests/agent_guide_panel_test.php` holds the administrator's size.
+- 4,078 bytes for an administrator with every module on (2026-12-26, with the Tax Report), limit 4,096 (`agent-guide-engine.md`): the next screen added to the Ctrl+K list needs about 30 bytes, so shorten a sentence of this topic in the same PR. `tests/agent_guide_panel_test.php` holds the size.

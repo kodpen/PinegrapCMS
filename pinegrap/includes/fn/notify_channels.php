@@ -652,7 +652,8 @@ function pg_notify_post($target, $body)
  * same retry ladder as a webhook; the failure is noted on the target, never on
  * a subscription, after as many attempts (api_webhook_failing_after()).
  *
- * @param array     $row     id, event, payload, attempts
+ * @param array     $row     id, event, payload, attempts (before the claim,
+ *                           which has counted this one)
  * @param bool|null $reached set to whether the target took the row: false
  *                           after a failed attempt, given up or not, so the
  *                           dispatcher leaves the chat rows for its next run
@@ -707,14 +708,47 @@ function pg_notify_deliver($row, &$reached = null)
         return false;
     }
 
-    $kinds = pg_notify_channel_kinds();
-
-    log_activity(lang(array(
-        'string' => 'A chat notification to {var:1} ({var:2}) was given up after {var:3} attempts: {var:4}',
-        'vars'   => array($target['label'], $kinds[$target['kind']]['label'], $attempts, $outcome['error']),
-    )), 'SYSTEM');
+    log_activity(pg_notify_given_up_note($target, $attempts, $outcome['error']), 'SYSTEM');
 
     return true;
+}
+
+/**
+ * The target a queued chat row goes to.
+ *
+ * @param int $row_id
+ * @return array|null null when the target or the row is gone
+ */
+function pg_notify_row_target($row_id)
+{
+    $payload = json_decode((string) db_value("SELECT payload FROM api_webhook_queue WHERE id = '" . (int) $row_id . "'"), true);
+    $id = is_array($payload) ? (string) ($payload['target'] ?? '') : '';
+    $targets = pg_notify_targets(true);
+
+    return isset($targets[$id]) ? $targets[$id] : null;
+}
+
+/**
+ * The activity log line for a chat notification given up. Pure but for the
+ * labels.
+ *
+ * @param array|null $target
+ * @param int        $attempts
+ * @param string     $error
+ * @return string '' without a target
+ */
+function pg_notify_given_up_note($target, $attempts, $error)
+{
+    if (!$target) {
+        return '';
+    }
+
+    $kinds = pg_notify_channel_kinds();
+
+    return lang(array(
+        'string' => 'A chat notification to {var:1} ({var:2}) was given up after {var:3} attempts: {var:4}',
+        'vars'   => array($target['label'], $kinds[$target['kind']]['label'], (int) $attempts, (string) $error),
+    ));
 }
 
 /**

@@ -140,7 +140,8 @@ function test_erp_order_refund_money_holds_the_button_and_says_why()
 	$html = erp_order_refund_money_dialog();
 
 	pg_assert_same(1, substr_count($html, 'var submit = '), 'the button looked up in one place');
-	pg_assert_true((bool) preg_match('/var hold = function \(held\) \{\s*var submit = document\.querySelector/', $html), 'looked up when held');
+	pg_assert_true((bool) preg_match('/var button = function \(value\) \{\s*return document\.querySelector/', $html), 'looked up when asked for');
+	pg_assert_true((bool) preg_match('/var hold = function \(held, recordHeld\) \{\s*var submit = button\("refund"\);/', $html), 'when held');
 	pg_assert_contains('document.addEventListener("DOMContentLoaded", refresh);', $html);
 	pg_assert_contains('hold(total <= 0);', $html);
 	pg_assert_contains('id="payment_refund_refused" role="alert"', $html);

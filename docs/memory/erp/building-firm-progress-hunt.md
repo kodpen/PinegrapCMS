@@ -25,7 +25,7 @@ description: Bug hunt (2026-12-25, #20678) of a building firm that renovates a s
 ## What was left?
 - A quote and a purchase order are offered to the account's Invoice e-mail address first, so the link to sign goes to the accounts department; the API states it so: issue #20699.
 - The payment reminder and the reconciliation letter go to the main address, not the Invoice e-mail address: described so in `erp-account-contact-address.md`.
-- Tiles laid on the job without being sold stay in stock until a count takes them out; 112.35 m² changes no count and the average cost is off after it (#19490).
+- Tiles laid on the job without being sold stay in stock until a count takes them out; 112.35 m² changes no count; what the average cost becomes when such a purchase is taken back: `erp-stock-part-taken-back-cost.md`.
 - Not in the product: headings and sums for the groups of a quote, invoices by progress and a held-back part as such, a job's own result.
 - Not walked: a real mail server, an e-document provider, a signature form for the handover (`designer/signature-fields-hunt.md`), the request form (`designer/kindergarten-enrolment-hunt.md`).
 

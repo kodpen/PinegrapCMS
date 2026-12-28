@@ -38,6 +38,8 @@ function object_storage_workspace_test_allowed()
 		// A new version of a live page written over its file, as the canvas.
 		'includes/workspace/page.php'    => array("\$path = FILE_DIRECTORY_PATH . '/' . \$name;"),
 		'includes/workspace/notes.php'   => array("\$path = FILE_DIRECTORY_PATH . '/' . \$stored_name;"),
+		// Where a file's new picture is written, as the canvas writes one.
+		'includes/workspace/assist_picture_file.php' => array("\$local = FILE_DIRECTORY_PATH . '/' . \$row['name'];"),
 		'includes/workspace/changes.php' => array("\$path = FILE_DIRECTORY_PATH . '/' . \$record['name'];"),
 		// A deleted comment's file removed, as DELETE /comments/{id} does.
 		'includes/workspace/assist_upkeep.php' => array("@unlink(FILE_DIRECTORY_PATH . '/' . basename(\$file_name));"),

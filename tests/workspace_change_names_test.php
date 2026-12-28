@@ -20,6 +20,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A booking's decision names it without the customer, new or moved, and
@@ -59,9 +60,9 @@ function test_workspace_change_names_who_sees()
 {
 	$row = array('record_id' => 12, 'requested_by' => 5);
 
-	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3, 'contacts' => 1), 'contact', 'contacts', $row));
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3, 'ecommerce' => 1), 'product', 'ecommerce', $row));
 	pg_assert_false(ws_change_sees(array('id' => 5, 'role' => 3), 'contact', 'contacts', $row));
-	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3), 'task', '', $row));
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3), 'task', '', array('record_id' => 0) + $row), 'the one who asked for a new task');
 	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3), 'booking', '', array('record_id' => 0) + $row), 'the one who asked for a new booking');
 
 	$sees = pg_test_function_source('ws_change_sees');
@@ -70,7 +71,30 @@ function test_workspace_change_names_who_sees()
 
 	$map = pg_test_function_source('ws_changes_map');
 	pg_assert_contains('$sees = ws_change_sees($viewer, $type, $right, $row);', $map);
-	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || ', $map, 'nor is the customer\'s name the card\'s title');
+	pg_assert_contains("if (!\$sees) {\n            \$label = '';", $map, 'nor is the record\'s name the card\'s title');
+	pg_assert_contains("\$said = !\$sees && (\$record_html === '')", $map);
+}
+
+// A card without its values says in plain words what is done to a record of
+// the kind: to a member without the shop right, a product by its kind.
+function test_workspace_change_names_a_kind_in_plain_words()
+{
+	pg_assert_false(ws_change_sees(array('id' => 5, 'role' => 3), 'product', 'ecommerce', array('record_id' => 12, 'requested_by' => 9)));
+
+	$said = array(
+		'Product was added'                    => array('create', 'applied', false),
+		'Product to be added'                  => array('create', 'pending', false),
+		'Product was changed'                  => array('update', 'applied', false),
+		'Product to be changed'                => array('update', 'dismissed', false),
+		'Product was deleted'                  => array('delete', 'undone', false),
+		'Product to be deleted'                => array('delete', 'pending', false),
+		'Product was moved to the Recycle Bin' => array('delete', 'applied', true),
+		'Product to be moved to the Recycle Bin' => array('delete', 'pending', true),
+	);
+
+	foreach ($said as $words => $case) {
+		pg_assert_same($words, ws_change_kind_said('Product', $case[0], $case[1], $case[2]));
+	}
 }
 
 // A change that leaves the name as it is names the record it was made on; a
@@ -187,6 +211,7 @@ function test_workspace_change_names_the_card_of_an_update()
 		pg_assert_contains($gate, $source, $gate);
 	}
 
+	pg_assert_contains("ws_change_allowed(\$viewer, 'booking', \$id) ? ws_ai_agenda_booking_label(\$id) : ''", pg_test_function_source('ws_change_reader_name'), 'a booking by its service and time');
 	pg_assert_same('', ws_change_reader_name(array('id' => 5), 'no_such_kind', 4), 'a kind it does not know is not named');
 	pg_assert_contains('ws_change_reader_name($viewer, $type, (int) $row[\'record_id\'])', pg_test_function_source('ws_changes_map'));
 }
@@ -342,7 +367,7 @@ function test_workspace_change_names_decision_names_no_address()
 	);
 	$record = array('id' => 9, 'user_username' => 'ayse', 'user_email' => 'ayse.old@example.com', 'user_role' => 3);
 	$values = array_column($fields, 'to', 'name');
-	$changed = lang(array('string' => '{var:1}: changed', 'vars' => lang('E-mail')));
+	$changed = lang(array('string' => '{var:1}: changed', 'vars' => lang('User Email')));
 	$said = array(
 		'a proposal'                     => ws_change_decision_text($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true))['body'],
 		'a scheduled action\'s decision' => ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true)['body'],
@@ -383,6 +408,7 @@ function test_workspace_change_names_every_user_field_is_decided()
 	pg_assert_same(array('role', 'email'), array_keys(ws_change_types()['user']['fields']));
 	pg_assert_same(array('email'), ws_change_decision_unsaid('user'));
 	pg_assert_same(array(), ws_change_decision_unsaid('stock'));
+	pg_assert_same(array('calendar_ids'), ws_change_decision_unsaid('calendar_event'));
 
 	foreach (array('ws_change_apply', 'ws_scheduled_change') as $door) {
 		pg_assert_contains('ws_ai_pk_own_talk($channel, (int) $viewer[\'id\'])', pg_test_function_source($door), $door . ' gives the values to the person\'s own talk alone');
@@ -436,7 +462,7 @@ function test_workspace_change_names_form_answers_by_their_field()
 
 	foreach ($texts as $where => $text) {
 		pg_assert_contains(lang(array('string' => '{var:1}: changed', 'vars' => $named)), $text, $where . ' names the fields and counts the staff\'s own');
-		pg_assert_contains(lang('Complete') . ': “' . ws_change_show('form', 'complete', false, 120), $text, $where . ' keeps the value of Complete');
+		pg_assert_contains(lang('Status') . ': “' . ws_change_show('form', 'complete', false, 120), $text, $where . ' keeps the value of Complete');
 		pg_assert_false(strpos($text, 'Colour') !== false, $where . ' leaves out an answer that stayed');
 
 		foreach (array('0532', 'Street', 'Red', 'remark', 'Credit risk') as $value) {

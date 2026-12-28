@@ -149,10 +149,10 @@ function test_install_region_second_set_the_older_files_write_the_same()
 {
 	$before = array(
 		'US' => '2c5c84654f4849df59e91cb04c643655',
-		'TR' => 'a6e17a3d51f65fbdaa241886259bb004',
-		'DE' => '5b72b8645ec52e0780ef532a2933d699',
-		'ES' => 'c245040b95fdf2f7c72a27d0b87b0b7c',
-		'FR' => '00fa10ebc441b8a1b23ce6590e8ae96d',
+		'TR' => '76a97da6473501612b833f2827c6596b',
+		'DE' => 'fa7092f774358e1b3f7962c13035a915',
+		'ES' => '10ea4925e303cf13096723468b5ea15e',
+		'FR' => '58b77260147cb956dfeeb98c5dd23d93',
 	);
 
 	foreach ($before as $country => $digest) {

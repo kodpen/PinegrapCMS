@@ -124,6 +124,9 @@ function ws_api_task_bin_refused($check)
 function ws_api_task_delete($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $task = ws_api_task_or_404($viewer, $params['id']);
 
     // An assistant proposes it as a change; the person is asked every time.
@@ -170,6 +173,8 @@ function ws_api_task_restore($params)
 
     ws_api_task_bin_refused($done);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     api_ok(ws_api_task_present($viewer, ws_task($task['id'])));
 }
 
@@ -200,10 +205,15 @@ function ws_api_tasks_binned_list($viewer, $params)
     // channel. ws_task_restore_check() asks the rest.
     $where[] = ws_task_bin_mine_sql($viewer, 't');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
+    $where = array_merge($where, ws_api_tasks_both_sql($viewer));
+
     // The bin itself is read here, so the live gate is not added.
     $rows = (array) db_items("SELECT t.* FROM ws_tasks t WHERE " . implode(' AND ', $where) . "
         ORDER BY t.deleted_at DESC, t.id DESC LIMIT " . WS_API_TASK_BIN_READ);
 
+    $before = ws_tasks_ahead($viewer, $rows, ws_task_assignees_map(array_column($rows, 'id')));
     $tasks = array();
 
     foreach ($rows as $row) {
@@ -216,12 +226,14 @@ function ws_api_tasks_binned_list($viewer, $params)
         }
     }
 
-    $known = ws_api_tasks_known(array_map('intval', array_column($tasks, 'id')));
+    $known = ws_api_tasks_known($viewer, $tasks);
     $out = array();
 
     foreach ($tasks as $task) {
         $out[] = ws_api_task_present($viewer, $task, array(), $known);
     }
+
+    ws_tasks_ahead_end($before);
 
     api_ok_list($out, $limit, null);
 }

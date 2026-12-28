@@ -210,6 +210,8 @@ function ws_api_sync_channel_state($viewer, $channel)
     $pin = null;
     $message = ws_channel_pinned_message($channel);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     if ($message) {
         $presented = ws_api_messages_present($viewer, array($message));
 
@@ -308,9 +310,11 @@ function ws_api_sync_tab_counts_schema()
  */
 function ws_api_sync_bell($owner, $scopes)
 {
-    if (!api_has_scope($scopes, 'account:read') || !function_exists('api_notifications_unread_count')) {
+    if (!api_has_scope($scopes, 'account:read')) {
         return null;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/account.php');
 
     return api_notifications_unread_count($owner);
 }
@@ -456,6 +460,8 @@ function ws_api_sync($params)
         $channel = null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     // Pinegrap AI and an MCP server's own agent work only while somebody
     // carries them on: the panel's screen does while a request waits in the
     // channel it shows, and so does the person's app. Before anything is
@@ -465,6 +471,8 @@ function ws_api_sync($params)
     }
 
     $now = time();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_inbox.php');
 
     $sync = array(
         'cursor'       => '',

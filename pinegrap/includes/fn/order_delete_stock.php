@@ -4,8 +4,9 @@
  *
  * The stock of an order that is deleted: the units it still holds go back as
  * a cancel's do, those that have not left the shop (pg_units_to_send()), and
- * the screens that delete ask first. A cancel's own default is another one,
- * the tracking number alone: who cancels expects the goods back. Only a complete or exported order
+ * the screens that delete ask first. A cancel reads a counter sale and an old
+ * order nobody recorded anything of another way (pg_order_cancel_stock_sent()):
+ * who cancels expects the goods back. Only a complete or exported order
  * holds stock: a cart took none, and the cancel of a cancelled one already
  * settled its units.
  *
@@ -56,8 +57,7 @@ function pg_order_delete_stock_offer(array $rows, array $units)
     foreach ($rows as $row) {
         $held = pg_order_stock_put_back_preview(array($row));
         $offer['held'] += $held;
-        // Returned units are among those that left: never taken off twice.
-        $offer['here'] += min($held, pg_stock_put_back_here(pg_order_stock_put_back_preview(array(array('settled' => 0) + $row)), $row['each'], $offer['sent'][$row['item']] ?? 0));
+        $offer['here'] += pg_stock_put_back_parts(pg_order_stock_put_back_preview(array(array('settled' => 0) + $row)), $row['each'], $offer['sent'][$row['item']] ?? 0, $row['settled'] ?? 0)['here'];
     }
 
     return $offer;

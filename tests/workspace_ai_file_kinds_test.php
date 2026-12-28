@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_leave.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 // Both kinds ask the scopes the Site API's file routes and read_file ask.
 function test_ws_ai_wf_scope_refusal_names_the_permission()
@@ -144,7 +145,7 @@ function test_ws_ai_wf_wired()
 {
 	pg_assert_contains('ws_ai_wf_kinds()', pg_test_function_source('ws_ai_wk_kinds'), 'the kinds join the Workspace writes');
 	pg_assert_contains('ws_ai_wf_check(', pg_test_function_source('ws_ai_wk_check'), 'their check is the module\'s');
-	pg_assert_contains('ws_ai_wf_scope_refusal(', pg_test_function_source('ws_ai_propose_change'), 'propose_change asks the permission');
+	pg_assert_contains('ws_ai_wf_scope_refusal(', pg_test_function_source('ws_ai_propose_refusal'), 'propose_change asks the permission');
 	pg_assert_contains('ws_ai_wf_read_extra(', pg_test_function_source('ws_ai_file_tool_run'), 'read_file gives the version and paragraph numbers');
 	pg_assert_contains("'message_file'", pg_test_function_source('ws_ai_file_tool_run'), 'a file read whole may be changed');
 

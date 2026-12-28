@@ -77,6 +77,17 @@ function test_ws_poll_vote_state_withdrawn()
 	pg_assert_false(ws_poll_withdrawn(array('closed_at' => 0)), 'a poll made before the column');
 }
 
+// An agent question taken back is called a question, as its box calls it,
+// wherever a taken-back poll is refused.
+function test_ws_poll_withdrawn_is_called_what_it_is()
+{
+	$poll = array('id' => 3, 'closed_at' => 0, 'closes_at' => 0, 'withdrawn_at' => time() - 10, 'agent_question' => 0);
+
+	pg_assert_same(lang('The poll was taken back.'), ws_poll_vote_state($poll, false)['error'], 'a poll');
+	pg_assert_same(lang('The question was taken back.'), ws_poll_vote_state(array('agent_question' => '1') + $poll, false)['error'], 'an agent question');
+	pg_assert_contains('ws_poll_withdrawn_text($poll)', ws_poll_again_test_source('ws_poll_withdraw_check'), 'taken back twice');
+}
+
 // What is sent replaces the old poll's; options keep their parts, not ids.
 function test_ws_poll_again_data()
 {
@@ -103,7 +114,7 @@ function test_ws_poll_withdrawn_writes_no_result()
 	$close = ws_poll_again_test_source('ws_poll_close');
 	pg_assert_true(strpos($close, "withdrawn_at") < strpos($close, 'UPDATE ws_polls SET closed_at'), 'returns before closing');
 	pg_assert_contains('withdrawn_at = 0', ws_poll_again_test_source('ws_polls_autoclose'));
-	pg_assert_contains("lang('The poll was taken back.')", ws_poll_again_test_source('ws_poll_edit_check'));
+	pg_assert_contains('ws_poll_withdrawn_text($poll)', ws_poll_again_test_source('ws_poll_edit_check'));
 	pg_assert_contains("lang('The poll was taken back.')", ws_poll_again_test_source('ws_guest_vote'));
 	pg_assert_contains('ws_poll_is_asker(', ws_poll_again_test_source('ws_poll_edit_check'), 'the change knows the asking application');
 }
@@ -254,4 +265,17 @@ function test_ws_poll_withdraw_reports_a_write_that_changed_nothing()
 
 	pg_assert_true((bool) preg_match('/if\s*\(\s*!\s*ws_poll_withdraw_write\(/', $source), 'the write\'s answer is read');
 	pg_assert_contains("lang('The poll is closed.')", $source);
+}
+
+function test_ws_question_taken_back_is_no_poll_in_what_it_leaves()
+{
+	$write = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/poll_vote_write.php');
+	pg_assert_contains("'error' => ws_poll_withdrawn_text(\$poll)", $write, 'an answer that came late');
+	pg_assert_false(strpos($write, 'The poll was taken back.') !== false);
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$start = strpos($js, 'agentQuestionNode: function (message)');
+	$box = substr($js, (int) $start, strpos($js, "t('poll_asked_again')", (int) $start) - (int) $start);
+	pg_assert_contains("t('aq_earlier')", $box, 'the link to the question asked before');
+	pg_assert_false(strpos($box, "t('poll_earlier')") !== false);
 }

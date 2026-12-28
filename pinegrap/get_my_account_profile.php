@@ -280,15 +280,15 @@ function get_my_account_profile($properties = array()) {
                                     </tr>
                                     <tr>
                                         <td>' . lang('Main Phone') . '</td>
-                                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'business_phone', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'business_phone', 'autocomplete'=>'tel', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
                                         <td>' . lang('Mobile Phone') . '&nbsp;</td>
-                                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'mobile_phone', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'mobile_phone', 'autocomplete'=>'tel', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
                                         <td>' . lang('Home Phone') . '</td>
-                                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'home_phone', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'home_phone', 'autocomplete'=>'tel', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
                                     </tr>                                <tr>
                                         <td>' . lang('Fax') . '</td>
                                         <td>' . $form->output_field(array('type'=>'tel', 'name'=>'business_fax', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
@@ -376,8 +376,11 @@ function get_my_account_profile($properties = array()) {
         $form->set('title', 'maxlength', 50);
 
         $form->set('business_phone', 'maxlength', 50);
+        $form->set('business_phone', 'autocomplete', 'tel');
         $form->set('mobile_phone', 'maxlength', 50);
+        $form->set('mobile_phone', 'autocomplete', 'tel');
         $form->set('home_phone', 'maxlength', 50);
+        $form->set('home_phone', 'autocomplete', 'tel');
         $form->set('business_fax', 'maxlength', 50);
 
         $form->set('company', 'maxlength', 50);

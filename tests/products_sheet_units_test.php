@@ -193,7 +193,7 @@ function test_products_sheet_units_import_uses_them()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products.php');
 	$refused = strpos($source, "if (\$measures['problem'] !== '') {");
-	$loop = strpos($source, 'while ($row = pg_products_import_read_row(');
+	$loop = strpos($source, 'while ($entry = pg_product_run_next(');
 
 	pg_assert_true(($refused !== false) && ($refused < $loop), 'refused before the first row');
 	pg_assert_same(2, substr_count($source, "pg_products_import_decimal_cell(\$column_name, \$column_value, \$measure_units[\$column_name] ?? '')"), 'update and insert');

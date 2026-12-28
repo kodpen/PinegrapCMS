@@ -99,7 +99,7 @@ function test_order_long_word_order_view_page_and_rows()
 function test_order_long_word_every_order_screen_uses_it()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
-	foreach (array('get_order_receipt.php' => 2, 'get_view_order_screen_content.php' => 2, 'view_order.php' => 3) as $file => $places) {
+	foreach (array('get_order_receipt.php' => 2, 'get_view_order_screen_content.php' => 2, 'view_order.php' => 5) as $file => $places) {
 		pg_assert_same($places, substr_count(file_get_contents($root . $file), 'pg_order_long_words_breakable('), $file);
 	}
 }

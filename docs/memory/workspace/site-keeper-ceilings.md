@@ -1,0 +1,25 @@
+---
+name: site-keeper-ceilings
+description: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
+---
+
+## Which ceilings are there?
+- `ws_keeper_context_settings()`, the row `ws_site_keeper_context` of `config_text`: 50 records opened, 80 tool calls, 16 KB a notebook page. Architect (2026-12-27): 50 and 16 KB; the calls are there to catch a run going in circles, so they sit above what a full run with its writes needs. An administrator sets them (`ws_keeper_context_save()`); no screen yet.
+- The call over a ceiling is not made and marks the run, which ends as at its ceiling of tokens (`site-keeper-allowance.md`); a run that uses exactly its ceiling is not cut.
+
+## When is a cut run a failed one?
+- Architect (2026-12-27): one rule for tokens, records and calls: a cut run failed only when it did not move on, by the numbers the site wrote down, never by what the keeper says. Else a duty over a long list would be paused on its third day.
+- `ws_keeper_moved_on()`: it opened a record the run before had not opened. The first cut run has nothing to compare with and is no failure.
+- Architect (2026-12-27): an act written that the run before had not written counts too. Not built: no list keeps an act from being done twice yet, and a new record made twice would count. Until then a duty that only writes new things, opens the same records each day and is cut three days in a row is paused.
+
+## What does the plan show for a duty over a list?
+- `ws_keeper_tokens_guess()` (`site_keeper_plan.php`), where the assistant gives no figure: `WS_KEEPER_RECORD_TOKENS` (2,500) for each record of what the duty reads, at most as many as a run opens, never under 20,000 nor over a run's tokens. A duty an event wakes keeps 20,000. The same figure makes the run's ceiling (`site-keeper-allowance.md`).
+- 2,500 is an order at 30 records a run: sandbox, 4 bytes a token, no real provider. Who tries a real one replaces it.
+
+## What was measured?
+- A run that opens and changes each record met 60 calls at 33 records and 80 at 44; with the box's 20 changes a full run is 71 calls (confirmed 2, 2026-12-27).
+- Tokens a record (sandbox, 4 bytes a token, no real provider): an order opened 2,100 at 10 records a run, 2,600 at 30, 3,000 at 40, five opened a turn, as each turn sends the talk again; a product opened and changed 5,600 at 10, 7,800 at 20 (confirmed 2, 2026-12-27).
+- On a sandbox with a scripted model (confirmed 1, 2026-12-27): a duty over 5,000 orders ended at 50 records and 51 calls, about 75,000 tokens at nine opened a turn; its first message was 1.2 KB. The 31st day of a small duty read 24.7 KB in all, the first counted day 24.6.
+
+Tests: `tests/site_keeper_context_test.php`, `tests/site_keeper_plan_test.php`.
+Related: docs/memory/workspace/site-keeper-reads.md, docs/memory/workspace/site-keeper-plan.md

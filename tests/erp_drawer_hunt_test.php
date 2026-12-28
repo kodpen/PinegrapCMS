@@ -41,6 +41,8 @@ define('OUTPUT_PATH', '/');
 define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 
 function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
+function pg_privacy_is_person_token($token) { return false; }
+function pg_privacy_shown_address($email, $as = '') { return (string) $email; }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function escape($value) { return addslashes((string) $value); }
 function prepare_form_data_for_output($value, $type) { return (string) $value; }
@@ -56,6 +58,8 @@ function erp_order_link_html($id, $number, $exists, $class) { return ''; }
 function erp_tax_label($kind) { return 'VAT'; }
 function erp_tax2_name() { return ''; }
 function erp_invoice_lines_have_tax2() { return false; }
+// A site whose documents keep no names of their taxes.
+function pg_schema_has($table, $column = null) { return false; }
 function erp_quantity_text($quantity) { return (string) $quantity; }
 function erp_quantity_unit_html($quantity, $unit_code) { return (string) $quantity . ' ' . $unit_code; }
 function erp_percent_text($rate) { return '%' . (float) $rate; }

@@ -68,6 +68,30 @@ function pg_return_received_at_once($state)
 }
 
 /**
+ * Whether a return holds nothing but tickets that were sent to no address:
+ * the customer never let go of them, so closing it without a refund leaves
+ * them with the customer and nobody is asked where its goods are. Pure.
+ *
+ * @param array|null $state pg_return_delivery_state()
+ * @param array      $lines the return's lines, through pg_return_tickets_lines()
+ * @return bool
+ */
+function pg_return_tickets_alone($state, array $lines)
+{
+    if (!$lines || !pg_return_received_at_once($state)) {
+        return false;
+    }
+
+    foreach ($lines as $line) {
+        if (empty($line['tickets'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Whether an order still waits for its payment: its lines without a delivery
  * are not taken back then, there is no money to give back for them.
  *
@@ -99,11 +123,14 @@ function pg_return_unpaid_text()
  * @param int      $order_id
  * @param int|null $ship_to_id one delivery, 0 for the lines without one,
  *                             null for every line
+ * @param int      $withdrawal_id the buyer's statement of withdrawal a return
+ *                             is being opened from, 0 for none: its pieces
+ *                             are then the most a line can give
  * @return array order item id => line
  */
-function pg_return_staff_lines($order_id, $ship_to_id = null)
+function pg_return_staff_lines($order_id, $ship_to_id = null, $withdrawal_id = 0)
 {
-    $lines = pg_return_order_lines($order_id, (int) $ship_to_id, true);
+    $lines = pg_return_order_lines($order_id, (int) $ship_to_id, true, $withdrawal_id);
     $bare = array();
 
     foreach ($lines as $id => $line) {
@@ -120,7 +147,14 @@ function pg_return_staff_lines($order_id, $ship_to_id = null)
         $lines = array_diff_key($lines, $bare);
     }
 
-    return pg_return_tickets_lines($lines);
+    $lines = pg_return_tickets_lines($lines);
+
+    if ((int) $withdrawal_id > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+        $lines = pg_withdrawal_return_lines($lines, $withdrawal_id);
+    }
+
+    return $lines;
 }
 
 /**

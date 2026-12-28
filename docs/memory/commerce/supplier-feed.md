@@ -18,7 +18,7 @@ description: Supplier feeds (Products › Supplier feeds, SF1 to SF7, #10771 to 
 
 ## Which feature is where? (all built, checked 2026-11-22)
 - F1 connection (sign-in ways, every 1/3/6/12/24 hours, currency, VAT, ERP account, http box) and F3 test pull: SF2 #10852, `supplier-feed-screen.md`.
-- F2 field proposal (up to 200 records, Turkish and English names, record path): SF1 #10771 and SF2, `supplier-feed-readers.md`, `supplier-feed-screen.md`.
+- F2 field proposal (up to 200 records, Turkish and English names, record path): SF1 #10771 and SF2, `supplier-feed-readers.md`, `supplier-feed-screen.md`, `supplier-feed-character-set.md`.
 - F4 price rule (margin, fixed, rate, rounding, floor, category and brand rules): SF1 #10771 (pure) and SF3b #10963 (card 3), `supplier-feed-price-rule.md`, `supplier-feed-price-card.md`.
 - F5 "Price from the feed" on the product's "Supplier feed" card: SF3b #10963, `supplier-feed-price-card.md`.
 - F6 matching and writers, F7 closing and reopening, F12 run rows (90 days, 500 failed lines), F13 brakes and held prices with the `supplier_feed` operations alert: SF3a #10895, `supplier-feed-sync.md`; Accept, Reject, Pull now and Pull history: SF3b, `supplier-feed-price-card.md`.

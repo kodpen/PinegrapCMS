@@ -20,6 +20,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Untranslated texts of a request asked for one by one before all of the
+// language's are read at once (pg_tr_untranslated_in_use()).
+define('PG_TR_UNTRANSLATED_SINGLE_READS', 10);
+
 /* ---------------------------------------------------------------------------
    Normalisation and hashing
    --------------------------------------------------------------------------- */
@@ -706,9 +710,8 @@ function pg_tr_language_purge($code)
     db("DELETE FROM page_translations WHERE language = '$code'");
 
     // The language's pictures were drawn with the translations just deleted.
-    if (function_exists('pg_picture_tr_language_forget')) {
-        pg_picture_tr_language_forget($code);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+    pg_picture_tr_language_forget($code);
 
     if (function_exists('pg_tr_item_verdict_ready') && pg_tr_item_verdict_ready()) {
         db("DELETE FROM page_item_translations WHERE language = '$code'");
@@ -894,6 +897,42 @@ function pg_tr_lookup($hash, $language)
 }
 
 /**
+ * Whether a text without a translation in a language (pg_tr_lookup() found
+ * none) is one the site uses for more than the interface's own words. The
+ * first few texts of a request are one indexed read each; a page with more
+ * of them reads all such texts of the language at once, so a site not
+ * translated yet does not cost a query a text.
+ *
+ * @param string $hash
+ * @param string $language
+ * @return bool
+ */
+function pg_tr_untranslated_in_use($hash, $language)
+{
+    static $asked = array();
+    static $all = array();
+
+    if (isset($all[$language])) {
+        return isset($all[$language][$hash]);
+    }
+
+    $in_use = "EXISTS (SELECT 1 FROM translation_uses u WHERE u.string_id = s.id AND u.owner_type <> 'ui')";
+    $asked[$language] = ($asked[$language] ?? 0) + 1;
+
+    if ($asked[$language] <= PG_TR_UNTRANSLATED_SINGLE_READS) {
+        return (bool) db_value("SELECT s.id FROM translation_strings s WHERE s.hash = '" . e($hash) . "' AND " . $in_use . " LIMIT 1");
+    }
+
+    $all[$language] = array_fill_keys((array) db_values(
+        "SELECT s.hash FROM translation_strings s
+         WHERE " . $in_use . "
+           AND NOT EXISTS (SELECT 1 FROM translations t WHERE t.string_id = s.id AND t.language = '" . e($language) . "')"
+    ), true);
+
+    return isset($all[$language][$hash]);
+}
+
+/**
  * Whether a translation is the source text itself, letter case and the
  * spaces around it aside: a name, a code, a word the engine gave back as it
  * was. The page shows its own words there, so a machine translation like
@@ -962,6 +1001,8 @@ function pg_tr_save_translation($string_id, $language, $text, $engine, $status =
     if (pg_tr_reviewed_kept($string_id, $language, $status, $force)) {
         return false;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
     // A picture drawn with the earlier text is out of date once it changes.
     pg_picture_tr_translation_written($string_id, $language, $text);
@@ -1135,6 +1176,7 @@ function pg_tr_clear($language, $scope = 'all', $with_reviewed = false)
 
     if ($count > 0) {
         pg_tr_invalidate_pages($language);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
         pg_picture_tr_translations_removed($language);
     }
 
@@ -1392,7 +1434,9 @@ function pg_tr_pending_string_ids($language, $owners = array())
  */
 function pg_tr_picture_owner_bound()
 {
-    return pg_tr_picture_owner_bound_sql(function_exists('pg_picture_tr_ready') && pg_picture_tr_ready());
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
+    return pg_tr_picture_owner_bound_sql(pg_picture_tr_ready());
 }
 
 /**
@@ -1417,7 +1461,9 @@ function pg_tr_picture_owner_bound_sql($ready)
  */
 function pg_tr_picture_owner_or()
 {
-    return pg_tr_picture_owner_or_sql(function_exists('pg_picture_tr_ready') && pg_picture_tr_ready());
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
+    return pg_tr_picture_owner_or_sql(pg_picture_tr_ready());
 }
 
 /**

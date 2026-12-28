@@ -869,11 +869,14 @@ function pg_lead_score_figures_html($interest, $fit)
  * panel work or before the journey's tables are there.
  *
  * @param int $contact_id
+ * @param array|null $accounts pg_lead_journey_contact_accounts() of this
+ *                             contact, when the caller read it
  * @return string HTML
  */
-function pg_lead_score_contact_card($contact_id)
+function pg_lead_score_contact_card($contact_id, $accounts = null)
 {
-    if (!function_exists('pg_lead_ready') || !pg_lead_ready() || !pg_schema_has('contact_scores', 'scored_at') || pg_lead_journey_contact_is_staff($contact_id)) {
+    if (!function_exists('pg_lead_ready') || !pg_lead_ready() || !pg_schema_has('contact_scores', 'scored_at')
+        || (($accounts === null) ? pg_lead_journey_contact_is_staff($contact_id) : $accounts['staff'])) {
         return '';
     }
 

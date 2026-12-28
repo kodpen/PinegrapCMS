@@ -10,7 +10,7 @@ module: stock_notify
 
 ## How is it asked?
 - `stock_notify.php`, the same POST with `withdraw=1`: the same checks in the same order (body size, method, token, `pg_stock_notify_throttled()`), then `pg_stock_notify_withdraw()`.
-- A product: `product_id`. An event's date: `product_id` 0, `calendar_event_id`, `recurrence_number` (the date is worked out as for a request, `pg_stock_notify_event_date()`). A request for an event still goes through `reserve_calendar_event.php`.
+- A product: `product_id`. An event's date, whatever kind of ticket: `calendar_event_id`, `recurrence_number` (the date is worked out as for a request, `pg_stock_notify_event_date()`). A request for an event still goes through `reserve_calendar_event.php`.
 
 ## Which row goes?
 - `pg_stock_notify_withdraw_status()` (pure) picks the ids: the waiting rows of that product or date made with the address typed (any account's), of the mobile number typed (a product's, `pg_stock_notify_phone_kept()`, any address's), and, signed in, the account's rows too, whatever address they carry. Signed in with no address typed, the account's address is used, as a request does. Only `sent_at = 0`; a sent row, another product, another date stay.

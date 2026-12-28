@@ -381,7 +381,7 @@ $public_pages[] = array(
     'meta_description' => lang('Help with a first work, a growing collection, art for a workplace, a commission or framing: what the gallery does beyond its exhibitions.'),
     'tree'             => $page(array(
         $page_header(lang('Art Advisory'), lang('Whether it is your first work or your fiftieth, we help you find, buy, frame and hang it.')),
-        $el('section', 'py-5', lang('Services'), array(
+        $el('section', 'py-5', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), array(
             $container(array(
                 $row($advisory_cols, '4'),
             )),

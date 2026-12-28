@@ -56,8 +56,8 @@ function api_app_agent_app($app_id, $user) {
 
 }
 
-// The fields of the agent: handle, name, role and the door as two described
-// choices. $prefix keeps the ids of the window and the sheet apart.
+// The fields of the agent: handle, name, role, the door as two described
+// choices and the switch that holds it to its requests, on for a new one. $prefix keeps the ids of the window and the sheet apart.
 function api_app_agent_fields_html($prefix, $roles) {
 
 	$options = '<option value="">' . h(lang('No role')) . '</option>';
@@ -102,6 +102,16 @@ function api_app_agent_fields_html($prefix, $roles) {
 					<label class="form-label pg-field-label" for="' . $prefix . '_door_url">' . lang('Push address') . '</label>
 					<input type="url" class="form-control form-control-sm" name="agent_door_url" id="' . $prefix . '_door_url" maxlength="500" placeholder="https://">
 					<div class="form-text">' . lang('Its signing token is set on the agent in Site Settings › Assistants and agents.') . '</div>
+				</div>
+				<input type="hidden" name="agent_asked_sent" value="1">
+				<div class="pg-card-inner mb-5">
+					<div class="pg-card-inner-row">
+						<div class="flex-grow-1 min-w-0">
+							<label class="pg-list-row-title" for="' . $prefix . '_asked">' . lang('Works only on what it is asked') . '</label>
+							<div class="pg-text-meta" id="' . $prefix . '_asked_help">' . lang('It reads and writes what the request it works on may reach, not everything its permissions allow. An agent of several private channels gets a wake for each, set in that channel.') . '</div>
+						</div>
+						<input type="checkbox" class="pg-switch" name="agent_asked" value="1" id="' . $prefix . '_asked" aria-describedby="' . $prefix . '_asked_help" checked>
+					</div>
 				</div>';
 
 }
@@ -219,11 +229,22 @@ function api_app_agent_tab_data($app_data, $user) {
 
 	$counts = ($agents && function_exists('ws_agent_request_counts')) ? ws_agent_request_counts(array_values($agents), time()) : array();
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
+	pg_config_text_ahead(array_map(function ($agent) {
+		return 'ws_agent_asked_only_' . (int)$agent['id'];
+	}, array_values($agents)));
+
 	foreach ($servers as $id => $app) {
 
 		$refusal = ws_agent_app_setup_refusal(true, (int)$user['role'], $app);
 
 		$agent = isset($agents[$id]) ? $agents[$id] : null;
+
+		if ($agent) {
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+		}
 
 		$state = $agent ? ws_agents_settings_state($agent, $counts, time()) : null;
 
@@ -235,6 +256,7 @@ function api_app_agent_tab_data($app_data, $user) {
 				'role'      => $agent['role'],
 				'door_kind' => $agent['door_kind'],
 				'door_url'  => $agent['door_url'],
+				'asked'     => ws_agent_asked_only($agent['id']),
 				'words'     => $state['words'],
 				'tone'      => $state['tone']
 			) : null,
@@ -260,8 +282,8 @@ function api_app_agent_setup_post($user, $app_id, $post, $liveform) {
 		return;
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 	$viewer = ws_viewer($user);
-
 	$posted = ws_agent_app_setup_posted($post);
 
 	$ok = ws_agent_app_setup_check($viewer, api_app_agent_app($app_id, $user), $posted);
@@ -290,8 +312,8 @@ function api_app_agent_setup_post($user, $app_id, $post, $liveform) {
 // refused, and the sentence says which part failed and where to finish it.
 function api_app_agent_after_create($user, $made, $post, $liveform) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 	$viewer = ws_viewer($user);
-
 	$posted = ws_agent_app_setup_posted($post);
 
 	$ok = ws_agent_app_setup_check($viewer, array('id' => (int)$made['id'], 'kind' => $made['kind'], 'has_secret' => ($made['secret'] !== ''), 'locked' => false), $posted);
@@ -323,6 +345,7 @@ function api_app_agent_typed($posted) {
 		$typed[$field] = isset($posted[$field]) ? (string)$posted[$field] : '';
 	}
 
+	$typed['asked'] = !isset($posted['asked']) || $posted['asked'];
 	$typed['channels'] = array_values(array_map('intval', isset($posted['channels']) ? (array)$posted['channels'] : array()));
 
 	return $typed;
@@ -362,6 +385,7 @@ function api_app_agent_script($data, $back_id, $typed = null) {
 		setField("da_name", typed.name);
 		setField("da_role", typed.role);
 		setField("da_door_url", typed.door_url);
+		document.getElementById("da_asked").checked = typed.asked;
 		pane.querySelectorAll("input[name=agent_door_kind]").forEach(function (r) { r.checked = (r.value === typed.door_kind); });
 		pushShown(pane);
 		pane.querySelectorAll("input[name=\'agent_channels[]\']").forEach(function (box) {
@@ -393,6 +417,7 @@ function api_app_agent_script($data, $back_id, $typed = null) {
 		setField("da_name", agent ? agent.name : app.name);
 		setField("da_role", agent ? agent.role : "");
 		setField("da_door_url", agent ? agent.door_url : "");
+		document.getElementById("da_asked").checked = !agent || agent.asked;
 		var door = (agent && agent.door_kind === "push") ? "push" : "poll";
 		pane.querySelectorAll("input[name=agent_door_kind]").forEach(function (r) { r.checked = (r.value === door); });
 		pushShown(pane);

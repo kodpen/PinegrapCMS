@@ -10,7 +10,7 @@ module: collection_rows
 - `GET /forms/{id}/fields` and `GET /forms/{id}` give `kind` (a collection kind or null) and `child_form_id` (rows only).
 
 ## Which writes are checked, and how?
-- A value written from outside the editor (API create and update, a Workspace change to a form's answers) goes through `pg_coll_rows_outside_refusal()`: codes of the child form's records only, at most 100, none that another list holds (`pg_coll_rows_held_sql()`, `pg_coll_rows_taken()`; the record's own list may stay). The API answers 422 before `api_dry_run_stop()`.
+- A value written from outside the editor (API create and update, a Workspace change to a form's answers) goes through `pg_coll_rows_outside_refusal()`: codes of the child form's records only, at most 100, none that another list holds (`pg_coll_rows_held_sql()`, `pg_coll_rows_taken()`; only the codes the write adds are asked: `collection-rows-one-record.md`). The API answers 422 before `api_dry_run_stop()`.
 - The API first refuses a rows field whose child form is outside the owner's folders, before any code is looked up. A code taken off the list this way is not deleted.
 
 ## What does the import do?

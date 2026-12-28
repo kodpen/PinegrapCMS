@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 // The module files hold functions and constants only; loading them runs nothing.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
 
 // The source of one function, from its declaration to its closing brace.
 function workspace_briefing_test_source($function)

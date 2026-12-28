@@ -50,7 +50,7 @@ function pg_sw_tree_shared_ids($json) { return preg_match_all("/\"sharedId\":(\d
 function pg_page_off_site_folder_ids() { return array(98, 99); }
 function pg_recycle_bin_folder_ids() { return array(99); }
 function pg_designer_not_binned_sql_for($ids, $column) { return " AND $column NOT IN (" . implode(",", $ids) . ")"; }
-function pg_preview_as_view_access($folder) { return true; }
+function pg_preview_as_page_view_access($page_id, $folder) { return true; }
 function pg_preview_as_may_write() { return true; }
 function pg_payment_is_return_mode($mode) { return $mode === "stripe_return"; }
 function pg_common_regions($names) { $out = array(); foreach ($names as $n) $out[$n] = db_item("SELECT * FROM cregion WHERE cregion_name = \'" . e($n) . "\'"); return $out; }

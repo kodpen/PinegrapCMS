@@ -8,7 +8,7 @@ module: cron
 - In `job.php`, while an enabled `order_abandoned` campaign profile exists: the incomplete orders 6 hours to 7 days old with a contact address, no campaign of their own and an active line that can still be ordered (`pg_abandoned_order_lines_sql()`, `includes/fn/cart_recovery.php`) get `create_auto_email_campaigns()`, unless the contact had an `order_abandoned` campaign in the last week or completed a later order.
 - Such a line is not saved for later, and its enabled product has stock untracked, takes back orders or has enough left for one minimum order.
 - Never a counter sale's cart (`type = 'local'`): it carries the operator's own contact (PR #13876).
-- An order with a campaign drops out through `NOT EXISTS email_campaigns.order_id`; nothing else marks an order as handled.
+- An order with a campaign, a cancelled one included, drops out through `NOT EXISTS email_campaigns.order_id`; nothing else marks an order as handled (confirmed 1, 2026-12-25). A cart staff filled for the customer gets such a cancelled one: `commerce/staff-filled-cart.md`.
 - At send time `email_campaign_job.php` cancels a due mail of a deleted order or one with no such line left. Before #12950 a cart whose lines were all saved for later was mailed, and its link restored an empty cart. So was a cart whose only product had sold out since (#19346).
 
 ## How does it keep to one run?

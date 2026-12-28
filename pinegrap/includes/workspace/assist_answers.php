@@ -95,7 +95,7 @@ function ws_assist_reply_brief($name, $reply, $proposals)
         pg_ai_data_block('proposals', empty($proposals) ? '(none)' : implode("\n", (array) $proposals)),
         'The reply, a further instruction for this job:',
         pg_ai_data_block('reply', (string) $reply),
-        'Do what the reply asks. A new proposal for a record replaces the one waiting for it, so propose every field it should have. Then call answer with one or two sentences to ' . $name . ' on what you changed.',
+        'Do what the reply asks. A new proposal for a record replaces the one waiting for it, so propose every field it should have. A field told only as changed, filled or emptied holds a value you are not given: a new proposal without it would lose it, so unless the reply gives you the value, leave that proposal and say what to change on its card. Then call answer with one or two sentences to ' . $name . ' on what you changed.',
     ));
 }
 
@@ -141,27 +141,51 @@ function ws_assist_reply_refusal($replies, $spent, $budget)
 
 /**
  * The pending proposals new ones replace: one for the same record, older
- * than the new. Pure.
+ * than the new. The steps of one chain never replace each other, and a chain
+ * that loses one waiting step loses them all: its later steps count on the
+ * earlier ones. Pure.
  *
- * @param array[] $pending the job's changes (id, record_type, record_id, status)
- * @param array[] $new     the request's changes (id, record_type, record_id)
+ * @param array[] $pending the job's changes (id, record_type, record_id, status, chain_id)
+ * @param array[] $new     the request's changes (id, record_type, record_id, chain_id)
  * @return int[]
  */
 function ws_assist_replaced_ids($pending, $new)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
     $newest = array();
+    $key_of = function ($change) {
+        // New tasks, and notes of tasks, are told apart by their names.
+        return $change['record_type'] . ':' . (int) $change['record_id'] . (((int) $change['record_id'] === 0) ? ':' . ws_assist_work_name($change['record_type'], $change['fields'] ?? '') : '');
+    };
 
     foreach ((array) $new as $change) {
-        $key = $change['record_type'] . ':' . (int) $change['record_id'];
-        $newest[$key] = max((int) ($newest[$key] ?? 0), (int) $change['id']);
+        $key = $key_of($change);
+        $chain = (int) ($change['chain_id'] ?? 0);
+        $newest[$key][$chain] = max((int) ($newest[$key][$chain] ?? 0), (int) $change['id']);
     }
 
+    $ids = array();
+    $chains = array();
+
+    foreach ((array) $pending as $change) {
+        $chain = (int) ($change['chain_id'] ?? 0);
+        $by = $newest[$key_of($change)] ?? array();
+
+        if ($chain > 0) {
+            unset($by[$chain]);
+        }
+
+        if (((string) $change['status'] === 'pending') && !empty($by) && ((int) $change['id'] < max($by))) {
+            $ids[(int) $change['id']] = true;
+            $chains[$chain] = true;
+        }
+    }
+
+    unset($chains[0]);
     $out = array();
 
     foreach ((array) $pending as $change) {
-        $key = $change['record_type'] . ':' . (int) $change['record_id'];
-
-        if (((string) $change['status'] === 'pending') && isset($newest[$key]) && ((int) $change['id'] < $newest[$key])) {
+        if (((string) $change['status'] === 'pending') && (isset($ids[(int) $change['id']]) || isset($chains[(int) ($change['chain_id'] ?? 0)]))) {
             $out[] = (int) $change['id'];
         }
     }
@@ -275,8 +299,9 @@ function ws_assist_followup_add($job, $message_id, $text, $by)
 
 /**
  * The checks of answering a job's question, made before anything is
- * written: an open question of the job, a person who decides on it, an
- * answer, tokens left for a further request.
+ * written: an open question of the job, a person who decides on it and, but
+ * for "Leave it", opens its record, an answer, tokens left for a further
+ * request.
  *
  * @param array  $viewer
  * @param int    $job_id
@@ -300,6 +325,11 @@ function ws_assist_answer_check($viewer, $job_id, $item_id, $answer, $leave)
 
     if (!ws_assist_reply_may($viewer, $job, $item)) {
         return $refuse(lang('Only the people who decide on this job answer its questions.'), 403);
+    }
+
+    // Whoever is not told the question does not answer it.
+    if (!$input['leave'] && !ws_assist_record_open(array('sees' => ws_assist_record_kinds($viewer), 'closed' => ws_assist_card_closed($viewer, $job, array($item))), (string) $item['record_type'], (int) $item['record_id'])) {
+        return $refuse(lang('You cannot open the record this question is about, so you can only leave it.'), 403);
     }
 
     if ($input['answer'] === '') {
@@ -408,6 +438,32 @@ function ws_assist_reply_after_send($viewer, $channel, $message_id, $body)
 }
 
 /**
+ * A line for each proposal of a job that waits, as the assistant is told it:
+ * where others read the job a contact field by the kind of change.
+ *
+ * @param array $row    the reply's request
+ * @param int   $job_id
+ * @return string[]
+ */
+function ws_assist_followup_waiting($row, $job_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
+    $others = ws_change_told_to_others($row);
+    $types = ws_change_types();
+    $lines = array();
+
+    foreach ((array) db_items("SELECT record_type, record_id, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "' AND status = 'pending' ORDER BY id LIMIT 20") as $change) {
+        $type = (string) $change['record_type'];
+        $tag = (string) ($types[$type]['tag'] ?? $type);
+        $fields = (string) json_encode(ws_contact_values_change_fields($change, $others), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $lines[] = '- <#' . $tag . ':' . (int) $change['record_id'] . '> ' . $type . ': ' . mb_substr($fields, 0, 1500);
+    }
+
+    return $lines;
+}
+
+/**
  * The first message of a further request, in place of the job's brief, and
  * the item an answer works on; null for the job's own request.
  *
@@ -426,33 +482,30 @@ function ws_assist_followup_brief($row, $job, $asker, $brief)
     }
 
     $name = ws_person_name((int) $row['requested_by']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
 
     if ($kind === 'answer') {
         $item = ws_assist_request_item($row);
-        $fields = ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        $fields = ws_contact_values_read($row, 'read_record', ws_assist_item_present($asker, (string) $item['record_type'], (int) $item['record_id']));
 
         if (!empty($fields['error'])) {
-            return array('ok' => false, 'error' => lang('The record is gone, or the person who runs the flow may not read it.'), 'brief' => '', 'item' => null);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+            return array('ok' => false, 'error' => ws_ai_job_record_refusal($asker, (string) ($item['record_type'] ?? ''), (int) ($item['record_id'] ?? 0)), 'brief' => '', 'item' => null);
         }
 
         $question = json_decode((string) $item['question'], true);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
 
         return array('ok' => true, 'error' => '', 'item' => $item, 'brief' => $brief . "\n\n"
-            . ws_assist_answer_brief($item, is_array($question) ? $question : array(), (string) $item['answer'], $name, ws_assist_fields_text((array) ($fields['fields'] ?? array()))));
-    }
-
-    $types = ws_change_types();
-    $lines = array();
-
-    foreach ((array) db_items("SELECT record_type, record_id, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id LIMIT 20") as $change) {
-        $type = (string) $change['record_type'];
-        $tag = (string) ($types[$type]['tag'] ?? $type);
-        $lines[] = '- <#' . $tag . ':' . (int) $change['record_id'] . '> ' . $type . ': ' . mb_substr((string) $change['fields'], 0, 1500);
+            . ws_assist_answer_brief($item, is_array($question) ? $question : array(), (string) $item['answer'], $name, ws_ai_record_text((string) $item['record_type'], $fields))
+            . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array()));
     }
 
     $reply = trim((string) ws_assist_reply_text((int) $row['message_id']));
 
-    return array('ok' => true, 'error' => '', 'item' => null, 'brief' => $brief . "\n\n" . ws_assist_reply_brief($name, ($reply !== '') ? $reply : (string) $row['note_text'], $lines));
+    return array('ok' => true, 'error' => '', 'item' => null, 'brief' => $brief . "\n\n" . ws_assist_reply_brief($name, ($reply !== '') ? $reply : (string) $row['note_text'], ws_assist_followup_waiting($row, (int) $job['id'])));
 }
 
 /**
@@ -477,13 +530,14 @@ function ws_assist_reply_text($message_id)
  */
 function ws_assist_replace_older($job, $row)
 {
-    $new = (array) db_items("SELECT id, record_type, record_id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'");
+    $chain = pg_schema_has('ws_ai_changes', 'chain_id') ? ', chain_id' : '';
+    $new = (array) db_items("SELECT id, record_type, record_id, fields" . $chain . " FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'");
 
     if (empty($new) || ((int) $row['message_id'] <= 0)) {
         return;
     }
 
-    $pending = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
+    $pending = (array) db_items("SELECT id, record_type, record_id, status, fields" . $chain . " FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
 
     foreach (ws_assist_replaced_ids($pending, $new) as $id) {
         db_q("UPDATE ws_ai_changes SET status = 'dismissed', error = ?, decided_at = ? WHERE id = ? AND status = 'pending'", array(lang('Replaced'), time(), $id));
@@ -512,7 +566,7 @@ function ws_assist_followup_answered($row, $job, $text)
     if ($kind === 'answer') {
         ws_assist_item_done(ws_assist_request_item($row), 'nothing', ws_assist_two_sentences($text));
     } else {
-        $posted = ws_assist_reply_post($job, (int) $row['message_id'], ($text !== '') ? $text : lang('The assistant read the reply.'));
+        $posted = ws_assist_reply_words($job, (int) $row['message_id'], ($text !== '') ? $text : lang('The assistant read the reply.'));
 
         if ($posted > 0) {
             db("UPDATE ws_ai_requests SET reply_message_id = '" . $posted . "' WHERE id = '" . (int) $row['id'] . "'");
@@ -544,18 +598,43 @@ function ws_assist_followup_failed($row, $job, $reason)
 
     $item = ($kind === 'answer') ? ws_assist_request_item($row) : null;
     ws_assist_request_tokens($row);
-    ws_assist_log((int) $job['id'], 'failed', array('error' => mb_substr((string) $reason, 0, 255)), $item ? (int) $item['id'] : 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
 
     if ($item) {
-        db_q("UPDATE ws_assist_items SET status = 'failed', note = ?, finished_at = ? WHERE id = ?", array(mb_substr((string) $reason, 0, 500), time(), (int) $item['id']));
+        db_q("UPDATE ws_assist_items SET status = 'failed', note = ?, finished_at = ? WHERE id = ?", array(ws_fail_short($reason, 500), time(), (int) $item['id']));
     } else {
-        ws_assist_reply_post($job, (int) $row['message_id'], lang(array('string' => 'The assistant could not answer: {var:1}', 'vars' => (string) $reason)));
+        ws_assist_reply_words($job, (int) $row['message_id'], lang(array('string' => 'The assistant could not answer: {var:1}', 'vars' => (string) $reason)));
     }
 
     ws_assist_card_touch((int) $job['id']);
     ws_assist_job_settle((int) $job['id']);
 
     return true;
+}
+
+/**
+ * An answer in the assistant's words under the card: a message where
+ * everybody who reads the channel may be told it (assist_told.php), else a
+ * sentence of the site's own, and the words stay with the job, whose card
+ * shows them to whoever is.
+ *
+ * @param array  $job
+ * @param int    $parent_id
+ * @param string $text
+ * @return int the message's id, 0 when none was written
+ */
+function ws_assist_reply_words($job, $parent_id, $text)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    $job = ws_assist_job((int) $job['id']) ?: $job;
+    $told = ws_assist_told_channel($job);
+
+    ws_assist_config_change((int) $job['id'], function ($config) use ($told, $text) {
+        return $told ? array_diff_key($config, array('reply_held' => 1)) : array('reply_held' => mb_substr((string) $text, 0, WS_ASSIST_REPLY_CHARS)) + $config;
+    });
+
+    return ws_assist_reply_post($job, $parent_id, $told ? $text : lang('The assistant answered. It read records not everyone here may open, so its answer is on the work card for those who may.'));
 }
 
 /**

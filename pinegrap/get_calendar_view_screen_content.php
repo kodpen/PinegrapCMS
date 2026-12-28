@@ -31,7 +31,8 @@ function get_calendar_view_screen_content($properties) {
     $device_type = $properties['device_type'];
     
     // remember the current URL to this calendar view, in case we need to forward user to it in the future
-    pg_sw_keep_calendar_address();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
+    $back_script = pg_sw_keep_calendar_address(pg_page_cache_forms_on() && pg_page_cache_event_page_finds_back($calendar_event_view_page_id));
     
     // The calendar, view and date are kept in the session for the next visit.
     // A value sent as an array (?date[]=x) counts as not given and leaves the
@@ -39,17 +40,18 @@ function get_calendar_view_screen_content($properties) {
     // stuck in the session, either wrote PHP warnings on every later visit
     // (the view also left the calendar empty). "?date" with no value (the
     // This Month link) still clears the date. Which view is drawn:
-    // pg_calendar_view_kind().
+    // pg_calendar_view_kind(). The page's own view is not kept: a visitor who
+    // chose nothing is nobody in particular to the page cache.
     if (isset($_GET['calendar_id']) && is_string($_GET['calendar_id'])) {
         $_SESSION['software']['calendar_views'][$current_page_id]['calendar_id'] = $_GET['calendar_id'];
     }
 
-    $_SESSION['software']['calendar_views'][$current_page_id]['view'] = pg_calendar_view_kind(
-        $default_view,
-        $_GET['view'] ?? null,
-        $_SESSION['software']['calendar_views'][$current_page_id]['view'] ?? null,
-        $device_type
-    );
+    $kept_view = $_SESSION['software']['calendar_views'][$current_page_id]['view'] ?? null;
+    $view = pg_calendar_view_kind($default_view, $_GET['view'] ?? null, $kept_view, $device_type);
+
+    if (isset($_GET['view']) || ($kept_view !== null)) {
+        $_SESSION['software']['calendar_views'][$current_page_id]['view'] = $view;
+    }
 
     if (isset($_GET['date']) && is_string($_GET['date'])) {
         $_SESSION['software']['calendar_views'][$current_page_id]['date'] = $_GET['date'];
@@ -102,5 +104,5 @@ function get_calendar_view_screen_content($properties) {
     }
 
 
-    return get_calendar($output_calendar_views_calendar_id, $calendars, $_SESSION['software']['calendar_views'][$current_page_id]['view'], 'published', '', $output_calendar_views_date, $link, $number_of_upcoming_events);
+    return get_calendar($output_calendar_views_calendar_id, $calendars, $view, 'published', '', $output_calendar_views_date, $link, $number_of_upcoming_events) . $back_script;
 }

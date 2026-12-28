@@ -166,7 +166,7 @@ function test_audiences_refresh_answer_waits_when_nothing_ran()
 	pg_assert_false(pg_audience_refresh_answer(array('done' => true, 'added' => 1, 'removed' => 0, 'cursor' => 0), 5)['wait'], 'a finished pass');
 
 	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/audiences.php');
-	pg_assert_true(strpos($panel, 'return pg_audience_refresh_answer($run, $count);') !== false, 'the panel answers through it');
+	pg_assert_true(strpos($panel, 'return pg_audience_refresh_answer($run, $counts[$group_id]);') !== false, 'the panel answers through it');
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_audience_editor.js');
 	pg_assert_true(strpos($script, 'setTimeout(step, answer.wait ? 1000 : 0)') !== false, 'the screen waits before it asks again');

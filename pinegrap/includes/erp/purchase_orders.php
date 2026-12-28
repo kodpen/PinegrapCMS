@@ -33,6 +33,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Whether the 10.58 table is there.
  *
@@ -286,7 +288,9 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
         return $fail($account_refusal, 'account_id');
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
+    // A caller that does not know the on-behalf mark leaves the stored one.
+    $lines_in = erp_on_behalf_fill_lines($data['lines'] ?? array(), is_array($stored) ? erp_purchase_order_lines($stored) : array());
+    $built = erp_manual_lines_build($lines_in, pg_currency_minor_step($header['currency']), 'purchase');
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
@@ -1049,12 +1053,11 @@ function erp_purchase_order_rows_for_products($product_ids, array $quantities = 
         return array();
     }
 
-    $minimums = (function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready())
-        ? "COALESCE((SELECT m.min_quantity FROM erp_stock_minimums m WHERE m.product_id = p.id), 0)"
-        : "0";
+    $minimums = function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready();
 
     $found = array();
-    foreach ((array) db_items("SELECT p.*, " . $minimums . " AS min_quantity FROM products p WHERE p.id IN (" . implode(', ', $ids) . ")") as $row) {
+    foreach ((array) db_items("SELECT p.*, " . ($minimums ? erp_stock_minimum_columns_sql() : '0 AS min_quantity')
+        . " FROM products p" . ($minimums ? " LEFT JOIN erp_stock_minimums m ON m.product_id = p.id" : '') . " WHERE p.id IN (" . implode(', ', $ids) . ")") as $row) {
         $found[(int) $row['id']] = $row;
     }
 
@@ -1071,13 +1074,13 @@ function erp_purchase_order_rows_for_products($product_ids, array $quantities = 
             'product_id' => $id,
             'product_name' => (string) $product['name'],
             'description' => (string) $product['name'],
-            'quantity' => erp_purchase_order_product_quantity($quantities, $id, (int) $found[$id]['min_quantity'], $current),
+            'quantity' => erp_purchase_order_product_quantity($quantities, $id, $minimums ? erp_stock_order_need($found[$id]) : 0, $current),
             'unit_code' => 'C62',
             'unit_price' => $in_base ? (is_array($product['cost']) ? (int) $product['cost']['last'] : 0) : '',
             'tax_rate' => (float) $product['tax_rate'],
             'source_line' => '',
             'picked' => $product,
-        );
+        ) + (($in_base && isset($product['cost']['last_exact'])) ? array('unit_price_fine' => erp_price_pair($product['cost']['last_exact'])['fine']) : array());
     }
 
     return $rows;
@@ -1486,7 +1489,7 @@ function erp_purchase_order_invoice_data($order, $progress, $user_id)
             continue;
         }
 
-        $lines[] = array(
+        $lines[] = erp_price_fine_of($line, 'unit_price') + array(
             'product_id' => (int) ($line['product_id'] ?? 0),
             'description' => (string) ($line['description'] ?? ''),
             'quantity' => $remaining,
@@ -1498,6 +1501,7 @@ function erp_purchase_order_invoice_data($order, $progress, $user_id)
             'withholding_code' => (string) ($line['withholding_code'] ?? ''),
             'withholding_rate' => (float) ($line['withholding_rate'] ?? 0),
             'source_line' => (string) ($line['source_line'] ?? ''),
+            'on_behalf' => erp_on_behalf_marked($line) ? 1 : 0,
         );
     }
 

@@ -160,6 +160,13 @@ function pg_tr_node_fields($type, $props)
         }
 
         $worded = array_flip(pg_tr_worded_attrs());
+
+        // Words of the software, already in the page's language
+        // (pg_sw_say_labels()), are no text of the site.
+        if (!empty($props['_softwareAttrs']) && is_array($props['_softwareAttrs'])) {
+            $worded = array_diff_key($worded, array_flip(array_filter($props['_softwareAttrs'], 'is_string')));
+        }
+
         $value_is_label = pg_tr_input_value_is_label($tag, $input_type);
 
         foreach ($props['_attrs'] as $attr) {
@@ -369,6 +376,12 @@ function pg_tr_walk_tree($node, &$segments, &$refs, &$position, $path = '0')
         // A custom HTML block: its leaf blocks, drawn by the finished-page
         // pass (includes/translate/content.php).
         $segments = array_merge($segments, pg_tr_custom_html_segments($props['html'], $node_id, $position));
+    }
+
+    // The label of a catalog path is stored as a fixed word and said in the
+    // page's language at the draw (pg_sw_say_labels()): no text to translate.
+    if (function_exists('pg_sw_breadcrumb_label_at') && (pg_sw_breadcrumb_label_at($node) !== -1)) {
+        $props['_softwareAttrs'] = array('aria-label');
     }
 
     // A placed component, a region and a custom HTML block draw no words of
@@ -889,7 +902,7 @@ function pg_tr_extract_all($deadline = 0, $from = 0)
     $pages = pg_tr_translatable_pages();
     // The pictures a page in another language has shown join the whole
     // site with the bound of their own group (pg_tr_picture_owner_bound()).
-    $groups = array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'pictures');
+    $groups = array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'gallery', 'pictures');
     $total = count($pages) + count($groups);
     $summary = array('pages' => 0, 'segments' => 0, 'next' => $total, 'total' => $total);
 
@@ -928,7 +941,9 @@ function pg_tr_extract_all($deadline = 0, $from = 0)
  * among the translatable pages (deleted, in the recycle bin, no longer of a
  * visual design) - its body, its title and description, its references -
  * those of a shared component or a menu no page references, and those of a
- * calendar event that is over (pg_tr_calendar_events_prune()). They kept
+ * calendar event that is over (pg_tr_calendar_events_prune()), of an album or a
+ * photo no gallery shows (pg_tr_gallery_prune()) or of a deleted
+ * product's pictures (pg_tr_product_pictures_prune()). They kept
  * the texts in the site's counts and among the pending texts sent to the
  * engines. The strings and their translations stay, as source texts always
  * do: a page restored from the bin has its texts back, translations and all,
@@ -953,6 +968,8 @@ function pg_tr_uses_prune($page_ids)
         $removed += (int) mysqli_affected_rows(db::$con);
     }
 
+    $removed += pg_tr_gallery_prune($page_ids);
+
     // What the remaining pages reference (pg_tr_extract_page()): node_id is
     // the referenced owner's type, field its id.
     foreach (array('shared', 'menu') as $owner_type) {
@@ -971,7 +988,8 @@ function pg_tr_uses_prune($page_ids)
         }
     }
 
-    return $removed + pg_tr_calendar_events_prune($page_ids);
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
+    return $removed + pg_tr_product_pictures_prune() + pg_tr_calendar_events_prune($page_ids);
 }
 
 /**
@@ -990,6 +1008,7 @@ function pg_tr_extract_group($group)
         case 'services':
             return pg_tr_extract_named_rows('booking_service');
         case 'events':
+            require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
             return pg_tr_extract_calendar_events();
         case 'shipping':
             return pg_tr_extract_named_rows('shipping_method');
@@ -999,6 +1018,8 @@ function pg_tr_extract_group($group)
             return pg_tr_extract_campaign_profiles();
         case 'forms':
             return pg_tr_extract_forms();
+        case 'gallery':
+            return pg_tr_extract_gallery();
         case 'ui':
             return array('owners' => 0, 'segments' => pg_tr_ui_sync());
         case 'pictures':
@@ -1021,7 +1042,9 @@ function pg_tr_extract_pictures()
 {
     $summary = array('owners' => 0, 'segments' => 0);
 
-    if (!function_exists('pg_picture_tr_ready') || !pg_picture_tr_ready() || !pg_picture_tr_store_ready()) {
+    pg_picture_load();
+
+    if (!pg_picture_tr_ready() || !pg_picture_tr_store_ready()) {
         return $summary;
     }
 

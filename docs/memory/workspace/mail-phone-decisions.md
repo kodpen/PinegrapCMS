@@ -8,7 +8,7 @@ description: Why a customer's WhatsApp message and SMS are Workspace conversatio
 - One way for the person: the e-mail conversation's card, answer drawer, list, rights (`ws_mail_can_answer()`), notices and saved replies. A transport brings its receiver, its send and its limits; there is no second conversation engine and no copy of the mail screens.
 
 ## Where are they kept?
-- Owner (2026-11-13, #9286), option a: the mail tables with a transport (`ws_mail_boxes.transport` whatsapp | sms, `ws_mail_conversations.customer_phone`); an incoming SMS is a `ws_mail_items` row, no table of its own, kept two years and erased with the contact (`workflow/decisions-made-schema-18.md`). Not chosen: tables of their own; threads read from `whatsapp_inbox` without status or holder.
+- Owner (2026-11-13, #9286), option a: the mail tables with a transport (`ws_mail_boxes.transport` whatsapp | sms, `ws_mail_conversations.customer_phone`); an incoming SMS is a `ws_mail_items` row, no table of its own (`workflow/decisions-made-schema-18.md`). It stays when the person is erased, as an e-mail does (`core/erasure-workspace-names.md`); no job deletes it by itself. Not chosen: tables of their own; threads read from `whatsapp_inbox` without status or holder.
 - An SMS answer is the transactional kind `reply`, to the conversation's number within 7 days of its last SMS; a stop word writes an SMS (and WhatsApp) marketing refusal (`workflow/decisions-made-workspace-23.md`).
 
 ## Which rules does every part keep?

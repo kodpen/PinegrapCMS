@@ -16,6 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// Include-only: opened by its address, nothing has defined the constant.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
 
 /**
@@ -209,7 +214,7 @@ function duplicate_page($request) {
     $page_tree_json = $multi_page_design ? (string) $row['page_tree_json'] : '';
     $page_tree_code = $multi_page_design ? (string) $row['page_tree_code'] : '';
 
-    if (check_edit_access($page_folder) == false) {
+    if (pg_page_edit_access($page_id, $page_folder) == false) {
         log_activity(lang('access denied because user does not have access to modify folder'));
         output_error(lang('Access denied.'));
     }

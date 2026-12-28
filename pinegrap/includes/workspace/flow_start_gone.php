@@ -12,6 +12,10 @@
  * (ws_flow_starts_gone_look()). A form in the Recycle Bin and a table among
  * the deleted tables can come back, and are said so.
  *
+ * Also a start this site never raises for want of a setting
+ * (ws_flow_starts_off()): the canvas warns of it, and a template it starts is
+ * not usable.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -21,6 +25,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
 /** How often the job looks for starts whose record is gone, in seconds. */
 define('WS_FLOW_GONE_LOOK', 3600);
@@ -228,6 +234,90 @@ function ws_flow_start_gone_problems($graph, $warnings = false)
 }
 
 /**
+ * The start events a site offers but never raises as it is set up, each with
+ * the code of what it lacks (ws_flow_start_off_text()): a product runs low by
+ * its own minimum or the shop's threshold (pg_product_stock_low_line()), and
+ * a site with neither has no line to cross. Pure.
+ *
+ * @param bool $store     the online store is on; off, the start is not offered
+ * @param int  $threshold pg_product_stock_threshold()
+ * @param bool $minimums  pg_product_stock_minimums_used()
+ * @return string[] event => code
+ */
+function ws_flow_starts_off($store, $threshold, $minimums)
+{
+    return ($store && ((int) $threshold <= 0) && !$minimums) ? array('stock.low' => 'stock_line') : array();
+}
+
+/**
+ * ws_flow_starts_off() of this site. Reads no product: at most one row of
+ * the minimums, once a request.
+ *
+ * @return string[] event => code
+ */
+function ws_flow_starts_off_here()
+{
+    if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
+        return array();
+    }
+
+    $threshold = pg_product_stock_threshold();
+
+    return ws_flow_starts_off(true, $threshold, ($threshold <= 0) && pg_product_stock_minimums_used());
+}
+
+/**
+ * What to set so that a start of ws_flow_starts_off() is raised, the one
+ * sentence the templates, the API and the canvas say.
+ *
+ * @param string    $code     stock_line
+ * @param bool|null $minimums whether a product's own minimum counts;
+ *                            pg_product_stock_minimums_on() when null
+ * @return string
+ */
+function ws_flow_start_off_text($code, $minimums = null)
+{
+    if ((string) $code !== 'stock_line') {
+        return '';
+    }
+
+    return ($minimums ?? pg_product_stock_minimums_on())
+        ? lang('No product counts as low in stock yet: fill in “Low in stock at” under Site Settings › Ecommerce › Store, or give products their own minimum under ERP › Minimum stock.')
+        : lang('No product counts as low in stock yet: fill in “Low in stock at” under Site Settings › Ecommerce › Store.');
+}
+
+/**
+ * The start boxes of a graph this site never raises, as warnings of the
+ * canvas: the flow may be published, and starts once the setting is there.
+ *
+ * @param array         $graph ws_flow_graph_normalize()
+ * @param string[]|null $off   ws_flow_starts_off(); the site's when null
+ * @return array[] ws_flow_problem() rows
+ */
+function ws_flow_start_off_warnings($graph, $off = null)
+{
+    $warnings = array();
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $event = ((string) ($node['kind'] ?? '') === 'event') ? (string) ($node['config']['event'] ?? '') : '';
+
+        if ($event === '') {
+            continue;
+        }
+
+        $off = $off ?? ws_flow_starts_off_here();
+
+        if (isset($off[$event])) {
+            $name = ws_flow_box_names($graph['nodes'])[(string) $node['id']] ?? ws_flow_box_name($node);
+            $warnings[] = ws_flow_problem('start_off', ((string) $node['id'] !== '') ? (string) $node['id'] : null, null,
+                lang(array('string' => 'The box {var:1} cannot start the flow. {var:2}', 'vars' => array($name, ws_flow_start_off_text($off[$event])))), true);
+        }
+    }
+
+    return $warnings;
+}
+
+/**
  * What the Flows list says of each flow listed whose start names a record
  * that is not there.
  *
@@ -296,6 +386,12 @@ function ws_flow_starts_gone_people($flow)
 
     if (($owner_id > 0) && ws_is_team_member($owner_id) && !ws_flow_owner_disabled($owner_id)) {
         return array($owner_id);
+    }
+
+    if (pg_user_id_is_keeper($owner_id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+
+        return ws_site_keeper_told();
     }
 
     $people = array();

@@ -93,6 +93,11 @@ function test_privacy_inventory_person_columns_are_known_to_the_erasure()
 		}
 	}
 
+	// Read once, when the erasure begins; the entries find by the ids.
+	foreach (pg_privacy_fediverse_lists() as $list) {
+		$columns[$list[0]][$list[1]] = true;
+	}
+
 	foreach (pg_privacy_inventory() as $table => $line) {
 		if (empty($line['person'])) {
 			continue;

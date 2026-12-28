@@ -315,6 +315,8 @@ function pg_order_state_restored_mail_body(array $data)
  */
 function pg_order_state_restored_mail_send(array $order, $to)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+
     $customer = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
     $from_name = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== ''))
         ? ORGANIZATION_NAME

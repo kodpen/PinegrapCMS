@@ -1288,7 +1288,7 @@ foreach ($services as $key => $s) {
     ), $searchable('service-' . $key, $s['topics']));
     $fee_lists[in_array($key, array('lab', 'vaccines'), true) ? 'tests' : 'visits'][] = $el('li', 'list-group-item d-flex justify-content-between align-items-start gap-3 px-0 py-3 bg-transparent', $s['title'], array(
         $el('div', '', lang('Item Copy'), array(
-            $span($s['title'], 'fw-semibold d-block', lang('Service')),
+            $span($s['title'], 'fw-semibold d-block', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
             $span($s['duration'], 'small text-body-secondary', lang('Duration')),
         )),
         $span($s['price'], 'fw-semibold text-nowrap', lang('Price')),
@@ -2568,7 +2568,7 @@ $account_links[] = $account_link('bi-person-badge', lang('Staff Area'), '#', '__
 $appointment_row = function () use ($el, $span, $icon, $bind) {
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Appointment'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
-            $span(lang('Family Medicine'), 'fw-semibold', lang('Service'), $bind('department')),
+            $span(lang('Family Medicine'), 'fw-semibold', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), $bind('department')),
             $span(lang('Requested'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), array(
@@ -2951,7 +2951,7 @@ $widgets = array(
                         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), array(
                             $el('span', 'd-inline-flex align-items-center gap-1', lang('Date'), array($icon('bi-calendar3'), $span('2026-10-20', 'fw-semibold', lang('Date'), $bind('preferred_date')))),
                             $el('span', 'd-inline-flex align-items-center gap-1', lang('Time'), array($icon('bi-clock'), $span(lang('Morning (08:00–12:00)'), '', lang('Time'), $bind('preferred_time')))),
-                            $el('span', 'd-inline-flex align-items-center gap-1', lang('Service'), array($icon('bi-heart-pulse'), $span(lang('Family Medicine'), '', lang('Service'), $bind('department')))),
+                            $el('span', 'd-inline-flex align-items-center gap-1', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), array($icon('bi-heart-pulse'), $span(lang('Family Medicine'), '', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), $bind('department')))),
                             $el('span', 'd-inline-flex align-items-center gap-1', lang('Doctor'), array($icon('bi-person'), $span(lang('No preference'), '', lang('Doctor'), $bind('doctor')))),
                             $el('span', 'd-inline-flex align-items-center gap-1', lang('Phone'), array($icon('bi-telephone'), $span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
                         )),
@@ -3911,7 +3911,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.12',
+    'version'     => '1.5.14',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.

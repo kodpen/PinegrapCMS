@@ -72,6 +72,7 @@ function pg_tr_language_row($code) { return null; }
 function pg_tr_prefix_map() { return array_combine($GLOBALS['pg_outside_shop']['served'], $GLOBALS['pg_outside_shop']['served']); }
 function pg_tr_page_names() { return array('my-account' => 1, 'set-password' => 2, 'shop' => 3); }
 function pg_tr_path_is_file($rest) { return strpos($rest, SOFTWARE_DIRECTORY . '/') === 0; }
+function pg_tr_files_read_ahead($walk) {}
 
 // The tickets of an order: their page's address.
 function pg_event_tickets_url($order_id) { return 'https://' . HOSTNAME_SETTING . '/tickets?o=' . $order_id; }
@@ -92,7 +93,7 @@ foreach (array(
 	'pg_account_email_drawn', 'pg_account_email_body', 'pg_account_email_send_welcome', 'pg_account_email_reset_unsent', 'pg_account_email_send_reset',
 	'pg_tr_script_url', 'pg_fs_send_confirmation',
 	'pg_event_tickets_order_mail',
-	'pg_tr_active', 'pg_tr_email', 'pg_tr_prefix', 'pg_tr_rewrite_links', 'pg_tr_rewrite_url', 'pg_tr_prefix_path',
+	'pg_tr_active', 'pg_tr_email', 'pg_tr_prefix', 'pg_tr_rewrite_links', 'pg_tr_rewrite_links_pass', 'pg_tr_rewrite_url', 'pg_tr_prefix_path',
 ) as $function) {
 	// The site's folder is a constant: a shop in a folder needs its own. A
 	// function handed over by name is looked up outside the namespace.

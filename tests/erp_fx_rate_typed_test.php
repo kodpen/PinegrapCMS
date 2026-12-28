@@ -60,3 +60,15 @@ function test_erp_rate_forms_check_the_typed_rate_before_reading_it()
 		pg_assert_true(($check !== false) && ($read !== false) && ($check < $read), $file . ' checks the rate before reading it');
 	}
 }
+
+function test_erp_recorded_rate_hints_follow_the_panel_language()
+{
+	// A hint is read, not typed back: erp_fx_rate_text() writes the decimal
+	// separator of the panel language, erp_fx_rate_out() a form field's point.
+	foreach (array('add_erp_receipt.php', 'includes/erp/invoice_form.php', 'includes/fn/erp_openings.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains("erp_fx_rate_text(\$known['rate'])", $source, $file);
+		pg_assert_false(strpos($source, "erp_fx_rate_out(\$known['rate'])") !== false, $file . ': no recorded rate with a point');
+	}
+}

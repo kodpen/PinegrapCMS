@@ -38,7 +38,7 @@ function pg_list_table_record_row(array $source, $id)
 
     $result = db_q(
         'SELECT ' . $source['id'] . ' AS pg_lt_id' . (($source['select'] !== '') ? ', ' . $source['select'] : '')
-        . ' FROM ' . $source['from']
+        . ' FROM ' . pg_list_table_from_for($source, $source['select'] . ' ' . $source['where'])
         . ' WHERE (' . $source['where'] . ') AND (' . $source['id'] . ' = ?)'
         . ($source['group'] ? ' GROUP BY ' . $source['id'] : '')
         . ' LIMIT 1',
@@ -631,7 +631,7 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
         $page['is_draft'] = (function_exists('pg_page_is_draft') && pg_page_is_draft($page['page_folder'])) ? 1 : 0;
     }
 
-    if (check_edit_access($page['page_folder']) == false) {
+    if (pg_page_edit_access($page['page_id'], $page['page_folder']) == false) {
         return array('ok' => false, 'code' => 'denied', 'message' => lang('Access denied.'));
     }
 

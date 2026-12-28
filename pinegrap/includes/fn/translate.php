@@ -55,6 +55,7 @@ function pg_tr_load()
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/photo_gallery.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/screen.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/activity.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/glossary.php');
@@ -327,6 +328,11 @@ function pg_tr_effective_source_language($stored, $panel_language)
 /**
  * The site_languages rows, enabled ones by default, in display order.
  *
+ * Between the new files and the finished upgrade steps the table may not be
+ * there yet, and pg_tr_ready() does not say so: init.php gives the config keys
+ * an older row lacks null. The site has no languages then. Any other failed
+ * read, and every one after the steps have run, ends the request.
+ *
  * @param bool $enabled_only
  * @return array code => row
  */
@@ -340,7 +346,27 @@ function pg_tr_languages($enabled_only = true, $recheck = false)
 
     if (($all === null) || $recheck) {
         $all = array();
-        $rows = db_items("SELECT * FROM site_languages ORDER BY sort_order, code");
+        $sql = "SELECT * FROM site_languages ORDER BY sort_order, code";
+
+        if (function_exists('pg_schema_upgrade_pending') && pg_schema_upgrade_pending()) {
+            $rows = array();
+            $result = db_q($sql);
+
+            if ($result) {
+                while ($row = mysqli_fetch_assoc($result)) {
+                    $rows[] = $row;
+                }
+            } elseif (mysqli_errno(db::$con) === 1146) {
+                // No such table. A connection keeps its last error until the
+                // next statement, and output_error() reads one as a failed
+                // database: a missing page would lose the site's error page.
+                db_q("DO 0");
+            } else {
+                pg_db_failed();
+            }
+        } else {
+            $rows = db_items($sql);
+        }
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
@@ -566,8 +592,9 @@ function pg_tr_visitor_scripts()
         'index.php', 'registration_entrance.php', 'registration_confirmation.php', 'membership_entrance.php',
         'forgot_password.php', 'set_password.php', 'change_password.php', 'mfa.php', 'device_limit.php', 'logout.php',
         'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
-        'confirm_email_address.php', 'confirm_membership.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
-        'track_shipment.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php', 'proof.php',
+        'confirm_account_address.php', 'confirm_email_address.php', 'confirm_membership.php', 'confirm_sign_up.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
+        'open_paid_form.php',
+        'track_shipment.php', 'withdraw.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php', 'proof.php',
         'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
         'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php', 'order_invoice_print.php',
     );
@@ -769,19 +796,20 @@ function pg_tr_auto_update_page($page_id, $user_id = 0)
  */
 function pg_tr_saved_owner_types()
 {
-    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'campaign_profile', 'calendar_event', 'menu');
+    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'campaign_profile', 'calendar_event', 'gallery_album', 'gallery_photo', 'menu');
 }
 
 /**
  * After a product, product group, offer, form, bookable service, shipping
- * method, mailing list, automatic e-mail, calendar event or an item of a
- * menu was saved in the panel, the Workspace or through the API: each
+ * method, mailing list, automatic e-mail, calendar event, photo gallery
+ * album (a folder) or photo (a file), or an item of a menu was saved in the panel, the Workspace or through the API: each
  * language set to translate on save whose engine is ready gets a job for that
  * item's pending texts (the
  * whole menu's for one of its items), opened the way a page save opens one
  * (pg_tr_auto_update(): only that item is read again, no engine is called
  * here, an open job of the same scope is not opened twice). A disabled product or offer, a closed service, a contact group
- * that is no mailing list, an event that is over or a menu no page shows has
+ * that is no mailing list, an event that is over, a
+ * folder or file no gallery shows or a menu no page shows has
  * nothing to translate.
  * The pictures in a product's or group's rich texts wait to be drawn in the
  * other languages from then on (pg_picture_tr_item_saved()), whether a
@@ -805,6 +833,9 @@ function pg_tr_owner_auto_saved($owner_type, $owner_id, $user_id = 0)
     }
 
     $auto = pg_tr_auto_languages();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     $pictures = pg_picture_tr_item_type($owner_type) && pg_picture_tr_item_ready($user_id);
 
     if (!$auto && !$pictures) {
@@ -857,8 +888,9 @@ function pg_tr_auto_languages()
  * engine is ready gets a job for the records' pending texts, opened the way
  * pg_tr_auto_update_page() opens one (pg_tr_auto_update(): no engine is
  * called here, and an open job of the same scope is not opened twice). The
- * pictures in the saved record's rich texts wait to be drawn in the other
- * languages from then on (pg_picture_tr_texts_saved()), whether a language
+ * pictures in the saved record's rich texts and upload fields wait to be
+ * drawn in the other languages from then on (pg_picture_tr_texts_saved(),
+ * pg_picture_tr_record_files_saved()), whether a language
  * translates on save or not.
  *
  * Callers come here only for a record saved by someone who may edit the
@@ -880,6 +912,9 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
     }
 
     $auto = pg_tr_auto_languages();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     $pictures = pg_picture_tr_item_ready($user_id);
 
     if (!$auto && !$pictures) {
@@ -910,6 +945,7 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
 
     if ($pictures) {
         pg_picture_tr_texts_saved(array_column($rows, 'data'), $user_id);
+        pg_picture_tr_record_files_saved(array_column($rows, 'file_id'), $user_id);
     }
 
     return $opened;
@@ -919,8 +955,10 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
  * The read of a record's save: a row when a page draws the form's records
  * translated, none otherwise. With a user, one row for each rich text of
  * the complete record of the form that user saved last (data, null when it
- * has none), out of the fields translated: a caller hands over the form
- * only, and every save stamps its record with who saved it. Pure.
+ * has none), out of the fields translated, and one for each file of Files in
+ * its upload fields (file_id): a caller hands over the form only, and every
+ * save stamps its record with who saved it. A file uploaded for the record
+ * is left out: a language's picture of it would open to more people. Pure.
  *
  * @param int  $form_page_id
  * @param int  $user_id      0 leaves the record's texts out
@@ -939,19 +977,20 @@ function pg_tr_records_saved_sql($form_page_id, $user_id, $switch = true)
         return $shown;
     }
 
-    return "SELECT shown.used, texts.data
+    return "SELECT shown.used, texts.data, texts.file_id
             FROM ($shown) shown
             LEFT JOIN (
-                SELECT form_data.data
+                SELECT form_data.data, files.id AS file_id
                 FROM form_data
                 INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+                LEFT JOIN files ON files.id = form_data.file_id AND form_fields.type = 'file upload' AND files.attachment = '0'
                 WHERE form_data.form_id = (
                         SELECT id FROM forms
                         WHERE page_id = '$form_page_id' AND complete = '1' AND last_modified_user_id = '$user_id'
                         ORDER BY last_modified_timestamp DESC, id DESC LIMIT 1)
-                  AND form_fields.type = 'text area'
+                  AND (files.id IS NOT NULL OR (form_fields.type = 'text area'
                   AND form_fields.wysiwyg = '1'" . ($switch ? "
-                  AND form_fields.translate_values = '1'" : '') . "
+                  AND form_fields.translate_values = '1'" : '') . "))
             ) texts ON 1 = 1";
 }
 
@@ -1302,7 +1341,8 @@ function pg_tr_search_catalog($query)
 
 /**
  * The search index items of the form records whose translated texts match a
- * search made on a page in another language, best first; empty in the source
+ * search made on a page in another language, best first, then of those found
+ * by a row their page shows (site_search_rows.php); empty in the source
  * language. $fence and $live are the caller's search_items conditions.
  *
  * @return array search_items rows
@@ -1315,7 +1355,11 @@ function pg_tr_search_records($query, $fence, $live)
 
     pg_tr_load();
 
-    return pg_tr_search_record_items(pg_tr_search_records_find($query), $fence, $live);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+
+    $items = pg_tr_search_record_items(pg_tr_search_records_find($query), $fence, $live);
+
+    return array_values(array_column(array_merge($items, pg_search_rows_translated($query, $fence, $live)), null, 'url'));
 }
 
 /**
@@ -1594,7 +1638,10 @@ function pg_tr_finalize($content)
     // The language switchers last: the language pass has run, so their
     // names and addresses stay as drawn (widgets_language.php). A site with
     // one language loses them.
-    $content = function_exists('pg_language_switcher_expand') ? pg_language_switcher_expand($content) : $content;
+    if (strpos($content, 'data-pg-language-switcher=') !== false) {
+        pg_widget_load('language');
+        $content = pg_language_switcher_expand($content);
+    }
 
     // The script a page showing a text with marks needs (editor.php).
     return function_exists('pg_rich_text_marks_inject') ? pg_rich_text_marks_inject($content) : $content;

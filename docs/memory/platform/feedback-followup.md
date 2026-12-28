@@ -6,7 +6,7 @@ module: feedback_followup
 
 ## What happens when an answer is written?
 - `feedback.php` calls `pg_feedback_answered($before, $survey, $now)` after each write that changed the row (`pg_feedback_answer_write()` returns it): the score-only write on opening and "Send".
-- It announces `feedback.received` (`pg_feedback_event_payload()`), so a score then its comment gives two events: `first` true, then false. An identical "Send" announces nothing.
+- It announces `feedback.received` (`pg_feedback_event_payload()`); a score then its comment gives two: `first` true, then false. An identical "Send" gives none.
 - A failure is logged; the answer stands.
 
 ## When does a low score get a follow-up?
@@ -18,7 +18,8 @@ module: feedback_followup
 ## What does the follow-up make?
 - With the Workspace on (`pg_feedback_workspace()` loads it): a task by `ws_followup_task_open()` as the owner (members only), `$once` false: "Low score in {survey}: follow up", priority high, due in 2 days, on the survey's channel (dropped when the owner cannot write there).
 - Tagged with the contact and the booking, form, order or a ticket's calendar event (`pg_feedback_followup_refs()`); nothing to tag (a conversation without contact): no task.
-- The description quotes the comment as data; `pg_feedback_ws_words()` turns `<` `>` so it never makes a tag or mention.
+- The description quotes the comment as data (`pg_feedback_followup_quote()`); `pg_feedback_ws_words()` turns `<` `>` so it never makes a tag or mention.
+- A comment sent or changed later reaches the open task as its creator (`pg_feedback_followup_comment()`): the quote is put in or replaced, staff's words stay; a deleted task is skipped.
 - A line in the survey's channel (`ws_message_system()` with the task id): score, survey, `<#task:…>`, `<#contact:…>`; never the comment.
 - Then `feedback.detractor` (`pg_feedback_detractor_payload()`: the received fields without `first`, plus `owner_id`, `task_id`). Its `comment` may be empty when the score came first; the next `feedback.received` carries it.
 
@@ -27,7 +28,7 @@ module: feedback_followup
 
 ## How is the outcome kept?
 - `outcome`: 1 Called back, 2 Solved, 3 Not reached (`pg_feedback_outcomes()`).
-- The task drawer's "Survey answer" part (`$detail['feedback']`, `pg_feedback_followup_part()`, found by the task's contact or record tag, so other tasks read nothing): survey, score, comment, "How did it end?" as a `pg-seg`. Marking the task done in the drawer asks it first; Mark done without a choice closes it with none.
+- The task drawer's "Survey answer" part (`$detail['feedback']`, `pg_feedback_followup_part()`, found by the task's contact or record tag, so other tasks read nothing): survey, score, comment, extra answers (`feedback-extra-answers.md`), "How did it end?" as a `pg-seg`. Marking the task done in the drawer asks it first; Mark done without a choice closes it with none.
 - Both post `ws_task_status` with `outcome` (`pg_feedback_outcome_set()`, the same edit right); the part sends the task's own status to change only the outcome. A task closed elsewhere (row, board, API) is not asked; its drawer part still sets it.
 
 ## Where are the events named?

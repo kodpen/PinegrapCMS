@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function test_report_dynamic_date_days_ago_on_date_field_is_a_bare_date()
 {
 	$now = mktime(18, 0, 0, 10, 30, 2026);
@@ -47,7 +49,10 @@ function test_report_dynamic_date_days_ago_matches_the_field_side_format()
 
 function test_report_dynamic_date_other_cases_keep_get_dynamic_value()
 {
-	pg_assert_same(date('Y-m-d'), pg_report_dynamic_value('current date', '', 'date'));
+	list($today, $given) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(date('Y-m-d'), pg_report_dynamic_value('current date', '', 'date'));
+	});
+	pg_assert_same($today, $given);
 	pg_assert_same((string) ($_SESSION['sessionusername'] ?? ''), pg_report_dynamic_value('viewer', '', ''), 'the username as it is, blank with nobody signed in');
 	pg_assert_true((bool) preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', pg_report_dynamic_value('days ago', '1', 'date and time')));
 	pg_assert_true((bool) preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', pg_report_dynamic_value('days ago', '1', '')));

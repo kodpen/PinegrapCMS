@@ -283,9 +283,9 @@ function pg_membership_link_visitor()
     }
 
     // A page in the Recycle Bin keeps its type and is not counted.
-    $page = pg_page_type_live_row('membership entrance', 'page_folder AS folder_id');
+    $page = pg_page_type_live_row('membership entrance', 'page_id, page_folder AS folder_id');
 
-    return ($page === null) || ($page['folder_id'] == '') || (check_edit_access($page['folder_id']) == false);
+    return ($page === null) || ($page['folder_id'] == '') || (pg_page_edit_access($page['page_id'], $page['folder_id']) == false);
 }
 
 /**

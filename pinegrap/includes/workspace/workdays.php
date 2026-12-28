@@ -625,6 +625,8 @@ function ws_holiday_feed_add($viewer, $data)
  */
 function ws_holiday_feeds()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+
     // A person's own calendar addresses (includes/workspace/personal_ical.php)
     // are theirs alone.
     $where = ws_personal_ical_ready() ? ' WHERE ' . ws_holiday_feed_owner_where(0) : '';
@@ -640,6 +642,8 @@ function ws_holiday_feeds()
  */
 function ws_holiday_feed_site_wide($feed_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+
     $where = ws_personal_ical_ready() ? ' AND ' . ws_holiday_feed_owner_where(0) : '';
 
     return (bool) db_value("SELECT id FROM ws_holiday_feeds WHERE id = '" . (int) $feed_id . "'" . $where);
@@ -663,6 +667,8 @@ function ws_holiday_feed_sync($feed_id)
 
     // A person's own calendar is read into their layer, never into ws_events.
     if ((int) ($feed['user_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+
         return ws_personal_ical_sync($feed);
     }
 
@@ -1509,7 +1515,7 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
             log_activity(lang('a public holiday calendar was added to the workspace'), $username);
 
             if ($added['ok']) {
-                $liveform->add_notice(lang(array('string' => 'The calendar was read: {var:1} days off.', 'vars' => $added['events'])));
+                $liveform->add_notice(lang(array('string' => 'The calendar was read: {var:1} day{suffix:1} off.', 'vars' => $added['events'], 'suffix' => ((int) $added['events'] === 1) ? '' : 's')));
             } else {
                 $liveform->add_warning(lang(array('string' => 'The calendar was added, but it could not be read: {var:1}', 'vars' => h($added['error']))));
             }
@@ -1524,7 +1530,7 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
             $read = ws_holiday_feed_sync((int) ($input['feed_id'] ?? 0));
 
             if ($read['ok']) {
-                $liveform->add_notice(lang(array('string' => 'The calendar was read: {var:1} days off.', 'vars' => $read['events'])));
+                $liveform->add_notice(lang(array('string' => 'The calendar was read: {var:1} day{suffix:1} off.', 'vars' => $read['events'], 'suffix' => ((int) $read['events'] === 1) ? '' : 's')));
             } else {
                 $liveform->$refuse(lang(array('string' => 'The calendar could not be read: {var:1}', 'vars' => h($read['error']))));
             }

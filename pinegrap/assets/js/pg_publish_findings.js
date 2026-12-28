@@ -13,6 +13,9 @@
  *             (the audit rule registry, to keep one concept once)
  *   links     PgProtoHotspots.canvasMarks() of the page:
  *             { nodeId, sharedId, source, index, mark, label, href, why }
+ *   page      { title }: the page's title field, read where the SEO check was
+ *             not asked for (a page not saved yet), so an empty one is the
+ *             same finding before the first save as after it
  *   unreached whether no link of the design leads to the page
  *   leftovers values a place keeps for a component field closed since:
  *             { node, shared, field, label }
@@ -58,9 +61,39 @@ var PgPublishFindings = (function () {
         mail_block: 'content'
     };
 
+    // The Page Settings pane and field that put a finding of the page right,
+    // by code: pane => field => codes. The screen's tabs and fields
+    // (includes/designer_screen.php); another code opens the Page pane.
+    var SETTINGS_FIELDS = {
+        seo: {
+            pg_page_title: ['title_present', 'title_length', 'title_unique', 'title_distinct', 'title_tag_missing',
+                'title_tag_multiple', 'a11y_page_title', 'h1_equals_title'],
+            pg_page_meta_description: ['desc_present', 'desc_length', 'desc_unique', 'meta_description_tag_missing'],
+            pg_page_noindex: ['indexable', 'noindex_but_in_sitemap'],
+            pg_page_canonical_url: ['canonical_missing', 'canonical_multiple'],
+            pg_page_custom_jsonld: ['jsonld_missing', 'jsonld_invalid', 'jsonld_missing_type']
+        },
+        page: {
+            pg_search_keywords: ['keywords'],
+            'sd-page-name': ['slug']
+        }
+    };
+
+    // code => { pane, field }
+    var SETTINGS = {};
+
+    Object.keys(SETTINGS_FIELDS).forEach(function (pane) {
+        Object.keys(SETTINGS_FIELDS[pane]).forEach(function (field) {
+            SETTINGS_FIELDS[pane][field].forEach(function (code) {
+                SETTINGS[code] = { pane: pane, field: field };
+            });
+        });
+    });
+
     // The English sentences of the codes no check words itself; the sheet
     // hands its translated texts (`texts`, code => sentence) in their place.
     var TEXT = {
+        title_present: 'The browser title is empty',
         link_broken: 'The link leads to a page that is gone',
         link_empty: 'The link has no target',
         page_unreached: 'No link of the design leads to this page',
@@ -136,16 +169,28 @@ var PgPublishFindings = (function () {
         });
     }
 
+    // The page's empty title field, the same finding whether the server's
+    // check or the page itself says so. Worded here: the server's label
+    // does not say which title.
+    function emptyTitle(texts) {
+        return make('seo', 'title_present', 'seo', { text: text('title_present', texts), concept: 'page_title' });
+    }
+
+    // Empty as the server trims it (PHP's trim()).
+    function isEmptyTitle(v) {
+        return /^[ \t\n\r\0\x0B]*$/.test(str(v));
+    }
+
     // The SEO check's answer: a meta check that failed, and every finding.
     // A warned meta check (few keywords, a long title) is the score's
     // business, not something to look at before publishing.
-    function fromSeo(answer) {
+    function fromSeo(answer, texts) {
         if (!isObject(answer)) {
             return [];
         }
 
         var out = list(answer.checks).filter(function (c) { return isObject(c) && c.status === 'fail'; }).map(function (c) {
-            return make('seo', str(c.code), 'seo', { text: c.label });
+            return (c.code === 'title_present') ? emptyTitle(texts) : make('seo', str(c.code), 'seo', { text: c.label });
         });
 
         list(answer.findings).filter(isObject).forEach(function (f) {
@@ -310,7 +355,9 @@ var PgPublishFindings = (function () {
         var seo = s.seo;
 
         // The audit runs first and wins a merged concept, then the draft's
-        // accessibility rows, then the SEO findings.
+        // accessibility rows, then the SEO findings. An empty title field
+        // comes before both: it is the cause of a missing <title>, and its
+        // id stays the same at every publish.
         if (s.audit === false) {
             found.push(failed('audit', 'audit_failed', 'a11y', '', texts));
         } else {
@@ -323,7 +370,12 @@ var PgPublishFindings = (function () {
             found.push(failed('a11y', 'a11y_failed', 'a11y', why, texts));
             found.push(failed('seo', 'seo_failed', 'seo', why, texts));
         } else if (isObject(seo)) {
-            found = found.concat(fromA11y(seo.a11y), fromSeo(seo));
+            var seoFound = fromSeo(seo, texts);
+            var isTitle = function (f) { return f.code === 'title_present'; };
+
+            found = found.concat(seoFound.filter(isTitle), fromA11y(seo.a11y), seoFound.filter(function (f) { return !isTitle(f); }));
+        } else if (isObject(s.page) && isEmptyTitle(s.page.title)) {
+            found.push(emptyTitle(texts));
         }
 
         if (s.links === false) {
@@ -397,6 +449,14 @@ var PgPublishFindings = (function () {
         }
 
         return 'fix';
+    }
+
+    // Where "Show me" leads for a finding of the page: the Page Settings
+    // pane and its field ('' for none).
+    function settingsPlace(code) {
+        var to = Object.prototype.hasOwnProperty.call(SETTINGS, str(code)) ? SETTINGS[str(code)] : null;
+
+        return to ? { pane: to.pane, field: to.field } : { pane: 'page', field: '' };
     }
 
     // Only a finding to look at may be ignored on a page; a blocking one
@@ -595,6 +655,8 @@ var PgPublishFindings = (function () {
         headings: headings,
         headingLevel: headingLevel,
         action: action,
+        settings: function () { return JSON.parse(JSON.stringify(SETTINGS)); },
+        settingsPlace: settingsPlace,
         canIgnore: canIgnore,
         ignored: ignored,
         ignore: ignore,

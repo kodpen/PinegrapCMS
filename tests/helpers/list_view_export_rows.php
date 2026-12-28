@@ -72,6 +72,17 @@ function list_view_export_rows_users()
 	return array('columns' => $columns, 'cells' => pg_list_cells_export(list_view_export_rows_blank($columns), pg_user_list_export_figures($row)));
 }
 
+function list_view_export_rows_comments()
+{
+	$record = array('id' => '7', 'page_id' => '4', 'item_id' => '0', 'item_type' => '', 'subject' => '', 'name' => 'Ada', 'message' => 'Merhaba', 'rating' => '4',
+		'file_name' => null, 'published' => '0', 'publish_date_and_time' => '2030-05-06 14:30:00', 'publish_cancel' => '1', 'featured' => '1', 'page_name' => 'blog',
+		'page_type' => 'standard', 'page_folder' => '1', 'comments_rating' => '1', 'created_username' => 'admin', 'reference_code' => null,
+		'product_group_address_name' => null, 'product_address_name' => null, 'verified_order_id' => '0', 'kind' => 'comment', 'answer_count' => '0',
+		'created_timestamp' => (string) list_view_export_rows_time());
+
+	return array('columns' => pg_comment_list_columns(true), 'cells' => pg_comment_list_cells($record, array()));
+}
+
 function list_view_export_rows_contacts()
 {
 	$columns = pg_contact_list_columns('all_contacts', true, true) + pg_contact_list_hot_columns(array(), true);
@@ -221,6 +232,22 @@ function list_view_export_rows_orders()
 	return array('columns' => pg_order_page_list_columns(true, array()), 'cells' => pg_order_page_list_row($order, $context)['cells']);
 }
 
+function list_view_export_rows_orders_for_contact()
+{
+	$order = array(
+		'id' => '7', 'status' => 'complete', 'order_number' => '1007', 'total' => '125050', 'order_date' => (string) list_view_export_rows_time(),
+		'type' => 'online', 'payment_method' => '', 'transaction_id' => '', 'paid_at' => '0', 'parasut_exported' => '0', 'parasut_invoice_id' => '',
+	);
+	$columns = array(
+		'order_number' => array('heading' => 'Order Number'),
+		'total' => array('heading' => 'Total', 'kind' => 'money'),
+		'status' => array('heading' => 'Status', 'kind' => 'badge'),
+		'order_date' => array('heading' => 'Order Date', 'kind' => 'date'),
+	);
+
+	return array('columns' => $columns, 'cells' => pg_contact_order_list_row($order, false, array(), '/view_orders_for_contact.php?id=3')['cells']);
+}
+
 function list_view_export_rows_gift_cards()
 {
 	$gift_card = array(
@@ -242,6 +269,28 @@ function list_view_export_rows_key_codes()
 	);
 
 	return array('columns' => pg_key_code_list_columns(), 'cells' => pg_key_code_list_row_cells($key_code, '2026-11-05', array()));
+}
+
+function list_view_export_rows_short_links()
+{
+	$link = array(
+		'id' => '7', 'name' => 'promo', 'destination_type' => 'url', 'page_id' => '0', 'page_name' => null, 'product_group_id' => '0', 'product_id' => '0',
+		'product_group_address_name' => null, 'product_address_name' => null, 'url' => '/new', 'file_id' => '0', 'file_name' => null, 'tracking_code' => '', 'redirect_code' => '301', 'is_pattern' => '0',
+		'created_timestamp' => (string) list_view_export_rows_time(), 'last_modified_timestamp' => (string) list_view_export_rows_time(),
+		'created_username' => 'ali', 'last_modified_username' => 'ali',
+	);
+
+	return array('columns' => pg_short_link_list_columns(true, true), 'cells' => pg_short_link_list_cells($link, array()));
+}
+
+function list_view_export_rows_withdrawals()
+{
+	$statement = array(
+		'id' => '4', 'order_id' => '5', 'order_number' => '1005', 'name' => 'Ada', 'email' => 'ada@example.com', 'whole' => '0', 'status' => 'received',
+		'submitted_at' => (string) list_view_export_rows_time(), 'receipt_sent_at' => '0',
+	);
+
+	return array('columns' => pg_withdrawal_list_columns(), 'cells' => pg_withdrawal_list_cells($statement, array(11 => 2), array(11 => 'Mug'), '2026-11-05', array('day' => '2026-11-18', 'waits' => true)));
 }
 
 function list_view_export_rows_stock_moves()
@@ -314,6 +363,16 @@ function list_view_export_rows_erp_accounts()
 	return array('columns' => pg_erp_account_list_columns(false, 'Tax number'), 'cells' => pg_erp_account_list_rows(array($account), array('role' => 0), true, '/erp_accounts.php')[0]['cells']);
 }
 
+function list_view_export_rows_erp_stock()
+{
+	$product = array(
+		'product_id' => '12', 'product_name' => 'Mug', 'product_sku' => 'MUG-1', 'inventory' => '1', 'inventory_quantity' => '4', 'closed_quantity' => 1,
+		'avg_cost' => '1250', 'last_cost' => '1300', 'last_cost_date' => '2026-11-05', 'supplier_held' => false,
+	);
+
+	return array('columns' => pg_erp_stock_list_columns(pg_erp_stock_list_worth_sql('c.avg_cost', '(0 = 1)', '0', 1), array('avg_cost' => 'c.avg_cost', 'last_cost' => 'c.last_cost'), true), 'cells' => pg_erp_stock_list_rows(array($product), true, 1)[0]['cells']);
+}
+
 function list_view_export_rows_erp_orders_to_invoice()
 {
 	$order = array(
@@ -324,6 +383,55 @@ function list_view_export_rows_erp_orders_to_invoice()
 	return array('columns' => pg_erp_order_invoice_list_columns(), 'cells' => pg_erp_order_invoice_list_rows(array($order), '/erp_orders_to_invoice.php')[0]['cells']);
 }
 
+function list_view_export_rows_not_found()
+{
+	$record = array('id' => '7', 'path' => 'eski/adres', 'referrer' => 'https://example.com/a', 'hit_count' => '1204', 'crawler_hits' => '0',
+		'first_seen' => (string) list_view_export_rows_time(), 'last_seen' => (string) list_view_export_rows_time());
+
+	return array('columns' => pg_not_found_log_list_columns(), 'cells' => pg_not_found_log_list_rows(array($record), array(), '/view_not_found_log.php')[0]['cells']);
+}
+
+function list_view_export_rows_duplicate_products()
+{
+	$columns = array();
+
+	foreach (array_keys(pg_duplicate_product_list_views()) as $view) {
+		$columns += pg_duplicate_product_list_columns($view, true, array(1 => 'Colour'));
+	}
+
+	$product = array(
+		'id' => '12', 'name' => 'MUG-1', 'enabled' => '1', 'image_name' => '', 'inventory' => '1', 'inventory_quantity' => '4',
+		'short_description' => 'Mug', 'price' => '125050', 'taxable' => '1', 'form_name' => '', 'default_quantity' => '3', 'recurring_start' => '0',
+		'number_of_payments' => '6', 'weight' => '2.5000', 'primary_weight_points' => '2', 'secondary_weight_points' => '5', 'length' => '0', 'width' => '0',
+		'height' => '0', 'container_required' => '0', 'preparation_time' => '7', 'free_shipping' => '0', 'extra_shipping_cost' => '990', 'user' => 'ali',
+		'out_of_stock_timestamp' => (string) list_view_export_rows_time(), 'timestamp' => (string) list_view_export_rows_time(),
+	);
+
+	return array('columns' => $columns, 'cells' => pg_duplicate_product_list_row($product, $columns, array('allowed' => array(1 => 'Europe'), 'disallowed' => array()))['cells']);
+}
+
+function list_view_export_rows_verified_addresses()
+{
+	$address = array(
+		'id' => '7', 'company' => 'Acme', 'address_1' => '9 Oak St', 'address_2' => '', 'city' => 'Austin', 'state_id' => '5', 'state_name' => 'Texas', 'zip_code' => '73301',
+		'country_name' => 'United States', 'country_code' => 'US', 'created_username' => 'ali', 'created_timestamp' => (string) list_view_export_rows_time(),
+		'last_modified_username' => 'ali', 'last_modified_timestamp' => (string) list_view_export_rows_time(),
+	);
+
+	return array('columns' => pg_verified_address_list_columns(true), 'cells' => pg_verified_address_list_cells($address, array()));
+}
+
+function list_view_export_rows_erp_waybills()
+{
+	$waybill = array(
+		'id' => '12', 'status' => 'issued', 'full_number' => 'IRS2026000000012', 'issue_date' => '2026-11-05', 'ship_date' => '2026-11-06', 'invoice_id' => '0',
+		'invoice_number' => null, 'invoice_status' => null, 'order_id' => '0', 'order_number' => null, 'order_exists' => null, 'order_date' => null,
+		'account_title' => 'Yıldız Ltd', 'ship_to_title' => '', 'ship_to_city' => 'İzmir', 'carrier_title' => 'Kargo', 'line_count' => '3',
+	);
+
+	return array('columns' => pg_erp_waybill_list_columns("'open'"), 'cells' => pg_erp_waybill_list_rows(array($waybill), '/erp_waybills.php')[0]['cells']);
+}
+
 // The builder of each server list, by its name in pg_list_table_definitions().
 function list_view_export_rows_builders()
 {
@@ -331,13 +439,20 @@ function list_view_export_rows_builders()
 		'view_pages' => 'list_view_export_rows_pages',
 		'view_users' => 'list_view_export_rows_users',
 		'view_contacts' => 'list_view_export_rows_contacts',
+		'view_comments' => 'list_view_export_rows_comments',
 		'view_submitted_forms' => 'list_view_export_rows_submitted_forms',
 		'view_products' => 'list_view_export_rows_products',
+		'duplicate_products' => 'list_view_export_rows_duplicate_products',
 		'view_orders' => 'list_view_export_rows_orders',
+		'view_orders_for_contact' => 'list_view_export_rows_orders_for_contact',
 		'view_gift_cards' => 'list_view_export_rows_gift_cards',
 		'view_key_codes' => 'list_view_export_rows_key_codes',
+		'view_verified_shipping_addresses' => 'list_view_export_rows_verified_addresses',
+		'view_short_links' => 'list_view_export_rows_short_links',
+		'view_withdrawals' => 'list_view_export_rows_withdrawals',
 		'view_log' => 'list_view_export_rows_site_log',
 		'view_audit_log' => 'list_view_export_rows_audit',
+		'view_not_found_log' => 'list_view_export_rows_not_found',
 		'view_waf_log' => 'list_view_export_rows_waf',
 		'view_stock_moves' => 'list_view_export_rows_stock_moves',
 		'view_commissions' => 'list_view_export_rows_commissions',
@@ -347,7 +462,9 @@ function list_view_export_rows_builders()
 		'marketplace_repricing' => 'list_view_export_rows_repricing',
 		'marketplace_repricing_log' => 'list_view_export_rows_repricing_log',
 		'erp_accounts' => 'list_view_export_rows_erp_accounts',
+		'erp_waybills' => 'list_view_export_rows_erp_waybills',
 		'erp_orders_to_invoice' => 'list_view_export_rows_erp_orders_to_invoice',
+		'erp_stock' => 'list_view_export_rows_erp_stock',
 		'customer_rhythm' => 'list_view_export_rows_customer_rhythm',
 	);
 }

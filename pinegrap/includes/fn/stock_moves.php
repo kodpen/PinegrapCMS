@@ -384,26 +384,41 @@ function pg_stock_transfer($product_id, $from_id, $to_id, $quantity, $note = '',
 }
 
 /**
- * What a transfer did to the product's stock, after the notice that names
- * the units: '' when the total is as it was. Pure.
+ * The notice of a transfer: the units that were moved, then what it did to
+ * the product's stock, nothing when the total is as it was. Pure.
  *
- * @param array $moved pg_stock_transfer()'s answer
- * @return string HTML, with a leading space
+ * @param int    $quantity the units moved
+ * @param string $name     the product's name, plain text
+ * @param array  $moved    pg_stock_transfer()'s answer
+ * @return string HTML
  */
-function pg_stock_transfer_total_html(array $moved)
+function pg_stock_transfer_notice_html($quantity, $name, array $moved)
 {
+    $one = ((int) $quantity === 1);
     $before = (int) $moved['from']['total_before'];
     $after = (int) $moved['to']['total'];
+    $vars = array((int) $quantity, h($name));
+    $html = $one
+        ? lang(array('string' => '{var:1} unit of {var:2} was moved.', 'vars' => $vars))
+        : lang(array('string' => '{var:1} units of {var:2} were moved.', 'vars' => $vars));
 
     if ($after === $before) {
-        return '';
+        return $html;
     }
 
     $vars = array(pg_format_number($before, 0), pg_format_number($after, 0));
 
-    return ' ' . h(($after > $before)
-        ? lang(array('string' => 'They are for sale again: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars))
-        : lang(array('string' => 'They are no longer for sale: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars)));
+    if ($after > $before) {
+        $total = $one
+            ? lang(array('string' => 'It is for sale again: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars))
+            : lang(array('string' => 'They are for sale again: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars));
+    } else {
+        $total = $one
+            ? lang(array('string' => 'It is no longer for sale: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars))
+            : lang(array('string' => 'They are no longer for sale: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars));
+    }
+
+    return $html . ' ' . h($total);
 }
 
 /**

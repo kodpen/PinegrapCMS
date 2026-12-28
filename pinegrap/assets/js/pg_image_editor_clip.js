@@ -18,6 +18,13 @@
  * shows the clip's own frame of that moment (clipFramesAt()), from a
  * decoder of its own.
  *
+ * An animated picture (GIF, APNG, WebP) is a clip too, its layer marked
+ * picture: true: no sound, its transparency kept, its pictures from the
+ * browser's ImageDecoder. Where the browser cannot read them the layer
+ * stands on the first one and its row says so (clipStill()). It comes from
+ * the ways a picture does (addPicture(), addFilePicture() ask clipPicture()
+ * first), and one opened from Files opens as a canvas of its size.
+ *
  * A part of window.PgImageEditor, bundled after pg_image_editor_video.js
  * (pg_js_bundles()); it hangs its code on the editor through
  * PgImageEditor.parts (docs/memory/ui/image-editor-parts.md).
@@ -99,15 +106,37 @@
             return X.video.open(bytes);
         });
 
-        entry.then(null, function (e) {
+        this.clipOpened(src, entry);
+
+        return entry;
+    };
+
+    // What opening an address told: an animated picture that stands still
+    // here is remembered for its row, a failure is said once.
+    Editor.prototype.clipOpened = function (src, entry) {
+        var self = this;
+
+        entry.then(function (source) {
+            if (source.still && !self.finished) {
+                self.clipStills[src] = true;
+
+                if (X.video.pictures()) {
+                    self.render();
+                }
+            }
+        }, function (e) {
             if (!self.clipFailed[src] && !self.finished) {
                 self.clipFailed[src] = true;
                 self.showMessage(X.video.message(e), true);
                 self.renderPanel();
             }
         });
+    };
 
-        return entry;
+    // Whether l is an animated picture this browser shows only the first
+    // picture of.
+    Editor.prototype.clipStill = function (l) {
+        return !!l.picture && (!X.video.pictures() || !!this.clipStills[l.src]);
     };
 
     // What the stage keeps of a clip: the last frame drawn (buf, at most
@@ -158,6 +187,7 @@
             }
 
             if (!self.finished) {
+                st.buf.getContext('2d').clearRect(0, 0, st.buf.width, st.buf.height);
                 st.buf.getContext('2d').drawImage(frame, 0, 0, st.buf.width, st.buf.height);
                 st.shown = ms;
                 st.sample = sample ? sample.frame : null;
@@ -179,6 +209,7 @@
     Editor.prototype.clipShow = function (st) {
         st.views = st.views.filter(function (c) { return c.isConnected; });
         st.views.forEach(function (c) {
+            c.getContext('2d').clearRect(0, 0, c.width, c.height);
             c.getContext('2d').drawImage(st.buf, 0, 0, c.width, c.height);
         });
         // A bar's frames not decoded yet show the stage's.
@@ -326,6 +357,11 @@
 
     function clipReady(l) {
         var self = this, key = restKey(l), entry = this.clipRests[key];
+
+        // The still of a 3D drawing's loop is the drawing under it.
+        if (l.loop3d) {
+            return Promise.resolve();
+        }
 
         if (entry) {
             return entry.promise;
@@ -585,17 +621,25 @@
 
     // ---- adding ----
 
+    // What M.clipNew() and M.clipReplace() take from an opened source.
+    function sourceMeta(source) {
+        return { length: source.duration, width: source.width, height: source.height, sound: source.sound, picture: !!source.picture };
+    }
+
     // The source opened, then one change: the clip at the bottom of the
     // stack, filling the canvas, from the playhead; the document long
-    // enough for it (up to its 60 s).
-    Editor.prototype.clipAdd = function (f) {
+    // enough for it (up to its 60 s). Given place(width, height), the box it
+    // fills, the clip goes on top instead, as a picture added there does. An
+    // animated picture sets the length of a canvas on which nothing else
+    // moves (M.clipPictureLength()).
+    Editor.prototype.clipAdd = function (f, place) {
         var self = this;
 
-        this.showMessage(t('clipLoading'));
+        this.showMessage(t(place ? 'clipPictureLoading' : 'clipLoading'));
 
         return this.clipSource(f.url).then(function (source) {
             var start = (self.time === null) ? 0 : Math.max(0, self.motionNow()), id = null;
-            var l = M.clipNew(f, { length: source.duration, width: source.width, height: source.height, sound: source.sound }, self.viewRect(), start);
+            var l = M.clipNew(f, sourceMeta(source), place ? place(source.width, source.height) : self.viewRect(), start);
 
             self.hideMessage();
 
@@ -607,9 +651,18 @@
                 var end = M.clipEnd({ layers: [l] }), dm = M.docMotion(doc);
 
                 l.id = id = M.newId(doc);
-                doc.layers.unshift(l);
 
-                if (end > dm.duration) {
+                if (l.picture) {
+                    end = M.clipPictureLength(doc, l);
+
+                    if (end !== dm.duration) {
+                        doc.motion = Object.assign({}, doc.motion || {}, { duration: end });
+                    }
+                }
+
+                doc.layers[place ? 'push' : 'unshift'](l);
+
+                if (!l.picture && (end > dm.duration)) {
                     doc.motion = Object.assign({}, doc.motion || {}, { duration: Math.ceil(end / 100) * 100 });
                 }
             });
@@ -655,25 +708,168 @@
         });
     };
 
+    // ---- animated pictures ----
+
+    // An address of Files without its query: the one a layer keeps, renewed
+    // by the file's id when the canvas opens.
+    function plainAddress(url) {
+        return String(url || '').replace(/[?#].*$/, '');
+    }
+
+    // The bytes of a picture: a file of this computer, or one of Files.
+    function pictureBytes(f) {
+        if (!f.url) {
+            return X.video.bytes(f);
+        }
+
+        return fetch(f.url, { credentials: 'same-origin' }).then(function (r) {
+            if (!r.ok) {
+                throw new Error('video-broken');
+            }
+
+            return r.arrayBuffer();
+        }).then(X.video.bytes);
+    }
+
+    // The part of its box a picture added to the canvas takes at most (k),
+    // under the drop point (spot), else around at, else in the middle.
+    function picturePlace(k, spot, at) {
+        var self = this;
+
+        return function (width, height) {
+            var vr = self.viewRect(), fit = Math.min(1, k * vr.w / width, k * vr.h / height), w = width * fit, h = height * fit;
+            var p = spot ? self.dropPlace(spot, w, h) : { x: (at ? at[0] : vr.x + vr.w / 2) - w / 2, y: (at ? at[1] : vr.y + vr.h / 2) - h / 2 };
+
+            return { x: p.x, y: p.y, w: w, h: h };
+        };
+    }
+
+    // An animated picture added as a clip: f is a file of this computer
+    // (uploaded into Files first) or one of Files ({ id, name, url }), o
+    // { k, spot, at } its place (picturePlace()). Answers whether it was
+    // taken; false for a still picture and where a clip cannot be kept (no
+    // Animate tool, no folder to upload into), which stays a picture layer.
+    Editor.prototype.clipPicture = function (f, o) {
+        var self = this, place = picturePlace.call(this, o.k, o.spot, o.at), save = this.opts.save || {};
+
+        if (!this.importApi() || !this.doc.artboard || (this.tools.list.indexOf('motion') < 0) || (!f.url && !this.opts.fileId && !save.folderId) ||
+            (!/^image\/(gif|a?png|webp)$/i.test(f.type || '') && !/\.(gif|a?png|webp)$/i.test(f.name || plainAddress(f.url)))) {
+            return Promise.resolve(false);
+        }
+
+        return pictureBytes(f).then(function (bytes) {
+            return M.picAnim(bytes) ? bytes : null;
+        }, function () {
+            return null;
+        }).then(function (bytes) {
+            var src = plainAddress(f.url);
+
+            if (!bytes || self.finished) {
+                return false;
+            }
+
+            if (f.url) {
+                if (!M.soundSrcOk(src, origin())) {
+                    return false;
+                }
+
+                if (!self.clipSources[src]) {
+                    self.clipSources[src] = X.video.open(bytes);
+                    self.clipOpened(src, self.clipSources[src]);
+                }
+
+                return self.clipAdd({ id: f.id, name: f.name, url: src }, place).then(function () { return true; });
+            }
+
+            return self.clipImport(f, bytes, 'clipPictureUploading', place).then(function () { return true; });
+        });
+    };
+
+    // An animated picture opened from Files (the open answer's file:
+    // animated, folder): a clear canvas of its size with the picture as its
+    // one clip, as a video opens. The canvas's save writes new files into
+    // its folder, never over the picture. A file being optimised (no Select
+    // tool) stays a picture, and one that turns out still opens as
+    // any picture.
+    var openFile = Editor.prototype.openFile;
+
+    Editor.prototype.openFile = function (r) {
+        var self = this, f = r && r.file;
+
+        if (!f || !f.animated || !f.folder || r.canvas || r.doc || r.animation || this.opts.src || this.tools.mini || (this.tools.list.indexOf('select') < 0) || !X.config().api) {
+            openFile.call(this, r);
+            return;
+        }
+
+        pictureBytes(f).then(function (bytes) {
+            return M.picAnim(bytes) ? bytes : null;
+        }, function () {
+            return null;
+        }).then(function (bytes) {
+            var src = plainAddress(f.url);
+
+            if (self.finished) {
+                return;
+            }
+
+            if (!bytes) {
+                openFile.call(self, r);
+                return;
+            }
+
+            self.doc = M.newDocument({ blank: { width: 16, height: 16, background: 'transparent' } });
+            self.opts.fileId = 0;
+            self.opts.fileName = '';
+            self.opts.save = Object.assign({}, self.opts.save || {}, { mode: 'new', folderId: f.folder, name: f.name });
+            self.saveMode = 'new';
+            self.file = null;
+            self.fileVersion = 0;
+            self.layersDirty = true;
+            self.tools = M.resolveTools('canvas', self.opts.tools);
+            self.tool = self.tools.list[0];
+            self.renderTools();
+            self.renderSave();
+
+            // No file of its own yet: no versions to show.
+            if (self.versionsBtn) {
+                self.versionsBtn.hidden = true;
+            }
+
+            self.paintGround(self.doc.artboard);
+            self.setReady();
+            self.render();
+            self.clipSources[src] = X.video.open(bytes);
+            self.clipOpened(src, self.clipSources[src]);
+            self.clipOpen({ id: f.id, name: f.name, url: src });
+        });
+    };
+
     // A video of this computer: opened here first (a codec this browser
     // cannot decode is said before anything is sent), then uploaded into
     // Files beside the picture or in the canvas's folder, then a layer.
     Editor.prototype.videoImport = function (file) {
-        var self = this;
-
         if (!this.importApi()) {
             this.showMessage(t('clipNeedsFiles'), true);
             return;
         }
 
-        X.video.open(file).then(function (local) {
-            self.showMessage(t('clipUploading'));
+        this.clipImport(file, file, 'clipUploading');
+    };
+
+    // data: the file itself or its bytes; said: the label while it is sent;
+    // place: clipAdd()'s. Every failure is said here.
+    Editor.prototype.clipImport = function (file, data, said, place) {
+        var self = this;
+
+        return X.video.open(data).then(function (local) {
+            self.showMessage(t(said));
 
             return self.clipUpload(file).then(function (r) {
                 // The source opened here is the uploaded file's.
                 self.clipSources[r.url] = Promise.resolve(local);
+                self.clipOpened(r.url, self.clipSources[r.url]);
 
-                return self.clipAdd({ id: r.id, name: r.name, url: r.url });
+                return self.clipAdd({ id: r.id, name: r.name, url: r.url }, place);
             }, function (e) {
                 local.close();
                 self.showMessage(e.message || t('clipUploadError'), true);
@@ -933,19 +1129,39 @@
     };
 
     // Replace: another video from Files in the same box and on the same
-    // timeline place.
+    // timeline place; for an animated picture, another animated picture.
     Editor.prototype.clipReplace = function (l) {
         var self = this;
-
-        this.openClipFiles(function (f) {
+        var put = function (f) {
             if (!M.soundSrcOk(f.url, origin())) {
                 return;
             }
 
             self.clipSource(f.url).then(function (source) {
-                self.clipSet(l.id, M.clipReplace(l, f, { length: source.duration, width: source.width, height: source.height, sound: source.sound }));
+                self.clipSet(l.id, M.clipReplace(l, f, sourceMeta(source)));
             }, function () {
                 // Said by clipSource().
+            });
+        };
+
+        if (!l.picture) {
+            this.openClipFiles(put);
+            return;
+        }
+
+        this.openImportFiles(function (f) {
+            pictureBytes(f).then(function (bytes) {
+                if (self.finished) {
+                    return;
+                }
+
+                if (M.picAnim(bytes)) {
+                    put({ id: f.id, name: f.name, url: plainAddress(f.url) });
+                } else {
+                    self.showMessage(t('clipPictureNot').replace('{name}', function () { return f.name; }), true);
+                }
+            }, function () {
+                self.showMessage(t('clipBroken'), true);
             });
         });
     };
@@ -961,7 +1177,7 @@
         var self = this, row = M.clipRow(this.doc.layers, l).filter(function (o) { return !o.hidden; });
         var top = row.reduce(function (best, o) { return (self.doc.layers.indexOf(o) > self.doc.layers.indexOf(best)) ? o : best; }, row[0]);
         var on = row.some(function (o) { return self.sel.indexOf(o.id) >= 0; }), name = this.layerName(top);
-        var lane, pick, bars = {};
+        var lane, pick, bars = {}, tip = name + (this.clipStill(top) ? ' · ' + t('clipPictureStill') : '');
 
         if (top !== l) {
             return false;
@@ -972,9 +1188,9 @@
         var picked = row.filter(function (o) { return (self.sel.length === 1) && (self.sel[0] === o.id); })[0] || top;
 
         lane = el('div', { class: 'pgie-trlane' }, [el('span', { class: 'pgie-trline' })]);
-        pick = el('button', { type: 'button', class: 'pgie-trname', title: name, 'aria-pressed': on ? 'true' : 'false', onclick: function (e) {
+        pick = el('button', { type: 'button', class: 'pgie-trname', title: tip, 'aria-pressed': on ? 'true' : 'false', onclick: function (e) {
             self.trackSelect(top.id, e.shiftKey);
-        } }, [icon('video'), el('span', { text: name })]);
+        } }, [icon(clipIcon(top)), el('span', { text: name })]);
 
         row.forEach(function (o) {
             bars[o.id] = self.clipBar(o, end, lane, bars);
@@ -995,7 +1211,7 @@
                 return;
             }
 
-            label = t('clipTransitionOpen').replace('{name}', self.layerName(o));
+            label = t('clipTransitionOpen').replace('{name}', function () { return self.layerName(o); });
             lane.appendChild(el('button', { type: 'button', class: 'pgie-cliptr' + (tr ? ' on' : ''), style: 'left: ' + pct(M.clipSpan(next).from, end), title: label, 'aria-label': label, onpointerdown: function (e) {
                 e.stopPropagation();
             }, onclick: function (e) {
@@ -1026,17 +1242,25 @@
             }
         });
 
-        return el('div', { class: 'pgie-trrow pgie-cliprow' + (on ? ' on' : ''), role: 'group', 'aria-label': name, 'data-clip': picked.id }, [pick, lane]);
+        return el('div', { class: 'pgie-trrow pgie-cliprow' + (on ? ' on' : ''), role: 'group', 'aria-label': tip, 'data-clip': picked.id }, [pick, lane]);
     };
 
     function pct(ms, end) {
         return (100 * Math.max(0, ms) / end) + '%';
     }
 
+    function clipIcon(l) {
+        return l.picture ? 'image' : 'video';
+    }
+
+    function clipKindName(l) {
+        return t(l.picture ? 'clipPictureName' : 'layer_video');
+    }
+
     // The clip's label on its bar and in its tip: its name ("(2)" for the
     // second part of a source) and its source in and out.
     Editor.prototype.clipLabel = function (l, c) {
-        var part = M.clipPart(this.doc.layers, l), name = (l.name || t('layer_video')) + ((part.n > 1) ? ' (' + part.n + ')' : '');
+        var part = M.clipPart(this.doc.layers, l), name = (l.name || clipKindName(l)) + ((part.n > 1) ? ' (' + part.n + ')' : '');
 
         return name + ' · ' + clock(c.from) + ' → ' + clock(c.to);
     };
@@ -1047,6 +1271,12 @@
         var self = this, c = M.clipLayer(l), sp = M.clipSpan(l), on = (this.sel.length === 1) && (this.sel[0] === l.id), st = this.clipState(l);
         var strip = el('canvas', { class: 'pgie-clipstrip', 'aria-hidden': 'true' }), label = this.clipLabel(l, c), wave = this.clipWave(l);
         var marks = [];
+
+        // An animated picture that stands still here says it first.
+        if (this.clipStill(l)) {
+            marks.push(el('b', { class: 'pgie-clipspeed', text: t('clipPictureStill') }));
+            label += ' · ' + t('clipPictureStill');
+        }
 
         // Off 1× a badge with the speed; an effects mark on a clip with any.
         if (c.speed !== 1) {
@@ -1191,6 +1421,7 @@
 
         if (!times.length) {
             if (st && (st.shown !== null)) {
+                g.clearRect(0, 0, strip.width, strip.height);
                 clipCover(g, st.buf, 0, 0, strip.width, strip.height);
             }
 
@@ -1579,7 +1810,7 @@
         this.clipKeyNow = JSON.stringify(this.clipLayers().map(function (l) {
             var snd = self.soundBufs && self.soundBufs[l.src];
 
-            return [l.id, l.from, l.to, l.start, l.speed, l.row || '', l.name, l.muted ? 1 : 0, l.locked ? 1 : 0, self.sel.indexOf(l.id) >= 0 ? 1 : 0, snd ? snd.state : ''];
+            return [l.id, l.from, l.to, l.start, l.speed, l.row || '', l.name, l.muted ? 1 : 0, l.locked ? 1 : 0, self.sel.indexOf(l.id) >= 0 ? 1 : 0, snd ? snd.state : '', self.clipStill(l) ? 1 : 0];
         }));
 
         return this.clipKeyNow;
@@ -1630,11 +1861,11 @@
         var self = this, c = M.clipLayer(l), failed = this.clipFailed[l.src];
         var part = M.clipPart(this.doc.layers, l), sp = M.clipSpan(l);
         var meta = [(part.of > 1) ? t('clipSameSource') : '', (l.width && l.height) ? l.width + ' × ' + l.height : '', clock(c.length)].filter(Boolean).join(' · ');
-        var name = (l.name || t('layer_video')) + ((part.n > 1) ? ' (' + part.n + ')' : '');
+        var name = (l.name || clipKindName(l)) + ((part.n > 1) ? ' (' + part.n + ')' : '');
         var times = function (from, to) {
             return el('div', { class: 'pgie-cliptimes' }, [el('span', { text: clock(from) }), el('span', { class: 'pgie-cliparrow', 'aria-hidden': 'true', text: '→' }), el('span', { text: clock(to) })]);
         };
-        var head = X.part(null, [el('div', { class: 'pgie-sndfile pgie-sndhead pgie-cliphead' }, [icon('video'), el('span', { text: name }), el('em', { text: meta })])]);
+        var head = X.part(null, [el('div', { class: 'pgie-sndfile pgie-sndhead pgie-cliphead' }, [icon(clipIcon(l)), el('span', { text: name }), el('em', { text: meta })])]);
 
         head.classList.add('pgie-flush');
         body.classList.add('pgie-parts');
@@ -1652,6 +1883,8 @@
 
         if (failed) {
             cut.insertBefore(el('p', { class: 'pgie-note pgie-warn', text: t('clipBroken') }), cut.firstChild);
+        } else if (this.clipStill(l)) {
+            cut.insertBefore(el('p', { class: 'pgie-note pgie-warn', text: t('clipPictureStillNote') }), cut.firstChild);
         }
 
         body.appendChild(cut);
@@ -1678,15 +1911,18 @@
             }
 
             body.appendChild(X.part(t('soundVolume'), sound, mute));
-        } else {
+        } else if (!l.picture) {
             body.appendChild(X.part(null, [el('p', { class: 'pgie-note', text: t('clipNoSound') })]));
         }
 
         var acts = [
-            { icon: 'scissors', label: t('clipSplit'), title: t('clipSplitNote'), off: !!l.locked, onClick: function () { self.clipSplitHere(l.id); } },
-            { icon: 'music', label: t('clipDetach'), title: t('clipDetachNote'), onClick: function () { self.clipDetach(l); },
-                off: !c.sound || (c.speed !== 1) || !!l.locked || M.clipDetached(l, M.soundList(this.doc, origin()), this.motionStart()) }
+            { icon: 'scissors', label: t('clipSplit'), title: t('clipSplitNote'), off: !!l.locked, onClick: function () { self.clipSplitHere(l.id); } }
         ];
+
+        if (!l.picture) {
+            acts.push({ icon: 'music', label: t('clipDetach'), title: t('clipDetachNote'), onClick: function () { self.clipDetach(l); },
+                off: !c.sound || (c.speed !== 1) || !!l.locked || M.clipDetached(l, M.soundList(this.doc, origin()), this.motionStart()) });
+        }
 
         if (this.importApi()) {
             acts.push({ icon: 'replace', label: t('clipReplace'), off: !!l.locked, onClick: function () { self.clipReplace(l); } });
@@ -1697,7 +1933,7 @@
             acts.push({ icon: 'trash', label: t('delete'), onClick: function () { self.clipRemove(l); } });
         }
 
-        var tail = X.part(null, [X.iconRow(t('layer_video'), acts), el('p', { class: 'pgie-note', text: t('clipNote') })]);
+        var tail = X.part(null, [X.iconRow(clipKindName(l), acts), el('p', { class: 'pgie-note', text: t(l.picture ? 'clipPictureNote' : 'clipNote') })]);
 
         if (whole && this.tracksShown()) {
             tail.appendChild(el('p', { class: 'pgie-note', text: t('clipTracksNote') }));
@@ -1739,7 +1975,7 @@
             return;
         }
 
-        var tabs = X.tabLine(t('layer_video'), [{ id: 'clip', label: t('clipTab') }, { id: 'fx', label: t('clipTabFx') }, { id: 'motion', label: t('clipTabMotion') }], this.clipTab, function (id) {
+        var tabs = X.tabLine(clipKindName(l), [{ id: 'clip', label: t('clipTab') }, { id: 'fx', label: t('clipTabFx') }, { id: 'motion', label: t('clipTabMotion') }], this.clipTab, function (id) {
             self.clipTab = id;
             self.render();
         }, true);
@@ -1844,7 +2080,7 @@
         paint: clipPaint,
         ready: clipReady,
         ratio: true,
-        name: function (l) { return l.name || ''; },
+        name: function (l) { return l.name || (l.picture ? t('clipPictureName') : ''); },
         panel: function (body, layers) {
             if (layers.length === 1) {
                 this.clipPanel(body, layers[0], false);
@@ -1884,6 +2120,7 @@
     Editor.inits.push(function () {
         this.clipSources = {};
         this.clipFailed = {};
+        this.clipStills = {};
         this.clipStates = {};
         this.clipRests = {};
         this.clipThumbSets = {};

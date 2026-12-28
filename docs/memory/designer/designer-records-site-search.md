@@ -4,7 +4,7 @@ description: How the search index finds records of visual-editor pages: qualifyi
 ---
 
 ## What did it fix?
-Site search found no record of a visual page (only legacy list pages were); the bare record page was indexed as its not-found text.
+Site search found no record of a visual page; the bare record page was indexed as its not-found text.
 
 ## Which records get a search item?
 - `update_search_index.php` collects the list widgets (`pg_sw_form_list_types()`) of each page it indexes, then writes one item per record after the page loop, before files (as the sitemap's designer branch).
@@ -28,7 +28,7 @@ A page with a `form_item_view` is skipped in the page loop (without `?r=` it is 
 - A panel-button run reads records anonymously: `logged_in`/`submitter_only` views count the record missing; comments are published only. Per-record caches clear at 256.
 
 ## How fresh is it?
-- Hourly delta of changed records and pages between daily full passes ([[search-index-resumable-pass]]), Run now on Search and audits, a template install ([[site-search-query-and-freshness]]).
+- Hourly delta of changed records (their Record rows too, [[site-search-record-rows]]) and pages between daily full passes ([[search-index-resumable-pass]]), Run now on Search and audits, a template install ([[site-search-query-and-freshness]]).
 - Nothing re-indexes on save. One deleted or not shown is left out at once ([[help-centre-grows-hunt]]).
 
 ## What else is out of scope?

@@ -27,4 +27,4 @@ module: site_time_sql
 ## What was left?
 - Issues: membership days of a custom form (#17909), the Order Report's default period (#17910).
 - `ad_conversions_ga4.php` reads a refund's DATETIME with `UNIX_TIMESTAMP()`: an hour off only for a refund sent across a clock change. The dry run of `campaign_profile_flow.php` averages waits the same way.
-- A clock time that comes twice in autumn: PHP's `strtotime()` reads it as the first or the second by the zone (8.3: Los Angeles first, Berlin second).
+- A clock time that comes twice in autumn: PHP's `strtotime()` reads it as the first or the second by the zone (8.3: Los Angeles first, Berlin second). (confirmed 1, 2026-12-26: New York 01:30 first, Berlin 02:30 second)

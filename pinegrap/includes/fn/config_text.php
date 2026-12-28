@@ -39,7 +39,7 @@ function pg_config_text_name_valid($name)
  */
 function pg_config_text($name)
 {
-    static $cache = array();
+    $cache = &pg_config_texts_kept();
 
     if (!pg_config_text_name_valid($name)) {
         return '';
@@ -52,6 +52,44 @@ function pg_config_text($name)
     }
 
     return $cache[$name];
+}
+
+/**
+ * The settings texts read in this request.
+ *
+ * @return array name => value, by reference
+ */
+function &pg_config_texts_kept()
+{
+    static $kept = array();
+
+    return $kept;
+}
+
+/**
+ * Reads several settings texts in one query, before pg_config_text() is asked
+ * for each of them. One already read stays as it was read.
+ *
+ * @param string[] $names
+ */
+function pg_config_text_ahead($names)
+{
+    $kept = &pg_config_texts_kept();
+    $wanted = array_diff(array_filter((array) $names, 'pg_config_text_name_valid'), array_keys($kept));
+
+    if (empty($wanted) || !pg_schema_has('config_text')) {
+        return;
+    }
+
+    $rows = db_items("SELECT name, value FROM config_text WHERE name IN ('" . implode("','", array_map('e', $wanted)) . "')");
+
+    foreach ($wanted as $name) {
+        $kept[$name] = '';
+    }
+
+    foreach ((array) $rows as $row) {
+        $kept[(string) $row['name']] = (string) $row['value'];
+    }
 }
 
 /**

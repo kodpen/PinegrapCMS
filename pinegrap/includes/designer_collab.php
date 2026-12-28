@@ -202,6 +202,19 @@ function pg_collab_release_page($session_key, $page_id)
 }
 
 /**
+ * Has this person the page open for editing in a tab that still beats?
+ *
+ * @param int $page_id
+ * @param int $user_id
+ * @return bool
+ */
+function pg_collab_user_edits($page_id, $user_id)
+{
+    return pg_collab_ready() && ((int) db_value("SELECT COUNT(*) FROM designer_page_lock WHERE page_id = '" . (int) $page_id . "' AND user_id = '" . (int) $user_id . "'
+        AND last_seen >= '" . (time() - PG_COLLAB_STALE) . "'") > 0);
+}
+
+/**
  * May this session write this page?
  *
  * Called from the save path, which is the only answer that counts. A page
@@ -282,7 +295,7 @@ function pg_collab_user_brief($user_id)
  * Page names are resolved here so the tooltip can say where somebody is
  * rather than showing an id.
  */
-function pg_collab_peers($session_key, $style_id)
+function pg_collab_peers($session_key, $style_id, $open = null)
 {
     if (!pg_collab_ready()) return array();
     $session_key = pg_collab_clean_key($session_key);
@@ -305,6 +318,11 @@ function pg_collab_peers($session_key, $style_id)
     $out = array();
     foreach ((array)$rows as $row) {
         $brief = pg_collab_user_brief($row['user_id']);
+        // On a page the asker's editor does not open: here, on no page.
+        if ($open !== null && !isset($open[(int)$row['page_id']])) {
+            $row['page_id'] = 0;
+            $row['page_title'] = $row['page_name'] = $row['lock_key'] = '';
+        }
         $label = trim((string)$row['page_title']);
         if ($label === '') $label = (string)$row['page_name'];
         $out[] = array(
@@ -347,7 +365,7 @@ function pg_collab_note_save($page_id, $node_id, $note, $user)
     $row = db_item("SELECT page_tree_json, page_folder FROM page
                     WHERE page_id = '$page_id' AND " . pg_page_visual_design_sql() . " LIMIT 1");
     if (!is_array($row)) return false;
-    if (function_exists('check_edit_access') && !check_edit_access($row['page_folder'])) return false;
+    if (!pg_page_edit_access($page_id, $row['page_folder'])) return false;
 
     $tree = json_decode((string)$row['page_tree_json'], true);
     if (!is_array($tree)) return false;

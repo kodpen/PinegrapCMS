@@ -42,6 +42,7 @@ if (!defined('PG_DASHBOARD_V2_MAIL_SHOWN')) {
  */
 function pg_dashboard_v2_mail_rows($rows, $base)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $filters = ws_mail_list_filters(array());
     $kinds = ws_mail_transport_labels();
     $out = array();
@@ -78,7 +79,9 @@ function pg_dashboard_v2_card_mail($user, $period, $compare)
         return array('status' => 'denied');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $viewer = ws_viewer($user);
+
     // The tab opens on Incoming, open conversations of every box and kind.
     $filters = ws_mail_list_filters(array());
     $list = ws_mail_list($viewer, $filters, time(), PG_DASHBOARD_V2_MAIL_SHOWN);

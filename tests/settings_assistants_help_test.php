@@ -126,7 +126,7 @@ function test_settings_assistants_help_steps_match_forms()
 		$out = '';
 
 		foreach (ws_assistants_guide_steps($key) as $step) {
-			$out .= $step['text'] . ' ' . (isset($step['link']) ? $step['link'][0] : '') . "\n";
+			$out .= $step['title'] . ' ' . $step['text'] . ' ' . (isset($step['link']) ? $step['link'][0] : '') . "\n";
 		}
 
 		return $out;

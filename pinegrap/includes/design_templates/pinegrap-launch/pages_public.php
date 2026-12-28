@@ -537,7 +537,7 @@ $public_pages[] = array(
                             array(lang('Which model should I choose?'), lang('All three have the same chip, main camera and updates. Orbit Mini fits one hand, Orbit One adds a 3x zoom and a bigger battery, Orbit One Plus the largest screen and a 5x zoom.'), lang('which model, mini, plus, difference')),
                             array(lang('Is the phone unlocked?'), lang('Yes: every Orbit works with any network, with a nano SIM and an eSIM at the same time.'), lang('unlocked, SIM, eSIM, network, carrier')),
                             array(lang('How long does delivery take?'), lang('Orders placed on a working day usually ship the same day and arrive in one to three working days.'), lang('delivery, shipping, how long')),
-                            array(lang('Can I return it?'), lang('Within 30 days of delivery, in its box with what came in it. Write to us from your account and we collect it.'), lang('return, refund, money back')),
+                            array(lang('Can I return it?'), lang('Yes, in its box with what came in it. Write to us from your account and we collect it.'), lang('return, refund, money back')),
                         )),
                         $faq_group('lx-faq-trade', lang('Trade-in'), array(
                             array(lang('Which phones can I trade in?'), lang('Any smartphone that switches on, of any brand. A phone that does not switch on still gets a recycling quote.'), lang('trade-in, which phones, old phone')),

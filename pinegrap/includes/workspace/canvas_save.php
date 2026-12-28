@@ -5,9 +5,9 @@
  * Workspace - a canvas saved into Files: its drawn picture written as a new
  * file of a folder, in a format the server writes. It is a change of the
  * file kind (create, with the canvas's message as canvas), so an agent's
- * save takes the one proposal route: a tier 1 agent's waits on a card for a
- * person, a tier 2 agent's is applied at once and named in the channel by
- * its decision.
+ * save takes the one proposal route: one below tier 3 waits on a card for
+ * a person (its folder says who may open the file), a tier 3 agent's is
+ * applied at once and named in the channel by its decision.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,7 +31,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
  */
 function ws_canvas_save_formats()
 {
-    $formats = function_exists('pg_image_editor_export_formats') ? pg_image_editor_export_formats() : array('jpeg', 'png');
+    pg_picture_load();
+
+    $formats = pg_image_editor_export_formats();
 
     return class_exists('ZipArchive') ? array_merge($formats, array('pptx')) : $formats;
 }
@@ -107,7 +109,7 @@ function ws_canvas_save_refusal($found)
     }
 
     if (!empty($found['binned'])) {
-        return lang('That folder is in the recycle bin.');
+        return lang('That folder is in the Recycle Bin.');
     }
 
     if (empty($found['edit'])) {
@@ -236,9 +238,7 @@ function ws_canvas_save_write($viewer, $values)
         return array('ok' => false, 'error' => lang('The canvas has no picture to save yet.'), 'id' => 0);
     }
 
-    if (!function_exists('pg_image_editor_canvas_export')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
-    }
+    pg_picture_load();
 
     $format = (string) ($values['format'] ?? '');
     $name = ws_canvas_save_name($values['name'] ?? '', (string) $message['file_name'], $format);
@@ -258,6 +258,7 @@ function ws_canvas_save_write($viewer, $values)
 
     if (isset($values['description']) && ((string) $values['description'] !== '')) {
         db("UPDATE files SET description = '" . e((string) $values['description']) . "' WHERE id = '" . (int) $saved['id'] . "' LIMIT 1");
+        pg_tr_owner_auto_saved('gallery_photo', (int) $saved['id'], (int) $viewer['id']);
     }
 
     ws_change_log(lang(array('string' => 'File ({var:1}) was saved from a canvas in the Workspace.', 'vars' => $saved['name'])));

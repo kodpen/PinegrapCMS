@@ -341,7 +341,7 @@ function designer_paste_target_test_run($cases, $history = false)
 			? 'var saves = 0, undoStack = [], redoStack = [], _sharedSnapshots = {}, _saveStateRun = { key: null, at: 0, one: null, seq: 0 }, SAVE_STATE_RUN_MS = 700;'
 				. 'function _dragIndexDrop() {} function _cfMail() { return {bindAll: function () {}}; } function _sdEditableInvalidate() {} function scheduleAutosave() {} function updateUndoRedoState() {}'
 				. 'function _snapshotAssetFields() { return null; } function _restoreAssetFields() {}'
-				. 'function _sdMayEdit() { return true; } function _blockDuplicateWithToast() { return false; }'
+				. 'function _sdMayEdit() { return true; } function _blockDuplicateWithToast() { return false; } function _cfAdoptAdded() { return false; }'
 				. 'var _sdLgState = null, _sdLgDrawing = false, _sdCoVar = null; function _sdLgKeep() {} function _sdLgCancel() { return false; }'
 				. 'var document = { getElementById: function () { return null; } };'
 			: 'var saves = 0; function saveState() { saves++; }')
@@ -584,7 +584,7 @@ function test_designer_paste_target_repeated_paste_duplicates()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_same(0, substr_count($source, 'clipboardNodes.forEach('), 'no paste path copies clipboardNodes into the tree itself');
-	pg_assert_same(4, substr_count($source, '_sdPasteNodes(clipboardNodes)'), 'the context-menu Paste, Ctrl+V in the designer and in the canvas, and the paste event\'s fallback paste through _sdPasteNodes()');
+	pg_assert_same(3, substr_count($source, '_sdPasteNodes(clipboardNodes)'), 'the context-menu Paste, Ctrl+V (one path for the designer and the canvas), and the paste event\'s fallback paste through _sdPasteNodes()');
 
 	$answer = designer_paste_target_test_each(array(
 		'sel(C), paste(own([C]), { sd: "C" }), paste(own([C]), { sd: "C" }), paste(own([C]), { sd: "C" }), deep(S.children)',

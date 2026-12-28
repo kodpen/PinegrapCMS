@@ -114,6 +114,7 @@ function waf_table_has_column($table, $column) { return $GLOBALS['ready']; }
 function db_value($sql) { return $GLOBALS['floor']; }
 function db_items($sql) { $GLOBALS['asked'][] = preg_replace('/\s+/', ' ', $sql); return $GLOBALS['answers'][count($GLOBALS['asked']) - 1] ?? array(); }
 function ws_channel($id) { return array('id' => (int) $id, 'kind' => 'public', 'archived_at' => 0); }
+function ws_row_ahead($kind, $id) { return false; }
 
 require PG_FUNCTIONS_DIR . '/includes/workspace/eras.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php';
@@ -223,6 +224,7 @@ function pg_schema_has($table) { return true; }
 function waf_table_has_column($table, $column) { return true; }
 function db_value($sql) { $GLOBALS["asked"][] = $sql; return 60; }
 function db_items($sql) { $GLOBALS["asked"][] = $sql; return array(); }
+function ws_row_ahead($kind, $id) { return false; }
 require PG_FUNCTIONS_DIR . "/includes/workspace/eras.php";
 require PG_FUNCTIONS_DIR . "/includes/workspace/acks.php";
 require PG_FUNCTIONS_DIR . "/includes/workspace/approvals.php";

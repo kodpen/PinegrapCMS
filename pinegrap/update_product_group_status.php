@@ -119,9 +119,9 @@ function update_product_group_status($properties) {
     $audit_before = pg_audit_fetch_many('products', array_column((array) $products, 'id'));
     $audit_changed = array();
 
-    // The products' enabled and keywords as they are now, read here rather
-    // than taken from the audit snapshot, which is empty while auditing is
-    // off. Only a product whose enabled really changes gets the follow-ups.
+    // The products' enabled as it is now, read here rather than taken from
+    // the audit snapshot, which is empty while auditing is off. Only a product
+    // whose enabled really changes gets the follow-ups.
     $product_ids = array();
 
     foreach ((array) $products as $product) {
@@ -132,17 +132,13 @@ function update_product_group_status($properties) {
 
     if ($product_ids) {
         foreach ((array) db_items(
-            "SELECT id, enabled, keywords FROM products
+            "SELECT id, enabled FROM products
             WHERE id IN (" . implode(',', $product_ids) . ")") as $row) {
             $product_rows[(int) $row['id']] = $row;
         }
     }
 
-    // The tag cloud sync lives with the product screen's writer, a function
-    // library with an include guard that draws nothing.
-    if ($product_rows and !function_exists('pg_pb_sync_tag_cloud_keywords')) {
-        require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
-    }
+    $cloud_product_ids = array();
 
     // Loop through the products in order to update the status for each.
     foreach ((array) $products as $product) {
@@ -190,9 +186,9 @@ function update_product_group_status($properties) {
 
         if ($changed) {
 
-            // A disabled product's keywords leave the tag cloud; an enabled
-            // one's come back where it is in a cloud.
-            pg_pb_sync_tag_cloud_keywords((int) $product['id'], $current['keywords'], ($enabled === 1));
+            // A disabled product's keywords leave the tag clouds; an enabled
+            // one's come back.
+            $cloud_product_ids[] = (int) $product['id'];
 
             // A connector sends quantity 0 for a disabled product, but only
             // for one the queue was told about.
@@ -210,6 +206,9 @@ function update_product_group_status($properties) {
             'status' => $status);
 
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products($cloud_product_ids);
 
     pg_audit_record_many('update', 'products', array_intersect_key($audit_before, $audit_changed));
 

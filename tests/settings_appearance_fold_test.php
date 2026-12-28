@@ -114,7 +114,7 @@ function test_settings_appearance_fold_pane_is_rows()
 	pg_assert_same(1, substr_count($pane, '$pg_settings_cards[]'), 'no card outside the rows');
 	pg_assert_same(0, substr_count($pane, 'collapse-switcher'), 'no switch hides fields');
 	pg_assert_same(0, substr_count($pane, 'class="switch"'), 'no old switch drawing');
-	pg_assert_same(3, substr_count($pane, 'class="pg-switch"'), 'the acrylic effect, the editor tools (one loop) and private label are pg-switch');
+	pg_assert_same(4, substr_count($pane, 'class="pg-switch"'), 'the acrylic effect, the set-up card, the editor tools (one loop) and private label are pg-switch');
 	pg_assert_false(strpos($pane, 'spell_check_engine_info') !== false, 'the spell checker is no disabled box');
 
 	foreach (array('Enable Transparent Acrylic Effect', 'Custom CSS', 'Refresh Time', 'Reset Widgets', 'Editor Version', 'Enable private label branding', 'Spell Checker Engine') as $old) {
@@ -234,6 +234,7 @@ function test_settings_appearance_fold_manager_pane()
 	pg_assert_contains('id="pg-fold-editor"', $html, 'Rich-text editor');
 	pg_assert_false(strpos($html, 'pgset-dashboard') !== false, 'a manager has no Dashboard row');
 	pg_assert_false(strpos($html, 'pgset-private-label') !== false, 'a manager has no Private label row');
+	pg_assert_false(strpos($html, 'launch_') !== false, 'nor the set-up card\'s fields');
 	pg_assert_false(strpos($html, 'dashboard_reset_widgets') !== false, 'nor Reset widgets');
 	pg_assert_contains(lang('Styles the control panel only, never the site.') . '</div>', $html, 'Panel CSS names no stylesheet a manager cannot reach');
 }
@@ -260,6 +261,39 @@ function test_settings_appearance_fold_save_and_search_stay()
 
 	$anchors = pg_settings_legacy_anchors();
 	pg_assert_same(array('appearance', 'pgset-theme'), $anchors['pgset-theme'], 'an old Theme link lands on Panel look');
+
+	foreach (array('launch_purpose', 'launch_show') as $field) {
+		pg_assert_same(array('appearance', 'pgset-dashboard'), $anchors[$field] ?? null, 'an old link to ' . $field . ' lands on Dashboard');
+		pg_assert_contains("post_value('" . $field . "')", $save, $field . ' is written here');
+	}
+
+	pg_assert_contains("if (((int) \$user['role'] === 0) && (post_value('launch_form') === '1')) {", $save, 'from an administrator\'s form alone');
+}
+
+// What the site is for and the set-up card's switch: on the Dashboard card,
+// for an administrator alone, as the card on the dashboard is.
+function test_settings_appearance_fold_set_up_fields()
+{
+	$designer = settings_appearance_fold_test_pane(1)[0];
+	pg_assert_contains('id="pgset-dashboard"', $designer, 'a designer has the Dashboard row');
+	pg_assert_false(strpos($designer, 'launch_') !== false, 'without the set-up card\'s fields');
+
+	$html = settings_appearance_fold_test_administrator_pane();
+
+	if ($html === '') {
+		return;
+	}
+
+	$card = strpos($html, 'id="pgset-dashboard"');
+	$end = strpos($html, 'id="pgset-editor"');
+
+	foreach (array('name="launch_form" value="1"', 'id="launch_purpose" name="launch_purpose"', 'id="launch_show" name="launch_show"', 'data-pg-launch-summary') as $part) {
+		$at = strpos($html, $part);
+		pg_assert_true(($at > $card) && ($at < $end), $part . ' on the Dashboard card');
+	}
+
+	$words = "pg_settings_keywords(lang('set-up card, site purpose, agency summary'))";
+	pg_assert_contains($words, settings_appearance_fold_test_source('includes/settings/registry.php'), 'the search finds it');
 }
 
 // Three footer links, the second without a label, as config.php holds them

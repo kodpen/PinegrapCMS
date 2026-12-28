@@ -20,7 +20,7 @@ module: designer_block_rule_fixes
 - 11.0.340 is the first, data only. It walks what 11.0.32 walks except theme files: the `meta: 'user-styles'` entries of `style.style_custom_css`, `page.page_custom_css` and `assets.css` in `design_template.template_json`.
 - Only a rule that is the whole line, at the top level, byte for byte the old text. One changed character, a rule inside `@media`, a comment or a string, or one ending a selector list stays. There is no near match. `with` / `without` narrow a row (`block-rule-fixes-earlier.md`).
 - The markup is not touched: classes a block's markup gained or lost with the correction stay as saved, so such a block gets its rule's part of the correction only.
-- It pauses past the pass budget and goes on after the last id (`data/temp/upgrade_block_rule_fixes_<hash>.json`, kept ten minutes). A second run changes no byte.
+- The designs are walked once for all the steps that call the runner; the `config_text` row `block_rule_fixes` keeps the place, then `done` (`release/long-steps-place-in-database.md`). A list with another rule in it is walked once more.
 - The first change in each table raises the page cache's generation. Steps that run again at the version the site already had (another beta build, Repair Software) end with the same cache key, so stored pages kept the old rule for up to the cache's lifetime. An update to a new version needs no raise: the version is part of the key.
 
 ## Which places need no walk?
@@ -32,6 +32,6 @@ module: designer_block_rule_fixes
 - Eight rules corrected earlier came with the second step, 11.0.343: `block-rule-fixes-earlier.md`. The third step, 11.0.349, brings `pg-courses-play`, the second old text of `pg-campsite-marker` and `pg-cn-stages`, and the Theatre stage picture (#18592).
 
 ## How is it tested?
-- `tests/designer_block_rule_fixes_test.php`: every row, a changed rule, text that is no rule, the walk, a pause, a second run, the page cache.
+- `tests/designer_block_rule_fixes_test.php`.
 
 Related: docs/memory/designer/designer-theme-light-selector-upgrade.md, docs/memory/designer/designer-block-style.md, docs/memory/designer/designer-block-text-on-primary.md

@@ -679,6 +679,11 @@ function pg_clean_up_file_list()
         // form inline and nothing includes the template; dropped from the package
         // after 2026.4.10.
         'includes/templates/shipping_method_service.php',
+        // PHPMailer 5.2 and the helper script of its successor. mail.php loads
+        // PHPMailer 6 from includes/phpmailer/src and nothing named these.
+        'includes/phpmailer/class.phpmailer.php',
+        'includes/phpmailer/class.smtp.php',
+        'includes/phpmailer/get_oauth_token.php',
         // The XML endpoint of the old product-group tree widget. No screen or
         // script requests it any more.
         'get_product_group_tree.php',
@@ -823,6 +828,9 @@ function pg_clean_up_file_list()
         'assets/js/pg_ask_drawer.js',
         'assets/js/pg_ask_talk.js',
         'assets/js/pg_ask.min.js',
+        // The refund without an answer found by its Site Log line; the refund
+        // attempts (includes/fn/order_refund_attempts.php) took its place.
+        'includes/fn/order_refund_unclear.php',
         // The per-screen .ico and PNG favicons; the panel draws each screen's
         // tile from its menu row (includes/fn/panel_favicon.php).
         'assets/icons',
@@ -1416,8 +1424,25 @@ function pg_files_public_sql()
     $tree = pg_folder_access_tree();
     $public = pg_folder_public_ids($tree['rows'], $tree['bin']);
 
-    return pg_files_public_sql_for(array_diff($public, pg_folders_left_ids($public)))
-        . pg_files_not_chat_sql('files.id');
+    $public = array_diff($public, pg_folders_left_ids($public));
+
+    return pg_files_public_sql_for($public) . pg_files_not_chat_sql('files.id')
+        . (pg_schema_has('file_translation', 'picture_file_id') ? pg_files_open_source_sql($public) : '');
+}
+
+/**
+ * The condition, starting with " AND ", that holds a picture's copy in a
+ * language of the site to its source: public only while that is, by
+ * pg_files_public_sql_for()'s rule. Pure.
+ *
+ * @param array $folder_ids
+ * @return string
+ */
+function pg_files_open_source_sql($folder_ids)
+{
+    return ' AND (files.id NOT IN (SELECT ft.picture_file_id FROM file_translation ft
+        LEFT JOIN files AS source ON source.id = ft.file_id
+        WHERE source.id IS NULL OR NOT (' . str_replace('files.', 'source.', pg_files_public_sql_for($folder_ids)) . ')))';
 }
 
 /**
@@ -2243,6 +2268,7 @@ function pg_zip_entry_uri($archive, $entry, $limit)
         $registered = in_array('pg_zip_cap.*', stream_get_filters(), true) || stream_filter_register('pg_zip_cap.*', 'pg_zip_stream_cap');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/zip_stream_cap.php');
     pg_zip_stream_cap::$overran = false;
 
     return 'php://filter/read=pg_zip_cap.' . max(0, (int) $limit) . '/resource=zip://' . $archive . '#' . $entry;
@@ -3223,7 +3249,8 @@ function pg_file_rename_setting_changes($values, $old, $new)
 
 /**
  * The statements that give a renamed file's new name to the products and
- * product groups showing it, as the cover or as a gallery photo:
+ * product groups showing it, as the cover or as a gallery photo, to the
+ * swatch of an attribute's option and to a product's picture of one:
  * table => array(sql, params). The name is compared byte for byte, since
  * the tables' collation finds "kase.jpg" for "kaşe.jpg". Pure.
  *
@@ -3246,6 +3273,8 @@ function pg_file_rename_catalog_statements($old, $new)
         'product_groups' => 'image_name',
         'products_images_xref' => 'file_name',
         'product_groups_images_xref' => 'file_name',
+        'product_attribute_options' => 'image_name',
+        'products_attributes_xref' => 'image_name',
     );
 
     foreach ($columns as $table => $column) {
@@ -3296,7 +3325,8 @@ function pg_file_rename_follow_settings($old, $new)
     }
 
     foreach (pg_file_rename_catalog_statements($old, $new) as $table => $statement) {
-        if (pg_schema_has($table)) {
+        // The two of the attributes had no picture before the upgrade.
+        if (pg_schema_has($table) && ((strpos($table, 'attribute') === false) || pg_schema_has($table, 'image_name'))) {
             db_q($statement[0], $statement[1]);
         }
     }

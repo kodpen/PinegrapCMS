@@ -49,7 +49,7 @@ function api_openapi_operation_description($route) {
 
 	if ($route['scope'] !== '') {
 
-		$description .= (($description !== '') ? ' ' : '') . 'Requires the ' . $route['scope'] . ' scope.';
+		$description .= (($description !== '') ? ' ' : '') . 'Requires the ' . implode(' or the ', array_merge(array($route['scope']), isset($route['also_scopes']) ? (array)$route['also_scopes'] : array())) . ' scope.';
 
 	}
 
@@ -60,6 +60,37 @@ function api_openapi_operation_description($route) {
 	}
 
 	return $description;
+
+}
+
+// The headers that say who is shopping, for a storefront route of any verb.
+// Pure.
+function api_openapi_shopper_headers($route) {
+
+	$told = array();
+
+	if (!empty($route['cart_token'])) {
+
+		$told['Pinegrap-Cart-Token'] = array(false, 'The cart_token of POST /storefront/cart, beside the application\'s own credentials: the guest whose cart it is. Not needed with a customer token, which opens the customer\'s own cart. With both, the guest\'s cart becomes the customer\'s and this token ends.');
+		$told['Pinegrap-Customer-Token'] = array(false, 'The customer_token of POST /storefront/customer/sign-in: the customer whose cart it is.');
+
+	}
+
+	if (!empty($route['customer_token'])) {
+
+		$told['Pinegrap-Customer-Token'] = array(true, 'The customer_token of POST /storefront/customer/sign-in, beside the application\'s own credentials: who is shopping. Without it the answer is 401 customer_token_required.');
+
+	}
+
+	$headers = array();
+
+	foreach ($told as $name => $header) {
+
+		$headers[] = array('name' => $name, 'in' => 'header', 'required' => $header[0], 'description' => $header[1], 'schema' => array('type' => 'string'));
+
+	}
+
+	return $headers;
 
 }
 
@@ -194,7 +225,9 @@ function api_openapi_build() {
 					'name'        => 'fields',
 					'in'          => 'query',
 					'required'    => false,
-					'description' => 'Comma separated top-level fields to keep in each record, for example id,name,price. id is always kept; an unknown name is ignored.',
+					'description' => 'Comma separated top-level fields to keep in each record, for example id,name,price. id is always kept; an unknown name is ignored.'
+						// A field that a listing gives only when it is named.
+						. (isset($route['fields_told']) ? ' ' . $route['fields_told'] : ''),
 					'schema'      => array('type' => 'string')
 				);
 
@@ -298,20 +331,8 @@ function api_openapi_build() {
 					'name'        => 'Pinegrap-Shopper-Address',
 					'in'          => 'header',
 					'required'    => false,
-					'description' => 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.',
+					'description' => ($route['id'] === 'storefront.checkout.confirm') ? 'The shopper\'s own public IP address. The order keeps it with the accepted documents, and an address the shop has blocked orders nothing. Anything else than one public address counts as none.' : (($route['id'] === 'storefront.cart.create') ? 'The shopper\'s own public IP address, one address. Needed with an Idempotency-Key when no customer token is sent: the key counts for this address, so two shoppers behind one address need a key each.' : 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.'),
 					'schema'      => array('type' => 'string', 'maxLength' => 45)
-				);
-
-			}
-
-			if (!empty($route['customer_token'])) {
-
-				$operation['parameters'][] = array(
-					'name'        => 'Pinegrap-Customer-Token',
-					'in'          => 'header',
-					'required'    => true,
-					'description' => 'The customer_token of POST /storefront/customer/sign-in, beside the application\'s own credentials: who is shopping. Without it the answer is 401 customer_token_required.',
-					'schema'      => array('type' => 'string')
 				);
 
 			}
@@ -339,6 +360,12 @@ function api_openapi_build() {
 				);
 
 			}
+
+		}
+
+		foreach (api_openapi_shopper_headers($route) as $header) {
+
+			$operation['parameters'][] = $header;
 
 		}
 
@@ -584,6 +611,7 @@ function api_openapi_tag_sentences()
         'Product_attributes' => 'Product attributes, such as size or colour, and their options.',
         'Orders'             => 'Orders: read them, change their status, ship them, print their documents and record what was paid.',
         'Returns'            => 'Return requests of orders: read them and decide them.',
+        'Withdrawals'        => 'Buyers\' statements of withdrawal from an order: read, record and answer them.',
         'Shipments'          => 'Parcels on their way: the delivery problems found on them.',
         'Pick_waves'         => 'Pick waves: the orders picked together and their pick list in shelf order.',
         'Feedback'           => 'Satisfaction surveys: the answers customers gave and the figures of the survey results.',
@@ -1089,6 +1117,7 @@ function api_openapi_objects()
         'LocalSaleReceipt' => 'api_local_sale_receipt_schema',
         'LocalSaleAccount' => 'api_local_sale_account_schema',
         'OrderItemFile' => 'api_order_item_file_schema',
+        'OrderAnswerPart' => 'api_order_answer_part_schema',
         'OrderShipment' => 'api_order_shipment_schema',
         'OrderAnswers' => 'api_order_answers_schema',
         'OrderPayment' => 'api_order_payment_schema',
@@ -1101,14 +1130,25 @@ function api_openapi_objects()
         'OrderShipmentLabel' => 'api_order_label_schema',
         'OrderDocument' => 'api_order_document_schema',
         'OrderReturn'  => 'api_order_return_schema',
+        'OrderWithdrawal' => 'api_withdrawal_schema',
+        'OrderWithdrawalPeriod' => 'api_withdrawal_period_schema',
+        'OrderWithdrawalMoves' => 'api_withdrawal_moves_schema',
+        'OrderWithdrawalCancel' => 'api_withdrawal_cancel_schema',
+        'OrderWithdrawalDone' => 'api_withdrawal_done_schema',
         'OrderReturnRefund' => 'api_order_return_refund_schema',
         'OrderReturnWithdrawal' => 'api_order_return_withdrawal_schema',
+        'OrderProof'   => 'api_order_proof_schema',
+        'OrderProofFile' => 'api_order_proof_file_schema',
+        'OrderProofLine' => 'api_order_proof_line_schema',
+        'OrderProofState' => 'api_order_proof_state_schema',
+        'OrderProofWritten' => 'api_order_proof_written_schema',
         'CartQuote'    => 'api_cart_quote_schema',
         'CartQuoteLine' => 'api_cart_quote_line_schema',
         'Customer'     => 'api_customer_schema',
         'CustomerAffiliate' => 'api_customer_affiliate_schema',
         'CustomerTaxExemption' => 'api_customer_exemption_schema',
         'Page'         => 'api_page_schema',
+        'SiteContent'  => 'api_site_content_schema',
         'Folder'       => 'api_folder_schema',
         'Menu'         => 'api_menu_schema',
         'MenuItem'     => 'api_menu_item_schema',
@@ -1119,7 +1159,17 @@ function api_openapi_objects()
         'ExperimentVariant' => 'api_experiment_variant_schema',
         'Booking'      => 'api_booking_schema',
         'BookingSlot'  => 'api_booking_slot_schema',
+        'BookingTaken' => 'api_booking_taken_schema',
+        'BookingResource' => 'api_booking_room_schema',
+        'BookingResourceClosedDay' => 'api_booking_room_closed_day_schema',
+        'BookingResourceHours' => 'api_booking_room_hours_schema',
+        'BookingResourceDay' => 'api_booking_room_day_schema',
+        'BookingResourceRange' => 'api_booking_room_range_schema',
+        'BookingResourceBooking' => 'api_booking_room_booking_schema',
+        'BookingService' => 'api_booking_service_schema',
+        'BookingNeed'  => 'api_booking_need_schema',
         'StoreShippingMethod' => 'api_store_shipping_method_schema',
+        'StoreShippingMethodUpdated' => 'api_store_shipping_method_updated_schema',
         'StoreZone'    => 'api_store_zone_schema',
         'StoreTaxZone' => 'api_store_tax_zone_schema',
         'StoreState'   => 'api_store_state_schema',
@@ -1151,6 +1201,7 @@ function api_openapi_objects()
         'AuditLogEntry' => 'api_audit_log_schema',
         'DeletedRecord' => 'api_changes_deleted_schema',
         'Campaign'     => 'api_campaign_schema',
+        'CampaignUnfilledField' => 'api_campaign_unfilled_field_schema',
         'CampaignRecipient' => 'api_campaign_recipient_schema',
         'CampaignProfile' => 'api_campaign_profile_schema',
         'ContactGroup' => 'api_contact_group_schema',
@@ -1158,6 +1209,7 @@ function api_openapi_objects()
         'KeyCode'      => 'api_key_code_schema',
         'ProductAttribute' => 'api_product_attribute_schema',
         'ProductAttributeOption' => 'api_product_attribute_option_schema',
+        'ProductAttributeOptionNotChosen' => 'api_product_attribute_option_not_chosen_schema',
         'File'         => 'api_file_schema',
         'Offer'        => 'api_offer_schema',
         'Webhook'      => 'api_webhook_schema',
@@ -1183,6 +1235,7 @@ function api_openapi_objects()
         'UserUpdated'       => 'api_user_updated_schema',
         'UserPermissions'   => 'api_user_permissions_schema',
         'UserTwoStep'       => 'api_user_two_step_schema',
+        'UserTable'         => 'api_user_table_schema',
         'ProductMarketplace' => 'api_product_marketplace_schema',
         'MarketplaceRepricing' => 'api_marketplace_repricing_schema',
         'MarketplaceRepricingChange' => 'api_marketplace_repricing_change_schema',
@@ -1259,12 +1312,14 @@ function api_openapi_objects()
         'VitalsReport'   => 'api_vitals_report_schema',
         'PageClicksReport' => 'api_page_clicks_report_schema',
         'PageClicksElement' => 'api_page_clicks_element_schema',
+        'PageClicksTrouble' => 'api_page_clicks_trouble_schema',
         'PageClicksPage' => 'api_page_clicks_page_schema',
         'Design'         => 'api_design_schema',
         'DesignPage'     => 'api_design_page_schema',
         'DesignView'     => 'api_design_view_schema',
         'DesignOutlineItem' => 'api_design_outline_item_schema',
         'DesignProposal' => 'api_design_proposal_schema',
+        'DesignProposalMade' => 'api_design_proposal_made_schema',
         'DesignSearch'   => 'api_design_search_schema',
         'DesignSearchPlace' => 'api_design_search_place_schema',
         'DesignRevision' => 'api_design_revision_schema',
@@ -1284,7 +1339,17 @@ function api_openapi_objects()
         'StorefrontWithdrawal' => 'api_storefront_withdrawal_schema',
         'StorefrontReturnOptions' => 'api_storefront_return_options_schema',
         'StorefrontReturn' => 'api_storefront_return_schema',
+        'StorefrontOrderProof' => 'api_storefront_order_proof_schema',
+        'StorefrontProof' => 'api_storefront_proof_schema',
+        'StorefrontProofFile' => 'api_storefront_proof_file_schema',
         'StorefrontAddress' => 'api_storefront_address_schema',
+        'StorefrontCart' => 'api_storefront_cart_schema',
+        'StorefrontCheckoutTotals' => 'api_storefront_checkout_totals_schema',
+        'StorefrontCheckoutDocument' => 'api_storefront_checkout_document_schema',
+        'StorefrontPaymentMethod' => 'api_storefront_payment_method_schema',
+        'StorefrontPlacedOrder' => 'api_storefront_placed_order_schema',
+        'StorefrontCheckout' => 'api_storefront_checkout_schema',
+        'StorefrontShippingMethod' => 'api_storefront_shipping_method_schema',
         'Me'             => 'api_auth_me_schema',
         'Device'         => 'api_device_schema',
         'Notification'   => 'api_notification_schema',
@@ -1297,6 +1362,9 @@ function api_openapi_objects()
         'CalendarReservationCustomer' => 'api_calendar_reservation_customer_schema',
         'EventTicket'        => 'api_event_ticket_schema',
         'EventTicketCounts'  => 'api_event_ticket_counts_schema',
+        'EventVisitors'      => 'api_event_visitors_schema',
+        'OrderReservationMove'   => 'api_order_reservation_move_schema',
+        'OrderReservationReduce' => 'api_order_reservation_reduce_schema',
         'SmsCampaign'        => 'api_sms_campaign_schema',
         'SmsCampaignOutbox'  => 'api_sms_campaign_outbox_schema',
         'DesignAd'           => 'api_design_ad_schema',
@@ -1315,12 +1383,12 @@ function api_openapi_objects()
 /**
  * Loads the files the API's own objects are declared in.
  *
- * The declarations sit beside the presenters, in the resource files the API
- * entry loads for its handlers. The panel builds the same document for its
- * download link without loading the handlers, and a declaration that is not
- * loaded is skipped by api_openapi_components() - every reference to it would
- * then point at nothing and the document would be refused by the tools it is
- * made for. Loading them is enough: those files only declare functions.
+ * The declarations sit beside the presenters, in the resource files, of which
+ * a call loads only those of its own route (route_files.php) and the panel,
+ * which builds the same document for its download link, none. A declaration
+ * that is not loaded is skipped by api_openapi_components() - every reference
+ * to it would then point at nothing and the document would be refused by the
+ * tools it is made for. Loading them is enough: those files only declare functions.
  */
 function api_openapi_load_declarations()
 {
@@ -1427,7 +1495,8 @@ function api_openapi_dry_run_schema()
  * What one route answers with, as the 200 content.
  *
  * A route declares it as 'returns' => 'Product' for the object itself, or
- * array('list' => 'Product') for the listing envelope around it; a listing
+ * array('list' => 'Product') for the listing envelope around it, or with the
+ * row's fields in place, array('list' => array('label' => 'string')); a listing
  * that carries a field of its own beside data and page names it there too,
  * array('list' => 'WorkspaceInboxItem', 'reload' => 'boolean'). A route that
  * returns something with no shape worth naming - the OpenAPI document, the
@@ -1452,7 +1521,7 @@ function api_openapi_success_schema($route)
         unset($beside['list']);
 
         return api_openapi_type_spec(array(
-            'data' => $returns['list'] . '[]',
+            'data' => array($returns['list']),
             'page' => 'Paging'
         ) + $beside);
 
@@ -1502,6 +1571,8 @@ function api_openapi_responses($route) {
 					'message'    => array('type' => 'string'),
 					'field'      => array('type' => 'string'),
 					'request_id' => array('type' => 'string'),
+					'limit'      => array('type' => 'integer', 'description' => 'On some quota_exceeded: the day\'s number.'),
+					'resets_at'  => array('type' => 'string', 'format' => 'date-time', 'description' => 'On some quota_exceeded: when the number starts again, in UTC.'),
 					'hint'       => array('type' => 'string', 'description' => 'On some codes: what to do next, one sentence in English.'),
 					'guide'      => array('type' => 'string', 'description' => 'With hint: the section of GET /guide that explains it, as topic#section.'),
 					'errors'     => array(
@@ -1661,6 +1732,17 @@ function api_openapi_responses($route) {
 	foreach (isset($route['also_answers']) ? $route['also_answers'] : array() as $code => $text) {
 
 		$responses[(string)$code] = array('description' => $text, 'content' => $error_content);
+
+	}
+
+	// A success of another shape, with what it means:
+	// 'also_succeeds' => array('202' => array('description' => text, 'returns' => shape)).
+	foreach (isset($route['also_succeeds']) ? $route['also_succeeds'] : array() as $code => $answer) {
+
+		$responses[(string)$code] = array(
+			'description' => $answer['description'],
+			'content'     => array('application/json' => array('schema' => api_openapi_type_spec($answer['returns'])))
+		);
 
 	}
 

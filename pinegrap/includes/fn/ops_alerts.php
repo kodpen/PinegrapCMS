@@ -207,6 +207,14 @@ function pg_ops_alert_codes()
             // The service's own page: pg_ops_alert_code_url().
             'url'   => 'connections.php',
         ),
+        // A due wake of the Site keeper's duties never ran
+        // (includes/workspace/site_keeper_silence.php); the detail names them.
+        // To administrators alone: pg_ops_alert_visible().
+        'site_keeper_silent' => array(
+            'label' => lang('The Site keeper does not wake'),
+            'type'  => 'warning',
+            'url'   => 'site_keeper.php',
+        ),
         // One of the site's connected accounts lost its permission
         // (includes/fn/connect_stopped.php); the detail names the provider
         // and the account. Told once a stop: its subject is the account, and
@@ -826,7 +834,8 @@ function pg_ops_alert_bell_url($code, $role, $product_id, $product_exists, $host
  */
 function pg_ops_alert_visible($code, $role, $commerce_on)
 {
-    if ((int) $role >= 3) {
+    // The Site keeper is the administrators' to read and to change.
+    if ((int) $role >= (($code === 'site_keeper_silent') ? 1 : 3)) {
         return false;
     }
 
@@ -1074,6 +1083,69 @@ function pg_ops_alert_reads_bell($state_read, $subject)
 }
 
 /**
+ * Takes the right to tell a matter now: true once per code and subject in
+ * the code's window, false for everybody else. Who gets true tells it. The
+ * Site keeper's mails ask here too, so there is one rule for once a day.
+ *
+ * @param string $code
+ * @param string $subject what it is about; the state file alone keeps it
+ * @param int    $now
+ * @return bool
+ */
+function pg_ops_alert_claim($code, $subject, $now)
+{
+    $window = pg_ops_alert_window($code);
+
+    if (!pg_ops_alert_due(pg_ops_alert_last_sent($code, $subject), $now, $window)) {
+        return false;
+    }
+
+    $key = pg_ops_alert_key($code, $subject);
+    $claimed = true;
+
+    $state = pg_ops_alert_state(function ($state) use ($key, $now, $window, &$claimed) {
+
+        if (!pg_ops_alert_due(isset($state['sent'][$key]) ? $state['sent'][$key] : 0, $now, $window)) {
+            $claimed = false;
+            return $state;
+        }
+
+        $state['sent'][$key] = $now;
+
+        return $state;
+    });
+
+    // Not claimed: another process claimed it between the two reads. No
+    // state: the file cannot be kept, and a matter told again is better than
+    // one never told.
+    return ($state === null) || $claimed;
+}
+
+/**
+ * Gives a claim back whose message could not be handed over: the matter is
+ * due again after $wait seconds, not at the next tick and not a day later.
+ * Only the claim taken at $now is given back.
+ *
+ * @param string $code
+ * @param string $subject
+ * @param int    $now  the moment the claim was taken with
+ * @param int    $wait
+ */
+function pg_ops_alert_claim_back($code, $subject, $now, $wait = 3600)
+{
+    $key = pg_ops_alert_key($code, $subject);
+    $stamp = (int) $now - pg_ops_alert_window($code) + (int) $wait;
+
+    pg_ops_alert_state(function ($state) use ($key, $now, $stamp) {
+        if ((int) ($state['sent'][$key] ?? 0) === (int) $now) {
+            $state['sent'][$key] = $stamp;
+        }
+
+        return $state;
+    });
+}
+
+/**
  * Raise an alert: the bell row, the device banners and the e-mail, at most
  * once per code per day - or once per code and subject per day, when a
  * subject is given (a sales channel: the site, a marketplace account, the
@@ -1112,31 +1184,7 @@ function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)
         return $result;
     }
 
-    $now = time();
-
-    $window = pg_ops_alert_window($code);
-
-    if (!pg_ops_alert_due(pg_ops_alert_last_sent($code, $subject), $now, $window)) {
-        return $result;
-    }
-
-    $key = pg_ops_alert_key($code, $subject);
-    $claimed = true;
-
-    $state = pg_ops_alert_state(function ($state) use ($key, $now, $window, &$claimed) {
-
-        if (!pg_ops_alert_due(isset($state['sent'][$key]) ? $state['sent'][$key] : 0, $now, $window)) {
-            $claimed = false;
-            return $state;
-        }
-
-        $state['sent'][$key] = $now;
-
-        return $state;
-    });
-
-    // Another process claimed it between the two reads.
-    if (($state !== null) && !$claimed) {
+    if (!pg_ops_alert_claim($code, $subject, time())) {
         return $result;
     }
 
@@ -1260,7 +1308,7 @@ function pg_ops_alert_email_html($label, $detail, $url)
  * The last alert of every code within the last $days days, newest first.
  *
  * @param int $days
- * @return array code => array('timestamp' => int, 'detail' => string, 'label' => string, 'url' => string)
+ * @return array code => array('id' => int, 'timestamp' => int, 'detail' => string, 'label' => string, 'url' => string)
  */
 function pg_ops_alert_recent($days = 7)
 {
@@ -1268,7 +1316,7 @@ function pg_ops_alert_recent($days = 7)
     $since = time() - (max(1, (int) $days) * 86400);
 
     $rows = db_items(
-        "SELECT order_total AS code, title, timestamp
+        "SELECT id, order_total AS code, title, timestamp
         FROM notifications
         WHERE
             (action = 'ops')
@@ -1287,6 +1335,7 @@ function pg_ops_alert_recent($days = 7)
         }
 
         $recent[$code] = array(
+            'id'        => (int) $row['id'],
             'timestamp' => (int) $row['timestamp'],
             'detail'    => ((string) $row['title'] !== $code) ? (string) $row['title'] : '',
             'label'     => $codes[$code]['label'],
@@ -1295,6 +1344,34 @@ function pg_ops_alert_recent($days = 7)
     }
 
     return $recent;
+}
+
+/**
+ * The facts pg_ops_alert_holds() reads for alerts already sent: those the
+ * caller has read, with the storage's and the security findings' own readings.
+ *
+ * @param array $recent pg_ops_alert_recent()
+ * @param array $known  backup_age, cron, base_move: bool, or null when unknown
+ * @return array fact => bool or null
+ */
+function pg_ops_alert_facts(array $recent, array $known)
+{
+    $facts = $known + array('backup_age' => null, 'cron' => null, 'storage' => null, 'security' => null, 'base_move' => null);
+
+    try {
+        if (isset($recent['storage_unreachable']) && function_exists('pg_os_health_recent') && pg_os_ready(pg_os_settings())) {
+            $storage = pg_os_health_recent(time());
+            $facts['storage'] = ($storage['count'] >= pg_os_health_threshold());
+        }
+
+        if (isset($recent['security_finding']) && function_exists('pg_security_open_counts') && pg_security_finding_ready()) {
+            $facts['security'] = (pg_security_alert_text(pg_security_open_counts()) !== '');
+        }
+    } catch (\Throwable $e) {
+        // A fact that cannot be read leaves its alert saying only Sent.
+    }
+
+    return $facts;
 }
 
 /**
@@ -1888,6 +1965,26 @@ function pg_ops_error_lines_since($text, $since)
 }
 
 /**
+ * What the error alert says: how many errors, and the most frequent of them.
+ *
+ * @param array $found  'count', 'top' and 'top_count' of
+ *                      pg_ops_error_lines_since()
+ * @return string
+ */
+function pg_ops_error_spike_text($found)
+{
+    if ($found['top'] === '') {
+        return lang(array('string' => 'PHP errors recorded in the last hour: {var:1}.', 'vars' => (int) $found['count']));
+    }
+
+    return lang(array(
+        'string' => 'PHP errors recorded in the last hour: {var:1}. The most frequent ({var:2} time{suffix:2}): {var:3}',
+        'vars'   => array((int) $found['count'], (int) $found['top_count'], $found['top']),
+        'suffix' => array('', ((int) $found['top_count'] === 1) ? '' : 's'),
+    ));
+}
+
+/**
  * Errors: more PHP errors in the last hour than the setting allows.
  *
  * The last megabyte of the log, and of its previous file when that was
@@ -1922,19 +2019,7 @@ function pg_ops_alerts_check_errors($now)
         return '';
     }
 
-    if ($found['top'] !== '') {
-        $detail = lang(array(
-            'string' => '{var:1} PHP errors were recorded in the last hour. The most frequent ({var:2} times): {var:3}',
-            'vars'   => array($found['count'], $found['top_count'], $found['top']),
-        ));
-    } else {
-        $detail = lang(array(
-            'string' => '{var:1} PHP errors were recorded in the last hour.',
-            'vars'   => array($found['count']),
-        ));
-    }
-
-    pg_ops_alert('error_spike', $detail);
+    pg_ops_alert('error_spike', pg_ops_error_spike_text($found));
 
     return 'error_spike';
 }
@@ -2830,6 +2915,23 @@ function pg_ops_pq_key_exchange_line(array $reading)
 }
 
 /**
+ * What the certificate alert says while the certificate still runs.
+ *
+ * @param string $host
+ * @param int    $days  whole days left
+ * @param string $date  the day it ends, as text
+ * @return string
+ */
+function pg_ops_certificate_ending_text($host, $days, $date)
+{
+    return lang(array(
+        'string' => 'The certificate of {var:1} ends in {var:2} day{suffix:2} ({var:3})',
+        'vars'   => array($host, (int) $days, $date),
+        'suffix' => array('', ((int) $days === 1) ? '' : 's'),
+    ));
+}
+
+/**
  * Certificate: the site is served over https and its certificate runs out
  * within the days the setting gives, or already has.
  *
@@ -2911,7 +3013,7 @@ function pg_ops_alerts_check_certificate($now)
 
     pg_ops_alert('cert_expiring', ($verdict === 'expired')
         ? lang(array('string' => 'The certificate of {var:1} ran out on {var:2}', 'vars' => array($host, $date)))
-        : lang(array('string' => 'The certificate of {var:1} ends in {var:2} days ({var:3})', 'vars' => array($host, (int) floor(((int) $known['ends'] - (int) $now) / 86400), $date))));
+        : pg_ops_certificate_ending_text($host, (int) floor(((int) $known['ends'] - (int) $now) / 86400), $date));
 
     $found[] = 'cert_expiring';
 
@@ -2943,6 +3045,8 @@ function pg_ops_alert_sources()
         // The accounting service's sends that all failed yesterday, once a
         // day (includes/fn/accounting_sync_log.php).
         'accounting_sync' => 'pg_ops_alerts_check_accounting_sync',
+        // The Site keeper's due wakes that never ran.
+        'site_keeper' => 'pg_ops_alerts_check_site_keeper',
         // Orders stopped and payment broken (includes/fn/sales_watch.php).
         'sales'       => 'pg_sales_watch_check',
         // A move to another base currency that holds new sales
@@ -2969,6 +3073,35 @@ function pg_ops_alerts_check_accounting_sync($now)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_log.php');
 
     return pg_accounting_sync_ready() ? pg_accounting_sync_check_failed($now) : array();
+}
+
+/**
+ * The Site keeper's source, its module loaded only on a site that has one at
+ * work: a paused keeper is not asked.
+ *
+ * @param int $now
+ * @return string[] the codes told
+ */
+function pg_ops_alerts_check_site_keeper($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    if (!pg_site_keeper_works()) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silence.php');
+
+    $text = ws_site_keeper_silence_text(ws_site_keeper_silent($now));
+
+    if ($text === '') {
+        return array();
+    }
+
+    pg_ops_alert('site_keeper_silent', $text);
+
+    return array('site_keeper_silent');
 }
 
 /**

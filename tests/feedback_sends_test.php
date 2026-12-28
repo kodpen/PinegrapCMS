@@ -117,6 +117,9 @@ function test_feedback_sends_record_verdict()
 	pg_assert_same('cancel', pg_feedback_record_verdict('order', array('state' => 'cancelled'), array(), $now, $now), 'a cancelled order');
 	pg_assert_same('cancel', pg_feedback_record_verdict('order', array('state' => 'shipped', 'review_requested' => true), array(), $now, $now), 'its review request went in the last 30 days');
 	pg_assert_same('send', pg_feedback_record_verdict('order', array('state' => 'shipped', 'review_requested' => false), array(), $now, $now));
+	pg_assert_same('cancel', pg_feedback_record_verdict('order', array('state' => 'complete', 'refunded' => true), array(), $now, $now), 'every unit refunded');
+	pg_assert_same('send', pg_feedback_record_verdict('order', array('state' => 'complete', 'refunded' => false), array(), $now, $now), 'something of it stands');
+	pg_assert_contains("\$row['refunded'] = pg_return_order_fully_refunded(\$id);", pg_test_function_source('pg_feedback_record_facts'), 'the refunds are read before a send');
 	pg_assert_same('send', pg_feedback_record_verdict('queue', array('state' => 'served', 'cleared_at' => 0), array(), $now, $now), 'a served number');
 	pg_assert_same('cancel', pg_feedback_record_verdict('queue', array('state' => 'served', 'cleared_at' => $now), array(), $now, $now), 'its personal fields cleared');
 	pg_assert_same('cancel', pg_feedback_record_verdict('queue', array('state' => 'left'), array(), $now, $now), 'a number no longer served');
@@ -330,4 +333,11 @@ function test_feedback_sends_pass_locked()
 	pg_assert_true(($claim !== false) && ($due !== false) && ($claim < $due), 'claimed before the due rows are read');
 	pg_assert_true(($release !== false) && ($remind !== false) && ($release > $remind), 'given back after the reminders');
 	pg_assert_contains("register_shutdown_function('pg_cron_release', PG_FEEDBACK_SEND_LOCK)", $source, 'given back when the run ends inside the pass');
+}
+
+function test_feedback_hours_text_follows_the_sites_clock()
+{
+	pg_assert_same('Sent between 09:00 and 20:00, site time.', pg_feedback_hours_text('twenty_four_hours'));
+	pg_assert_same('Sent between 9:00 AM and 8:00 PM, site time.', pg_feedback_hours_text('twelve_hours'));
+	pg_assert_contains('h(pg_feedback_hours_text())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_feedback_survey.php'), 'the form asks for it');
 }

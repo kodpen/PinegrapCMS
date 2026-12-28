@@ -18,6 +18,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_hours.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_board_view.php');
+
 /**
  * A sign-up's state on the day's list. Pure.
  *

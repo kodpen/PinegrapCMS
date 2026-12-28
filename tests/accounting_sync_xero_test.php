@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -164,7 +166,8 @@ function test_accounting_sync_xero_document()
 		'number' => 'R1', 'inclusive' => true, 'lines' => array()));
 	pg_assert_same('Inclusive', $note['LineAmountTypes'], 'a refund\'s lines hold their tax');
 	pg_assert_same('R1', $note['CreditNoteNumber'], 'the return\'s number');
-	pg_assert_false(isset($note['DueDate']) || isset($note['Reference']), 'no due date and no reference on a credit note');
+	pg_assert_false(isset($note['DueDate']), 'no due date on a credit note');
+	pg_assert_same('x', $note['Reference'], 'a credit note keeps its reference');
 
 	pg_assert_same(array('Invoice' => array('InvoiceID' => 'i-1'), 'Account' => array('AccountID' => 'a-1'), 'Date' => '2026-11-27', 'Amount' => 12.5, 'Reference' => '1043'),
 		pg_accounting_sync_xero_payment('Invoice', 'i-1', 'a-1', '2026-11-27', 1250, '1043'), 'an invoice paid');
@@ -203,7 +206,10 @@ function test_accounting_sync_xero_answers()
 
 	pg_assert_same('2026-11-27', pg_accounting_sync_xero_date('2026-11-27 10:00:00'), 'a datetime');
 	pg_assert_same(date('Y-m-d', 1790000000), pg_accounting_sync_xero_date(1790000000), 'a unix time');
-	pg_assert_same(date('Y-m-d'), pg_accounting_sync_xero_date('0000-00-00'), 'no date: today');
+	list($today, $given) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(date('Y-m-d'), pg_accounting_sync_xero_date('0000-00-00'));
+	});
+	pg_assert_same($today, $given, 'no date: today');
 }
 
 // The driver is found by the queue's pass.

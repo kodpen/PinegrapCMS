@@ -115,6 +115,7 @@ function pg_privacy_emails_still_held(array $gone)
 function pg_privacy_emails_alone(array $emails)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
 
     $nobody = array('contact_ids' => array(), 'user_ids' => array(), 'names' => array(), 'address_only' => false, 'own' => array());
     $places = pg_privacy_value_places(array('emails', 'tokens', 'feedback_hashes'));
@@ -130,7 +131,7 @@ function pg_privacy_emails_alone(array $emails)
     foreach (array_chunk($emails, 500) as $chunk) {
         $values = array(
             'emails'          => $chunk,
-            'tokens'          => array_values(array_filter(array_map('pg_privacy_person_token', $chunk), 'strlen')),
+            'tokens'          => pg_person_marks($chunk),
             'feedback_hashes' => pg_feedback_person_hashes($chunk),
         );
 
@@ -157,7 +158,7 @@ function pg_privacy_emails_alone(array $emails)
         }
 
         foreach ($chunk as $email) {
-            if ($written || array_intersect(array_merge(array($email, pg_privacy_person_token($email)), pg_feedback_person_hashes(array($email))), $by)) {
+            if ($written || array_intersect(array_merge(array($email), pg_person_marks($email), pg_feedback_person_hashes(array($email))), $by)) {
                 $alone[] = $email;
             }
         }

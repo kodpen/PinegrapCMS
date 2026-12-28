@@ -393,7 +393,7 @@ function test_ws_wtable_list_screen_is_wired()
 	pg_assert_contains("pg_js_bundle_tags('assets/js/pg_list_table.min.js')", $screen, 'the list\'s script is served');
 	pg_assert_contains('($table ? \' ws-wt-table-page\' : \' pg-measure-list\')', $screen, 'only the list wears the list measure; a table\'s page its own class');
 	pg_assert_contains('$toolbar = ws_wtable_list_bar($list_name, $scope_items, $deleted_link, $empty_list);', $screen, 'the list\'s one-line bar, without New table beside an empty list\'s');
-	pg_assert_contains("\$body = \$import_card . '<div class=\"pg-round ws-wt-list\">' . \$list_html . '</div>' . \$windows;", $screen, 'the list in the rounder look, the windows outside it');
+	pg_assert_contains("\$body = \$import_card . '<div class=\"pg-round ws-wt-list\">' . \$left_hint . \$list_html . '</div>' . \$windows;", $screen, 'the list in the rounder look, the windows outside it');
 	pg_assert_contains('<button type="button" class="pg-button pg-button-fill pg-button-sm" data-bs-toggle="dialog" data-bs-target="#ws_wt_new">', $screen, 'the empty screen\'s New table is the filled pill');
 	pg_assert_contains('.ws-wt-card-menu > [data-bs-toggle]', $screen, 'the card\'s menu is put in at the first press');
 	pg_assert_contains('td[data-pg-card-more] > button', $screen, 'Details opens the driver\'s details sheet');

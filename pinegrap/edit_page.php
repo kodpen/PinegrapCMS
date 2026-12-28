@@ -59,7 +59,7 @@ if (!$row['page_id']) {
     output_error(lang('Sorry, the page could not be found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
-if (check_edit_access($row['page_folder']) == false) {
+if (pg_page_edit_access($row['page_id'], $row['page_folder']) == false) {
     log_activity(lang('access denied because user does not have access to modify folder'), $_SESSION['sessionusername']);
     output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
@@ -409,10 +409,7 @@ if (!$_POST) {
     $comments_watcher_email_subject = $form_values['comments_watcher_email_subject'];
     $comments_watchers_managed_by_submitter = $form_values['comments_watchers_managed_by_submitter'];
 
-    $page_design_missing = pg_page_form_design_missing(
-        $page_style,
-        ($page_style != 0) ? 0 : get_style($page_folder),
-        pg_schema_has('page', 'page_tree_code') ? (string) db_value("SELECT page_tree_code FROM page WHERE page_id = '" . (int) $page_id . "'") : '');
+    $page_design_missing = pg_page_design_missing_stored($page_id, $page_style, $page_folder);
 
     // if user is above a user role, then prepare to output style and mobile style pick list, because user has access to select style
     if ($user['role'] < 3) {
@@ -829,6 +826,8 @@ if (!$_POST) {
         $delete_confirmation = (pg_recycle_ready() && !pg_recycle_is_inside($page_folder))
             ? lang('This page will be moved to the Recycle Bin.')
             : lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('page'))));
+        // The live flows that send the page as an e-mail are named.
+        $delete_confirmation = h(trim($delete_confirmation . ' ' . pg_explorer_page_mail_flows_text(pg_explorer_page_mail_flows($user, array($page_id)), false)));
         $output_delete_button = '<button type="submit" name="submit_delete" value="Delete" class="btn my-1  btn-solid theme-danger " data-confirm-content="' . $delete_confirmation . '"><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>';
     }
 
@@ -913,7 +912,7 @@ if (!$_POST) {
                 ' . $liveform->output_notices() . '
                 ' . $liveform->get_warnings() . '
                 ' . $output_button_bar . '
-                <form name="form" action="edit_page.php" method="post">
+                <form name="form" action="edit_page.php" method="post"' . pg_record_form_attributes('page', $id, (bool) $posted) . '>
                     ' . get_token_field() . '
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                     <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
@@ -965,7 +964,7 @@ if (!$_POST) {
                                                     ' . $output_mobile_style . '
                                                 </div>
                                                 <div class="col-12 form-text">' . lang('Override Folder\'s Default Page Styles') . '</div>
-                                                ' . ($page_design_missing ? '<div class="col-12 form-text" id="page_design_missing">' . pg_pill(lang('Empty page'), 'warning') . ' ' . h(pg_page_form_design_missing_text()) . '</div>' : '') . '
+                                                ' . ($page_design_missing ? '<div class="col-12 form-text" id="page_design_missing">' . pg_pill(lang('Empty page'), 'warning') . ' ' . h(pg_page_form_design_missing_text($user['role'] < 3)) . '</div>' : '') . '
                                             </div>
                                         </div>
                                     </div>
@@ -976,16 +975,7 @@ if (!$_POST) {
                                         </div>
                                         <div class="card-body">
                                             <div class="row">
-                                                <div class="col-12 mt-1 mb-3">
-                                                    ' . pg_ai_write_label_row('<label for="title" class="form-label">' . lang('Web Browser Title') . '</label>', $ai_title_button, $ai_title_marker) . '
-                                                    <input type="text" value="' . h($page_title) . '" name="title" id="title" class="form-control" maxlength="255"/>
-                                                    <div id="seo_c_title"></div>
-                                                </div>
-                                                <div class="col-12 mt-1 mb-3">
-                                                    ' . pg_ai_write_label_row('<label for="meta_description" class="form-label">' . lang('Web Browser Description') . '</label>', $ai_description_button, $ai_description_marker) . '
-                                                    <textarea name="meta_description" id="meta_description" class="form-control" maxlength="255" >' . h($page_meta_description) . '</textarea>
-                                                    <div id="seo_c_meta_description"></div>
-                                                </div>
+                                                ' . pg_page_form_search_text_rows($page_title, $page_meta_description, array('title_button' => $ai_title_button, 'title_marker' => $ai_title_marker, 'description_button' => $ai_description_button, 'description_marker' => $ai_description_marker)) . '
                                                 <div class="col-12 my-5' . $sitemap_row_style . '" id="sitemap_row">
                                                     <div class="form-field">
                                                         <div class="switch"><input value="1"' . $sitemap_checked . ' id="sitemap" name="sitemap" class="" type="checkbox" /></div>
@@ -1176,10 +1166,7 @@ if (!$_POST) {
         </div>
     <script>
     // SEO character counters — logic in assets/js/backend.src.js
-    initSeoCounters([
-        { sel: "#title",            counterId: "seo_c_title",            min: 50,  max: 60  },
-        { sel: "#meta_description", counterId: "seo_c_meta_description", min: 150, max: 160 }
-    ]);
+    ' . pg_page_form_search_text_counters() . '
 
     // Indexing switch dependencies — logic in assets/js/backend.src.js
     bindPageIndexingSwitches();
@@ -1878,7 +1865,7 @@ if (!$_POST) {
             $sql_home_page = " page_home = 'no',";
             $home_refused = pg_page_is_draft($folder_write['page_folder'])
                 ? lang('Publish this draft before marking it as the home page: a draft cannot be the home page.')
-                : lang('Move this page out of the recycle bin before marking it as the home page.');
+                : lang('Move this page out of the Recycle Bin before marking it as the home page.');
         }
 
         // update page

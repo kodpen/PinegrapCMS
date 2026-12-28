@@ -156,11 +156,11 @@ function legacy_refunds_cancel_outcome($order_id, $order, $cancel, $exception_me
 	} elseif ($cancel->getStatus() == 'success') {
 		$refund_status_outcome = 'refunded';
 		$refund_reference      = (string) ($cancel->getPaymentId() ?: $order['transaction_id']);
-		$log[] = 'Auto-refund SUCCESS via Iyzipay — order #' . $order_id . ' (payment ' . $refund_reference . ').';
+		$log[] = 'Auto-refund SUCCESS via iyzico — order #' . $order_id . ' (payment ' . $refund_reference . ').';
 	} else {
 		$err_msg = method_exists($cancel, 'getErrorMessage') ? (string) $cancel->getErrorMessage() : '';
 		$log[] =
-			'Auto-refund FAILED via Iyzipay — order #' . $order_id .
+			'Auto-refund FAILED via iyzico — order #' . $order_id .
 			'. MANUAL REFUND REQUIRED. Gateway message: ' . ($err_msg !== '' ? $err_msg : '(no message)');
 		$refund_status_outcome = 'manual_required';
 	}
@@ -228,8 +228,8 @@ function test_payment_refunds_cancel_driver_is_the_orders()
 
 function test_payment_refunds_log_name()
 {
-	pg_assert_same('Iyzipay', pg_payment_log_name('iyzico'));
-	pg_assert_same('Iyzipay', pg_payment_log_name('pay_with_iyzico'), 'the same service, as the log has always named it');
+	pg_assert_same('iyzico', pg_payment_log_name('iyzico'));
+	pg_assert_same('iyzico', pg_payment_log_name('pay_with_iyzico'), 'the same service');
 	pg_assert_same('', pg_payment_log_name('nosuchdriver'));
 
 	$plain = pg_payment_driver_definition_normalize('examplepay', array('label' => 'Example Pay', 'kind' => 'card', 'gateway' => 'Example Pay', 'file' => '/srv/example.php'), '');
@@ -339,6 +339,13 @@ function test_payment_refunds_cancel_outcome_keeps_the_cancellations_log()
 		'no answer at all'                  => null,
 	);
 
+	// No answer at all may have voided the payment all the same.
+	unset($answers['no answer at all']);
+	payment_refunds_test_http(array());
+	$unanswered = payment_refunds_test_cancel($order);
+	pg_assert_same('manual_required', $unanswered['refund_status']);
+	pg_assert_contains('NO CLEAR ANSWER from iyzico', $unanswered['log'][0]);
+
 	foreach ($answers as $label => $answer) {
 		payment_refunds_test_http(($answer === null) ? array() : array('/payment/cancel' => $answer));
 
@@ -368,7 +375,10 @@ function test_payment_refunds_cancel_outcome_of_any_driver()
 
 	pg_assert_same('manual_required', $unreadable['refund_status'], 'a success that says nothing about the money is not a refund');
 	pg_assert_same('', $unreadable['refund_reference']);
-	pg_assert_same(array('Auto-refund FAILED via ExamplePay — order #9. MANUAL REFUND REQUIRED. Gateway message: (no message)'), $unreadable['log']);
+	pg_assert_same(array('Auto-refund got NO CLEAR ANSWER from ExamplePay — order #9. The money may have been sent. Gateway message: (no message)'), $unreadable['log']);
+
+	$refused = pg_payment_cancel_outcome(9, 'tx-9', pg_payment_answer('cancel', array('success' => false)), 'ExamplePay');
+	pg_assert_same(array('Auto-refund FAILED via ExamplePay — order #9. MANUAL REFUND REQUIRED. Gateway message: (no message)'), $refused['log']);
 }
 
 function test_payment_refunds_cancel_outcome_names_the_order_number()

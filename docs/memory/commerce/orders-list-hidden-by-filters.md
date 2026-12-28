@@ -10,7 +10,7 @@ module: order_list
 - The "To ship" menu count always counted every type; its link now lists what it counted.
 
 ## How does the list say what its filters hide?
-- One more count, `pg_order_list_hidden_counts_sql()`: the list's own joins and WHERE (dates, search, advanced filters), the quick and profit filters kept, Type off / Status off / both off, each order once (`COUNT(DISTINCT IF(…))`). No new index.
+- Three counts out of the figures query (`orders-over-years-speed.md`): the list's own joins and WHERE (dates, advanced filters), the quick and profit filters kept, Type off / Status off / both off, each order once. `pg_order_list_hidden_counts_sql()` says the same in a query of its own, for the tests. No new index.
 - `pg_order_list_hidden_note($shown, $without_type, $without_status, $without_both)` picks the state; tests in `tests/order_list_hidden_test.php`.
 - Rows shown and more hidden: a quiet line above the table, "N orders of these dates are hidden by the filters." ("One order …" for one).
 - No row shown: the look's empty screen (`ws-empty-screen`, Design examples "Empty screen") stands in place of the table with the same line.

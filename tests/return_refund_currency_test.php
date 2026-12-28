@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 function pg_test_return_refund_currency_body($source, $start)
 {
@@ -53,7 +54,7 @@ function test_return_refund_texts_pass_the_order()
 	pg_assert_contains("pg_return_money_text(\$amount, \$context['currency'])", $mail, 'the customer mail names the order currency');
 	pg_assert_contains("pg_return_money_text(\$credit)", $mail, 'the store credit stays in base');
 
-	$refund = pg_test_return_refund_currency_body($returns, 'function pg_return_refund(');
+	$refund = pg_test_return_refund_currency_body($returns, 'function pg_return_refund_book(');
 	pg_assert_contains("'amount_text' => pg_return_money_text(\$amount, \$plan['order'])", $refund, 'the result carries the text');
 	pg_assert_contains("\$plan['order']['order_number'], pg_return_money_text(\$amount, \$plan['order']));", $refund, 'the log line');
 	pg_assert_true(strpos($refund, 'BASE_CURRENCY_SYMBOL') === false, 'no base symbol in the refund');
@@ -73,15 +74,9 @@ function pg_test_return_refund_currency_run($call)
 
 	if (!$loaded) {
 		$loaded = true;
-		$returns = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
-		$code = 'namespace PgTestReturnRefundCurrency;'
-			. ' function pg_order_money($order, $cents) { return pg_format_number($cents / 100, 2) . \' \' . $order[\'charged_currency\']; }';
+		$own = 'function pg_order_money($order, $cents) { return pg_format_number($cents / 100, 2) . \' \' . $order[\'charged_currency\']; }';
 
-		foreach (array('pg_return_money_text', 'pg_return_refund_unclear_lines', 'pg_return_refund_refused_line') as $name) {
-			$code .= "\n" . pg_test_return_refund_currency_body($returns, 'function ' . $name . '(') . "\n}\n";
-		}
-
-		eval($code);
+		eval('namespace PgTestReturnRefundCurrency; ' . $own . "\n" . implode("\n", pg_test_functions_followed(array('pg_return_money_text', 'pg_return_refund_unclear_lines', 'pg_return_refund_refused_line'), $own)));
 	}
 
 	return call_user_func_array('PgTestReturnRefundCurrency\\' . $call[0], array_slice($call, 1));

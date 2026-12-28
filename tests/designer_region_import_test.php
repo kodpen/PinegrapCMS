@@ -194,3 +194,60 @@ function test_designer_region_convert_rights()
 	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_true(strpos($screen, "'designerRegionConvert' => ((int)\$user['role'] <= 1)") !== false, 'the screen flag');
 }
+
+// An address in markup kept as text ({path} in a player, a picture inside a
+// paragraph) stays as written: the serializer percent-encodes src, href and
+// action, and an encoded {path} is never filled.
+function test_designer_region_addresses_in_kept_markup_stay_as_written()
+{
+	$video = '<video controls="" poster="{path}cover.jpg"><source src="{path}video.webm" type="video/webm"><source src="{path}neue preise.mp4" type="video/mp4">'
+		. '<track src="{path}video.vtt" kind="captions"><a href="{path}video.mp4?a=1&amp;b=2">Download</a></video>';
+	$html = _test_dri_content(_test_dri_convert('<div class="box">' . $video . '</div>')['tree'], 'custom_html')[0]['html'];
+	pg_assert_same($video, $html, 'the player as written, its sources side by side and never closed');
+
+	$audio = _test_dri_content(_test_dri_convert('<div><audio src="{path}a.mp3"><source src="{path}b.ogg"></audio></div>')['tree'], 'custom_html')[0]['html'];
+	pg_assert_same('<audio src="{path}a.mp3"><source src="{path}b.ogg"></audio>', $audio);
+
+	$text = _test_dri_content(_test_dri_convert('<p><img alt="Logo" src="{path}logo.png" srcset="{path}logo-2x.png 2x"> x</p>')['tree'], 'paragraph')[0]['text'];
+	pg_assert_same('<img alt="Logo" src="{path}logo.png" srcset="{path}logo-2x.png 2x"> x', $text);
+}
+
+// libxml knows neither <source> nor <track> nor <wbr> as void: written
+// without a closing tag, each would hold what follows it.
+function test_designer_region_void_elements_stand_side_by_side()
+{
+	$tree = _test_dri_convert('<div><picture><source media="(max-width: 600px)" srcset="{path}small.jpg"><source srcset="{path}wide.jpg"><img src="{path}photo.jpg" alt=""></picture></div>')['tree'];
+	$picture = $tree['children'][0]['children'][0];
+	pg_assert_same('picture', $picture['props']['tag'], 'a picture with a file for the phone keeps its sources');
+	pg_assert_same(array('source', 'source', 'image'), array_map(function ($n) {
+		return isset($n['props']['tag']) ? $n['props']['tag'] : $n['props']['contentType'];
+	}, $picture['children']));
+	$html = _render_tree_node($tree, 0, 0);
+	pg_assert_contains('<source media="(max-width: 600px)" srcset="{path}small.jpg">', $html);
+	pg_assert_true(strpos($html, '</source>') === false && strpos($html, '%7B') === false, $html);
+
+	// With no media condition the image stands for the whole.
+	$plain = _test_dri_convert('<div><picture><source srcset="{path}a.webp"><img src="{path}a.jpg" alt=""></picture></div>')['tree'];
+	pg_assert_same('image', $plain['children'][0]['children'][0]['props']['contentType']);
+}
+
+// A photo of a classic region stands bare: the theme's script reads
+// .background-image-holder's direct child <img>, its CSS "> img".
+function test_designer_region_photos_are_bare_images()
+{
+	foreach (_test_dri_content(_test_dri_convert('<div class="background-image-holder"><img src="{path}cover.jpg" alt=""></div><img src="{path}b.png">')['tree'], 'image') as $props) {
+		pg_assert_same(1, isset($props['_bare']) ? $props['_bare'] : null);
+	}
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
+	$frame = json_encode(pg_classic_style_frame('<html><body><div><img src="{path}cover.jpg" alt=""></div></body></html>')['frame']);
+	pg_assert_contains('"_bare":1', $frame, 'and of a classic style\'s own code');
+}
+
+// A no-break space is what the page shows (an icon font's <i>&nbsp;</i>).
+function test_designer_region_no_break_space_is_text()
+{
+	$tree = _test_dri_convert("<div><i class=\"ti-user\">&nbsp;</i>\n <b>x</b></div>")['tree'];
+	pg_assert_same("\u{00A0}", $tree['children'][0]['children'][0]['props']['text']);
+	pg_assert_same(array("\u{00A0}", ' ', 'x'), array_map(function ($n) { return $n['props']['text']; }, $tree['children'][0]['children']), 'and the space after it stays');
+	pg_assert_same(2, count(_test_dri_convert("<div><i>a</i>\n <b>x</b></div>")['tree']['children'][0]['children']), 'white space between elements is the line break the page writes');
+}

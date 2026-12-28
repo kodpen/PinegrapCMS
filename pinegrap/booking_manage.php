@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
+pg_widget_load('booking');
 
 // A personal answer: never kept by a cache, never indexed, and the signed
 // address is not handed to another site as a referrer.
@@ -144,8 +145,9 @@ if ($bm_error !== '') {
 }
 
 $bm_facts = array(
-    lang('Service') => pg_tr_data_text((string) $bm_row['service_name']),
+    (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')) => pg_tr_data_text((string) $bm_row['service_name']),
     lang('Staff member') => (string) $bm_row['staff_name'],
+    lang('Room or device') => pg_booking_resources_told($bm_row),
     lang('Date')    => lang((new DateTime('@' . (int) $bm_row['start_at']))->setTimezone(new DateTimeZone($bm_policy['zone']))->format('l')) . ' ' . $bm_times['date'],
     lang('Time')    => $bm_times['time'],
     lang('Time zone') => $bm_times['zone'],
@@ -158,7 +160,7 @@ $bm_content .= '<dl class="mb-12">';
 
 foreach ($bm_facts as $bm_label => $bm_value) {
     if ($bm_value !== '') {
-        $bm_content .= '<dt class="small fg-secondary">' . h($bm_label) . '</dt><dd class="mb-5">' . h($bm_value) . '</dd>';
+        $bm_content .= '<dt class="small fg-secondary">' . h($bm_label) . '</dt><dd class="mb-5' . (($bm_label === lang('Room or device')) ? ' text-break' : '') . '">' . h($bm_value) . '</dd>';
     }
 }
 

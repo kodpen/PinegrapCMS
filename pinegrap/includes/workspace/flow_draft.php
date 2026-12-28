@@ -234,10 +234,12 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
         return array('ok' => false, 'error' => $error, 'row' => null);
     };
 
-    $input = ws_flow_draft_proposal_input($change);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    $sums = ws_change_currency_flow_change($change);
+    $input = ws_flow_draft_proposal_input($sums['change']);
 
-    if (!$input['ok']) {
-        return $fail($input['error']);
+    if (!$input['ok'] || ($sums['error'] !== '')) {
+        return $fail($input['error'] ?: $sums['error']);
     }
 
     if (!ws_flows_ready()) {
@@ -255,9 +257,9 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
     // A template's boxes with the answers written in, as POST /workspace/flows
     // makes them, filled for the person.
     if (isset($data['template'])) {
-        if (!function_exists('ws_api_flow_from_template')) {
-            return $fail(lang('That template is not offered to you.'));
-        }
+        // Beside an API call, Pinegrap AI hands one over as well.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
         $made = ws_api_flow_from_template(ws_flow_templates_for($viewer), $data, array_intersect_key($data, array('name' => true)));
 
@@ -341,9 +343,9 @@ function ws_flow_draft_outline($viewer, $graph, $patch = null)
     // The rest of a patch are changes, still listed beside the card's
     // picture (workspace.js hides only box_ and more lines there).
     if (($more > 0) && ($patch !== null)) {
-        $lines[] = array('name' => 'patch_more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more changes', 'vars' => $more)));
+        $lines[] = array('name' => 'patch_more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more change{suffix:1}', 'vars' => $more, 'suffix' => ((int) $more === 1) ? '' : 's')));
     } elseif ($more > 0) {
-        $lines[] = array('name' => 'more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more boxes', 'vars' => $more)));
+        $lines[] = array('name' => 'more', 'label' => '', 'text' => (($more === 1) ? lang('and 1 more box') : lang(array('string' => 'and {var:1} more boxes', 'vars' => $more))));
     }
 
     $problems = array();
@@ -356,8 +358,47 @@ function ws_flow_draft_outline($viewer, $graph, $patch = null)
 }
 
 /**
+ * The flow a draft is about (pure): the one it was opened as, else the one
+ * it changes; 0 while it is a new flow that is not made yet.
+ *
+ * @param mixed $draft the snapshot, decoded
+ * @return int
+ */
+function ws_flow_draft_about($draft)
+{
+    $draft = is_array($draft) ? $draft : array();
+
+    return (int) ($draft['flow_id'] ?? ($draft['base']['flow_id'] ?? 0));
+}
+
+/**
+ * Whether a reader reads what a flow draft holds: the person it is proposed
+ * to, while the flow is not made yet; after that as far as they reach the
+ * flow itself (ws_flow_for()), asked at each read, whatever their role.
+ *
+ * @param array  $viewer
+ * @param array  $row   ws_ai_changes
+ * @param mixed  $draft its snapshot, decoded
+ * @param string $need  view for the name of the flow, edit for its boxes
+ * @return bool
+ */
+function ws_flow_draft_sees($viewer, $row, $draft, $need = 'edit')
+{
+    if ((int) ($row['requested_by'] ?? 0) !== (int) $viewer['id']) {
+        return false;
+    }
+
+    $about = ws_flow_draft_about($draft);
+
+    return ($about <= 0) || (ws_flow_for($viewer, $about, $need) !== null);
+}
+
+/**
  * A flow draft on the card, as ws_changes_map() draws a change. Only the
  * person it is proposed to sees its name and boxes, and only they open it.
+ * Where they no longer reach the flow it is about (ws_flow_draft_sees(): to
+ * change it while the draft waits, as opening it asks, to view it after) the
+ * card names its kind and number alone.
  *
  * @param array  $viewer
  * @param array  $row      ws_ai_changes
@@ -374,8 +415,15 @@ function ws_flow_draft_change_entry($viewer, $row, $people, $can_post, $proposer
     $notes = array_values(array_filter(array_map('strval', (array) ($draft['notes'] ?? array()))));
     $pending = ($row['status'] === 'pending');
     $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
-    $may = $pending && $asker && $can_post && ws_can_schedule($viewer);
+    $sees = ws_flow_draft_sees($viewer, $row, $draft, $pending ? 'edit' : 'view');
+    $closed = $asker && !$sees;
+    $may = $pending && $sees && $can_post && ws_can_schedule($viewer);
+    $label = $sees ? (string) ($data['name'] ?? '') : '';
     $items = array();
+
+    if ($closed) {
+        $label = ws_change_kind_said(lang('Flow') . ' #' . ws_flow_draft_about($draft), isset($draft['base']) ? 'update' : 'create', (string) $row['status']);
+    }
 
     if ($may) {
         $outline = ws_flow_draft_outline($viewer, ws_flow_graph_normalize($data['graph'] ?? array()), isset($draft['base']) ? (array) ($draft['patch'] ?? array()) : null);
@@ -394,32 +442,32 @@ function ws_flow_draft_change_entry($viewer, $row, $people, $can_post, $proposer
         'type'         => 'flow',
         'type_label'   => lang('Flow'),
         'action'       => 'draft',
-        'action_label' => $pending ? lang('Draft') : '',
+        'action_label' => ($pending && !$closed) ? lang('Draft') : '',
         'record_html'  => '',
-        'record_label' => $asker ? (string) ($data['name'] ?? '') : '',
+        'record_label' => $label,
         'fields'       => $items,
         'count'        => count($items),
-        'hidden'       => false,
-        'reason'       => ($asker && $pending) ? implode(' ', $notes) : '',
+        'hidden'       => $closed,
+        'reason'       => ($sees && $pending) ? implode(' ', $notes) : '',
         'warning'      => '',
         'status'       => (string) $row['status'],
-        'error'        => (string) $row['error'],
+        'error'        => ($sees || ((string) $row['error'] === '')) ? (string) $row['error'] : lang('It could not be applied.'),
         'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
         'decided_by'   => (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
         'decided'      => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',
         'decision_id'  => 0,
         // The flow it was opened as (ws_flow_draft_open()), for the one it
         // was proposed to.
-        'flow_id'      => $asker ? (int) ($draft['flow_id'] ?? 0) : 0,
+        'flow_id'      => $sees ? (int) ($draft['flow_id'] ?? 0) : 0,
         // Not applied: opened as a new flow and published there.
         'can_apply'    => false,
-        'no_right'     => $pending && $asker && !ws_can_schedule($viewer),
+        'no_right'     => $pending && $asker && ($closed || !ws_can_schedule($viewer)),
         'can_dismiss'  => $pending && $can_post && ($asker || ((int) $viewer['role'] < 3)),
         'blocked'      => '',
         'proposer'     => (string) $proposer,
         // The card draws the flow small (ws_flow_draft_card_graph_read()):
         // while it waits for its person, and once it is opened as a flow.
-        'window'       => $may || ($asker && ($row['status'] === 'applied') && ((int) ($draft['flow_id'] ?? 0) > 0)),
+        'window'       => $may || ($sees && ($row['status'] === 'applied') && ((int) ($draft['flow_id'] ?? 0) > 0)),
         // It makes a flow of its own, changing none there is.
         'new_flow'     => $may && !isset($draft['base']),
         'draft'        => $may ? array(
@@ -499,6 +547,7 @@ function ws_flow_draft_mark_opened($viewer, $row, $draft, $flow_id)
 
     if (mysqli_affected_rows(db::$con) === 1) {
         ws_message_touch($row['message_id']);
+        ws_change_told_job($row);
     }
 }
 
@@ -877,6 +926,8 @@ function ws_flow_card_threads($graph, $nodes)
     $dots = array();
     $ends = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     foreach (ws_flow_template_threads($graph) as $thread) {
         if (!isset($places[$thread['from']], $places[$thread['to']])) {
             continue;
@@ -1048,8 +1099,21 @@ function ws_flow_card_tries($viewer, $flow, $card)
         return $card;
     }
 
+    $tries = array();
+
     foreach ($card['nodes'] as $n => $node) {
-        $line = $node['try'] ? ws_flow_card_try_line(ws_flow_box_try($viewer, $flow, array('node_id' => $node['id']))) : null;
+        if ($node['try']) {
+            $tries[$n] = ws_flow_box_try($viewer, $flow, array('node_id' => $node['id'])) + array('node_id' => $node['id']);
+        }
+    }
+
+    if ($tries) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+        $tries = ws_flow_tried_as_read($viewer, $tries, ws_flow_graph_of($flow), ws_change_reader_scopes());
+    }
+
+    foreach ($card['nodes'] as $n => $node) {
+        $line = isset($tries[$n]) ? ws_flow_card_try_line($tries[$n]) : null;
 
         if ($line !== null) {
             $card['nodes'][$n]['said'] = $line['said'];
@@ -1132,6 +1196,8 @@ function ws_flow_draft_card_source($viewer, $change_id)
         if (!$flow || ($flow['status'] === 'binned')) {
             return $fail(lang('The flow this draft changes is gone, or you may no longer change it.'));
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 
         $made = ws_flow_patch_apply(ws_flow_graph_of($flow), $patch, ws_flow_ai_setting_keys(ws_flow_kind_catalogue()));
 
@@ -1256,6 +1322,7 @@ function ws_flow_draft_js_strings()
         // The heading of flow draft cards and what others see under one.
         'fd_drafts_ai'     => lang('Flows Pinegrap AI drafts'),
         'fd_drafts_claude' => lang('Flows Claude drafts'),
+        'fd_drafts_named'  => ws_js_template('Flows {var:1} drafts', 1),
         'fd_waiting'       => ws_js_template('Waiting for {var:1}, who asked for it, to open it as a flow and publish it', 1),
     );
 }
@@ -1348,6 +1415,8 @@ function ws_flow_ai_rule_shape()
 function ws_flow_ai_catalogue_hints($catalogue, $subjects)
 {
     $subjects = array_values(array_map('strval', (array) $subjects));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $hints = array(
         'manual.subject' => array(
             'hint'     => (empty($subjects) ? 'left out' : 'one of ' . implode(', ', $subjects) . '; the kind of record a run is about, left out') . ' when the flow is about no record in particular',
@@ -1358,9 +1427,9 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'approval.answer' => array('hint' => 'none, text or number: what the people asked type when they approve (required then); the box then gives answer, answer_number (empty when unreadable) and decided_by; answer_label is the question they see, as in "How many kg arrived?"'),
         'value.a' => array('hint' => 'the value it works from; {{date}} (Y-m-d), {{time}} (H:i) and {{weekday}} are the moment the box is worked out, as in "{{date}} {{time}}" for date_format or add_days; with rule calculate one formula of numbers, values, + - * / ^, a percent (18%) and functions such as ROUND, MIN, MAX, IF (arguments split by ;), as in "{{node.ID.qty}} * {{node.ID.price}} * (1 + 18%)", rounded to places'),
         'row_set.cells' => array('hint' => 'a JSON object of column ids and values, as row_add\'s; a number or money cell written as "+3" or "+{{node.ID.answer_number}}" adds that amount (below zero takes away) to what the row holds when the box writes it, so runs at the same time never lose an addition'),
-        'email.recipient' => array('hint' => 'typed writes to the addresses in to; record_person to the person of the record the run is about (the order\'s customer, the form\'s sender, the booking\'s guest, the e-mail\'s sender, the contact), read when the box runs: never write that address in to'),
-        'sms.recipient' => array('hint' => 'typed writes to the mobile number typed in to (never a value); record_person to the mobile number of the person of the record the run is about (the order\'s customer, the booking\'s guest, the contact, the contact of the form or of the e-mail), read when the box runs'),
-        'whatsapp.recipient' => array('hint' => 'typed writes to the mobile number typed in to (never a value); record_person to the mobile number of the person of the record the run is about, read when the box runs'),
+        'email.recipient' => array('hint' => 'typed writes to the addresses in to; record_person to the person of the record the run is about (the order\'s customer, the form\'s sender, the booking\'s guest, the e-mail\'s sender, the contact, the sales quote\'s customer), read when the box runs: never write that address in to'),
+        'sms.recipient' => array('hint' => 'typed writes to the mobile number typed in to (never a value); record_person to the mobile number of the person of the record the run is about (the order\'s customer, the booking\'s guest, the contact, the sales quote\'s customer, the contact of the form or of the e-mail), read when the box runs'),
+        'whatsapp.recipient' => array('hint' => 'typed writes to the mobile number typed in to (never a value); record_person to the mobile number of the person of the record the run is about, as an SMS box reads it, when the box runs'),
         'whatsapp.template' => array('hint' => 'an approved template of the site\'s WhatsApp account as name|language, such as order_ready|tr; WhatsApp takes no free text, and a marketing template goes only to a number whose person agreed to marketing messages'),
         'whatsapp.v1' => array('hint' => 'v1 to v' . WS_STEP_WHATSAPP_VARS . ' fill the template\'s variables in its order (header, message, then a button\'s link), each one line with values allowed; every variable needs one'),
         'whatsapp.fallback' => array('hint' => '1 sends an e-mail of fallback_subject and fallback_body when there is no number or the message cannot be queued: to the record\'s person\'s address, or to fallback_to for a typed number'),
@@ -1383,7 +1452,7 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'assist.per_run' => array('hint' => 'with mode list, at most this many records a run (1 to ' . WS_ASSIST_RECORDS_MAX . ', 20 by default); the others wait for the next run'),
         'assist.resume' => array('hint' => 'with mode list, true starts after the last record the run before reached and begins again at the start after the end; false always starts at the start'),
         'assist.skip_same' => array('hint' => 'with mode list, true skips a record whose fields have not changed since the box last looked and found nothing to do, or had its proposals decided'),
-        'assist.memory' => array('hint' => 'what of the memory goes to the assistant whole: {"kind":"none"}, {"kind":"general"} for the general memory, {"kind":"selected","ids":[4,7]} or {"kind":"one","ids":[4]} for entries by id, {"kind":"tag","tag":"blog"} for the entries of a tag; at most ' . WS_ASSIST_MEMORY_MAX . ' characters in all'),
+        'assist.memory' => array('hint' => 'what of the memory goes to the assistant whole: {"kind":"none"}, {"kind":"general"} for the general memory and the memory of the channel it reports to, {"kind":"selected","ids":[4,7]} or {"kind":"one","ids":[4]} for entries by id, {"kind":"tag","tag":"blog"} for the entries of a tag; at most ' . WS_ASSIST_MEMORY_MAX . ' characters in all'),
         'write_post.home' => array('hint' => 'the place the post is kept in, the id find_post_homes gives: the page id of the form that holds the posts, or the id of a folder of article pages with a minus; left out when the site has one place'),
         'write_post.prompt' => array('hint' => 'what the post is about, values allowed; its shape is read from the newest posts of the place'),
         'write_post.publish' => array('hint' => 'left out: only a person turns it on, in the box\'s settings, and what is sent here is not kept; without it the post is saved as a draft'),
@@ -1415,7 +1484,8 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'agent'    => 'asks an agent of the registry (agent_id) in the channel channel_id where it is allowed, writing @handle and the prompt there, and waits for its answer (answer, message_id); the agent acts within its own tier there; closes_in is the hours it waits before leaving on failed',
         'assist'   => 'hands an assistant a job over the site\'s records: it reads them and proposes changes that a person decides on a work card in the channel channel_id; instruction (values allowed) says what to do; it leaves on changed, nothing, question, partial, rejected or failed and gives summary, report, items (a list a For each box goes through), titles and counts',
         'web'      => 'starts the flow when another system (a form service, a shop, an automation tool) posts to the flow\'s own web address; fields lists the body fields it reads, each {"key":"order_no","type":"text"} or type number, then read as {{trigger.KEY}}',
-        'record_get' => 'reads one record (record: order, product, contact, booking, task or form, a submitted form) named by its id or one value such as {{trigger.record_id}}, with the owner\'s rights; it gives found (1, or 0 when the record is not there or out of reach) and the record\'s fields, such as email, status or total; with record form, page_id is the page of the form and each answer is then a value form_answer_FIELD_ID (for one that points at a record, a product or a page its code or id, with the title in form_answer_FIELD_ID_title), which a row_add writes into a column of its type; that row keeps the link to the submission, so its table needs a record link column',
+        'record_get' => 'reads one record (record: order, product, contact, booking, task, form, a submitted form, cart_quote or erp_invoice) named by its id or one value such as {{trigger.record_id}}, with the owner\'s rights; it gives found (1, or 0 when the record is not there or out of reach) and the record\'s fields, such as email, status or total; with record form, page_id is the page of the form and each answer is then a value form_answer_FIELD_ID (for one that points at a record, a product or a page its code or id, with the title in form_answer_FIELD_ID_title), which a row_add writes into a column of its type; that row keeps the link to the submission, so its table needs a record link column',
+        'records_find' => 'finds the records of one kind (record, as record_get\'s) that meet its conditions, of those the owner may read, for a daily or weekly round over the site: where is a JSON list of up to 10 conditions, each {"column":"FIELD","op":"eq","value":"1"} with the ops of rows_get, joined by match all or any, none for every record; its fields are those record_get gives (money in units such as 12.5), each date field also as FIELD_age, whole days since it in the site\'s time zone (0 today, below 0 ahead; more than two days old is gt 2), low_stock (1 running low) on a product and overdue (1) on an erp_invoice; page_id, with record form, is the page of the one form; dir desc puts the newest first, asc the oldest; limit (1-50) is how many the list holds; sum is a money field to sum; it gives count (every record that met them), more (1 when there are more than count says), list, which a For each box goes through (list {{node.ID.list}}, fields such as record_id, email or total), sum, a text with one sum per currency, and sums, a list of currency and amount',
         'contact_group' => 'adds a contact to the contact group group_id (way add) or takes it out (way remove); only a group filled by hand; contact is the contact\'s id or one value such as {{trigger.contact_id}}, empty for the contact of the run\'s record; adding never changes the contact\'s marketing consent; it gives contact_id and changed (1, or 0 when the contact was already as asked)',
     );
 
@@ -1450,6 +1520,8 @@ function ws_flow_ai_catalogue()
 {
     $subjects = function_exists('ws_scheduled_record_types') ? array_keys(ws_scheduled_record_types()) : array();
     $workspace = ws_enabled();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $offered = array_values(array_filter(ws_flow_kind_catalogue(), function ($kind) use ($workspace) {
         return !in_array($kind['kind'], ws_flow_kinds_not_offered(), true)
             && ($workspace || !in_array($kind['kind'], ws_flow_kinds_workspace(), true));
@@ -1685,16 +1757,20 @@ function ws_flow_ai_tool($catalogue)
 
     $description = 'Draft a flow: boxes joined by arrows, run one after another. Only when the request asks to build or change a flow, a process of several steps, or an automation with conditions or approvals. '
         . 'Nothing runs and nothing is saved: it waits under your answer as a draft, and the person who asked opens it on the Flows canvas and publishes it. '
+        . 'Look first at what is ready (read_flow with ready): a ready setup that does the job is named with its address and not drafted; a template that does it is sent as template. '
         . 'A new flow: name, boxes and arrows, exactly one box that starts it. A flow that exists: flow_id (find it with read_flow) and changes, never the whole flow. '
         . 'A text setting may take {{node.ID.VALUE}} (a value of an earlier box), {{trigger.FIELD}} (what started the run) or {{var.NAME}} (a variable the flow declares, kept between runs). Places on the canvas are set for you. '
         . ws_flow_ai_box_choice_text($catalogue) . ' '
         . "Kinds of box:\n" . ws_flow_ai_catalogue_text($catalogue);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+
     return array('type' => 'function', 'function' => array(
         'name'        => 'propose_flow',
         'description' => $description,
-        'parameters'  => array('type' => 'object', 'properties' => (object) array(
+        'parameters'  => array('type' => 'object', 'properties' => (object) (array(
             'name'    => array('type' => 'string', 'description' => 'The name of a new flow.'),
+            'template' => array('type' => 'string', 'description' => 'The key of a template read_flow gave with ready, in place of boxes and arrows: the draft is that template.'),
             'flow_id' => array('type' => 'integer', 'description' => 'A flow that exists, to change with changes.'),
             'boxes'   => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) $box, 'required' => array('id', 'kind'))),
             'arrows'  => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) $arrow, 'required' => array('from', 'to'))),
@@ -1702,8 +1778,8 @@ function ws_flow_ai_tool($catalogue)
             'changes' => array('type' => 'array', 'description' => 'For flow_id, in order: add (id, kind, label, settings), connect (from, to, on, back), remove (id for a box with its arrows; from and to for an arrow), set (id, and label or settings to change), declare (variable, added or replacing the one of its name).', 'items' => array('type' => 'object', 'properties' => (object) (array(
                 'op' => array('type' => 'string', 'enum' => array('add', 'connect', 'remove', 'set', 'declare')),
             ) + $box + $arrow + array('variable' => $variable)), 'required' => array('op'))),
-            'reason'  => array('type' => 'string', 'description' => 'One line on what the flow does.'),
-        ), 'required' => array()),
+            'reason'  => array('type' => 'string', 'description' => 'One line on what the flow does, in the language of the request.'),
+        ) + ws_change_currency_flow_params()), 'required' => array()),
     ));
 }
 
@@ -1988,13 +2064,13 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
         return is_scalar($value) ? (string) $value : '';
     };
     // The settings without the switch; the box noted when it was to change.
-    $unswitched = function ($id, $settings, $on) use ($person, &$switches) {
-        if (!$person && array_key_exists('publish', $settings)) {
-            if (ws_step_post_box_normalize($settings)['publish'] !== $on) {
+    $unswitched = function ($id, $settings, $on, $switch) use ($person, &$switches) {
+        if (!$person && array_key_exists($switch, $settings)) {
+            if (in_array($settings[$switch], array(true, 1, '1'), true) !== $on) {
                 $switches[$id] = true;
             }
 
-            unset($settings['publish']);
+            unset($settings[$switch]);
         }
 
         return $settings;
@@ -2020,8 +2096,8 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
                 return $fail($where . 'a new box needs an id of small letters, digits and _ that no box has yet.');
             }
 
-            if ($made['node']['kind'] === 'write_post') {
-                $made['node']['config'] = $unswitched($id, $made['node']['config'], false);
+            if (isset(ws_step_person_switches()[$made['node']['kind']])) {
+                $made['node']['config'] = $unswitched($id, $made['node']['config'], false, ws_step_person_switches()[$made['node']['kind']]);
             }
 
             $graph['nodes'][] = $made['node'];
@@ -2124,9 +2200,10 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
                 return $fail($made['error']);
             }
 
-            if ($node['kind'] === 'write_post') {
+            if (isset(ws_step_person_switches()[$node['kind']])) {
                 $sent = $made['node']['config'];
-                $made['node']['config'] = $unswitched($id, $sent, !empty($node['config']['publish']));
+                $switch = ws_step_person_switches()[$node['kind']];
+                $made['node']['config'] = $unswitched($id, $sent, !empty($node['config'][$switch]), $switch);
 
                 // Nothing but the switch was sent: no change is left.
                 if (!empty($sent) && empty($made['node']['config']) && !array_key_exists('label', $op)) {
@@ -2174,7 +2251,7 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
     }
 
     if (empty($kept)) {
-        return $fail('only a person turns publish of a write_post box on or off, in the box\'s settings on the canvas; leave it out.');
+        return $fail('only a person turns publish of a write_post box or outside_texts of an assist box on or off, in the box\'s settings on the canvas; leave it out.');
     }
 
     $graph = ws_flow_graph_normalize($graph);
@@ -2420,6 +2497,8 @@ function ws_flow_ai_problem_texts($graph)
 function ws_flow_draft_answer_refusal($graph, $catalogue = null, $problems = null)
 {
     $graph = ws_flow_graph_normalize($graph);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php');
+
     // A permission is asked for before anything is drawn
     // (assistant_permission_needs.php).
     $stop = ($problems === null) ? ws_ai_permission_claude_flow_stop($graph) : '';
@@ -2465,6 +2544,15 @@ function ws_flow_ai_propose($row, &$state, $args)
         return array('error' => 'At most ' . WS_FLOW_AI_PER_ANSWER . ' flows are drafted for one request. Answer with those.');
     }
 
+    // An amount against the currency the person named it in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    $sums = ws_change_currency_flow_args($row, $asker, (string) ($state['request'] ?? ''), $args);
+
+    if ($sums['error'] !== '') {
+        return array('error' => $sums['error']);
+    }
+
+    $args = $sums['args'];
     // Where a new flow lives: the request's channel, or its task's.
     $here = ws_ai_request_channel_id($row, $asker);
     $catalogue = ws_flow_ai_catalogue();
@@ -2472,6 +2560,7 @@ function ws_flow_ai_propose($row, &$state, $args)
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', is_scalar($args['reason'] ?? null) ? (string) $args['reason'] : ''), 0, 500));
     $flow = null;
     $patch = null;
+    $ready = null;
 
     if ((int) ($args['flow_id'] ?? 0) > 0) {
         if (!empty($args['boxes']) || !empty($args['arrows'])) {
@@ -2491,6 +2580,21 @@ function ws_flow_ai_propose($row, &$state, $args)
         }
 
         $graph = $patch['graph'];
+    } elseif (($template = is_scalar($args['template'] ?? null) ? trim((string) $args['template']) : '') !== '') {
+        if (!empty($args['boxes']) || !empty($args['arrows']) || !empty($args['changes']) || !empty($args['variables'])) {
+            return array('error' => 'Send a template or boxes, not both.');
+        }
+
+        // The template as the person who asked is offered it, on the card
+        // an application's proposal of one gets.
+        $ready = ws_flow_draft_proposal_row((int) $asker['id'], array('type' => 'flow', 'action' => 'draft',
+            'data' => array('template' => $template) + (trim(is_scalar($args['name'] ?? null) ? (string) $args['name'] : '') !== '' ? array('name' => (string) $args['name']) : array()), 'reason' => $reason), $here);
+
+        if (!$ready['ok']) {
+            return array('error' => $ready['error'] . ' A ready setup is not sent here: name it with its address. Look at both with read_flow and ready.');
+        }
+
+        $graph = $ready['row']['snapshot']['data']['graph'];
     } else {
         if (!empty($args['changes'])) {
             return array('error' => 'changes are for a flow that exists (flow_id). A new flow is sent as name, boxes and arrows.');
@@ -2507,13 +2611,16 @@ function ws_flow_ai_propose($row, &$state, $args)
 
     $problems = ws_flow_ai_problem_texts($graph);
 
-    if (!empty($problems) && ((int) ($state['flow_tries'] ?? 0) < 1)) {
+    // What a template leaves to choose is the person's to fill in, no fault.
+    if (!empty($problems) && ($ready === null) && ((int) ($state['flow_tries'] ?? 0) < 1)) {
         $state['flow_tries'] = (int) ($state['flow_tries'] ?? 0) + 1;
 
         return array('error' => 'Not drafted yet; it could not be published like this: ' . implode(' ', array_merge($problems, ws_flow_ai_problem_hints($graph, $catalogue))) . ' Fix that and call propose_flow again with all of it.');
     }
 
-    if ($flow === null) {
+    if ($ready !== null) {
+        $kept = $ready['row'];
+    } elseif ($flow === null) {
         $made = ws_flow_draft_proposal_row((int) $asker['id'], ws_flow_ai_proposal_change(array('name' => $args['name'] ?? '', 'reason' => $reason), $graph), $here);
 
         if (!$made['ok']) {
@@ -2555,7 +2662,7 @@ function ws_flow_ai_propose($row, &$state, $args)
         'ok'       => true,
         'drafted'  => $said,
         'problems' => $problems,
-        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.'
+        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.' . $sums['told']
             // Whether a post goes live unread is not the model's to decide.
             . (empty($posts) ? '' : ' Say this too, in your own words: ' . implode(' ', $posts)),
     );
@@ -2589,10 +2696,11 @@ function ws_flow_ai_proposal_change($args, $graph)
  * read_flow: one flow the person who asked reaches, with its boxes and
  * arrows, or the flows whose name holds a word, each saying whether they
  * may change it. Each flow given is noted as read, so propose_change may
- * switch it or run it (kind flow_state, ai_ws_kinds.php).
+ * switch it or run it (kind flow_state, ai_ws_kinds.php). With ready, the
+ * ready setups and templates offered to them (ws_flow_ready_ai()).
  *
  * @param array      $asker
- * @param array      $args  id, query
+ * @param array      $args  id, query; ready, area, key
  * @param array|null $state the conversation, by reference
  * @return array what the model is told
  */
@@ -2600,6 +2708,13 @@ function ws_flow_ai_read($asker, $args, &$state = null)
 {
     if (!ws_flows_ready() || !ws_can_schedule($asker)) {
         return array('error' => 'Flows cannot be read here.');
+    }
+
+    // What is ready to start a flow from (flow_ready.php).
+    if (!empty($args['ready'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ready.php');
+
+        return ws_flow_ready_ai(ws_flow_ready_for($asker), $args);
     }
 
     $id = (int) ($args['id'] ?? 0);
@@ -2704,6 +2819,8 @@ function ws_flow_draft_patch_open($viewer, $row, $draft)
     if (!$flow || ($flow['status'] === 'binned')) {
         return $fail(lang('The flow this draft changes is gone, or you may no longer change it.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 
     $patch = ws_flow_patch_apply(ws_flow_graph_of($flow), (array) ($draft['patch'] ?? array()), ws_flow_ai_setting_keys(ws_flow_kind_catalogue()));
 
@@ -2843,7 +2960,7 @@ function ws_flow_ai_start($viewer, $events)
  * own switch is named first: an assistant set up would not help them.
  *
  * @param bool $may   the person may use the assistants
- * @param bool $there an assistant is set up: Pinegrap AI or Claude
+ * @param bool $there an assistant a person can talk with is set up (ws_talk_assistants())
  * @return array ready, why
  */
 function ws_flow_ai_start_state($may, $there)

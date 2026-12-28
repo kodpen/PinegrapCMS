@@ -8,13 +8,13 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: the account system widgets - logout, change
+// The account system widgets - logout, change
 // password, set password, profile, email preferences, address book and
 // account security - the designed pages that stand in for the legacy page
 // types, the member's invoices from the ERP, the login region a site
 // header carries, and the designed welcome and password reset e-mails.
 //
-// Loaded by functions.php through require_once, never on its own.
+// Loaded by pg_widget_load('account') (includes/fn/widget_load.php).
 //
 // Each widget posts to the processor its legacy page type posts to, with two
 // extra hidden fields the processors read:
@@ -30,178 +30,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // ============================================================================
 // Designed pages for the legacy page types
 // ============================================================================
-
-// The system widget that stands in for each legacy page type.
-function pg_sw_page_type_widgets()
-{
-    return array(
-        'my account'            => 'my_account',
-        'my account profile'    => 'account_profile',
-        'email preferences'     => 'email_preferences',
-        'update address book'   => 'address_book',
-        'change password'       => 'change_password',
-        'set password'          => 'set_password',
-        'logout'                => 'logout',
-        'login'                 => 'login_form',
-        'forgot password'       => 'forgot_password',
-        'registration entrance' => 'registration',
-        'membership entrance'   => 'membership',
-        'search results'        => 'search_results',
-        'shopping cart'         => 'shopping_cart',
-        'express order'         => 'express_order',
-        'shipping address and arrival' => 'shipping_address_and_arrival',
-        'shipping method'       => 'shipping_method',
-        'billing information'   => 'billing_information',
-        'order preview'         => 'order_preview',
-        'order form'            => 'order_form',
-        'folder view'           => 'folder_view',
-        'photo gallery'         => 'photo_gallery',
-        'affiliate sign up form' => 'affiliate_sign_up_form',
-        'view order'            => 'order_view',
-        'calendar view'         => 'calendar_view',
-        'calendar event view'   => 'calendar_event_view',
-    );
-}
-
-// The designs whose widget pages a link on the page being drawn prefers, in
-// order: the design of that page, then the published design (the home
-// page's). A site with two designs has an account or Favourites page in
-// each, and the one of the visitor's design keeps its header and footer.
-function _pg_sw_preferred_style_ids()
-{
-    $current_id = function_exists('_pg_sw_current_page_id') ? (int)_pg_sw_current_page_id() : 0;
-    $current_style = ($current_id > 0) ? (int)db_value("SELECT page_style FROM page WHERE page_id = '" . $current_id . "' LIMIT 1") : 0;
-    return array($current_style, pg_sw_home_style_id());
-}
-
-// Address of the designed page carrying the widget that stands in for
-// $page_type, or '' when there is none. get_page_type_url() asks this when
-// the site has no page of the legacy type, so a password reset link, a
-// "back to my account" redirect or a logout lands on the designed page.
-// Only a page the visitor can open counts: a design tried out as a draft
-// keeps its account pages in a private folder, and a link there sent the
-// visitor to the sign-in page (#4451). A guest or registration folder
-// counts, as the visitor can get in. The password reset link goes out by
-// e-mail to a visitor who cannot sign in, so its page must be public. Among
-// the pages left, one of the design of the page asked for comes first, then
-// one of the published design (the home page's).
-function pg_sw_page_type_widget_url($page_type)
-{
-    static $cache = array();
-    $page_type = (string)$page_type;
-    // A Preview widget's visitor is not the request's: no cache either way.
-    $preview = pg_preview_as_viewer()['preview'];
-    if (!$preview && array_key_exists($page_type, $cache)) return $cache[$page_type];
-    $cache[$page_type] = '';
-
-    $map = pg_sw_page_type_widgets();
-    if (!isset($map[$page_type])) return '';
-    // page_tree_json arrived with the multi-page editor; before that upgrade
-    // no designed page can carry a widget.
-    if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) return '';
-
-    $pages = pg_sw_widget_pages($map[$page_type]);
-    // The order receipt e-mail page carries an order view too, sits in a
-    // private folder and sorts before the public order page by title.
-    if ($page_type === 'view order') $pages = pg_sw_pages_without($pages, _pg_sw_order_receipt_email_page_ids());
-    if (!$pages) return '';
-    $anyone = ($page_type === 'set password');
-    $can_view = function ($folder_id) use ($anyone) {
-        if (!$anyone && (defined('USER_LOGGED_IN') || pg_preview_as_viewer()['preview'])) return pg_preview_as_view_access($folder_id, true);
-        $type = get_access_control_type($folder_id);
-        return $anyone ? ($type === 'public') : in_array($type, array('public', 'guest', 'registration'), true);
-    };
-    $page = pg_sw_first_viewable_page($pages, $can_view, _pg_sw_preferred_style_ids());
-    if ($page === null) return '';
-    return $cache[$page_type] = (defined('PATH') ? PATH : '/') . encode_url_path((string)$page['page_name']);
-}
-
-// $pages (rows with page_id) without those whose id is in $skip_ids, in the
-// same order, re-indexed.
-function pg_sw_pages_without(array $pages, array $skip_ids)
-{
-    $skip = array();
-    foreach ($skip_ids as $id) $skip[(int)$id] = true;
-    $left = array();
-    foreach ($pages as $page) {
-        if (!isset($skip[(int)$page['page_id']])) $left[] = $page;
-    }
-    return $left;
-}
-
-// Ids of the pages set as an order receipt e-mail: the express order and
-// order preview page rows, and the widgets' own settings (a template site
-// mirrors the widget value into express_order_pages only once it renders).
-function _pg_sw_order_receipt_email_page_ids()
-{
-    $ids = array();
-    foreach (array('express_order_pages', 'order_preview_pages') as $table) {
-        $rows = db_items("SELECT order_receipt_email_page_id FROM $table WHERE order_receipt_email_page_id > 0");
-        foreach ((is_array($rows) ? $rows : array()) as $row) $ids[] = (int)$row['order_receipt_email_page_id'];
-    }
-    $rows = db_items(
-        "SELECT system_region_config FROM shared_components
-         WHERE system_region_config LIKE '%order_receipt_email_page_id%'");
-    foreach ((array)$rows as $row) {
-        $cfg = json_decode((string)$row['system_region_config'], true);
-        if (!is_array($cfg) || !isset($cfg['regionType'], $cfg['order_receipt_email_page_id'])) continue;
-        if (!in_array($cfg['regionType'], array('express_order', 'order_preview'), true)) continue;
-        if ((int)$cfg['order_receipt_email_page_id'] > 0) $ids[] = (int)$cfg['order_receipt_email_page_id'];
-    }
-    return $ids;
-}
-
-// Where a visitor who has to sign in before a page opens is sent: the
-// site's designed sign-in page (one carrying the login widget), with the
-// page as send_to. A site that keeps a legacy page of $legacy_type ('login',
-// 'registration entrance') is served by the legacy screen, which shows that
-// page - unless the page asked for is itself a visual design page
-// ($designed_first): its visitor is on the designed site, and the sample
-// content every installation starts with carries the legacy pages. A site
-// with no designed sign-in page gets the legacy screen too. $fallback is the
-// legacy screen's own address. $page_id is the page asked for: a site with
-// two designs has a sign-in page in each, and the one of that page's design
-// is the one that looks like it and links to its own sign-up and account
-// pages. On a page drawn in another language the sign-in page is that
-// language's (_pg_sw_page_base()).
-function pg_sw_sign_in_url($send_to, $fallback, $legacy_type = 'login', $designed_first = false, $page_id = 0)
-{
-    if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) return $fallback;
-    if (!$designed_first && pg_page_type_live_row($legacy_type) !== null) return $fallback;
-    $style_id = ((int)$page_id > 0) ? (int)db_value("SELECT page_style FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1") : 0;
-    $name = _pg_sw_open_widget_page_name('login_form', $style_id);
-    if ($name === '') return $fallback;
-    $url = _pg_sw_page_base() . encode_url_path($name);
-    return ((string)$send_to === '') ? $url : $url . '?send_to=' . urlencode((string)$send_to);
-}
-
-// Where the address of a page starts when it is a redirect or a script's
-// answer: the language's directory (LANGUAGE_PATH, /en/) on a request in
-// another language, else PATH. The translation adds the directory to the
-// links inside a page it draws, never to a Location header, so a redirect
-// built from PATH left /en/ for the source language's page (#9052).
-function _pg_sw_page_base()
-{
-    if (defined('LANGUAGE_PATH')) return (string)LANGUAGE_PATH;
-    return defined('PATH') ? (string)PATH : '/';
-}
-
-// Name of the first designed page carrying a widget of $type that the
-// visitor may open, or ''. A page in a folder that itself asks for a sign-in
-// does not count: sending a signed-out visitor there to sign in would send
-// them round in a circle. $style_ids (one id or a list) names the designs
-// whose pages come first, in that order.
-function _pg_sw_open_widget_page_name($type, $style_ids = 0)
-{
-    $open = array();
-    foreach (pg_sw_widget_pages($type) as $p) {
-        $row = db_item("SELECT page_folder, page_style FROM page WHERE page_id = '" . (int)$p['page_id'] . "' LIMIT 1");
-        if (!is_array($row) || (string)$row['page_folder'] === '' || !pg_preview_as_view_access($row['page_folder'])) continue;
-        $open[] = array('page_name' => (string)$p['page_name'], 'page_folder' => (int)$row['page_folder'], 'page_style' => (int)$row['page_style']);
-    }
-    $page = pg_sw_first_viewable_page($open, function () { return true; }, (array)$style_ids);
-    return ($page === null) ? '' : (string)$page['page_name'];
-}
 
 // Where a screen of the software directory sends its visitor on a site that
 // has no page of the legacy type the screen draws, or ''. index.php (the
@@ -233,68 +61,9 @@ function pg_sw_screen_page_url($page_type)
     return $url;
 }
 
-// Whether a page belongs to a visual design (its own tree, or a design made
-// in the visual editor) - what pg_sw_sign_in_url() is told as $designed_first.
-function pg_sw_page_is_visual($page_id)
-{
-    if (!function_exists('pg_page_edit_row')) return false;
-    $row = pg_page_edit_row($page_id);
-    return is_array($row) && pg_page_is_visual_design($row);
-}
-
-// The address one of the account widgets links to: the page its config
-// names, else a designed page carrying the matching widget, else the legacy
-// page type's page. '' when the site has none.
-function _pg_acct_page_url($page_ref, $legacy_type)
-{
-    $url = _pg_member_page_url($page_ref);
-    if ($url !== '') return $url;
-    $url = pg_sw_page_type_widget_url($legacy_type);
-    if ($url !== '') return $url;
-    $row = pg_page_type_live_row($legacy_type, 'page_name');
-    return $row ? (defined('PATH') ? PATH : '/') . encode_url_path((string)$row['page_name']) : '';
-}
-
 // ============================================================================
 // Shared pieces
 // ============================================================================
-
-function _pg_acct_software_path()
-{
-    return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '');
-}
-
-function _pg_acct_signed_in()
-{
-    // A page drawn as an e-mail body is read by its recipients, not by the
-    // visitor whose request draws it (a campaign is drawn in the sender's
-    // panel request): it shows nobody's account, address book or links.
-    $ctx = function_exists('pg_sw_render_context') ? pg_sw_render_context() : array();
-    if (!empty($ctx['email'])) return false;
-    $viewer = pg_preview_as_viewer();
-    if ($viewer['preview'] || defined('USER_LOGGED_IN')) return $viewer['signed_in'];
-    return function_exists('pg_session_signed_in') && pg_session_signed_in();
-}
-
-// Whether the visitor is signed in, as the sign-in, sign-up and password
-// forms ask it: in a Preview widget, the visitor the operator chose.
-function _pg_member_session_signed_in()
-{
-    $viewer = pg_preview_as_viewer();
-    if ($viewer['preview']) return $viewer['signed_in'];
-    return function_exists('pg_session_signed_in') && pg_session_signed_in();
-}
-
-// $url without the named query parameters.
-function _pg_acct_url_without($url, $drop)
-{
-    $parts = explode('?', (string)$url, 2);
-    if (count($parts) < 2) return $parts[0];
-    parse_str($parts[1], $query);
-    foreach ($drop as $key) unset($query[$key]);
-    $qs = http_build_query($query);
-    return $parts[0] . ($qs !== '' ? '?' . $qs : '');
-}
 
 // The pg_controls value: every named control the widget draws.
 function _pg_acct_control_names($tree)
@@ -881,6 +650,8 @@ function pg_sw_profile_fields()
 // not_logged_in_message.
 function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('billing_information');
+    pg_widget_load('shipping_address');
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
     $tree = json_decode($tree_json, true);
@@ -923,6 +694,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     pg_sa_state_list_fit($tree, 'business_state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, 'business_', $values['business_country']);
+    pg_address_phone_errors_tree_mark($tree, $lf);
     pg_bi_fit_tax_number($tree, (string)pg_erp_store_country());
     $fill = $values;
     unset($fill['business_state']);
@@ -1039,8 +811,9 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     }
     $lists = array();
     if (!$viewer['sample'] || !$signed_in) {
-        $opt_in = (int)pg_email_opt_in_shown($contact_id, $email, $proven);
-        $lists  = pg_email_lists_drawn(pg_email_lists_shown($contact_id, $email, $proven), $opt_in);
+        $answers_where = pg_email_answers_where($signed_in ? $viewer['id'] : 0, $contact_id, $email, $proven);
+        $opt_in = (int)pg_email_opt_in_shown($answers_where);
+        $lists  = pg_email_lists_drawn(pg_email_lists_shown($answers_where), $opt_in);
     }
 
     // The lists the person may see, and whether they are on each.
@@ -1058,6 +831,13 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     // answer in the consent log, ticked when there is none.
     $sms_offered = ($mode === 'edit')
         || pg_consent_sms_offered(pg_consent_sms_contact_known($contact_id));
+
+    if (pg_email_preferences_box_type($email) === 'text') {
+        _pg_member_edit_control($tree, 'email_address', function (&$node) {
+            _pg_member_set_attr($node, 'type', 'text');
+            _pg_member_set_attr($node, 'inputmode', 'email');
+        });
+    }
 
     $lf = new liveform('email_preferences');
     $submitted = $lf->field_in_session('token');
@@ -1089,6 +869,16 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     _pg_member_drop_empty_links($tree, array('__my_account_url' => $account_url, '__login_url' => ''));
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'email_preferences');
+
+    // The boxes a member cannot use before the address is confirmed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+    $locked = array();
+    $note = array('inside' => '', 'form' => '');
+    if ($signed_in && !$viewer['sample'] && !$proven && $mode !== 'edit') {
+        $locked = pg_email_boxes_locked($answers_where === '', $opt_in === 1, array_column($groups, 'on', 'id'));
+        $note = pg_email_note_apart(pg_email_boxes_locked_note($viewer['id'], $locked, $answers_where === ''));
+        if ($note['inside'] !== '') pg_email_note_place($tree, $note['inside']);
+    }
 
     $split = _split_widget_tree($tree);
     $controls = _pg_acct_control_names($split['static_tree']);
@@ -1124,6 +914,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     }
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
     $lf->remove();
+    $rendered = pg_email_boxes_lock($rendered, $locked);
     $rendered .= pg_email_preferences_drawn_field($drawn) . pg_email_preferences_script();
     $rendered = _pg_member_form_wrap($rendered, _pg_acct_software_path() . '/email_preferences.php', array(
         'id'          => $signed_in ? '' : $link_id,
@@ -1131,6 +922,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         'return_to'   => function_exists('get_request_uri') ? (string)get_request_uri() : '',
         'pg_controls' => $controls,
     ), 'pg-email-preferences-form');
+    $rendered .= $note['form'];
 
     return _pg_member_apply_tokens($rendered, array(
         '__site_name'      => h(_pg_member_site_name()),
@@ -1280,6 +1072,7 @@ function pg_address_book_remove_dialog($recipients, $dialog_id)
 // redirect_page_id: a subscription's address form sends the member here.
 function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('shipping_address');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -1323,6 +1116,7 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     pg_sa_state_list_fit($tree, 'state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, '', $values['country']);
+    pg_address_phone_errors_tree_mark($tree, $lf);
     // A long address leaves no room for its buttons on a phone.
     pg_sw_fit_rows($tree, array('__recipient_edit_url', '__recipient_remove_url'));
     $fill = $values;
@@ -1422,29 +1216,6 @@ function pg_sw_account_security_actions()
 {
     return array('logout_all', 'unlink_google', 'unlink_microsoft', 'unlink_apple', 'revoke_device', 'mfa_begin', 'mfa_confirm',
         'mfa_cancel_setup', 'mfa_codes_seen', 'mfa_recovery_regenerate', 'mfa_disable', 'passkey_rename', 'passkey_remove');
-}
-
-// The account security widget's list (widgets_lists.php), in
-// pg_sw_list_sources()'s shape: the signed-in member's passkeys, read by
-// ^^account_id^^.
-function pg_sw_list_security_sources()
-{
-    return array(
-        'security.passkeys' => array(
-            'family'       => 'security',
-            'key'          => 'account_id',
-            'label'        => lang('Passkeys of the member'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__passkey_id', lang('Passkey identifier (the Rename and Remove buttons carry it)')),
-                array('__passkey_name', lang('Passkey name')),
-                array('__passkey_added', lang('Added (date)')),
-                array('__passkey_last_used', lang('Last used (relative time, else "Never")')),
-                array('__passkey_is_synced', lang('Synced to the member\'s other devices (1 or empty)')),
-            ),
-        ),
-    );
 }
 
 // The rows of the passkey list, as pg_sw_list_publish('security') files
@@ -2034,6 +1805,37 @@ function _pg_acct_invoices_returned_badge($row_tree)
     return $fit($row_tree);
 }
 
+/**
+ * Gives a My Invoices row a link to the list of hours that goes with its
+ * invoice (includes/erp/hours_list.php): the row's PDF link once more, under
+ * the list's name. A row that has an element for it is left alone. Pure.
+ *
+ * @param array $row_tree the row's tree
+ * @return array the tree to draw an invoice with a list with
+ */
+function _pg_acct_invoices_hours_link($row_tree)
+{
+    if (strpos((string)json_encode($row_tree), '__invoice_hours_url') !== false) return $row_tree;
+
+    $fit = function ($node) use (&$fit) {
+        if (!is_array($node) || empty($node['children'])) return $node;
+        $kept = array();
+        foreach ($node['children'] as $child) {
+            $kept[] = $fit($child);
+            if (!isset($child['props']['_bindings']['href']) || (string)$child['props']['_bindings']['href'] !== '__invoice_pdf_url') continue;
+            $link = $child;
+            unset($link['id']);
+            $link['children'] = array();
+            $link['props']['text'] = lang('Time spent');
+            $link['props']['_bindings'] = array('href' => '__invoice_hours_url');
+            $kept[] = $link;
+        }
+        $node['children'] = $kept;
+        return $node;
+    };
+    return $fit($row_tree);
+}
+
 // Render an 'account_invoices' system widget ("My Invoices"): the signed-in
 // member's issued sales invoices and returns from the ERP, what is still owed
 // on each, the account's balance and the statement to download. Drawn only
@@ -2046,7 +1848,8 @@ function _pg_acct_invoices_returned_badge($row_tree)
 // ^^__invoice_number^^, ^^__invoice_kind^^, ^^__invoice_date^^,
 // ^^__invoice_due_date^^, ^^__invoice_total^^, ^^__invoice_open^^,
 // ^^__invoice_status^^, ^^__invoice_overdue_days^^,
-// ^^__invoice_order_number^^, ^^__invoice_pdf_url^^. Row flags:
+// ^^__invoice_order_number^^, ^^__invoice_pdf_url^^, ^^__invoice_hours_url^^
+// (the list of hours, empty without one). Row flags:
 // invoice_is_invoice, invoice_is_return; the state, one of invoice_is_paid,
 // invoice_is_returned (closed by its returns alone, nothing paid),
 // invoice_is_unpaid (nothing paid, not yet due), invoice_is_partial (part
@@ -2056,11 +1859,13 @@ function _pg_acct_invoices_returned_badge($row_tree)
 //
 // Visibility flags: has_documents, no_documents, has_balance (the member
 // owes), has_credit (the store owes the member), no_balance, has_overdue,
-// has_held_money (the account holds money no invoice has taken).
+// has_held_money (the account holds money no invoice has taken),
+// has_held_deposit (it holds a deposit to be given back).
 // Tokens: ^^__account_title^^, ^^__balance^^, ^^__overdue_total^^,
 // ^^__document_count^^, ^^__statement_url^^, ^^__held_money^^ (the sentence
 // on that money, one per currency). A tree without it gets the sentence as a
-// note above its documents (_pg_acct_invoices_held_note()).
+// note above its documents (_pg_acct_invoices_held_note()), and so it does for
+// ^^__held_deposit^^: a deposit the store will give back, which pays nothing.
 // Errors: none - nothing posts from this widget; its Messages node is named
 // for it so it leaves the page's other alerts alone.
 // cfg: max_results (default 50, at most 500). ^^__document_count^^ counts
@@ -2089,6 +1894,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
 
     _pg_inject_messages_node($tree, 'account_invoices');
     if ($figures['held']) $tree = _pg_acct_invoices_held_note($tree);
+    if ($figures['deposits']) $tree = _pg_acct_invoices_held_note($tree, 'held_deposit');
 
     // After the notes above it, so that it stands right over the documents.
     if ($total > count($documents)) $tree = _pg_acct_invoices_more_note($tree);
@@ -2102,6 +1908,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         'no_balance'    => $figures['balance'] === 0,
         'has_overdue'   => $figures['overdue_count'] > 0,
         'has_held_money' => count($figures['held']) > 0,
+        'has_held_deposit' => count($figures['deposits']) > 0,
     ));
 
     $status_text = array(
@@ -2114,11 +1921,17 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
 
     $rows = '';
     if ($split['loop_children'] !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+        $with_hours = erp_hours_list_among(array_column($documents, 'id'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+        $goods_titles = erp_india_invoice_titles(array_column($documents, 'id'));
         $row_tree = array('type' => 'root', 'props' => array(), 'children' => $split['loop_children']);
         foreach ($documents as $d) {
             $state     = (string)$d['state'];
             $is_return = ($state === 'return');
             $t = ($state === 'returned') ? _pg_acct_invoices_returned_badge($row_tree) : $row_tree;
+            $has_hours = isset($with_hours[(int)$d['id']]);
+            if ($has_hours) $t = _pg_acct_invoices_hours_link($t);
             _eo_apply_visibility_bindings($t, array(
                 'invoice_is_invoice' => !$is_return,
                 'invoice_is_return'  => $is_return,
@@ -2134,7 +1947,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
             foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
             $html = _pg_sw_fill_tokens($html, pg_sw_escape_token_values(array(
                 '__invoice_number'       => (string)$d['full_number'],
-                '__invoice_kind'         => $is_return ? lang('Return') : lang('Invoice'),
+                '__invoice_kind'         => $is_return ? lang('Return') : (isset($goods_titles[(int)$d['id']]) ? erp_india_title_name($goods_titles[(int)$d['id']]) : lang('Invoice')),
                 '__invoice_date'         => erp_document_date((string)$d['issue_date']),
                 '__invoice_due_date'     => $is_return ? '' : erp_document_date((string)$d['effective_due']),
                 '__invoice_total'        => erp_money_out_currency((int)$d['grand_total'], (string)$d['currency']),
@@ -2145,6 +1958,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
                 '__invoice_overdue_days' => ($state === 'overdue') ? (string)(int)$d['days'] : '',
                 '__invoice_order_number' => ((int)$d['order_id'] > 0) ? (string)$d['order_number'] : '',
                 '__invoice_pdf_url'      => $endpoint . '?id=' . (int)$d['id'],
+                '__invoice_hours_url'    => $has_hours ? $endpoint . '?id=' . (int)$d['id'] . '&hours=1' : '',
             )));
             $rows .= pg_sw_uniquify_row_ids(pg_sw_sweep_tokens($html), $widget_id, (int)$d['id']);
         }
@@ -2159,6 +1973,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         '__documents_note' => erp_storefront_documents_note(count($documents), $total),
         '__statement_url'  => $endpoint . '?statement=1&download=1',
         '__held_money'     => implode(' ', erp_held_money_texts($figures['held'])),
+        '__held_deposit'   => implode(' ', erp_held_deposit_texts($figures['deposits'])),
     )));
 }
 
@@ -2168,16 +1983,17 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
  * a widget saved before the token would ask for its invoices and keep quiet
  * about money the account holds. Pure.
  *
- * @param array $tree the widget's tree, its Messages node in place
+ * @param array  $tree the widget's tree, its Messages node in place
+ * @param string $name held_money, or held_deposit for a deposit to be given back
  * @return array
  */
-function _pg_acct_invoices_held_note($tree)
+function _pg_acct_invoices_held_note($tree, $name = 'held_money')
 {
-    if (strpos((string)json_encode($tree), '__held_money') !== false) return $tree;
+    if (strpos((string)json_encode($tree), '__' . $name) !== false) return $tree;
 
     $note = array('type' => 'semantic', 'props' => array(
         'tag' => 'div', 'cssClass' => 'alert alert-info', 'text' => '',
-        '_bindings' => array('text' => '__held_money', 'eo_visible_if' => 'has_held_money'),
+        '_bindings' => array('text' => '__' . $name, 'eo_visible_if' => 'has_' . $name),
     ), 'children' => array());
 
     return _pg_acct_invoices_note_above($tree, $note);
@@ -2195,10 +2011,9 @@ function _pg_acct_invoices_more_note($tree)
 {
     if (strpos((string)json_encode($tree), '__documents_note') !== false) return $tree;
 
-    return _pg_acct_invoices_note_above($tree, array('type' => 'semantic', 'props' => array(
-        'tag' => 'div', 'cssClass' => 'small text-muted mb-2', 'text' => '',
-        '_bindings' => array('text' => '__documents_note', 'eo_visible_if' => 'has_more_documents'),
-    ), 'children' => array()));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+
+    return _pg_acct_invoices_note_above($tree, pg_acct_newest_element('__documents_note', 'has_more_documents'));
 }
 
 /**
@@ -2211,25 +2026,12 @@ function _pg_acct_invoices_more_note($tree)
  */
 function _pg_acct_invoices_note_above($tree, $note)
 {
-    $lists = function ($node) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+
+    $tree = pg_acct_newest_above($tree, $note, function ($node) {
         $flag = isset($node['props']['_bindings']['eo_visible_if']) ? (string)$node['props']['_bindings']['eo_visible_if'] : '';
         return ($flag === 'has_documents') || ($flag === 'no_documents') || (isset($node['type']) && $node['type'] === 'loop_area');
-    };
-    $placed = false;
-    $place = function ($node) use (&$place, &$placed, $lists, $note) {
-        if ($placed || !is_array($node) || empty($node['children'])) return $node;
-        foreach ($node['children'] as $i => $child) {
-            if ($placed || !is_array($child)) break;
-            if ($lists($child)) {
-                array_splice($node['children'], $i, 0, array($note));
-                $placed = true;
-                break;
-            }
-            $node['children'][$i] = $place($child);
-        }
-        return $node;
-    };
-    $tree = $place($tree);
+    }, false, $placed);
 
     if (!$placed) $tree['children'] = array_merge(isset($tree['children']) ? (array)$tree['children'] : array(), array($note));
 
@@ -2248,7 +2050,7 @@ function _pg_acct_staff_url($staff_page_id)
     if (!is_array($staff) || (string)$staff['page_name'] === '') return '';
     if (function_exists('pg_recycle_bin_folder_ids')
         && in_array((int)$staff['page_folder'], array_map('intval', (array)pg_recycle_bin_folder_ids()), true)) return '';
-    if (!pg_preview_as_view_access($staff['page_folder'])) return '';
+    if (!pg_preview_as_page_view_access($staff_page_id, $staff['page_folder'])) return '';
     return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path((string)$staff['page_name']);
 }
 
@@ -2303,8 +2105,12 @@ function _pg_acct_staff_url($staff_page_id)
 // say (pg_volunteer_account_programmes(), the opened section's lists). 'bookings': the booking lists' rows
 // (pg_booking_customer_view_rows()); 'subscriptions'
 // (pg_subscription_customer_view_rows()) and 'store_credit'
-// (pg_credit_account_view(): balance_info, cards) likewise.
-function _pg_my_account_extras($logged_in, $cfg = array())
+// (pg_credit_account_view(): balance_info, cards) likewise. 'notes': the sentence of each list that holds only the newest rows
+// (^^__orders_note^^, ^^__subscriptions_note^^, ^^__tickets_note^^, else ''),
+// with the flags has_more_orders, has_more_subscriptions and has_more_tickets
+// (pg_acct_newest_note()); a tree without the value gets a line above the list
+// (pg_acct_newest_place()).
+function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
 {
     $shop  = defined('ECOMMERCE') && ECOMMERCE;
     $links = array(
@@ -2335,11 +2141,20 @@ function _pg_my_account_extras($logged_in, $cfg = array())
                                   'has_upcoming_bookings' => false, 'has_past_bookings' => false, 'has_store_credit' => false,
                                   'has_store_credit_cards' => false, 'has_subscriptions' => false, 'has_tickets' => false,
                                   'has_referral' => false, 'can_refer' => false, 'referral_no_order' => false, 'referral_affiliate' => false,
-                                  'has_referrals' => false, 'no_referrals' => false, 'has_volunteering' => false, 'has_requests' => false),
+                                  'has_referrals' => false, 'no_referrals' => false, 'has_volunteering' => false, 'has_requests' => false,
+                                  'has_more_orders' => false, 'has_more_subscriptions' => false, 'has_more_tickets' => false),
+                 'notes' => array('__orders_note' => '', '__subscriptions_note' => '', '__tickets_note' => ''),
                  'orders' => array(), 'order_view_url' => '', 'bookings' => array('upcoming' => array(), 'past' => array()),
                  'subscriptions' => array(), 'store_credit' => array('balance_info' => '', 'cards' => array()), 'tickets' => array(),
                  'volunteering' => array(), 'volunteer_programmes' => array(), 'requests_note' => '', 'requests_confirm' => '');
     if (!$logged_in) return $out;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+    // What a list of $listed rows out of $total says, and its flag.
+    $newest = function ($kind, $listed, $total) use (&$out) {
+        $out['notes']['__' . $kind . '_note'] = pg_acct_newest_note($kind, $listed, $total);
+        $out['flags']['has_more_' . $kind] = ($total > $listed);
+    };
 
     $links['__profile_url']           = _pg_acct_page_url(0, 'my account profile');
     $links['__email_preferences_url'] = _pg_acct_page_url(0, 'email preferences');
@@ -2396,19 +2211,22 @@ function _pg_my_account_extras($logged_in, $cfg = array())
     if (($viewer['id'] > 0) && pg_shop_part_open('orders')) {
         // The site orders and the counter sales made to the member; the
         // user_id of a counter sale is the cashier.
+        $history_sql = pg_order_history_sql($viewer['id']);
         $orders = (array)db_items(
             "SELECT id, order_number, order_date, (total / 100) AS total, status"
              . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders
-             WHERE " . pg_order_history_sql($viewer['id']) . "
+             WHERE " . $history_sql . "
              ORDER BY order_date DESC, id DESC LIMIT 50");
         if ($orders) {
+            pg_widget_load('order_lists');
             $view = _pg_acct_page_url(0, 'view order');
             $out['sections']['order_history'] = pg_acct_order_history_html(pg_sw_list_account_rows(0, $orders, $view, pg_sw_default_date_format('date'))['account.orders'][0],
                 $view !== '', array_map(function ($o) {
                     // An order kept in another currency than the base, in it.
-                    return (pg_order_currency_code($o['charged_currency'] ?? '') !== '') ? pg_sw_list_account_order_total($o) : $o['total'];
+                    return (pg_order_currency_code(pg_order_in_move($o)['charged_currency'] ?? '') !== '') ? pg_sw_list_account_order_total($o) : $o['total'];
                 }, $orders));
             $out['orders']         = $orders;
+            $newest('orders', count($orders), pg_acct_newest_total(count($orders), 50, "SELECT COUNT(*) FROM orders WHERE " . $history_sql));
             $out['order_view_url'] = $view;
             $out['flags']['has_orders'] = true;
             $out['flags']['no_orders']  = false;
@@ -2443,6 +2261,8 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
         $out['sections']['subscriptions'] = pg_subscription_customer_view_html($out['subscriptions']);
         $out['flags']['has_subscriptions'] = !empty($out['subscriptions']);
+        list($listed, $total) = pg_subscription_customer_over_count($viewer['id'], $out['subscriptions'], $tree);
+        $newest('subscriptions', $listed, $total);
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('orders')) {
         // Orders that hold event tickets, each with its signed tickets link.
@@ -2451,6 +2271,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         $out['tickets'] = $tickets['view'];
         $out['sections']['tickets'] = $tickets['section'];
         $out['flags']['has_tickets'] = $tickets['has'];
+        $newest('tickets', count($tickets['view']), $tickets['total']);
     }
     if ($shop && ($viewer['id'] > 0)) {
         // The referral part: the link while the customer can refer, else why not.
@@ -2518,6 +2339,16 @@ function pg_acct_bought_access_html($rows)
                . '<span class="text-body-secondary small">' . h(pg_order_access_bought_until($row)) . '</span></div>';
     }
     return $html . '</div></div>';
+}
+
+// Puts the member's store credit (pg_credit_account_section_html()) under the
+// orders of a My Account tree that names it nowhere, with a heading; the
+// saved tree is not written. A tree with a place of its own, a member with no
+// credit and no points to convert, and a page header's greeting are left alone.
+function pg_acct_place_store_credit(&$tree, $html)
+{
+    if ($html === '' || !is_array($tree) || strpos((string)json_encode($tree), 'store_credit') !== false) return false;
+    return pg_acct_place_bought_access($tree, '<div class="mb-5"><h2 class="h5 mb-3">' . h(lang('Store credit')) . '</h2>' . $html . '</div>');
 }
 
 /**
@@ -2602,6 +2433,11 @@ function pg_acct_part($section)
         if ($value !== '') $param['value'] = $value;
         return array('_bindings' => array('show_if' => $token), '_bindParams' => array('show_if' => $param));
     };
+    // Stands above the list while it holds only the newest rows.
+    $newest = function ($kind) {
+        return pg_sw_part_el('div', 'small text-muted mb-2', lang('Newest rows only'),
+            array('_bindings' => array('text' => '__' . $kind . '_note', 'eo_visible_if' => 'has_more_' . $kind)));
+    };
     if ($section === 'order_history') {
         $inner = function () use ($bound, $when) {
             return array(
@@ -2615,7 +2451,7 @@ function pg_acct_part($section)
             );
         };
         $cls = 'list-group-item d-flex justify-content-between align-items-center';
-        return array(pg_sw_part_el('div', 'list-group pg-sw-order-history', lang('Orders of the member'), array(), array(
+        return array($newest('orders'), pg_sw_part_el('div', 'list-group pg-sw-order-history', lang('Orders of the member'), array(), array(
             $list('account.orders', array(
                 // A link while the site has a view order page, else a plain item.
                 pg_sw_part_el('a', $cls . ' list-group-item-action', lang('Order'), array_merge_recursive(array('href' => '#',
@@ -2627,7 +2463,7 @@ function pg_acct_part($section)
     if ($section === 'bookings') {
         $item = pg_sw_part_el('div', 'list-group-item', lang('Booking'), array(), array(
             pg_sw_part_el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2', lang('Heading'), array(), array(
-                $bound('span', 'fw-semibold', lang('Service'), '__booking_service'),
+                $bound('span', 'fw-semibold', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), '__booking_service'),
                 $bound('span', 'badge text-bg-warning', lang('Status'), '__booking_status_label', $when('__booking_tone', 'eq', 'warning')),
                 $bound('span', 'badge text-bg-success', lang('Status'), '__booking_status_label', $when('__booking_tone', 'eq', 'success')),
                 $bound('span', 'badge text-bg-secondary', lang('Status'), '__booking_status_label', $when('__booking_tone', 'eq', 'secondary')),
@@ -2681,7 +2517,7 @@ function pg_acct_part($section)
             $bound('div', 'd-flex flex-wrap gap-2 mt-2', lang('Pause, resume, cancel and card update forms'), '__subscription_actions_html',
                 $when('__subscription_has_actions', 'not_empty')),
         ));
-        return array(pg_sw_part_el('div', 'list-group pg-sw-subscriptions', lang('Subscriptions of the member'),
+        return array($newest('subscriptions'), pg_sw_part_el('div', 'list-group pg-sw-subscriptions', lang('Subscriptions of the member'),
             array('_bindings' => array('eo_visible_if' => 'has_subscriptions')), array($list('account.subscriptions', array($item)))));
     }
     if ($section === 'store_credit') {
@@ -2742,7 +2578,7 @@ function pg_acct_part($section)
         return pg_sw_part_el('span', '', lang('Separator'), array('text' => ' · '));
     };
     if ($section === 'tickets') {
-        return array(pg_sw_part_el('div', 'list-group pg-sw-tickets', lang('Tickets of the member'),
+        return array($newest('tickets'), pg_sw_part_el('div', 'list-group pg-sw-tickets', lang('Tickets of the member'),
             array('_bindings' => array('eo_visible_if' => 'has_tickets')), array($list('account.tickets', array(
                 $row(lang('Order'), '__tickets_url', $bound('span', 'fw-semibold', lang('Events and products'), '__tickets_events'), array(
                     pg_sw_part_sentence('span', '', lang('Order number'), '#{var:1}', '__tickets_order_no'),
@@ -2847,19 +2683,6 @@ function _pg_login_region_panel_access()
     return pg_user_has_panel_access();
 }
 
-// The stacking level of a menu that drops out of a site's header area: the
-// account menu of the login region and the language switcher's list.
-// Bootstrap 5 draws an open dropdown at 1000 and a sticky header
-// (.sticky-top) at 1020, so a menu opened from an account bar placed above a
-// sticky header came down under that header, which hid its first rows.
-// 1025 is above the sticky layer and below .fixed-top (1030), the offcanvas
-// (1045) and the modal (1055). A menu inside a positioned header is held by
-// that header's own stacking context, where the number changes nothing.
-function pg_sw_header_menu_z_index()
-{
-    return 1025;
-}
-
 // Puts the header menu level on every node of a widget tree whose classes
 // hold "dropdown-menu", added to the node's own inline style. Done on the
 // drawn copy, never on the stored tree, so saved designs and the ones on
@@ -2896,8 +2719,9 @@ function pg_sw_lift_header_menus(&$tree)
 // open the configured staff page), has_panel_access (has work in the
 // control panel). Tokens: ^^__site_name^^, ^^__user_name^^,
 // ^^__user_first_name^^, ^^__user_initials^^, ^^__user_email^^,
-// ^^__user_avatar_url^^ (their picture, else the picture of their
-// initials), ^^__user_badge^^, and the links ^^__login_url^^,
+// ^^__user_username^^, ^^__user_avatar_url^^ (their picture, else the
+// picture of their initials), ^^__user_badge^^, ^^__user_badge_class^^
+// (the classic region's classes of the badge), and the links ^^__login_url^^,
 // ^^__register_url^^, ^^__my_account_url^^, ^^__profile_url^^,
 // ^^__logout_url^^, ^^__staff_url^^, ^^__panel_url^^. A link with nowhere
 // to go leaves with its node.
@@ -2934,11 +2758,13 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
     $values = array(
         '__site_name'       => h(_pg_member_site_name()),
         '__user_name'       => '',
+        '__user_username'   => '',
         '__user_first_name' => '',
         '__user_initials'   => '',
         '__user_email'      => '',
         '__user_avatar_url' => '',
         '__user_badge'      => '',
+        '__user_badge_class' => '',
     );
     $links = array(
         '__login_url'      => '',
@@ -2997,11 +2823,13 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
         }
 
         $values['__user_name']       = h($full !== '' ? $full : $username);
+        $values['__user_username']   = h($username);
         $values['__user_first_name'] = h($first !== '' ? $first : ($full !== '' ? $full : $username));
         $values['__user_initials']   = h(function_exists('pg_initials') ? pg_initials($first, $last, $username) : mb_strtoupper(mb_substr($username, 0, 2)));
         $values['__user_email']      = h(isset($row['user_email']) ? (string)$row['user_email'] : '');
         $values['__user_avatar_url'] = h($avatar);
         $values['__user_badge']      = h($badge);
+        $values['__user_badge_class'] = h(pg_user_badge_class($badge));
         $flags['has_badge']          = ($badge !== '');
 
         $links['__my_account_url'] = _pg_acct_page_url(isset($cfg['account_page_id']) ? $cfg['account_page_id'] : 0, 'my account');
@@ -3356,7 +3184,7 @@ function pg_account_email_drawn($role, $page_id, $ctx, $subject, $fallback)
 function pg_account_email_body($page_id, $ctx)
 {
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-    $body = get_page_content((int)$page_id, '', '', 'preview', true, array('account_email' => $ctx));
+    $body = get_page_content((int)$page_id, '', '', 'preview', true, array('email_sent' => true, 'account_email' => $ctx));
     return function_exists('pg_tr_email') ? pg_tr_email($body) : $body;
 }
 

@@ -6,6 +6,9 @@ description: External API ?fields= on reads: which answers are trimmed row by ro
 ## What does ?fields= do?
 - `api_response_fields()` (`includes/api/response.php`), applied by `api_send()` to every 200 GET: keeps the named top-level fields (and `id`, always) of each record and drops the rest before encoding. An unknown name is not an error. The OpenAPI document and `docs.endpoints` are left whole.
 
+## Is there a field that comes only when it is named?
+- `delivery_addresses` of `GET /orders` (PR #22200): the handler reads `fields` from `api_request_input()`, so a batch entry and an assistant's read name it the same way, and asks one query for the page. The route's `fields_told` adds the sentence to the parameter's description in the OpenAPI document. The MCP tool has no `fields`, so it does not give it.
+
 ## Which answers count as a listing?
 - A listing is trimmed row by row inside `data` and keeps its envelope whole. It is one when the body has `page` (`api_ok_list()`) **or** the route declares it so: `api_route_returns_listing($route)` (`includes/api/openapi.php`) is true for `'returns' => array('list' => X)` and for `array('data' => 'X[]', …)`.
 - Anything else is one record and is trimmed at its top level.

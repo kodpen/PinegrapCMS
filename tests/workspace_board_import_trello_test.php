@@ -423,3 +423,19 @@ function test_workspace_board_import_files_of_an_upload()
 	pg_assert_same('a.json', $files[0]['name'], 'the file');
 	pg_assert_same(1, count(ws_board_import_files(array('name' => 'b.json', 'tmp_name' => '/tmp/y', 'size' => 1, 'error' => UPLOAD_ERR_OK))), 'a single field');
 }
+
+// The lists count open cards alone, so the line that counts them all says
+// how many are archived.
+function test_workspace_board_import_summary_says_the_archived_cards()
+{
+	$counts = array('lists' => 2, 'cards' => 3, 'archived' => 1, 'labels' => 4, 'members' => 5, 'fields' => 6);
+
+	pg_assert_same(
+		lang(array('string' => '{var:1} lists, {var:2} cards ({var:6} archived), {var:3} labels, {var:4} people, {var:5} fields', 'vars' => array(2, 3, 4, 5, 6, 1))),
+		ws_board_import_summary($counts),
+		'one archived card is named');
+	pg_assert_same(
+		lang(array('string' => '{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people, {var:5} fields', 'vars' => array(2, 3, 4, 5, 0))),
+		ws_board_import_summary(array('lists' => 2, 'cards' => 3, 'archived' => 0, 'labels' => 4, 'members' => 5)),
+		'nothing archived, nothing said');
+}

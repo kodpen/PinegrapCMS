@@ -339,7 +339,7 @@ function erp_edoc_account_erp_card($account)
         'is_person' => ((int) ($account['is_person'] ?? 0) === 1),
         'tax_number' => trim((string) ($account['tax_number'] ?? '')),
         'tax_office' => trim((string) ($account['tax_office'] ?? '')),
-        'email' => trim((string) ($account['email'] ?? '')),
+        'email' => trim(pg_privacy_shown_address($account['email'] ?? '')),
         'phone' => trim((string) ($account['phone'] ?? '')),
         'address' => trim((string) ($account['address'] ?? '')),
         'district' => trim((string) ($account['district'] ?? '')),
@@ -1727,6 +1727,29 @@ function erp_edoc_account_push_now($account_id, $user_id = 0)
  *                'unchecked' => bool (the provider took the write but its card could not be read back)]
  */
 function erp_edoc_account_align($id, $choices, $user_id = 0)
+{
+    // One alignment per card at a time, for the reason
+    // erp_edoc_account_push() gives: the second click finds the fields the
+    // first one aligned and sends nothing again.
+    $lock = "CONCAT('pg_erp_edoc_align_', MD5(CONCAT(DATABASE(), ':', " . (int) $id . ")))";
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", 0)") !== 1) {
+        return array('success' => false, 'error' => lang('This account is being sent already. Read the list again in a moment.'), 'message' => '', 'not_taken' => array(), 'unchecked' => false);
+    }
+
+    $result = erp_edoc_account_align_now($id, $choices, $user_id);
+
+    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+
+    return $result;
+}
+
+/**
+ * The work of erp_edoc_account_align(), run under its lock.
+ *
+ * @return array as erp_edoc_account_align()
+ */
+function erp_edoc_account_align_now($id, $choices, $user_id = 0)
 {
     $fail = function ($message) {
         return array('success' => false, 'error' => $message, 'message' => '', 'not_taken' => array(), 'unchecked' => false);

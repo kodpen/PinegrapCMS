@@ -28,8 +28,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_mode.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/widget_load.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/widget_helpers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_preview_render.php');
 
 if (!function_exists('e')) {
@@ -43,6 +44,22 @@ if (!function_exists('encode_url_path')) {
     function encode_url_path($path)
     {
         return str_replace('%2F', '/', rawurlencode((string) $path));
+    }
+}
+
+// The reads core.php works out once a drawn page (pg_page_read()). No page is
+// drawn here, so each asks the database.
+if (!function_exists('db_page_value')) {
+    function db_page_value($query)
+    {
+        return db_value($query);
+    }
+}
+
+if (!function_exists('db_page_items')) {
+    function db_page_items($query)
+    {
+        return db_items($query);
     }
 }
 

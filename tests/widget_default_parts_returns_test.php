@@ -33,7 +33,8 @@ function _pret_form()
 // Four requests: asked (a note over two lines, may be withdrawn), approved
 // with a carrier, a code and a return label (may be marked sent), approved
 // with nothing
-// (no lines, no date asked), refunded (a tracking number, a refund date).
+// (no lines, no date asked), refunded (a tracking number, a refund date,
+// the order it was exchanged with).
 function _pret_returns()
 {
 	$base = array(
@@ -52,7 +53,8 @@ function _pret_returns()
 		array_merge($base, array('id' => 7, 'status' => 'approved', 'status_label' => 'Return approved',
 			'requested' => '', 'lines' => array(), 'reason_label' => '', 'customer_note' => '', 'can_withdraw' => false)),
 		array_merge($base, array('id' => 8, 'status' => 'refunded', 'status_label' => 'Money refunded',
-			'customer_note' => '', 'tracking_number' => 'TR123', 'refund_deadline' => '2 November 2026', 'can_withdraw' => false)),
+			'customer_note' => '', 'tracking_number' => 'TR123', 'refund_deadline' => '2 November 2026', 'can_withdraw' => false,
+			'exchange_html' => 'Exchanged with order <a href="/order?id=12">#12</a>.')),
 	);
 }
 
@@ -173,6 +175,7 @@ function test_widget_parts_returns_match_the_old_list()
 		pg_assert_contains('Box &lt;torn&gt;<br />', $new, $case . ': the note keeps its line breaks');
 		pg_assert_contains('>IADE&lt;77&gt;</strong>', $new, $case . ': the code escaped once');
 		pg_assert_true(preg_match('/for="(pg-ov-return-tracking-6[^"]*)".*id="\\1"/s', $new) === 1, $case . ': the label still names its box');
+		pg_assert_same(1, substr_count($new, 'Exchanged with order <a href="/order?id=12">#12</a>.'), $case . ': the order it was exchanged with, on its own request');
 		pg_assert_contains('role="status"', $new, $case . ': the alert keeps its role');
 		pg_assert_same(4, substr_count($new, 'class="pg-ov-return '), $case . ': a box per request');
 		pg_assert_same(4, substr_count($new, 'class="badge '), $case . ': one badge per request');
@@ -194,8 +197,9 @@ function test_widget_parts_returns_placed_beats_pushed()
 	pg_assert_false(isset($host['props']['_bindings']['text']), 'the text binding goes');
 	pg_assert_same('show_returns', $host['props']['_bindings']['eo_visible_if'], 'other bindings stay');
 	pg_assert_same('pg-ov-returns', $host['children'][0]['props']['cssClass']);
-	pg_assert_same(4, count($tree['children']), 'placed by the form token: no returns card added');
-	pg_assert_contains('pg-ov-legal-documents', $tree['children'][3]['props']['cssClass'], 'only the legal documents card');
+	pg_assert_same(5, count($tree['children']), 'placed by the form token: no returns card added');
+	pg_assert_contains('pg-ov-withdrawal', $tree['children'][3]['props']['cssClass'], 'only the link to withdraw');
+	pg_assert_contains('pg-ov-legal-documents', $tree['children'][4]['props']['cssClass'], 'and the legal documents card');
 	$json = json_encode($tree);
 	pg_assert_same($json, pg_sw_default_parts_apply($json, 'order_view'), 'a tree with its part is left as it is');
 
@@ -217,12 +221,13 @@ function test_widget_parts_returns_placed_beats_pushed()
 		_pret_node('semantic', array('tag' => 'div', '_bindings' => array('text' => '__return_form'))),
 	)));
 	$own = json_decode(pg_sw_default_parts_apply($own, 'order_view'), true);
-	pg_assert_same(3, count($own['children']), 'its own list places it: only the legal documents card');
-	pg_assert_contains('pg-ov-legal-documents', $own['children'][2]['props']['cssClass']);
+	pg_assert_same(4, count($own['children']), 'its own list places it: only the link to withdraw and the legal documents card');
+	pg_assert_contains('pg-ov-withdrawal', $own['children'][2]['props']['cssClass']);
+	pg_assert_contains('pg-ov-legal-documents', $own['children'][3]['props']['cssClass']);
 
 	// The raw values take no condition or attribute.
 	$raw = pg_sw_raw_token_keys();
-	foreach (array('__return_customer_note_html', '__return_decision_note_html', '__return_actions_html') as $k) {
+	foreach (array('__return_customer_note_html', '__return_decision_note_html', '__return_exchange_html', '__return_actions_html') as $k) {
 		pg_assert_true(isset($raw[$k]), 'raw: ' . $k);
 	}
 }
@@ -251,7 +256,7 @@ function test_widget_parts_returns_editor_twin()
 		. $cut("\n    var SW_DEFAULT_LOOP_TAILS = {", "\n    };\n")
 		. $cut("\n    var SD_RETURN_BADGE_CLASSES = {", "\n    };\n");
 	foreach (array('_sdDefaultParts', '_sdPartTokenOf', '_sdPartHost', '_sdPartEl', '_sdPartWhen', '_sdPartPlaced', '_sdPartValue',
-		'_sdDefaultTails', '_sdPartOrderCard', '_sdPartOrderReturns', '_sdPartOrderReturnMoves', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnForm', '_sdPartSentence', '_sdPartOrderReturnQtyCell', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderCancelForm', '_sdPartOrderCancelSubmit', '_sdPartOrderReturnsList', '_sdPartOrderLegalLink', '_sdPartOrderLegal', '_sdPartOrderLegalKvkk') as $fn) {
+		'_sdDefaultTails', '_sdPartOrderCard', '_sdPartOrderReturns', '_sdPartOrderReturnMoves', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnForm', '_sdPartSentence', '_sdPartOrderReturnQtyCell', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderCancelForm', '_sdPartOrderCancelSubmit', '_sdPartOrderReturnsList', '_sdPartOrderLegalLink', '_sdPartOrderLegal', '_sdPartOrderWithdrawal', '_sdPartOrderLegalKvkk') as $fn) {
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}
 	$bare = _pret_node('root', array(), array(_pret_node('semantic', array('tag' => 'h6', 'text' => 'Order'))));

@@ -35,9 +35,15 @@ if ($page === null) {
     pg_page_not_found();
 }
 
-// The menu offers the product groups that are switched on. Another one, or
-// none, leaves its part of the address empty.
+// The menu offers the product groups that are switched on. Another one, one
+// that only pages closed to the visitor list, or none, leaves its part of the
+// address empty.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
 $product_group_address_name = (string) db_value("SELECT address_name FROM product_groups WHERE (id = '" . (int) ($_GET['product_group_id'] ?? 0) . "') AND (enabled = '1')");
+
+if (pg_catalog_group_closed((int) ($_GET['product_group_id'] ?? 0))) {
+    $product_group_address_name = '';
+}
 
 // A menu on a page in another language says so (pg_lang), and the redirect
 // gets that language's directory (pg_tr_redirect_hook()).

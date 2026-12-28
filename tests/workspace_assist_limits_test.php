@@ -87,7 +87,8 @@ function test_workspace_assist_limits_tokens()
 	pg_assert_same(30000, ws_step_assist_tokens_budget($share, 'ai', $quota), 'a share of Pinegrap AI\'s day');
 	pg_assert_same(0, ws_step_assist_tokens_budget($share, 'ai', array('enabled' => false, 'limit' => 100000)), 'no allowance, no share');
 	pg_assert_same(0, ws_step_assist_tokens_budget($share, 'ai', null));
-	pg_assert_same(0, ws_step_assist_tokens_budget($number, 'ai', $quota), 'Pinegrap AI is held by a share');
+	pg_assert_same(5000, ws_step_assist_tokens_budget($number, 'ai', $quota), 'a number holds Pinegrap AI too');
+	pg_assert_same(0, ws_step_assist_tokens_budget(array('kind' => 'none', 'value' => 0), 'ai', $quota), 'a box without a budget has none');
 	pg_assert_same(5000, ws_step_assist_tokens_budget($number, 'model:4', null), 'a number for another assistant');
 	pg_assert_same(0, ws_step_assist_tokens_budget($share, 'model:4', $quota));
 	pg_assert_same(0, ws_step_assist_tokens_budget(array('kind' => 'none', 'value' => 0), 'model:4', null));
@@ -214,7 +215,7 @@ function test_workspace_assist_limits_overlap()
 function test_workspace_assist_limits_report()
 {
 	// Show progress live: off, a record read does not redraw the card.
-	pg_assert_contains("in_array((string) \$kind, array('record_read', 'skipped', 'memory_read'), true)", workspace_assist_limits_test_source('ws_assist_log'));
+	pg_assert_contains("in_array((string) \$kind, array('record_read', 'skipped', 'memory_read', 'looked'), true)", workspace_assist_limits_test_source('ws_assist_log'));
 	pg_assert_contains('if ($progress && !ws_assist_card_live($job_id))', workspace_assist_limits_test_source('ws_assist_card_touch'));
 
 	$job = array('id' => 4, 'status' => 'running', 'mode' => 'list', 'outcome' => '', 'config' => json_encode(array('live' => false)));
@@ -230,6 +231,7 @@ function test_workspace_assist_limits_report()
 
 	// No card when there is nothing to do: a quiet list posts after it finds a record;
 	// a job that ended on nothing takes its card away.
-	pg_assert_contains("if ((\$outcome === 'nothing') && !empty(ws_assist_job_settings(\$job)['quiet_nothing']))", workspace_assist_limits_test_source('ws_assist_job_settle'));
+	pg_assert_contains("if ((\$outcome === 'nothing') && !empty(ws_assist_job_settings(\$job)['quiet_nothing'])", workspace_assist_limits_test_source('ws_assist_job_settle'));
+	pg_assert_contains('&& (ws_assist_card_unsaved(', workspace_assist_limits_test_source('ws_assist_job_settle'), 'a card that says why a made file was not saved stays');
 	pg_assert_contains('deleted_at', workspace_assist_limits_test_source('ws_assist_card_remove'));
 }

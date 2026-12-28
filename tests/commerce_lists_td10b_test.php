@@ -2,9 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The arrival dates, ship date adjustments, verified shipping addresses,
- * order reports and duplicate products lists on the list table driver, and
- * the shipping report as a plain report table.
+ * The arrival dates, ship date adjustments and order reports lists printed
+ * whole on the list table driver, the columns of a duplicate products row, and
+ * the shipping report as a plain report table. The verified shipping
+ * addresses and duplicate products lists are in three_paged_lists_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,9 +24,7 @@ function test_commerce_lists_td10b_printed()
 	$lists = array(
 		'view_arrival_dates' => 'view_arrival_dates.php',
 		'view_ship_date_adjustments' => 'view_ship_date_adjustments.php',
-		'view_verified_shipping_addresses' => 'view_verified_shipping_addresses.php',
 		'view_order_reports' => 'view_order_reports.php',
-		'duplicate_products' => 'duplicate_products.php',
 	);
 
 	foreach ($lists as $list => $file) {
@@ -39,14 +38,10 @@ function test_commerce_lists_td10b_printed()
 	}
 }
 
-function test_commerce_lists_td10b_duplicate_products_selection()
+function test_commerce_lists_td10b_duplicate_products_columns()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_products.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/duplicate_product_list.php');
 
-	// The POST handler still reads products[]; the driver fills it.
-	pg_assert_contains("'ids_field' => 'products[]'", $source);
-	pg_assert_contains("\$_POST['products']", $source);
-	pg_assert_false(strpos($source, 'id="select_all"') !== false, 'the old select-all box is gone');
 	pg_assert_contains('array_intersect_key($cells, $columns)', $source, 'a row has only the columns its filter shows');
 }
 

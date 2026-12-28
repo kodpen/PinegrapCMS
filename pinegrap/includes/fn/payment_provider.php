@@ -173,8 +173,7 @@ function pg_payment_provider_keys_stored($key)
 
     // Both iyzico drivers read the store's config.
     if ($definition['settings'] === 'config') {
-        return defined('ECOMMERCE_IYZIPAY_API_KEY') && ((string) ECOMMERCE_IYZIPAY_API_KEY !== '')
-            && defined('ECOMMERCE_IYZIPAY_SECRET_KEY') && ((string) ECOMMERCE_IYZIPAY_SECRET_KEY !== '');
+        return pg_payment_builtin_keys_stored('Pay With Iyzico');
     }
 
     $fields = pg_payment_fields($key);
@@ -285,7 +284,7 @@ function pg_payment_provider_elsewhere_dialog(array $order, $keys_url = '')
     $panel = pg_payment_provider_panel($order);
 
     return
-        '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label">
+        '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label" data-pg-question>
             <div class="dialog-header">
                 <h5 class="dialog-title" id="payment-refund-modal-label">' . h(lang('Payment Refund')) . '</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -379,6 +378,7 @@ function pg_payment_provider_panel(array $order, $gateway = null, $mode = null)
 
         $test = pg_payment_load('stripe') && (pg_payment_stripe_key_mode(pg_payment_setting('stripe', 'publishable_key'), pg_payment_setting('stripe', 'secret_key')) === 'test');
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
         return array('label' => 'Stripe', 'url' => pg_payment_stripe_dashboard_url($test ? 'test' : 'live', '/payments/' . $transaction_id));
     }
 
@@ -395,7 +395,7 @@ function pg_payment_provider_panel(array $order, $gateway = null, $mode = null)
     }
 
     return array(
-        'label' => 'Iyzipay',
+        'label' => 'iyzico',
         'url'   => 'https://' . (((string) $mode === 'test') ? 'sandbox-merchant' : 'merchant') . '.iyzipay.com/'
             . ((($provider['key'] !== '') && ($transaction_id !== '')) ? 'transactions/' . rawurlencode($transaction_id) : 'dashboard'),
     );
@@ -459,7 +459,7 @@ function pg_payment_express_totals($kept, $token, $total)
 function pg_payment_express_refusal($recurring, $total, $token, $ecommerce, $methods = null)
 {
     if ($methods === null) {
-        $methods = pg_payment_checkout_methods(array('recurring' => (bool) $recurring));
+        $methods = pg_payment_checkout_methods(array('recurring' => (bool) $recurring, 'returned' => true));
     }
 
     if (!in_array('PayPal Express Checkout', $methods, true)) {

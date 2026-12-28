@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
 
 /**
  * What an order's page or e-mail has to tell.
@@ -31,11 +32,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  * @param bool  $just_completed this session has just placed the order
  * @param bool  $is_mail        the order's own receipt e-mail is drawn
  * @return array account_email, account_url, account_mine (bool),
- *               account_link_mailed (bool), waiting,
+ *               account_link_mailed (bool), account_told, waiting,
  *               no_renewal, members (order item id => HTML), contents
  *               (pg_bundle_order_contents()), bookings and events (order
- *               item id => plain text), return_url, messages (the products'
- *               own HTML)
+ *               item id => plain text), return_url, withdrawal_url, messages
+ *               (the products' own HTML)
  */
 function pg_order_view_told(array $order, $just_completed, $is_mail)
 {
@@ -53,6 +54,9 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
         $told['account_link_mailed'] = pg_order_new_account_link_mailed();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+    $told['account_told'] = ($just_completed || $is_mail) ? pg_account_opening_order_told() : '';
+
     // That an order is cancelled its status already says.
     if ((string) $order['status'] !== 'cancelled') {
         $access = pg_order_access_receipt_messages($order_id);
@@ -66,6 +70,8 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
     $told['card_saved'] = $notes['card_saved'];
     $told['contents'] = $notes['contents'];
     $told['return_shipping'] = $notes['return_shipping'];
+    // The e-mail's address proves the order; the page's asks who is there.
+    $told['withdrawal_url'] = $is_mail ? $notes['withdrawal_url'] : pg_withdrawal_order_url($order_id);
 
     foreach (array_keys($notes['members']) as $order_item_id) {
         $told['members'][(int) $order_item_id] = pg_order_receipt_member_words($notes['members'][$order_item_id]);
@@ -167,6 +173,12 @@ function pg_order_view_told_events($order_id)
         }
     }
 
+    // Of an event with several kinds of ticket each line names its kind.
+    if ($events) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
+        $events = array_replace($events, array_intersect_key(pg_event_ticket_order_lines($order_id), $events));
+    }
+
     return $events;
 }
 
@@ -216,6 +228,7 @@ function pg_order_view_told_flags(array $told)
         'has_access_waiting' => $told['waiting'] !== '',
         'has_no_renewal' => $told['no_renewal'] !== '',
         'has_access_return' => $told['return_url'] !== '',
+        'can_withdraw_online' => ($told['withdrawal_url'] ?? '') !== '',
     );
 }
 
@@ -233,6 +246,8 @@ function pg_order_view_told_values(array $told)
         '__access_waiting_text' => pg_order_view_told_waiting_html($told['waiting']),
         '__no_renewal_text' => h($told['no_renewal']),
         '__access_return_url' => h($told['return_url']),
+        '__withdrawal_online_url' => h($told['withdrawal_url'] ?? ''),
+        '__withdrawal_online_label' => h(pg_withdrawal_online_label()),
     );
 }
 
@@ -270,6 +285,8 @@ function pg_order_view_told_html(array $told, $tree_json)
         $lines[] = pg_order_view_told_account_html($told);
     } elseif (!empty($told['account_link_mailed'])) {
         $lines[] = h(pg_form_account_no_link_text(true));
+    } elseif (($told['account_told'] ?? '') !== '') {
+        $lines[] = h($told['account_told']);
     }
 
     if (!empty($told['contents']) && !$placed(array('__item_contents'))) {

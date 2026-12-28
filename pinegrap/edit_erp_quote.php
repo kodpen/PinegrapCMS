@@ -21,6 +21,7 @@ if (!validate_erp_access($user)) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_quote');
 
@@ -199,13 +200,6 @@ if ($_POST) {
     }
 
     if ($action === 'mail') {
-        // The e-mail may carry a new guest link. It replaces the live one
-        // only once the e-mail has gone: a refused address or a failed send
-        // drops the new link and leaves the customer's earlier link working.
-        $link_url = '';
-        $link_id = 0;
-        $had_link = false;
-
         // An e-mail that did not go gives back what was typed, the guest
         // link switch included: sent again without it, the customer would
         // get a quote with no way to accept it.
@@ -218,35 +212,16 @@ if ($_POST) {
             );
         };
 
-        if (!empty($_POST['mail_guest_link'])) {
-            $had_link = (erp_quote_link_live($quote_id) !== null);
-            $issued = erp_quote_link_issue($quote_id, (int) $user['id'], false);
-
-            if (!$issued['success']) {
-                $keep_mail_draft();
-                $liveform->mark_error('_error', h($issued['error']));
-                $go_card('mail');
-            }
-
-            $link_url = erp_quote_link_url($issued['token']);
-            $link_id = (int) $issued['id'];
-        }
-
-        $sent = erp_quote_mail_send($quote_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id'], $link_url);
+        $sent = erp_quote_mail_send_linked($quote_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id'], !empty($_POST['mail_guest_link']));
 
         if (!$sent['success']) {
-            if ($link_id > 0) {
-                erp_quote_link_drop($quote_id, $link_id);
-            }
             $keep_mail_draft();
-            $liveform->mark_error('_error', h($sent['error']) . (($link_id > 0) ? ' ' . h(lang('No new guest link was made; the earlier guest link, if any, still works.')) : ''));
+            $liveform->mark_error('_error', h($sent['error'] . ($sent['link_dropped'] ? ' ' . lang('No new guest link was made; the earlier guest link, if any, still works.') : '')));
             $go_card('mail');
         }
 
-        if ($link_id > 0) {
-            erp_quote_link_revoke($quote_id, $link_id);
-            erp_quote_link_log_issued((string) $quote['full_number']);
-            $liveform->add_notice(h($had_link ? lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.') : lang('The quote was e-mailed with a guest link.')));
+        if ($sent['linked']) {
+            $liveform->add_notice(h($sent['had_link'] ? lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.') : lang('The quote was e-mailed with a guest link.')));
             $go_card('mail');
         }
 
@@ -291,7 +266,7 @@ $action_button = function ($action, $label, $icon, $class, $confirm = '') use ($
     $look = (strpos($class, 'pg-button') === 0);
     return '<form method="post" action="' . $self_action . '" class="' . ($menu ? 'disable_shortcut' : 'd-inline') . '">' . get_token_field()
         . '<input type="hidden" name="id" value="' . $quote_id . '" /><input type="hidden" name="erp_action" value="' . h($action) . '" />'
-        . '<button type="submit" class="' . (($menu || $look) ? '' : 'btn btn-sm ') . $class . '"' . (($confirm !== '') ? ' data-confirm-content="' . h($confirm) . '"' : '') . '><i class="bi ' . $icon . ($menu ? ' me-3' : ($look ? '' : ' me-1')) . '" aria-hidden="true"></i>' . $label . '</button></form>';
+        . '<button type="submit" class="' . (($menu || $look) ? '' : 'btn btn-sm ') . $class . '"' . (($confirm !== '') ? ' data-confirm-content="' . h($confirm) . '"' : '') . (($action === 'cancelled') ? ' data-confirm-cancels' : '') . '><i class="bi ' . $icon . ($menu ? ' me-3' : ($look ? '' : ' me-1')) . '" aria-hidden="true"></i>' . $label . '</button></form>';
 };
 
 // The next step is the toolbar's primary button; the status changes are
@@ -353,7 +328,7 @@ if ($editable) {
     unset($_SESSION['software']['erp_quote_shown'][$quote_id]);
 
     $output_body = '
-            <form name="form" action="' . $self_action . '" method="post" autocomplete="off">
+            <form name="form" action="' . $self_action . '" method="post" autocomplete="off"' . pg_record_form_attributes('erp_quote', $quote_id, (bool) $liveform->check_form_errors()) . '>
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $quote_id . '" />
                 <input type="hidden" name="erp_action" value="save" />
@@ -376,7 +351,7 @@ if ($editable) {
                 <td>' . (int) $line['line_no'] . '</td>
                 <td style="min-width:14rem">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description']) . '</td>
                 <td class="text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
-                <td class="text-end">' . $money($line['unit_price']) . '</td>
+                <td class="text-end">' . h(erp_price_out(erp_price_exact($line, 'unit_price'), (string) $quote['currency'])) . '</td>
                 <td class="text-end">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>
                 <td class="text-end">' . h(erp_percent_text($amounts['tax_rate']) . (($amounts['tax2_rate'] > 0) ? (' + ' . erp_percent_text($amounts['tax2_rate'])) : '')) . '</td>
                 <td class="text-end">' . $money($amounts['total']) . '</td>
@@ -432,7 +407,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break" style="min-width:14rem">' . h((string) $mail['to_address'])
+                <td class="text-break" style="min-width:14rem">' . h(pg_privacy_shown_address($mail['to_address'], 'words'))
                     . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—') . '</td>
                 <td><span class="badge theme-' . h($status[1]) . '">' . h($status[0]) . '</span></td>
@@ -473,7 +448,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                     <div class="form-text">' . lang('A new guest link is made for this e-mail; an earlier one stops working.') . '</div>
                 </div>' : '') . '
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
-                    <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
+                    <button type="submit" class="pg-button pg-button-sm pg-button-quiet"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
                     <span class="small fg-secondary" role="status" aria-live="polite" data-erp-send-once-status></span>
                 </div>
             </form>';
@@ -558,7 +533,7 @@ if ($signature !== null) {
                             ' . erp_signature_pad_markup('signature', array('id' => 'erp_quote_signature')) . '
                         </div>
                         <div class="col-12">
-                            <button type="submit" class="btn btn-sm btn-solid theme-primary" data-confirm-content="' . h(lang('Keep this signature with the quote and mark it accepted? A signature cannot be removed.')) . '"><i class="bi bi-pen me-1" aria-hidden="true"></i>' . lang('Sign and accept') . '</button>
+                            <button type="submit" class="pg-button pg-button-sm pg-button-quiet" data-confirm-content="' . h(lang('Keep this signature with the quote and mark it accepted? A signature cannot be removed.')) . '"><i class="bi bi-pen" aria-hidden="true"></i>' . lang('Sign and accept') . '</button>
                         </div>
                     </form>
                 </div>
@@ -617,7 +592,7 @@ if (!$readonly && erp_quote_links_ready()) {
 
     $guest_buttons = '';
     if ($can_link) {
-        $guest_buttons .= $action_button('guest_link', lang('Create guest link'), 'bi-link-45deg', 'btn-outline theme-primary', ($live_link !== null) ? lang('Make a new guest link? The earlier one stops working.') : '');
+        $guest_buttons .= $action_button('guest_link', lang('Create guest link'), 'bi-link-45deg', 'pg-button pg-button-sm pg-button-quiet', ($live_link !== null) ? lang('Make a new guest link? The earlier one stops working.') : '');
     }
     if ($live_link !== null) {
         $guest_buttons .= ' ' . $action_button('guest_link_revoke', lang('Stop the link'), 'bi-x-circle', 'btn-outline theme-danger', lang('Stop the guest link? The customer can no longer open the quote with it.'));
@@ -693,7 +668,6 @@ $output_toolbar = pg_screen_toolbar(array(
 ));
 
 // The record this screen shows, named to the top bar's "Ask the assistant".
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_subject('erp_quote', $quote_id);
 
 echo
@@ -730,7 +704,7 @@ pg_page_shell([
             line editor needs about 1,060px, so an open quote splits only
             from 2xl; below that its cards follow the editor.
         -->
-        <div class="col-12 ' . /* From xl, not lg: beside it, a turned tablet hid the line totals. */ ($editable ? '' : 'xl:col-8 ') . '2xl:col-9 order-1">
+        <div class="col-12 ' . /* From xl, not lg: beside it, a turned tablet hid the line totals. */ ($editable ? '' : 'xl:col-8 ') . '2xl:col-9 order-1"' . ($editable ? '' : pg_record_form_attributes('erp_quote', $quote_id)) . '>
             ' . $output_invoice . '
             ' . erp_quote_answers_panel_html($customer_answers, true) . '
             ' . ((!$editable && ((string) $quote['status'] !== 'open') && !$readonly)

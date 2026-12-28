@@ -28,6 +28,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LO
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
@@ -57,6 +59,21 @@ function erp_api_line_number($value)
 }
 
 /**
+ * Refuse a mark the database has no column for yet, with the 503 the other
+ * new fields answer: left out in silence it would be lost.
+ *
+ * @param mixed  $value The on_behalf value sent
+ * @param string $table The table that would keep it
+ * @param string $field The parameter named in the refusal
+ */
+function erp_api_on_behalf_check($value, $table, $field)
+{
+    if (!empty($value) && !erp_on_behalf_ready($table)) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'), $field);
+    }
+}
+
+/**
  * The lines of an invoice or a quote as sent, checked and shaped the way
  * erp_manual_lines_build() reads them.
  *
@@ -67,20 +84,32 @@ function erp_api_line_number($value)
  * zone rate for a product without its own. The figures themselves are worked
  * out by the ERP, which refuses what it would refuse from the screen.
  *
+ * on_behalf stands on a line only when it was sent: the save keeps the stored
+ * line's mark, or takes the product's, for a line without it
+ * (erp_on_behalf_fill_lines()).
+ *
  * A document whose lines are tied to a purchase order's lines takes one more
  * field per line, named by $key_field: the purchase order line's key, which
  * lands in source_line. Without it the line has no key. Beside
  * purchase_order_line it takes purchase_order_replacement, which lands in
  * replacement.
  *
+ * The price is unit_price, unit_price_exact or both (erp_line_price_sent());
+ * unit_price alone that says what the document's line already gives keeps that
+ * line's exact price (erp_line_prices_keep()).
+ *
  * @param mixed  $raw         The lines parameter
  * @param int    $account_id  The account the document is for
  * @param string $key_field   The field carrying a purchase order line's key; '' for none
+ * @param string $direction   sales | purchase
+ * @param array  $stored      The lines the document has now, empty for a new one
  * @return array
  */
-function erp_api_lines_in($raw, $account_id, $key_field = '')
+function erp_api_lines_in($raw, $account_id, $key_field = '', $direction = 'sales', $stored = array())
 {
-    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/line_price_sent.php');
+
+    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'unit_price_exact', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
 
     if ($key_field !== '') {
         $known[] = $key_field;
@@ -158,17 +187,14 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
             $product_id = (int) $line['product_id'];
         }
 
-        // Minor units, never a decimal: the same rule as every money field of
-        // the API, because 19.99 sent where 1999 was meant is a price a
-        // hundred times too small.
-        if (!$given('unit_price')) {
-            api_fail_validation(lang(array('string' => '{var:1} is required.', 'vars' => $field('unit_price'))), $field('unit_price'));
+        $price = erp_line_price_sent($line, 'lines[' . $index . ']');
+
+        if ($price['error'] !== '') {
+            api_fail_validation($price['error'], $price['field']);
         }
 
-        $price = $line['unit_price'];
-
-        if (is_bool($price) || !is_numeric($price) || (strpos((string) $price, '.') !== false) || (strpos((string) $price, ',') !== false)) {
-            api_fail_validation(lang(array('string' => '{var:1} must be a whole number of minor units, with no decimal separator.', 'vars' => $field('unit_price'))), $field('unit_price'));
+        if (!erp_line_price_storable(erp_line_price_keys($price['price']))) {
+            api_fail(503, 'service_unavailable', lang('The database has to be updated first.'), $field('unit_price_exact'));
         }
 
         $tax2_rate = $number('tax2_rate', 0, 100);
@@ -202,7 +228,7 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
             'description' => $text('description', 255),
             'quantity' => ($quantity === null) ? 1.0 : $quantity,
             'unit_code' => strtoupper($text('unit', 10)),
-            'unit_price' => (int) $price,
+            'price_alone' => $price['alone'],
             'offer_id' => 0,
             'offer_discount_rate' => 0.0,
             'discount_rate' => (float) $number('discount_rate', 0, 100),
@@ -212,7 +238,18 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
             'withholding_rate' => (float) $number('withholding_rate', 0, 100),
             'source_line' => $source_line,
             'replacement' => $replacement,
-        );
+        ) + erp_line_price_keys($price['price']);
+
+        if ($given('on_behalf')) {
+            if (!is_bool($line['on_behalf'])) {
+                api_fail_validation(lang(array('string' => '{var:1} must be true or false.', 'vars' => $field('on_behalf'))), $field('on_behalf'));
+            }
+
+            erp_api_on_behalf_check($line['on_behalf'], 'erp_invoice_items', $field('on_behalf'));
+            $lines[$index]['on_behalf'] = $line['on_behalf'] ? 1 : 0;
+            // A marked line that is sold carries no tax, so none is asked for.
+            $lines[$index] = erp_on_behalf_line($lines[$index], $direction);
+        }
 
         if ($product_id > 0) {
             $product_ids[$product_id] = true;
@@ -258,7 +295,15 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
         $out[] = $line;
     }
 
-    return $out;
+    // After the descriptions are filled: a line is known by its own.
+    $priced = erp_line_prices_keep($out, $stored);
+
+    if ($priced['unclear'] >= 0) {
+        $field = 'lines[' . $priced['unclear'] . '].unit_price';
+        api_fail_validation(erp_line_price_unclear_refusal($field), $field);
+    }
+
+    return $priced['lines'];
 }
 
 /**
@@ -431,7 +476,7 @@ function erp_api_document_check($data, $names = array())
         api_fail_validation($header['error'], erp_api_document_field($header['field'], $names));
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['header']['currency']));
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['header']['currency']), $header['header']['direction']);
 
     if ($built['error'] !== '') {
         api_fail_validation(erp_api_document_line_message($built['error'], $names), erp_api_document_field($built['field'], $names));
@@ -575,8 +620,11 @@ function erp_api_invoice_draft_in($params, $kept)
 
     $header = erp_api_document_header($params, $kept, 'due_date', 'due_date');
 
+    $stored = empty($kept) ? array() : (array) db_items("SELECT * FROM erp_invoice_items
+        WHERE invoice_id = '" . (int) $kept['id'] . "' ORDER BY line_no ASC, id ASC");
+
     if ($sent('lines')) {
-        $lines = erp_api_lines_in($params['lines'], $account_id, 'purchase_order_line');
+        $lines = erp_api_lines_in($params['lines'], $account_id, 'purchase_order_line', $direction, $stored);
 
         // Only a purchase draft made from a purchase order counts its lines
         // against the order's; anywhere else a key would mean nothing.
@@ -597,8 +645,16 @@ function erp_api_invoice_draft_in($params, $kept)
             $lines[$index]['source_line'] = erp_api_draft_line_tie((string) $line['source_line'], (int) $line['product_id'], $line['replacement'], $ordered);
         }
     } else {
-        $lines = empty($kept) ? array() : (array) db_items("SELECT * FROM erp_invoice_items
-            WHERE invoice_id = '" . (int) $kept['id'] . "' ORDER BY line_no ASC, id ASC");
+        $lines = $stored;
+    }
+
+    // Filled here as the save fills it, so a dry run comes to the same total.
+    $typed = $sent('lines') ? array_values((array) $params['lines']) : $lines;
+    $lines = erp_on_behalf_fill_lines($lines, empty($kept) ? array() : erp_on_behalf_invoice_lines((int) $kept['id']));
+    $dropped = erp_on_behalf_dropped($typed, $lines, $direction);
+
+    if (!empty($dropped)) {
+        api_answer_warnings($dropped);
     }
 
     if ($sent('supplier_invoice_date')) {
@@ -782,7 +838,7 @@ function erp_api_invoices_issue($params)
     }
 
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
-    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']));
+    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']), (string) $invoice['direction']);
 
     if ($built['error'] !== '') {
         api_fail_validation($built['error'], erp_api_document_field($built['field']));
@@ -836,6 +892,11 @@ function erp_api_invoices_issue($params)
         api_fail_validation($refusal[0], $refusal[1]);
     }
 
+    if (empty($params['confirm_zero_price'])
+        && (($refusal = erp_zero_price_refusal($built['lines'], $currency, (string) $invoice['direction'])) !== '')) {
+        api_fail(409, 'zero_price', $refusal, 'confirm_zero_price');
+    }
+
     $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_home_value((int) $built['totals']['grand_total'], $rate);
 
     if (((string) $invoice['direction'] === 'sales') && function_exists('erp_credit_refusal')
@@ -850,7 +911,7 @@ function erp_api_invoices_issue($params)
         'grand_total' => (int) $built['totals']['grand_total'],
     ));
 
-    $issued = erp_invoice_issue((int) $invoice['id'], erp_api_owner()['id']);
+    $issued = erp_invoice_issue((int) $invoice['id'], erp_api_owner()['id'], !empty($params['confirm_zero_price']));
 
     if (empty($issued['success'])) {
         // Another request issued it meanwhile: the same 409 as when it
@@ -860,6 +921,11 @@ function erp_api_invoices_issue($params)
             api_fail(409, 'invoice_not_draft', lang('Only a draft can be issued.'));
         }
 
+        // A line set to 0 between the check above and the issue.
+        if (!empty($issued['zero_price'])) {
+            api_fail(409, 'zero_price', (string) $issued['error'], 'confirm_zero_price');
+        }
+
         api_fail_validation((string) $issued['error']);
     }
 
@@ -867,6 +933,9 @@ function erp_api_invoices_issue($params)
         'string' => 'ERP invoice {var:1} was issued through the API.',
         'vars' => (string) $issued['full_number'],
     )));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+    erp_stock_measure_api_warn((int) $invoice['id']);
 
     erp_api_invoice_answer((int) $invoice['id']);
 }
@@ -928,6 +997,9 @@ function erp_api_invoices_cancel($params)
         'string' => 'ERP invoice {var:1} was cancelled through the API.',
         'vars' => (string) $invoice['full_number'],
     )));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+    erp_stock_measure_api_warn((int) $invoice['id']);
 
     erp_api_invoice_answer((int) $invoice['id']);
 }
@@ -1091,7 +1163,9 @@ function erp_api_invoices_return($params)
         }
     }
 
-    $built = erp_return_build($returnable, $quantities);
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept.php');
+
+    $built = erp_return_build_kept($invoice, $returnable, $quantities);
 
     if ($built['error'] !== '') {
         api_fail_validation($built['error'], 'lines');
@@ -1134,6 +1208,9 @@ function erp_api_invoices_return($params)
         'vars' => array((string) $returned['full_number'], (string) $invoice['full_number']),
     )));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+    erp_stock_measure_api_warn((int) $returned['invoice_id']);
+
     erp_api_invoice_answer((int) $returned['invoice_id'], 201);
 }
 
@@ -1171,11 +1248,20 @@ function erp_api_invoices_email($params)
         erp_pdf_letters_api_warn('invoice', (int) $invoice['id'], (string) $invoice['full_number']);
     }
 
-    api_dry_run_stop('sent', 'erp_invoice_email', array(
-        'invoice_id' => (int) $invoice['id'],
-        'to' => $addresses['addresses'],
-        'official' => $official,
-    ));
+    if (api_dry_run_requested()) {
+        $going = erp_mail_invoice_attachments($invoice, true);
+
+        if ($going['error'] !== '') {
+            api_fail(503, 'service_unavailable', $going['error']);
+        }
+
+        api_dry_run_stop('sent', 'erp_invoice_email', array(
+            'invoice_id' => (int) $invoice['id'],
+            'to' => $addresses['addresses'],
+            'official' => $official,
+            'attachments' => array_column($going['files'], 'name'),
+        ));
+    }
 
     $sent = erp_mail_invoice_send((int) $invoice['id'], implode(', ', $addresses['addresses']),
         (string) ($params['subject'] ?? ''), (string) ($params['message'] ?? ''), erp_api_owner()['id']);
@@ -1193,6 +1279,7 @@ function erp_api_invoices_email($params)
         'invoice_id' => (int) $invoice['id'],
         'to' => $addresses['addresses'],
         'official' => (bool) $sent['official'],
+        'attachments' => $sent['attachments'],
     ));
 }
 
@@ -1246,6 +1333,7 @@ function erp_api_order_invoice_cards_gate($order_id, $total, $field)
 {
     if (pg_order_gift_cards_caller_closed()
         && ((int) db_value("SELECT " . pg_order_gift_card_redeemed_sql("'" . (int) $order_id . "'")) >= (int) $total)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/order_payment_refund.php');
         api_orders_payment_cards_gate((int) $order_id, $field);
     }
 }
@@ -1271,7 +1359,7 @@ function erp_api_order_invoice_check($order, $field = null)
         api_fail(409, 'order_invoiced_outside', erp_notice_sentence('order_invoiced_outside'));
     }
 
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
@@ -1489,6 +1577,14 @@ function erp_api_invoices_recurrence($params)
 
     $mode = ((string) ($params['mode'] ?? 'draft') === 'issue') ? 'issue' : 'draft';
 
+    if (($mode === 'issue') && empty($params['confirm_zero_price'])) {
+        $lines = (array) db_items("SELECT product_id, description, unit_price, line_total FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
+
+        if (($refusal = erp_zero_price_refusal($lines, (string) $invoice['currency'], 'sales')) !== '') {
+            api_fail(409, 'zero_price', $refusal, 'confirm_zero_price');
+        }
+    }
+
     api_dry_run_stop('created', 'erp_invoice_recurrence', array(
         'invoice_id' => (int) $invoice['id'],
         'every_months' => $every,
@@ -1502,6 +1598,7 @@ function erp_api_invoices_recurrence($params)
         'first_date' => $first,
         'end_date' => $end,
         'mode' => $mode,
+        'zero_price_ok' => !empty($params['confirm_zero_price']),
     ), erp_api_owner()['id']);
 
     if (empty($started['success'])) {
@@ -1615,9 +1712,18 @@ function erp_api_quote_in($params, $quote)
     $header = erp_api_document_header($params, $kept, 'valid_until', 'valid_until');
 
     if ($sent('lines')) {
-        $lines = erp_api_lines_in($params['lines'], $account_id);
+        $lines = erp_api_lines_in($params['lines'], $account_id, '', 'sales', empty($quote) ? array() : erp_quote_lines($quote));
     } else {
         $lines = (isset($kept['lines']) && is_array($kept['lines'])) ? $kept['lines'] : erp_quote_lines($quote);
+    }
+
+    // Filled here as the save fills it, so a dry run comes to the same total.
+    $typed = $sent('lines') ? array_values((array) $params['lines']) : $lines;
+    $lines = erp_on_behalf_fill_lines($lines, empty($quote) ? array() : erp_quote_lines($quote));
+    $dropped = erp_on_behalf_dropped($typed, $lines);
+
+    if (!empty($dropped)) {
+        api_answer_warnings($dropped);
     }
 
     if (($header['due_date'] !== '') && ($header['due_date'] < $header['issue_date'])) {

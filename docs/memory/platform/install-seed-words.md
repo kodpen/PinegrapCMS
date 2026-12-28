@@ -8,6 +8,7 @@ module: install_seed
 - `pg_install_seed_write($language, $site_name)` runs `pg_install_seed_statements(pg_install_seed_values(...))` on a database loaded from `includes/install/baseline.sql`; false on the first failed query.
 - The words the baseline blanks (`install-baseline-build.md`): the 11 `config` texts; `arrival_dates` AT-ONCE and SDATE (by code); `referral_sources` 6-13 name and code; `contact_groups` 1, 3, 4; `folder` 1 and 284; `product_groups` 31 name, short and full description; `countries` name by code.
 - Not written: codes, `address_name` All_Product_Groups, state and province names (proper names), shipping method names (the region file, IB4b), anything region-bound (IB4).
+- Beside the words, with the last steps: which custom product fields print for the buyer, the shelf off (`commerce/product-fields-printed.md`).
 
 ## Which language does it take?
 - Every text is a `lang(array('string' => ..., 'language' => $code))`: a language with a wording file gets its words, a language without one, or a key it lacks, gets English. A code not in `pg_software_language_codes()` is English.

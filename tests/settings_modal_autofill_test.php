@@ -58,7 +58,7 @@ function test_settings_modal_autofill_script_events_are_no_gesture()
 
 		pg_assert_true($guard !== false, $event . ' from a script is ignored');
 		pg_assert_true($guard < strpos($listener, 'unlatch(event.target);'), $event . ': before it opens a field');
-		pg_assert_true($guard < strpos($listener, 'gesture = Date.now();'), $event . ': before it starts the clock');
+		pg_assert_true($guard < strpos($listener, 'land(controlOf(event.target), '), $event . ': before it starts the clock');
 	}
 
 	$paste = strpos($dialog, "$(el).on('paste drop', function (event) {");
@@ -117,6 +117,10 @@ function test_settings_modal_autofill_code_field_edit_is_the_operators()
 		pg_assert_contains('if (event.isTrusted && inCodeField(event.target)) {', $listener, $event . ' in a code field\'s editor');
 		pg_assert_contains('touched = true;', $listener, $event . ' in a code field marks the pane touched');
 	}
+
+	// A text area in a folded row or a drawer is shut as the pane is painted,
+	// so it is not held either: typing in it left Save disabled.
+	pg_assert_contains("(control.tagName === 'TEXTAREA') && form && (control.form === form) && heldSet && !heldSet.has(control)", $listener, 'an edit in a text area that is not held marks the pane touched');
 
 	$at = strpos($dialog, 'window.pgSettingsAdopt = function (list) {');
 	pg_assert_true($at !== false, 'the dialog publishes pgSettingsAdopt()');

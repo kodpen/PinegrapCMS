@@ -6,7 +6,7 @@
  * desk drawer from a desk row's Edit (and empties it again for Add desk), adds and
  * removes the Set-up rows (services, days off, priority groups) from their
  * <template>s, gives a new service the first free letter and switches the
- * notice texts' tabs. Nothing is saved here: the forms post it all.
+ * notice texts' tabs, and opens the Set-up row the address names. Nothing is saved here: the forms post it all.
  *
  * Loaded with a plain <script src> by the screens; no .min twin.
  *
@@ -30,6 +30,18 @@
         drawer.classList.toggle('drawer-end', !phone.matches);
         drawer.classList.toggle('drawer-bottom', phone.matches);
         window.pgUI.drawer.show(drawer);
+    }
+
+    // An address naming a Set-up row (#pg-fold-keep, from the settings' keep
+    // periods) opens that row and scrolls to it.
+    function openNamedRow() {
+        var name = String(window.location.hash || '').slice(1);
+        var row = /^pg-fold-[a-z0-9-]+$/.test(name) ? document.getElementById(name) : null;
+
+        if (row && window.pgSettingsFoldReveal) {
+            window.pgSettingsFoldReveal(row);
+            row.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
     }
 
     function freeLetter(list) {
@@ -61,12 +73,28 @@
         });
     }
 
+    // A drawer opened from its button starts empty: what a refused add left
+    // in it, or was typed before Cancel, goes. A number starts at its least.
+    function emptyDrawer(drawer) {
+        drawer.querySelectorAll('input:not([type="hidden"]), select').forEach(function (field) {
+            if (field.tagName === 'SELECT') {
+                field.selectedIndex = 0;
+            } else if (field.type === 'checkbox') {
+                field.checked = false;
+            } else {
+                field.value = field.type === 'number' ? field.min : '';
+            }
+        });
+    }
+
     document.addEventListener('click', function (event) {
         var opener = event.target.closest('[data-pg-queue-drawer]');
         if (opener) {
             var target = document.getElementById(opener.getAttribute('data-pg-queue-drawer'));
             if (target && target.hasAttribute('data-pg-queue-desk-drawer')) {
                 fillDeskDrawer(target, null);
+            } else if (target && target.hasAttribute('data-pg-queue-empty')) {
+                emptyDrawer(target);
             }
             openDrawer(target);
             return;
@@ -124,5 +152,6 @@
     // pgUI comes with the footer, after this script.
     window.addEventListener('load', function () {
         document.querySelectorAll('dialog[data-open]').forEach(openDrawer);
+        openNamedRow();
     });
 })();

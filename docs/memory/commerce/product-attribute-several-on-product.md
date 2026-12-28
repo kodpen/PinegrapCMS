@@ -5,7 +5,8 @@ module: product_several_options
 ---
 
 ## Where does a person give a product several options?
-- Create and Edit Product, card "Product Attributes" (on Create "Variants"), under the plain attributes: a list of ticks for each marked attribute that has options (`includes/forms/product_several_form.php`, `assets/js/product_several.js`). A list of more than 12 options has a search, All / Chosen and the chosen ones as tags, the look of "Products to Include" ([[product-group-ease-round]]). "Add Option" makes a new option at once.
+- Create and Edit Product, card "Product Attributes" (on Create "Variants"), under the plain attributes: a list of ticks for each marked attribute that has options (`includes/forms/product_several_form.php`, `assets/js/product_several.js`). Over 12 options: a search, All / Chosen, the chosen as tags, the look of "Products to Include" ([[product-group-ease-round]]).
+- A quality of one option on Create: `edit-product-attribute-kinds.md`.
 - They are plain posted check boxes, `several_options[]`, and never reach `variants_json`: on Create Product they make no combination, and every variant of the new set gets the same ticks. `several_shown` names the attributes drawn as ticks, `several_were` the options the product had when the screen opened.
 - A list field must be named in `pg_pb_list_fields()`, or every save is refused.
 

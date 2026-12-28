@@ -69,7 +69,12 @@ function ws_assist_up_types()
         // A comment published or hidden, answered, or deleted.
         'comment' => array(
             'label'   => lang('Comment'),
+            'area'    => 'pages', 'hint' => 'show, hide, reply',
             'right'   => '',
+            // Read with the scope of GET /comments; proposed with the
+            // Workspace's own, since a person decides it.
+            'scope'   => 'comments:read',
+            'propose' => 'workspace:read',
             'tag'     => '',
             'table'   => 'comments',
             'actions' => array('update', 'delete'),
@@ -83,6 +88,7 @@ function ws_assist_up_types()
         // An address of the 404 log sent on to a page of the site.
         'redirect' => array(
             'label'   => lang('Redirection'),
+            'area'    => 'pages', 'hint' => 'address not found, id from read_report',
             'right'   => '',
             'tag'     => '',
             'table'   => 'not_found_log',
@@ -91,6 +97,7 @@ function ws_assist_up_types()
             'fields'  => array(
                 'page' => array('int', array(0, 2147483647), lang('Page'), '__page'),
             ),
+            'guide'   => 'Sends an address that answers 404 on to a page: update with the id of that address in read_report not_found (search) makes the redirect; page is the page\'s id, 0 takes it away',
         ),
     );
 }
@@ -252,8 +259,8 @@ function ws_assist_up_allowed($viewer, $type, $record_id)
     $open = null;
 
     if (($type === 'comment') && ((int) $record_id > 0)) {
-        $folder = db_value("SELECT p.page_folder FROM comments c JOIN page p ON p.page_id = c.page_id WHERE c.id = '" . (int) $record_id . "'");
-        $open = ($folder !== null) && ($folder !== false) && ws_viewer_folder_open($viewer, (int) $folder);
+        $page = db_item("SELECT p.page_id, p.page_folder FROM comments c JOIN page p ON p.page_id = c.page_id WHERE c.id = '" . (int) $record_id . "'");
+        $open = is_array($page) && $page && pg_page_person_edit_access($page['page_id'], $page['page_folder'], $viewer['id'], $viewer['role']);
     }
 
     return ws_assist_up_allowed_decision((string) $type, (int) ($viewer['role'] ?? 9), $open);
@@ -824,8 +831,10 @@ function ws_assist_up_page_name($page_id)
  */
 function ws_assist_up_sources($actor, $folders)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
     ws_assist_up_load();
-    $in = ws_assist_up_folders_sql('page_folder', $folders);
+    $in = pg_page_judged_folder_sql($folders);
     $group = lang('Site upkeep');
     $out = array();
 
@@ -864,16 +873,17 @@ function ws_assist_up_sources($actor, $folders)
             'review'  => '',
             'table'   => 'page',
             'id'      => 'page.page_id',
-            'where'   => ws_assist_up_folders_sql('page.page_folder', $folders) . " AND (page.seo_flags & " . WS_ASSIST_UP_SEO_FLAGS . ") <> 0",
+            'where'   => $in . " AND (page.seo_flags & " . WS_ASSIST_UP_SEO_FLAGS . ") <> 0",
             'changed' => 'page.page_timestamp',
         ));
         $fields = $seo['fields'];
         $seo['fields'] = function ($actor, $id) use ($fields) {
             $read = $fields($actor, $id);
-            $page = db_item("SELECT page_title, page_meta_description, seo_flags FROM page WHERE page_id = '" . (int) $id . "'");
+            $page = db_item("SELECT page_title, page_meta_description, seo_flags, seo_analysis_current FROM page WHERE page_id = '" . (int) $id . "'");
 
             if (is_array($read) && is_array($page)) {
-                $read['seo_problems'] = ws_assist_up_seo_problems((int) $page['seo_flags'], (string) $page['page_title'], (string) $page['page_meta_description']);
+                // Found before the page's last change, they may be gone.
+                $read['seo_problems'] = ((int) $page['seo_analysis_current'] !== 1) ? array(lang('Not analysed since the last change.')) : ws_assist_up_seo_problems((int) $page['seo_flags'], (string) $page['page_title'], (string) $page['page_meta_description']);
             }
 
             return $read;
@@ -916,19 +926,6 @@ function ws_assist_up_sources($actor, $folders)
     }
 
     return $out;
-}
-
-/**
- * The condition "in these folders" on a folder column; none matches no
- * row. Pure.
- *
- * @param string $column the qualified page_folder column
- * @param int[]  $folders
- * @return string
- */
-function ws_assist_up_folders_sql($column, $folders)
-{
-    return empty($folders) ? '0 = 1' : $column . " IN ('" . implode("', '", array_map('intval', (array) $folders)) . "')";
 }
 
 /**
@@ -1007,7 +1004,7 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
     if ($type === 'redirect') {
         $to = ((string) ($about['to'] ?? '') !== '') ? ' → ' . (string) $about['to'] : '';
 
-        return lang('Redirection') . $to . ' · ' . lang(array('string' => 'asked for {var:1} times', 'vars' => (int) ($about['hits'] ?? 0)));
+        return lang('Redirection') . $to . ' · ' . lang(array('string' => 'asked for {var:1} time{suffix:1}', 'vars' => (int) ($about['hits'] ?? 0), 'suffix' => ((int) ($about['hits'] ?? 0) === 1) ? '' : 's'));
     }
 
     if (($type === 'page') && !empty($by) && (array_diff(array_keys($by), array('title', 'meta_description')) === array())) {
@@ -1015,7 +1012,7 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
 
         foreach (array('title' => lang('title'), 'meta_description' => lang('description')) as $name => $word) {
             if (isset($by[$name])) {
-                $parts[] = $word . ' ' . mb_strlen((string) ($by[$name]['from'] ?? '')) . ' → ' . lang(array('string' => '{var:1} characters', 'vars' => mb_strlen((string) ($by[$name]['to'] ?? ''))));
+                $parts[] = $word . ' ' . mb_strlen((string) ($by[$name]['from'] ?? '')) . ' → ' . lang(array('string' => '{var:1} character{suffix:1}', 'vars' => mb_strlen((string) ($by[$name]['to'] ?? '')), 'suffix' => (mb_strlen((string) ($by[$name]['to'] ?? '')) === 1) ? '' : 's'));
             }
         }
 
@@ -1036,6 +1033,7 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
 function ws_assist_up_change_label($row)
 {
     $type = (string) $row['record_type'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $store = function_exists('ws_ai_store_card_type') ? ws_ai_store_card_type($type, (string) ($row['action'] ?? 'update')) : '';
 
     if ($store !== '') {
@@ -1091,6 +1089,8 @@ function ws_assist_up_record_label($type, $id)
     if ($type === 'redirect') {
         return '/' . (string) db_value("SELECT path FROM not_found_log WHERE id = '" . (int) $id . "'");
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     if ($type === 'booking') {
         return ws_ai_agenda_booking_label((int) $id);
@@ -1159,5 +1159,5 @@ function ws_assist_up_diff_notes($type, $record)
         return array(array(lang('Comment:'), '"' . trim((string) $record['message']) . '" · ' . pg_comment_display_name((string) $record['name']), ''));
     }
 
-    return ($type === 'redirect') ? array(array(lang('Asked for:'), lang(array('string' => '{var:1} times', 'vars' => (int) $record['hit_count'])), '')) : array();
+    return ($type === 'redirect') ? array(array(lang('Asked for:'), lang(array('string' => '{var:1} time{suffix:1}', 'vars' => (int) $record['hit_count'], 'suffix' => ((int) $record['hit_count'] === 1) ? '' : 's')), '')) : array();
 }

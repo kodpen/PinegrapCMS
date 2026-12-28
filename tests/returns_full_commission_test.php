@@ -77,7 +77,7 @@ function test_returns_full_commission_line()
 function test_returns_full_commission_runs_after_the_refund()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
-	$start = strpos($source, 'function pg_return_refund($return_id');
+	$start = strpos($source, 'function pg_return_refund_book(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
 	$commit = strpos($body, 'erp_tx_commit()');

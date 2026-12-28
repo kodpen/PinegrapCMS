@@ -755,6 +755,7 @@ function ws_canvas_key_op($doc, $op)
         return $doc;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $at = ws_canvas_layer_index($doc, $op['layer']);
 
     if ($at < 0) {
@@ -1289,6 +1290,7 @@ function ws_canvas_attach_keep($before, $doc)
 function ws_canvas_attach_op($doc, $op)
 {
     $layers = (isset($doc['layers']) && is_array($doc['layers'])) ? $doc['layers'] : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $at = ws_canvas_layer_index($doc, $op['layer'] ?? null);
 
     if ($at < 0) {
@@ -1531,6 +1533,7 @@ function ws_canvas_follow_keys($layer, $samples)
 function ws_canvas_follow_op($doc, $op)
 {
     $layers = (isset($doc['layers']) && is_array($doc['layers'])) ? $doc['layers'] : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $at = ws_canvas_layer_index($doc, $op['layer'] ?? null);
 
     if ($at < 0) {
@@ -1803,6 +1806,7 @@ function ws_canvas_sound_of_clip($layer, $id, $offset)
  */
 function ws_canvas_sound_detach_op($doc, $op, $origin)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $at = ws_canvas_layer_index($doc, $op['layer'] ?? null);
 
     if ($at < 0) {

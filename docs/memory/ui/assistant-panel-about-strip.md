@@ -7,7 +7,7 @@ module: assistant_panel
 ## How is the strip laid out?
 - `.pg-assistant-about` is a flex item (`flex: none`) between the Context row and the talk's scroller `.pg-assistant-talk` (`flex: 1`), so the talk always starts at the strip's bottom edge, at any width and line count. No height or offset is set by script.
 - It ends with 8 px of room and an inset bottom line (`box-shadow: inset 0 -1px 0 var(--pg-border-color)`), as the head does. The tag "Asking about" and Remove keep to the first line (`align-items: flex-start`).
-- Drawn by `drawAbout()` in `assets/js/pg_assistant_talk.js`, so the panel column, the Workspace's assistant view, the image editor's Assistant tab and the Design examples' talk sample share it.
+- Drawn by `drawAbout()` in `assets/js/pg_assistant_talk.js`, so the panel column, the image editor's Assistant tab and the Design examples' talk sample share it.
 
 ## What happens with a long line?
 - The words (`.pg-assistant-about-name`) fold to three lines (`.is-clamped`, `-webkit-line-clamp: 3`). Under them the look's `.pg-gather-toggle` reads "More" with a chevron, and "Less" when it is open (`aria-expanded`, `aria-controls` on the name). The words are `about_more` / `about_less` of `pg_assistant_panel_words()`.

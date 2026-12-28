@@ -17,6 +17,7 @@
  */
 
 function get_search_results($properties) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
 
     $page_id = $properties['page_id'];
     $editable = $properties['editable'];
@@ -125,6 +126,9 @@ function get_search_results($properties) {
             $catalog_items = pg_shop_rows_pictures($catalog_items);
         }
 
+        // Who may view each page found below.
+        $may_view = pg_page_view_checker(true);
+
         // If the search type is simple, then get results in that way.
         if (SEARCH_TYPE == 'simple') {
 
@@ -159,7 +163,7 @@ function get_search_results($properties) {
             foreach ($featured_items as $key => $item) {
                 // If the visitor does not have view access to the page,
                 // then remove page from the array and continue to next one.
-                if (!check_view_access($item['folder_id'], true)) {
+                if (!$may_view($key, $item['folder_id'])) {
                     unset($featured_items[$key]);
                     continue;
                 }
@@ -182,75 +186,28 @@ function get_search_results($properties) {
             $featured_page_id_list = get_page_id_list_for_sql(array_keys($featured_items));
 
             // get all pages that are not already featured
+            $styles = array();
             $result = mysqli_query(db::$con, "SELECT page_id, page_name, page_folder, page_title, page_meta_description, page_style FROM page LEFT JOIN folder ON page.page_folder = folder.folder_id WHERE page_search = 1 and page_id NOT IN (" . $featured_page_id_list . ")" . $sql_live_pages) or output_error('Query failed');
             while($row = mysqli_fetch_array($result))
             {
-                $this_page_id = $row['page_id'];
-                $page_name = $row['page_name'];
-                $page_folder = $row['page_folder'];
-                $page_title = $row['page_title'];
-                $page_meta_description = $row['page_meta_description'];
-                $style_id = $row['page_style'];
-
                 // This is the same check the featured area above makes, so that both halves
                 // of one set of results agree on who may see a page. The check this replaced
                 // only understood "private" folders, so the name, title and description of a
                 // page in a membership folder were published to a visitor who is not a
                 // member.
-                if (check_view_access($page_folder, true)) {
+                if ($may_view($row['page_id'], $row['page_folder'])) {
                     // store page name and title
-                    $pages_info[$this_page_id]['name'] = $page_name;
-                    $pages_info[$this_page_id]['title'] = $page_title;
-                    $pages_info[$this_page_id]['meta_description'] = $page_meta_description;
+                    $pages_info[$row['page_id']] = array(
+                        'name' => $row['page_name'],
+                        'title' => $row['page_title'],
+                        'meta_description' => $row['page_meta_description']);
 
-                    // If the page does not have a style set, then get style from folder.
-                    if (!$style_id) {
-                        $style_id = get_style($page_folder);
-                    }
-
-                    // Get the collection from the style, so that we know what collection
-                    // of page regions to get.
-                    $collection = db_value("SELECT collection FROM style WHERE style_id = '$style_id'");
-
-                    // If we could not find a collection for whatever reason, then just set the collection to "a".
-                    if ($collection == '') {
-                        $collection = 'a';
-                    }
-
-                    // get all page regions for page
-                    // A page whose content moved into its designer tree no
-                    // longer reads its rows.
-                    $db_query = "SELECT pregion_id, pregion_content FROM pregion
-                                 WHERE (pregion_page = ?) AND (collection = ?)
-                                   AND " . pg_page_region_read_sql();
-                    $result_2 = db_q($db_query, array((string) $this_page_id, (string) $collection)) or output_error('Query failed');
-                    while($row = mysqli_fetch_array($result_2)) {
-                        $pregion_content = $row['pregion_content'];
-                        
-                        // increment rating depending on how many times the query is found (case-insensitive)
-                        $increment_value = mb_substr_count(mb_strtolower($pregion_content), mb_strtolower($query));
-                        
-                        if($increment_value != 0) {
-                            $pages[$this_page_id] = (isset($pages[$this_page_id]) ? $pages[$this_page_id] : 0) + $increment_value;
-                        }
-                    }
-
-                    // A visual designer page keeps its words in its tree and
-                    // in the shared components it places, a converted common
-                    // region among them.
-                    $page_tree = pg_page_tree_json($this_page_id);
-                    if ($page_tree !== '') {
-                        $increment_value = mb_substr_count(
-                            mb_strtolower(pg_tree_search_plain_text(json_decode($page_tree, true), pg_tree_search_components())),
-                            mb_strtolower($query));
-
-                        if ($increment_value != 0) {
-                            $pages[$this_page_id] = (isset($pages[$this_page_id]) ? $pages[$this_page_id] : 0) + $increment_value;
-                        }
-                    }
+                    $styles[$row['page_id']] = array('style' => (int) $row['page_style'], 'folder' => (int) $row['page_folder']);
                 }
             }
-            
+
+            $pages = pg_search_simple_matches($styles, $query);
+
             // Get the pages that are not promoted on this query but still mention it inside
             // one of their keywords, so that searching for "tasarim" also reaches a page
             // tagged with "web tasarim".
@@ -277,7 +234,7 @@ function get_search_results($properties) {
                 $page_meta_description = $row['page_meta_description'];
 
                 // Same access check as the two result sets above.
-                if (check_view_access($page_folder, true)) {
+                if ($may_view($this_page_id, $page_folder)) {
                     // if this page is not already in the primary or pages arrays then add it
                     if ((array_key_exists($this_page_id, $featured_items) == FALSE) && (array_key_exists($this_page_id, $pages) == FALSE)) {
                         // store page name and title
@@ -333,7 +290,7 @@ function get_search_results($properties) {
                 // Testing for private folders alone let comments on membership
                 // pages count towards the ranking, which told an anonymous
                 // visitor whether a word appears in them.
-                if (check_view_access($comment['page_folder'], true)) {
+                if ($may_view($comment['page_id'], $comment['page_folder'])) {
                     // increment rating depending on how many times the query is found (case-insensitive)
                     $increment_value = mb_substr_count(mb_strtolower($comment['name']), mb_strtolower($query));
                     $increment_value = $increment_value + mb_substr_count(mb_strtolower($comment['message']), mb_strtolower($query));
@@ -398,6 +355,18 @@ function get_search_results($properties) {
                     (USER_LOGGED_IN == false)
                     || (USER_ROLE == 3)
                 ) {
+                    // Who may view a draft is asked page by page.
+                    $draft_folder_id = pg_page_draft_folder_id(false);
+                    $viewable_drafts = array();
+
+                    if (($draft_folder_id > 0) && USER_LOGGED_IN && in_array($draft_folder_id, $folders)) {
+                        foreach (db_items("SELECT page_id FROM page WHERE page_folder = '$draft_folder_id'") as $draft) {
+                            if ($may_view($draft['page_id'], $draft_folder_id)) {
+                                $viewable_drafts[] = (int) $draft['page_id'];
+                            }
+                        }
+                    }
+
                     // Loop through folders in order to remove ones that visitor does not have access to.
                     foreach ($folders as $key => $folder_id) {
                         if (check_view_access($folder_id, $always_grant_access_for_registration_and_guest = true) == false) {
@@ -424,6 +393,14 @@ function get_search_results($properties) {
                     }
 
                     $sql_where_folders .= "(search_items.folder_id = '" . $folder_id . "')";
+
+                    if (isset($draft_folder_id) && ($folder_id == $draft_folder_id)) {
+                        $sql_where_folders .= " AND (search_items.page_id = 0)";
+                    }
+                }
+
+                if (!empty($viewable_drafts)) {
+                    $sql_where_folders .= " OR ((search_items.folder_id = '$draft_folder_id') AND (search_items.page_id IN (" . implode(', ', $viewable_drafts) . ")))";
                 }
 
                 $sql_where_folders .= ")";
@@ -582,6 +559,11 @@ function get_search_results($properties) {
                     // The price before the discount of every product listed,
                     // read for the whole list at once, as the Catalog page does.
                     $reference_prices = pg_price_reference_catalog_items($catalog_items, $discounted_product_prices);
+
+                    // Their addresses and price ranges, and the name of the
+                    // page they open on, read once for the list.
+                    $items_read = pg_catalog_items_read($catalog_items);
+                    $catalog_detail_page_name = $catalog_detail_page_id ? get_page_name($catalog_detail_page_id) : '';
                     
                     $output_catalog_items .= '<div class="software_catalog_search_results">';
 
@@ -594,7 +576,7 @@ function get_search_results($properties) {
                         
                         // if there is a catalog detail page selected, then output link to catalog detail page
                         if ($catalog_detail_page_id != 0) {
-                            $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path(get_page_name($catalog_detail_page_id))) . '/' . h(encode_url_path(get_catalog_item_address_name_from_id($item['id'], $item['type']))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                            $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
                             $output_link_end = '</a>';
                         }
                         
@@ -639,7 +621,7 @@ function get_search_results($properties) {
                             // this product group is appearing in search results, so we know it has a select display type
                             $item['display_type'] = 'select';
                             
-                            $price_range = pg_price_range_shown(get_price_range($item['id'], $discounted_product_prices));
+                            $price_range = pg_price_range_shown(get_price_range($item['id'], $discounted_product_prices, $items_read['groups']));
                             
                             // if there are non-donation products in product group, then output price range
                             if ($price_range['non_donation_products_exist'] == true) {
@@ -771,7 +753,7 @@ function get_search_results($properties) {
                 $output_heading = '<div class="search_results_heading" style="font-weight: bold">' . lang('Please enter keyword(s) or phrase to search.') . '</div>';
             }
 
-            return
+            return pg_shop_html_with_texts(
                 '<div class="software_search_results">
                     <div class="search_results_search">
                         <form class="mobile_align_left" action="" method="get" style="text-align: right; margin: 0em 0em 1em 0em">
@@ -789,7 +771,7 @@ function get_search_results($properties) {
                     ' . $output_featured_items . '
                     ' . $output_catalog_items . '
                     ' . $output_results . '
-                </div>';
+                </div>');
 
         // Otherwise search is set to simple in the site settings, so do that type of search.
         } else {
@@ -865,6 +847,11 @@ function get_search_results($properties) {
                     // The price before the discount of every product listed,
                     // read for the whole list at once, as the Catalog page does.
                     $reference_prices = pg_price_reference_catalog_items($catalog_items, $discounted_product_prices);
+
+                    // Their addresses and price ranges, and the name of the
+                    // page they open on, read once for the list.
+                    $items_read = pg_catalog_items_read($catalog_items);
+                    $catalog_detail_page_name = $catalog_detail_page_id ? get_page_name($catalog_detail_page_id) : '';
                     
                     $output_catalog_items = '';
                     $row_count = 1;
@@ -876,7 +863,7 @@ function get_search_results($properties) {
                         
                         // if there is a catalog detail page selected, then output link to catalog detail page
                         if ($catalog_detail_page_id != 0) {
-                            $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path(get_page_name($catalog_detail_page_id))) . '/' . h(encode_url_path(get_catalog_item_address_name_from_id($item['id'], $item['type']))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                            $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
                             $output_link_end = '</a>';
                         }
                         
@@ -921,7 +908,7 @@ function get_search_results($properties) {
                             // this product group is appearing in search results, so we know it has a select display type
                             $item['display_type'] = 'select';
                             
-                            $price_range = pg_price_range_shown(get_price_range($item['id'], $discounted_product_prices));
+                            $price_range = pg_price_range_shown(get_price_range($item['id'], $discounted_product_prices, $items_read['groups']));
                             
                             // if there are non-donation products in product group, then output price range
                             if ($price_range['non_donation_products_exist'] == true) {
@@ -1028,10 +1015,10 @@ function get_search_results($properties) {
                 }
             }
 
-            return
+            return pg_shop_html_with_texts(
                 '<div class="software_search_results">
                     ' . $search_content . '
-                </div>';
+                </div>');
 
         }
 
@@ -1076,12 +1063,15 @@ function get_search_results($properties) {
                 $discounted_product_prices = get_discounted_product_prices();
                 pg_market_prices_read($catalog_items);
 
+                // Their addresses and price ranges, read together.
+                $items_read = pg_catalog_items_read($catalog_items);
+
                 // Loop through the catalog items in order to prepare more info.
                 foreach ($catalog_items as $key => $item) {
                     $item['url'] = '';
 
                     if ($catalog_detail_page_id) {
-                        $item['url'] = $url . encode_url_path(get_catalog_item_address_name_from_id($item['id'], $item['type'])) . $query_string;
+                        $item['url'] = $url . encode_url_path(pg_catalog_items_address($items_read, $item)) . $query_string;
                     }
 
                     $item['image_url'] = '';
@@ -1097,7 +1087,7 @@ function get_search_results($properties) {
                         // this product group is appearing in search results, so we know it has a select display type
                         $item['display_type'] = 'select';
                         
-                        $price_range = get_price_range($item['id'], $discounted_product_prices);
+                        $price_range = get_price_range($item['id'], $discounted_product_prices, $items_read['groups']);
 
                         $item['price_range'] = $price_range;
                         $price_range = pg_price_range_shown($price_range);
@@ -1230,4 +1220,58 @@ function get_search_results($properties) {
             </div>';
 
     }
+}
+
+/**
+ * How many times each page says the searched words, without regard to letter
+ * case: in its page regions, and in the design of a visual designer page with
+ * the shared components it places, a converted common region among them. The
+ * pages are read a number at a time, never one by one, and never all at once:
+ * a design can be some hundred kilobytes.
+ *
+ * @param array  $pages page id => array(style: its own style or 0, folder)
+ * @param string $query
+ * @return array page id => matches, in the order given, without those of none
+ */
+function pg_search_simple_matches(array $pages, $query)
+{
+    $matches = array_fill_keys(array_keys($pages), 0);
+    $words = mb_strtolower($query);
+
+    $by_collection = array();
+
+    foreach (pg_search_page_collections($pages) as $page_id => $collection) {
+        $by_collection[$collection][] = (int) $page_id;
+    }
+
+    foreach ($by_collection as $collection => $page_ids) {
+        foreach (array_chunk($page_ids, 100) as $ids) {
+            // A page whose content moved into its designer tree no longer
+            // reads its rows.
+            $result = db_q("SELECT pregion_page, pregion_content FROM pregion
+                WHERE (pregion_page IN (" . implode(',', $ids) . ")) AND (collection = ?)
+                  AND " . pg_page_region_read_sql(), array((string) $collection)) or output_error('Query failed');
+
+            while ($row = mysqli_fetch_assoc($result)) {
+                $matches[$row['pregion_page']] += mb_substr_count(mb_strtolower($row['pregion_content']), $words);
+            }
+        }
+    }
+
+    foreach (array_chunk(array_map('intval', array_keys($pages)), 25) as $ids) {
+        $result = db_q("SELECT page.page_id, " . pg_page_tree_sql_expr() . " AS tree
+            FROM page
+            INNER JOIN style ON page.page_style = style.style_id
+            WHERE page.page_id IN (" . implode(',', $ids) . ")") or output_error('Query failed');
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            if ((string) $row['tree'] !== '') {
+                $matches[$row['page_id']] += mb_substr_count(
+                    mb_strtolower(pg_tree_search_plain_text(json_decode($row['tree'], true), pg_tree_search_components())),
+                    $words);
+            }
+        }
+    }
+
+    return array_filter($matches);
 }

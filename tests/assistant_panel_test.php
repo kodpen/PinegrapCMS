@@ -98,7 +98,7 @@ function test_assistant_panel_open_stamp_for_the_answer_writer()
 	foreach (array('pg_assistant_talk_open', 'pg_assistant_talk_send', 'pg_assistant_talk_attach', 'pg_assistant_talk_sync') as $function) {
 		pg_assert_contains('pg_assistant_panel_mark((int) $viewer[\'id\'], true);', pg_test_function_source($function), $function . ' refreshes it');
 	}
-	pg_assert_contains("if (pg_assistant_panel_place(\$request['place'] ?? '') === 'panel') {\n        pg_assistant_panel_mark(", pg_test_function_source('pg_assistant_talk_send'), 'the dashboard card\'s line does not: the card opens the column itself');
+	pg_assert_contains("if (ws_talk_screen_place(pg_assistant_panel_place(\$request['place'] ?? ''))) {\n        pg_assistant_panel_mark(", pg_test_function_source('pg_assistant_talk_send'), 'the dashboard card\'s line does not: the card opens the column itself');
 }
 
 function test_assistant_panel_studio_tab_keeps_the_stamp()
@@ -191,7 +191,7 @@ function test_assistant_panel_header_prints_the_state()
 	pg_assert_contains('data-pg-assistant-failed="An error occurred.">', $open, 'printed open');
 	pg_assert_contains('data-pg-assistant-failed="An error occurred." hidden>', $shut, 'printed shut');
 	pg_assert_contains('<h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">Assistant</h2>', $open, 'its title');
-	pg_assert_contains('aria-label="Open in Workspace"', $open, 'Open in Workspace');
+	pg_assert_false(strpos($open, 'Open in Workspace') !== false, 'no way out to a talk of the Workspace\'s own');
 	pg_assert_contains('<span class="pg-assistant-more"></span>', $open, 'the place of More');
 	pg_assert_contains('pg-assistant-close', $open, 'Close');
 	pg_assert_contains('pg-assistant-back', $open, 'the phone\'s back arrow');
@@ -213,6 +213,7 @@ function test_assistant_panel_actions_gate()
 		'assistant_talk_attach' => array('pg_panel_assistant_talk_attach', true),
 		'assistant_talk_sync'   => array('pg_panel_assistant_talk_sync', false),
 		'assistant_talk_stop'   => array('pg_panel_assistant_talk_stop', true),
+		'assistant_talk_short'  => array('pg_panel_assistant_talk_short', true),
 	);
 
 	foreach ($expected as $name => $row) {
@@ -226,7 +227,7 @@ function test_assistant_panel_actions_gate()
 	}
 	require_once(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php');
 
-	foreach (array('pg_panel_assistant_panel_state', 'pg_panel_assistant_talk_open', 'pg_panel_assistant_talk_send', 'pg_panel_assistant_talk_attach', 'pg_panel_assistant_talk_sync', 'pg_panel_assistant_talk_stop') as $handler) {
+	foreach (array('pg_panel_assistant_panel_state', 'pg_panel_assistant_talk_open', 'pg_panel_assistant_talk_send', 'pg_panel_assistant_talk_attach', 'pg_panel_assistant_talk_sync', 'pg_panel_assistant_talk_stop', 'pg_panel_assistant_talk_short') as $handler) {
 		$body = pg_test_function_source($handler);
 		pg_assert_true(strpos($body, 'pg_panel_assistant_session();') < strpos($body, 'validate_token();'), $handler . ': the session, then the token');
 		pg_assert_true(strpos($body, 'validate_token();') < strpos($body, 'pg_panel_assistant_gate('), $handler . ': the token before anything is read');
@@ -318,12 +319,8 @@ function test_assistant_panel_attach_from_the_file_manager()
 	pg_assert_contains('((file && !file.library) ? sendFile(request, file) : send(request))', $talk, 'a copy goes by its id, not as a form part');
 }
 
-function test_assistant_panel_workspace_picker_and_ring()
+function test_assistant_panel_ring_and_picker_list()
 {
-	// The picker in the Workspace opens the other talk in place.
-	$workspace = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	pg_assert_contains("onPick: function (key) {\n                        self.showAssistant(key);", $workspace);
-
 	// The ring's hole is see-through: no ground laid over a pie.
 	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend_assistant_context.src.css');
 	$after = substr($css, strpos($css, '.pg-assistant-ring::after {'), 600);
@@ -377,7 +374,7 @@ function test_assistant_panel_talk_lines()
 function test_assistant_panel_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
+	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_memory.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_chain.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_watch_switch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
 
 	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
 	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
@@ -392,7 +389,7 @@ function test_assistant_panel_script()
 	pg_assert_contains('talk.focus();', $panel);
 	pg_assert_contains('back.focus();', $panel);
 	pg_assert_contains('window.matchMedia("(max-width: 1199.98px)")', $panel);
-	pg_assert_contains('!covering || !covering.matches', $panel, 'never the docked column');
+	pg_assert_contains('|| !over()) {', $panel, 'never the docked column');
 
 	// The talk is a log; a new answer is said once.
 	pg_assert_contains('log.setAttribute("role", "log");', $talk);
@@ -460,9 +457,10 @@ function test_assistant_panel_folds_lines_asked_elsewhere()
 		array('fold', 'Studio · About', array(4)),
 		array('line', 5),
 		array('line', 6),
-		array('fold', 'Workspace', array(7)),
-		array('fold', 'Workspace', array(8, 9)),
-	), json_decode($out[0] ?? '', true), 'a run of one place is one row, a line with no place stays with its run, the panel\'s own lines stand, a new day starts a new row');
+		array('line', 7),
+		array('line', 8),
+		array('line', 9),
+	), json_decode($out[0] ?? '', true), 'a run of one place is one row, a line with no place stays with its run, the panel\'s own lines and the Workspace\'s stand, a new day starts a new row');
 	pg_assert_same(9, json_decode($out[1] ?? '', true), 'a holder with no place of its own folds nothing');
 }
 
@@ -495,7 +493,7 @@ function test_assistant_panel_send_keeps_words_typed_meanwhile()
 	pg_assert_same(1, substr_count($talk, 'field.value = "";'), 'emptied in one place only, whatever it holds');
 	pg_assert_contains('function clearSent(text) {', $talk, 'one helper empties it');
 	pg_assert_contains('if (field.value.trim() === text) {', $talk, 'only while it still holds the sent words');
-	pg_assert_same(2, substr_count($talk, 'clearSent(text);'), 'after a line and after a command');
+	pg_assert_same(4, substr_count($talk, 'clearSent(text);'), 'after a line, a command, /history and /delete');
 }
 
 function test_assistant_panel_try_again_takes_up_go_on()
@@ -634,7 +632,7 @@ function test_assistant_panel_log_gives_the_room_between_its_parts()
 	foreach (array('steps', 'wait', 'card', 'failed') as $part) {
 		pg_assert_false(in_array('.pg-assistant-' . $part, $left_out, true), $part . ' has the room');
 	}
-	foreach (array('line', 'day', 'place', 'mark', 'folded', 'earlier', 'empty', 'quiet') as $part) {
+	foreach (array('line', 'day', 'place', 'folded', 'earlier', 'empty', 'quiet') as $part) {
 		pg_assert_true(in_array('.pg-assistant-' . $part, $left_out, true), $part . ' keeps its own');
 	}
 
@@ -647,4 +645,43 @@ function test_assistant_panel_log_gives_the_room_between_its_parts()
 	pg_assert_true((bool) preg_match('/\.pg-assistant-log > \.pg-assistant-steps \+ \.pg-assistant-wait\s*\{\s*margin-top:\s*10px;/', $css), 'one turn');
 	pg_assert_contains(".pg-assistant-line-me + .pg-assistant-quiet {\n  margin-top: var(--pg-assistant-gap);", $css);
 	pg_assert_contains(".pg-assistant-answer > :first-child {\n  margin-top: 0;", $css);
+}
+
+// The line under the box: idle, at work, and while the day's allowance holds
+// the question, when nothing works. The Studio's tab says the same.
+function test_assistant_panel_box_says_that_the_question_waits()
+{
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$studio = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
+	pg_assert_same('Your question waits. What you write is taken into it.', pg_assistant_panel_words()['hint_waiting'] ?? '');
+	pg_assert_contains("'hint_waiting'   => lang('Your question waits. What you write is taken into it.')", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_ai.php'));
+	pg_assert_contains("el.hint.textContent = t((runs && runs.waits) ? 'hint_waiting' : 'hint_working');", $studio);
+
+	// Outside the branch that runs only when Stop comes or goes: a question
+	// that begins to run keeps Stop and changes its words.
+	pg_assert_same(1, preg_match('/hintMark\.hidden = joins;\s+\}\s+hintText\.textContent = boxHint\(joins, held \|\| waitsFor, words\);/', $talk));
+	pg_assert_same(1, preg_match('/^    function boxHint\(.*?^    \}$/ms', $talk, $found));
+
+	$out = array();
+	$status = 1;
+	@exec('node -e ' . escapeshellarg($found[0] . ' var w = {hint: "idle", hint_working: "works", hint_waiting: "waits"}; console.log([boxHint(false, "", w), boxHint(true, "", w), boxHint(true, "Waiting: until 00:00", w), boxHint(false, "Waiting: until 00:00", w)].join());') . ' 2>&1', $out, $status);
+
+	if ($status !== 127) {
+		pg_assert_same('idle,works,waits,idle', implode('', $out));
+	}
+}
+
+function test_assistant_panel_box_stays_open_while_it_works()
+{
+	$words = pg_assistant_panel_words();
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	pg_assert_same('The assistant is working. What you write is taken into the work.', $words['hint_working']);
+	pg_assert_same('Waiting for the next step', $words['added_waiting']);
+	pg_assert_same('Taken into the work', $words['added_taken']);
+	pg_assert_contains('var joins = busy();', $talk, 'every assistant takes a line into its work, Claude too');
+	pg_assert_contains('halt.hidden = !joins;', $talk, 'Stop beside Send');
+	pg_assert_false(strpos($talk, 'assistant.key !== "claude"'), 'Send is Stop in no talk');
+	pg_assert_contains('takeMarks(got.added);', $talk, 'the marks are read again with the talk');
+	pg_assert_contains('if (began === asks) {', $talk, 'a reading older than the last line does not end its wait');
 }

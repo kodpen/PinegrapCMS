@@ -11,7 +11,7 @@ description: Pinegrap AI and model assistants make, read and edit live pages as 
 
 ## What do they do?
 - The same storage as the routes (`agent-page.md`): `ws_store_file_bytes()`, `ws_page_version_add()` with the maker, a message of the assistant's application under the request (`parent_id` the request's message); an edit is `ws_page_write()` (rewrite, version, prune, touch). Read and edit reach only pages of the request's own channel (`ws_page_ai_target()`).
-- The maker in the version: `ws_canvas_ai_by()` (model assistant `{id, kind: model, handle}`, Pinegrap AI `{id: 0, kind: ai, handle: ai}`); the version's `user_id` is the writer `ws_assistant_writer()` finds.
+- The maker in the version: `ws_canvas_ai_by()` (model assistant `{id, kind: model, handle}`, Pinegrap AI `{id: 0, kind: ai, handle: ai}`, a flow's job with `flow` beside); the version's `user_id` is the writer `ws_assistant_writer()` finds.
 - A stale `version` is refused with the newest one named; the model reads again.
 - A page made or edited sets `$state['live_page_done']`, so "I made it" is not sent back as a claim of a change nobody proposed (`ws_ai_finish_answer()`).
 - A live page tool that answers with an error holds back the answer of the same turn (`workspace-ai-turn-calls.md`).
@@ -21,7 +21,8 @@ description: Pinegrap AI and model assistants make, read and edit live pages as 
 - `libraries`: names with commas or a JSON list (`ws_page_ai_libraries()`); left out or empty on an edit keeps the version before's, `none` drops them.
 
 ## What does the model read?
-- `ws_page_ai_present()`: message id, newest version, libraries, versions (maker without empty fields, UTC dates), `length`, and the HTML from `from` on, at most 10000 characters a part (`ws_page_ai_read_max()`), with `next` where the following part starts or null. The answer reaches the model as JSON cut at 12000 characters (`ws_page_ai_answer_max()`, `ws_ai_tool_message()`), so a part full of quotes and line breaks is shortened until the whole answer fits.
+- `ws_page_ai_present()`: message id, newest version, libraries, versions (maker without empty fields, times in the site's zone, `assistant-times-told.md`), `length`, and the HTML from `from` on, at most 10000 characters a part (`ws_page_ai_read_max()`), with `next` where the following part starts or null.
+- The answer reaches the model as JSON cut at 12000 characters (`ws_page_ai_answer_max()`, `ws_ai_tool_message()`), so a part full of quotes and line breaks is shortened until the whole answer fits.
 
 ## Tests?
 - `tests/workspace_page_ai_test.php`: libraries and replacements as written, the replacements applied, the read in parts, the names and flat arguments. The tool runs need a database and a model; not run live. Built in #8852.

@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 // is loaded into one process, and the API's query helpers it brings would
 // take the place of the stand-ins of catalog_group_writer_test.php.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php');
 pg_api_panel_require('scopes');
 pg_api_panel_require('missing_permission');
 

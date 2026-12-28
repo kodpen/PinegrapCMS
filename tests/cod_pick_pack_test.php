@@ -133,14 +133,14 @@ function test_cod_ship_by_day_counts_from_the_order_date()
 	pg_assert_same(mktime(0, 0, 0, 12, 22, 2026), pg_pick_ship_by(0, pg_pick_payable_from(0, $placed, true, 1000), 2), 'placed day plus handling days');
 }
 
-// The waves and the units Pack counts as held ask the one condition, so
-// neither can drift from the other.
-function test_cod_waves_and_pack_read_the_one_condition()
+// The waves ask the one payment condition; the units a short pick counts as
+// held are the stock count's, whatever an order's payment.
+function test_cod_waves_read_the_one_condition_and_pack_has_none()
 {
 	$waves = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 	$pack = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
 
 	pg_assert_contains('AND " . pg_pick_payment_ready_sql($cod_on, $on_account_known) . $where', $waves);
-	pg_assert_contains('AND " . pg_pick_payment_ready_sql() . "', $pack);
+	pg_assert_false(strpos($pack, 'pg_pick_payment_ready_sql(') !== false, 'an unpaid order holds its units too');
 	pg_assert_false(strpos($pack, 'orders.paid_at') !== false, 'Pack has no payment test of its own');
 }

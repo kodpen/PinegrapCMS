@@ -57,6 +57,7 @@ function ws_ai_content_kinds()
     return array(
         'menu_item' => array(
             'label'    => lang('Menu Item'),
+            'area'     => 'site',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['menu_item']['read'],
@@ -65,11 +66,11 @@ function ws_ai_content_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'       => array('text', 100, lang('Name'), 'name'),
+                'name'       => array('text', 100, lang('Menu Item Name'), 'name'),
                 'page_id'    => array('int', array(0, 2147483647), lang('Page'), 'link_page_id'),
-                'url'        => array('text', 255, lang('Link URL'), 'link_url'),
+                'url'        => array('text', 255, lang('URL'), 'link_url'),
                 'new_window' => array('bool', 0, lang('Open in a new window'), '__new_window'),
-                'parent_id'  => array('int', array(0, 2147483647), lang('Parent'), 'parent_id'),
+                'parent_id'  => array('int', array(0, 2147483647), lang('Parent Menu Item'), 'parent_id'),
             ),
             'create'   => array(
                 'menu_id' => array('int', array(1, 2147483647), lang('Menu'), ''),
@@ -79,6 +80,7 @@ function ws_ai_content_kinds()
         ),
         'short_link' => array(
             'label'    => lang('Short Link'),
+            'area'     => 'site',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['short_link']['read'],
@@ -92,7 +94,7 @@ function ws_ai_content_kinds()
                 'page_id'          => array('int', array(0, 2147483647), lang('Page'), 'page_id'),
                 'product_group_id' => array('int', array(0, 2147483647), lang('Product Group'), 'product_group_id'),
                 'product_id'       => array('int', array(0, 2147483647), lang('Product'), 'product_id'),
-                'url'              => array('text', 255, lang('URL'), 'url'),
+                'url'              => array('text', 255, lang('Destination URL'), 'url'),
                 'file_id'          => array('int', array(0, 2147483647), lang('File'), 'file_id'),
                 'tracking_code'    => array('text', 100, lang('Tracking Code'), 'tracking_code'),
             ),
@@ -101,6 +103,7 @@ function ws_ai_content_kinds()
         ),
         'folder' => array(
             'label'    => lang('Folder'),
+            'area'     => 'site',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['folder']['read'],
@@ -282,7 +285,7 @@ function ws_ai_content_folder_refusal($action, $record, $values, $system, $conte
         }
 
         if (in_array((int) $values['parent_id'], $system, true)) {
-            return lang('A folder in the recycle bin cannot be used here.');
+            return lang('A folder in the Recycle Bin cannot be used here.');
         }
     }
 
@@ -481,16 +484,17 @@ function ws_ai_content_folder_contents($id)
  * Why a folder the Workspace keeps files in, or one that holds such a
  * folder, is not deleted; '' for any other (includes/explorer/recycle_bin.php).
  *
- * @param int $id
+ * @param int   $id
+ * @param array $viewer
  * @return string
  */
-function ws_ai_content_folder_workspace_refusal($id)
+function ws_ai_content_folder_workspace_refusal($id, $viewer)
 {
     if (!function_exists('pg_recycle_workspace_refusal')) {
         require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
     }
 
-    return pg_recycle_workspace_refusal((int) $id);
+    return pg_recycle_workspace_refusal((int) $id, array('id' => (int) ($viewer['id'] ?? 0)));
 }
 
 /**
@@ -627,7 +631,7 @@ function ws_ai_content_check($viewer, $type, $action, $record, $values)
 
     if ($type === 'folder') {
         if (($action === 'delete') && is_array($record)) {
-            $workspace_refusal = ws_ai_content_folder_workspace_refusal((int) $record['folder_id']);
+            $workspace_refusal = ws_ai_content_folder_workspace_refusal((int) $record['folder_id'], $viewer);
 
             if ($workspace_refusal !== '') {
                 return $workspace_refusal;
@@ -836,7 +840,7 @@ function ws_change_write_short_link($viewer, $action, $record, $values)
             db("DELETE FROM recycle_bin WHERE (item_type = 'short_link') AND (item_id = '" . $id . "')");
             db("INSERT INTO recycle_bin (item_type, item_id, original_parent_id, deleted_at, deleted_by)
                 VALUES ('short_link', '" . $id . "', '0', UNIX_TIMESTAMP(), '" . $user_id . "')");
-            ws_change_log(lang(array('string' => 'Short link ({var:1}) was moved to the recycle bin in the Workspace.', 'vars' => array((string) $record['name']))));
+            ws_change_log(lang(array('string' => 'Short link ({var:1}) was moved to the Recycle Bin in the Workspace.', 'vars' => array((string) $record['name']))));
 
             return array('ok' => true, 'error' => '', 'id' => $id, 'binned' => true);
         }
@@ -919,6 +923,7 @@ function ws_change_write_folder($viewer, $action, $record, $values)
         }
 
         ws_change_log(lang(array('string' => 'Folder ({var:1}) was created in the Workspace.', 'vars' => array($name))));
+        pg_tr_owner_auto_saved('gallery_album', $id, $user_id);
 
         return array('ok' => true, 'error' => '', 'id' => $id);
     }
@@ -932,7 +937,7 @@ function ws_change_write_folder($viewer, $action, $record, $values)
     if ($action === 'delete') {
         // Checked again here: the folder may have become a channel's or a
         // page may have been put in it since.
-        $workspace_refusal = ws_ai_content_folder_workspace_refusal($id);
+        $workspace_refusal = ws_ai_content_folder_workspace_refusal($id, $viewer);
 
         if ($workspace_refusal !== '') {
             return array('ok' => false, 'error' => $workspace_refusal, 'id' => $id);
@@ -952,6 +957,7 @@ function ws_change_write_folder($viewer, $action, $record, $values)
     if (isset($values['name'])) {
         db("UPDATE folder SET folder_name = '" . e(trim((string) $values['name'])) . "', folder_timestamp = UNIX_TIMESTAMP(), folder_user = '" . $user_id . "'
             WHERE folder_id = '" . $id . "'");
+        pg_tr_owner_auto_saved('gallery_album', $id, $user_id);
     }
 
     ws_change_log(lang(array('string' => 'Folder ({var:1}) was modified in the Workspace.', 'vars' => array(trim((string) ($values['name'] ?? $record['folder_name']))))));
@@ -1072,23 +1078,24 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
     } elseif ($kind === 'menu_item') {
         $where = ($id > 0) ? "mi.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(mi.id = '" . (int) $try . "' OR mi.menu_id = '" . (int) $try . "')"
             : (($try !== '') ? "(mi.name LIKE '%" . $like . "%' OR m.name LIKE '%" . $like . "%')" : '1 = 1'));
-        $rows = (array) db_items("SELECT mi.id, mi.menu_id, m.name AS menu, mi.parent_id, mi.name, mi.link_page_id AS page_id, mi.link_url AS url, mi.link_target
+        $rows = (array) db_items("SELECT mi.id, mi.menu_id, m.name AS menu, mi.parent_id, mi.name, mi.link_page_id AS page_id, mi.link_url AS url, mi.link_target" . ws_ai_changed_sql('menu_items', 'mi') . "
             FROM menu_items mi JOIN menus m ON m.id = mi.menu_id WHERE " . $where . ws_ai_content_menu_reach_sql($viewer) . " ORDER BY mi.id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     } elseif ($kind === 'short_link') {
         $recycled = function_exists('pg_schema_has') && pg_schema_has('short_links', 'recycled') ? ' AND recycled = 0' : '';
         $where = (($id > 0) ? "id = '" . (int) $id . "'" : (ctype_digit($try) ? "id = '" . (int) $try . "'"
             : (($try !== '') ? "(name LIKE '%" . $like . "%' OR url LIKE '%" . $like . "%')" : '1 = 1')))
             . " AND destination_type <> 'workspace_guest'";
-        $rows = (array) db_items("SELECT id, name, destination_type, page_id, product_group_id, product_id, url, " . (pg_schema_has('short_links', 'file_id') ? 'file_id' : '0 AS file_id') . ", tracking_code
+        $rows = (array) db_items("SELECT id, name, destination_type, page_id, product_group_id, product_id, url, " . (pg_schema_has('short_links', 'file_id') ? 'file_id' : '0 AS file_id') . ", tracking_code" . ws_ai_changed_sql('short_links') . "
             FROM short_links WHERE " . $where . $recycled . " ORDER BY id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     } else {
         $where = ($id > 0) ? "folder_id = '" . (int) $id . "'" : (ctype_digit($try) ? "folder_id = '" . (int) $try . "'"
             : (($try !== '') ? "folder_name LIKE '%" . $like . "%'" : '1 = 1'));
         $system = ws_ai_content_system_folders();
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
         $own = ((int) ($viewer['role'] ?? 9) < 3) ? array() : get_folders_that_user_has_access_to((int) $viewer['id']);
-        $rows = (array) db_items("SELECT folder_id AS id, folder_name AS name, folder_parent AS parent_id, folder_access_control_type AS access
+        $rows = (array) db_items("SELECT folder_id AS id, folder_name AS name, folder_parent AS parent_id, folder_access_control_type AS access" . ws_ai_changed_sql('folder', '', 'folder_id') . "
             FROM folder WHERE " . $where . (empty($system) ? '' : " AND folder_id NOT IN (" . implode(',', $system) . ")")
-            . ws_ai_content_folder_reach_sql($viewer, $own) . " ORDER BY folder_id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
+            . ws_ai_content_folder_reach_sql($viewer, $own) . pg_folders_hidden_sql('folder_id', $viewer) . " ORDER BY folder_id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     }
 
     $out = array();
@@ -1101,7 +1108,7 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
             unset($line['link_target']);
         }
 
-        $out[] = $line;
+        $out[] = ($id > 0) ? ws_ai_changed_line($line) : array_diff_key($line, ws_ai_changed_of($line));
         ws_ai_seen_record($state, $kind, (int) $row['id']);
 
         // A group's members are changed under the group's own id.
@@ -1142,7 +1149,17 @@ function ws_ai_content_search($viewer, &$state, $kind, $tries)
         }
     }
 
-    return array('results' => $found, 'count' => count($found), 'matched' => $matched,
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_counts.php');
+
+    $told = array();
+
+    // A menu no page draws, and where the links visitors see come from.
+    if ($kind === 'menu_item') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+        $told = ws_ai_menu_use_told($viewer, $told, $found, 'menu_id', 'menu', $tries);
+    }
+
+    return $told + array('results' => $found) + ws_search_count_told(count($found), count($found) < WS_AI_CONTENT_MAX) + array('matched' => $matched,
         'note' => empty($found) ? 'Nothing matched. Try one shorter word, a number, or an empty query for the newest.'
             : 'At most ' . WS_AI_CONTENT_MAX . ', the newest first.' . (($kind === 'design') ? '' : ' Change one with propose_change (type ' . $kind . ').'));
 }
@@ -1160,11 +1177,20 @@ function ws_ai_content_read($viewer, &$state, $kind, $id)
 {
     $found = ((int) $id > 0) ? ws_ai_content_rows($viewer, $state, $kind, '', (int) $id) : array();
 
+    if ($found && ($kind === 'menu_item')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+        $told = ws_ai_menu_use_told($viewer, array(), $found, 'menu_id', 'menu', array((string) $found[0]['name']));
+
+        return $found[0] + $told;
+    }
+
     return empty($found) ? array('error' => 'There is no such record, or the person who asked may not change it.') : $found[0];
 }
 
 // The calendars, the bookings and the submitted forms proposed the same way.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_agenda_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_booking_room_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_calendar_day.php');
 
 // The campaigns, contact groups and event locations proposed the same way.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_campaign_kinds.php');
