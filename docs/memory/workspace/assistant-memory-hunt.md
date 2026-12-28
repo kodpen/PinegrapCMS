@@ -10,7 +10,7 @@ description: Bug hunt of the assistants' three kinds of memory (a person's own, 
 - An erasure left the words of the person's own memory in `ws_ai_changes`. Emptied there.
 - "What does record 12 say?" counted as asking for a write. A question asks for none now.
 - Undo of a removal gave back the pin and expiry of the day the card was made.
-- Entries of channels a person may not read pushed readable ones out of the flow box's list (`ws_step_assist_memory_offered()`): the readable memories are asked first. The job itself had the same order for memory by tag (`ws_assist_memory_entries()`), mended for #22490: `workspace-flows-assist-memory.md`.
+- Entries of channels a person may not read pushed readable ones out of the flow box's list (`ws_step_assist_memory_offered()`): the readable memories are asked first. The job itself had the same order for memory by tag, mended for the flow's person (#22490) and for the answer's readers (#22723): `workspace-flows-assist-memory.md`.
 - Tags an assistant sent as a list were dropped without a word.
 
 ## What read clean?

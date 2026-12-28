@@ -433,7 +433,8 @@ function ws_assist_memory_outside($job, $channel, $ids)
  *                      (an application or an MCP agent, which has no way to
  *                      read one record in a job: it is given no index)
  * @return array text, ids (given whole), cut, rule ('' for named records), left (chosen
- *               records left out, how many), held (ws_assist_readings_held())
+ *               records left out, how many), unlooked (a tag has more records than
+ *               are looked at), held (ws_assist_readings_held())
  */
 function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
 {
@@ -445,13 +446,14 @@ function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
     $brief = $place ? ws_memory_brief($actor, $place, $reader, false) : array('text' => '', 'whole' => '', 'ids' => array(), 'of' => array());
     $told = ($by === 'app') ? $brief['whole'] : $brief['text'];
     // Listed as the person reads them: what the place holds back is counted.
-    $chosen = ($memory['kind'] === 'general') ? array() : ws_assist_memory_entries(array_diff_key($actor, array('answers_in' => true)), $memory, WS_ASSIST_MEMORY_RECORDS_MAX + 1);
-    $more = count($chosen) > WS_ASSIST_MEMORY_RECORDS_MAX;
-    $chosen = array_slice($chosen, 0, WS_ASSIST_MEMORY_RECORDS_MAX);
+    $lister = array_diff_key($actor, array('answers_in' => true));
     $places = ws_assist_job_places($job);
+    $tagged = ($memory['kind'] === 'tag') ? ws_assist_memory_tagged($lister, (string) ($memory['tag'] ?? ''), $places, (string) $job['assistant']) : array('ids' => array(), 'more' => false, 'left' => 0, 'all' => true);
+    $chosen = ($memory['kind'] === 'general') ? array() : ws_assist_memory_entries($lister, ($memory['kind'] === 'tag') ? array('ids' => $tagged['ids']) + $memory : $memory);
     $read = ws_assist_entries_read(ws_assist_notes_with($chosen, $job, $actor), $places, (string) $job['assistant']);
     $named = ws_assist_memory_text($read['given'], WS_ASSIST_MEMORY_MAX);
-    ws_assist_memory_note((int) $job['id'], array_merge($brief['of'], array_column($read['given'], 'channel_id')));
+    $left = $tagged['left'] + count(array_intersect(array_keys($read['left']), array_column($chosen, 'id')));
+    ws_assist_memory_note((int) $job['id'], array_merge($brief['of'], array_column($read['given'], 'channel_id')), ($left > 0) || !$tagged['all']);
 
     ws_assist_memory_outside($job, $place ? (int) $job['channel_id'] : -1, $named['ids']);
 
@@ -459,9 +461,10 @@ function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
         'text' => implode("\n\n", array_filter(array($told, $named['text']), 'strlen')),
         // A note kept with the box is no entry of a memory (id 0).
         'ids'  => array_values(array_filter(array_merge($brief['ids'], $named['ids']))),
-        'cut'  => $more || $named['cut'] || ($told !== $brief['text']),
+        'cut'  => $tagged['more'] || $named['cut'] || ($told !== $brief['text']),
         'rule' => ($told !== '') ? ws_assistant_memory_rule($reader) : '',
-        'left' => count(array_intersect(array_keys($read['left']), array_column($chosen, 'id'))),
+        'left' => $left,
+        'unlooked' => !$tagged['all'],
         'held' => ws_assist_readings_held($places, (int) $job['channel_id']),
     );
 }
