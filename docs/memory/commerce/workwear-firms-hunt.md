@@ -11,7 +11,6 @@ module: return_exchange, variant_set_whole, product_attribute_write
 ## What was fixed?
 - Exchange: View Return weighed the size sent out at the list price, so an employee who bought at $80.00 was asked for the difference to $110.00. It now takes the price agreed with the order's account (`commerce/order-return-exchange-wish.md`).
 - A variant set saved with an option typed for the first time failed with "The product group could not be created"; the second try worked. The id of the new option is read right after its INSERT, before another query clears it.
-- Credit limit: an order on account marked Payment Received but not invoiced went on using the limit (`erp/erp-credit-limit-and-on-account.md`).
 
 ## What read clean?
 - Prices: a visitor sees the list price, each firm's employee the firm's, on the listing, the product page, the cart and Reorder. A saved cart's link opened by a visitor turns to the list price and says so.
@@ -22,8 +21,9 @@ module: return_exchange, variant_set_whole, product_attribute_write
 - The firm's typed invoice takes the firm's own days as its due date; the aging and the accounts list show the firm and each employee apart.
 
 ## What was left?
+- An order on account marked Payment Received but not invoiced goes on using the credit limit (`erp_storefront_on_account_pending()`): #23047, as #23028 has that function open.
 - One invoice for many orders of one account is #20545. Until then the firm's invoice is typed and its orders are marked "Invoiced outside Pinegrap" by hand; a typed line with a tracked product moves its stock a second time, so the line is typed without a product.
 - Employees whose contacts carry the firm's name read the same on "Orders without an Invoice"; the order number tells them apart.
 - A return received before the order's invoice does not lower what the order uses of the limit; the invoice and its return invoice do.
 
-Tests: `tests/return_exchange_test.php`, `tests/variant_set_whole_test.php`, `tests/on_account_market_order_test.php`.
+Tests: `tests/return_exchange_test.php`, `tests/variant_set_whole_test.php`.

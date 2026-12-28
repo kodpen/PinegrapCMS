@@ -53,9 +53,6 @@ $pdo->exec("INSERT INTO orders VALUES (3, 0, 'incomplete', 0, 0, 0, 'EUR', 50), 
 // On the account too, but invoiced outside Pinegrap: it no longer holds the limit.
 $pdo->exec("ALTER TABLE orders ADD erp_invoiced_outside INTEGER NOT NULL DEFAULT 0");
 $pdo->exec("INSERT INTO orders VALUES (6, 9000000, 'complete', 1, 7, 0, '', 0, 1)");
-// On the account too, and paid before its invoice was made: nothing is owed for it.
-$pdo->exec("ALTER TABLE orders ADD paid_at INTEGER NOT NULL DEFAULT 0");
-$pdo->exec("INSERT INTO orders VALUES (7, 3000000, 'complete', 1, 7, 0, '', 0, 0, 1798485925)");
 
 function lang($text) { return is_array($text) ? (string) $text['string'] . '|' . implode('|', (array) $text['vars']) : (string) $text; }
 function e($value) { return addslashes((string) $value); }
@@ -92,14 +89,7 @@ eval(substr($source, $start, strpos($source, "\n}\n", $start) + 3 - $start));
 $pending = erp_storefront_on_account_pending(7);
 $refusal = pg_erp_open_account_refusal($GLOBALS['total'], $GLOBALS['order_id']);
 
-// The same money entered as a receipt too, then a larger and a smaller one.
-$receipt = array();
-foreach (array(3000000, 5000000, 1000000) as $amount) {
-	$pdo->exec("UPDATE erp_accounts SET balance = -" . $amount);
-	$receipt[] = erp_storefront_on_account_pending(7) - $amount;
-}
-
-echo json_encode(array('pending' => $pending, 'refusal' => $refusal, 'receipt' => $receipt));
+echo json_encode(array('pending' => $pending, 'refusal' => $refusal));
 PHP;
 
 	file_put_contents($file, '<?php' . "\n"
@@ -115,7 +105,7 @@ PHP;
 
 	$result = json_decode(implode("\n", $lines), true);
 
-	return (($code === 0) && is_array($result)) ? $result : array('receipt' => null, 'pending' => implode("\n", $lines), 'refusal' => implode("\n", $lines));
+	return (($code === 0) && is_array($result)) ? $result : array('pending' => implode("\n", $lines), 'refusal' => implode("\n", $lines));
 }
 
 // The orders already on the account count in the base currency.
@@ -128,9 +118,8 @@ function test_on_account_pending_counts_a_market_order_at_its_rate()
 		return;
 	}
 
-	pg_assert_same(6000000, $run['pending'], '50,000.00 for the EUR order and 10,000.00; not the one invoiced elsewhere, nor the one paid already');
+	pg_assert_same(6000000, $run['pending'], '50,000.00 for the EUR order and 10,000.00');
 	pg_assert_same('', $run['refusal'], 'a small order fits');
-	pg_assert_same(array(6000000, 4000000, 6000000), $run['receipt'], 'a payment that is a receipt on the account too frees the limit once');
 }
 
 // 40,000.00 TRY is left: 800.00 EUR at 50 fits it exactly, a cent more does
