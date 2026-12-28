@@ -198,3 +198,14 @@ function test_return_exchange_order_in_a_currency_without_decimals()
 	pg_assert_same(0, $priced['total'] % 100, 'no part of the smallest amount');
 	pg_assert_same(363000 + 6100, $priced['total'], '55 and its tax of 6, in whole amounts');
 }
+
+function test_return_exchange_order_taxes_the_exact_half_up()
+{
+	// 6.35 % of 410.00 is 26.035: the checkout and the invoice take 26.04.
+	$line = array('price' => 40000, 'quantity' => 1, 'tax_total' => 2540, 'tax_rate' => 6.35, 'donation' => false);
+	$sale = array('lines' => array(1 => $line), 'discount' => 0, 'tax' => 2540, 'include' => 0, 'step' => 1);
+	$priced = pg_return_exchange_order_price($sale, array(1 => array('quantity' => 1, 'difference' => 1000, 'rate' => 6.35)));
+
+	pg_assert_same((int) pg_tax_apply_rate(41000, 6.35), $priced['tax']);
+	pg_assert_same(array(2604, 2604, 43604), array($priced['lines'][1]['tax_total'], $priced['tax'], $priced['total']));
+}
