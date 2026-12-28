@@ -119,11 +119,7 @@ function erp_bank_csv_lines($path, $encoding = '', &$set = null)
     }
 
     $lines = array();
-    foreach (preg_split('/\r\n|\r|\n/', $text) as $line) {
-        if (trim($line) === '') {
-            continue;
-        }
-
+    foreach (erp_bank_csv_joined(preg_split('/\r\n|\r|\n/', $text)) as $line) {
         $lines[] = $line;
 
         if (count($lines) >= ERP_BANK_IMPORT_MAX_ROWS) {
@@ -157,10 +153,186 @@ function erp_bank_csv_split($lines, $separator = '')
 
     $rows = array();
     foreach ($lines as $line) {
-        $rows[] = array_map('trim', str_getcsv($line, $separator, '"', '\\'));
+        $rows[] = array_map('trim', erp_bank_csv_cells($line, $separator));
     }
 
     return $rows;
+}
+
+/**
+ * The cells of one CSV line. A quote inside a quoted cell is written twice; a
+ * backslash is a character like any other, so a text that ends in one does
+ * not run into the amount behind it (str_getcsv() can be told so from PHP 7.4
+ * on). A quote that opens a cell and is not closed before the next separator
+ * holds nothing together: it stands for itself, and the line keeps its cells.
+ * Pure.
+ *
+ * @param string $line
+ * @param string $separator  one character
+ * @return string[]
+ */
+function erp_bank_csv_cells($line, $separator)
+{
+    $line = (string) $line;
+
+    if (strpos($line, '"') === false) {
+        return explode($separator, $line);
+    }
+
+    $cells = array();
+    $at = 0;
+
+    do {
+        $quoted = erp_bank_csv_quoted($line, $at, $separator);
+        $from = $quoted ? $quoted['end'] : $at;
+        $next = strpos($line, $separator, $from);
+        $rest = ($next === false) ? (string) substr($line, $from) : (string) substr($line, $from, $next - $from);
+        $cells[] = $quoted ? $quoted['text'] . $rest : $rest;
+        $at = ($next === false) ? -1 : $next + 1;
+    } while ($at >= 0);
+
+    return $cells;
+}
+
+/**
+ * The quoted text a cell starts with.
+ *
+ * @param string $line
+ * @param int    $at         where the cell starts
+ * @param string $separator  one character
+ * @return array|null  ['text' => string, 'end' => the place behind its closing
+ *                     quote]; 'end' is -1 where the line ends inside it; null
+ *                     for a cell that is not quoted, or whose quote is a stray one
+ */
+function erp_bank_csv_quoted_open($line, $at, $separator)
+{
+    $start = $at + strspn($line, ($separator === "\t") ? ' ' : " \t", $at);
+
+    if (($line[$start] ?? '') !== '"') {
+        return null;
+    }
+
+    $text = '';
+    $from = $start + 1;
+
+    while (($quote = strpos($line, '"', $from)) !== false) {
+        $text .= substr($line, $from, $quote - $from);
+        $after = $line[$quote + 1] ?? '';
+
+        if ($after === '"') {
+            $text .= '"';
+            $from = $quote + 2;
+            continue;
+        }
+
+        $behind = ltrim((string) substr($line, $quote + 1), ($separator === "\t") ? ' ' : " \t");
+
+        if (($behind === '') || ($behind[0] === $separator)) {
+            return array('text' => $text, 'end' => $quote + 1);
+        }
+
+        // Some programs write a quote inside a cell as \".
+        if (substr($text, -1) === '\\') {
+            $text .= '"';
+            $from = $quote + 1;
+            continue;
+        }
+
+        return (strpos($text, $separator) === false) ? array('text' => $text, 'end' => $quote + 1) : null;
+    }
+
+    return array('text' => $text . substr($line, $from), 'end' => -1);
+}
+
+/**
+ * erp_bank_csv_quoted_open() of a line that stands alone: a quote it does not
+ * close is a stray one.
+ *
+ * @param string $line
+ * @param int    $at
+ * @param string $separator
+ * @return array|null
+ */
+function erp_bank_csv_quoted($line, $at, $separator)
+{
+    $quoted = erp_bank_csv_quoted_open($line, $at, $separator);
+
+    return ($quoted && ($quoted['end'] >= 0)) ? $quoted : null;
+}
+
+/**
+ * The lines of a CSV without the empty ones, a line that ends inside a quoted
+ * cell joined by a space to the ones the cell goes on in: a bank writes a long
+ * description over several lines. It is joined only where the quote is closed
+ * within twenty lines and no line between starts with a date in a cell of its
+ * own; otherwise the quote is a stray one and every line stays by itself.
+ *
+ * @param string[] $lines
+ * @return string[]
+ */
+function erp_bank_csv_joined($lines)
+{
+    $lines = array_values(array_filter((array) $lines, function ($line) {
+        return trim((string) $line) !== '';
+    }));
+
+    if (strpos(implode('', $lines), '"') === false) {
+        return $lines;
+    }
+
+    $separator = erp_bank_csv_separator($lines);
+    $joined = array();
+
+    for ($at = 0; $at < count($lines); $at++) {
+        $line = $lines[$at];
+
+        for ($more = 1; ($more <= 20) && isset($lines[$at + $more]) && erp_bank_csv_ends_quoted($line, $separator); $more++) {
+            $next = $lines[$at + $more];
+
+            $first = trim(erp_bank_csv_cells($next, $separator)[0]);
+
+            // 02.10.2026" is the end of the text, 02.10.2026 the next movement.
+            if ((strpos($next, $separator) !== false) && (substr($first, -1) !== '"') && (erp_bank_date($first) !== '')) {
+                break;
+            }
+
+            $line .= ' ' . $next;
+        }
+
+        if (($line !== $lines[$at]) && !erp_bank_csv_ends_quoted($line, $separator)) {
+            $joined[] = $line;
+            $at += $more - 1;
+        } else {
+            $joined[] = $lines[$at];
+        }
+    }
+
+    return $joined;
+}
+
+/**
+ * Whether a CSV line ends inside a quoted cell.
+ *
+ * @param string $line
+ * @param string $separator
+ * @return bool
+ */
+function erp_bank_csv_ends_quoted($line, $separator)
+{
+    $at = (strpos($line, '"') === false) ? -1 : 0;
+
+    while ($at >= 0) {
+        $quoted = erp_bank_csv_quoted_open($line, $at, $separator);
+
+        if ($quoted && ($quoted['end'] < 0)) {
+            return true;
+        }
+
+        $next = strpos($line, $separator, $quoted ? $quoted['end'] : $at);
+        $at = ($next === false) ? -1 : $next + 1;
+    }
+
+    return false;
 }
 
 /**
@@ -240,7 +412,7 @@ function erp_bank_csv_separator($lines)
         $movements = 0;
 
         foreach ($sample as $line) {
-            $cells = str_getcsv($line, $candidate, '"', '\\');
+            $cells = erp_bank_csv_cells($line, $candidate);
             $width = count($cells);
 
             if ($width > 1) {
