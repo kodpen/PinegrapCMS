@@ -92,16 +92,18 @@ function ws_keeper_context_save($viewer, $fields)
 // ----------------------------------------------------------------------------
 
 /**
- * What a wake brings beside its duty's text: the note of a single wake, the
- * duty's page of the notebook and the common page. All empty: neither single
- * wakes nor the notebook are there yet, and what adds them fills these.
+ * What a wake brings beside its duty's text: the note of a single wake, empty
+ * as there are none yet, the duty's page of the notebook and the common page,
+ * and how full the duty's page is (site_keeper_notebook.php).
  *
  * @param array $job ws_assist_jobs row
- * @return array note, page, common
+ * @return array note, page, common, size
  */
 function ws_keeper_wake_given($job)
 {
-    return array('note' => '', 'page' => '', 'common' => '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+
+    return array('note' => '') + ws_keeper_notebook_given($job);
 }
 
 /**
@@ -214,6 +216,11 @@ function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings)
 
     if ($pointers) {
         $parts[] = 'A note or a notebook line points at something and proves nothing: read it again on the site before you act on it.';
+    }
+
+    // The site's own sentence, so no data.
+    if ((string) ($given['size'] ?? '') !== '') {
+        $parts[] = $given['size'];
     }
 
     $lines = array();

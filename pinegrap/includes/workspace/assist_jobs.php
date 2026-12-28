@@ -201,7 +201,15 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     // The Site keeper's job: no more than its permission names. What is asked
     // of a person every time is done at once where it is named there.
     $keeper = ws_keeper_job_is($job);
-    $allowed = $keeper ? ws_keeper_gate_allows(ws_keeper_job_duty($job), $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+    $duty = $keeper ? ws_keeper_job_duty($job) : null;
+    $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+
+    // Undone by people in two runs of the duty (site_keeper_lesson.php).
+    if ($duty && $change) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
+        $allowed = ws_keeper_paused($duty['key'], $type, $action) ? ws_assist_level_min($allowed, 'read') : $allowed;
+    }
+
     $facts['person'] = $facts['person'] && !in_array($allowed, array('propose', 'apply'), true);
 
     // A job that knows words from outside publishes nothing by itself, the
@@ -318,7 +326,13 @@ function ws_assist_job_tools($row, $types)
 
     $more = array_merge(ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job), ws_assist_design_tools($row, $job, $actor), ws_assist_live_tools($job, $actor));
 
-    return array_merge($tools, $keeper ? ws_keeper_tools_given($more) : $more);
+    if (!$keeper) {
+        return array_merge($tools, $more);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+
+    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()));
 }
 
 /**
@@ -2304,6 +2318,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
             return empty($job['trial']) ? ws_assist_notes_run($job, $args) : ws_assist_trial_held($job, $name, $args);
+
+        case 'keeper_note':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+
+            return empty($job['trial']) ? ws_keeper_note_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 

@@ -44,8 +44,9 @@ function site_keeper_summary_test_run($script)
 define('TIMEZONE', 'Europe/Berlin'); date_default_timezone_set('Europe/Berlin');
 $noon = mktime(12, 0, 0, 3, 11, 2026); $mails = array(); $mail_works = true; $config = array(); $trial = false;
 $pdo = pg_test_sqlite(array('CHAR_LENGTH' => function ($text) { return mb_strlen((string) $text); }, 'GREATEST' => function () { return max(func_get_args()); }));
-$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, trial INTEGER, applied INTEGER, log TEXT NULL, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
+$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, trial INTEGER, applied INTEGER, config TEXT NULL, log TEXT NULL, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, status TEXT)");
+$pdo->exec("CREATE TABLE ws_channel_memory (id INTEGER PRIMARY KEY, user_id INTEGER, project TEXT, title TEXT, text TEXT, tags TEXT, created_at INTEGER, expires_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_flows (id INTEGER, name TEXT)");
 $pdo->exec("INSERT INTO ws_flows VALUES (8, 'Old duty')");
 function lang($text) { return is_array($text) ? preg_replace_callback('/\{var:(\d)\}/', function ($m) use ($text) { return ((array) $text['vars'])[$m[1] - 1]; }, $text['string'] ?? '') : $text; }
@@ -57,6 +58,9 @@ function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
+function ws_memory_person_ready() { return true; }
+function e($text) { return $text; }
+function db_values($sql) { return array_map('current', db_items($sql)); }
 function ws_scheduled_draft_line($value, $max) { return is_scalar($value) ? mb_substr(trim((string) $value), 0, $max) : ''; }
 function ws_scheduled_draft_int($value) { return is_numeric($value) ? (int) $value : 0; }
 function ws_scheduled_draft_addresses($list) { return (array) $list; }
@@ -77,7 +81,7 @@ function job($duty, $at, $set = array()) {
 	$GLOBALS['pdo']->prepare('INSERT INTO ws_assist_jobs (' . implode(',', array_keys($row)) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
 	return (int) $GLOBALS['pdo']->lastInsertId();
 }
-$keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => $noon - 5 * 86400, 'to' => array('a@shop.example'), 'duties' => array('a' => 'Watch', 'b' => 'Write'),
+$keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => $noon - 5 * 86400, 'created_at' => $noon - 6 * 86400, 'to' => array('a@shop.example'), 'duties' => array('a' => 'Watch', 'b' => 'Write'),
 	'report' => array('every' => 'daily', 'day' => 1, 'hour' => 8), 'permission' => array('v' => 1, 'allowed' => array('v' => 1, 'tokens_day' => 1000, 'duties' => array())));
 $out = array();
 PHP
@@ -230,4 +234,23 @@ function test_site_keeper_summary_tells_the_end_of_the_trial_week_once()
 	pg_assert_same(array('not_due', '', 'not_due', 'not_due', 'not_due', ''), $out['why']);
 	pg_assert_true($out['trial']);
 	pg_assert_contains('It ends on 2026-03-12 12:00.', $out['said']);
+}
+
+// The notebook: what was cleaned, a full page by its duty's name, a changed
+// way of working and the changes paused after two Undos.
+function test_site_keeper_summary_says_the_notebook()
+{
+	$out = site_keeper_summary_test_run('
+		$book = array("cleaned" => 12, "percent" => 97, "ways" => array("b" => true), "paused" => array("a" => array("Page · Update"), "b" => array()), "full" => array("a" => true, "" => true));
+		foreach (ws_keeper_summary_parts(array(), array("a" => "Watch", "b" => "Write"), array("used" => 1, "expected" => 0), array(), array(), $book) as $part) { $out[$part["title"]] = $part["lines"]; }
+		$out["none"] = count(ws_keeper_summary_parts(array(), array(), array("used" => 1, "expected" => 0))[0]["lines"]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Did not run', 'Paused, as it was undone twice: Page · Update', 'Its notebook is full: it keeps nothing new until lines are taken out'), $out['Watch']);
+	pg_assert_same(array('Did not run', 'It changed its way of working'), $out['Write']);
+	pg_assert_same(array('Notebook: 12 lines cleaned, its fullest page at 97 %', 'The common page of the notebook is full: nothing new is kept there until lines are taken out'), array_slice($out['In all'], 2));
+	pg_assert_same(2, $out['none']);
 }

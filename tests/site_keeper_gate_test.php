@@ -319,6 +319,10 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 		'page_rewrite', 'page_details', 'replace_text_many', 'place_component', 'bind_list', 'place_photo', 'draw_illustration', 'read_live_page', 'make_live_page', 'edit_live_page'));
 	// It brings only tools of the list the gate has passed (ws_assist_job_tools()).
 	$held[] = 'load_tools';
+	// Of the keeper alone: each changes no record of the site and refuses by
+	// its own checks.
+	$own = array('keeper_note');
+	$held = array_merge($held, $own);
 	$not = array_keys(ws_keeper_tools_not());
 
 	pg_assert_same(array(), array_values(array_diff($tools, $held, $not)), 'a tool nobody has placed: held by the gate, or not for the keeper with the reason');
