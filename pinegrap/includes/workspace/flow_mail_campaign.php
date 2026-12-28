@@ -171,7 +171,9 @@ function ws_flow_mail_words()
 
 /**
  * The run's record a page's PHP is given as data, under the name a campaign
- * profile's action gives it: order, form, booking, contact. Pure.
+ * profile's action gives it: order, form, booking, contact. A submitted form
+ * also gives form_id, the record a page that shows one draws, as in the
+ * form's own notification e-mails. Pure.
  *
  * @param string     $kind ws_flow_mail_person_source() kind
  * @param array|null $row  the record's row
@@ -181,7 +183,11 @@ function ws_flow_mail_record_data($kind, $row)
 {
     $names = array('order' => 'order', 'form' => 'form', 'booking' => 'booking', 'contact' => 'contact');
 
-    return (isset($names[$kind]) && is_array($row)) ? array($names[$kind] => $row) : array();
+    if (!isset($names[$kind]) || !is_array($row)) {
+        return array();
+    }
+
+    return array($names[$kind] => $row) + (($kind === 'form') ? array('form_id' => (int) ($row['id'] ?? 0)) : array());
 }
 
 /**
@@ -317,6 +323,45 @@ function ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $
     $action += array_intersect_key((array) $person, array('language' => true));
 
     return $action;
+}
+
+/**
+ * The page of an e-mail drawn, or why it cannot be. A page that needs a record
+ * or a right it was not given ends in output_error(), which prints a screen
+ * and exits: in the job that ends every run still waiting in this part, and
+ * leaves this one running. Here it is the reason of this mail alone.
+ *
+ * @param callable $draw returns the page's HTML
+ * @return array html, error ('' when it was drawn)
+ */
+function ws_flow_mail_page_drawn($draw)
+{
+    $throws = pg_error_throws();
+    $level = ob_get_level();
+    $context = function_exists('pg_sw_render_context') ? pg_sw_render_context() : null;
+    $drawn = array('html' => '', 'error' => '');
+
+    pg_error_throws(true);
+
+    try {
+        $drawn['html'] = (string) call_user_func($draw);
+    } catch (Exception $e) {
+        // The screen's "Go back" link says nothing in a run's result.
+        $message = trim(preg_replace('/\s*' . preg_quote(lang('Go back'), '/') . '\s*\.?$/u', '', $e->getMessage()));
+        $drawn['error'] = ($message !== '') ? $message : get_class($e);
+
+        while (ob_get_level() > $level) {
+            ob_end_clean();
+        }
+
+        if ($context !== null) {
+            pg_sw_render_context($context);
+        }
+    } finally {
+        pg_error_throws($throws);
+    }
+
+    return $drawn;
 }
 
 /**

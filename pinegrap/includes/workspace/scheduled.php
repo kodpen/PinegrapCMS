@@ -5202,9 +5202,17 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
 
                 $data = is_array($action['data'] ?? null) ? $action['data'] : array();
                 $marketing = !empty($action['marketing']);
-                $body = ws_flow_mail_in_language($action, function () use ($page, $data) {
-                    return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
+                $drawn = ws_flow_mail_page_drawn(function () use ($action, $page, $data) {
+                    return ws_flow_mail_in_language($action, function () use ($page, $data) {
+                        return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
+                    });
                 });
+
+                if ($drawn['error'] !== '') {
+                    return $fail(lang(array('string' => 'The page to send could not be drawn: {var:1}', 'vars' => $drawn['error'])));
+                }
+
+                $body = $drawn['html'];
                 $format = 'html';
 
                 // A flow's page goes as a campaign's page: a base tag and

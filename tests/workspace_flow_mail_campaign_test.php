@@ -158,3 +158,30 @@ function test_workspace_flow_mail_campaign_footer_kept_as_written()
 	pg_assert_same('Text<p>F</p>', ws_flow_mail_before_body_end('Text', '<p>F</p>'), 'no </body>: at the end');
 	pg_assert_same('<body>A</body><p>F</p></BODY>', ws_flow_mail_before_body_end('<body>A</body></BODY>', '<p>F</p>'), 'before the last </body>');
 }
+
+// A page that ends in output_error() (a record page without its record) fails
+// its own mail: printed and exited, it stopped every run waiting in the job.
+function test_workspace_flow_mail_page_that_cannot_be_drawn()
+{
+	$level = ob_get_level();
+	$drawn = ws_flow_mail_page_drawn(function () {
+		ob_start();
+		echo 'half a page';
+		output_error('There was no reference code. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
+	});
+
+	pg_assert_same(array('html' => '', 'error' => 'There was no reference code.'), $drawn);
+	pg_assert_same($level, ob_get_level(), 'the buffers it opened are closed');
+	pg_assert_false(pg_error_throws(), 'the next error is a screen again');
+	pg_assert_same(array('html' => '<p>x</p>', 'error' => ''), ws_flow_mail_page_drawn(function () {
+		return '<p>x</p>';
+	}));
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
+	pg_assert_true(strpos($source, 'ws_flow_mail_page_drawn(') < strpos($source, '(string) get_page_content('), 'the mail draws its page this way');
+}
+
+function test_workspace_flow_mail_page_gets_the_submitted_form()
+{
+	pg_assert_same(array('form' => array('id' => '9'), 'form_id' => 9), ws_flow_mail_record_data('form', array('id' => '9')));
+}

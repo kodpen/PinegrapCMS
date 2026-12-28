@@ -8416,6 +8416,7 @@
     "The page to copy belongs to another design.": "Kopyalanacak sayfa başka bir tasarıma ait.",
     "The page to copy has a form of its own. Duplicate it in the Page Design Studio, which makes the copy's form.": "Kopyalanacak sayfanın kendi formu var. Sayfayı, kopyanın formunu da oluşturan Sayfa Tasarım Stüdyosu'nda çoğaltın.",
     "The page to go to after adding to the cart (the cart page, say). Empty means staying on the same product page.": "Sepete eklendikten sonra yönlendirilecek sayfa (örn. sepet sayfası). Boşsa aynı ürün sayfasında kalır.",
+    "The page to send could not be drawn: {var:1}": "Gönderilecek sayfa çizilemedi: {var:1}",
     "The page to send is gone.": "Gönderilecek sayfa artık yok.",
     "The page type draws it: it stays as on the site.": "Sayfa türü çizer: sitedeki gibi kalır.",
     "The page type for this page could not be changed because there are submitted forms for this page.  All submitted forms for this page must be deleted before the page type for this page is allowed to be changed.": "Bu sayfa için gönderilen formlar olduğundan bu sayfanın sayfa türü değiştirilemedi. Bu sayfa için gönderilen tüm formlar, bu sayfanın sayfa türünün değiştirmeden önce silinmelidir.",
