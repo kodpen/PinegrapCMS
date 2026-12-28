@@ -80,7 +80,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
         ))
         . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), $week, $stops, $offered, $ahead, $now)
-        . ws_keeper_week_card($keeper, $now)
+        . ws_keeper_week_card($viewer, $keeper, $now)
         . (ws_site_keeper_wakes_ready() ? ws_keeper_wakes_html($waiting, $now) : '')
         . ws_keeper_runs_html(ws_keeper_runs($keeper, '', 0), ws_keeper_report_duties($keeper), ws_keeper_run_of($keeper, $run))
         . ws_keeper_notes_html(ws_keeper_notebook($viewer, $now))
@@ -407,6 +407,11 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
 
         case 'ws_site_keeper_duty_remove':
             $done = ws_keeper_narrow($viewer, array('duties' => array($key => true)), $now);
+            break;
+
+        case 'ws_site_keeper_right_remove':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rights_screen.php');
+            $done = ws_keeper_right_remove($viewer, $key, $now);
             break;
 
         default:

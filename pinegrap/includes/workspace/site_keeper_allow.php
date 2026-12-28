@@ -29,6 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal_screen.php');
 
 /**
  * The step's body.
@@ -49,10 +50,11 @@ function ws_keeper_allow_html($viewer, $keeper)
     }));
     $cards = '';
     $not = '';
+    $rehearsed = ws_keeper_rehearsal_last($viewer, $plan);
 
     foreach ($plan['duties'] as $duty) {
         if ($duty['can']) {
-            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name);
+            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name, $rehearsed[$duty['key']] ?? null);
         } else {
             $not .= ws_keeper_allow_not_html($duty);
         }
@@ -340,9 +342,10 @@ function ws_keeper_allow_held($notes)
  * @param array  $viewer
  * @param array  $duty      ws_keeper_duty(), one it can do
  * @param string $assistant its name
+ * @param array|null $job   the person's last rehearsal of it
  * @return string HTML
  */
-function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
+function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $id = 'ws-keeper-allow-' . $duty['key'];
@@ -374,7 +377,8 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')
         . ($duty['fits'] ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h(lang('It needs more tokens than are left of the keeper\'s share of the day, so it will not run every time.')) . '</div>')
-        . '<p class="pg-text-meta mb-0">' . h(lang(array('string' => 'This duty\'s words and what I read go to {var:1}. I wake at most about {var:2} time{suffix:1} in a day.', 'vars' => array($assistant, $duty['runs_day']), 'suffix' => ($duty['runs_day'] === 1) ? '' : 's'))) . '</p></div></section>';
+        . '<p class="pg-text-meta mb-0">' . h(lang(array('string' => 'This duty\'s words and what I read go to {var:1}. I wake at most about {var:2} time{suffix:1} in a day.', 'vars' => array($assistant, $duty['runs_day']), 'suffix' => ($duty['runs_day'] === 1) ? '' : 's'))) . '</p>'
+        . ws_keeper_rehearsal_place_html($viewer, $duty, $job) . '</div></section>';
 }
 
 /**
