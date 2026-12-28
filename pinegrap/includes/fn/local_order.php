@@ -109,8 +109,8 @@ function pg_local_order_untaxed_rate($product, $exempt, $include)
 /**
  * Whether a sale made here now to this contact is without tax
  * (pg_contact_tax_exempt()): goods handed over at the counter are taxed where
- * the shop stands. The state is known while the ERP is on, as it is for the
- * sale's rate (local_sale_line_rate()).
+ * the shop stands, its state included, as the sale's rate is
+ * (local_sale_line_rate()).
  *
  * @param int       $contact_id the buyer's contact, 0 for a walk-in sale
  * @param bool|null $switched   what the operator or the call said, null for nothing
@@ -122,7 +122,7 @@ function pg_local_order_tax_exempt($contact_id, $switched)
         return false;
     }
 
-    $state = (local_sale_erp_on() && function_exists('erp_store_tax_state')) ? (string) erp_store_tax_state() : '';
+    $state = pg_shop_state();
 
     return pg_contact_tax_exempt($contact_id, (string) pg_erp_store_country(), $state, date('Y-m-d'), $switched, true);
 }
@@ -142,7 +142,7 @@ function pg_local_order_tax_parts_save($order_id, array $lines)
         return;
     }
 
-    $place = array((string) pg_erp_store_country(), (local_sale_erp_on() && function_exists('erp_store_tax_state')) ? (string) erp_store_tax_state() : '');
+    $place = array((string) pg_erp_store_country(), pg_shop_state());
     $taxed = array();
 
     foreach ($lines as $line) {
