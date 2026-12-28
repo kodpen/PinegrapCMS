@@ -322,6 +322,7 @@
 - counter-sale-contact-rule.md: A counter sale is billed to a contact its maker may open: the one rule, the doors that ask it, the answer outside it, what an account shows, a customer who leaves the cart
 - counter-sale-event-date.md: Create Order reserves an event's date for a kind of ticket: which products ask for a date, the window, what is refused, how two sales at once share the last places
 - counter-sale-keyboard-focus.md: Create Order screen (add_order.js): focus kept on the cart row, quick-amount chip and customer card when a server answer redraws them; Enter in a quantity box keeps the box
+- counter-sale-lost-line.md: The till (Create Order) after a request without an answer: it says the cart may be out of date, takes no further product, and loads the cart again by itself (#22872) [decision: decisions-made-product-447.md]
 - counter-sale-order-history.md: A counter sale belongs to its buyer - My Account's Order History, the order's page, summary and files, and the customer a Workspace channel names; a till's open cart is no saved cart
 - counter-sale-order-screen.md: Order screen of a counter sale (type local): Walk-in customer, no Opt-In or IP row, the operator as "Sold by", Payment from the ERP receipts or "Paid at the counter"
 - counter-sale-overview.md: Start file of the counter sale notes (Create Order, add_order.php, type local): what the counter sale is and which note holds what
@@ -457,6 +458,7 @@
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera or the typed code, one conditional UPDATE, the answers, rights, counts, undo
 - event-tickets-hunt-3.md: Third bug hunt of event tickets and check-in (2026-12-18, #16179): six faults of the door screen fixed, what read clean on a sandbox with real orders, what was left
 - event-tickets-hunt.md: Second bug hunt of event tickets (2026-12-02, #12927): the switch, tickets on payment, mail, key, the door, an event's tickets, the API; five faults fixed, what read clean
+- event-tickets-key-unreadable.md: The event tickets' key does not open with the site's key: when a new one is made, where the old one is kept and how it comes back, and what happens to the orders paid meanwhile [decision: here]
 - event-tickets-key.md: The event tickets' own key (sealed in config_text, made once when the switch is saved on, resealed on a key reset) and why an order's deletion removes its tickets [decision: decisions-made-product-445.md]
 - event-tickets-model.md: Event tickets (TK1): lines that give them, one event_tickets row per unit, the code stored only hashed, void on cancel and back on restore, the tickets mail, the switch [decision: here]
 - event-tickets-page.md: Event tickets (TK2): the holder's page tickets.php behind the signed link, each ticket's QR and code, void ones without a QR, print, .ics; the my account tickets section, flag and account.tickets list
@@ -766,7 +768,7 @@
 - order-follow-named.md: Where an order and the order that follows it (exchange, sent again) name each other for staff and the buyer, who may open the link, what an exchanged return says, and why its refund date goes
 - order-follow.md: An order that follows another (orders.follows_order_id, follows_kind) as includes/fn/order_follow.php writes, ships, completes and takes it back; what its completion leaves out per kind [decision: decisions-made-product-347.md]
 - order-follows-counts.md: What a cancel or a return takes back from an exchange order or an order sent again (Send again), and which figures leave such an order out as no new sale: the one function and its SQL twin
-- order-form-hunt.md: Bug hunt of the Order Form page and widget (2026-12-17): number of payments checked, drop-down donation priced after the market sync and refused at 0; what read clean, what was left
+- order-form-hunt.md: Bug hunt of the Order Form page and widget (2026-12-17): number of payments checked, drop-down donation priced after the market sync; what read clean, what was left
 - order-form-posted-quantity.md: The order form's drop-down layout refuses quantity 0; a donation falls back to the default quantity
 - order-form-share-picture.md: Where the share picture (og:image) of an Order Form page comes from: the product group of the drawn form, else of the page's own settings; the same reading for a Catalog page without its region
 - order-gift-card-owed.md: The gift card part an order owes back is what the cards gave (applied_gift_cards.amount) less gift card returns, never gift_card_discount; pg_order_gift_card_owed*() and the ERP settlement (#10260)
