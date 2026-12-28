@@ -341,7 +341,7 @@
 - assistant-screen-folded.md: "Watch my screen" names a folded section by its title and each card by its header; what the assistant is told to say of a setting that is not in the text (#22304)
 - assistant-screen-last-look.md: The line "Claude looked at this screen, 14:32" under "Watching this screen" in the Assistant column: which look it names, who sees it, on which screen, when it goes, how it is spoken once
 - assistant-screen-links.md: The assistant names a screen as a link (Notes, Tasks, Planning Board, a panel screen): the brief's screens block, find_screen, the link check of an answer, the screen link buttons (#17183)
-- assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: here]
+- assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: decisions-made-product-448.md]
 - assistant-screen-look.md: Looking at the screen again while a request runs: look_at_screen and Claude's /screen route, the switch stamp, the ask answered by the column's next sync [decision: decisions-made-product-389.md]
 - assistant-screen-mcp.md: The open panel screen over MCP: workspace.screen.get and workspace.screen.fill for a person's own connection, the screen permission, the card "Claude has 12 fields for this screen", what is refused
 - assistant-screen-named.md: A screen an assistant's answer names in bold or quotes without a link is linked, so its button stands under the answer; which names count
@@ -695,7 +695,7 @@
 - hours-draft-rate-per-person.md: A rate for each person on the invoice draft made from a channel's time (task_time_rates.php): the boxes, which lines they make, the line's key, what is kept
 - hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with [decision: here]
 - job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not [decision: here]
-- job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself [decision: decisions-made-product-435.md]
+- job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself [decision: decisions-made-product-435.md, decisions-made-product-449.md]
 - job-outside-words-switch.md: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on
 - job-post-with-cover.md: A job (the Site keeper's too) makes a post with its cover in one change: a cover that fails, the text first, two posts in one run, the alt text, what Undo takes (#22576)
 - keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it [decision: here]
@@ -1007,6 +1007,7 @@
 - site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php) [decision: here]
 - site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo [decision: here]
 - site-keeper-look-own-answer.md: Only an answer the site signed itself says that a publication of the Site keeper is broken or in order; a front server's error, a cache or another site is "could not be looked at"
+- site-keeper-mysql-trial.md: The Site keeper run on MySQL 8.0 and 8.4 beside MariaDB, from the set-up to a publication, its Undo, a pause and the summary's mail: the same rows and mails, and how it was tried
 - site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice [decision: here]
 - site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick [decision: here]
 - site-keeper-notebook.md: The Site keeper's notebook (site_keeper_notebook.php): one page a duty and one common page, what a line may hold, the mark of words from outside, the size, who reads, deletes and puts back a line [decision: here]
@@ -1026,6 +1027,7 @@
 - site-keeper-proofs.md: Tried on a sandbox: what the box "Complete with an assistant" does with nobody signed in - starts, Applies, Undo, the allowance, a job cut by its ceiling, what the gate refuses
 - site-keeper-publish-told.md: A publication of the Site keeper's once it stands: who is told of it and when, and what taking it back does (the post goes off the site, the duty pauses until "Go on") [decision: here]
 - site-keeper-publish.md: What a duty of the Site keeper puts on the site by itself (site_keeper_publish.php): how many a day, the site's switch, mail, a new page, the quiet hours [decision: here]
+- site-keeper-readers.md: Which report addresses get the Site keeper's mails (site_keeper_readers.php): an open account's that may see its screen, an outsider's, a gone account's after a yes [decision: here]
 - site-keeper-reads.md: What a run of the Site keeper is given and may read (site_keeper_context.php): its first message, what changed as counts, short lists, who reads for it (ws_ai_asker_owner())
 - site-keeper-removed.md: What a removed Site keeper leaves (site_keeper_removed.php): duties, permission history, notebook and run log read for 30 days, Download, "Keep the notebook" for a new keeper, what the sweep deletes
 - site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check [decision: here]
@@ -1611,6 +1613,7 @@
 - workspace-flows-from-table.md: Run from a workflow table (F6c-a #3145, F6c-b, decision #3122): rows compiled into a draft flow (ws_flow_from_wtable()), rights; Run's optional customer, one open run per flow and contact [decision: decisions-made-workspace-2.md]
 - workspace-flows-layout-down.md: A flow laid out top to bottom (#15605): the graph's layout key, the control beside Tidy, Tidy in rows, arrows from foot to head, the "+" and the add list
 - workspace-flows-leave-before-start.md: A leave event that comes while a flow's start still waits in the queue: the run is written and leaves at once (ws_flow_leave_before_start(), #17824); which starts have the gap
+- workspace-flows-leave-bookings.md: Leaving a flow by a booking (#22871): a run a booking started is about its person, which events of another booking of theirs end it and which do not, runs begun before
 - workspace-flows-leave.md: Leaving a flow (FE14, flow_leave.php): leave rules in the graph, events offered, a run's subject from its event, the hook by idx_subject, status left, the name window's part
 - workspace-flows-list-form-redraw.md: Flows, List view (phone): the open box's form is drawn again in its place after a change (drawOutlineForm(), issue #17828, PR #17849); drawSettings(true) for the side card alone; what is kept
 - workspace-flows-list.md: The Flows screen's flow list (#3172, #3222): table, start words with the next run, kept in a row after opening (#9127), converted flows, search, chips, Not converted group, the way back
@@ -1936,7 +1939,7 @@
 - workspace-settings-row-names.md: Workspace Settings rows name their person or department, hours boxes use the panel's decimal separator, the Claude guide's copy fields are named (#2918); no two active departments of one name
 - workspace-shared-rules-on-write.md: Shared rules a Workspace change (and the API for calendar events) asks when it writes tracking numbers, deletes a contact or saves an event: parcels recorded meanwhile, who holds it, the bell line [decision: decisions-made-product-439.md]
 - workspace-site-calendars-layer.md: The site's calendars as a read-only layer on the Work Calendar and My calendar (CL8): the "Site calendars" switch, who sees which calendar, how an event is laid on its days, what never carries it
-- workspace-stale-token-renewal.md: A Workspace or panel request refused for a stale form token renews it (api.php session_token) and is sent once more; an ended sign-in keeps the typed message (#11318, #17615)
+- workspace-stale-token-renewal.md: A Workspace or panel request refused for a stale form token renews it (api.php session_token) and is sent once more; an ended sign-in keeps the typed message (#11318, #17615) [decision: decisions-made-product-447.md]
 - workspace-status-ai-draft.md: The Pinegrap AI draft of a channel's status update (ws_status_ai, status.php): what the model reads, why it asks through pg_ai_chat() and not ws_ai_http()
 - workspace-subtasks.md: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist, ws_tasks.parent_task_id, the item following its sub-task, "Part of T-n", subtasks_completed, API parent/children [decision: decisions-made-workspace-55.md, decisions-made-workspace-87.md]
 - workspace-tag-card.md: A Workspace message that is one record tag and nothing else drawn as a card per reader (ws_tag_card_html(), PR #2150): which bodies, what the card shows, rights, where it is drawn, what stays text

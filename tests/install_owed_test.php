@@ -413,6 +413,18 @@ function test_install_owed_the_old_address_of_a_moved_backup()
 	pg_assert_false(in_array('old_address', pg_install_owed_pending($starter), true), 'a new site was nowhere before');
 }
 
+// What a restore on another server has to say later is written after the versions, too.
+function test_install_owed_a_restore_on_another_server()
+{
+	$owed = pg_install_owed_new('', array(), 1, false, null, 1000);
+	$owed['old_server'] = true;
+	$owed['secure_mode_off'] = true;
+	pg_assert_same(array('old_server', 'secure_mode_off'), pg_install_owed_pending($owed));
+
+	$starter = array('old_server' => true, 'secure_mode_off' => true) + pg_install_owed_new('en', array(), 1, false, null, 1000);
+	pg_assert_same(array(), array_intersect(array('old_server', 'secure_mode_off'), pg_install_owed_pending($starter)), 'a new site has no old server');
+}
+
 // A door that loads this file alone reaches every step: what the installer's other
 // files write is loaded by the step itself. One child run a step, so none loads for the
 // next. What functions.php defines is stubbed or missing there, so only a function of

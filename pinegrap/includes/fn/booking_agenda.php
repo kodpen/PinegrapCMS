@@ -1470,14 +1470,16 @@ function pg_booking_cancel_tells_customer($booking, $now)
  * @param array  $booking the row before the move
  * @param string $to
  * @param int    $now
+ * @param array  $order   about the unpaid deposit order a cancel ends
+ *                        (pg_booking_changed())
  * @return string the event announced, '' for none
  */
-function pg_booking_agenda_move_announce($booking, $to, $now)
+function pg_booking_agenda_move_announce($booking, $to, $now, $order = array())
 {
     $event = pg_booking_status_event((string) $booking['status'], (string) $to);
 
     if ($event !== '') {
-        pg_booking_changed((int) $booking['id'], $event, ($event !== 'cancelled') || pg_booking_cancel_tells_customer($booking, $now));
+        pg_booking_changed((int) $booking['id'], $event, ($event !== 'cancelled') || pg_booking_cancel_tells_customer($booking, $now), array(), $order);
     }
 
     return $event;

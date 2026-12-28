@@ -18,73 +18,73 @@
 
 ==========================================================
 2026.11.0
-[NEW] Added a code editor to the visual designer: the page is edited as HTML beside the canvas, and the design's CSS and JS files open in the same editor, with find and replace.
+[NEW] Added a code editor to the Page Design Studio, the visual designer: the page is edited as HTML beside the canvas, and the design's CSS and JS files open in the same editor, with find and replace.
 [NEW] Added editing of a record's fields (product, stock, order, contact, current account, product group, offer, event) and creating products and product groups from the Workspace record drawer, and the /price, /stock and /product commands in channels, with the change kept in the channel as a decision; the external API runs channel commands too (POST /workspace/commands/run).
 [NEW] Added export and import of Workspace notes: one note as Markdown or a printable page, all notes as a zip that opens as a vault in other note apps, and Markdown or text files, or a zip of them such as an Obsidian vault or a Notion, Joplin or Bear export, brought in as notes.
 [NEW] Added operations alerts: a failed or stale backup, a stopped scheduled task, changed software files, a burst of PHP errors, low disk space, failing e-mail or webhooks and an expiring certificate are told on the panel bell, by e-mail and on subscribed devices.
 [NEW] Added a backup before every software update and repair: the files it replaces and the database are saved first, and Repair Software can roll the files back to it.
 [NEW] Added a maintenance mode that shows visitors a maintenance page while staff see the site, and a health address for uptime monitors.
-[NEW] Added the pre-information form and the distance sales contract to checkout: the customer accepts both before ordering, and the copy they accepted is kept with the order.
+[NEW] Added the pre-information form and the distance sales contract to checkout, switched on in Site Settings, Visitors and privacy: the customer accepts both before ordering, and the copy they accepted is kept with the order.
 [NEW] Added Word and Excel previews in the file manager and the Workspace, where the cells of an Excel file and the paragraphs of a Word file can also be edited, and the file manager's files in Workspace channels: a file is sent to a channel from the file manager, or picked from the writing box.
-[NEW] Added Write with AI: Pinegrap AI, or the browser's built-in AI on a site without it, drafts a product's descriptions, the browser title and description of products and pages and the text of form records from what the form holds, and a draft goes into the field only when you use it.
-[NEW] Added responsive images to the visual designer: each picture is sent at the width the screen needs, as AVIF or WebP where the browser reads it, and pictures below the first load as the visitor scrolls to them.
-[NEW] Added product feeds for shopping platforms and AI shopping assistants: the catalog is published every day as an OpenAI product feed (JSON Lines or CSV) and a Google Merchant Center file, each at its own private address.
-[NEW] Added revision history to the visual designer: every publish of a page is kept with who published it and when, and a revision can be compared with the page as it is now and loaded back into the editor; a page can also be given a time to go on the site and a time to come off it.
+[NEW] Added Write with AI: Pinegrap AI, or on a site without it the built-in AI of a desktop Chrome that has one, drafts a product's descriptions, the browser title and description of products and pages and the text of form records from what the form holds, and a draft goes into the field only when you use it.
+[NEW] Added responsive images to the Page Design Studio: each picture is sent at the width the screen needs, as AVIF or WebP where the browser reads it, and pictures below the first load as the visitor scrolls to them.
+[NEW] Added product feeds for shopping platforms and AI shopping assistants, switched on in Site Settings, Ecommerce: the catalog is published every day as an OpenAI product feed (JSON Lines or CSV) and a Google Merchant Center file, each at its own private address.
+[NEW] Added revision history to the Page Design Studio: every publish of a page is kept with who published it and when, and a revision can be compared with the page as it is now and loaded back into the editor; a page can also be given a time to go on the site and a time to come off it.
 [NEW] Added a Docker setup in the docker/ folder: the site, its web server, the general job and the database start with one docker compose command, and the first start can install the site without the installation wizard.
-[NEW] Added automatic invoices for web orders: the ERP issues an order's invoice on its own once the order is paid or once it is shipped, as the store chooses, and the panel bell names any order it could not invoice.
+[NEW] Added automatic invoices for web orders, switched on in Site Settings, Accounting: the ERP issues an order's invoice on its own once the order is paid or once it is shipped, as the store chooses, and the panel bell names any order it could not invoice.
 [NEW] Added redirects to short links: a short link can send visitors on with a 301 or 302, its name can be an old address with Turkish letters, a * in the name covers the addresses under it that no page answers, links can be imported and exported as a CSV file, a renamed page keeps its old address, and a 404 log lists the addresses visitors did not find, each with a button that starts a redirect for it.
-[NEW] Added AI crawler rules and llms.txt: robots.txt can say how AI tools may use the site and ask the crawlers you do not allow to stay away, in step with the firewall, and the site can publish llms.txt, a short guide to its pages for AI tools.
+[NEW] Added AI crawler rules and llms.txt: from Site Settings, SEO, robots.txt can say how AI tools may use the site and ask the crawlers you do not allow to stay away, in step with the firewall, and the site can publish llms.txt, a short guide to its pages for AI tools.
 [NEW] Added a personal data export and erasure for KVKK and GDPR requests: everything the site keeps about one person downloads as a JSON file and a PDF summary, or is erased after a dry run, with orders and invoices kept and their personal fields replaced; every export and erasure is recorded in the audit trail.
 [NEW] Added Trendyol to marketplace sync: categories and their attributes, listings opened from product groups, stock and prices sent on a schedule, orders imported and accepted, and Trendyol's order webhook.
-[NEW] Added customer returns: a customer asks to return items from their account within the withdrawal period, staff approve or reject the request with a note and the return carrier and code, follow the goods back, refund the money through the payment provider or record a refund made another way, and are reminded before a refund falls due.
+[NEW] Added customer returns, switched on in Site Settings, Ecommerce: a customer asks to return items from their account within the withdrawal period, staff approve or reject the request with a note and the return carrier and code, follow the goods back, refund the money through the payment provider or record a refund made another way, and are reminded before a refund falls due.
 [NEW] Added verified-buyer product reviews: only a customer who bought a product can review it, the review is marked as a verified purchase, and the star rating of verified reviews is given to search engines.
 [NEW] Added Stripe card payments on the PaymentIntents API: the card, Apple Pay and Google Pay are entered in Stripe's own fields on the checkout page, with 3-D Secure, and refunds and cancellations go through Stripe from the order screen.
-[NEW] Added address filters to the visual designer's record lists: one page lists the records of an author, a tag or a section named in its address, with its own title, heading, search engine address and RSS feed for each value.
+[NEW] Added address filters to the Page Design Studio's record lists: one page lists the records of an author, a tag or a section named in its address, with its own title, heading, search engine address and RSS feed for each value.
 [NEW] Added the News Portal design template: a front page, section pages and writers, author submissions that editors review and schedule, most read, a breaking strip, and the account, newsroom and e-mail pages.
 [NEW] Added the Long-Read Magazine design template: a long-read layout with a cover story, issues, sections and contributor pages, author submissions that editors review and schedule, and the account, editors' desk and e-mail pages.
 [NEW] Added passkeys: with two-step verification on, a person adds a passkey (fingerprint, face or screen lock, or a security key) on their account page and uses it in place of the authenticator code when signing in, or, where a manager turns it on, signs in with the passkey alone.
 [NEW] Added Cloudflare Turnstile and hCaptcha as optional CAPTCHA providers beside the built-in question: the answer is checked with the provider when a form is sent, and a form is refused while the provider cannot check it.
 [NEW] Added double opt-in for forms that add to a contact group: a per-form switch mails a signed confirmation link, the sender joins the group only after pressing the button behind it, and the request and the confirmation are kept in the consent log.
-[NEW] Added a built-in page cache: pages that look the same for every visitor who is not signed in are kept on the server and sent from there, with standard cache headers for a CDN or reverse proxy in front.
+[NEW] Added a built-in page cache, switched on in Site Settings, Features: pages that look the same for every visitor who is not signed in are kept on the server and sent from there, with standard cache headers for a CDN or reverse proxy in front.
 [NEW] Added a Community Forum & Docs design template: boards and topics with replies, pinned topics and announcements, guides that members write and moderators review, reported posts, a moderation dashboard, and the account and e-mail pages.
 [NEW] Added ready-made connectors to the Workspace's MCP servers: DeepWiki, Linear, Notion, GitHub and others are added with one click, and any other server from its address alone, the way it signs in found by checking it.
-[NEW] Added a Comments widget to the visual designer: a page's comments and the form that adds one are drawn in the design's own layout, while each page keeps its own comments and comment settings.
-[NEW] Added Workspace Flows: a process is drawn on a canvas as boxes and arrows, published and run by hand; its task boxes open tasks one after another as the ones before them are done, a For each loop runs the boxes inside it once for each item of a list and gathers what they gave, each run is followed box by box on the canvas, and team members without a staff role build flows of their own whose record changes wait for their approval.
-[NEW] Added a wishlist: visitors save products with a heart on catalog pages and open them on a Favourites page; a guest's list moves to the account at sign-in.
+[NEW] Added a Comments widget to the Page Design Studio: a page's comments and the form that adds one are drawn in the design's own layout, while each page keeps its own comments and comment settings.
+[NEW] Added Workspace Flows: a process is drawn on a canvas as boxes and arrows, published, and run by hand, on a schedule, by an event or from a web address; its task boxes open tasks one after another as the ones before them are done, a For each loop runs the boxes inside it once for each item of a list and gathers what they gave, each run is followed box by box on the canvas, and team members without a staff role build flows of their own whose record changes wait for their approval.
+[NEW] Added a wishlist: visitors save products with a heart on catalog pages made in the Page Design Studio and open them on a Favourites page; a guest's list moves to the account at sign-in.
 [NEW] Added design prototypes: a design's draft pages play as a clickable prototype and can be shared by a link, for the team or for anyone who has it, with an expiry and an optional password.
-[NEW] Added back-in-stock notices: on an out-of-stock product a visitor leaves an e-mail address and gets one e-mail when it is back.
+[NEW] Added back-in-stock notices: on the page of an out-of-stock product made in the Page Design Studio a visitor leaves an e-mail address and gets one e-mail when it is back.
 [NEW] Added value and row-position conditions to the elements of system widgets.
 [NEW] Added an accessibility report: a nightly WCAG 2.2 check of the published pages with a checklist screen and PDF export.
 [NEW] Added order SMS messages (order received, shipped, delivered) with editable templates, sent through Netgsm, İleti Merkezi or Twilio.
 [NEW] Added marketing SMS: SMS consent beside the e-mail consent, İYS SMS channel, sender identity and type label, and SMS campaigns beside the e-mail campaigns.
-[NEW] Added bulk matching of marketplace products with suggestions and pictures (n11).
-[NEW] Added interactions for visual editor elements: an entrance as the page loads or as the element comes into view, a hover or click effect, sticky positioning and parallax, set in the designer's Interactions section.
+[NEW] Added bulk matching of marketplace products with suggestions and pictures (n11 and Trendyol).
+[NEW] Added interactions for Page Design Studio elements: an entrance as the page loads or as the element comes into view, a hover or click effect, sticky positioning and parallax, set in the designer's Interactions section.
 [NEW] Added guest shipment tracking by order number and billing e-mail.
 [NEW] Added Bootstrap 6 for the control panel.
 [NEW] Added product creation from the Workspace: single products and groups, bulk product drafts from a list, a spreadsheet or an assistant, and variant sets in one go.
 [NEW] Added a converter that turns a classic custom form layout into design elements.
-[NEW] Added classic page styles to the visual designer: a classic style opens there with its regions, design files and pages, a page's custom layout has an editor of its own, and the old page designer is retired.
+[NEW] Added classic page styles to the Page Design Studio: a classic style opens there with its regions, design files and pages, a page's custom layout has an editor of its own, and the old page designer is retired.
 [NEW] Added an automatic reference price ("lowest price of the last 30/10 days" or the compare-at price) beside discounted prices in catalog widgets and catalog pages.
-[NEW] Added the order form system widget to the visual page editor.
-[NEW] Added a cash-on-delivery confirmation code sent by SMS at checkout.
-[NEW] Added incoming e-mail in Workspace: mailboxes bring the mail sent to an address into a channel as conversation cards, with attachments and the sender check (an .eml file can be brought in by hand until a mailbox is read by itself).
+[NEW] Added the order form system widget to the Page Design Studio.
+[NEW] Added a cash-on-delivery confirmation code sent by SMS at checkout, once it is switched on under SMS Messages.
+[NEW] Added incoming e-mail in Workspace: mailboxes bring the mail sent to an address into a channel as conversation cards, with attachments and the sender check.
 [NEW] Added one date-and-time picker across the panel: every date, date and time, and time field opens the same calendar, with the time in the same popup, in the site's date order and 12- or 24-hour clock.
 [NEW] Added product bundles: a product made of other products in fixed quantities, its stock and price derived from them, sold, invoiced and returned per component, in the API and in the catalog widgets with its saving and contents.
 [NEW] Added Emmet abbreviation expansion (Ctrl+E / Cmd+E) to the code editor
 [NEW] Added MCP tool boxes to Workspace flows: a flow runs a connected server's read-only tool and passes its answer on
 [NEW] Added completing an order from the payment service's message when the visitor does not return from the payment page.
 [NEW] Added the PayTR payment driver: the customer pays in PayTR's payment page, framed in the checkout, and PayTR confirms each payment to the store.
-[NEW] Added workflow tables to the Workspace: tables with typed columns, values looked up and totalled from linked tables and a board view, shared with people or channels, filled from a spreadsheet or a note's table or started from a ready-made table, and reached through the external API and MCP.
-[NEW] Added parts anywhere: a product, form record or event view's read-only elements (price, gallery, breadcrumb, rating, stock line) placed anywhere on its page in the visual designer.
+[NEW] Added Data tables to the Workspace: tables with typed columns, values looked up and totalled from linked tables and a board view, shared with people or channels, filled from a spreadsheet or a note's table or started from a ready-made table, and reached through the external API and MCP.
+[NEW] Added parts anywhere: a product, form record or event view's read-only elements (price, gallery, breadcrumb, rating, stock line) placed anywhere on its page in the Page Design Studio.
 [NEW] Added carrier labels through Geliver, Basit Kargo, Kargonomi, Aras Kargo, Shippo and Sendcloud (US and European carriers): create, print, cancel and return labels from the order and in bulk, request a carrier pickup for them, follow their parcel statuses and declare the customs data of parcels sent abroad.
 [NEW] Added Notion and OneNote pages as Workspace notes, through the Notion MCP connector and a connected Microsoft account.
 [NEW] Added Speculation Rules prefetch of menu links on published pages, with a Settings › Features switch.
 [NEW] Added Google Merchant Center: the product feed is registered as a daily-fetched data source and Merchant Center's product issues show on System Status.
 [NEW] Added layout starters for system widgets in the widget gallery
-[NEW] Added picking files from Google Drive, OneDrive and Dropbox on the Upload File screen; the server downloads them and stores them through the normal upload rules.
+[NEW] Added picking files from Google Drive, OneDrive and Dropbox in the File Manager's Upload window; the server downloads them and stores them through the normal upload rules.
 [NEW] Added subscriptions charged by the store through iyzico's and Stripe's stored cards (renewal, card update, pause and cancel from My Account, a panel Subscriptions screen where staff pause, resume or cancel them, and price changes told to the customer 14 days before they are charged).
 [NEW] Added a Google Analytics card on the dashboard: the GA4 figures of the last 28 days against the 28 before, with top pages and sources, through a connected Google account.
-[NEW] Added a Google Reviews widget to the Visual Page Editor showing the business's Google rating and up to five reviews.
+[NEW] Added a Google Reviews widget to the Page Design Studio showing the business's Google rating and up to five reviews.
 [NEW] Added a redrawn Workspace list in the main menu (one search field, the places, one Channels section with its groups, the Workspace's tools as tiles) and the bell as the panel's one inbox, with filters for the site's notices and the Workspace, and the runs of a flow folded into one line.
 [NEW] Added cart quotes: staff send a customer a link with products and quantities that fills the customer's cart at the store's prices of that day, made from the panel, the Workspace customer card or the external API, with webhook events for each change.
 [NEW] Added a regrouped Site Settings: one place per setting, a System tools screen, an Accounting category, search, and headings over the list.
@@ -96,33 +96,32 @@
 [NEW] Added Slack, Microsoft Teams and Telegram targets for operations alerts and chosen Workspace events.
 [NEW] Added address autocomplete (Google Places, Mapbox or Photon) on the checkout, account and panel address forms, behind the site's own endpoint.
 [NEW] Added the Real Estate Agency design template
-[NEW] Added product questions: visitors ask about a product on its page and staff answer; the asker is mailed and the answers appear in the product's structured data.
+[NEW] Added product questions: signed-in visitors ask about a product on its page made in the Page Design Studio and staff answer; the asker is mailed and the answers appear in the product's structured data.
 [NEW] Added S3-compatible object storage for backups and uploaded files
 [NEW] Added bounce and complaint handling, API mail transports and a sending-domain health card.
 [NEW] Added voice answers: an assistant's answer to a voice message is spoken back, and assistants can post voice messages.
 [NEW] Added real-user page speed figures and an AI visibility view to Visitors
-[NEW] Added S3-compatible object storage…
 [NEW] Added POST /orders to the external API: a counter sale with stock, invoice and payment as on the Add Local Order screen.
 [NEW] Added the Web Designer Portfolio design template
 [NEW] Added the Mobile App Developer design template
 [NEW] Added the Phone Launch Site design template
 [NEW] Added the Car Dealership design template
-[NEW] Added importers for WordPress, WooCommerce and Shopify exports
+[NEW] Added importers for WordPress, WooCommerce, Shopify, Squarespace, Webflow and Wix exports.
 [NEW] Added the Hotel design template
 [NEW] Added the Marketplace design template
-[NEW] Added a bulk move of classic styles to the visual designer, with a readiness report and a dry run
+[NEW] Added a bulk move of classic styles to the Page Design Studio, with a readiness report and a dry run
 [NEW] Added the Social Community design template
 [NEW] Added stock per location: warehouses and shops with transfers, stock history and pickup at a location
-[NEW] Added conditional fields, multi-step forms and a payment step to the visual designer's forms
+[NEW] Added conditional fields, multi-step forms and a payment step to the Page Design Studio's forms
 [NEW] Added the Visitors overview: one screen with a period bar and sections for alerts, traffic, conversions, sources, content, site search, Google search, pages joined with Google, page speed, AI visibility, places and devices.
 [NEW] Added user account writes to the external API (create, change, delete under users:write).
 [NEW] Added A/B experiments on designed pages and audience conditions on elements
-[NEW] Added ActivityPub: the site can be followed from Mastodon and other Fediverse services, posts reach followers and their replies become comments
+[NEW] Added ActivityPub, switched on in Site Settings, Fediverse: the site can be followed from Mastodon and other Fediverse services, posts reach followers and their replies become comments
 [NEW] Added contact groups filled by rules: orders, visits, consent, membership and fields decide who is in
 [NEW] Added appointment booking: services, staff hours, free time slots on designed pages, confirmations and reminders
 [NEW] Added store credit: points convert to credit, refunds can go to credit, and a customer's balance is applied at checkout
 [NEW] Added the new Pinegrap logo: the astronaut squirrel in its space window and a single-line wordmark, moving in the panel.
-[NEW] Added live previews of templates and designs: real pages on the Visual Page Editor home, in Choose a Template and in the installer's shorter design step, with a tour of every page and e-mail.
+[NEW] Added live previews of templates and designs: real pages on the Page Design Studio's home, in Choose a Template and in the installer's shorter design step, with a tour of every page and e-mail.
 [NEW] Added a Pinegrap AI box to Workspace flows: write, summarize, find a value or sort a text into named outcomes, each an arrow of its own, on the site's Pinegrap AI quota
 [NEW] Added the Charity design template
 [NEW] Added the Travel Agency design template: destinations and tours with a day-by-day itinerary and reviews, booking requests and tailor-made trip enquiries followed from the account, deposits and gift cards in the shop.
@@ -161,44 +160,40 @@
 [NEW] Added the Podcast Network design template
 [NEW] Added the Planetarium design template
 [NEW] Added the Zoo and Aquarium design template
-[NEW] Added a new dashboard each person can switch on: cards in three widths with their own period and comparison, arranged in an edit mode with presets, a card gallery, looks and role defaults.
+[NEW] Added a new dashboard: a new site opens on it, and on an updated site each person can switch it on; cards in three widths with their own period and comparison, arranged in an edit mode with presets, a card gallery, looks and role defaults.
 [NEW] Added the "Read rows of a table" flow box: rows found by conditions, sorted, with their count, sum, average, smallest and largest values and a list for For each; "Read a row" finds the first row that meets conditions.
 [NEW] Added live shipping rates at checkout for shipping methods linked to a carrier label service (Geliver, Sendcloud, Shippo).
 [NEW] Added channel export: a channel's conversation as a Markdown file or a print page, with its decisions and file list, for a date range.
-[NEW] Added a bin for workflow tables: a deleted table or row can be restored for the Recycle Bin's days.
-[NEW] Added a query bar to workflow tables: rows filtered by conditions and sorted, a totals line with the sum, average, smallest and largest value of each number and money column, and the same filter and sort in the tables API.
+[NEW] Added a bin for Data tables: a deleted table or row can be restored for the Recycle Bin's days.
+[NEW] Added a query bar to Data tables: rows filtered by conditions and sorted, a totals line with the sum, average, smallest and largest value of each number and money column, and the same filter and sort in the tables API.
 [NEW] Added the App Studio block family and a new home for the Mobile App Developer template.
-[NEW] Added drawings and descriptions for looks, blocks and components in the Visual Page Editor
-[NEW] Added …
+[NEW] Added drawings and descriptions for looks, blocks and components in the Page Design Studio
 [NEW] Added a dashboard look to the order report with a chart, a settings drawer and ready reports.
-[NEW] Added a Video item to the visual designer's palette: a video from the file manager with a poster and the player's controls, which can fill a hero behind its content.
+[NEW] Added a Video item to the Page Design Studio's palette: a video from the file manager with a poster and the player's controls, which can fill a hero behind its content.
 [NEW] Added the notification drawer: rows drawn like the dashboard's Next up, module filters, Unread only, a search box and in-place Approve, Try again and Mark as done
 [NEW] Added signed software updates and a new license check that shows the license type and its site rights.
 [NEW] Added live pages in Workspace channels: an agent or Pinegrap AI makes an interactive page, such as a chart, a filter or a small tool, that people open in a guarded frame.
-[NEW] Added an E-mails screen to the Workspace: Incoming, Sent and Not sent views with a reading pane that shows a mail's HTML, New e-mail, Forward as e-mail and answers with Cc, Bcc and files through the mail queue, and mailboxes kept in no channel or used without support status.
+[NEW] Added an Incoming e-mail screen to Communication, for whoever reads a mailbox: Incoming, Sent and Not sent views with a reading pane that shows a mail's HTML, New e-mail, Forward as e-mail and answers with Cc, Bcc and files through the mail queue, and mailboxes kept in no channel or used without support status.
 [NEW] Added Bootstrap 5.3.8 class names for the page types' custom layouts and built-in templates on pages of a Bootstrap 5.3.8 design.
 [NEW] Added Automation flows to the main menu: flows are built and run also on a site whose Workspace is switched off, with the number of flows running now beside the row.
-[NEW] Added a list of everything to the file, picture and page picker: it opens on every item of its kind, newest first, with the folder tree as a filter.
-[NEW] Added agent design on the Workspace canvas through the API, MCP and the assistants' tools: an SVG taken apart into layers, layer writes, sizes and scenes, templates, server-side drawing where Imagick is available, and saving into Files.
-[NEW] Added one picker for choosing a file, a picture or a page on every screen, in the rich text editor and in the visual designer: a dialog with a folder tree, pictures or a list, search, sort and upload, and fields that search as you type, with Browse beside them.
+[NEW] Added agent design in the Artifact Canvas through the API, MCP and the assistants' tools: an SVG taken apart into layers, layer writes, sizes and scenes, templates, server-side drawing where Imagick is available, and saving into Files.
+[NEW] Added one picker for choosing a file, a picture or a page on every screen, in the rich text editor and in the Page Design Studio: a dialog with a folder tree, pictures or a list, search, sort and upload, and fields that search as you type, with Browse beside them. It opens on every item of its kind, newest first.
 [NEW] Added a quick setup for automation flows: a flow built by choices (a start, steps, a summary) from the Flows list.
-[NEW] Added the Workspace canvas as one thing: an agent's drawing, a live page and the workflow tables bound to it on one card with one list of versions; the page reads and writes the bound tables with the rights of the person looking and asks before its first write, an agent's binding shows in the channel with Undo, and the canvas works on a phone and through the external API and MCP.
-[NEW] Added charts drawn from data on Workspace canvases, by the drawing guide
+[NEW] Added one card for an Artifact Canvas in a Workspace channel: an agent's drawing, a live page and the Data tables bound to it on one card with one list of versions; the page reads and writes the bound tables with the rights of the person looking and asks before its first write, an agent's binding shows in the channel with Undo, and the canvas works on a phone and through the external API and MCP.
+[NEW] Added charts drawn from data in the Artifact Canvas
 [NEW] Added agent and person cards in Workspace channels, with the agent's role, state and reported plan usage.
 [NEW] Added message references in Workspace: Copy as reference puts a message into a writing box as a chip that opens it in a card, for every reader who may read its channel
 [NEW] Added link previews in Workspace: a card with the page's title, description and site name under a message's first web address, read once by the server, removable by its writer, switchable in Workspace Settings and carried on messages read over the API.
 [NEW] Added Content review: a person and a review-by date for pages and collection records, and a screen of what is overdue, due soon or nobody's.
-[NEW] Added Follow to the Design Canvas's Animate tool: a layer moves with an area chosen on a video.
+[NEW] Added Follow to the Artifact Canvas's Animate tool: a layer moves with an area chosen on a video.
 [NEW] Added channel commands for what has a button: reminders, a recap, approvals, updates, check-ins, flows and records
-[NEW] Added translated pictures: a Design Canvas picture's texts are translated with the site and each language's picture is drawn from the Design Canvas.
-[NEW] Added automation platform connections in Application Access: an "Automation platform" starting point, event subscriptions made on the panel and samples sent to them (or the plan's close-out line, as the merging session prefers).
+[NEW] Added automation platform connections in Application Access: an "Automation platform" starting point, event subscriptions made on the panel and samples sent to them.
 [NEW] Added visitor notifications: a "Notify me" block lets visitors turn on the site's browser notifications with no account or e-mail address, switched on in Site Settings, Features.
-[NEW] Added Export to Excel beside the CSV export of the panel lists.
 [NEW] Added prototype comments: whoever opens a design's share link with comments allowed pins comments on its pages, and the designer answers, resolves or deletes them in the editor or makes a task of one.
 [NEW] Added course progress: lessons in order and opening in time, quiz lessons, a progress bar, My courses and a certificate with a public check.
-[NEW] Added layer groups to the Design Canvas (Group, Ungroup, nested groups).
+[NEW] Added layer groups to the Artifact Canvas (Group, Ungroup, nested groups).
 [NEW] Added an Activity tab to a Workspace channel's info: its agents, requests, waiting polls, decisions, repository numbers and reported context in one place.
-[NEW] Added a live conversation timeline beside a Workspace channel's tabs.
+[NEW] Added a live conversation timeline at the right edge of a Workspace channel's conversation.
 [NEW] Added voice and video calls to the Workspace: browser to browser, up to four people, screen sharing, and guests joining from their link.
 [NEW] Added share links for agent channels: a picture, a file, a note, a table or a checklist handed on by a read-only address nobody can guess, ending after 1, 7 or 30 days and taken back at any time, made from the panel or through the external API and MCP.
 [NEW] Added connecting Paraşüt with a client from its Developer Portal.
@@ -207,7 +202,7 @@
 [NEW] Added the EU's standard VAT rate by the buyer's country and a one-stop-shop (OSS) report
 [NEW] Added Xero sync: paid orders (or ERP invoices), payments and refunds are sent to the connected Xero organisation.
 [NEW] Added selling on eBay: an eBay application connected on Connections, one marketplace account an eBay site, categories and item specifics paired, articles listed with their variants, stock and price sent in the site's currency, orders read on the schedule and parcels reported back with carrier and tracking number.
-[NEW] Added a whole site from one description: the "Describe it" start of the New design window plans the pages, then makes them, the menu, the header and footer and the theme as drafts of a new design.
+[NEW] Added a whole site from one description, with Pinegrap AI: the "Describe it" start of the New design window plans the pages, then makes them, the menu, the header and footer and the theme as drafts of a new design.
 [NEW] Added German as a panel language.
 [NEW] Added ready content to the Artifact Canvas: thirty designs to start from, text styles and font pairs, element sets and photo frames, the site's colours in every colour field, Resize to other sizes, Tabler Icons, and photos from Unsplash and Openverse.
 [NEW] Added selling on Etsy: an Etsy app connected on Connections, one marketplace account a shop, product groups paired with Etsy's seller taxonomy, articles listed with pictures and variations, stock and price sent in the shop's currency, paid orders read on the schedule and parcels reported back with carrier and tracking code.
@@ -222,13 +217,13 @@
 [NEW] Added a Summary tab to Submitted Forms: one card per question with averages, bars, rankings and latest answers, plus star rating, scale, table question, ranking, picture choice and "Other" form fields and wider show/require conditions with "Try the form" in the designer.
 [NEW] Added the "Complete with an assistant" flow box: Pinegrap AI, Claude, a model assistant or an agent keeps site content current on a schedule or an event, proposing or applying changes within per-area permissions, with a work card, undo and a trial run.
 [NEW] Added ready themes: a look and a colour palette chosen together in one theme picker, at installation, in the New design window and in the Page Design Studio.
-[NEW] Added "Export this view to Excel" on every panel list: the shown columns, the current filter, search and sort, the selected rows or the whole list.
+[NEW] Added "Export this view to Excel" on every panel list: the shown columns, the current filter, search and sort, the selected rows or the whole list, beside the CSV export.
 [NEW] Added translated pictures: the texts of an Artifact Canvas picture, animation or video are translated with the site, and each language's copy is made from the Artifact Canvas or, where it can, by the server.
 [NEW] Added skills served over MCP: a site's MCP server offers its own skills (site tour, pages, products, orders, blog post, form records, Workspace channels and mail, my day) to the AI applications that connect to it.
 [NEW] Added Compare on Assistant proposals: the page now against the proposal applied, Look and Code, applied from the window
-[NEW] Added Ask the assistant: a drawer on every panel screen that asks Pinegrap AI or Claude about the record or list on the screen.
+[NEW] Added Ask the assistant: a column at the right of the panel, opened from the top bar once an assistant is set up, that asks Pinegrap AI or Claude about the record or list on the screen.
 [NEW] Added "Bind this list to …" to the Page Design Studio's Assistant: a list on a page is bound to a collection's records, with filter and order, from a sentence.
-[NEW] Added "Move values to variables" to the Page Design Studio's Assistant: the colours, sizes and fonts a page repeats become the design's variables, picked line by line on the proposal.
+[NEW] Added "Move to variables" to the Page Design Studio's Assistant: the colours, sizes and fonts a page repeats become the design's variables, picked line by line on the proposal.
 [NEW] Added Workspace block windows under the document head: the table window gets a spreadsheet-style grid with Undo and Redo, moving rows and columns and pasting copied cells; Calculation, Checklist, Code block and a channel's "Write a note" share the same head.
 [NEW] Added the Bike Shop design template: the workshop's week on the home, service and bike fit requests followed from the account, frame sizes, group rides by date, and bikes, parts and workshop vouchers in the shop.
 [NEW] Added designed rows for the Data widget: its rows are designed on the canvas like a collection's card, as a table or any block bound to the chosen table's columns, with "Data cards" and "Data list" starters; a stored chart or ready table draws as before until "Design the rows" is chosen.
@@ -241,9 +236,9 @@
 [NEW] Added e-mail actions to Pinegrap AI: it closes, reopens and hands on e-mail conversations, many at once, with Undo.
 [NEW] Added a "Write a post" box to flows: Pinegrap AI writes a post where the site keeps its posts, as a draft or live at once
 [NEW] Added product variant sets made whole in one assistant proposal or API request: attributes, options and category by name, with tax, weight, barcodes and pictures.
-[NEW] Added automatic receipts: a paid order's money goes into the till named for its payment method and currency.
+[NEW] Added automatic receipts, switched on in Site Settings, Accounting: a paid order's money goes into the till named for its payment method and currency.
 [NEW] Added stock locations that are closed to sale, for damaged goods and repairs
-[NEW] Added "Prices include tax" to the Commerce settings: the price typed is the price the buyer pays, with the tax worked out of it, from the shop window to the invoice. New shops outside the United States and Canada start with it on.
+[NEW] Added "Prices include tax" to the Ecommerce settings: the price typed is the price the buyer pays, with the tax worked out of it, from the shop window to the invoice. New shops outside the United States and Canada start with it on.
 [NEW] Added a Tax Report over the orders, by country, tax name and rate, with a CSV.
 [NEW] Added chains of changes: an assistant proposes two to eight changes that belong together, and the person who asked applies them step by step.
 [NEW] Added exchange orders: a return's screen makes the order of the other size or colour, and the return pays for it

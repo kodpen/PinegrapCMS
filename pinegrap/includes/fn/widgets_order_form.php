@@ -776,10 +776,17 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     // price; one the stock leaves out carries its out-of-stock words.
     if ($of_flags['is_dropdown_layout']) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
+        // The amount of a donation without a price, read before the Messages
+        // node uses the form up.
+        $amount = pg_product_donation_list_box($products, 'order_form', 'pg-donation-amount-' . $widget_id);
         $labels = array();
         $skus = array();
         foreach ($products as $p) {
-            $label = pg_product_store_name($p['short_description'], $p['name']) . ' (' . pg_product_price_output($p['id'], $p['price'], isset($discounted[$p['id']]), isset($discounted[$p['id']]) ? $discounted[$p['id']] : '', 'plain_text') . ')';
+            $label = pg_product_store_name($p['short_description'], $p['name']);
+            if (!in_array((int)$p['id'], $amount['ids'], true)) {
+                $label .= ' (' . pg_product_price_output($p['id'], $p['price'], isset($discounted[$p['id']]), isset($discounted[$p['id']]) ? $discounted[$p['id']] : '', 'plain_text') . ')';
+            }
             $message = trim(convert_html_to_text((string)$p['out_of_stock_message']));
             if (!$p['available'] && $message !== '') {
                 $label .= ' - ' . (mb_strlen($message) > 50 ? mb_substr($message, 0, 50) . '...' : $message);
@@ -837,6 +844,9 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     $static = pg_sw_quantity_boxes_as_text(trim(_render_tree_node($split['static_tree'], 0, 0)), '/^quantity$/');
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, $static) . _pg_qty_stepper_inline_js();
     $lf->remove();
+    if ($of_flags['is_dropdown_layout'] && $amount['html'] !== '') {
+        $rendered = pg_product_donation_place($rendered, $amount['html'], '/<(?:button|input)\b[^>]*\sname="submit_add"/i');
+    }
 
     $rendered = _pg_member_apply_tokens($rendered, $tokens);
     // The picker's own form follows the widget's: forms cannot nest.

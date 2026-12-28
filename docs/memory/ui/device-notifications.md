@@ -33,3 +33,6 @@ description: How a wake-up becomes a banner on a person's device: the push queue
 Tests: `tests/push_pending_order_test.php`, `push_two_devices_test.php`, `push_shared_browser_test.php`, `panel_worker_test.php` (the worker under Node).
 
 Related: docs/memory/ui/one-notice-five-ways-hunt.md, docs/memory/workspace/workspace-push-delay.md, docs/memory/core/push-disabled-account.md
+
+## What happens to shown banners when the person leaves?
+- "Logout" takes down the notifications the panel showed on this device, and so does the first panel page of another person: `pg_notifications_put_away()` (`backend.src.js`) says `person-left` to the worker, which closes them (`sw.js`, #22872). The bell keeps its rows.

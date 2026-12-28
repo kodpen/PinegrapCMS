@@ -1977,6 +1977,20 @@ pg_order_proof_reminders_run(time());
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('event_tickets_waiting');
+try {
+// Event tickets of orders paid while their key could not be read
+// (pg_event_tickets_waiting_run()). Before the mail pass, so their mail goes
+// out in this run.
+if (function_exists('pg_event_tickets_waiting_run')) {
+
+    pg_event_tickets_waiting_run();
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('withdrawal_receipts');
 try {
 // Receipts of online withdrawals that did not leave

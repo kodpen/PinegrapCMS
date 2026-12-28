@@ -72,16 +72,17 @@ function pg_general_fold_organization($name, $city)
  *
  * @param string $hostname
  * @param bool   $outside_waits one of the two
+ * @param bool   $new_server    a restore on another server has something to say
  * @return array line, pill, attention
  */
-function pg_general_fold_site($hostname, $outside_waits = false)
+function pg_general_fold_site($hostname, $outside_waits = false, $new_server = false)
 {
     $hostname = trim((string) $hostname);
 
     return array(
         'line'      => ($hostname !== '') ? $hostname : lang('No hostname set'),
-        'pill'      => $outside_waits ? array(lang('New address'), 'pg-tone-warning') : null,
-        'attention' => (bool) $outside_waits,
+        'pill'      => ($outside_waits || $new_server) ? array($outside_waits ? lang('New address') : lang('New server'), 'pg-tone-warning') : null,
+        'attention' => $outside_waits || $new_server,
     );
 }
 

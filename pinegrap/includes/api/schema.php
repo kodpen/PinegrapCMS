@@ -8528,7 +8528,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Booking',
 			'summary' => 'Cancel a booking',
-			'description' => 'The booking is cancelled and its time is free again; the row is kept. A reason is added to the notes as "Cancelled: <reason>". Announces booking.cancelled and tells the customer, except for a visitor\'s hold and a booking already past its end (a record correction: no mail or text). 409 booking_state when it is already in a final status, or was changed meanwhile.',
+			'description' => 'The booking is cancelled and its time is free again; the row is kept. Its unpaid deposit order is cancelled with it (deposit_state: order_cancelled); an order that is paid, being paid or invoiced, holds other goods or carries another booking stays. A reason is added to the notes as "Cancelled: <reason>". Announces booking.cancelled and tells the customer, except for a visitor\'s hold and a booking already past its end (a record correction: no mail or text). 409 booking_state when it is already in a final status, or was changed meanwhile.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 500)
