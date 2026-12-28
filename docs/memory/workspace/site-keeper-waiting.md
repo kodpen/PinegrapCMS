@@ -15,7 +15,7 @@ description: The Site keeper's proposals that wait for a person (site_keeper_wai
 - 20 a duty; the row `ws_site_keeper_waiting_max` of `config_text` changes it (1 to 200, no screen yet). At the most the run only reports, and goes on writing what it may write.
 
 ## What is the next run told?
-- Kind, number and the names of the fields of what waits, never a value: a value may hold words from outside.
+- Kind, number and the names of the fields of what waits, never a value: a value may hold words from outside. Of an article or a page the title too, where the keeper wrote it: `site-keeper-twins.md`.
 
 ## What does the summary count?
 - "A person said no" counts only a run whose proposal a person refused. One set aside by a newer proposal, or closed by the time, is no refusal.

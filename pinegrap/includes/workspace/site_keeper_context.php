@@ -544,6 +544,14 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
     }
 
     $given = is_array($result) && empty($result['error']);
+
+    // A draft of somebody else on the subject stops nothing, and is named.
+    if ($given) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+        $beside = ws_keeper_drafts_beside($name, $args);
+        $result += ($beside !== '') ? array('draft_there' => $beside) : array();
+    }
+
     $types = ws_change_types();
     $rows = !$given ? array() : array_filter(array_diff((array) ($state['seen'] ?? array()), $before), function ($one) use ($types) {
         $type = explode(':', (string) $one)[0];
