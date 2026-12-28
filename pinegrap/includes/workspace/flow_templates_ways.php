@@ -326,7 +326,8 @@ function ws_flow_templates_ways($fill, $days)
     $end = array('kind' => 'end', 'config' => array());
 
     // Two messages a week apart, then a call. A customer who orders steps
-    // off at once, wherever the run stands: the flow leaves on the order.
+    // off at once, wherever the run stands: the flow leaves on the order. An
+    // order from a marketplace is announced by its own event alone.
     // Both messages ask consent as they go; one that may not be written to
     // still reaches the call. The SMS is there only where one can leave.
     if (!empty($ways['no_order']) || !$store) {
@@ -336,7 +337,7 @@ function ws_flow_templates_ways($fill, $days)
         $spec = array('key' => 'win_back_steps', 'category' => 'sales', 'icon' => 'bi-arrow-counterclockwise',
             'title' => lang('Win back a quiet customer'),
             'help' => lang('A customer without an order for 30 days gets an e-mail, a week later a second message, and a week after that a task to call them. An order ends it at once. Only those who agreed to marketing are written to.'),
-            'leave' => array(array('event' => 'order.created')),
+            'leave' => array(array('event' => 'order.created'), array('event' => 'marketplace.order.imported')),
             'boxes' => array(
                 'start'  => array('kind' => 'no_order', 'config' => array('days' => 30)),
                 'first'  => $mail($words['first_subject'], $words['first'], 'marketing'),
