@@ -19,7 +19,7 @@ module: lang_pack
 - Product names, code, units and file types are not translated.
 - Formal address, the terms file's word for each term (German: [[lang-pack-german-terms]]), a length near the English: a panel button has no room for a sentence.
 - A key whose meaning neither the English nor the Turkish settles is searched in the code once; the wording follows the screen that shows it.
-- A wrong wording is corrected with `tr_add.php --lang=<code> --replace` in a small PR when it is met.
+- A wrong wording: `tr_add.php --lang=<code> --replace`.
 
 ## How is a whole new language cut into steps?
 - First a terms file of the panel's most used terms in that language, as [[lang-pack-german-terms]], so every step uses the same word.
