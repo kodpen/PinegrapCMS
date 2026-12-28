@@ -48,7 +48,9 @@ function ws_order_money_actions()
 
 /**
  * The fields of those actions. Nobody has to give one: they are filled from
- * the order, and one that is given only has to agree with it.
+ * the order, and one that is given only has to agree with it. A part of the
+ * payment an order waits for is given with its amount and its till
+ * (change_order_part_paid.php).
  *
  * @return array name => field, as ws_change_types() has them
  */
@@ -56,8 +58,15 @@ function ws_order_money_fields()
 {
     return array(
         'amount' => array('money', 0, lang('Amount'), ''),
-        // The payment that is recorded: an order may wait for two.
-        'part'   => array('enum', array('payment', 'gift_card_short'), lang('Payment'), ''),
+        // The payment that is recorded: an order may wait for two, and
+        // "receipt" is a part of the first.
+        'part'   => array('enum', array('payment', 'gift_card_short', 'receipt'), lang('Payment'), ''),
+        'cash_account_id' => array('int', array(1, 4294967295), lang('Till or bank account'), ''),
+        'doc_date'        => array('date', 0, lang('Date'), ''),
+        'payment_method'  => array('enum', array('cash', 'transfer', 'card', 'cheque', 'other'), lang('Payment Method'), ''),
+        'currency'        => array('code', 3, lang('Currency'), ''),
+        'exchange_rate'   => array('decimal', array(0, 999999999, 8, true), lang('Exchange Rate'), ''),
+        'description'     => array('text', 255, lang('Description'), ''),
         'credit' => array('money', 0, lang('Store credit given'), ''),
         // What could be refunded when the change was made.
         'left'   => array('money', 0, lang('Refundable'), ''),
@@ -74,7 +83,7 @@ function ws_order_money_fields()
  */
 function ws_order_money_fields_of($action)
 {
-    $fields = array('paid' => array('amount', 'part'), 'credit' => array('amount', 'credit'), 'refund' => array('amount', 'left', 'cancel_booking'));
+    $fields = array('paid' => array('amount', 'part', 'cash_account_id', 'doc_date', 'payment_method', 'currency', 'exchange_rate', 'description'), 'credit' => array('amount', 'credit'), 'refund' => array('amount', 'left', 'cancel_booking'));
 
     return array_intersect_key(ws_order_money_fields(), array_flip($fields[(string) $action]));
 }
@@ -170,10 +179,17 @@ function ws_order_documents_right_refusal($viewer, $on)
  * @param array  $viewer
  * @param string $type
  * @param string $action
+ * @param array  $fields the items of a card: a part of a payment asks more
  * @return string
  */
-function ws_order_documents_refused($viewer, $type, $action)
+function ws_order_documents_refused($viewer, $type, $action, $fields = array())
 {
+    if (((string) $type === 'order') && (ws_order_document_word($action, $fields) === 'part_paid')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_part_paid.php');
+
+        return empty($viewer['ecommerce']) ? lang('You do not have access to orders.') : ws_order_part_paid_refused($viewer);
+    }
+
     if (ws_order_document_is($type, $action) && (ws_order_document_road($action) !== 'erp')) {
         return empty($viewer['ecommerce']) ? lang('You do not have access to orders.') : '';
     }
@@ -622,6 +638,7 @@ function ws_order_document_way_back($action)
         'return_inv' => lang('There is no way back: a return invoice is issued today for everything still left on the invoice, and it keeps its number.'),
         'label'      => lang('The label is not undone from this card.'),
         'paid'       => lang('This records the payment and moves no money. It is not undone from this card: the order\'s own screen can take it back.'),
+        'part_paid'  => lang('It is taken back on the receipt\'s own screen, with Cancel the Receipt.'),
         'credit'     => lang('There is no way back from here.'),
         'refund'     => lang('There is no way back: money that was sent is not called back.'),
     );
@@ -664,7 +681,7 @@ function ws_order_documents_write($viewer, $action, $record, $values)
         $done = ws_order_label_write($viewer, $read);
     } elseif ($road === 'money') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
-        $done = ws_order_money_write($viewer, $action, (int) $record['id'], $values);
+        $done = ws_order_money_write($viewer, $action, (int) $record['id'], $values, (array) ($record['seen'] ?? array()));
     } elseif ($road === 'parasut') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
         $done = ws_order_parasut_write($action, (int) $record['id']);
@@ -683,14 +700,27 @@ function ws_order_documents_write($viewer, $action, $record, $values)
     }
 
     if ($road === 'money') {
-        ws_change_log(lang(array('string' => 'Order ({var:1}) was changed in the Workspace, on Claude\'s proposal: {var:2}.', 'vars' => array($record['order_number'], ws_order_document_labels()[$action]))));
+        ws_change_log(lang(array('string' => 'Order ({var:1}) was changed in the Workspace, on Claude\'s proposal: {var:2}.', 'vars' => array($record['order_number'], ws_order_document_labels()[isset($done['made']) ? 'part_paid' : $action]))));
 
-        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'told' => $done['messages']);
+        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'told' => $done['messages']) + (isset($done['made']) ? array('made' => $done['made']) : array());
     }
 
     ws_change_log(lang(array('string' => 'A document of order ({var:1}) was written in the Workspace, on Claude\'s proposal: {var:2}.', 'vars' => array($record['order_number'], ws_order_document_labels()[$action]))));
 
     return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'made' => $done['made'], 'told' => array_values(array_map('strval', $done['messages'])));
+}
+
+/**
+ * The name an action has in the words below: "paid" that records a part of
+ * the payment has its own. Pure.
+ *
+ * @param string  $action
+ * @param array[] $fields the items of the change
+ * @return string
+ */
+function ws_order_document_word($action, $fields)
+{
+    return (((string) $action === 'paid') && ((array_column((array) $fields, 'to', 'name')['part'] ?? '') === 'receipt')) ? 'part_paid' : (string) $action;
 }
 
 /**
@@ -708,6 +738,7 @@ function ws_order_document_labels()
         'return_inv' => lang('Issue the return invoice'),
         'label'      => lang('Create the shipping label'),
         'paid'       => lang('Mark as paid'),
+        'part_paid'  => lang('Record a part payment'),
         'credit'     => lang('Refund as store credit'),
         'refund'     => lang('Refund'),
     );
@@ -728,6 +759,7 @@ function ws_order_document_done_words()
         'return_inv' => lang('issued'),
         'label'      => lang('label created'),
         'paid'       => lang('marked as paid'),
+        'part_paid'  => lang('part payment recorded'),
         'credit'     => lang('refunded as store credit'),
         'refund'     => lang('refunded'),
     );
@@ -750,6 +782,7 @@ function ws_order_document_sentence($action)
         'return_inv' => 'A return invoice was issued for {var:1} on Claude\'s proposal: {var:2}',
         'label'      => 'A shipping label was created for {var:1} on Claude\'s proposal: {var:2}',
         'paid'       => '{var:1} was marked as paid on Claude\'s proposal.',
+        'part_paid'  => 'A part of the payment of {var:1} was recorded on Claude\'s proposal: {var:2}',
         'credit'     => 'The refund of {var:1} was given as store credit on Claude\'s proposal.',
         'refund'     => 'Money of {var:1} was refunded on Claude\'s proposal.',
     );
