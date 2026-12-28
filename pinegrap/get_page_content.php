@@ -810,6 +810,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $content = pg_kb_vote_inject($content);
         }
 
+        // ── A record's likes ────────────────────────────────────────────────────────
+        // A form item view's like control a member may press brings the
+        // script that sends the like in place (pg_record_like_inject()).
+        if (!$email && strpos($content, 'data-pg-record-like-form=') !== false && function_exists('pg_record_like_inject')) {
+            $content = pg_record_like_inject($content);
+        }
+
         // ── Favourite hearts ────────────────────────────────────────────────────────
         // A catalog widget's heart (data-pg-wishlist) brings the script that
         // fills it from the visitor's list and saves to it (pg_wishlist_inject()),
