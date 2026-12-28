@@ -32,8 +32,8 @@ description: Figures inside a workspace sum (ws_calc_tokens(), ws_calc_inline(),
 - `ws_calc_inline()` collects `%?figure%?`; a lone `%` or a figure `ws_calc_number()` cannot read (`1.2.3`) makes the line `syntax` instead of being dropped (it used to drop `%`, so `1.000 * %20 =` gave 20.000).
 - Its `source` writes the figures the site's way (`1000 + 0,125` in Turkish), since the formula reader reads them so.
 
-## What was the symptom?
-- Turkish: `15.000 + 750` gave 765, `1.250,50` was a syntax error, `1.000 * %20` an error. English: `MAX(10,20)` gave 10.2. The tokenizer read `[0-9]*([.,][0-9]+)?` and turned `,` into `.` whatever the language.
+## How is a half rounded?
+- `ws_calc_round()`, used by `ROUND` and `ws_calc_format()`: `3 * 2.675` is 8.03, as the invoice line and a spreadsheet have it. A bare `round()` on PHP 8.4 and newer gives 8.02 (#23035).
 
 ## How is it tested?
 - `tests/workspace_calc_numbers_test.php` runs each case on both sites through `ws_calc_decimal_comma(true|false)` and `ws_calc_turkish()`, the setters the functions take for tests; `test_workspace_calc_numbers_german_site` the comma without Turkish.

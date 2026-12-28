@@ -352,6 +352,20 @@ function ws_calc_number($text)
 }
 
 /**
+ * A figure rounded half away from nought, as an invoice line rounds it. A
+ * product like 3 * 2.675 is held as 8.0249999…, which PHP 8.4 and newer round
+ * to 8.02: the first round() takes that tail off.
+ *
+ * @param float $value
+ * @param int   $places
+ * @return float
+ */
+function ws_calc_round($value, $places)
+{
+    return round(round((float) $value, 9), $places);
+}
+
+/**
  * A worked-out figure as the site's language writes it: whole numbers
  * without decimals, the others with two - or always with the places asked
  * for - and with a unit when one is given.
@@ -370,11 +384,11 @@ function ws_calc_format($value, $decimals = null, $unit = '')
     }
 
     if ($decimals === null) {
-        $rounded = round($value, 2);
+        $rounded = ws_calc_round($value, 2);
         $places = (abs($rounded - round($rounded)) < 0.0000001) ? 0 : 2;
     } else {
         $places = max(0, min(6, (int) $decimals));
-        $rounded = round($value, $places);
+        $rounded = ws_calc_round($value, $places);
     }
 
     // No "-0" for a figure that rounds away.
@@ -1171,7 +1185,7 @@ function ws_calc_call($name, $args)
             $places = max(-6, min(6, (int) $places));
 
             if ($name === 'ROUND') {
-                return round($value, $places);
+                return ws_calc_round($value, $places);
             }
 
             // Away from nought, or towards it; the round(…, 9) keeps a figure
