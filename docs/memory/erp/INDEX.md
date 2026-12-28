@@ -469,6 +469,7 @@
 - erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case [decision: here]
 - erp-zero-price-asked.md: Issuing an ERP invoice with a line that comes to 0.00 is refused until the person says yes: which lines, form, repeat, API (confirm_zero_price), what is not asked [decision: here]
 - farmers-cooperative-hunt.md: Bug hunt of a farmers' cooperative (2026-12-25, #20539): growers' deliveries, the monthly statement after 12 per cent, a debt taken off, two growers of one name, a member who left, a corrected price
+- fiscal-year-hunt.md: "Bug hunt of the day a firm's fiscal year starts: the periods and the document numbers that follow it, what was fixed, what read clean, what is left"
 - funeral-home-hunt.md: Bug hunt of a funeral director's year (2026-12, #20572): nothing asks a disabled account to come back (review, cart, credit, survey, reorder, "not ordered" flow); what read clean, what was left
 - importer-quarter-hunt.md: Bug hunt of a firm that buys abroad in foreign money and sells at home, a quarter long (2026-12-25, PR #20438): what was fixed, what read clean, how costs beside the goods are entered, what was left [decision: decisions-made-product-354.md]
 - kitchen-made-to-order-hunt.md: Bug hunt (2026-12-24, #20195) of a kitchen made to order, from the enquiry and the visit to the quote, the first payment, the delivery in two parts and the last payment: fixed, clean, left
