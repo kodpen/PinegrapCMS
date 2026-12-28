@@ -157,6 +157,20 @@ StyleDesigner.definePart('sketchai', function (K) {
         return undo;
     }
 
+    // "Undo" of the drawn sketch: the sketch's last step, whichever page it
+    // was made on, so it holds only while the whole sketch is as the
+    // drawing left it.
+    function _saUndoDraw(frameId) {
+        var stamp = host.sketchStamp();
+        var undo = function () {
+            delete lines[frameId];
+            if (undo.valid()) host.undoSketch();
+            host.redraw();
+        };
+        undo.valid = function () { return host.sketchStamp() === stamp; };
+        return undo;
+    }
+
     // Pinegrap AI was switched off: the actions go, nothing more is sent.
     function _saOff() {
         var was = [draw, write];
@@ -262,7 +276,8 @@ StyleDesigner.definePart('sketchai', function (K) {
             if (!boxes.length) { fail(res); return; }
             draw = null;
             host.keep(page, boxes);
-            lines[frameId] = { tone: 'teal', html: esc(boxes.length === 1 ? _sdT('Sketch drawn from your words: 1 box.') : _sdT('Sketch drawn from your words: {var:1} boxes.', boxes.length)), act: _sdT('Undo'), run: function () { delete lines[frameId]; host.undoSketch(); }, sig: JSON.stringify(page.boxes) };
+            var undo = _saUndoDraw(frameId);
+            lines[frameId] = { tone: 'teal', html: esc(boxes.length === 1 ? _sdT('Sketch drawn from your words: 1 box.') : _sdT('Sketch drawn from your words: {var:1} boxes.', boxes.length)), act: _sdT('Undo'), run: undo, valid: undo.valid };
             host.redraw();
             if (mine.cb) mine.cb({ ok: true, boxes: boxes.length });
         }, function () { fail(null); });
@@ -376,8 +391,7 @@ StyleDesigner.definePart('sketchai', function (K) {
             }
         }
         var line = lines[frameId];
-        var page = host.page(frameId);
-        if (line && ((line.sig && page && JSON.stringify(page.boxes) !== line.sig) || (line.valid && !line.valid()))) { delete lines[frameId]; line = null; }
+        if (line && line.valid && !line.valid()) { delete lines[frameId]; line = null; }
         if (!line || busyText) return;
         // "Read the picture"'s proposal keeps its foot ("Keep", "Discard");
         // the line waits under it until the proposal is settled.

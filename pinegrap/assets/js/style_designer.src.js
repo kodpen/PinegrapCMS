@@ -94408,6 +94408,9 @@ const StyleDesigner = (function () {
         }, SD_SKETCH.rest);
     }
 
+    // The step of the undo history the sketch stands at.
+    function _sdSketchStamp() { return _sdProto.sk.hist ? _sdProto.sk.hist.now : ''; }
+
     function _sdSketchUndo(back) {
         var sk = _sdProto.sk;
         _sdSketchData();
@@ -95224,6 +95227,7 @@ const StyleDesigner = (function () {
         h.fp = function (node) { return (_sdPartApis.sketchbuild && _sdPartApis.sketchbuild.pure) ? _sdPartApis.sketchbuild.pure.nodeFp(node) : ''; };
         h.post = function (extra) { return _pgApiPost('sketch_ai', extra); };
         h.undoSketch = function () { _sdSketchUndo(true); };
+        h.sketchStamp = function () { return _sdSketchStamp(); };
         h.off = function () { if (_design) _design.sketchAi = false; };
         // One undo step of the page's tab before the texts are written.
         h.step = function (p) {
