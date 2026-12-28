@@ -611,10 +611,12 @@ function ws_agent_undo_reverse($row, $types = null)
     }
 
     // A post the Site keeper put on the site by itself (site_keeper_publish.php).
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    if ($kind && ($type === 'form') && ((int) ($row['record_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
 
-    if ($kind && ((int) ($row['record_id'] ?? 0) > 0) && ws_keeper_publication_own($row)) {
-        return array('action' => 'update', 'fields' => array(array('name' => 'complete', 'from' => true, 'to' => false)));
+        if (ws_keeper_publication_own($row)) {
+            return array('action' => 'update', 'fields' => array(array('name' => 'complete', 'from' => true, 'to' => false)));
+        }
     }
 
     if (!$kind || ((int) ($row['record_id'] ?? 0) <= 0) || (ws_change_row_tier($row, $types) !== WS_TIER_REVERSIBLE)) {
