@@ -1277,7 +1277,7 @@ function ws_agent_change_undo($viewer, $change_id, $reverse = null)
     }
 
     $types = ws_change_types();
-    $proposer = function_exists('ws_change_proposer') ? ws_change_proposer($change) : '';
+    $proposer = ws_change_maker($change);
 
     // Named by the rule of the decision it undoes: the whole channel reads both.
     $label = (($types[$type]['tag'] === '') && ($reverse['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $change['record_id']) : '';

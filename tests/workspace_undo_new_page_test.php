@@ -103,6 +103,7 @@ function ws_agent_undo_said($viewer, $change) { return array('ok' => true, 'erro
 function ws_task_whole_kept($row) { return null; }
 function ws_change_row_tier($row, $types) { return 2; }
 function ws_change_undo_name() { return 'x'; }
+function ws_change_maker($change) { return 'Someone'; }
 function ws_assist_job($id) { return array('id' => $id, 'channel_id' => 4); }
 function ws_channel($id) { return array('id' => $id); }
 foreach (array('ws_changes_ready', 'ws_agent_undo_ready', 'ws_change_place_open', 'ws_change_allowed', 'ws_enabled', 'ws_can_read_channel') as $yes) { eval('function ' . $yes . '() { return true; }'); }
