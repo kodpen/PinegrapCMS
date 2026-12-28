@@ -4896,6 +4896,7 @@
     "Skipped by {var:1} after: {var:2}": "Omitido por {var:1} después de: {var:2}",
     "Skipped: \"{var:1}\" is being edited by {var:2}.": "Omitido: {var:2} está editando \"{var:1}\".",
     "Skipped: \"{var:1}\" is being edited in the Page Design Studio.": "Omitido: \"{var:1}\" se está editando en Page Design Studio.",
+    "Skipped: it does not start then.": "Omitido: no se inicia a esa hora.",
     "Skipped: no page uses a style of this set any more. A set moved before keeps its classic styles.": "Omitido: ninguna página usa ya un estilo de este conjunto. Un conjunto movido antes conserva sus estilos clásicos.",
     "Skipped: no style of this set can be moved.": "Omitido: no se puede mover ningún estilo de este conjunto.",
     "Skipped: the Page Design Studio does not open this style.": "Omitido: Page Design Studio no abre este estilo.",

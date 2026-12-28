@@ -28,6 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
 
 /**
  * The step's body.
@@ -191,6 +192,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
             return h(ws_keeper_alone_text($entry));
         }, $duty['alone']))) : '')
         . $row(lang('How I tell you'), h(($duty['report'] === 'at_once') ? lang('By e-mail at once') : lang('In the summary by e-mail')))
+        . $row(lang('What it takes'), h(ws_keeper_cost_said(ws_keeper_cost_expected($duty))))
         . '</dl>';
 }
 

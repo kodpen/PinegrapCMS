@@ -29,4 +29,4 @@ description: How people stay over the Site keeper: "Rehearse", "This week" and "
 - Sandbox, stand-in provider (confirmed 1, 2026-12-27): a rehearsal that left the page as it was and counted on the person alone; the week's first time equal to the scheduler's; a skipped wake that wrote no run while the next one did.
 
 Tests: `tests/site_keeper_week_test.php`.
-Related: docs/memory/workspace/site-keeper-duties.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/assistant-use-what-counts.md
+Related: docs/memory/workspace/keeper-week-screen.md, docs/memory/workspace/site-keeper-duties.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/assistant-use-what-counts.md

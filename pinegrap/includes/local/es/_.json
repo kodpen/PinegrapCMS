@@ -3180,6 +3180,7 @@
     "{var:1} signs in only on its provider's own servers: the IMAP server must be {var:2}.": "{var:1} solo inicia sesión en los servidores de su propio proveedor: el servidor IMAP debe ser {var:2}.",
     "{var:1} similar elements selected: {var:2}, {var:3}.": "{var:1} elementos similares seleccionados: {var:2}, {var:3}.",
     "{var:1} site log(s) were deleted.": "Se eliminaron {var:1} registro(s) del sitio.",
+    "{var:1} skipped": "{var:1} omitidos",
     "{var:1} slides": "{var:1} diapositivas",
     "{var:1} slow request{suffix:1}": "{var:1} solicitud(es) lenta(s)",
     "{var:1} sold at a loss on {var:2} over the last 30 days.": "{var:1} se vendió con pérdida en {var:2} en los últimos 30 días.",

@@ -62,7 +62,18 @@ function ws_site_keeper_next_wakes()
         }
     }
 
-    return $next;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
+    $keeper = $next ? ws_site_keeper() : null;
+    $skips = $keeper ? array_intersect_key(ws_keeper_skips($keeper['id'])['skips'], $next) : array();
+
+    // A start that is skipped is none: the first one after it is the next.
+    foreach ($skips ? ws_site_keeper_wake_rules() : array() as $key => $rows) {
+        if (in_array($next[$key] ?? 0, $skips[$key] ?? array(), true)) {
+            $next[$key] = ws_keeper_wake_unskipped($rows, $skips[$key]);
+        }
+    }
+
+    return array_filter($next);
 }
 
 /**

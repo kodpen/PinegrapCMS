@@ -145,6 +145,7 @@ function test_site_keeper_week_names_every_wake_by_its_row()
 	pg_assert_same(array(array('11 08', false), array('11 15', true)), $week(array('a' => array(array('rule' => $rule('08:00'), 'next_at' => $at(11, 8)), array('rule' => $rule('15:00'), 'next_at' => $at(11, 15))))));
 	pg_assert_same(array(array('11 15', true)), $week(array('a' => array(array('rule' => $rule('08:00'), 'next_at' => $at(18, 8)), array('rule' => $rule('15:00'), 'next_at' => $at(11, 15))))), 'a row that is held until later is not due this week');
 	pg_assert_same(2, count($week(array())), 'without a live flow the plan says when');
+	pg_assert_same(false, \PgKeeperWeek\ws_keeper_week(array('id' => 3, 'allowed_at' => $now - 86400), $now)[0]['made'], 'and that no row starts it');
 }
 
 // A rehearsal publishes nothing: it runs as the person who started it, so the

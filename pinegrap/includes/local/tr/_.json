@@ -3187,6 +3187,7 @@
     "{var:1} signs in only on its provider's own servers: the IMAP server must be {var:2}.": "{var:1} yalnızca kendi sağlayıcısının sunucularında oturum açar: IMAP sunucusu {var:2} olmalı.",
     "{var:1} similar elements selected: {var:2}, {var:3}.": "{var:1} benzer öğe seçildi: {var:2}, {var:3}.",
     "{var:1} site log(s) were deleted.": "{var:1} site günlüğü silindi.",
+    "{var:1} skipped": "{var:1} tanesi atlandı",
     "{var:1} slides": "{var:1} slayt",
     "{var:1} slow request{suffix:1}": "{var:1} yavaş istek",
     "{var:1} sold at a loss on {var:2} over the last 30 days.": "{var:1}, son 30 günde {var:2} kanalında zararına satıldı.",
