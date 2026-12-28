@@ -1150,6 +1150,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-423.md: When is the right "Publishes after reading the web" offered? (architect, 2026-12-28)
 - decisions-made-product-423.md: Is a staff post inside where an application writes for its owner? (architect, 2026-12-28)
 - decisions-made-product-423.md: Which sample rates do FEDEX Overnight and International get on a new site? (architect, 2026-12-28, #22503)
+- decisions-made-product-426.md: May a product whose amount the buyer types have the right of withdrawal? (architect, 2026-12-28)
+- decisions-made-product-426.md: What does "Right of withdrawal" on Edit Product say for this kind? (architect, 2026-12-28)
 - decisions-made-product-43.md: How do classic styles that share CSS and JS move to the visual designer? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What does the badge of a Legacy design read? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What follows the group move? (owner, 2026-11-11, #8671)
