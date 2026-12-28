@@ -1010,6 +1010,10 @@ function ws_assist_diff($viewer, $change_id)
         return array('ok' => false, 'error' => lang('This change is no longer on the card.'));
     }
 
+    // What a record's upload fields get, whichever kind of picture it is.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+    $data = ws_assist_picture_record_files($viewer, $data);
+
     // A new form draws a drawer of its own (assist_form_new.php).
     $form = function_exists('ws_assist_fn_diff') ? ws_assist_fn_diff($data) : null;
 
