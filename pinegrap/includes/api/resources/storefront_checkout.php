@@ -94,16 +94,33 @@ function api_storefront_checkout_totals_present($totals, $included) {
 }
 
 // Takes the order's tax on the addresses it has, as the express order page
-// does before it draws its totals.
+// does before it draws its totals, and gives what the shopper is told. What an
+// exemption stands on is asked again first, as submit_order() does before the
+// payment: a VAT id confirmed on an earlier day, else the certificate. A
+// rehearsal does not ask the EU's service.
 function api_storefront_checkout_tax($order_id, $order) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_box.php');
 
 	$ship_tos = api_rows("SELECT id, country, state FROM ship_tos WHERE (order_id = '" . (int)$order_id . "')" . pg_ship_to_active_sql() . " ORDER BY id");
 	$billing = array('billing_country' => (string)$order['billing_country'], 'billing_state' => (string)$order['billing_state']);
+	$told = array();
+	$notice = api_dry_run_requested() ? '' : (string)pg_vat_order_recheck($order_id);
+
+	if ($notice !== '') {
+
+		$told[] = api_storefront_cart_message('warning', 'vat_id', h($notice), 'vat_id');
+
+	} elseif (($notice = (string)pg_checkout_exempt_settle($order_id)) !== '') {
+
+		$told[] = api_storefront_cart_message('warning', 'tax_exempt', h($notice), 'tax_exempt');
+
+	}
 
 	pg_checkout_exempt_open($order_id, pg_express_order_tax_addresses($ship_tos, $billing, ''));
 	pg_express_order_tax_pass($order_id, $ship_tos, $billing, '');
+
+	return $told;
 
 }
 
@@ -285,7 +302,6 @@ function api_storefront_checkout_state($order_id, $messages = array(), $credit =
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 	$tax = pg_order_tax_own($order_id);
 	$totals = null;
-	$vat_id = trim((string)pg_vat_order_id($order_id));
 	$missing = api_storefront_checkout_missing($order, pg_ship_to_address_needs($text('billing_country')), $recipients, $offered,
 		api_storefront_checkout_filled($order_id), date('Y-m-d'), pg_product_form_cart_missing($order_id));
 
@@ -293,12 +309,14 @@ function api_storefront_checkout_state($order_id, $messages = array(), $credit =
 	// taken before: a delivery without an address yet would be taxed as none.
 	if (empty($missing)) {
 
-		api_storefront_checkout_tax($order_id, $order);
+		$told = (ECOMMERCE_TAX == true) ? api_storefront_checkout_tax($order_id, $order) : array();
 		$order = api_storefront_checkout_row($order_id);
-		$cart = api_storefront_cart_present($order_id, $cart['messages']);
+		$cart = api_storefront_cart_present($order_id, array_merge($cart['messages'], $told));
 		$totals = api_storefront_checkout_totals_present(pg_express_order_items_totals($order_id, pg_express_order_total_items($order_id)), pg_order_include_tax($order_id));
 
 	}
+
+	$vat_id = trim((string)pg_vat_order_id($order_id));
 
 	return array(
 		'id'       => $cart['id'],

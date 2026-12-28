@@ -215,6 +215,19 @@ function test_storefront_checkout_tax_number_is_checked_before_it_is_written()
 	pg_assert_same(array(array('rehearsed updated', false, array('', '', '', '0')), 0), $run['vat_rehearsed'], 'a rehearsal asks no service');
 }
 
+// As submit_order() does before the payment: a number the EU's service gave
+// up, or a certificate that ran out, sells nothing without tax.
+function test_storefront_checkout_asks_again_what_an_exemption_stands_on()
+{
+	$taken = _storefront_checkout_run()['tax_taken'];
+	$all = array('vat', 'settle', 'open', 'taxed');
+
+	pg_assert_same(array($all, array()), $taken['holds']);
+	pg_assert_same(array(array('vat', 'open', 'taxed'), array('warning vat_id V < 1')), $taken['vat'], 'the sentence is plain text already');
+	pg_assert_same(array($all, array('warning tax_exempt C')), $taken['certificate']);
+	pg_assert_same(array(array('settle', 'open', 'taxed'), array()), $taken['rehearsed'], 'a rehearsal asks no service');
+}
+
 function test_storefront_checkout_reverse_charge_stands_on_its_number()
 {
 	$run = _storefront_checkout_run();
