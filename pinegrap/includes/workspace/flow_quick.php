@@ -86,7 +86,7 @@ function ws_flow_quick_areas()
         'products'      => $area(lang('Products and stock'), 'bi-box-seam', 'site', array('event:stock.low', 'event:inventory.changed')),
         'reviews'       => $area(lang('Reviews'), 'bi-star-half', 'site', array('event:product.review.created', 'event:feedback.received', 'event:feedback.detractor')),
         'subscriptions' => $area(lang('Subscriptions'), 'bi-arrow-repeat', 'site', array('event:subscription.renewed', 'event:subscription.failed',
-            'event:subscription.cancelled')),
+            'event:subscription.cancelled', 'event:subscription.skipped')),
         'invoices'      => $area(lang('Invoices'), 'bi-receipt', 'site', array('event:erp.invoice.created', 'event:erp.invoice.paid',
             'event:erp.invoice.overdue', 'event:erp.invoice.edoc_changed', 'event:erp.receipt.created', 'event:erp.edoc.received')),
         'content'       => $area(lang('Content and campaigns'), 'bi-megaphone', 'site', array('event:page.created', 'event:page.updated', 'event:content.review_due',

@@ -169,7 +169,7 @@ function ws_keeper_screen_waiting_html($question)
 function ws_keeper_screen_actions()
 {
     return array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow', 'ws_site_keeper_question',
-        'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove', 'ws_site_keeper_remove', 'ws_site_keeper_report', 'ws_site_keeper_test_mail', 'ws_site_keeper_note_delete', 'ws_site_keeper_note_back', 'ws_site_keeper_runs', 'ws_site_keeper_run', 'ws_site_keeper_run_undo', 'ws_site_keeper_run_why');
+        'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove', 'ws_site_keeper_remove', 'ws_site_keeper_report', 'ws_site_keeper_test_mail', 'ws_site_keeper_note_delete', 'ws_site_keeper_note_back', 'ws_site_keeper_runs', 'ws_site_keeper_run', 'ws_site_keeper_run_undo', 'ws_site_keeper_run_why', 'ws_site_keeper_wake_remove');
 }
 
 /**
@@ -252,6 +252,15 @@ function ws_keeper_screen_ask($viewer, $address, $request, $now)
 
     if ($refused !== '') {
         return ws_action_error($refused);
+    }
+
+    // An address nobody can read is told of, never left out in silence.
+    foreach (is_array($request['duties'] ?? null) ? $request['duties'] : array() as $duty) {
+        foreach ((is_array($duty) && is_array($duty['sources'] ?? null)) ? $duty['sources'] : array() as $url) {
+            if (ws_assist_outside_address($url) === '') {
+                return ws_action_error(lang(array('string' => '“{var:1}” is no web address. Write it as https://example.com/news.', 'vars' => is_string($url) ? mb_substr($url, 0, 100) : '')));
+            }
+        }
     }
 
     // Both empty is none; not sent is not changed.

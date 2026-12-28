@@ -3913,13 +3913,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'page_publish':
             return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
         // A return request moved, a gift card issued or deleted, a
-        // commission's status, a cart quote made or cancelled, a product
-        // attribute (ai_store_kinds.php), the store's settings
+        // commission's status, a cart quote made or cancelled, a subscription
+        // moved, a product attribute (ai_store_kinds.php), the store's settings
         // (ai_store_setting_kinds.php).
         case 'return':
         case 'gift_card':
         case 'commission':
         case 'cart_quote':
+        case 'subscription':
         case 'product_attribute':
         case 'shipping_method':
         case 'shipping_zone':
@@ -6425,6 +6426,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
         $out = ws_order_money_told($rows, $out);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+
+    $out = ws_change_gone_told(ws_change_gone_ids($rows, $types), $out);
 
     // The steps of a chain: no card of one change decides about them.
     if (array_filter(array_column($rows, 'chain_id'))) {

@@ -778,7 +778,7 @@ function ws_assist_diff_data($viewer, $change_id)
         'looked'    => $hidden ? array() : ws_assist_diff_looked(ws_assist_lines_as_read($viewer, $lines), $item, $memory),
         'rule'      => $hidden ? '' : ws_assist_diff_rule($lines, $type, $tag, (int) $change['record_id']),
         'status'    => (string) $change['status'],
-        'warning'   => trim((((string) $change['status'] === 'pending') && !$hidden && ((string) ($change['error'] ?? '') !== '') ? lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . ' ' : '') . implode(' ', array_merge(array((string) ($entry['warning'] ?? '')), $hidden ? array() : ws_cp_told($entry)))),
+        'warning'   => trim((((string) $change['status'] === 'pending') && !$hidden && ((string) ($change['error'] ?? '') !== '') ? lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . ' ' : '') . implode(' ', array_merge(array(!empty($entry['record_gone']) ? (string) $entry['blocked'] : (string) ($entry['warning'] ?? '')), $hidden ? array() : ws_cp_told($entry)))),
         'fields'    => (string) $change['fields'],
         'pictures'  => $pictures,
         'choices_html' => (string) ($entry['choices_html'] ?? ''),

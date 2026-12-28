@@ -237,6 +237,31 @@ function ws_keeper_replaced($change, $wrote, $now)
 }
 
 /**
+ * Did the site take the keeper's last write of one of these fields back
+ * itself, as a visitor met it broken (site_keeper_look_after.php)? Pure.
+ *
+ * @param array   $change ws_ai_changes row
+ * @param array[] $wrote  the keeper's written changes of the record, newest first (fields, status, undone_by)
+ * @return bool
+ */
+function ws_keeper_taken_back($change, $wrote)
+{
+    foreach (ws_assist_change_fields($change) as $name) {
+        foreach ((array) $wrote as $row) {
+            if (in_array($name, ws_assist_change_fields($row), true)) {
+                if (((string) ($row['status'] ?? '') === 'undone') && pg_user_id_is_keeper($row['undone_by'] ?? 0)) {
+                    return true;
+                }
+
+                break;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
  * Has somebody the page of a change open in the editor now?
  *
  * @param array $change
@@ -321,6 +346,13 @@ function ws_keeper_made_already($job, $change)
  */
 function ws_keeper_held_more($job, $change, $duty, $now, $last)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+    // Made or sent by this duty before: it waits for a person.
+    if (ws_keeper_did_before($job, $change, $now)) {
+        return 'repeated';
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_restore.php');
 
     if (ws_keeper_restore_waits($job, $change)) {
@@ -332,7 +364,6 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
     $why = ws_keeper_own_held($job, $change) ?: ws_keeper_before_held($change);
-
     $why = (($why === '') && ws_keeper_change_publishes($change) && (ws_keeper_publish_held((string) $job['node_id'], $duty, $now, (int) $change['id']) === 'day')) ? 'day' : $why;
 
     // The second check comes before the quiet hours, so that nothing is left to ask when they end.
@@ -347,7 +378,7 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -381,8 +412,18 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     $types = ws_change_types();
+    $outside = ws_outside_words_read($kept);
 
-    if (ws_keeper_outside_waits($duty, $change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
+    if (ws_keeper_after_web_unheard($duty, $kept, $change, $outside)) {
+        return 'address';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+
+    // Mending what it has just published is a part of that publication.
+    if (!ws_keeper_look_mend_is(ws_keeper_look_mending(json_decode((string) $kept['config'], true) ?: array()), $change)
+        && ws_keeper_outside_waits($duty, $change, $outside, !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)
+        && !ws_keeper_after_web_holds($duty, $kept, $change)) {
         return 'words';
     }
 
@@ -408,8 +449,14 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
         return $moved;
     }
 
-    return ws_keeper_replaced($change, (array) db_items("SELECT fields, snapshot FROM ws_ai_changes WHERE record_type = '" . e($type) . "' AND record_id = '" . $id . "'
-        AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND id <> '" . (int) $change['id'] . "' AND status IN ('applied', 'undone') ORDER BY id DESC LIMIT 200"), $marks) ? 'replaced' : ws_keeper_held_more($kept, $change, $duty, $now, $last);
+    $wrote = (array) db_items("SELECT fields, snapshot, status, undone_by FROM ws_ai_changes WHERE record_type = '" . e($type) . "' AND record_id = '" . $id . "'
+        AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND id <> '" . (int) $change['id'] . "' AND status IN ('applied', 'undone') ORDER BY id DESC LIMIT 200");
+
+    if (ws_keeper_taken_back($change, $wrote)) {
+        return 'broken';
+    }
+
+    return ws_keeper_replaced($change, $wrote, $marks) ? 'replaced' : ws_keeper_held_more($kept, $change, $duty, $now, $last);
 }
 
 /**
@@ -425,10 +472,12 @@ function ws_keeper_why_said($why)
         'assistant'  => lang('The Site keeper\'s assistant has not passed its test, or its model changed since.'),
         'trial'      => lang('The Site keeper is in its trial week and changes nothing by itself.'),
         'permission' => lang('The Site keeper\'s permission does not hold this change any more.'),
+        'address'    => lang('The Site keeper has no report address, so nobody would hear of this. It waits for a person.'),
         'words'      => lang('The job read words from outside, and visitors or customers meet this change, so a person applies it.'),
         'unread'     => lang('The job did not open this record before it proposed the change.'),
         'changed'    => lang('Somebody changed the record after the job read it.'),
         'replaced'   => lang('A person changed what the Site keeper wrote here before, so it only proposes.'),
+        'broken'     => lang('It was broken when the Site keeper last published it, so a person publishes it now.'),
         'open'       => lang('Somebody has this page open in the editor.'),
         'own'        => lang('Only a draft that is still as the Site keeper wrote it goes on the site by itself.'),
         'embed'      => lang('The article holds a script, a form or an embedded page.'),
@@ -441,6 +490,7 @@ function ws_keeper_why_said($why)
         'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
         'quiet'      => lang('The quiet hours hold it; it is written when they end.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
+        'repeated'   => lang('This duty did the same before.'),
     );
 
     return $said[(string) $why] ?? '';
@@ -514,6 +564,7 @@ function ws_keeper_apply($job, $actor, $change, $item)
 
         if ($done['ok']) {
             ws_keeper_written($job, $change);
+            ws_keeper_after_web_follow($job, $actor, $change, $item);
 
             return true;
         }
@@ -559,6 +610,8 @@ function ws_keeper_written($job, $change)
     if (in_array($type, array('record_new', 'form'), true) && ($id > 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
         $rows = ws_keeper_own_rows($id);
+    } elseif (in_array($type, array('page_new', 'page', 'page_text', 'page_publish'), true) && ($id > 0)) {
+        $rows = array('rows' => ws_keeper_page_rows($id));
     }
 
     db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(ws_keeper_marked_snapshot($row['snapshot'] ?? null, ws_keeper_mark_of($job, ws_site_keeper()) + array('wrote' => $now + $rows)), (int) $change['id']));

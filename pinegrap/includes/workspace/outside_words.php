@@ -111,12 +111,20 @@ function ws_outside_words_start($run, $context, $graph, $instruction, $list)
     return false;
 }
 
-// Marks a job as one that knows words from outside.
-function ws_outside_words_mark($job)
+/**
+ * Marks a job as one that knows words from outside.
+ *
+ * @param array $job
+ * @param bool  $else they are not a web page's that the job's own list names
+ *                    (site_keeper_after_web.php)
+ */
+function ws_outside_words_mark($job, $else = true)
 {
-    if (empty(json_decode((string) ($job['config'] ?? ''), true)['outside_words'])) {
-        ws_assist_config_change((int) $job['id'], function ($config) {
-            return array('outside_words' => 1) + $config;
+    $marks = array('outside_words' => 1) + ($else ? array('outside_else' => 1) : array());
+
+    if (array_diff_key($marks, array_filter((array) json_decode((string) ($job['config'] ?? ''), true)))) {
+        ws_assist_config_change((int) $job['id'], function ($config) use ($marks) {
+            return $marks + $config;
         });
     }
 }

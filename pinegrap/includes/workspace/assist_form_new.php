@@ -773,6 +773,7 @@ function ws_assist_fn_tool_run($row, &$state, $args)
     // A turn of a list works on its record in hand; the new form is the
     // turn's own while it is proposed.
     $record = $state['record'] ?? null;
+    $earlier = $state;
     $out = null;
 
     foreach ($calls as $call) {
@@ -787,6 +788,8 @@ function ws_assist_fn_tool_run($row, &$state, $args)
         }
 
         if (!empty($out['error'])) {
+            ws_assist_proposed_back($state, $earlier);
+
             return $out;
         }
     }

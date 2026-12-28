@@ -18,7 +18,7 @@ module: order_return_paid, ecommerce, cash_on_delivery
 - `pg_order_cod_remainder()`, the buyer's line on the return (`pg_return_exchange_shown()`: "Exchanged." with nothing about money), the return's Exchange card, the ERP's reminders of overdue documents (`erp_overdue_unpaid_documents()`).
 
 ## Who reads the raw column?
-- Whoever asks whether the money came in: `pg_order_gift_card_short_none_sql()` (picking, access, reviews), the automatic invoice, `pg_return_payment_state()`, the order page's "Payment Received" step, `pg_order_money_asked()`.
+- Whoever asks whether the money came in: `pg_order_gift_card_short_none_sql()` (picking, access, reviews), the automatic invoice, `pg_return_payment_state()`, the order page's "Payment Received" step, for an exchange too (`order-exchange-rest-told.md`), `pg_order_money_asked()`.
 
 ## What does revenue count?
 - `pg_order_revenue()` and its SQL take the rest off an exchange order's total once it is asked for no more. A gift card's rest stands beside the total, so nothing is taken off there.

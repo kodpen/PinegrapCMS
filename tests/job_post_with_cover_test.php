@@ -87,6 +87,31 @@ function test_job_post_with_cover_first_post_steps_aside()
 	pg_assert_same(array('page:update:4' => 'p', 'record_new:create:1' => 'one', 'record_new:create:2' => 'two'), ws_assist_rn_aside($list + array('record_new:create:new' => 'two')));
 }
 
+// A refused call leaves nothing of itself: half a proposal would refuse the
+// corrected post as a second one.
+function test_job_post_with_cover_refused_call_leaves_nothing()
+{
+	$half = array('record_new:create:new' => array('fields' => array('form' => 12)));
+	$state = array('proposals' => array('tasks' => array('t'), 'changes' => $half), 'trial_changes' => $half, 'fields_refused' => array('record_new:create:new' => 1), 'seen' => array('page:4'));
+	ws_assist_proposed_back($state, array('proposals' => array('tasks' => array('t'))));
+	pg_assert_same(array('proposals' => array('tasks' => array('t')), 'seen' => array('page:4')), $state, 'nothing was proposed before');
+
+	$fresh = array('proposals' => array('changes' => $half));
+	ws_assist_proposed_back($fresh, array());
+	pg_assert_same(array(), $fresh['proposals']['changes'] ?? array());
+
+	$stood = array('page:update:4' => array('fields' => array('title' => 'A')));
+	$state = array('proposals' => array('changes' => $stood + $half), 'trial_changes' => $stood + $half);
+	ws_assist_proposed_back($state, array('proposals' => array('changes' => $stood), 'trial_changes' => $stood));
+	pg_assert_same(array('proposals' => array('changes' => $stood), 'trial_changes' => $stood), $state, 'what stood before stands');
+
+	foreach (array('ws_assist_rn_tool_run', 'ws_assist_fn_tool_run') as $tool) {
+		$source = pg_test_function_source($tool);
+		pg_assert_contains('$earlier = $state;', $source, $tool);
+		pg_assert_contains('ws_assist_proposed_back($state, $earlier);', $source, $tool);
+	}
+}
+
 function test_job_post_with_cover_said()
 {
 	pg_assert_same('', ws_assist_rn_left_said(array()));

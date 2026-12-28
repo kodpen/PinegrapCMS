@@ -169,7 +169,9 @@ function ws_assist_words_kept($row, $text, $told = false)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
 
-    if (!$job || (ws_assist_followup_of($row) === 'reply')) {
+    // A run that mends what it published says no more than that: its report
+    // stays, and the look's own lines stand under it.
+    if (!$job || (ws_assist_followup_of($row) === 'reply') || (ws_assist_words_looks($job, 'mend') && isset(json_decode((string) $job['config'], true)['said']))) {
         return;
     }
 
@@ -196,6 +198,23 @@ function ws_assist_words_kept($row, $text, $told = false)
         return array('said' => $said) + $config;
     });
     ws_assist_words_renew((int) $job['id']);
+}
+
+/**
+ * The looks a run of the Site keeper keeps of what it published
+ * (site_keeper_look_after.php), none for any other job. Pure.
+ *
+ * @param array  $job   ws_assist_jobs
+ * @param string $state '' for all of them
+ * @return array
+ */
+function ws_assist_words_looks($job, $state = '')
+{
+    $config = json_decode((string) ($job['config'] ?? ''), true);
+
+    return array_filter((array) ($config['keeper_looks'] ?? array()), function ($look) use ($state) {
+        return ($state === '') || ((string) ($look['state'] ?? '') === $state);
+    });
 }
 
 /**
@@ -234,7 +253,11 @@ function ws_assist_words_renew($job_id)
         }
     }
 
-    $text = mb_substr($now['text'], 0, WS_ASSIST_ANSWER_MAX);
+    // What a visitor met on what the Site keeper's run published.
+    $looks = ws_assist_words_looks($job);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+    $seen = $looks ? implode("\n", ws_keeper_look_said($looks)) : '';
+    $text = mb_substr((($seen !== '') ? $seen . "\n\n" : '') . $now['text'], 0, WS_ASSIST_ANSWER_MAX);
 
     if ($now['short'] !== (string) $said['short']) {
         ws_assist_config_change((int) $job['id'], function ($config) use ($now) {

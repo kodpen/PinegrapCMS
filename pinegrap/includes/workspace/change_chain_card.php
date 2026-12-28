@@ -292,6 +292,19 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
     $money = array();
     $may = false;
 
+    // The steps whose record is gone, with those that wait on them: left out
+    // of the press, which starts at the first of the others.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+    $gone = array_filter(array_column($entries, 'record_gone', 'id'));
+    $stuck = ws_change_gone_steps($rows, $gone);
+    $stands = ($state['state'] === 'stopped') ? $state['step'] : null;
+
+    foreach (($state['state'] === 'waiting') ? $rows : array() as $row) {
+        if (($stands === null) && ($row['status'] === 'pending') && !isset($stuck[(int) $row['chain_position']])) {
+            $stands = $row;
+        }
+    }
+
     // The records the steps made or found, and the one they are about.
     $about = (string) (ws_change_chain_meta($first)['about'] ?? '');
     $tokens = array();
@@ -352,7 +365,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             $money[] = array('position' => $position) + $gives;
         }
 
-        if (($state['step']['id'] ?? 0) === $row['id']) {
+        if (($stands['id'] ?? 0) === $row['id']) {
             // One made on a record that is not there yet is checked again as
             // it runs, whichever it is.
             $may = !empty($entry['chain']['may']) || in_array($state['state'], array('stopped'), true);
@@ -362,6 +375,8 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
 
         $steps[] = array(
             'position'     => $position,
+            // It cannot run any more (change_gone.php).
+            'gone'         => isset($stuck[$position]),
             'change_id'    => (int) $row['id'],
             'type'         => $entry['type'],
             'type_label'   => $entry['type_label'],
@@ -373,7 +388,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             'record_label' => $entry['record_label'],
             'fields'       => $entry['fields'],
             'reason'       => $entry['reason'],
-            'warning'      => $entry['warning'],
+            'warning'      => isset($gone[(int) $row['id']]) ? lang('The record is gone.') : $entry['warning'],
             'hidden'       => !empty($entry['hidden']),
             // To who may not see the record, only that it is for good.
             'marks'        => array_values(array_filter(ws_change_chain_marks($row, $types), function ($mark) use ($entry) {
@@ -385,7 +400,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             'error'        => $entry['error'],
             'already'      => !empty($meta['already']),
             'made_html'    => ($token !== '') && !$entry['hidden'] ? ws_render_inline($token, $refs) : '',
-            'choices'      => $choices,
+            'choices'      => isset($stuck[$position]) ? array() : $choices,
             'chosen'       => $entry['chosen'] ?? array(),
             'can_undo'     => !empty($entry['can_undo']),
             'found'        => $entry['found'] ?? null,
@@ -410,7 +425,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
         'money'       => $money,
         'files'       => ($can_post && ($task_id === 0)) ? ws_change_chain_files_offer($viewer, $rows, ws_channel($first['channel_id'])) : null,
         'can_apply'   => $can_post && $may && ($state['state'] === 'waiting'),
-        'can_try'     => $can_post && ($state['state'] === 'stopped'),
+        'can_try'     => $can_post && ($state['state'] === 'stopped') && !isset($stuck[(int) $state['step']['chain_position']]),
         'can_leave'   => $open,
         'decision_id' => (int) $first['decision_message_id'],
         'decided'     => ($state['state'] === 'done') ? ws_time_label(max(array_map('intval', array_column($rows, 'decided_at')))) : '',
