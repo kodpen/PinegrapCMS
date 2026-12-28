@@ -249,3 +249,32 @@ function test_booking_resource_settings_writes_changed_services_only()
 	pg_assert_same($rows, pg_booking_settings_services_to_write($rows, $known));
 	pg_assert_same(array(9 => array('name' => 'New')), pg_booking_settings_services_to_write(array(9 => array('name' => 'New')), $known));
 }
+
+// A room closed for a week, or switched off, keeps the bookings made in it:
+// the save says how many, as for a staff member's days off.
+function test_booking_resource_settings_bookings_left_in_a_closed_room()
+{
+	$zone = new DateTimeZone('Europe/Berlin');
+	$at = function ($local) use ($zone) {
+		return (new DateTime($local, $zone))->getTimestamp();
+	};
+	$rows = array(
+		array('start_at' => $at('2027-03-01 10:00'), 'end_at' => $at('2027-03-01 11:00')),
+		array('start_at' => $at('2027-03-02 10:00'), 'end_at' => $at('2027-03-02 11:00')),
+		array('start_at' => $at('2027-03-03 11:30'), 'end_at' => $at('2027-03-03 12:30')),
+	);
+	$room = function ($enabled, $days) {
+		return array('name' => 'Room 1', 'enabled' => $enabled, 'exceptions' => $days);
+	};
+	$closed = array('2027-03-02' => array(), '2027-03-03' => array(array('09:00', '12:00')));
+
+	pg_assert_same(2, pg_booking_resource_left_in($room('1', null), $room(1, $closed), $rows, $zone), 'the closed day, and the one past the open hours');
+	pg_assert_same(1, pg_booking_resource_left_in($room('1', '{"2027-03-02":[]}'), $room(1, $closed), $rows, $zone), 'a day that was closed is not said again');
+	pg_assert_same(0, pg_booking_resource_left_in($room('1', json_encode($closed)), $room(1, $closed), $rows, $zone));
+	pg_assert_same(0, pg_booking_resource_left_in($room('1', json_encode($closed)), $room(1, array()), $rows, $zone), 'days given back');
+	pg_assert_same(3, pg_booking_resource_left_in($room('1', null), $room(0, array()), $rows, $zone), 'switched off');
+	pg_assert_same(0, pg_booking_resource_left_in($room('0', null), $room(0, $closed), $rows, $zone), 'off before too');
+
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php');
+	pg_assert_true(strpos($save, 'pg_booking_resources_left_warnings(') > strpos($save, 'pg_booking_resources_save('), 'said once written');
+}

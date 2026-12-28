@@ -80,3 +80,45 @@ function test_order_proof_panel_file_is_an_attachment()
 		pg_assert_contains("VALUES (?, ?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())", $source, $function);
 	}
 }
+
+function test_order_proof_panel_takes_no_heic_photo()
+{
+	$file = tempnam(sys_get_temp_dir(), 'pgop');
+	$refusal = function ($name, $bytes) use ($file) {
+		file_put_contents($file, $bytes);
+
+		return pg_order_proof_panel_file_refusal(array('name' => $name, 'tmp_name' => $file, 'error' => UPLOAD_ERR_OK, 'size' => strlen($bytes)), 0, array('id' => 1));
+	};
+	$heic = pack('N', 24) . 'ftypheic' . "\0\0\0\0mif1heic" . str_repeat("\0", 40);
+
+	pg_assert_same(pg_image_heic_refusal('image.jpg'), $refusal('image.jpg', $heic), 'an iPhone photo named as a JPEG');
+	pg_assert_same(pg_image_heic_refusal('IMG_1.HEIC'), $refusal('IMG_1.HEIC', $heic));
+	pg_assert_same('', $refusal('cake.jpg', "\xFF\xD8\xFF\xE0" . str_repeat('x', 40)));
+	pg_assert_same('', $refusal('card.pdf', '%PDF-1.4'));
+	unlink($file);
+
+	pg_assert_contains('pg_order_proof_panel_heic_refusal($name, pg_file_reader_path($name))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php'), 'a file picked from Files as well');
+}
+
+function test_order_proof_panel_cancelled_order_waits_for_nothing()
+{
+	$proof = array('version' => '1', 'file_id' => '5', 'status' => 'sent', 'note' => '', 'sent_by' => '7', 'sent_at' => '1800000000', 'answered_by' => '0', 'answered_at' => '0', 'answer_name' => '', 'answer_note' => null);
+	$data = array('files' => array(), 'people' => array());
+
+	pg_assert_contains(lang('Waiting for proof approval'), pg_order_proof_version_html($proof, $data + array('open' => true)));
+
+	$html = pg_order_proof_version_html($proof, $data + array('open' => false));
+	pg_assert_false(strpos($html, lang('Waiting for proof approval')) !== false);
+	pg_assert_contains(lang('Closed'), $html);
+}
+
+function test_order_proof_panel_answer_of_an_erased_person()
+{
+	$proof = array('version' => '1', 'file_id' => '5', 'status' => 'approved', 'note' => '', 'sent_by' => '7', 'sent_at' => '1800000000', 'answered_by' => '0', 'answered_at' => '1800000100', 'answer_name' => '', 'answer_note' => '');
+	$data = array('files' => array(), 'people' => array(7 => 'Deniz'), 'open' => true);
+	$said = function ($string, $name) { return explode('{var:2}', str_replace('{var:1}', $name, lang($string)))[0]; };
+
+	pg_assert_contains($said('{var:1} answered, {var:2}', lang('Buyer')), pg_order_proof_version_html($proof, $data));
+	pg_assert_contains($said('{var:1} approved it for the buyer, {var:2}', 'Deniz'), pg_order_proof_version_html(array('answered_by' => '7') + $proof, $data));
+	pg_assert_contains($said('{var:1} approved it for the buyer, {var:2}', lang('Staff')), pg_order_proof_version_html(array('answered_by' => '8') + $proof, $data));
+}

@@ -295,6 +295,7 @@ foreach ($stories as $word => $told) {
 	$one = pg_order_proofs_of_orders($story_id)[$story_id];
 	$address = (int) db_value("SELECT COUNT(*) FROM ship_tos INNER JOIN orders ON orders.id = ship_tos.order_id WHERE ship_tos.id = " . $story_id . " AND " . pg_order_proof_address_waits_sql());
 	$order = (int) db_value("SELECT COUNT(*) FROM orders WHERE id = " . $story_id . " AND " . pg_order_proof_waits_sql());
+	$result['given back'][$word] = $one['lines'][$story_id . '1']['given_back'];
 	$result['stories'][$word] = ($one['state'] ?? '') . (($one['waits'] && ($address === 1) && ($order === 1)) ? 'waits' : ((!$one['waits'] && ($address === 0) && ($order === 0)) ? 'done' : 'the readers differ'));
 }
 

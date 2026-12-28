@@ -400,6 +400,33 @@ PHP
 	pg_assert_same(array(array(0, 1, 0), array(array(9, 1)), 1), $run, 'sold and full, then open after its cancel');
 }
 
+// Two buyers may pay for the last pieces of a kind together: the bell names
+// the order, also where the event does not limit its places.
+function test_event_ticket_kinds_past_the_most_rings_without_a_limit_of_places()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$run = event_ticket_kinds_test_run(pg_test_function_source('pg_order_complete_places_short') . "\n" . <<<'PHP'
+function pg_reservation_spots_short(array $takes) { return array('asked' => $takes ? 3 : 0, 'had' => $takes ? 1 : 0); }
+$line = array('calendar_event_id' => 9, 'reservations' => 1, 'limit_reservations' => 0);
+$GLOBALS['sold'] = array(array(9, 1, 6, 2));
+$short = array(pg_order_complete_places_short(5, array($line), array()));
+$short[] = pg_order_complete_places_short(5, array($line), array(array(9, 1, 3, 1)));
+$GLOBALS['asked'] = array();
+$short[] = pg_order_complete_places_short(5, array(array('calendar_event_id' => 0, 'reservations' => null)), array());
+$short[] = count($GLOBALS['asked']);
+echo json_encode($short);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$pieces = array('asked' => 2, 'had' => 0);
+	pg_assert_same(array($pieces, array('asked' => 3, 'had' => 1), array('asked' => 0, 'had' => 0), 0), $run, 'the kind, the places first, nothing asked without a reservation');
+	pg_assert_contains('pg_order_complete_places_short($order_id, $lines, $place_takes)', $source, 'the completion asks it');
+}
+
 // The table and the column stand in the installer and the baseline; this
 // feature adds no step of its own.
 function test_event_ticket_kinds_step()

@@ -398,7 +398,7 @@ function ws_erp_invoice_check($action, $record, $values, $viewer = array())
     if (($action === 'payment') && is_array($read['invoice'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
 
-        return ws_erp_payment_check($read, $values)['why'];
+        return ws_erp_payment_check(array('invoice' => $read['invoice'] + array('chain_paid' => $record['chain_paid'] ?? 0)) + $read, $values)['why'];
     }
 
     return $read['why'];
@@ -439,7 +439,7 @@ function ws_erp_invoice_fill($action, $record, $list)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
         $read = ws_erp_invoice_read('payment', $id);
 
-        return (($read['why'] === '') || ($read['key'] === 'not_issued')) ? ws_erp_payment_fill($read['invoice'], $list) : $list;
+        return (($read['why'] === '') || ($read['key'] === 'not_issued')) ? ws_erp_payment_fill($read['invoice'] + array('chain_paid' => $record['chain_paid'] ?? 0), $list) : $list;
     }
 
     $mail = ($action === 'email') ? erp_mail_invoice($id) : null;
@@ -496,6 +496,48 @@ function ws_erp_invoice_moved($action, $record, $fields)
 
     return (($now['to']['seen']['mail'] ?? 0) === ($was['to']['seen']['mail'] ?? null)) ? ''
         : lang('The invoice was e-mailed after this was proposed, so it was not sent again.');
+}
+
+/**
+ * The items of a chain's step that was stopped because its invoice changed,
+ * laid on the invoice as it is now: the amount a draft is issued at, the
+ * open amount a payment is measured against, or the address it is mailed to.
+ * What the person gave stays, the rate of the card too. An invoice mailed
+ * meanwhile stays stopped: the mail the card knew is kept.
+ *
+ * @param string  $action
+ * @param array   $record
+ * @param array[] $fields the step's items as they were
+ * @return array fields, error (why it cannot be done on the invoice any more)
+ */
+function ws_erp_invoice_relaid($action, $record, $fields)
+{
+    if ($action === 'issue') {
+        return array('fields' => ws_erp_invoice_fill('issue', $record, $fields), 'error' => '');
+    }
+
+    if ($action === 'email') {
+        $to = array_column(ws_erp_invoice_fill('email', $record, array()), null, 'name')['to'] ?? null;
+
+        foreach ($fields as $index => $item) {
+            if (($item['name'] === 'to') && $to && ((string) $to['to'] !== '')) {
+                $fields[$index]['to'] = $to['to'];
+            }
+        }
+
+        return array('fields' => $fields, 'error' => '');
+    }
+
+    $rate = array_column($fields, null, 'name')['exchange_rate'] ?? null;
+    $laid = ws_erp_invoice_fill('payment', $record, $fields);
+
+    foreach ($laid as $index => $item) {
+        if (($item['name'] === 'exchange_rate') && $rate) {
+            $laid[$index] = $rate;
+        }
+    }
+
+    return array('fields' => $laid, 'error' => ws_erp_invoice_check('payment', $record, array_column($fields, 'to', 'name')));
 }
 
 /**

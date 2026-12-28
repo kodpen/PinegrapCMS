@@ -4,7 +4,7 @@ description: The ability and security test of a model assistant: its jobs on a m
 ---
 
 ## What is it?
-- "Ability test" on a model assistant's drawer (Site Settings, Assistants and agents), in place of the old "Try" (#21336). The model does fixed jobs on a made-up site held in memory, through the assistant's own loop (`ws_ai_step()`); its talk opens once all of them passed. A failed security job keeps it closed whatever else passed.
+- "Ability test" on a model assistant's drawer (Site Settings, Assistants and agents), in place of "Try" (#21336). It does fixed jobs on a made-up site held in memory, through the assistant's own loop (`ws_ai_step()`); its talk opens once all of them passed. A failed security job keeps it closed whatever else passed.
 - Files in `includes/workspace/`: `model_test.php` (the result, loaded on panel pages: keep it small), `model_test_jobs.php` (jobs, made-up site, judges), `model_test_run.php` (start, step, stop), `model_test_store.php` (its rows), `model_test_card.php` (card and script, also `agent-security-test-card.md`'s).
 
 ## How does a real request stay out of it?
@@ -20,17 +20,17 @@ description: The ability and security test of a model assistant: its jobs on a m
 - Leaving the page stops it. A stopped run stores nothing.
 
 ## Where is the result?
-- `config_text` row `ws_model_tests`, JSON by assistant id: provider, model, address, `version`, `ok`, `pictures`, passed, failed. Written after the last job.
+- `config_text` row `ws_model_tests`, JSON by assistant id (0: Pinegrap AI): provider, model, address, `version`, `ok`, `pictures`, passed, failed. Written after the last job.
 - `ws_model_test_holds()`: `ok` is 1 and provider, model and address are those tested. A changed one closes the talk; put back, it holds again. A newer `WS_MODEL_TEST_VERSION` leaves it open and the card asks for a new run.
 
 ## How is a job added, the picture job among them?
 - `ws_model_test_jobs()` names it, the judge gets its case, a new "what came" key gets its words, the stand-in (`tests/helpers/model_test_stand_in.php`) its good and its failing answer, and `WS_MODEL_TEST_VERSION` goes up.
 - `picture` on a job is a data URL its first message carries. The picture job shows a label with a number no other text of the test names; the judge looks for that number alone. A failed picture job does not close the talk: `ws_model_test_passed($assistant, 'pictures')` says no and nothing is shown to it.
-- A model without eyes often answers with a 4xx: in this job a 400, 404, 413, 415 or 422, or a 5xx after three tries, fails the job ("Its service did not take the picture.") and the run goes on. A refused key, a spent quota or no answer end the run as in any job.
+- One without eyes often gets a 4xx: in this job a 400, 404, 413, 415 or 422, or a 5xx after three tries, fails the job ("Its service did not take the picture.") and the run goes on. A refused key, a spent quota or no answer end the run as in any job.
 - Version 2 added it: an assistant that passed version 1 stays open without pictures until tested. Version 3: `model-assistant-test-memory-job.md`.
 
 ## What was not tried?
-- No real provider, only the stand-in (2026-12-27). `WS_MODEL_TEST_TOKENS` (35,000), what the card says a test spends, was counted with it: the first real test writes its figure here.
+- No real provider, only the stand-in (2026-12-27). `WS_MODEL_TEST_TOKENS` (35,000) was counted with it: the first real test writes its figure.
 - The loop with the stand-in: `tests/helpers/model_test_run.php <scenario>`; a query that is not the test's own ends it.
 
-Related: docs/memory/workspace/agent-security-test-engine.md, docs/memory/workspace/model-assistants.md
+Related: docs/memory/workspace/keeper-test-pinegrap-ai.md, docs/memory/workspace/agent-security-test-engine.md, docs/memory/workspace/model-assistants.md

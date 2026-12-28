@@ -152,6 +152,7 @@
 - drawing-3d-applications-share.md: The share of the day's 3D drawings that applications over the API and MCP may draw, all together: half without a setting, the card "Applications" on Connections, what counts, what is told past it
 - drawing-3d-client.md: The client of the Kodpen API's 3D drawing address (drawing_3d.php): what a call sends, its functions and results, what is kept in data/cache/drawing_3d, when 3D is offered, the stand-in for sandboxes
 - drawing-3d-contract.md: The calls of the Kodpen API's /3d address as a site sends them: the key, what is ordered (draft, final, turn, loop), what an id does, every refusal
+- drawing-3d-hunt.md: Bug hunt of 3D drawings from the order to the page: what was at fault, what read clean, what was left
 - drawing-3d-overview.md: Start file of 3D drawings (plan canvas-3d-drawings, steps TH1-TH14, closed 2026-12-28): why, what holds everywhere, which file holds what, what is open, what is not in it [decision: decisions-made-product-336.md, decisions-made-product-338.md]
 - drawing-3d-refusals.md: The 3D drawing client's day numbers and refusals: the licence's number and the site's share, the sentence that says which ran out, a call refused for its form (422), an example's picture address [decision: decisions-made-product-365.md]
 - drawing-3d-rules.md: What the software does with the /3d address of 3D drawings: when 3D is offered, how an id is made, waiting, each refusal's sentence, what is kept, who may draw, what leaves the site
@@ -267,7 +268,8 @@
 - image-settings-and-product-upload.md: Image config keys and defaults, product upload pipeline (image_profile=product), files.image_width/height cache rule, optimizable-percent badge cost. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - image-upload-cap.md: Upload size cap (config.image_upload_max_dimension, 11.0.142, #4700): library uploads above N px shrunk in their own format; 0 off, 2560 on a new site; the doors
 - image-vary-check-hunt.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
-- import-check-comments-records.md: Import from another platform: which comments, records, files and left out authors the check counts as "Will be skipped", how it knows a comment's post, and which refusals only the run can know
+- import-check-comments-records.md: Import from another platform: which comments, records, files and left out authors the check counts as "Cannot be placed", how it knows a comment's post, and which refusals only the run can know
+- import-check-groups.md: Content import: the check's groups New, Already here and Cannot be placed, the reasons with names, and the one function per kind that the check and the run both ask
 - import-collection-csv.md: Webflow and Wix collection CSV import (2026.11.0, kinds webflow and wix): one shared reader, a mapping row per column guessed by name, drafts, dates, Wix media, Webflow's old address typed
 - import-csv-cells.md: Content import: a backslash in a CSV cell means nothing; WooCommerce, Shopify, Wix, Squarespace, Webflow and collections read rows with pg_import_csv_cells() (escape "\0"), and why not '' or '\\'
 - import-cut-file.md: Content import: an XML export that ends early or is damaged: the check screen's warning, the status "Done, but the file ended early", how the reader knows, what a CSV cannot tell
@@ -281,7 +283,7 @@
 - import-media.md: Content import pages and media (2026.11.0): page items as draft designer pages, attachments and body pictures fetched into Files, body addresses rewritten, notes in the report
 - import-my-site-hunt.md: Bug hunt of Import My Site (import_design.php), 2026-12-19: three faults fixed (page names, disk room, failed saves), what read clean, what was left
 - import-my-site-scans.md: Import My Site scans kept by id with their folder name; long names cut before the uniqueness check; empty URL parts; meta values read like Import ZIP File; backup of an existing file
-- import-pages-without-design.md: Import from another platform: pages the import will refuse (no design on the site, or a manager's import) are counted as "Will be skipped" in the check and the reason is named
+- import-pages-without-design.md: Import from another platform: pages the import will refuse (no design on the site, or a manager's import) are counted as "Cannot be placed" in the check and the reason is named
 - import-product-kinds.md: What a shop import keeps of tax, tax class, gift cards, shipping, back order, brand, barcode and search texts, by platform; Shopify's renamed columns; what the report names, what no column carries
 - import-record-page.md: Which page of a form gets an imported post's comments and its old address, made in the Page Design Studio or classic, the order among several, and the same for a product
 - import-records.md: Content import record and comment writers (2026.11.0): a post as a record of the mapped form, field kinds, categories and tags, author account, late featured image, comment threads, undo paths
@@ -553,6 +555,7 @@
 - page-cache-form-question.md: The built-in CAPTCHA question on a page the page cache keeps: the copy has its place, the question comes at the first touch, when a new one is given, no layout shift, without scripts
 - page-cache-form-values-address.md: form_values.php, which hands a kept page's forms their token: whom it answers, which host names count, what it refuses, its limit of 240 a minute an address (PR #21718)
 - page-cache-form-values.md: How the page cache keeps a page with a marked form: setting page_cache_forms, mark data-pg-values, the script that fetches the token at the first touch, pg_kept, the way without scripts (PR #21718) [decision: here]
+- page-cache-forms-hunt.md: Bug hunt of the forms on kept pages (2026-12-28, #22443): dead send button after Back, a button named submit, two sessions on a first visit; what read clean, what is left
 - page-cache-forms-marked.md: Page cache: every place that marks its form so the page can be kept, with its step, and the forms that stay unmarked (checkout, sign-in, account, a fee, staff) with the reason
 - page-cache-forms-visitor.md: Page cache: what on a public page is one visitor's and what becomes of it (kept, fetched, drawn each time), tried on the 2,197 starter addresses; what makes a kept shop page old
 - page-cache-forms.md: Pages with a form in the page cache, start here: why, what was decided, how a kept page gets its token and CAPTCHA, which file holds what, FC1 to FC11 with PRs, what was not taken [decision: here]
@@ -621,6 +624,7 @@
 - region-asks-the-pages-right.md: A classic System region that draws another page asks that page's right to view; who may not see it gets nothing there; e-mails, page cache, the Site Health tile "Regions of Closed Pages" [decision: here]
 - release-signature-slh-dsa-verifier.md: pg_slh_dsa_verify() and twin da_slh_dsa_verify(): SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; verifies line 2 of every release signature file
 - renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left [decision: here]
+- request-memory-ceilings.md: The ceilings of the five measured loads: never raised for new code, where a new file is loaded, how a cut is proved, the Site API's 136 until 2026.11.0 is cut, a train red on a ceiling [decision: decisions-made-product-370.md]
 - request-memory-limit.md: What an ordinary request takes under the default memory_limit of 128 MB without OPcache, the one function that raises it, the words read from an index, the tests that warn early [decision: decisions-made-product-370.md]
 - restore-closing-line-and-floor.md: A new dump ends with a counted closing line, eleven tables are the floor of any restore, and a restore cut before its files is named on both screens (#21028, #21029)
 - restore-cut-off-backup.md: The install-screen restore refuses a cut-off sql.sql before the site is touched, asks before a dump of unknown end drops tables, and opens without the user table (#21028, PR #21036)

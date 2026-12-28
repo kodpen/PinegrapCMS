@@ -236,15 +236,28 @@ function pg_withdrawal_door_html($number, $email, $error)
 }
 
 /**
+ * What the first step says after too many failed lookups with an address: the
+ * ways to this page that need no lookup.
+ *
+ * @return string plain text
+ */
+function pg_withdrawal_lookup_many_text()
+{
+    return lang('Too many unsuccessful lookups with this e-mail address. Please use the withdrawal link in an e-mail about your order, sign in and open your order page, or try again later.');
+}
+
+/**
  * One line of the order in step one: its pieces, then the box, or why there
  * is none. Pure but for lang().
  *
  * @param array  $line  a line of pg_withdrawal_order_state()
  * @param string $name  as the buyer knows it
  * @param mixed  $typed the box as it was sent
+ * @param string $until the last day shown over the list, YYYY-MM-DD: a line
+ *                      that ends on another day says its own
  * @return string HTML
  */
-function pg_withdrawal_line_html(array $line, $name, $typed)
+function pg_withdrawal_line_html(array $line, $name, $typed, $until)
 {
     $id = 'pieces_' . (int) $line['id'];
     $facts = array(lang('Quantity') . ': ' . (int) $line['quantity']);
@@ -257,9 +270,11 @@ function pg_withdrawal_line_html(array $line, $name, $typed)
         $facts[] = lang(array('string' => 'No right of withdrawal: {var:1}', 'vars' => array(pg_withdrawal_exempt_reasons()[$line['exempt']] ?? $line['exempt'])));
     } elseif (!$line['open']) {
         $facts[] = lang(array('string' => 'The right of withdrawal ended on {var:1}.', 'vars' => array(pg_withdrawal_day_text($line['until']))));
+    } elseif (($line['can'] > 0) && ($line['until'] !== $until)) {
+        $facts[] = pg_legal_withdrawal_text($line, pg_withdrawal_day_text($line['until']));
     }
 
-    return '<li><div><strong>' . h($name) . '</strong><br><small id="' . $id . '_help">' . implode('<br>', array_map('h', $facts)) . '</small></div>'
+    return '<li><div><strong>' . h($name) . '</strong><br><small id="' . $id . '_help">' . implode('<br>', array_map('h', array_filter($facts))) . '</small></div>'
         . (($line['can'] > 0) ? '<div class="pg-withdraw-pieces"><label for="' . $id . '">' . h(lang('How many pieces?')) . '<span class="pg-withdraw-hidden">: ' . h($name) . '</span></label>'
             . '<input type="number" id="' . $id . '" name="pieces[' . (int) $line['id'] . ']" value="' . h(is_string($typed) ? $typed : '') . '" min="0" max="' . (int) $line['can'] . '" step="1" inputmode="numeric" placeholder="0" aria-describedby="' . $id . '_help"></div>' : '')
         . '</li>';
@@ -299,7 +314,7 @@ function pg_withdrawal_form_html(array $order, array $state, array $names, array
     $lines = '';
 
     foreach ($state['lines'] as $id => $line) {
-        $lines .= pg_withdrawal_line_html($line, $names[$id] ?? $line['name'], $typed['lines'][$id] ?? '');
+        $lines .= pg_withdrawal_line_html($line, $names[$id] ?? $line['name'], $typed['lines'][$id] ?? '', $state['until']);
     }
 
     $until = pg_legal_withdrawal_text(array('open' => true, 'estimated' => $state['estimated']), pg_withdrawal_day_text($state['until']));
@@ -390,7 +405,7 @@ function pg_withdrawal_receipt_html(array $rows, $email, $sent)
             : lang(array('string' => 'Your statement reached us. This confirmation is on its way to {var:1}. If it does not arrive, print this page.', 'vars' => array($email)))) . '</p>
 <div class="pg-withdraw-card">' . pg_withdrawal_rows_html($rows) . '</div>
 <p>' . h(lang('We will write to you about what happens next.')) . '</p>
-<div class="pg-withdraw-buttons"><button type="button" onclick="window.print()">' . h(lang('Print')) . '</button></div>';
+<div class="pg-withdraw-buttons pg-withdraw-print"><button type="button" onclick="window.print()">' . h(lang('Print')) . '</button></div>';
 }
 
 /**
@@ -445,6 +460,7 @@ dd { margin: 0 0 .75rem; }
 .pg-withdraw-buttons .pg-withdraw-back { color: var(--act); background: transparent; border-color: transparent; font-weight: 400; text-decoration: underline; }
 @media print { :root { --ink: #000; --soft: #000; --paper: #fff; --good: #000; --good-bg: #fff; } .pg-withdraw-buttons { display: none; } }
 </style>
+<noscript><style>.pg-withdraw-print { display: none; }</style></noscript>
 </head>
 <body>
 <main>

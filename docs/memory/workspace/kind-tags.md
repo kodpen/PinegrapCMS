@@ -17,6 +17,7 @@ description: A tag of a change's kind (<#product_attribute:5>) said in words, an
 
 ## What of a tag the assistant wrote a little differently?
 - `&lt;#product:203&gt;` and `#product:204` (often in round brackets) are read as the tag by `ws_loose_tags_read()`, which `ws_answer_tags_said()` calls, so a channel, a talk, a note, a task, a proposal's reason and a job take it alike (#22395). A person's own message is not read so.
+- The texts of a proposed change are read by it too: [[plain-field-markup]].
 - Where a name the asker may read stands right before or after such a tag, the tag goes with its empty brackets. A tag written right stays beside its name in an answer, as it is a link; a flow job's words drop it there too (`$all`).
 - Only a type of `ws_tag_type_keys()` before a number, with its own sign (@ for a person, # for a record). A colour, a hashtag, code, an address and a link's address stay.
 - A person's tag read so mentions them, as one written right does.

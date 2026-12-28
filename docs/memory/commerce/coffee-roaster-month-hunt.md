@@ -19,7 +19,7 @@ module: subscriptions_account
 - Profit and loss: By product and By account against the invoices.
 
 ## What was left?
-- #20545 one invoice for a customer's orders of a month. #20546 a delivery skipped, another coffee, quantity or grind. #20547 green coffee turned into roasted bags. #20548 a review asked with every renewal.
+- #20545 one invoice for a customer's orders of a month. #20546 another coffee, quantity or grind (one delivery is skipped: `subscriptions-skip.md`). #20547 green coffee turned into roasted bags. #20548 a review asked with every renewal.
 - Until #20547: the bags' cost is typed under Stock and cost, "Opening costs", and may be typed again while the product has no purchase.
 - Profit and loss's note "about … without tax" of orders without an invoice still holds the tax inside their shipping; with "Count orders without an invoice" on, the figures are right.
 - A refund lowers the revenue of every line of its order in Profitability, not of the returned product alone.

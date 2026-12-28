@@ -597,6 +597,13 @@ function test_page_cache_beacon_inject()
 	pg_assert_contains('"prerenderingchange"', $out);
 	pg_assert_true(substr($out, -14) === '</body></html>', 'the end of the page stays');
 
+	pg_assert_false(strpos($out, 'pgPageView'), 'no form of the page waits for it');
+
+	// pg_form_values.js asks for its values once this call is answered.
+	$form = '<html><body><form><input type="hidden" name="pg_kept" value="1"></form></body></html>';
+	$out = pg_page_cache_beacon_inject($form, '{"page_id":5}', 'abc', '/pinegrap/page_view.php');
+	$held = strpos($out, 'window.pgPageView=fetch(u,');
+	pg_assert_true(($held !== false) && ($held < strpos($out, 'navigator.sendBeacon')), 'a kept form can wait for the answer');
 	pg_assert_same('<p>no body</p>', pg_page_cache_beacon_inject('<p>no body</p>', '{"page_id":5}', 'abc', '/x'), 'no </body>');
 	pg_assert_same($html, pg_page_cache_beacon_inject($html, '{"page_id":5}', '', '/x'), 'no signature');
 

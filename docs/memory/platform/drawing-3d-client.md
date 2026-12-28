@@ -22,8 +22,8 @@ module: drawing_3d
 
 ## What does it settle by itself?
 - A call cut off after it went out is sent once more with the same id. A busy wait of 10 seconds or less is waited out once, never for a turn or a loop.
-- `failed` or `stopped`: taken away and sent once more, then told; any 200 or 202 to `/delete` is a yes. `missing` (404 `drawing_not_found` or `not_found`) with the order still kept: sent again. After `_stop()` nothing is kept, so a question does not draw it anew.
-- Waits: `away_until` (no answer, a 404 of the address) holds every call; `draw_until` (503 `drawing_away`) holds orders and reads, not the catalogue; `used_until` holds only the number that is used up (draft, final or long); `busy_until` holds orders.
+- `failed` or `stopped`: taken away and sent once more, told then; any 200 or 202 to `/delete` is a yes. `missing` (404) with the order still kept: sent again, also when only its picture is gone (`pg_drawing_3d_picture()`). After `_stop()` nothing is kept: a question draws nothing.
+- Waits: `away_until` (no answer, a 404 of the address) holds every call; `draw_until` (503 `drawing_away`) holds all but the catalogue; `used_until` holds the number used up (draft, final, long); one taken before is asked for; `busy_until` holds orders.
 
 ## What is kept?
 - `data/cache/drawing_3d/`: `state.json` (under `state.lock`), `catalogue.json` (a day, then its ETag), `things/`, `examples/` (30 days), `{id}.json`, `{id}.jpg`, `{id}-loop` and `{id}-still` (two days).

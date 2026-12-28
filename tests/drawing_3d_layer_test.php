@@ -207,6 +207,34 @@ function test_drawing_3d_layer_actions()
 
 // ── The editor, under Node ───────────────────────────────────────────────────
 
+// The address keeps a drawing a day, the site what it ordered two: on the
+// second day its picture is drawn anew.
+function test_drawing_3d_layer_picture_a_day_later()
+{
+	if (!function_exists('imagewebp')) {
+		return;
+	}
+
+	$context = drawing_3d_layer_test_context(array('slow' => 0));
+	$id = pg_drawing_3d_order('draft', drawing_3d_layer_test_scene(), array(), 0, $context)['id'];
+	pg_assert_same('ok', pg_drawing_3d_picture($id, $context)['result']);
+
+	$next = drawing_3d_test_stand_in($context, array('slow' => 0));
+	$picture = pg_drawing_3d_picture($id, $next);
+	pg_assert_same(array('ok', true), array($picture['result'], pg_drawing_3d_file_fits($picture['bytes'], $picture['type'])));
+
+	// Still being drawn: said so, and there at the next question.
+	$slow = drawing_3d_test_stand_in($context, array('slow' => 2));
+	pg_assert_same('running', pg_drawing_3d_picture($id, $slow)['result']);
+	pg_assert_same(false, isset(pg_drawing_3d_kept($id, $context)->answer), 'its earlier files are not asked for again');
+	pg_drawing_3d_read($id, 0, $slow);
+	pg_drawing_3d_read($id, 0, $slow);
+	pg_assert_same('ok', pg_drawing_3d_picture($id, $slow)['result']);
+
+	// One nobody ordered here is not drawn.
+	pg_assert_same('missing', pg_drawing_3d_picture(str_repeat('0', 32), $next)['result']);
+}
+
 // Runs $script with an editor e on a canvas with a draft (l1), a copy of it
 // in a closed scene, and a photo (l2). answers(body) gives each action's
 // answer; asked lists the bodies. Answers the script's JSON; null without
@@ -409,7 +437,7 @@ e.doc.scenes[1].layers = [];
 e.render();
 wait(20).then(function () {
 	out.refused = [look()[0], asked.length, e.drawing3d.jobs.d1.message, e.drawing3d.jobs.d1.details];
-	e.drawing3dLeave('l1');
+	e.drawing3dLeave(e.doc.layers[0]);
 	return wait(10);
 }).then(function () {
 	out.quiet = asked.length;
@@ -555,4 +583,83 @@ function test_drawing_3d_layer_joined()
 	pg_assert_same(lang('Picture frame'), pg_image_editor_strings()['layer_frame'] ?? null, 'a cropped drawing\'s panel names what is selected');
 	pg_assert_contains("'fileName', 'drawing3d'];", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js'), 'a slide keeps its picture a picture');
 	pg_assert_contains("['drawing3d']);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php'), 'a template filled with another picture');
+}
+
+// Every page counts its layers from the start, so l1 of one page and l1 of
+// another are two layers: each keeps or drops its own recipe.
+function test_drawing_3d_layer_same_id_on_two_pages()
+{
+	$r = drawing_3d_layer_test_node(<<<'JS'
+var has = function () { return [e.doc.layers[0]].concat(e.doc.scenes[1].layers).map(function (l) { return l.drawing3d ? l.drawing3d.id : ''; }); }, out = {};
+var other = Object.assign(drawing('l1'), { src: '/other-draft.png', drawing3d: field('d2', 'draft') }), start;
+e.doc.layers = [drawing('l1')];
+e.doc.scene = 's1';
+e.doc.scenes = [{ id: 's1' }, { id: 's2', layers: [other] }];
+start = M.clone(e.doc);
+e.change(function (doc) { doc.layers[0].src = '/photo.png'; });
+out.replaced = has();
+// Two copies of one drawing whose files are not the same one.
+e.doc = M.clone(start);
+e.doc.scenes[1].layers[0].drawing3d.id = 'd1';
+e.change(function (doc) { doc.layers[0].x = 90; });
+out.moved = has();
+// The other page opened: neither has changed.
+e.doc = M.clone(start);
+e.change(function (doc) { M.sceneOpen(doc, 's2'); });
+out.opened = [e.doc.layers[0].drawing3d.id, (e.doc.scenes[0].layers[0].drawing3d || {}).id];
+tell(out);
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	drawing_3d_layer_test_ran($r);
+	pg_assert_same(array('', 'd2'), $r['replaced'], 'the picture put in its place is an ordinary one');
+	pg_assert_same(array('d1', 'd1'), $r['moved'], 'a page with another file of the same drawing takes nothing from it');
+	pg_assert_same(array('d2', 'd1'), $r['opened']);
+}
+
+// Another page opened is a drawing left as well, also where the layer chosen
+// there has the same id.
+function test_drawing_3d_layer_left_by_page()
+{
+	$r = drawing_3d_layer_test_node(<<<'JS'
+var out = {}, run = function (sel) {
+	e.doc = M.newDocument({ blank: { width: 200, height: 100 } });
+	e.doc.layers = [drawing('l1')];
+	e.doc.scene = 's1';
+	e.doc.scenes = [{ id: 's1' }, { id: 's2', layers: [Object.assign(M.clone(photo), { id: 'l1' }), Object.assign(drawing('l2'), { drawing3d: field('d2', 'final') })] }];
+	e.drawing3d.jobs = {};
+	e.drawing3d.ended = {};
+	e.drawing3d.shown = null;
+	asked = [];
+	e.sel = ['l1'];
+	e.render();
+	e.change(function (doc) { M.sceneOpen(doc, 's2'); });
+	e.sel = sel;
+	e.render();
+
+	return wait(30).then(function () { return asked.map(function (b) { return [b.action, b.kind || '']; })[0] || null; });
+};
+answers = function (body) { return (body.action === 'drawing3d_order') ? { id: 'f1', state: 'refused', wait: 0 } : {}; };
+run([]).then(function (first) {
+	out.none = first;
+
+	return run(['l1']);
+}).then(function (first) {
+	out.same = first;
+	tell(out);
+});
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	drawing_3d_layer_test_ran($r);
+	pg_assert_same(array('drawing3d_order', 'final'), $r['none'], 'its full size is ordered from the page it stands on');
+	pg_assert_same(array('drawing3d_order', 'final'), $r['same']);
 }

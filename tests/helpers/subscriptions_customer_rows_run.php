@@ -56,7 +56,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null
 function pg_stock_pickup_method_locations(array $ids) { return in_array(9, array_map('intval', $ids), true) ? array(9 => 1) : array(); }
 function pg_order_view_address_lines(array $address) { return array_filter(array($address['address_1'], $address['district'] ?? '')); }
 
-foreach (array('order_currency', 'subscriptions', 'subscription_renewal', 'subscription_vat', 'subscription_own_currency', 'subscriptions_account', 'subscriptions_operator',
+foreach (array('order_currency', 'subscriptions', 'subscription_renewal', 'subscription_vat', 'subscription_own_currency', 'subscription_skip', 'subscriptions_account', 'subscriptions_operator',
 	'subscription_address', 'subscription_address_account', 'subscription_address_shop') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }

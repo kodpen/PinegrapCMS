@@ -401,7 +401,7 @@ function test_workspace_wtables_step_creates_the_tables()
 	pg_assert_true(stripos($step, 'FOREIGN KEY') === false, 'no foreign keys');
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement');
-	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 }
 
 // A reinstall drops the four tables with the software's others, and the

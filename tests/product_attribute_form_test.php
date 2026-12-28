@@ -230,6 +230,19 @@ function test_product_attribute_options_reach_translation()
 	pg_assert_contains('SELECT id, product_attribute_id AS attribute_id, label FROM product_attribute_options', $source, 'the options are read by their attribute');
 }
 
+// A quality or a view tells no variants apart: removing its option keeps no
+// product from being chosen.
+function test_product_attribute_form_removed_text_by_the_use()
+{
+	pg_assert_contains('can no longer be chosen', pg_product_attribute_form_removed_text('choice'));
+
+	foreach (array('quality', 'view') as $role) {
+		$text = pg_product_attribute_form_removed_text($role);
+		pg_assert_contains('{count}', $text);
+		pg_assert_false(strpos($text, 'chosen'), $role);
+	}
+}
+
 // Save asks first when an option products have was removed or emptied: the
 // save takes it off them, and nobody can pick them in their set any more.
 function test_product_attribute_form_asks_before_an_option_in_use_goes()

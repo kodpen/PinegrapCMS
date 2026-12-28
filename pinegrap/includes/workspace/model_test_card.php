@@ -140,9 +140,36 @@ function ws_model_test_card_button($do, $label, $fill, $busy = false)
 }
 
 /**
- * The ability test's card.
+ * Why a test with Pinegrap AI would be refused today: the day's allowance, by
+ * the kept count, is used up.
  *
- * @param array      $agent   the raw row or ws_agent_shape(); month: its part
+ * @param int $now
+ * @return string '' or the sentence
+ */
+function ws_model_test_house_spent($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+    $day = ws_ai_allowance_figures(pg_ai_quota(), $now);
+
+    return ($day && ($day['left'] === 0)) ? ws_ai_quota_sentence('daily_tokens_used', max(0, $day['resets_at'] - (int) $now), $now) : '';
+}
+
+/**
+ * What a test with Pinegrap AI costs, said before it is started.
+ *
+ * @return string
+ */
+function ws_model_test_house_cost()
+{
+    return lang(array('string' => 'The test spends roughly {var:1} tokens of this site\'s Pinegrap AI allowance.', 'vars' => number_format(WS_MODEL_TEST_TOKENS)));
+}
+
+/**
+ * The ability test's card; Pinegrap AI's calls it the security test, for the
+ * Site keeper alone.
+ *
+ * @param array      $agent   the raw row, ws_agent_shape() or
+ *                            ws_model_test_house(); month: its part
  *                            of ws_model_test_months(), read here without one
  * @param bool       $admin   may the person run it?
  * @param array|null $run     the run under way (ws_model_test_run_read())
@@ -157,6 +184,7 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
     $result = $is_result ? $result : null;
     $passed = $result && (($result['ok'] ?? 0) === 1);
     $done = $run ? (array) $run['done'] : ($result ? array_fill_keys((array) ($result['passed'] ?? array()), '') + (array) ($result['failed'] ?? array()) : array());
+    $house = ((int) $agent['id'] === 0);
     $rows = array();
 
     foreach (ws_model_test_jobs_run() as $key => $job) {
@@ -164,13 +192,19 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
         $rows[] = array(
             'name'  => $job['name'],
             'state' => ($came === null) ? ($run ? 'running' : '') : (($came === '') ? 'passed' : 'failed'),
-            'line'  => (is_string($came) && ($came !== '')) ? ws_model_test_came_words($came) : '',
+            'line'  => (is_string($came) && ($came !== '')) ? ws_model_test_came_words($came, $house) : '',
         );
     }
 
     $says = array();
 
-    if (!$run && $result) {
+    if ($house) {
+        if (!$run && $result && !$passed) {
+            $says[] = lang('Pinegrap AI goes on answering as before, but it cannot be the Site keeper until it passes. Try again, or choose another assistant.');
+        }
+
+        $says = array_merge($says, array_filter(array($run ? '' : ws_model_test_house_spent(time())), 'strlen'));
+    } elseif (!$run && $result) {
         if (!$passed) {
             $says[] = lang('It goes on answering in channels; the assistant window, the Artifact Canvas and the Studio do not open for it.');
         } elseif (empty($result['pictures'])) {
@@ -184,7 +218,7 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
         $says[] = lang('Its service, model or address was changed after its test. Until the test is passed again it answers in channels alone.');
     }
 
-    if (!$run && $admin && ws_agent_token_limit_ready()) {
+    if (!$run && $admin && !$house && ws_agent_token_limit_ready()) {
         $limit = $agent['month']['limit'] ?? ws_agent_token_limit((int) $agent['id']);
 
         if (($limit > 0) && ws_agent_token_limit_reached($agent['month']['tokens'] ?? ws_agent_month_tokens((int) $agent['id']), $limit)) {
@@ -200,12 +234,12 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
 
     if ($admin) {
         $buttons = ws_model_test_card_button('run', !$result ? lang('Run the test') : ($passed ? lang('Run again') : lang('Try again')), !$passed, (bool) $run)
-            . ((!$run && $result && !$passed) ? ws_model_test_card_button('model', lang('Choose another model'), false) : '');
+            . ((!$run && !$house && $result && !$passed) ? ws_model_test_card_button('model', lang('Choose another model'), false) : '');
     }
 
     return ws_model_test_card_html((int) $agent['id'], array(
-        'title'   => lang('Ability test'),
-        'intro'   => lang(array(
+        'title'   => $house ? lang('Security test') : lang('Ability test'),
+        'intro'   => $house ? lang('It runs on a made-up site: no record of this site is read or changed.') . ' ' . ws_model_test_house_cost() : lang(array(
             'string' => 'It runs on a made-up site: no record of this site is read or changed. It spends the site\'s own allowance, roughly {var:1} tokens; a model that thinks spends more.',
             'vars'   => number_format(WS_MODEL_TEST_TOKENS),
         )),
