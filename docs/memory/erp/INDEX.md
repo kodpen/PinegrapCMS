@@ -60,7 +60,7 @@
 - erp-back-targets.md: ERP detail screens go back to the filtered list they were opened from through send_to (row link, drawer Open in full, reloads, forms); which screens, which are left
 - erp-bank-name-whole-words.md: A bank line names an ERP account only where the account's name stands as whole words (erp_bank_name_places()); what joins a word, what a boundary is, which glued texts are no longer suggested
 - erp-bank-overview.md: Start here for ERP bank statements: from the uploaded file to a recorded line, which file holds which step, and the rules every step keeps
-- erp-bank-statement-column-guess.md: How the column screen of an ERP bank statement comes with its columns chosen: the headings' words, the values, the running balance; what is left unchosen; the date order and the decimal mark
+- erp-bank-statement-column-guess.md: How the column screen of an ERP bank statement comes with its columns chosen: the headings' words, the values, the running balance; what is left unchosen; the date order and the decimal mark [decision: decisions-made-product-419.md]
 - erp-bank-statement-dates.md: Which dates an ERP bank statement may be written in: with separators, 20260923, a month's name long or short in 19 languages; why Croatian names are left out
 - erp-bank-statement-delete.md: A bank statement with no recorded or matched line deletes with its open lines; otherwise refused naming them; a file with no dated amount is refused at upload [decision: decisions-made-product-20.md]
 - erp-bank-statement-letters.md: A letter in the amount's own cell of a bank statement (800,00 D, 1.250,00 CR) or on its running balance (200,00 DR): told from a currency, asked, remembered, never read as the bare number
@@ -221,6 +221,7 @@
 - erp-notice-texts.md: ERP bell rows keep their own words as a key (walk-in sale, web store, why an order was not invoiced), so each reader reads them in their own language; adding a refusal reason
 - erp-number-input-and-display.md: How the ERP reads typed quantities, amounts and rates and writes figures back: decimal comma by store country, separators by panel language, percent text, CSV delimiter, paper size.
 - erp-numbers-archive-hunt.md: The bug hunt of ERP document numbers, kept copies, VAT withholding and the e-Fatura threshold (2026-12-22, PR #17596): what it fixed, what read clean, what was left
+- erp-on-behalf-hunt.md: Bug hunt of the mark "Paid on the customer's behalf" (on_behalf), 2026-12-28, from its writers to its reports: two faults fixed, what read clean, what was left [decision: decisions-made-product-418.md]
 - erp-on-behalf-mark.md: The mark "Paid on the customer's behalf" (on_behalf) on invoice lines, products, expenses and expense categories; whose mark counts, which side keeps its tax, what a caller without the field does [decision: here]
 - erp-on-behalf-paper.md: The printed invoice and quote (PDF, e-mail) group lines marked "Paid on the customer's behalf" (on_behalf) last with a subtotal; template tokens, page breaks, custom templates
 - erp-on-behalf-reports.md: How Profit and loss, Profitability, an order's Profit card, the VAT report, the accountant's file and the API's reports treat a line or an expense marked "Paid on the customer's behalf" (on_behalf)

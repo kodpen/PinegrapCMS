@@ -129,17 +129,17 @@ function ws_keeper_allow_changes_html($duty)
 }
 
 /**
- * The card of one duty.
+ * What a duty is, as facts under their names: what it does, when it wakes,
+ * what it reads and proposes, how it tells. Reads the catalogues.
  *
- * @param array  $viewer
- * @param array  $duty      ws_keeper_duty(), one it can do
- * @param string $assistant its name
+ * @param array         $viewer
+ * @param array         $duty ws_keeper_duty(), one it can do
+ * @param string[]|null $acts what it does by itself, by the plan's names;
+ *                            null where its switches say it
  * @return string HTML
  */
-function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
+function ws_keeper_allow_facts_html($viewer, $duty, $acts)
 {
-    $id = 'ws-keeper-allow-' . $duty['key'];
-    $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
     $row = function ($label, $html) {
         return ($html !== '') ? '<div class="ws-keeper-fact"><dt>' . h($label) . '</dt><dd>' . $html . '</dd></div>' : '';
     };
@@ -152,24 +152,42 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         $outside[] = $server['name'] . ' (' . implode(', ', array_keys($server['tools'])) . ')';
     }
 
-    $changes = ws_keeper_allow_changes_html($duty);
     $proposes = array_keys($duty['areas'], 'propose', true);
-    $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', $duty['notes'])), 'strlen');
 
-    return '<section class="pg-card-inner ws-keeper-may" data-ws-keeper-may="' . h($duty['key']) . '" aria-labelledby="' . h($id) . '-name">'
-        . '<div class="ws-keeper-may-head"><h3 class="pg-title-status mb-0" id="' . h($id) . '-name">' . h($name) . '</h3>'
-        . '<label class="pg-text-2" for="' . h($id) . '">' . h(lang('Allow')) . '</label><input type="checkbox" class="pg-switch" id="' . h($id) . '" aria-describedby="' . h($id) . '-name" data-ws-keeper-duty-on checked></div>'
-        . '<div data-ws-keeper-may-body><dl class="ws-keeper-facts">'
+    return '<dl class="ws-keeper-facts">'
         . $row(lang('What I do'), h($duty['does']))
         . $row(lang('When I wake'), implode('<br>', array_map(function ($wake) use ($viewer) {
             return h(ws_keeper_wake_text($viewer, $wake));
         }, $duty['wakes'])))
         . $row(lang('What I read'), $named(array_merge(array_keys($duty['areas']), $duty['reads'])))
         . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web']))))
+        . ($duty['pictures'] ? $row(lang('Whose pictures I may use'), h(implode(', ', array_map('ws_assist_outside_address_label', $duty['pictures'])))) : '')
         . $row(lang('What I propose, and you decide'), $named($proposes))
-        . (($changes === '') ? $row(lang('What I change'), h($proposes ? lang('Nothing by myself.') : lang('Nothing. I only look and tell you.'))) : '')
+        . (($acts !== null) ? $row($acts ? lang('What I do by myself') : lang('What I change'), $acts ? $named($acts) : h($proposes ? lang('Nothing by myself.') : lang('Nothing. I only look and tell you.'))) : '')
         . $row(lang('How I tell you'), h(($duty['report'] === 'at_once') ? lang('By e-mail at once') : lang('In the summary by e-mail')))
-        . '</dl>'
+        . '</dl>';
+}
+
+/**
+ * The card of one duty.
+ *
+ * @param array  $viewer
+ * @param array  $duty      ws_keeper_duty(), one it can do
+ * @param string $assistant its name
+ * @return string HTML
+ */
+function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
+{
+    $id = 'ws-keeper-allow-' . $duty['key'];
+    $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
+    $changes = ws_keeper_allow_changes_html($duty);
+    $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', $duty['notes'])), 'strlen');
+
+    return '<section class="pg-card-inner ws-keeper-may" data-ws-keeper-may="' . h($duty['key']) . '" aria-labelledby="' . h($id) . '-name">'
+        . '<div class="ws-keeper-may-head"><h3 class="pg-title-status mb-0" id="' . h($id) . '-name">' . h($name) . '</h3>'
+        . '<label class="pg-text-2" for="' . h($id) . '">' . h(lang('Allow')) . '</label><input type="checkbox" class="pg-switch" id="' . h($id) . '" aria-describedby="' . h($id) . '-name" data-ws-keeper-duty-on checked></div>'
+        . '<div data-ws-keeper-may-body>'
+        . ws_keeper_allow_facts_html($viewer, $duty, ($changes === '') ? array() : null)
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';

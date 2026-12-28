@@ -121,6 +121,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_check.php');
 eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'insert_id()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php')));
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_trail.php');
 pg_sms_site_country('GB');

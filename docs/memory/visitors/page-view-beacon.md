@@ -9,7 +9,7 @@ description: How a visit answered from the page file cache is still counted (PR 
 ## What does the stored copy carry?
 - `pg_page_cache_store_page()` puts one inline script before the last `</body>` of the copy, never of the drawn answer (that one counted itself). Only when visitor tracking is on or the page showed a record.
 - Payload (`pg_page_cache_beacon_payload()`): page id and name, `PRETTY_URL_PATH`, the `pg_track_content()` item, the record view's form and page. Signed with HMAC-SHA256 of `'page-view:' . payload` over `ENCRYPTION_KEY`; an empty key writes no beacon. Strings are JSON with `JSON_HEX_*`, so a page name cannot end the script.
-- The script posts `p`, `s` and `document.referrer` as FormData with `navigator.sendBeacon`, else `fetch` keepalive; errors are swallowed.
+- The script posts `p`, `s` and `document.referrer` as FormData with `navigator.sendBeacon`, else `fetch` keepalive; errors are swallowed. A copy with a kept form (`pg_kept`) uses `fetch` keepalive first and leaves its promise in `window.pgPageView`: the form's values wait for it (`platform/page-cache-form-values.md`).
 
 ## What does page_view.php do?
 - Root endpoint, `init.php` with a session (the visitor row is found again through it). POST only (405 otherwise); always an empty 204 with `Cache-Control: no-store`.

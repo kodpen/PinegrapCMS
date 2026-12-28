@@ -64,7 +64,7 @@
             self.render();
         }, true));
 
-        if ((this.tool === 'adjust') && this.hasColor()) {
+        if (this.tool === 'adjust') {
             reset = el('button', { type: 'button', class: 'pgie-link', text: t('reset'), onclick: function () {
                 self.change(function (doc) {
                     var target = self.adjustTarget(doc);
@@ -77,9 +77,18 @@
             } });
         }
 
+        // The head comes with the first value set and goes with the last one:
+        // a slider's change draws no panel, so it is asked again then.
+        var showReset = function () {
+            if (reset) {
+                controls.firstChild.hidden = !self.hasColor();
+            }
+        };
+
         if (this.adjustTab === 'filters') {
             controls = X.part(reset ? '' : null, [this.filterTiles()], reset);
             controls.classList.add('pgie-flush');
+            showReset();
             body.appendChild(controls);
             this.duoParts().forEach(function (p) { body.appendChild(p); });
             return;
@@ -91,12 +100,13 @@
 
         M.ADJUST.filter(function (d) { return !local || ((d[0] !== 'vignette') && (d[0] !== 'sharpen')); }).forEach(function (d, i) {
             if ((i < 5) || self.adjustMore) {
-                rows.push(self.adjustSlider(d));
+                rows.push(self.adjustSlider(d, showReset));
             }
         });
 
         controls = X.part(reset ? '' : null, rows, reset);
         controls.classList.add('pgie-flush');
+        showReset();
         body.appendChild(controls);
         body.appendChild(X.part(null, [el('button', { type: 'button', class: 'pgie-fold', 'aria-expanded': this.adjustMore ? 'true' : 'false', onclick: function () {
             self.adjustMore = !self.adjustMore;
@@ -153,13 +163,20 @@
 
     // The slider row of one adjustment: name, track and a value that can
     // be typed; a double click sets it back to 0. One undo step a drag.
-    Editor.prototype.adjustSlider = function (d) {
+    // done() runs once the value is set.
+    Editor.prototype.adjustSlider = function (d, done) {
         var self = this, key = d[0], value = Number((this.adjustTarget(this.doc).adjust || {})[key]) || 0;
 
         return X.slideRow({ label: t('adj_' + key), min: d[1], max: d[2], step: 1, value: value, signed: true,
             input: function (n) { self.setAdjust(key, n, 'adjust-' + key); },
             // Letting go ends the undo step: the next drag is one of its own.
-            change: function () { self.history.key = null; } });
+            change: function () {
+                self.history.key = null;
+
+                if (done) {
+                    done();
+                }
+            } });
     };
 
     Editor.prototype.filterTiles = function () {

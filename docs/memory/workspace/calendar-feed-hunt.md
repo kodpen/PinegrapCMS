@@ -16,5 +16,5 @@ description: Bug hunt of the calendar subscription address and the calendars it 
 - Own iCal reader: TZID and Windows zone names, DATE and UTC values, EXDATE before COUNT, RECURRENCE-ID moves, nth weekday rules, a long COUNT rule, the jump for a rule begun long ago, events ending at midnight.
 - Holiday reader: observances and half days left out, DURATION, moved and left-out years, nth weekday yearly rules, UNTIL and COUNT.
 
-## What was left?
-- An own iCal event whose RRULE ends on a DATE while its start has a time (RFC 5545 asks for the same value type) ends at that day's first moment, so an occurrence on that day itself is not shown.
+## How does a rule that ends on a day end?
+- `ws_personal_ical_until()` (#22477): a DATE in UNTIL for an event with a time counts to the end of that day, and an UNTIL without a zone is in the zone of the event's start. Before, the occurrence of the last day itself was missing.

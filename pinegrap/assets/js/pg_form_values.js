@@ -34,6 +34,8 @@
 
     var FRESH = 600000;
     var WAIT = 10000;
+    // The longest wait for the answer of the call that counts the view.
+    var VIEW = 3000;
     // The server refuses a site form sent within three seconds of its drawn
     // time, which is when its values were given, or more than a day after it.
     var READ = 3000;
@@ -206,6 +208,31 @@
             && !HTMLFormElement.prototype.checkValidity.call(form);
     }
 
+    // The call that counts the view of the page (pg_page_cache_beacon_inject())
+    // starts the session of a first visit, as the call for the values does. Two
+    // at once start two, and the answer that comes last is the one that stays:
+    // the token would be the other's.
+    function afterView(go) {
+        var view = window.pgPageView;
+        var gone = false;
+        var timer;
+
+        function once() {
+            if (!gone) {
+                gone = true;
+                clearTimeout(timer);
+                go();
+            }
+        }
+
+        if (!view) {
+            go();
+            return;
+        }
+        timer = setTimeout(once, VIEW);
+        view.then(once);
+    }
+
     // One call at a time; done(true) once the forms are filled, done(false)
     // when they could not be: they are left empty then, which the server
     // answers by drawing the form again.
@@ -239,15 +266,17 @@
             end(null);
             return;
         }
-        window.fetch(url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            cache: 'no-store',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: 'forms=' + encodeURIComponent(kinds()) + questions()
-        }).then(function (answer) {
-            return answer.ok ? answer.json() : null;
-        }).then(end, function () { end(null); });
+        afterView(function () {
+            window.fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'forms=' + encodeURIComponent(kinds()) + questions()
+            }).then(function (answer) {
+                return answer.ok ? answer.json() : null;
+            }).then(end, function () { end(null); });
+        });
     }
 
     // The form a field or a button belongs to, one outside it that names it
@@ -367,7 +396,12 @@
         }
     }, true);
 
+    // A field named "submit" hides the method and cannot be replaced: no script
+    // sends such a form by itself.
     forms().forEach(function (form) {
+        if (typeof form.submit !== 'function') {
+            return;
+        }
         form.submit = function () {
             if (!ours(form) || goes(form, null, true)) {
                 HTMLFormElement.prototype.submit.call(form);

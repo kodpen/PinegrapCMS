@@ -298,3 +298,24 @@ function erp_profit_expenses_without_on_behalf($totals, $categories)
 
     return $totals;
 }
+
+/**
+ * What the expense list says of its marked expenses: they were spent, but are
+ * no cost to the business, as in Profit and loss. Pure.
+ *
+ * @param array $totals  erp_expense_totals()
+ * @param array $marked  erp_profit_on_behalf_expenses() of the same period
+ * @return array ['cost' => what the others cost, 'note' => how much was passed on, '' without a marked one]
+ */
+function erp_profit_on_behalf_expense_list($totals, $marked)
+{
+    $own = erp_profit_expenses_without_on_behalf($totals, $marked['categories']);
+
+    return array(
+        'cost' => (int) $own['total']['cost'],
+        'note' => ((int) $marked['count'] === 0) ? '' : lang(array(
+            'string' => 'of which {var:1} paid on the customer\'s behalf',
+            'vars' => erp_money_out((int) $marked['paid']),
+        )),
+    );
+}

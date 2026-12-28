@@ -160,7 +160,8 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/search_ai.php::ws_search_ai_talks_sql'         => array('talk'),
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_talk' => array('talk', 'key:folder_id', 'talk'),
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_files_free' => array('talk'),
-		'includes/workspace/assistant_talk_continue.php::ws_conversation_continue_in' => array('talk', 'talk'),
+		'includes/workspace/assistant_conversations.php::ws_conversation_later' => array('talk'),
+		'includes/workspace/assistant_talk_continue.php::ws_conversation_continue_in' => array('talk'),
 		// The files in a talk folder of the person's own, by the kind; the
 		// line New conversation wrote, by the talk's rows already read.
 		'includes/workspace/assistant_conversations_view.php::ws_conversation_files_seen' => array('talk'),
