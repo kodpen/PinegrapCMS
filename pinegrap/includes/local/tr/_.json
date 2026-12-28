@@ -3999,6 +3999,7 @@
     "{var:1}; next on {var:2}, {var:3}.": "{var:1}; sıradaki {var:2}, {var:3}.",
     "{var:1}; the last report was refused (HTTP {var:2})": "{var:1}; son rapor reddedildi (HTTP {var:2})",
     "{var:1}; the last try did not get through, tried again tomorrow": "{var:1}; son deneme ulaşmadı, yarın yeniden denenecek",
+    "{var:1}; {var:2} of opening balances not counted": "{var:1}; açılış bakiyelerinden kalan {var:2} hariç",
     "{var:1}{suffix:1}{var:2}{var:3}{suffix:2} that deleted with clean up tool.": "Temizleme aracıyla {var:1}{var:2}{var:3} silindi.",
     "{var:1}{suffix:1}{var:2}{var:3}{suffix:2} that deleted with clean up tool. [{var:4}]": "Temizleme aracıyla {var:1}{var:2}{var:3} silindi. [{var:4}]",
     "{var:1}{suffix:1}{var:2}{var:3}{suffix:2} that deleted.": "{var:1}{var:2}{var:3} silindi.",

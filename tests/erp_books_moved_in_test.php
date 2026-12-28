@@ -107,3 +107,48 @@ function test_erp_bank_line_before_the_opening_is_not_suggested()
 
 	pg_assert_same(array(2, 3), array_keys(erp_bank_statement_suggestions($lines, $suggest, $open, $none, $opened)), 'only the line that closes an invoice of these books stays from before');
 }
+
+// The note named what was owed on the first day, long after it was paid, and
+// the dashboard and the assistants never named it at all.
+function test_erp_openings_left_is_what_no_payment_covered_yet()
+{
+	$opened = function ($id, $amount, $base = null, $currency = 'TRY') {
+		return array('account_id' => $id, 'title' => 'Cari ' . $id, 'currency' => $currency, 'at_par' => ($base === null) ? 1 : 0, 'amount' => $amount, 'amount_base' => ($base === null) ? $amount : $base);
+	};
+	$moves = array(
+		array('account_id' => 1, 'currency' => 'TRY', 'at_par' => 1, 'position' => 1000),
+		array('account_id' => 2, 'currency' => 'TRY', 'at_par' => 1, 'position' => 0),
+		array('account_id' => 3, 'currency' => 'EUR', 'at_par' => 0, 'position' => 100),
+		array('account_id' => 4, 'currency' => 'TRY', 'at_par' => 1, 'position' => 900),
+		array('account_id' => 5, 'currency' => 'TRY', 'at_par' => 1, 'position' => 700),
+	);
+	$rows = array(
+		array('account_id' => 4, 'direction' => 'sales', 'currency' => 'TRY', 'exchange_rate' => 1, 'open' => 600),
+		array('account_id' => 5, 'direction' => 'purchase', 'currency' => 'TRY', 'exchange_rate' => 1, 'open' => 200),
+	);
+	$openings = array($opened(1, 1000), $opened(2, 500), $opened(3, 400, 20040, 'EUR'), $opened(4, 800), $opened(5, 800));
+	$left = erp_openings_left_fold($openings, $moves, $rows, 'sales', 'TRY', true);
+
+	pg_assert_same(array(1, 3, 4, 5), array_keys($left['accounts']), 'the paid one is gone');
+	pg_assert_same(1000, $left['accounts'][1]['amount'], 'nothing paid');
+	pg_assert_same(5010, $left['accounts'][3]['amount'], 'a quarter of the euros, at the rate it was opened at');
+	pg_assert_same(300, $left['accounts'][4]['amount'], 'what the open invoices do not explain');
+	pg_assert_same(800, $left['accounts'][5]['amount'], 'never more than was brought in');
+	pg_assert_same(1000 + 5010 + 300 + 800, $left['amount'], 'in all');
+
+	$moves[0]['position'] = -300;
+	$purchase = erp_openings_left_fold(array($opened(1, 1000)), $moves, array(), 'purchase', 'TRY', true);
+	pg_assert_same(300, $purchase['amount'], 'and what the firm owes, the other way round');
+}
+
+function test_erp_openings_left_is_named_wherever_what_is_owed_is_told()
+{
+	pg_assert_same('', erp_openings_card_note('2 belge', array('accounts' => array(), 'amount' => 0)) === '2 belge' ? '' : 'x', 'nothing left, the note stays');
+	pg_assert_contains(erp_money_out(5000), erp_openings_card_note('2 belge', array('accounts' => array(1 => array()), 'amount' => 5000)), 'the figure beside the documents');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
+	pg_assert_true(array_key_exists('openings', erp_api_aging_report_schema()), 'the aging report of the API');
+	pg_assert_true(array_key_exists('openings', erp_api_dashboard_side_schema()), 'its dashboard');
+	pg_assert_contains('erp_openings_card_note(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_dashboard.php'), 'the ERP Dashboard');
+}

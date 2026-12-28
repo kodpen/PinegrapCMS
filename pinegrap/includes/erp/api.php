@@ -2084,7 +2084,7 @@ function erp_api_routes()
             'returns' => 'ErpAgingReport',
             'summary' => 'Receivables or payables by age',
             'description' => 'The open invoices as they stood on as_of, added up by how far past their due date they were: not yet due, 1-30, 31-60, 61-90 and over 90 days. Only the payments and returns dated on or before as_of are taken off, so a month end asked for later gives that month end\'s position. Amounts are in the store currency at the booked rates, the figures the account balances are made of; accounts are listed largest claim first. The same figures as the panel\'s aging report.',
-            'details' => 'unallocated is the money on the account on that day that is matched to no document yet, a credit from a return or an opening balance included; it is not taken off total. own_debt is what the store owes the account on purchase invoices due by that day, less what it paid ahead: while it and unallocated cover what is overdue no reminder goes out. It is not taken off total either, and is 0 on the purchase side.',
+            'details' => 'unallocated is the money on the account on that day that is matched to no document yet, a credit from a return or an opening balance included; it is not taken off total. openings is what is still owed of opening balances, no invoice and so in no other figure here: what is owed in all is total plus openings, with openings_by_account beside accounts. own_debt is what the store owes the account on purchase invoices due by that day, less what it paid ahead: while it and unallocated cover what is overdue no reminder goes out. It is not taken off total either, and is 0 on the purchase side.',
             'params' => array(
                 array('name' => 'direction', 'in' => 'query', 'type' => 'enum', 'values' => array('sales', 'purchase'), 'default' => 'sales', 'description' => 'sales for what customers owe, purchase for what the store owes suppliers.'),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The day the position is taken on. Today when left out.'),
@@ -2208,7 +2208,7 @@ function erp_api_routes()
             'returns' => 'ErpDashboard',
             'summary' => 'The figures of the ERP dashboard',
             'description' => 'What the module\'s first screen shows: what customers owe and the store owes, late and due within seven days, by age, with the accounts owing the oldest money; this month\'s net sales, profit and expenses; expenses to pay; products at or below minimum stock; accounts over their credit limit; open quotes; purchase orders waiting. cash (tills and today\'s money in and out) is filled only when the key holds erp_cash:read and its owner the ERP cash right, else null. Store currency.',
-            'details' => 'Meant for a morning summary or an assistant\'s question.',
+            'details' => 'Meant for a morning summary or an assistant\'s question. total counts open invoices; openings is what is still owed of openings_count accounts\' opening balances, in no other figure of that side: name both when asked what is owed.',
             'params' => array(
                 array('name' => 'top', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 50, 'default' => 5, 'description' => 'How many overdue accounts to list on each side.'),
                 array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Count this month\'s completed orders without an invoice in the month\'s figures, as the profit report does. Off when left out.'),
