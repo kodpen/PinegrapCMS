@@ -558,7 +558,7 @@ function ws_keeper_allow_action($viewer, $request, $now)
 
     $id = ws_model_agent_id_of($plan['assistant']);
     $lists = ws_keeper_lists($viewer, $plan['assistant'], ($id > 0) ? ws_model_agent_row($id) : null);
-    $done = ws_keeper_allow($viewer, $mark, $off, $lists, $now, !empty($request['trial']), $request['on'] ?? array());
+    $done = ws_keeper_allow($viewer, $mark, $off, $lists, $now, !empty($request['trial']), $request['on'] ?? array(), true);
 
     if (!$done['ok']) {
         return array('mark' => $mark) + ws_action_error($done['error']);

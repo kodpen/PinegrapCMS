@@ -5,7 +5,7 @@ description: A permission of the Site keeper given before it worked by itself: i
 
 ## What does a permission given before `WS_SITE_KEEPER_ALONE` allow?
 - Architect (2026-12-28): a yes covers what the screen said when it was given. The duties of an older permission go on proposing until one confirmation; a permission given while the keeper acts by itself needs none.
-- `alone` of the permission's JSON keeps it (`site-keeper-permission-kept.md`): `ws_keeper_allow()` writes the switch's value, as its step shows the whole plan. A permission without the key is an older one. A narrowing leaves it.
+- `alone` of the permission's JSON keeps it (`site-keeper-permission-kept.md`): `ws_keeper_allow()` writes the switch's value only where its last argument says that the person was shown the whole plan, and that is the step "Permission". Any other caller (one duty's rhythm, one area, one service) leaves it as it was. A permission without the key is an older one. A narrowing leaves it.
 
 ## Who asks for it?
 - `ws_keeper_acts_alone()` (`site_keeper_gate.php`) is the one question: the gate, the hand-over of a task, the look back at a mended page, the trial week's mail and the texts of the keeper's page. The constant alone is asked only where a permission is about to be given.
