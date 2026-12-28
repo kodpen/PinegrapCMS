@@ -5429,17 +5429,22 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     // Tasks need tasks:read, as in every other read of an application.
     $tasks = (isset($viewer['record_scopes']) && !ws_change_kind_read('task', $viewer['record_scopes']))
         ? array()
-        : ws_tasks_list($viewer, array('scope' => 'channel', 'channel_id' => (int) $channel['id'], 'status' => 'open', 'limit' => ($budget > 0) ? 15 : 30));
+        : ws_tasks_list($viewer, array('scope' => 'channel', 'channel_id' => (int) $channel['id'], 'status' => 'open', 'limit' => $most + 1));
+    $more_tasks = count($tasks) > $most;
+    $tasks = array_slice($tasks, 0, $most);
 
     $open = array();
 
     if (!empty($tasks)) {
-        $open[] = 'Open tasks of the channel:';
+        $open[] = $more_tasks ? 'Open tasks of the channel, the first ' . $most . ' by due date (there are more, so this is not their number):' : 'Open tasks of the channel:';
 
         foreach ($tasks as $brief) {
             $people = array();
 
             foreach ((array) $brief['assignees'] as $person) {
+    // One more than are told says whether there are others; only a task the
+    // reader sees counts.
+    $most = ($budget > 0) ? 15 : 30;
                 $people[] = $person['name'] . ' <@user:' . (int) $person['id'] . '>';
             }
 
