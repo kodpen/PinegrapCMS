@@ -4,7 +4,8 @@ description: My calendar, "This and the following" on 28 February or 30 April of
 ---
 
 ## What happens?
-- A plan on 31 January, every month: 28 February, 31 March, 30 April. "This and the following" on 28 February, day unchanged, makes a new series that starts on 28 February and repeats on the 28th. Not fixed; it needs a place for the day of the month.
+- A plan on 31 January, every month: 28 February, 31 March, 30 April. "This and the following" on 28 February, day unchanged, makes a new series that starts on 28 February and repeats on the 28th. Not fixed: issue #22494 stays open.
+- Architect (2026-12-28): the column it needs is asked of the owner in the next version (channel message 11578).
 - `ws_personal_plan_save_time()` saves the rest as a new plan whose first day is the cut day, and `ws_personal_plan_repeat_day()` reads the day of the month from the first day alone. `pg_repeat_date()` already takes a kept day (`$day`). The yearly plan on 29 February cut in a common year is the same.
 
 ## Can the day be read through `repeat_of`? (tried on a sandbox, 2026-12-28)
@@ -20,6 +21,6 @@ description: My calendar, "This and the following" on 28 February or 30 April of
 ## Who else cuts a series?
 - A shared plan is the owner's one row: the same cut, the same fault. The API's `mode` = following goes through the same function.
 - Site calendar events have no such cut (one instance is removed alone).
-- Repeating tasks are another function with a like fault, read in the code and not run: `ws_recurrence_save()` counts from the newest copy's day when the rule is changed, so a new end date given while the newest copy is on 28 February moves a rule on the 31st to the 28th.
+- Repeating tasks do not come through here: their rule is saved by `ws_recurrence_save()`.
 
 Related: docs/memory/workspace/workspace-personal-plan-repeat.md, docs/memory/workspace/personal-plan-repeat-hunt.md
