@@ -393,6 +393,7 @@
     "View the HTML Source for this System Page Style and optionally insert additional head content.": "Den HTML-Quelltext dieses Systemseitenstils ansehen und optional zusätzlichen Head-Inhalt einfügen.",
     "View the closed replies (loop_area)": "Geschlossene Antworten ansehen (loop_area)",
     "View the details of this order and update shipping information.": "Die Details dieser Bestellung ansehen und die Versandinformationen aktualisieren.",
+    "View the event": "Veranstaltung ansehen",
     "View the number of Products that need to be shipped or have been shipped on different days.": "Die Anzahl der Produkte ansehen, die an verschiedenen Tagen versandt werden müssen oder versandt wurden.",
     "View the order: {var:1}": "Bestellung ansehen: {var:1}",
     "View the page": "Seite ansehen",
