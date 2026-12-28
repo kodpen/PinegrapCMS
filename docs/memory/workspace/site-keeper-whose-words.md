@@ -26,6 +26,7 @@ description: Which titles, names and descriptions of reports and lists a Site ke
 
 ## Tried?
 - On a sandbox (confirmed 1, 2026-12-28): in top_content staff's post kept its title and a record sent from the site its figures and number; a page an application changed lost its name; a file kept its description only with staff's line.
+- On a sandbox (confirmed 1, 2026-12-28): a product an application changed came with its number, price and stock alone; visits by campaign counted as a missing source, visits by channel did not.
 
 Tests: `tests/site_keeper_whose_words_test.php`.
 

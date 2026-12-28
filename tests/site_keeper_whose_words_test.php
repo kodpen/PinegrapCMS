@@ -77,6 +77,23 @@ function test_site_keeper_whose_words_of_speed_and_stock()
 	}
 }
 
+function test_site_keeper_whose_words_of_a_shops_answers()
+{
+	// The answer of read_site for one product, as the site gives it.
+	$one = array('kind' => 'products', 'read' => array('tag' => '<#product:29>', 'id' => 29, 'sku' => '29', 'name' => 'Lamp', 'price' => '$80,00', 'price_minor' => 8000, 'short_description' => 'A lamp',
+		'inventory' => array('tracked' => false, 'quantity' => 0), 'updated_at' => '2026-12-28T00:59:01-06:00'));
+	pg_assert_same($one, ws_keeper_words_clean($one, 'product', array('product:29')));
+	$bare = ws_keeper_words_clean($one, 'product', array());
+	pg_assert_same(array('tag' => '<#product:29>', 'id' => 29, 'sku' => '29', 'price' => '$80,00', 'price_minor' => 8000, 'inventory' => array('tracked' => false, 'quantity' => 0), 'updated_at' => '2026-12-28T00:59:01-06:00'), $bare['read']);
+	pg_assert_same(WS_KEEPER_WORDS_LEFT_OUT, $bare['words_left_out']);
+	pg_assert_contains("source = 'api'", pg_test_function_source('ws_keeper_words_of_staff'), 'a line of an application takes the words away');
+
+	// Visits by campaign: the value is what stood in the address.
+	$visits = array('report' => 'visitors', 'figures' => array('by' => 'utm_campaign', 'totals' => array('visits' => 1), 'rows' => array(array('value' => 'spring', 'visits' => 1))));
+	pg_assert_same(array('unknown:1'), ws_keeper_facts_shown('read_report', array('report' => 'visitors', 'by' => 'utm_campaign'), $visits)['shown']);
+	pg_assert_same(array(), ws_keeper_facts_shown('read_report', array('report' => 'visitors', 'by' => 'channel'), $visits)['shown']);
+}
+
 function test_site_keeper_whose_words_of_files()
 {
 	$list = array('has_more' => false, 'data' => array(
