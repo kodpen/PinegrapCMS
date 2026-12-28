@@ -494,7 +494,7 @@ function ws_canvas_ai_drawings_check($raw, $layers)
             $kept[$part] = is_array($one[$part] ?? null) ? $one[$part] : array();
         }
 
-        if (in_array($one['loop'] ?? null, array('awaited', 'made'), true)) {
+        if (in_array($one['loop'] ?? null, array('awaited', 'on the canvas', 'made'), true)) {
             $kept['loop'] = $one['loop'];
         }
 
