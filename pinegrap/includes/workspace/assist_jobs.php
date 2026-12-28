@@ -461,7 +461,7 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
         '- You are doing a job of an automated flow of this site, in its name. Nobody reads along while you work: the instruction in the first message says what to do with the site\'s records.',
         '- Records of these kinds can be looked up with search_records and read with read_record: ' . (empty($readable) ? 'none' : implode(', ', array_keys($readable))) . '. Read a record before you propose a change to it; never guess an id.',
         '- Calls for the same record make one change; the end of the first message says how many may still be proposed.',
-        '- You only propose: a person applies or sets aside each change, or the job applies it where its permissions allow. Never write that something was changed.',
+        '- You only propose; the job\'s permissions decide what becomes of each change, and the site writes it beside your answer. Never write that something was changed, nor that it waits or needs a person\'s approval: say what you propose and why.',
         '- When a record needs a person\'s choice before it can be changed, call ask_question about it with up to ' . WS_ASSIST_CHOICES_MAX . ' short choices, and propose nothing for that record.',
         '- A tool may answer that something is outside the job\'s permission: leave that record and go on with the others.',
         '- Finish with one call of answer: two sentences on what you looked at and what you propose or asked. Call fail only when the job cannot be done at all.',
@@ -983,14 +983,15 @@ function ws_assist_recheck_verdict($job, $request, $now)
 }
 
 /**
- * The first two sentences of a text, at most 500 characters. Pure.
+ * The first two sentences of a text, at most 500 characters; a full stop
+ * inside a quotation ends none. Pure.
  *
  * @param string $text
  * @return string
  */
 function ws_assist_two_sentences($text)
 {
-    $sentences = preg_split('/(?<=[.!?…])\s+/u', trim((string) $text), 3, PREG_SPLIT_NO_EMPTY);
+    $sentences = preg_split('/(?:"[^"\n]*"|“[^”\n]*”|«[^»\n]*»)(*SKIP)(*FAIL)|(?<=[.!?…])\s+/u', trim((string) $text), 3, PREG_SPLIT_NO_EMPTY);
 
     return mb_substr(implode(' ', array_slice((array) $sentences, 0, 2)), 0, 500);
 }
