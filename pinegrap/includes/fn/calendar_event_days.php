@@ -187,6 +187,19 @@ function pg_calendar_event_days_between(array $event, array $removed, $start, $e
 }
 
 /**
+ * A date with its day of the week, "2027-01-04 (Monday)": a model that is
+ * given the date alone works the day out itself, and not always right.
+ * English, as the sentences it stands in. Pure.
+ *
+ * @param string $date Y-m-d
+ * @return string
+ */
+function pg_calendar_event_day_named($date)
+{
+    return $date . ' (' . gmdate('l', (int) strtotime($date . ' 12:00:00 UTC')) . ')';
+}
+
+/**
  * The sentence a model reads of the dates on the days it asked for, beside
  * pg_calendar_event_days_told(). English. Pure.
  *
@@ -202,11 +215,44 @@ function pg_calendar_event_days_between_told(array $days, $walked = true)
     }
 
     $dates = array_values(array_map(function ($day) {
-        return ($day[0] === $day[1]) ? $day[0] : $day[0] . ' to ' . $day[1];
+        return pg_calendar_event_day_named($day[0]) . (($day[0] === $day[1]) ? '' : ' to ' . pg_calendar_event_day_named($day[1]));
     }, $days));
 
     return 'On the days asked for it takes place on '
         . ((count($dates) <= PG_CALENDAR_EVENT_DAYS_LISTED) ? implode(', ', $dates) : count($dates) . ' dates, the first on ' . $dates[0] . ', the last on ' . end($dates))
         . '. Name these as the dates asked for; the start given is that of its first date.'
         . ($walked ? '' : ' It has too many dates to work out: which others are on these days is not known.');
+}
+
+/**
+ * The SQL condition of a calendar event that has more than one date. Pure.
+ *
+ * @return string
+ */
+function pg_calendar_event_repeats_sql()
+{
+    return "(recurrence = 1 AND recurrence_number > 0 AND recurrence_type <> '')";
+}
+
+/**
+ * The SQL condition of a repeating calendar event that can still be running
+ * at a moment: its latest possible end is at or after it. That end is never
+ * too early (a daily repeat on some days of the week takes a week for that
+ * many repeats, a monthly one may fall later in its month), so which dates
+ * there are is left to pg_calendar_event_days_between(). A count that is not
+ * walked reaches no further than the first date. Pure.
+ *
+ * @param int $start timestamp
+ * @return string
+ */
+function pg_calendar_event_reaches_sql($start)
+{
+    $ends = 'GREATEST(start_time, end_time)';
+    $weekdays = array('recurrence_day_sun', 'recurrence_day_mon', 'recurrence_day_tue', 'recurrence_day_wed', 'recurrence_day_thu', 'recurrence_day_fri', 'recurrence_day_sat');
+
+    return "CASE WHEN recurrence_number > " . PG_CALENDAR_EVENT_DAYS_WALKED . " THEN " . $ends . "
+            WHEN recurrence_type = 'day' THEN DATE_ADD(" . $ends . ", INTERVAL CEIL(recurrence_number / GREATEST(1, " . implode(' + ', $weekdays) . ")) * 7 DAY)
+            WHEN recurrence_type = 'week' THEN DATE_ADD(" . $ends . ", INTERVAL recurrence_number * 7 DAY)
+            WHEN recurrence_type = 'month' THEN DATE_ADD(" . $ends . ", INTERVAL recurrence_number + 1 MONTH)
+            ELSE DATE_ADD(" . $ends . ", INTERVAL recurrence_number * 12 + 1 MONTH) END >= '" . date('Y-m-d H:i:s', (int) $start) . "'";
 }

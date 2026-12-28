@@ -5397,6 +5397,7 @@
     "The end has to come after the start.": "Bitiş, başlangıçtan sonra olmalı.",
     "The end of the backup's database file could not be checked": "Yedeğin veritabanı dosyasının sonu denetlenemedi",
     "The end of the pickup window must come after its start.": "Kurye saat aralığının bitişi başlangıcından sonra olmalıdır.",
+    "The end of the window has to be after its start.": "Aralığın bitişi başlangıcından sonra olmalıdır.",
     "The end of this photo is missing, so its lower part may not show. Upload it again from the original.": "Bu fotoğrafın sonu eksik, bu yüzden alt kısmı görünmeyebilir. Özgün dosyadan yeniden yükleyin.",
     "The end time has already passed.": "Bitiş zamanı geçmiş.",
     "The end time is not a date and time.": "Bitiş zamanı bir tarih ve saat değil.",
