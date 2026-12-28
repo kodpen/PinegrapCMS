@@ -1118,6 +1118,12 @@ function ws_scheduled_draft_ai_drafted($row, &$state, $steps)
             . ' Say so in your answer: it can still be built by hand as a flow on the Flows canvas.';
     }
 
+    // Its row on the work list of a talk's answer, now that it is known how it
+    // came out. One a flow is drafted for instead has the flow's row.
+    if ((($result['change'] ?? '') === '') && !is_array($result['start'] ?? null) && function_exists('ws_talk_work_tool')) {
+        ws_talk_work_tool($row, 'propose_scheduled_action', array(), $result['ok'] ? array('drafted' => true) : array('error' => 'not drafted'));
+    }
+
     return $told;
 }
 

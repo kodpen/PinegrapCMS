@@ -82,6 +82,7 @@ function test_assistant_cards_work_list_proposals()
 	// Drafted in the step after the call, so nothing is prepared yet.
 	pg_assert_same(array(), $rows('propose_scheduled_action', array('ok' => true, 'note' => 'Not drafted yet')));
 	pg_assert_same($not, $rows('propose_scheduled_action', array('error' => 'x')));
+	pg_assert_same($made, $rows('propose_scheduled_action', array('drafted' => true)), 'written by the step that drafts');
 
 	// The other tools are worded as before.
 	pg_assert_same(array(array('text' => 'Wrote a document', 'ok' => false)), $rows('write_document', array('error' => 'x')));
