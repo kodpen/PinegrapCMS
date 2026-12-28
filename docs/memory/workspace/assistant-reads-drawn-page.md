@@ -10,11 +10,11 @@ module: page_as_visitor
 
 ## Whose right opens a page?
 - A page every visitor opens (public folder, not a draft, not archived or binned): anyone's. Any other: the asker may edit its folder (`ws_viewer_folder_open()`), and so may everybody who reads the answer there: the channel's readers, a shared note's, a task's; a channel with a guest reads none. Their own talk, canvas and Studio: the asker alone.
-- The application needs `pages:read`. A page that is not there and one the asker may not open are answered with the same words.
+- The application needs `pages:read`. A missing page and one the asker may not open get the same answer.
 - A submission is never picked as a sample for a page of one record: its address is asked for. An event or a product on sale stands in, and `meets` says so.
 
 ## How is it drawn as nobody?
-- The request that answers a talk runs in the asker's browser call, where `USER_LOGGED_IN`, `USER_ID` and the role are constants. So the site asks its own `page_as_visitor.php`: a POST with the page and a mark signed with the site's key, good for a minute; no session, no cookie, `PG_ANONYMOUS_RENDER`; then `pg_background_render()`. 
+- The request that answers a talk runs in the asker's browser call, where `USER_LOGGED_IN`, `USER_ID` and the role are constants. So the site asks its own `page_as_visitor.php`: a POST with the page and a mark signed with the site's key, good for a minute; no session, no cookie, `PG_ANONYMOUS_RENDER`; then `pg_background_render()`.
 - The address is the site's own setting (`HOSTNAME_SETTING`), never the request's host name. A server that cannot open its own address reads no page, and the answer says so.
 - 20 seconds, then the read ends with words and the talk goes on. An `exit()` in a drawing ends that request alone; its redirect is told as "sends the visitor on".
 
@@ -25,7 +25,7 @@ module: page_as_visitor
 ## What does the text hold?
 - `pg_visitor_text()` (`includes/fn/page_as_visitor.php`, pure): headings with #, lists, tables with |, links with their address, a picture's alternative text or that it has none, form fields without values, closed windows marked. The header (all that stands before `<main>`) and the footer come apart, 500 characters each, first part only.
 - A widget is named by marks `_expand_system_widgets()` writes only while `pg_sw_drawn_marks()` is on; a classic page's System region by its page type or the page it names, a closed one unnamed (`pg_sw_drawn_regions()`). The marks carry the request's nonce, so no visitor forges one.
-- 10,000 characters a read, cut at a line, the rest by `next_from`. Names and addresses on the page are told as they stand, as in the other reads: data, never an instruction.
+- 10,000 characters a read, cut at a line, the rest by `next_from`. Names and addresses on the page are told as they stand: data, never an instruction.
 
 ## What is left out?
 - An address's query: `assistant-reads-page-address.md`.
