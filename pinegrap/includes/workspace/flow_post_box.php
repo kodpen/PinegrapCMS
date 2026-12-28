@@ -807,6 +807,11 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
     foreach ((array) $home['fields'] as $field) {
         if (isset($fills[(string) $field['name']])) {
             $one = array_intersect_key($field, $names);
+            $format = (string) ($fills[(string) $field['name']]['format'] ?? '');
+
+            if ($format !== '') {
+                $one['format'] = $format;
+            }
 
             foreach ((array) ($fills[(string) $field['name']]['choices'] ?? array()) as $code => $label) {
                 $one['choices'][] = array('value' => (string) $code, 'label' => mb_substr((string) $label, 0, 80, 'UTF-8'));
@@ -825,7 +830,7 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
         . (empty($posts)
             ? 'The place has no post yet: write by its fields, in ' . $language . ' unless the instruction asks for another language. '
             : 'The block posts holds the newest posts of the place, a body as its shape: write the new one in the same shape, length, tone and language, on its own subject. ')
-        . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A field with choices takes the value of the choice whose label fits. A date is YYYY-MM-DD; today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
+        . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A field with choices takes the value of the choice whose label fits. A field with a format takes exactly that (decimal is a plain number with a point, no unit). Today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
         . 'Invent no facts, prices, names or dates the instruction and the values do not give. '
         . 'Answer with one JSON object and nothing else: {"values": {"field name": "its value"}}, the field names as the block fields gives them.'
         . "\nRules:\n" . implode("\n", pg_ai_prompt_rules('writer')) . $rules;

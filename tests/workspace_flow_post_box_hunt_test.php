@@ -150,3 +150,24 @@ function test_workspace_flow_post_box_hunt_reference_fields()
 	pg_assert_true(strpos($find, 'api_form_child_in_reach(') < strpos($find, 'pg_coll_kind_options('));
 	pg_assert_contains('ws_step_post_box_choices($ready[\'home\'], ws_step_post_box_choices_of($ready[\'owner\']))', pg_test_function_source('ws_step_post_box_call'));
 }
+
+// Fields with a format of their own: the model is told the text each takes,
+// which the site refuses to read otherwise.
+function test_workspace_flow_post_box_hunt_formats()
+{
+	$fields = array();
+
+	foreach (array('starts' => array('date and time', ''), 'day' => array('date', ''), 'opens' => array('time', ''), 'price' => array('text box', 'number')) as $name => $of) {
+		$fields[] = wfpbh_field($name, $of[0], array('format' => api_form_field_format(array('type' => $of[0], 'kind' => $of[1]))));
+	}
+
+	$messages = ws_step_post_box_messages(wfpbh_home($fields), array(), 'Write.', '', 'English', '2026-12-28');
+
+	foreach (array('"type":"date and time","format":"YYYY-MM-DD HH:MM"', '"type":"date","format":"YYYY-MM-DD"', '"type":"time","format":"HH:MM"', '"type":"text box","format":"decimal"') as $told) {
+		pg_assert_contains($told, $messages[1]['content']);
+	}
+
+	pg_assert_contains('A field with a format takes exactly that', $messages[0]['content']);
+	pg_assert_false(strpos($messages[0]['content'], 'A date is YYYY-MM-DD') !== false);
+	pg_assert_contains('2026-12-28', $messages[0]['content']);
+}
