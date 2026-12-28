@@ -102,9 +102,11 @@ function pg_order_part_payment_of(array $order)
  * remainder the shop closed, and its receipts that stand on no invoice, as
  * they do once that invoice is cancelled or returned. Money put on another
  * invoice since is not the order's any more. NULL when nothing came in, for
- * a payment that is no transfer and for an order on the customer's account;
- * a counter sale is read whatever it was paid with. A receipt in another
- * currency counts at the invoice's rate. Pure.
+ * a payment that is no transfer and for an unpaid order on the customer's
+ * account; a paid one came in for what it asked less what was credited on
+ * it (pg_order_account_credited_sql()). A counter sale is read
+ * whatever it was paid with. A receipt in another currency counts at the
+ * invoice's rate. Pure.
  *
  * @return string SQL, minor units of the order's currency
  */
@@ -125,7 +127,46 @@ function pg_order_cancel_received_sql()
             AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions undone WHERE (undone.doc_type = 'cancel') AND (undone.doc_id = cash.id)))";
 
     return "NULLIF(CASE WHEN (orders.type = 'local') OR ((orders.payment_method = 'Offline Payment') AND (orders.erp_on_account = 0))
-        THEN GREATEST(0, " . $settled . ' + ' . $free . ') END, 0)';
+        THEN GREATEST(0, " . $settled . ' + ' . $free . ")
+        WHEN (orders.payment_method = 'Offline Payment') AND (orders.paid_at > 0)
+        THEN GREATEST(0, " . pg_order_cancel_asked_sql() . ' - ' . pg_order_account_credited_sql() . ') END, 0)';
+}
+
+/**
+ * What of a paid order on the customer's account was credited on its return
+ * invoices and not paid: goods that went back before the payment, so its
+ * receipts are that much short of what it asked. Goods credited after a full
+ * payment leave no such gap, what an exchange took is told apart
+ * (pg_order_exchanged_away()), and with no receipt in the books nothing is
+ * known, so 0. Pure.
+ *
+ * @return string SQL over the query's orders row, minor units
+ */
+function pg_order_account_credited_sql()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    $received = 'CAST(' . pg_order_erp_received_amount_sql() . ' AS SIGNED)';
+    $returned = 'CAST(' . pg_order_erp_returned_amount_sql() . ' AS SIGNED)'
+        . (pg_order_return_paid_ready() ? ' - CAST(' . pg_order_exchanged_away_sql('orders.id', 1) . ' AS SIGNED)' : '');
+
+    return '(CASE WHEN ' . $received . ' > 0 THEN GREATEST(0, LEAST(' . $returned . ', CAST(' . pg_order_money_asked_sql() . ' AS SIGNED) - ' . $received . ')) ELSE 0 END)';
+}
+
+/**
+ * pg_order_account_credited_sql() of one order; 0 for an order that is not on
+ * the customer's account or not paid.
+ *
+ * @param array $order the orders row
+ * @return int minor units
+ */
+function pg_order_account_credited(array $order)
+{
+    if (((int) ($order['erp_on_account'] ?? 0) !== 1) || ((int) ($order['paid_at'] ?? 0) <= 0) || !pg_order_cancel_received_ready()) {
+        return 0;
+    }
+
+    return max(0, (int) db_value('SELECT ' . pg_order_account_credited_sql() . " FROM orders WHERE orders.id = '" . (int) $order['id'] . "'"));
 }
 
 /**

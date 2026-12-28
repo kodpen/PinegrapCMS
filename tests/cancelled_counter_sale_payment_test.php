@@ -43,9 +43,10 @@ function _cancelled_counter_sale_db(array $cases)
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	// MySQL's own: NULL as soon as one of the two is.
 	$db->$define('GREATEST', function ($a, $b) { return (($a === null) || ($b === null)) ? null : max($a, $b); }, 2);
+	$db->$define('LEAST', function ($a, $b) { return (($a === null) || ($b === null)) ? null : min($a, $b); }, 2);
 	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 	$db->exec('CREATE TABLE orders (id INT, type TEXT, status TEXT, total INT, erp_invoice_id INT, payment_method TEXT, transaction_id TEXT, erp_on_account INT, refunded_amount INT, paid_at INT, order_date INT, gift_card_short INT)');
-	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT, direction TEXT, doc_type TEXT, currency TEXT, exchange_rate REAL)');
+	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT, direction TEXT, doc_type TEXT, currency TEXT, exchange_rate REAL, parent_invoice_id INT, status TEXT, grand_total INT)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INT, account_txn_id INT, amount INT, amount_base INT)');
 	$db->exec('CREATE TABLE erp_account_transactions (id INT, doc_type TEXT, doc_id INT)');
 	$db->exec('CREATE TABLE erp_cash_transactions (id INT, order_id INT, direction TEXT, doc_type TEXT, doc_id INT, currency TEXT, amount INT, amount_base INT)');
@@ -54,7 +55,7 @@ function _cancelled_counter_sale_db(array $cases)
 		$case = _cancelled_counter_sale_order($id, $case);
 		$db->prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)')->execute(array($id, $case['type'], $case['status'], $case['total'],
 			$case['tied'] ? 0 : 100 + $id, $case['payment_method'], $case['transaction_id'], $case['erp_on_account'], $case['refunded_amount'], $case['paid_at'], $case['order_date']));
-		$db->prepare("INSERT INTO erp_invoices VALUES (?, ?, 'sales', 'invoice', 'USD', 1)")->execute(array(100 + $id, $id));
+		$db->prepare("INSERT INTO erp_invoices VALUES (?, ?, 'sales', 'invoice', 'USD', 1, 0, 'issued', 0)")->execute(array(100 + $id, $id));
 
 		if ($case['came'] > 0) {
 			$db->prepare("INSERT INTO erp_account_transactions VALUES (?, 'collection', ?)")->execute(array($id, $id));
