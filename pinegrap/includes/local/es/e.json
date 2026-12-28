@@ -420,6 +420,7 @@
     "Each place of “{var:1}” can now have its own {var:2}. Select a place to change it under “This place”.": "Ahora cada lugar de “{var:1}” puede tener su propio {var:2}. Seleccione un lugar para cambiarlo en “Este lugar”.",
     "Each podcast has its own day, written on its page. Follow it in your app and new episodes arrive by themselves.": "Cada pódcast tiene su propio día, indicado en su página. Sígalo en su aplicación y los episodios nuevos llegarán solos.",
     "Each podcast has its own host, and every host has a story of how they got here.": "Cada pódcast tiene su propio presentador, y cada presentador tiene su historia de cómo llegó hasta aquí.",
+    "Each product can be only one ticket kind of the event.": "Cada producto puede ser un solo tipo de entrada del evento.",
     "Each product is processed at its tax-deducted price and tax rates are processed in a separate column.": "Cada producto se procesa a su precio sin impuestos, y las tasas de impuesto se procesan en una columna aparte.",
     "Each product needs a whole quantity from 1 to {var:1}.": "Cada producto necesita una cantidad entera de 1 a {var:1}.",
     "Each product's net profit by channel, after product cost, payment fees, marketplace deductions and shipping, in {var:1} and without tax.": "Beneficio neto de cada producto por canal, después del costo del producto, las comisiones de pago, las deducciones del marketplace y el envío, en {var:1} y sin impuestos.",
