@@ -1499,6 +1499,8 @@
                 var error = new Error((json && json.message) ? json.message : t('error_generic'));
                 error.field = json ? json.field : '';
                 error.code = (json && json.code) ? json.code : '';
+                // The first request still runs: its answer is not known yet.
+                error.lost = (error.code === 'still_running');
                 error.stale = !!(json && json.stale);
                 // A memory record as it stands now, changed meanwhile.
                 error.entry = (json && json.entry) ? json.entry : null;
@@ -1609,6 +1611,7 @@
                     : ((xhr.status === 413 || xhr.status === 404) ? t('upload_too_large_server') : t('error_generic')));
 
                 error.code = (json && json.code) ? json.code : '';
+                error.lost = (error.code === 'still_running');
                 reject(error);
             });
             xhr.addEventListener('error', function () {
