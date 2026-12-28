@@ -757,7 +757,7 @@ function ws_change_types()
                 'address'          => array('page_address', 100, lang('Page Name'), 'page_name'),
                 'folder_id'        => array('int', array(1, 2147483647), lang('Folder'), '__page_folder'),
                 'nofollow'         => array('bool', 0, lang('Do Not Follow Links on This Page (nofollow)'), 'nofollow'),
-                'canonical_url'    => array('text', 2000, lang('Canonical Address'), 'canonical_url'),
+                'canonical_url'    => array('text', 2000, lang('Canonical Address'), 'canonical_url', 'whole'),
                 'noarchive'        => array('bool', 0, lang('Do Not Keep a Cached Copy (noarchive)'), 'noarchive'),
                 'max_snippet'      => array('decimal', array(-1, 10000, 0, true), lang('Snippet Length (max-snippet)'), 'max_snippet'),
                 'style'            => array('int', array(0, 2147483647), lang('Desktop Page Style'), 'page_style'),
@@ -4578,6 +4578,17 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields['task_id'] = array((int) $task_id);
         }
 
+        // A short link's name as it will be stored, so the card shows the
+        // address that opens.
+        if (($type === 'short_link') && is_string($fields['name'] ?? null)) {
+            $stored = pg_short_link_name_from_address($fields['name']);
+            $fields['name'] = ($stored !== '') ? $stored : $fields['name'];
+        }
+
+        if (($type === 'menu_item') && ($action !== 'delete')) {
+            $fields = ws_ai_content_menu_link_fill($fields, ($action === 'update') ? $record : null, defined('PATH') ? PATH : '/');
+        }
+
         if ($action === 'delete') {
             $blocked = ws_change_delete_blocked($type, $record);
 
@@ -4900,6 +4911,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // so is what the cancel does to the stock.
         if (($type === 'order') && ($action === 'update')) {
             $list = ws_order_restock_fill($record_id, ws_order_booking_fill($asker, $record_id, $list));
+        }
+
+        // The search switch a page's noindex takes with it is on the card.
+        if (($type === 'page') && ($action === 'update') && function_exists('ws_page_reach_search_fill')) {
+            $list = ws_page_reach_search_fill($list, $record, array_keys($types['page']['fields']));
         }
 
         // Whether the customer is told of a booking's move is on the card.
@@ -5492,6 +5508,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
                 return ws_ai_agenda_form_name((int) $value);
             }
 
+            // No page, no parent: said in words, not as a nought.
+            if (((int) $value === 0) && in_array(ws_change_points_to($type, $name), array('page', 'product', 'product_group', 'file', 'menu_item'), true)) {
+                return lang('None');
+            }
+
             return (string) (int) $value;
 
         // An order's parcels: "number (carrier)".
@@ -5544,6 +5565,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return ($day !== '') ? $day : (string) $value;
 
         case 'datetime':
+            // The marks a column holds for no time at all.
+            if (in_array(substr((string) $value, 0, 10), array('0000-00-00', '1000-01-01'), true)) {
+                return lang('(empty)');
+            }
+
             $at = (int) strtotime((string) $value);
 
             return ($at > 0) ? pg_short_time_text($at) : mb_substr((string) $value, 0, 16);
@@ -5833,8 +5859,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 }
             }
 
-            // The channel or the file a field names by its number.
-            $tokens = array_merge($tokens, ws_tokens(ws_change_point_tag((string) $row['record_type'], (string) ($item['name'] ?? ''), $item['to'] ?? 0)));
+            // The channel, the file or the page a field names by its number,
+            // before the change and after it.
+            foreach (array($item['from'] ?? 0, $item['to'] ?? 0) as $number) {
+                $tokens = array_merge($tokens, ws_tokens(ws_change_point_tag((string) $row['record_type'], (string) ($item['name'] ?? ''), $number)));
+            }
         }
     }
 
@@ -6135,11 +6164,23 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 $entry['html'] = ws_render_inline(ws_change_ids_tokens($field, $item['to'] ?? array()), $refs);
             }
 
-            $point = ($action !== 'delete') ? ws_change_points_to($type, $name) : '';
-            $shown = ($point !== '') ? ws_change_point_show($viewer, $point, (int) ($item['to'] ?? 0), $refs) : null;
+            $point = ws_change_points_to($type, $name);
+            $shown = (($point !== '') && ($action !== 'delete')) ? ws_change_point_show($viewer, $point, (int) ($item['to'] ?? 0), $refs) : null;
 
             if ($shown !== null) {
                 $entry = array_merge($entry, $shown);
+            }
+
+            // What it pointed at before, by its name too. The script draws it
+            // beside the tag of the new one where the entry says so.
+            $held = (($point !== '') && ($entry['from'] !== '')) ? ws_change_point_show($viewer, $point, (int) ($item['from'] ?? 0), $refs) : null;
+
+            if ($held !== null) {
+                $entry['from'] = $held['to'];
+            }
+
+            if (($point !== '') && ($action !== 'delete') && ($entry['from'] !== '')) {
+                $entry['was'] = true;
             }
 
             if (($type === 'calendar_event') && ws_change_reader_field($type, $name)) {
@@ -7494,12 +7535,22 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             continue;
         }
 
-        $point = ($action !== 'delete') ? ws_change_point_tag($type, (string) $item['name'], $item['to']) : '';
+        $point = ws_change_point_tag($type, (string) $item['name'], ($action !== 'delete') ? $item['to'] : ($item['from'] ?? 0));
 
         if ($field[0] === 'ids') {
             $lines[] = $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']);
         } elseif ($point !== '') {
             $lines[] = $field[2] . ': ' . $point;
+        } elseif (($action === 'update') && (ws_change_points_to($type, (string) $item['name']) === 'menu_item')) {
+            // Both parents are items of the record's own menu, so whoever may
+            // read the record's name may read theirs.
+            $sides = array();
+
+            foreach (array($item['from'] ?? 0, $item['to']) as $number) {
+                $sides[] = ((int) $number > 0) ? ws_change_name_text((string) db_value("SELECT name FROM menu_items WHERE id = '" . (int) $number . "'")) : lang('None');
+            }
+
+            $lines[] = $field[2] . ': “' . implode('” → “', $sides) . '”';
         } elseif ($action === 'update') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
             $lines[] = ($field[3] === '')

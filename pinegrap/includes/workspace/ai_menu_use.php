@@ -283,7 +283,52 @@ function ws_ai_menu_use_menu($action, $id, array $values)
 }
 
 /**
- * The line of a waiting card whose menu no page draws.
+ * That the items under a menu item go with it, by their names, the first ten
+ * and how many more. Pure.
+ *
+ * @param string[] $names
+ * @return string
+ */
+function ws_ai_menu_use_under_said(array $names)
+{
+    if (!$names) {
+        return '';
+    }
+
+    $more = count($names) - 10;
+    $told = implode(', ', array_slice($names, 0, 10));
+
+    return ($more > 0)
+        ? lang(array('string' => 'The items under it are deleted too: {var:1} and {var:2} more.', 'vars' => array($told, $more)))
+        : lang(array('string' => 'The items under it are deleted too: {var:1}.', 'vars' => array($told)));
+}
+
+/**
+ * The names of the items a delete takes with a menu item, those of its own
+ * menu under it at any depth.
+ *
+ * @param int $id
+ * @return string[]
+ */
+function ws_ai_menu_use_under($id)
+{
+    $parents = array();
+    $names = array();
+
+    foreach ((array) db_items("SELECT id, parent_id, name FROM menu_items
+        WHERE menu_id = (SELECT menu_id FROM menu_items WHERE id = '" . (int) $id . "') ORDER BY sort_order, id") as $item) {
+        $parents[(int) $item['id']] = (int) $item['parent_id'];
+        $names[(int) $item['id']] = (string) $item['name'];
+    }
+
+    $under = array_diff(ws_ai_content_menu_branch($parents, $id), array((int) $id));
+
+    return array_map(function ($item) use ($names) { return $names[$item]; }, array_values($under));
+}
+
+/**
+ * The lines of a waiting menu item card: that no page draws its menu, and
+ * the items a delete takes with it.
  *
  * @param string $action
  * @param int    $id
@@ -293,6 +338,7 @@ function ws_ai_menu_use_menu($action, $id, array $values)
 function ws_ai_menu_use_card_line($action, $id, array $values)
 {
     $menu = ws_ai_menu_use_menu($action, $id, $values);
+    $unused = ($menu && ws_ai_menu_use_unused(array((int) $menu['id'] => (string) $menu['name']))) ? lang('No page draws this menu.') : '';
 
-    return ($menu && ws_ai_menu_use_unused(array((int) $menu['id'] => (string) $menu['name']))) ? lang('No page draws this menu.') : '';
+    return trim($unused . ' ' . ((($action === 'delete') && $menu) ? ws_ai_menu_use_under_said(ws_ai_menu_use_under($id)) : ''));
 }
