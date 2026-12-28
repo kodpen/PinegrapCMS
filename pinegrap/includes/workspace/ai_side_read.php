@@ -31,6 +31,9 @@ define('WS_SIDE_READ_LIST', 60000);
 /** Characters any other read brings. */
 define('WS_SIDE_READ_ONE', 12000);
 
+/** Characters, markup included, of a text read_record gives for a row of a list; the row then shows a part of them. */
+define('WS_SIDE_READ_RAW', 60000);
+
 /** Characters the side conversation holds before it is folded into notes. */
 define('WS_SIDE_READ_ROOM', 110000);
 
@@ -428,7 +431,7 @@ function ws_side_read_said($response, $turn)
  *
  * @param array $state by reference: seen, so a change may be proposed for what was read
  * @param array $aside by reference: card, outside
- * @return callable the tool's name and arguments in, its answer out
+ * @return callable the tool's name, its arguments and the characters read_record gives of a text in, its answer out
  */
 function ws_side_read_reader($row, &$state, &$aside)
 {
@@ -436,7 +439,8 @@ function ws_side_read_reader($row, &$state, &$aside)
     $as = (ws_assistant_window_of($row) === 'studio') ? ws_ai_studio_as_talk($row) : $row;
     $as['whole_rows'] = 1;
 
-    return function ($name, $args) use ($as, &$state, &$aside) {
+    return function ($name, $args, $most = 2000) use ($as, &$state, &$aside) {
+        $as['whole_texts'] = (int) $most;
         $pictures = $state['images_asked'] ?? null;
         $result = (array) ws_ai_permission_tool_run($as, $state, $name, $args);
 
@@ -492,7 +496,11 @@ function ws_side_read_run($read, &$aside, $before, $name, $args, $until, $left)
         return $result;
     }
 
-    ws_side_read_uncut($aside, $name, $args);
+    // A text read_record cut was not read to its end.
+    if (empty($result['shortened'])) {
+        ws_side_read_uncut($aside, $name, $args);
+    }
+
     ws_side_read_opened($aside, $name, $args);
 
     foreach (ws_side_read_things($name, $args, $result) as $kind => $ids) {

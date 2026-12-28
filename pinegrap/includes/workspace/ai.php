@@ -7909,7 +7909,8 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return in_array($type, array('gift_card', 'commission', 'cart_quote'), true) ? ws_ai_record_noted($read, $type, (int) ($args['id'] ?? 0), ws_ai_record_reads($row, $asker)) : $read;
             }
 
-            $present = ws_ai_money_record($type, ws_ai_record_present($asker, $type, (int) ($args['id'] ?? 0)));
+            // A side read takes a longer text for the rows of its lists.
+            $present = ws_ai_money_record($type, ws_ai_record_present($asker, $type, (int) ($args['id'] ?? 0), null, (int) ($row['whole_texts'] ?? 2000)));
 
             if (empty($present['error'])) {
                 ws_ai_seen_add($state, '<#' . $type . ':' . (int) ($args['id'] ?? 0) . '>');
@@ -8145,9 +8146,10 @@ function ws_ai_task_words($asker, $task, $refs = null)
  * @param int    $id
  * @param array|null $scopes the permissions of the key that reads for Claude; null for
  *                           Pinegrap AI's own tools
+ * @param int    $most characters of a text; one that is longer is named in shortened
  * @return array
  */
-function ws_ai_record_present($asker, $type, $id, $scopes = null)
+function ws_ai_record_present($asker, $type, $id, $scopes = null, $most = 2000)
 {
     // A kind of change and the tag it is shown with may be named apart
     // (user / user_account): the tag is read, the kind's fields shown.
@@ -8207,9 +8209,9 @@ function ws_ai_record_present($asker, $type, $id, $scopes = null)
 
                 $value = ws_change_current_value($field, $record);
 
-                if (is_string($value) && (mb_strlen($value) > 2000)) {
-                    $out['shortened'][ws_change_field_called($change_type, $field_name)] = 'the first 2000 of ' . mb_strlen($value) . ' characters';
-                    $value = mb_substr($value, 0, 2000) . '…';
+                if (is_string($value) && (mb_strlen($value) > $most)) {
+                    $out['shortened'][ws_change_field_called($change_type, $field_name)] = 'the first ' . $most . ' of ' . mb_strlen($value) . ' characters';
+                    $value = mb_substr($value, 0, $most) . '…';
                 }
 
                 $fields[$field_name] = $value;
