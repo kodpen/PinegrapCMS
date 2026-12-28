@@ -13955,6 +13955,7 @@
     "This kind of item cannot be shared by link yet.": "Bu tür bir öğe henüz bağlantıyla paylaşılamaz.",
     "This kind of record ({var:1}) has no field {var:2}. The nearest are: {var:3}. Where none of them is what was asked for, ask the person which one they mean, and never write the value into another field.": "Bu kayıt türünde ({var:1}) {var:2} adında bir alan yok. En yakın alanlar: {var:3}. İstenen bunlardan hiçbiri değilse kişiye hangisini kastettiğini sorun ve değeri asla başka bir alana yazmayın.",
     "This label is already cancelled.": "Bu etiket zaten iptal edilmiş.",
+    "This label was cancelled": "Bu etiket iptal edildi",
     "This language has no language file, so the software's own wording (buttons, labels, messages) is translated here. A text appears here once a visitor has been shown it on a page in this language; until it is translated, the English wording is shown.": "Bu dilin dil dosyası yok; bu yüzden yazılımın kendi ifadeleri (düğmeler, etiketler, iletiler) burada çevrilir. Bir ifade, bu dildeki bir sayfada bir ziyaretçiye gösterildiğinde burada belirir; çevrilene kadar İngilizcesi görünür.",
     "This language is not served yet: visitors do not see it.": "Bu dil henüz yayında değil: ziyaretçiler onu görmüyor.",
     "This language is translated by hand: \"Update translations\" scans the pages and lists the pending texts here.": "Bu dil elle çevrilir: \"Çevirileri güncelle\" sayfaları tarar ve bekleyen metinleri burada listeler.",
