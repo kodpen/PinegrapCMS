@@ -233,6 +233,7 @@
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
 - assistant-disabled-writer.md: An assistant's answer, digest, suggestion or work card is not written in the name of a disabled account, and no assistant reads through one: who stands in instead, what says why nothing was written
 - assistant-done-claim.md: When Pinegrap AI's answer is refused as a claim of a change it never made (ws_ai_claims_done()): what the request asked for decides; what a refusal tells the model
+- assistant-draft-card-amounts.md: The amounts a drafted flow's card names, each with its currency, its "Converted" row, the note under them, and how the canvas says it after "Open as a flow" (#22401)
 - assistant-draft-currency.md: A sum named in another currency in a flow or scheduled action an assistant drafts: which boxes hold an amount, in which unit, how it is converted and held
 - assistant-everyday-words.md: Which everyday Turkish and English words bring tool groups and the rules of a kind of change to Pinegrap AI's first step, which must not match, and the fields a request starts without
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
