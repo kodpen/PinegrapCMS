@@ -8120,6 +8120,15 @@ button.pgie-sndfile:hover {
   justify-content: center;
 }
 
+/* A stage lower than the bar: the labels alone, whole. */
+.pgie-notelow .pgie-act > svg {
+  display: none;
+}
+
+.pgie .pgie-notelow .pgie-act {
+  min-height: 32px;
+}
+
 .pgie .pgie-notebar .pgie-act[aria-pressed="true"] {
   background: var(--pgie-pw);
   color: var(--pgie-ink);
