@@ -1560,7 +1560,8 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $body .= '<div class="ws-diff-notes">' . $notes . '</div>';
     }
 
-    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and make'))) . '</button>' : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"' . ws_change_asks_attribute($data['asks'] ?? '') . '><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and make'))) . '</button>' : '';
     $foot .= ws_assist_diff_correct_html($data);
 
     if (empty($data['may_apply']) && ((string) $change['status'] !== 'pending') && !$made) {

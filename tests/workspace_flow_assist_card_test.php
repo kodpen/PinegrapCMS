@@ -218,6 +218,23 @@ function test_workspace_flow_assist_card_waiting()
 	pg_assert_contains('aria-label="Approve the change to Page 1"', $html);
 }
 
+// A yes that a person's own card asks about first asks on the work card too.
+function test_workspace_flow_assist_card_yes_carries_its_question()
+{
+	list($changes, $entries) = workspace_flow_assist_card_test_changes(array(workspace_flow_assist_card_test_change(1, 'pending'), workspace_flow_assist_card_test_change(2, 'pending')));
+	$entries[101] += array('status' => 'pending', 'warning' => 'It keeps its number & stays.');
+	$entries[102] += array('status' => 'pending', 'warning' => '');
+	$card = ws_assist_card_data(workspace_flow_assist_card_test_job(array('status' => 'waiting')), workspace_flow_assist_card_test_items(array(array('proposed'), array('proposed'))), $changes, $entries, workspace_flow_assist_card_test_reader(), 2000);
+	$html = ws_assist_card_html($card);
+
+	pg_assert_contains('data-ws-assist="apply" data-change="101" data-asks="It keeps its number &amp; stays."', $html);
+	pg_assert_contains('data-ws-assist="apply" data-change="102" title=', $html, 'nothing to ask, no question');
+	pg_assert_same(1, substr_count($html, 'data-asks='), 'only the yes asks');
+
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_assist.js');
+	pg_assert_same(2, substr_count($script, 'asksFirst(shown.h, button, shown.node)') + substr_count($script, 'asksFirst(h, button, row)'), 'the row and the drawer');
+}
+
 // A reader who may decide none sees each row's state and whom it waits
 // for, and no button but See the difference.
 function test_workspace_flow_assist_card_reader_decides_none()

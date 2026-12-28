@@ -220,6 +220,9 @@ function test_workspace_flow_assist_diff_html()
 	pg_assert_contains('Open the record', $html['foot']);
 	pg_assert_true(strpos($html['foot'], 'correct') === false, 'having the assistant correct it is a later step');
 
+	pg_assert_true(strpos($html['foot'], 'data-asks') === false, 'nothing to ask');
+	pg_assert_contains('data-ws-diff="apply" data-asks="It stays issued."', ws_assist_diff_html(array('asks' => 'It stays issued.') + $data)['foot'], 'the yes asks first');
+
 	$hidden = ws_assist_diff_html(array('tabs' => array(), 'hidden' => true, 'reason' => '', 'looked' => array(), 'rule' => '', 'url' => '', 'may_apply' => false, 'may_dismiss' => false, 'may_edit' => false) + $data);
 	pg_assert_contains('You may not read this record', $hidden['body']);
 	pg_assert_true(strpos($hidden['body'], 'ws-diff-cols') === false);
