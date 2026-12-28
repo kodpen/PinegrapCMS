@@ -36,8 +36,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
 
 /** Seconds one address may take, and all the addresses of one look. */
-define('WS_KEEPER_LOOK_SECONDS', 15);
-define('WS_KEEPER_LOOK_SECONDS_ALL', 45);
+define('WS_KEEPER_LOOK_SECONDS', 5);
+define('WS_KEEPER_LOOK_SECONDS_ALL', 30);
 
 /** Pictures and translated addresses asked for in one look, at most. */
 define('WS_KEEPER_LOOK_PICTURES', 20);
@@ -323,13 +323,18 @@ function ws_keeper_look_read($html, $url)
 }
 
 /**
- * What an answer says of the address, by its status. Pure.
+ * What an answer says of the address, by its status. Only the site's own word
+ * says that a page is there or is broken: a cache, a maintenance page or an
+ * error of a server before the site, and another site under its name, answer
+ * unsigned. Pure.
  *
  * @param array $answer pg_curl_run()'s
- * @return string shown | broken | moved | shut (a door of the server before
- *                the site) | busy | unreachable
+ * @param bool  $signed pg_own_look_signed()
+ * @return string shown | broken | moved | shut (the site asks for a sign-in) |
+ *                door (a server before it asks) | stranger (not the site's
+ *                answer) | busy | unreachable
  */
-function ws_keeper_look_verdict($answer)
+function ws_keeper_look_verdict($answer, $signed)
 {
     $status = (int) (($answer['status'] ?? 0) ?: ($answer['capped_status'] ?? 0));
 
@@ -342,14 +347,47 @@ function ws_keeper_look_verdict($answer)
     }
 
     if (in_array($status, array(401, 403, 407), true)) {
-        return 'shut';
+        return $signed ? 'shut' : 'door';
+    }
+
+    // A front server that waited in vain for the site has many numbers for it.
+    if (!$signed && ($status >= 500)) {
+        return 'busy';
     }
 
     if (in_array($status, array(408, 429, 502, 503, 504), true)) {
         return 'busy';
     }
 
+    if (!$signed) {
+        return 'stranger';
+    }
+
     return ($status >= 400) ? 'broken' : 'shown';
+}
+
+/**
+ * One request of the look, and whether the site itself answered it.
+ *
+ * @param string $method
+ * @param string $url
+ * @param array  $options pg_curl_run()'s
+ * @return array pg_curl_run()'s answer, signed
+ */
+function ws_keeper_look_request($method, $url, $options)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/own_look.php');
+    $ask = pg_own_look_ask(time(), pg_own_look_key());
+
+    if ($ask !== '') {
+        $options['headers'][] = PG_OWN_LOOK_HEADER . ': ' . $ask;
+    }
+
+    $answer = pg_curl_run($method, $url, $options + array('allow_http' => true, 'accept' => function () {
+        return true;
+    }));
+
+    return array('signed' => pg_own_look_signed((string) ($answer['headers'] ?? ''), $ask, pg_own_look_key())) + $answer;
 }
 
 /**
@@ -365,8 +403,8 @@ function ws_keeper_look_open($url)
     $answer = array();
 
     for ($hop = 0; $hop < 4; $hop++) {
-        $answer = pg_curl_run('GET', $url, array('timeout' => WS_KEEPER_LOOK_SECONDS, 'connect_timeout' => 5, 'allow_http' => true, 'encoding' => true, 'cap' => 8 * 1024 * 1024));
-        $verdict = ws_keeper_look_verdict($answer);
+        $answer = ws_keeper_look_request('GET', $url, array('timeout' => WS_KEEPER_LOOK_SECONDS, 'connect_timeout' => 4, 'encoding' => true, 'cap' => 8 * 1024 * 1024));
+        $verdict = ws_keeper_look_verdict($answer, $answer['signed']);
         $to = ($verdict === 'moved') ? ws_keeper_look_own((string) $answer['redirect'], $url) : '';
 
         if (($to === '') || ($to === $url)) {
@@ -377,6 +415,25 @@ function ws_keeper_look_open($url)
     }
 
     return array('verdict' => $verdict, 'status' => (int) (($answer['status'] ?? 0) ?: ($answer['capped_status'] ?? 0)), 'html' => (string) $answer['body'], 'url' => $url);
+}
+
+/**
+ * Opens an address, and once more where the site answers with an error of the
+ * server: that may be gone a moment later.
+ *
+ * @param string $url
+ * @return array ws_keeper_look_open()'s
+ */
+function ws_keeper_look_open_twice($url)
+{
+    $met = ws_keeper_look_open($url);
+
+    if (($met['verdict'] === 'broken') && ($met['status'] >= 500)) {
+        sleep(1);
+        $met = ws_keeper_look_open($url);
+    }
+
+    return $met;
 }
 
 /**
@@ -391,21 +448,22 @@ function ws_keeper_look_language_down($home, $code)
     $met = ws_keeper_look_open($home);
     $address = (string) (ws_keeper_look_read($met['html'], $met['url'])['languages'][$code] ?? '');
 
-    return ($address === '') || (ws_keeper_look_open($address)['verdict'] === 'broken');
+    return ($address === '') || (ws_keeper_look_open($address)['verdict'] !== 'shown');
 }
 
 /**
  * Whether a picture's answer says that it is not there. Pure.
  *
  * @param array $answer pg_curl_run()'s
+ * @param bool  $signed whether the site itself gave it
  * @return bool
  */
-function ws_keeper_look_picture_gone($answer)
+function ws_keeper_look_picture_gone($answer, $signed)
 {
     $status = (int) (($answer['status'] ?? 0) ?: ($answer['capped_status'] ?? 0));
 
-    return in_array($status, array(403, 404, 410, 500), true)
-        || (($status === 200) && (strncmp(strtolower((string) ($answer['content_type'] ?? '')), 'text/html', 9) === 0));
+    return $signed && (in_array($status, array(403, 404, 410, 500), true)
+        || (($status === 200) && (strncmp(strtolower((string) ($answer['content_type'] ?? '')), 'text/html', 9) === 0)));
 }
 
 /**
@@ -429,13 +487,19 @@ function ws_keeper_look_pictures($pictures, $until, $page)
         $calls = array();
 
         foreach ($some as $address) {
-            $calls[$address] = array('HEAD', $address, array('timeout' => 8, 'connect_timeout' => 4, 'allow_http' => true, 'follow' => 2));
+            $calls[$address] = array('HEAD', $address, array('timeout' => WS_KEEPER_LOOK_SECONDS, 'connect_timeout' => 4, 'allow_http' => true, 'follow' => 2));
         }
 
         foreach (pg_curl_run_many($calls) as $address => $answer) {
+            if (!ws_keeper_look_picture_gone($answer, true)) {
+                continue;
+            }
+
             // A server may answer the short question otherwise than a
             // browser's own.
-            if (ws_keeper_look_picture_gone($answer) && ws_keeper_look_picture_gone(pg_curl_run('GET', $address, array('timeout' => 8, 'connect_timeout' => 4, 'allow_http' => true, 'follow' => 2, 'cap' => 65536, 'headers' => array('Referer: ' . $page))))) {
+            $answer = ws_keeper_look_request('GET', $address, array('timeout' => WS_KEEPER_LOOK_SECONDS, 'connect_timeout' => 4, 'follow' => 2, 'cap' => 65536, 'headers' => array('Referer: ' . $page)));
+
+            if (ws_keeper_look_picture_gone($answer, $answer['signed'])) {
                 $faults[] = ws_keeper_look_fault('picture', (string) parse_url((string) $address, PHP_URL_PATH));
             }
         }
@@ -580,15 +644,9 @@ function ws_keeper_look($change, $kind)
     }
 
     $until = time() + WS_KEEPER_LOOK_SECONDS_ALL;
-    $met = ws_keeper_look_open($to['url']);
+    $met = ws_keeper_look_open_twice($to['url']);
 
-    // An error of the server may be gone a moment later, and one that every
-    // address of the site gives is no fault of this one.
-    if (($met['verdict'] === 'broken') && ($met['status'] >= 500)) {
-        sleep(1);
-        $met = ws_keeper_look_open($to['url']);
-    }
-
+    // An error that every address of the site gives is no fault of this one.
     $home = URL_SCHEME . HOSTNAME_SETTING . PATH;
 
     if (($met['verdict'] === 'broken') && !in_array(ws_keeper_look_open($home)['verdict'], array('shown', 'moved'), true)) {
@@ -616,7 +674,11 @@ function ws_keeper_look($change, $kind)
         $faults = array_merge($faults, ws_keeper_look_pictures($read['pictures'], $until, $met['url']));
 
         foreach (array_slice($read['languages'], 0, WS_KEEPER_LOOK_LANGUAGES, true) as $code => $address) {
-            $other = (time() < $until) ? ws_keeper_look_open($address) : array('verdict' => '', 'status' => 0);
+            $other = (time() < $until) ? ws_keeper_look_open_twice($address) : array('verdict' => 'busy', 'status' => 0);
+
+            if ($other['verdict'] === 'busy') {
+                break;
+            }
 
             // A language that answers nowhere is not this record's fault.
             if (($other['verdict'] === 'broken') && !ws_keeper_look_language_down($home, (string) $code)) {
@@ -789,6 +851,7 @@ function ws_keeper_look_after($job, $mend = true)
 
     $goes_on = false;
     $broken = array();
+    $silent = '';
     $owed = ws_keeper_look_owed($job);
     ws_keeper_look_close($job, array_column($owed, 'id'));
 
@@ -802,13 +865,23 @@ function ws_keeper_look_after($job, $mend = true)
         }
 
         try {
-            $look = ws_keeper_look($change, $kind);
+            // A site that does not answer itself would hold its worker for
+            // every publication of the run.
+            $look = ($silent === '') ? ws_keeper_look($change, $kind) : array('state' => 'unseen', 'why' => $silent, 'status' => 0, 'pictures' => 0, 'faults' => array());
         } catch (\Throwable $e) {
             error_log('Pinegrap: a publication of the Site keeper was not looked at: ' . $e->getMessage());
             $look = array('state' => 'unseen', 'why' => 'unreachable', 'status' => 0, 'pictures' => 0, 'faults' => array());
         }
 
+        if (($look['state'] === 'unseen') && in_array($look['why'], array('busy', 'unreachable'), true)) {
+            $silent = $look['why'];
+        }
+
         if ($look['state'] !== 'broken') {
+            if (($look['state'] === 'unseen') && in_array($look['why'], ws_keeper_look_hosts(), true)) {
+                $entry['told'] = ws_keeper_look_told_today((int) $job['id'], $look['why']);
+            }
+
             ws_keeper_look_keep($job, $change, $entry, $look['state'], $look, $look['why']);
             continue;
         }
@@ -1058,11 +1131,13 @@ function ws_keeper_look_why_said($why)
 {
     $said = array(
         'maintenance' => lang('the site is in maintenance mode'),
-        'shut'        => lang('visitors sign in to read it, or the server asks for a password'),
+        'shut'        => lang('visitors sign in to read it'),
+        'door'        => lang('the server asks for a password before the site'),
+        'stranger'    => lang('something else answered in the place of the site: a cache or a maintenance page before it, or another site under its name'),
         'steps'       => lang('the page is filled by what its visitor does or by a record'),
         'hidden'      => lang('no public page shows it now'),
         'moved'       => lang('the address leads to another site'),
-        'busy'        => lang('the site did not answer in time'),
+        'busy'        => lang('the site did not answer itself in time; a small server often has no free worker for it while a job runs'),
         'unreachable' => lang('the site could not open its own address'),
         'person'      => lang('a person has changed it since'),
         'open'        => lang('somebody has it open in the editor'),
@@ -1074,9 +1149,57 @@ function ws_keeper_look_why_said($why)
 }
 
 /**
+ * The reasons that lie in the host and not in what was published. Pure.
+ *
+ * @return string[]
+ */
+function ws_keeper_look_hosts()
+{
+    return array('door', 'stranger', 'moved', 'busy', 'unreachable');
+}
+
+/**
+ * The host's reasons a run's report told already. Pure.
+ *
+ * @param array[] $runs keeper_looks of each run
+ * @return string[]
+ */
+function ws_keeper_look_host_whys($runs)
+{
+    $whys = array();
+
+    foreach ((array) $runs as $looks) {
+        foreach ((array) $looks as $look) {
+            if ((($look['state'] ?? '') === 'unseen') && empty($look['told']) && in_array((string) ($look['why'] ?? ''), ws_keeper_look_hosts(), true)) {
+                $whys[$look['why']] = (string) $look['why'];
+            }
+        }
+    }
+
+    return array_values($whys);
+}
+
+/**
+ * Whether another run's report told this reason of the host within a day.
+ *
+ * @param int    $job_id
+ * @param string $why
+ * @return bool
+ */
+function ws_keeper_look_told_today($job_id, $why)
+{
+    $runs = array_map(function ($config) {
+        return (array) (json_decode((string) $config, true)['keeper_looks'] ?? array());
+    }, (array) db_values("SELECT config FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND id <> '" . (int) $job_id . "' AND created_at > '" . (time() - 86400) . "'
+        AND config LIKE '%\"why\":\"" . e((string) $why) . "\"%' ORDER BY id DESC LIMIT 50"));
+
+    return in_array((string) $why, ws_keeper_look_host_whys($runs), true);
+}
+
+/**
  * What the run's report says of its looks: of a publication taken back, of
- * one that stands broken and of one that could not be looked at. Pure but
- * for lang().
+ * one that stands broken and of one that could not be looked at. A reason
+ * that lies in the host is one line for all, once a day. Pure but for lang().
  *
  * @param array $looks keeper_looks
  * @return string[]
@@ -1084,6 +1207,7 @@ function ws_keeper_look_why_said($why)
 function ws_keeper_look_said($looks)
 {
     $lines = array();
+    $hosts = array();
 
     foreach ((array) $looks as $look) {
         $tag = '<#' . (((string) ($look['type'] ?? '') === 'form') ? 'form' : 'page') . ':' . (int) ($look['record'] ?? 0) . '>';
@@ -1102,8 +1226,20 @@ function ws_keeper_look_said($looks)
                 break;
 
             case 'unseen':
+                if (in_array((string) ($look['why'] ?? ''), ws_keeper_look_hosts(), true)) {
+                    if (empty($look['told'])) {
+                        $hosts[$why][] = $tag;
+                    }
+
+                    break;
+                }
+
                 $lines[] = lang(array('string' => 'Published, but not looked at: {var:1}; {var:2}.', 'vars' => array($tag, $why)));
         }
+    }
+
+    foreach ($hosts as $why => $tags) {
+        $lines[] = lang(array('string' => 'Published, but not looked at: {var:1}; {var:2}.', 'vars' => array(implode(', ', $tags), $why)));
     }
 
     return $lines;
