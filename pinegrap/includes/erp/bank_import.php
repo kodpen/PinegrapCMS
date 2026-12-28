@@ -1212,6 +1212,7 @@ function erp_bank_line_read($cells, $mapping)
         $amount = null;
 
         // The column says the side; a letter in the cell goes before it.
+        // Both signs in one column: erp_bank_pair_back() told which is which.
         foreach (array('debit' => 'out', 'credit' => 'in') as $name => $way) {
             $sum = erp_bank_amount($cell($name), $decimal);
 
@@ -1223,6 +1224,11 @@ function erp_bank_line_read($cells, $mapping)
 
             if ($side === null) {
                 return null;
+            }
+
+            // A payment taken back stands in its own column under the other sign.
+            if (($side === '') && ((string) ($mapping['back'][$name] ?? '') === (($sum < 0) ? 'minus' : 'plus'))) {
+                $side = ($way === 'out') ? 'in' : 'out';
             }
 
             $amount = (int) $amount + ((($side !== '') ? $side : $way) === 'out' ? -abs($sum) : abs($sum));

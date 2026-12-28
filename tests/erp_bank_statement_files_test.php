@@ -111,3 +111,38 @@ function test_erp_bank_csv_cells()
 
 	pg_assert_same(array('a', "b\tc", ''), erp_bank_csv_cells("a\t\"b\tc\"\t", "\t"));
 }
+
+function test_erp_bank_files_payment_taken_back_in_its_column()
+{
+	$csv = "Date,Description,Debit,Credit,Balance\n"
+		. "23/09/2026,Card payment,50.00,,950.00\n"
+		. "24/09/2026,Card payment taken back,-20.00,,970.00\n"
+		. "25/09/2026,Salary,,\"1,000.00\",\"1,970.00\"\n"
+		. "26/09/2026,Salary taken back,,-100.00,\"1,870.00\"\n"
+		. "27/09/2026,Rent,800.00,,\"1,070.00\"\n"
+		. "28/09/2026,Interest,,1.00,\"1,071.00\"";
+	$lines = array('2026-09-23 -5000 Card payment', '2026-09-24 2000 Card payment taken back', '2026-09-25 100000 Salary', '2026-09-26 -10000 Salary taken back', '2026-09-27 -80000 Rent', '2026-09-28 100 Interest');
+	pg_assert_same($lines, erp_bank_files_test_read($csv));
+
+	// Without a balance the sign fewer amounts have is the one taken back.
+	$bare = preg_replace('/,(Balance|"[^"]*"|[\d.]+)$/m', '', $csv);
+	pg_assert_same($lines, erp_bank_files_test_read($bare));
+
+	// The columns remembered from the last file read it the same way.
+	$rows = erp_bank_files_test_rows($csv);
+	$check = erp_bank_mapping_check(erp_bank_screen_mapping(erp_bank_default_mapping(), $rows), $rows);
+	$again = erp_bank_screen_mapping(json_decode(json_encode($check['mapping']), true), $rows);
+	pg_assert_same(array(true, false, 2, 3), array($again['remembered'], $again['refit'], $again['debit'], $again['credit']));
+}
+
+function test_erp_bank_files_money_out_written_with_a_minus()
+{
+	// Every debit has its minus: nothing is taken back.
+	$csv = "Date;Description;Debit;Credit;Balance\n23.09.2026;Fee;-50,00;;950,00\n24.09.2026;Rent;-800,00;;150,00\n25.09.2026;Salary;;100,00;250,00";
+	pg_assert_same(array('2026-09-23 -5000 Fee', '2026-09-24 -80000 Rent', '2026-09-25 10000 Salary'), erp_bank_files_test_read($csv));
+
+	// One of them taken back has none, and the balance says so where as many
+	// have a minus as have not.
+	$csv = "Date;Description;Debit;Credit;Balance\n22.09.2026;Opening balance;;;1.000,00\n23.09.2026;Fee;-50,00;;950,00\n24.09.2026;Fee taken back;50,00;;1.000,00\n25.09.2026;Salary;;100,00;1.100,00";
+	pg_assert_same(array('2026-09-23 -5000 Fee', '2026-09-24 5000 Fee taken back', '2026-09-25 10000 Salary'), erp_bank_files_test_read($csv));
+}

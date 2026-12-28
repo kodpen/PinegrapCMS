@@ -664,12 +664,13 @@ function erp_bank_guess_amounts($rows, $profiles, $headings, $card = false, $dat
     }
 
     // A pair splits the money: no line stands in both, and neither mixes
-    // signs. A line in neither (an opening balance) is passed over; without
-    // two headings they have to be few.
+    // signs, but for a payment taken back under a heading of its own. A line
+    // in neither (an opening balance) is passed over; without two headings
+    // they have to be few.
     $splits = function ($out, $in, $named = false) use ($money, $rows, $minus, $plus) {
         $neither = 0;
 
-        if (($minus[$out] && $plus[$out]) || ($minus[$in] && $plus[$in])) {
+        if (!$named && (($minus[$out] && $plus[$out]) || ($minus[$in] && $plus[$in]))) {
             return false;
         }
 
@@ -685,13 +686,21 @@ function erp_bank_guess_amounts($rows, $profiles, $headings, $card = false, $dat
 
         return $named || ($neither <= 0.2 * count($rows));
     };
-    $series = function ($amount, $out, $in) use ($money, $rows) {
+    // An amount of a pair without its column's usual sign is taken back.
+    $usual = array_map(function ($values) {
+        $signs = array_count_values(array_map(function ($value) {
+            return ($value < 0) ? 'minus' : (($value > 0) ? 'plus' : '');
+        }, $values));
+
+        return (($signs['minus'] ?? 0) > ($signs['plus'] ?? 0)) ? -1 : 1;
+    }, $money);
+    $series = function ($amount, $out, $in) use ($money, $rows, $usual) {
         $signed = array();
 
         foreach ($rows as $at => $cells) {
             $signed[$at] = ($amount >= 0)
                 ? (float) $money[$amount][$at]
-                : (($in >= 0) ? abs((float) $money[$in][$at]) : 0) - (($out >= 0) ? abs((float) $money[$out][$at]) : 0);
+                : (($in >= 0) ? $usual[$in] * (float) $money[$in][$at] : 0) - (($out >= 0) ? $usual[$out] * (float) $money[$out][$at] : 0);
         }
 
         return $signed;
@@ -1198,6 +1207,7 @@ function erp_bank_remembered_side($mapping, $fresh, $rows, $card)
     };
 
     if ($mapping['amount'] < 0) {
+        $mapping['back'] = erp_bank_pair_back($body, $mapping, $card);
         $check = erp_bank_balance_check($body, $mapping, $card);
 
         return (($check !== null) && ($check['line'] !== null)) ? array('refit' => true) + $fresh : $mapping;
@@ -1386,6 +1396,8 @@ function erp_bank_mapping_check($mapping, $rows, $card = false)
     } elseif ($mapping['amount'] < 0) {
         $mapping['sign'] = '';
     }
+
+    $mapping['back'] = $errors ? array() : erp_bank_pair_back($body, $mapping, $card);
 
     return array('mapping' => $mapping, 'errors' => $errors, 'balance' => $errors ? null : erp_bank_balance_check($body, $mapping, $card));
 }
