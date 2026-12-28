@@ -15975,7 +15975,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 // paid_at (a schema before the column) cannot tell, so its payment counts as
 // arrived. Where the books name receipts (pg_order_cancel_received()) they say
 // what came in, marked paid or not: a deposit is owed back in full, and no
-// more than it. The order screen, the orders list card, the dashboard lane and the
+// more than it, nothing once it pays another sale
+// (pg_order_cancel_nothing_left()). The order screen, the orders list card, the dashboard lane and the
 // cancel notices all read it, so they show one figure.
 function pg_order_cancel_refund_owed(array $order)
 {
@@ -15988,7 +15989,7 @@ function pg_order_cancel_refund_owed(array $order)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     // What a return paid, and what this order's returns paid others with, is
     // no money a cancellation gives back.
-    $came = ($came !== null) ? $came : ($unpaid ? 0 : pg_order_money_asked($order));
+    $came = ($came !== null) ? $came : (($unpaid || pg_order_cancel_nothing_left($order)) ? 0 : pg_order_money_asked($order));
     $payment = max(0, $came - (int) round((float) ($order['refunded_amount'] ?? 0)));
     if (array_key_exists('gift_card_owed', $order)) {
         $gift_card = max(0, (int) round((float) $order['gift_card_owed']));
@@ -16016,7 +16017,7 @@ function pg_order_cancel_refund_owed_sql($has_paid_at, $has_refunded_amount)
 
     // LEAST() of NULL is NULL: with no receipt in the books the line above holds.
     if ($has_paid_at && $has_refunded_amount && pg_order_cancel_received_ready()) {
-        $payment = 'COALESCE(GREATEST(0, LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ') - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED)), ' . $payment . ')';
+        $payment = 'COALESCE(GREATEST(0, LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ') - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED)), CASE WHEN ' . pg_order_cancel_nothing_left_sql() . ' = 1 THEN 0 ELSE ' . $payment . ' END)';
     }
 
     // order_refunds arrived with refunded_amount (2026.1.14).
