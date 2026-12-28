@@ -1,0 +1,102 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for selecting and styling the parts of a system widget in the
+ * visual editor: a click on a label's words selects and never duplicates.
+ *
+ * The functions are cut out of assets/js/style_designer.src.js and run
+ * under Node; on a machine without Node those tests are skipped.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The text of the editor's script from $from up to the closing line of the
+// function or list it opens.
+function _test_part_style_cut($from, $end = "\n    }\n")
+{
+	static $js = null;
+	if ($js === null) {
+		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	}
+	$at = strpos($js, $from);
+	pg_assert_true($at !== false, 'the editor has ' . trim($from));
+	if ($at === false) {
+		return '';
+	}
+	$to = strpos($js, $end, $at);
+	return substr($js, $at, $to - $at + strlen($end));
+}
+
+// $script's printed JSON, decoded; null without Node.
+function _test_part_style_node($script)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return null;
+	}
+	$file = tempnam(sys_get_temp_dir(), 'pgps');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 5)));
+	return json_decode(implode("\n", $out), true);
+}
+
+// A label without `for` activates the first control inside it: on the
+// canvas the "Duplicate" button of a wrapped child's toolbar.
+function test_designer_widget_part_label_click_does_not_reach_the_toolbar()
+{
+	$got = _test_part_style_node(
+		_test_part_style_cut('    var _SD_CHOOSER_INPUTS = {', ";\n")
+		. _test_part_style_cut('    function _sdLabelOpensChooser(')
+		. _test_part_style_cut('    var _SD_LABEL_CONTROLS = ', ";\n")
+		. _test_part_style_cut('    function _sdLabelClickKeep(')
+		. <<<'JS'
+function el(tag, type, inTb) {
+	return { tagName: tag, type: type || '', clicks: 0, click: function () { this.clicks++; }, contains: function (x) { return x === this; },
+		closest: function (s) { return inTb && (s === '.sd-tb' || (s === '.sd-tb button' && tag === 'BUTTON')) ? {} : null; } };
+}
+function run(controls, target) {
+	var label = { control: controls[0] || null, querySelectorAll: function () { return controls; } };
+	var e = { target: target || el('SPAN'), stopped: false, preventDefault: function () { this.stopped = true; } };
+	_sdLabelClickKeep(label, e);
+	return [e.stopped].concat(controls.map(function (c) { return c.clicks; }));
+}
+var tb = function () { return el('BUTTON', 'button', true); };
+var box = el('INPUT', 'checkbox'), t = tb();
+console.log(JSON.stringify({
+	words: run([tb(), tb()]),
+	checkbox: run([tb(), el('INPUT', 'checkbox')]),
+	date: run([tb(), el('INPUT', 'date')]),
+	itself: run([tb(), box], box),
+	button: run([t], t),
+	grip: run([tb(), el('INPUT', 'checkbox')], el('SPAN', '', true)),
+	plain: run([el('INPUT', 'checkbox')]),
+	none: run([])
+}));
+JS
+	);
+	if ($got === null) {
+		return;
+	}
+	pg_assert_same(array(true, 0, 0), $got['words'], 'words of a label without a control of its own: no toolbar button is pressed');
+	pg_assert_same(array(true, 0, 1), $got['checkbox'], 'the click goes on to the label\'s own checkbox');
+	pg_assert_same(array(true, 0, 0), $got['date'], 'a date input\'s chooser stays closed');
+	pg_assert_same(array(false, 0, 0), $got['itself'], 'a click on the control itself keeps its own action');
+	pg_assert_same(array(false, 0), $got['button'], 'a click on the toolbar\'s button is that button\'s');
+	pg_assert_same(array(true, 0, 0), $got['grip'], 'the toolbar\'s grip presses nothing');
+	pg_assert_same(array(false, 0), $got['plain'], 'a label with no toolbar inside is the browser\'s');
+	pg_assert_same(array(false), $got['none'], 'a label with nothing inside is the browser\'s');
+	pg_assert_true(strpos(_test_part_style_cut("canvasDoc.addEventListener('click', function(e) {", "}, true);"), '_sdLabelClickKeep(_cLab, e);') !== false, 'every click of the canvas passes it first');
+}

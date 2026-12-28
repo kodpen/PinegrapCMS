@@ -11311,6 +11311,7 @@ const StyleDesigner = (function () {
             // control itself, inside a wrapping label, keeps its own action.
             var _cLab = (t && t.closest) ? t.closest('label') : null;
             if (_cLab && t !== _cLab.control && _sdLabelOpensChooser(_cLab)) e.preventDefault();
+            _sdLabelClickKeep(_cLab, e);
             if (t && t.tagName) {
                 var ttn = t.tagName.toLowerCase();
                 // Form controls — bail early; never touch their native click behavior except for
@@ -19751,6 +19752,23 @@ const StyleDesigner = (function () {
         var c = label && label.control;
         if (!c || String(c.tagName || '').toLowerCase() !== 'input') return false;
         return _SD_CHOOSER_INPUTS[String(c.type || '').toLowerCase()] === 1;
+    }
+
+    // A label without `for` gives a click on its words to the first control
+    // inside it. On the canvas that is the first button of a wrapped child's
+    // own toolbar, "Duplicate": a click on a field's label copied its words.
+    // The click goes to the label's own control instead, as on the page, or
+    // nowhere when it holds none.
+    var _SD_LABEL_CONTROLS = 'button, input:not([type="hidden"]), meter, output, progress, select, textarea';
+    function _sdLabelClickKeep(label, e) {
+        var t = e.target;
+        var c = label && label.control;
+        if (!c || !c.closest || !c.closest('.sd-tb') || (t.closest && t.closest('.sd-tb button'))) return;
+        var own = Array.prototype.filter.call(label.querySelectorAll(_SD_LABEL_CONTROLS), function (el) { return !el.closest('.sd-tb'); })[0] || null;
+        // A click on the control itself is no click on the label.
+        if (own && own.contains(t)) return;
+        e.preventDefault();
+        if (own && !t.closest('.sd-tb') && !_sdLabelOpensChooser({ control: own })) own.click();
     }
 
     // The "double-click to edit" hint of an element edited in place, '' for
