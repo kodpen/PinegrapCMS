@@ -10,7 +10,7 @@
  * change's fields take minor units, a workflow table's cells the currency of
  * their column.
  *
- * A shop with one currency meets none of it. Loaded with require_once where
+ * In a shop with one currency nothing is converted. Loaded with require_once where
  * a draft is made or held against the person's words.
  *
  * @author      Erdal Güral (Kodpen)
@@ -52,7 +52,7 @@ function ws_change_currency_boxes($boxes, $sent, $graph = array())
 {
     $out = array('error' => '', 'boxes' => $boxes, 'amounts' => array(), 'named' => array());
 
-    if (!is_array($boxes) || !ws_change_currency_many()) {
+    if (!is_array($boxes) || !ws_change_currencies()) {
         return $out;
     }
 
@@ -72,7 +72,7 @@ function ws_change_currency_boxes($boxes, $sent, $graph = array())
         );
     }
 
-    $said = ws_change_currency_said($sent, array_keys($known));
+    $said = ws_change_currency_many() ? ws_change_currency_said($sent, array_keys($known)) : array();
 
     foreach ($boxes as $at => $box) {
         $id = (is_array($box) && is_scalar($box['id'] ?? null)) ? (string) $box['id'] : '';
@@ -263,7 +263,7 @@ function ws_change_currency_flow_args($row, $asker, $request, $args)
     $out = array('error' => '', 'args' => $args, 'told' => '');
     $part = is_array($args['boxes'] ?? null) ? 'boxes' : 'changes';
 
-    if (!is_array($args[$part] ?? null) || !ws_change_currency_many()) {
+    if (!is_array($args[$part] ?? null) || !ws_change_currencies()) {
         return $out;
     }
 
@@ -354,13 +354,13 @@ function ws_change_currency_metric($condition, $sent, $metrics)
 {
     $out = array('error' => '', 'condition' => $condition, 'amounts' => array(), 'named' => array());
 
-    if (($condition['type'] !== 'metric') || (($metrics[$condition['metric']]['kind'] ?? '') !== 'money') || ((int) $condition['value'] === 0) || !ws_change_currency_many()) {
+    if (($condition['type'] !== 'metric') || (($metrics[$condition['metric']]['kind'] ?? '') !== 'money') || ((int) $condition['value'] === 0) || !ws_change_currencies()) {
         return $out;
     }
 
     $base = pg_shop_currency_code();
     $minor = (int) $condition['value'];
-    $code = (string) (ws_change_currency_said(is_scalar($sent) ? $sent : '', array('value'))['value'] ?? '');
+    $code = !ws_change_currency_many() ? '' : (string) (ws_change_currency_said(is_scalar($sent) ? $sent : '', array('value'))['value'] ?? '');
     $out['amounts'][] = array('minor' => abs($minor), 'own' => $base, 'said' => $code, 'converts' => true, 'field' => (string) $condition['metric'],
         'mend' => ' Call propose_scheduled_action again with the figure and its currency in the sentence exactly as the person wrote them; the site converts it. Where it is not clear which currency they mean, ask them and propose nothing yet.');
 

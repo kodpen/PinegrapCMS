@@ -169,3 +169,19 @@ function test_draft_currency_own_and_one()
 	pg_assert_same(10000, $one['draft']['data']['rules'][1]['value'] ?? null, 'nor for a scheduled action');
 	pg_assert_true(strpos($one['asked'], 'currency') === false, 'and told nothing');
 }
+
+/** A hundredth of the sum in a box of a drafted flow, one currency or more. */
+function test_draft_currency_hundredth()
+{
+	foreach (array(true, false) as $one) {
+		$ask = function ($price) use ($one) {
+			return draft_currency_test_run(array('do' => 'flow', 'one' => $one, 'request' => 'Her sabah fiyatı 31 dolar yap', 'args' => array('boxes' => array(array('id' => 'set', 'kind' => 'change', 'settings' => array('record' => 'product', 'action' => 'update', 'id' => 3, 'fields' => array('price' => $price)))))));
+		};
+		pg_assert_contains('a hundredth of it', $ask(31)['answer']['error'] ?? '');
+		pg_assert_same(3100, $ask(3100)['draft']['data']['graph']['nodes'][0]['config']['fields']['price'] ?? null);
+	}
+
+	// A code the call was not offered is left alone in a shop with one.
+	$run = draft_currency_test_run(array('do' => 'flow', 'one' => true, 'request' => 'x', 'args' => array('currency' => 'TRY', 'boxes' => array(draft_currency_test_sales('100')))));
+	pg_assert_same('100', $run['draft']['data']['graph']['nodes'][0]['config']['rule']['value'] ?? null);
+}

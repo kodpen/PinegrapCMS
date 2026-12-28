@@ -163,7 +163,7 @@ switch ($ask['do'] ?? '') {
 
 	case 'refuse':
 		foreach ($ask['sets'] as $name => $changes) {
-			$out['refused'][$name] = ws_change_currency_refusal(array('requested_by' => 0), $ask['request'], $changes);
+			$out['refused'][$name] = ws_change_currency_refusal($ask['row'] ?? array('requested_by' => 0), $ask['request'], $changes);
 		}
 		break;
 

@@ -12,9 +12,10 @@
  *
  * The assistant's word is held against the person's: a figure the person
  * wrote in one currency is refused in another, and an amount whose currency
- * was not said is, when the person named one that is not the record's.
+ * was not said is, when the person named one that is not the record's. So is
+ * an amount that is a hundredth of the sum they wrote: 400 for "400 TL".
  *
- * A shop with one currency meets none of it. Loaded with require_once where
+ * A shop with one currency meets the last alone. Loaded with require_once where
  * a change is proposed or its card is drawn.
  *
  * @author      Erdal Güral (Kodpen)
@@ -654,7 +655,8 @@ function ws_change_currency_spoken()
  * @param string $text
  * @param array  $currencies ws_change_currencies()
  * @return array codes (a list of code lists), figures (list of codes, text,
- *               minors: the hundredths the figure can be read as)
+ *               minors: the hundredths the figure can be read as), rest (the
+ *               text without those figures)
  */
 function ws_change_currency_named($text, $currencies)
 {
@@ -701,7 +703,7 @@ function ws_change_currency_named($text, $currencies)
     };
     $codes = implode('|', array_keys($currencies)) ?: 'USD';
     $text = str_replace('İ', 'i', (string) $text) . ' ';
-    $number = '(?<![\d.,])(\d{1,3}(?:[ \x{00A0}\x{202F}]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d+)*)(?:\s*(bin|milyon|thousand|million|k)(?![\p{L}\d]))?';
+    $number = '(?<![\d.,])' . ws_change_currency_number();
     $sign = '(' . $quoted($signs) . ')';
     // "liralık", "dolara", "euros": the word with the ending it is used in.
     $ending = '(?=(?:s|l[ıiuü][kğ]\p{L}*|l[ae]r\p{L}*|y?l[ae]|y?[ıiuüae]|n?[ıiuü]n|[dt][ae]n?)?(?!\p{L}))';
@@ -744,8 +746,136 @@ function ws_change_currency_named($text, $currencies)
     }
 
     $out['codes'] = array_values(array_unique(array_filter($out['codes']), SORT_REGULAR));
+    $out['rest'] = trim($text);
 
     return $out;
+}
+
+/**
+ * A written figure and the word that multiplies it, "1.250,50" and "5 bin",
+ * as a pattern of two groups. Pure.
+ *
+ * @return string
+ */
+function ws_change_currency_number()
+{
+    return '(\d{1,3}(?:[ \x{00A0}\x{202F}]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d+)*)(?:\s*(bin|milyon|thousand|million|k)(?![\p{L}\d]))?';
+}
+
+/**
+ * The figures a text names without a currency. One is a sum of money only
+ * where a price word leads to it: "fiyatı 31 yap", "price: 31", "set the
+ * price of the mug to 31". A record's tag or number, a code, a date, a time
+ * and a percentage are none, and neither is a figure that counts something
+ * ("the price of 400 mugs"). Read in Turkish and in English. Pure.
+ *
+ * @param string $text what ws_change_currency_named() leaves (rest)
+ * @return array sums (list of text, minors), small (the hundredths any figure
+ *               of the text can stand for, but for one that counts a thing),
+ *               shares (the text may ask for a hundredth of a sum: 1 or 99
+ *               per cent, a total over 100 pieces), spelled (a figure is
+ *               written in words)
+ */
+function ws_change_currency_plain($text)
+{
+    $text = mb_strtolower(str_replace('İ', 'i', (string) $text));
+    $out = array('sums' => array(), 'small' => array(), 'shares' => false, 'spelled' => false);
+    $number = ws_change_currency_number() . '(?!\p{N}|[.,]\d)';
+    $set = '(?:yap|olsun|olarak|düşür|çıkar|indir|yükselt|artır|arttır|azalt|çek|getir|güncelle|ayarla|gir|yaz|koy|belirle|değiştir)\p{L}*';
+    $share = '(?:[%\x{066A}]\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(?:%|per\s?cent(?!\p{L}))|(?<!\p{L})yüzde\s+(\d+(?:[.,]\d+)?|bir(?!\p{L}))|(?<!\p{L})(one)\s+per\s?cent)';
+
+    if (preg_match_all('~' . $share . '~u', $text, $found, PREG_SET_ORDER)) {
+        foreach ($found as $one) {
+            $out['shares'] = $out['shares'] || in_array(end($one), array('1', '99', 'bir', 'one'), true);
+        }
+    }
+
+    // What holds digits and is no figure: tags, addresses, percentages,
+    // dates and times, codes ("PG-400"), the numbers of records.
+    $text = (string) preg_replace(array(
+        '~<[@#!][^>\s]*>~u',
+        '~\S+(?:://|@)\S+~u',
+        '~' . $share . '~u',
+        '~(?<![\d.,])(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}([./-])\d{1,2}\1\d{2,4}|\d{1,2}:\d{2}(?::\d{2})?)(?!\d)~u',
+        '~(?<![\p{L}\p{N}_#-])(?=[\p{L}_-]*\d)\p{L}[\p{L}\p{N}_-]*~u',
+        '~#\s?\d+|(?<!\p{L})(?:no|nr|numara(?:sı)?|number|id|sku|kod|kodu|code)\s*[:.]?\s*\d+(?![.,]?\d)|(?<![\d.,])\d+\s*(?:numaralı|no[\'’]?lu)(?!\p{L})~u',
+    ), ' ~ ', $text);
+
+    // "100 pieces for 400 in all, write the price of one".
+    $out['shares'] = $out['shares'] || (preg_match('~(?<![\p{N}.,])100(?!\p{N}|[.,]\d)~u', $text)
+        && preg_match('~(?<!\p{L})(?:toplam|böl|birim|tane|başına|eşit|total|in all|divid|split|each|per|unit)~u', $text));
+
+    // A figure in words: "dört lira", "fiyatı dört yap", "make it four".
+    $words = '(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|buçuk|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\p{L}+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)';
+    $money = implode('|', array_filter(array_keys(ws_change_currency_spoken()), function ($word) {
+        return preg_match('/\p{L}/u', $word) === 1;
+    }));
+    $out['spelled'] = preg_match('~(?<!\p{L})' . $words . '(?:[\'’]?\p{L}{1,3})?\s+(?:' . $money . '|' . $set . ')|(?<!\p{L})(?:to|at|for|it|is|price)\s+' . $words . '(?!\p{L})~u', $text) === 1;
+
+    // Hundredths by their own name.
+    if (preg_match_all('~(?<![\p{N}.,])(\d+)\s*(?:kuruş|krş|kr|sent|cents?|pence|penny|¢)~u', $text, $found)) {
+        $out['small'] = array_map('intval', $found[1]);
+    }
+
+    $counted = '(?!\s*(?:adet|tane|ürün|kupa|parça|kişi|müşteri|sipariş|gün|hafta|ay(?!\p{L})|yıl|saat|dakika|kg|gr|gram|cm|mm|ml|litre|items?|pieces?|pcs|products?|orders?|customers?|days?|weeks?|months?|years?|hours?|minutes?|ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december))';
+
+    if (preg_match_all('~(?<![\p{N}_#/.,])' . $number . $counted . '~u', $text, $found, PREG_SET_ORDER)) {
+        foreach ($found as $one) {
+            $out['small'] = array_merge($out['small'], ws_change_currency_minors($one[1], $one[2] ?? ''));
+        }
+    }
+
+    // From the price word to the figure, in one clause, past no other thing
+    // that is set to a figure.
+    $price = '(?<!\p{L})(?:(?:fiyat|tutar|ücret|bedel)(?!s[iı]z)\p{L}{0,8}|(?:price|cost|amount|fee)s?(?!\p{L}))';
+    $way = '(?:(?!stok|stoğ|stock|adet|adedi|miktar|sayı|barkod|barcode|ağırlık|weight|quantity|sıra)[^\d.,;!?\n]){0,60}?';
+    $ends = '(?=\s*(?:$|[.,;:!?)"”\n]|(?:and|ve|please|lütfen|now|instead|' . $set . ')(?!\p{L})))';
+    $from = '(?:from\s+[\d.,]+\s+)?';
+    $sums = array(
+        $price . $way . $from . '(?:(?<!\p{L})(?:to|is|be|at|as)\s+|[:=]\s*)' . $number . $ends,
+        $price . '\s+(?:(?:of|yeni|lütfen|now|artık)\s+)?' . $number . $ends,
+        $price . $way . '(?:[\d.,]+[\'’]?[dt][ae]n\s+)?(?<![\p{L}\p{N}_/-])' . $number . '(?:[\'’]?(?:y?[ea]|[dt][ea]n?))?\s+' . $set,
+    );
+
+    foreach ($sums as $pattern) {
+        if (preg_match_all('~' . $pattern . '~u', $text, $found, PREG_SET_ORDER)) {
+            foreach ($found as $one) {
+                $out['sums'][] = array('text' => trim($one[1] . ' ' . ($one[2] ?? '')), 'minors' => ws_change_currency_minors($one[1], $one[2] ?? ''));
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The sum of the person's line an amount is a hundredth of, null for none:
+ * the amount itself is nowhere in the line, and no other amount of the call
+ * is that sum. Pure.
+ *
+ * @param array   $amount  one of $amounts
+ * @param array[] $amounts ws_change_currency_amounts()
+ * @param string  $code    the currency it is in, '' to look in every one
+ * @param array   $named   ws_change_currency_named()
+ * @param array   $plain   ws_change_currency_plain()
+ * @return array|null text, minors
+ */
+function ws_change_currency_hundredth($amount, $amounts, $code, $named, $plain)
+{
+    $minor = (int) $amount['minor'];
+
+    if ($plain['shares'] || $plain['spelled'] || in_array($minor, array_merge($plain['small'], ...array_column($named['figures'], 'minors')), true)) {
+        return null;
+    }
+
+    foreach (array_merge($named['figures'], $plain['sums']) as $figure) {
+        if (in_array($minor * 100, $figure['minors'], true) && (($code === '') || !isset($figure['codes']) || in_array($code, $figure['codes'], true))
+            && !array_intersect($figure['minors'], array_column($amounts, 'minor'))) {
+            return $figure;
+        }
+    }
+
+    return null;
 }
 
 /**
@@ -850,7 +980,8 @@ function ws_change_currency_amounts($changes)
  * Why proposed amounts do not stand with the words of the person who asked,
  * '' when they do: a figure they wrote in one currency given in another, or
  * an amount whose currency the call leaves out while they named one that is
- * not the record's. Pure.
+ * not the record's, or one that is a hundredth of the sum they wrote. In a
+ * shop with one currency only the last is asked. Pure.
  *
  * @param array[]  $amounts    ws_change_currency_amounts(); mend: what to do
  *                              instead, where the call is no change card's
@@ -862,14 +993,16 @@ function ws_change_currency_amounts($changes)
  */
 function ws_change_currency_unsaid($amounts, $request, $before, $currencies)
 {
-    if (!$amounts || (count($currencies) < 2)) {
+    if (!$amounts || !$currencies) {
         return '';
     }
 
+    $many = count($currencies) > 1;
     $named = ws_change_currency_named($request, $currencies);
-    $codes = $named['codes'];
+    $codes = $many ? $named['codes'] : array();
+    $plain = ws_change_currency_plain($named['rest']);
 
-    foreach (empty($codes) ? (array) $before() : array() as $line) {
+    foreach (($many && empty($codes)) ? (array) $before() : array() as $line) {
         $codes = ws_change_currency_named($line, $currencies)['codes'];
 
         if ($codes) {
@@ -889,8 +1022,17 @@ function ws_change_currency_unsaid($amounts, $request, $before, $currencies)
             }
         }
 
-        if ($agrees) {
+        if ($agrees || (!$many && ($wrote !== ''))) {
             continue;
+        }
+
+        $sum = ($wrote === '') ? ws_change_currency_hundredth($amount, $amounts, $code, $named, $plain) : null;
+
+        if ($sum !== null) {
+            return $amount['field'] . ': the person wrote "' . $sum['text'] . '", and this call sets a hundredth of it.' . (!empty($amount['mend'])
+                ? ' Give the figure as they wrote it, in the unit the setting takes.'
+                : ' An amount is a whole number of hundredths, in every currency: send ' . implode(' or ', $sum['minors']) . '.')
+                . ' If they do mean the smaller sum, ask them to write it.';
         }
 
         $mend = !empty($amount['mend']) ? $amount['mend'] : ($amount['converts']
@@ -903,7 +1045,10 @@ function ws_change_currency_unsaid($amounts, $request, $before, $currencies)
 
         foreach (($amount['said'] === '') ? $codes : array() as $said) {
             if (!in_array($amount['own'], $said, true)) {
-                return $amount['field'] . ': amounts here are in ' . $amount['own'] . ', and the person named ' . implode(' or ', $said) . '. Say in currency which one this figure is in.' . $mend;
+                $sum = ($amount['converts'] && empty($amount['mend'])) ? ws_change_currency_hundredth($amount, $amounts, '', $named, $plain) : null;
+
+                return $amount['field'] . ': amounts here are in ' . $amount['own'] . ', and the person named ' . implode(' or ', $said) . '. Say in currency which one this figure is in.' . $mend
+                    . (($sum !== null) ? ' As hundredths "' . $sum['text'] . '" is ' . implode(' or ', $sum['minors']) . '.' : '');
             }
         }
     }
@@ -922,11 +1067,12 @@ function ws_change_currency_unsaid($amounts, $request, $before, $currencies)
  */
 function ws_change_currency_refusal($row, $request, $changes)
 {
-    return ws_change_currency_many() ? ws_change_currency_held($row, $request, ws_change_currency_amounts($changes)) : '';
+    return ws_change_currencies() ? ws_change_currency_held($row, $request, ws_change_currency_amounts($changes)) : '';
 }
 
 /**
- * Why amounts read already are refused, or ''.
+ * Why amounts read already are refused, or ''. A flow's job is held against
+ * its instruction, and against the answer or the reply it goes on from.
  *
  * @param array   $row     ws_ai_requests
  * @param string  $request the person's line, as the request keeps it
@@ -935,8 +1081,12 @@ function ws_change_currency_refusal($row, $request, $changes)
  */
 function ws_change_currency_held($row, $request, $amounts)
 {
-    if (!$amounts || !ws_change_currency_many()) {
+    if (!$amounts || !ws_change_currencies()) {
         return '';
+    }
+
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && ((int) ($row['message_id'] ?? 0) > 0)) {
+        $request .= "\n" . ($row['note_text'] ?? '');
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');
@@ -959,7 +1109,7 @@ function ws_change_currency_held($row, $request, $amounts)
  */
 function ws_change_currency_answer_refusal($row, $changes)
 {
-    if (!is_array($changes) || !ws_change_currency_many()) {
+    if (!is_array($changes) || !ws_change_currencies()) {
         return '';
     }
 
