@@ -7267,8 +7267,8 @@ function ws_ai_tool_groups()
         'module' => ws_ai_module_reads_group(),
         'report' => array(
             'tools' => array('read_report'),
-            'about' => 'read the figures of the site\'s reports (sales, visitors, sources, addresses not found...)',
-            'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
+            'about' => 'read the figures of the site\'s reports (sales, profit and loss, visitors, sources, addresses not found...)',
+            'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'turnover', 'gelir', 'income', 'kazan', 'earn', 'kâr', 'profit', 'zarar', 'a loss', 'net kar', 'brüt kar', 'kar zarar', 'kar et', 'ın karı ', 'in karı ', 'un karı ', 'karımız', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
         ),
         'site' => ws_ai_reads_group(),
         'visitor_page' => ws_ai_drawn_page_group(),
