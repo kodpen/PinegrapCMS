@@ -262,16 +262,16 @@ function test_workspace_flow_post_box_order_in_a_value()
 	pg_assert_contains("ws_step_post_box_parts((string) \$check['action']['prompt'], \$values)", $run, 'the author\'s words before any value is filled in');
 }
 
-// An answer without a title or a text is no answer; the box asks again.
+// What cannot be read is no answer; what a post lacks is named by
+// ws_step_post_box_missing().
 function test_workspace_flow_post_box_parse()
 {
 	$fields = workspace_flow_post_box_test_fields();
 
 	pg_assert_same(null, ws_step_post_box_parse($fields, 'Here is your post.'));
-	pg_assert_same(null, ws_step_post_box_parse($fields, '{"values": {"title": "T"}}'));
-	pg_assert_same(null, ws_step_post_box_parse($fields, '{"values": {"title": " ", "body": "<p>B</p>"}}'));
-	pg_assert_same(null, ws_step_post_box_parse($fields, '{"values": {"title": "T", "body": "<p> </p>"}}'));
 	pg_assert_same(null, ws_step_post_box_parse($fields, '{"values": "T"}'));
+	pg_assert_same(null, ws_step_post_box_parse($fields, '{"values": {"other": "T"}}'), 'no field of the form');
+	pg_assert_same(array('title' => 'T'), ws_step_post_box_parse($fields, '{"values": {"title": "T"}}'), 'read, whatever it lacks');
 
 	// A blog whose first rich text field is for a film: the article stands
 	// in the next one.

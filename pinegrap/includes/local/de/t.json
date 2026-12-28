@@ -2842,6 +2842,7 @@
     "The answer is the number chosen; e-mails and record pages show it as 7 / 10.": "Die Antwort ist die gewählte Zahl; E-Mails und Datensatzseiten zeigen sie als 7 / 10.",
     "The answer is waiting to be sent by SMS.": "Die Antwort wartet auf den Versand per SMS.",
     "The answer is waiting to be sent by WhatsApp.": "Die Antwort wartet auf den Versand per WhatsApp.",
+    "The answer left “{var:1}” empty, and the post needs it.": "Die Antwort ließ „{var:1}“ leer, der Beitrag braucht es aber.",
     "The answer names another account: the site's address in General settings is not the one the request reached.": "Die Antwort nennt ein anderes Konto: Die Adresse der Website in den allgemeinen Einstellungen ist nicht die, die die Anfrage erreicht hat.",
     "The answer of Pinegrap AI could not be read as a form. Try again with the sentence put a little differently.": "Die Antwort von Pinegrap AI konnte nicht als Formular gelesen werden. Versuchen Sie es erneut mit einem etwas anders formulierten Satz.",
     "The answer of Pinegrap AI was longer than it may be and stopped half way.": "Die Antwort von Pinegrap AI war länger als erlaubt und brach auf halbem Weg ab.",
