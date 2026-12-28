@@ -110,3 +110,116 @@ function test_order_screen_lists_a_carts_active_lines()
 	pg_assert_contains('WHERE order_id = ? AND ship_to_id = ?" . pg_order_item_active_sql();', $source, 'a recipient\'s lines leave a saved line out');
 	pg_assert_contains('WHERE order_id = ?" . pg_order_item_active_sql(); $result = db_q($query, array((string) $id))', $source, 'the lines of an order without recipients leave a saved line out');
 }
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+/**
+ * Asks pg_abandoned_order_places_lapsed() about carts of a boat firm: event 3
+ * sails on four dates kept apart (0 has ended, 1 was called off, 2 sails), 4
+ * is one date of its own. Product 6 takes one place, 7 takes none.
+ *
+ * @param array $carts     lists of array(event id, date number, product id)
+ * @param array $change    fields of both events
+ * @param bool  $calendars whether calendars are on
+ * @return array|null
+ */
+function abandoned_orders_test_lapsed(array $carts, array $change = array(), $calendars = true)
+{
+	return pg_test_php_run("define('PG_FUNCTIONS_DIR', \$pg_dir);\ndefine('CALENDARS', " . var_export($calendars, true) . ");\n"
+		. "\$carts = " . var_export($carts, true) . ";\n\$change = " . var_export($change, true) . ";\n" . <<<'PHP'
+function e($text) { return addslashes((string) $text); }
+function pg_order_item_active_sql() { return ''; }
+function pg_schema_has($table, $column = '') { return true; }
+function pg_stock_web_sql($table, $kind) { return 'products.inventory_quantity'; }
+function db_value($sql) { return (strpos($sql, 'FROM calendar_event_products LIMIT 1') !== false) ? '1' : ''; }
+function db_items($sql) {
+	if (strpos($sql, 'FROM calendar_event_exceptions') !== false) {
+		return (strpos($sql, "= '3'") !== false) ? array(array('recurrence_number' => '1')) : array();
+	}
+	if (strpos($sql, 'FROM order_items') !== false && strpos($sql, 'INNER JOIN products') !== false) {
+		return $GLOBALS['lines'];
+	}
+	if (strpos($sql, 'calendar_event_products') !== false) {
+		$rows = array();
+		foreach (array(3, 4) as $event) {
+			$rows[] = array('calendar_event_id' => $event, 'product_id' => 6, 'places' => 1, 'max_per_date' => 0, 'sold' => 1);
+			$rows[] = array('calendar_event_id' => $event, 'product_id' => 7, 'places' => 0, 'max_per_date' => 0, 'sold' => 1);
+		}
+		return $rows;
+	}
+	return array();
+}
+function check_for_recurring_instance_in_the_future($id) { return false; }
+function get_calendar_event($id, $number) {
+	if (!in_array($id, array(3, 4), true)) {
+		return false;
+	}
+	$day = ($number === 0 && $id === 3) ? '-1 day' : '+' . (2 + $number) . ' days';
+	return $GLOBALS['change'] + array('id' => $id, 'published' => 1, 'reservations' => 1, 'limit_reservations' => 1, 'number_of_remaining_spots' => 40,
+		'recurrence' => ($id === 3) ? 1 : 0, 'total_recurrence_number' => ($id === 3) ? 3 : 0, 'separate_reservations' => ($id === 3) ? 1 : 0, 'reservations_close_minutes' => 0,
+		'start_date_and_time' => date('Y-m-d 10:00:00', strtotime($day)), 'end_date_and_time' => date('Y-m-d 13:00:00', strtotime($day)));
+}
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_writes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_notify.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery.php');
+$out = array();
+foreach ($carts as $cart) {
+	$lines = array();
+	foreach ($cart as $at => $line) {
+		$lines[] = array('id' => $at + 1, 'calendar_event_id' => $line[0], 'recurrence_number' => $line[1], 'product_id' => $line[2], 'quantity' => 2);
+	}
+	$out[] = pg_abandoned_order_places_lapsed(1);
+}
+echo json_encode($out);
+PHP
+	);
+}
+
+// The evening before, the trip in the cart is called off: the reminder's
+// link opened a cart that had just taken its only line out.
+function test_abandoned_order_places_lapsed()
+{
+	$carts = array(
+		array(array(3, 1, 6)),
+		array(array(3, 0, 6)),
+		array(array(5, 0, 6)),
+		array(array(3, 1, 6), array(3, 0, 6)),
+		array(array(3, 2, 6)),
+		array(array(4, 0, 6)),
+		array(array(3, 1, 6), array(3, 2, 6)),
+		array(array(3, 1, 6), array(0, 0, 9)),
+		array(),
+		array(array(3, 1, 6), array(3, 2, 7)),
+		array(array(3, 2, 6), array(3, 2, 7)),
+	);
+	$run = abandoned_orders_test_lapsed($carts);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, true, true, false, false, false, false, false, true, false), $run,
+		'called off, ended, deleted, two gone; still to sail, a single event, one of two, beside goods, an empty cart, an infant alone, an infant with an adult');
+
+	$sails = array(array(array(3, 2, 6)));
+	pg_assert_same(array(true), abandoned_orders_test_lapsed($sails, array('number_of_remaining_spots' => 0)), 'the date is full');
+	pg_assert_same(array(false), abandoned_orders_test_lapsed($sails, array('limit_reservations' => 0, 'number_of_remaining_spots' => 0)), 'no limit of places');
+	pg_assert_same(array(true), abandoned_orders_test_lapsed($sails, array('published' => 0)), 'no longer published');
+	pg_assert_same(array(true), abandoned_orders_test_lapsed($sails, array('reservations' => 0)), 'no longer reserved');
+	pg_assert_same(array(true), abandoned_orders_test_lapsed($sails, array('reservations_close_minutes' => 14400)), 'its sale has closed');
+	pg_assert_same(array(false), abandoned_orders_test_lapsed(array(array(array(3, 1, 6))), array(), false), 'with calendars off the cart checks no place');
+}
+
+// Both jobs ask it, before the mail is made and before a due one is sent.
+function test_abandoned_order_jobs_ask_for_the_places()
+{
+	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$made = strpos($job, "'action' => 'order_abandoned',");
+	$asked = strpos($job, "pg_abandoned_order_places_lapsed((int) \$order['id'])");
+	pg_assert_true(($asked !== false) && ($asked < $made), 'the general job asks before the mail is made');
+
+	$send = (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_campaign_job.php');
+	pg_assert_same(1, substr_count($send, 'pg_abandoned_order_mails_close_lapsed();'), 'the campaign job closes a due mail');
+}

@@ -117,6 +117,13 @@ function ws_keeper_tell_changes($job_id)
         }
     }
 
+    // A person's statement it completed a record without, by the run's record.
+    foreach (ws_assist_log_lines($out['did'] ? db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'") : '') as $line) {
+        if ($line['kind'] === 'box_left') {
+            $out['did'][] = array('code' => 'box_left', 'type' => 'form', 'id' => (int) ($line['values']['record_id'] ?? 0));
+        }
+    }
+
     return $out;
 }
 

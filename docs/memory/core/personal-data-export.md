@@ -25,7 +25,7 @@ module: privacy_export
 - Passkeys (`passkeys`, after `identities`, PR #1384): name, aaguid, transports, backup flags, dates; never the credential (tested).
 - Privacy requests (`privacy_requests`, last): `personal-data-export-privacy-requests.md`.
 - A person's own assistant memory: `person-assistant-memory-privacy.md`.
-- References only: ERP documents (number, date, totals, status) and Workspace customer channels. Not read, by the owner's decision (#2434): site log, `audit_log`, `visitors`; nor Workspace guest rooms (a guest has only a name).
+- References only: ERP documents (number, date, totals, status) Workspace customer channels, customer visits (no note). Not read, by the owner's decision (#2434): site log, `audit_log`, `visitors`; nor Workspace guest rooms (a guest has only a name).
 
 ## What is masked?
 - Every row is cleaned by `pg_privacy_export_clean()` when the pack is built (and by its collector): secret names by `pg_audit_secret_key()` (`***`, empty stays empty), plus per section: push endpoint/keys masked, signature strokes and timestamp token dropped, `claim_token` and `person_token` dropped, mail `properties` not read. Gift card codes keep their last four (`pg_privacy_export_code_hint()`). `ip_address` stored as INET_ATON becomes the address.
