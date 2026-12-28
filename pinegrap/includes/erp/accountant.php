@@ -561,7 +561,6 @@ function erp_accountant_collect($from, $to, $options = array())
 
         foreach (erp_expenses_period($from, $to) as $expense) {
             $cancelled = ((string) $expense['status'] === 'cancelled');
-            $deductible = ((int) $expense['tax_deductible'] === 1);
 
             if (!$cancelled) {
                 $summary['expense']['count']++;
@@ -586,7 +585,7 @@ function erp_accountant_collect($from, $to, $options = array())
                 (float) $expense['tax_rate'],
                 (int) $expense['tax_base'],
                 (int) $expense['total_base'],
-                $deductible ? lang('Yes') : (erp_on_behalf_marked($expense) ? lang('No, paid on the customer\'s behalf') : lang('No')),
+                erp_on_behalf_tax_back_words($expense),
                 strtoupper((string) $expense['currency']),
                 (int) $expense['total_amount'],
                 $expense_statuses[(string) $expense['status']] ?? (string) $expense['status'],

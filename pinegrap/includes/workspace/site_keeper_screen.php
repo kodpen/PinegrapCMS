@@ -83,9 +83,10 @@ function ws_keeper_screen_view($facts, $keeper, $step)
  *
  * @param array  $viewer ws_viewer(), an administrator
  * @param string $step
+ * @param int    $run    a run to open, 0 for none
  * @return string HTML
  */
-function ws_keeper_screen_html($viewer, $step)
+function ws_keeper_screen_html($viewer, $step, $run = 0)
 {
     $ready = ws_site_keeper_ready();
     $keeper = $ready ? ws_site_keeper() : null;
@@ -119,7 +120,7 @@ function ws_keeper_screen_html($viewer, $step)
         case 'allowed':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
 
-            return ws_keeper_running_html($viewer, $keeper, time());
+            return ws_keeper_running_html($viewer, $keeper, time(), $run);
     }
 
     return pg_fields_script() . ws_keeper_setup_html($viewer, $keeper, (int) $view, isset($facts['asked']) ? $question : null, $said);

@@ -183,6 +183,52 @@ function test_erp_zero_price_asked_by_the_api_before_a_dry_run_ends()
 	}
 }
 
+// A repeat started through the API: the refusal names the price typed on the
+// line, 0.004, so the product's currency is not the reason. The database
+// answers with the columns the query names, as the real one does.
+function test_erp_zero_price_asked_by_the_api_reads_a_fine_price()
+{
+	$run = pg_test_php_run('$body = ' . var_export(erp_zero_price_asked_test_body('includes/erp/api_documents.php', 'erp_api_invoices_recurrence') . "\n}\n", true) . ";\n" . <<<'PHP'
+define('PG_ERP_ENTRY', true);
+define('PG_FUNCTIONS_DIR', $pg_dir);
+function lang($text) {
+	if (!is_array($text)) { return (string) $text; }
+	$out = (string) $text['string'];
+	foreach (array_values((array) $text['vars']) as $i => $value) { $out = str_replace('{var:' . ($i + 1) . '}', (string) $value, $out); }
+	return $out;
+}
+function erp_base_currency() { return 'USD'; }
+function erp_api_invoice_recurrences_ready() {}
+function erp_api_invoice_for_write($id) { return array('id' => $id, 'currency' => 'EUR'); }
+function erp_invoice_recurring_refusal($invoice) { return ''; }
+function erp_invoice_recurrence_of($id) { return null; }
+function erp_invoice_recurring_written_refusal($id) { return ''; }
+function erp_expense_recurring_periods() { return array(1 => 'Every month'); }
+function erp_api_day($day) { return $day; }
+function erp_invoice_recurring_first_refusal($invoice, $first) { return ''; }
+function api_fail($status, $code, $message, $field = null) { echo json_encode(array($code, $message)); exit; }
+function db_items($sql) {
+	if (strpos($sql, 'FROM products') !== false) { return array(array('id' => '5')); }
+	if (strpos($sql, 'FROM currencies') !== false) { return array(); }
+	$row = array('product_id' => '5', 'description' => 'Drop', 'unit_price' => '0', 'unit_price_fine' => '4000', 'line_total' => '0');
+	preg_match('/SELECT (.*?) FROM/s', $sql, $named);
+	return array(($named[1] === '*') ? $row : array_intersect_key($row, array_flip(array_map('trim', explode(',', $named[1])))));
+}
+require $pg_dir . '/includes/erp/money.php';
+require $pg_dir . '/includes/erp/zero_price.php';
+eval($body);
+erp_api_invoices_recurrence(array('id' => 3, 'every_months' => 1, 'first_date' => '2027-01-31', 'mode' => 'issue'));
+PHP
+	);
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same(array('zero_price', 'These lines come to 0.00 EUR: "Drop".'), $run);
+}
+
 // A repeat is asked about when it is started; its runs never are, and one
 // nobody was asked about says what it issued.
 function test_erp_zero_price_asked_when_a_repeat_starts()

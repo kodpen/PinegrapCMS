@@ -126,6 +126,17 @@ function test_ws_change_cover_applied()
 	pg_assert_same(array('A canvas', 'A canvas. 1 text'), $out['said'], 'told without its name, with the texts of its drawing');
 	pg_assert_same(array(90), $out['forgotten'], 'the first file goes when the second cannot be made');
 
+	// A new record, by either kind that makes one.
+	foreach (array('form_id', 'form') as $name) {
+		foreach (array('both' => array('Uploads', 4), 'uploads' => array('Uploads', 4), 'own' => array('Blog', 7)) as $open => $goes) {
+			pg_assert_same(array('check' => '', 'card' => $goes[0], 'save' => '', 'saved' => $goes[1]), $out['new'][$name][$open], $name . ', open: ' . $open);
+		}
+
+		$none = $out['new'][$name]['none'];
+		pg_assert_contains('There is no folder open to visitors', $none['check'], $name . ': neither folder is open');
+		pg_assert_same(array($none['check'], '', 0), array($none['save'], $none['card'], $none['saved']), $name . ': the save refuses as the check does');
+	}
+
 	$apply = pg_test_function_source('ws_change_apply');
 	pg_assert_contains('ws_change_covers_forget($pictures[\'covers\'])', $apply, 'a write that failed');
 	pg_assert_true(strpos($apply, 'ws_change_covers_lay(') < strpos($apply, '$done = ws_change_write('), 'before the write');

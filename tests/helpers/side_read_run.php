@@ -10,7 +10,8 @@
  * argv[1] is JSON in base64: question, turns (each a text, or a list of calls
  * [name, arguments]), count of products, and asides (how many side reads the
  * turns are for, 1 when left out) and no_total (the list does not say how
- * many it has) and guest (somebody outside the team reads the answer). Prints as JSON what each turn was answered, what the request
+ * many it has) and guest (somebody outside the team reads the answer)
+ * and long (the first so many products have a text of 1,200 characters before what stands at its end). Prints as JSON what each turn was answered, what the request
  * was told, the conversation each call of the model was sent (role, content), and the
  * reads the site was asked for.
  *
@@ -34,7 +35,7 @@ set_error_handler(function ($level, $text, $file, $line) {
 $run = json_decode((string) base64_decode($argv[1]), true);
 $told = $reads = array();
 $sent = 0;
-$seen = $turns_seen = array();
+$seen = $turns_seen = $open_offered = array();
 $saved = array('messages' => array());
 
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -80,6 +81,7 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
 	$turn = array_shift($GLOBALS['run']['turns']);
 	$GLOBALS['sent'] += mb_strlen((string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
+	$GLOBALS['open_offered'][] = strpos((string) json_encode($payload['tools'] ?? array()), '"open":{') !== false;
 	$GLOBALS['seen'] = array_column($payload['messages'], 'content');
 	$GLOBALS['turns_seen'][] = array_map(function ($message) {
 		return array($message['role'], (string) ($message['content'] ?? ''));
@@ -107,7 +109,7 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
 
 		return array('tag' => '<#product:' . $id . '>', 'fields' => array(
 			'name'             => 'CGB-' . (35 + $id),
-			'full_description' => '<p>A mug of clay number ' . $id . (in_array($id, array(41, 42), true) ? ', with two years of warranty' : '') . '</p>',
+			'full_description' => '<p>' . (($id <= (int) ($GLOBALS['run']['long'] ?? 0)) ? str_repeat('Clay from Avanos. ', 67) : '') . 'A mug of clay number ' . $id . (in_array($id, array(41, 42), true) ? ', with two years of warranty' : '') . '</p>',
 			'details'          => ($id === 43) ? 'Warranty: 1 year' : 'Hand wash',
 			'meta_description' => 'Mug ' . $id,
 			'meta_keywords'    => 'mug, clay',
@@ -154,4 +156,4 @@ for ($n = 0; $n < (int) ($run['asides'] ?? 1); $n++) {
 	}
 }
 
-echo json_encode(array('told' => $told, 'messages' => array_column($saved['messages'], 'content'), 'turns' => ws_side_read_turns($saved), 'reads' => array_count_values($reads), 'seen' => $seen, 'turns_seen' => $turns_seen, 'sent' => $sent, 'left' => count($run['turns'])), JSON_UNESCAPED_UNICODE);
+echo json_encode(array('told' => $told, 'messages' => array_column($saved['messages'], 'content'), 'turns' => ws_side_read_turns($saved), 'reads' => array_count_values($reads), 'seen' => $seen, 'turns_seen' => $turns_seen, 'sent' => $sent, 'open_offered' => $open_offered, 'left' => count($run['turns'])), JSON_UNESCAPED_UNICODE);

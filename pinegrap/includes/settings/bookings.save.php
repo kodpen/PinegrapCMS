@@ -110,7 +110,7 @@ $booking_unstaffed = pg_booking_settings_unstaffed($booking_service_rows + ($boo
 
 if ($booking_unstaffed && !$booking_need_rows['errors']) {
     foreach (pg_booking_needs_missing($booking_unstaffed, $booking_need_rows['needs'], pg_booking_service_needs(array_keys($booking_known))) as $key) {
-        $liveform->mark_error('booking_service[' . $key . '][alone]', lang('A service no staff member takes needs a room or device: add one under Needs, or let staff members take it.'));
+        $liveform->mark_error('booking_service[' . $key . '][alone]', pg_booking_need_refusal_text('alone'));
         pg_settings_drawer_refused(pg_booking_settings_service_drawer($key));
     }
 }
@@ -314,6 +314,11 @@ if ($booking_staff_remove > 0) {
 
 // A day off keeps new bookings away only: what is booked already is named.
 foreach (pg_booking_settings_time_off_warnings($booking_staff, $booking_written ? $booking_staff_rows : array(), $booking_now) as $booking_warning) {
+    $liveform->add_warning(h($booking_warning));
+}
+
+// Nor does a room or device taken out of use move what is booked in it.
+foreach (pg_booking_resources_left_warnings($booking_resources, $booking_resources_written ? $booking_resource_rows['rows'] : array(), $booking_now) as $booking_warning) {
     $liveform->add_warning(h($booking_warning));
 }
 

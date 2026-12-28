@@ -46,6 +46,20 @@ function test_site_keeper_runs_list_names_the_duty_and_goes_on()
 	pg_assert_same(false, strpos(ws_keeper_runs_html(array(site_keeper_runs_test_run(9)), array('a1' => 'One')), '<select'), 'one duty has nothing to choose');
 }
 
+function test_site_keeper_runs_open_the_one_a_link_leads_to()
+{
+	$names = array('a1' => 'Watch');
+	$runs = array(site_keeper_runs_test_run(9), site_keeper_runs_test_run(8));
+
+	$in = ws_keeper_runs_html($runs, $names, $runs[1]);
+	pg_assert_same(array(2, 1), array(substr_count($in, 'data-ws-keeper-run="'), substr_count($in, 'data-ws-keeper-run="8" open')));
+
+	$older = ws_keeper_runs_html($runs, $names, site_keeper_runs_test_run(3));
+	pg_assert_same(3, substr_count($older, 'data-ws-keeper-run="'));
+	pg_assert_true(strpos($older, 'data-ws-keeper-run="3" open') < strpos($older, 'data-ws-keeper-run="9"'));
+	pg_assert_same(false, strpos(ws_keeper_runs_html($runs, $names), ' open'));
+}
+
 function test_site_keeper_runs_say_what_woke_them()
 {
 	pg_assert_same(array(lang('Woken at its time'), lang('Woken by an event on the site'), lang('Woken by a wake it had set itself'), '', ''), array_map('ws_keeper_run_woke', array('at:5:1798470000', 'event:order:12', 'wake:8', 'person', '')));

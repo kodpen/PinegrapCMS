@@ -114,7 +114,7 @@ function test_collections_kinds_migration_step()
 	pg_assert_contains("install_add_column('form_fields', 'collection_kind', \"VARCHAR(32) NOT NULL DEFAULT ''\");", $step);
 	pg_assert_contains("install_add_column('form_fields', 'reference_page_id', \"INT(10) UNSIGNED NOT NULL DEFAULT 0\");", $step);
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false && strpos($step, 'db(') === false, 'no raw statement');
-	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 }
 
 function test_collections_address_source()

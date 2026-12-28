@@ -121,6 +121,14 @@ function ws_change_chain_followed(&$moves, $types, $row, $record, $own, $positio
         return ws_quote_chain_followed($moves, $row, $record, $own, $position);
     }
 
+    // The next payment of the invoice is laid on what this one leaves open.
+    if (($type === 'erp_invoice') && ($action === 'payment')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+        $moves[$own] = array('at' => (int) $position, 'left' => ws_erp_payment_chain_left((array) ($moves[$own]['left'] ?? array()), (array) $row['fields']));
+
+        return array('error' => '', 'after' => 0);
+    }
+
     if (empty($types[$type]['follows']) || (($action !== 'update') && ($type !== 'return'))) {
         return array('error' => '', 'after' => 0);
     }

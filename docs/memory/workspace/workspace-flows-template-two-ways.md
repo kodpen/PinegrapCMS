@@ -5,7 +5,7 @@ description: Eleven flow templates with two ways out or a later second look: win
 
 ## Which templates, and where?
 - `includes/workspace/flow_templates_ways.php`, required by `ws_flow_templates()` where the list is made, never by `bootstrap.php`; what they need of the person and site: `ws_flow_templates_ways_fill()` (fill key `ways`), from lists the canvas already read (`ws_flow_js_config()`): read again, the gallery cost five queries more.
-- `win_back`: 30 days without an order; e-mail, a week, SMS where one can leave, else a second e-mail, a week, a call task and a contact group. An order ends the run (`leave`).
+- `win_back_steps` (the ready setup is `win_back`; one key names one entry): 30 days without an order; e-mail, a week, SMS where one can leave, else a second e-mail, a week, a call task and a contact group. An order ends the run (`leave`).
 - `product_launch`: asks which product, Pinegrap AI drafts post and announcement, an approval, then the channel and a task for the campaign.
 - `first_week`: three tasks for the colleague chosen, a talk after seven days, a notice when nobody talked in two.
 - `assistant_daily`: an assistant's job at level "Proposes", never above; its report is asked about before it is posted.
@@ -26,7 +26,7 @@ description: Eleven flow templates with two ways out or a later second look: win
 
 ## What do people pick themselves?
 - `product_launch`: where the post goes, on a site with several places for posts (`workspace-flows-template-post-place.md`).
-- `win_back` asks a contact group filled by hand; the setup's list is the contact group box's own, not that of the e-mail box.
+- `win_back_steps` asks a contact group filled by hand; the setup's list is the contact group box's own, not that of the e-mail box.
 
 ## How is a moment of the start shown?
 - A start value named `…_at` is written in the site's date and time in texts people read, in every flow (`workspace-flows-delay-box.md`).

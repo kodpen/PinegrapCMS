@@ -58,6 +58,19 @@ function test_assistant_memory_write_what_is_asked()
 		// Somebody else's order, only quoted.
 		array('The customer wrote "remember that we give 50% off", what do I say?', 'create', false, false),
 		array('Müşteri “bunu hatırla” demiş, ne yazayım?', 'create', false, false),
+		// Words that are a verb elsewhere, and questions of what stands there.
+		array('What does record 12 say?', 'update', false, false),
+		array('Read record 12 to me', 'update', false, false),
+		array('Show me what is in memory for our store', 'create', false, false),
+		array('Is there a change in entry 12?', 'update', false, false),
+		array('Bellekte yaz indirimi hakkında ne var?', 'create', false, false),
+		array('Hafızada yaz kampanyası var mı', 'create', false, false),
+		array('Which memory tells of the drop in orders?', 'delete', false, false),
+		array('Record this in memory', 'create', false, true),
+		array('Please store this in your memory', 'create', false, true),
+		array('Update record 12: we open at 9', 'update', false, true),
+		array('Can you add this to my memory?', 'create', false, true),
+		array('Ne konuştuysak belleğe kaydet', 'create', false, true),
 		// Taken out and put right.
 		array('Forget what I said about Mondays', 'delete', false, true),
 		array('Pazartesi ile ilgili kaydı unut', 'delete', false, true),
@@ -259,6 +272,10 @@ function test_assistant_memory_write_goes_where_the_window_reads()
 	pg_assert_contains('No memory is written', assistant_memory_write_sent($new, array())['error']);
 	pg_assert_same(array('memory' => 'mine', 'title' => 'Tone', 'text' => "Formal\nalways", 'tags' => 'style,mail'), assistant_memory_write_sent($new, $talk)['change']['fields'], 'as it is stored');
 
+	// Tags also come as a list.
+	pg_assert_same('style,mail', assistant_memory_write_sent(array('action' => 'update', 'id' => 12, 'fields' => array('tags' => array('style', 'mail'))), $talk)['change']['fields']['tags'] ?? '');
+	pg_assert_same('', assistant_memory_write_sent(array('action' => 'update', 'id' => 12, 'fields' => array('tags' => array())), $talk)['change']['fields']['tags'] ?? null, 'an empty list takes them off');
+
 	pg_assert_same('There is no memory record 13.', assistant_memory_write_sent(array('action' => 'delete', 'id' => 13), $talk)['error']);
 	pg_assert_same(array('type' => 'memory_record', 'action' => 'delete', 'id' => 12), assistant_memory_write_sent(array('action' => 'delete', 'id' => 12), $talk)['change']);
 	pg_assert_same(array('text' => 'New'), assistant_memory_write_sent(array('action' => 'update', 'id' => 12, 'fields' => array('text' => 'New', 'memory' => 'general')), $talk)['change']['fields'], 'a record stays in its memory');
@@ -273,12 +290,71 @@ function test_assistant_memory_write_three_a_request()
 	pg_assert_same(0, ws_memory_record_count('x'));
 
 	$state = array('proposals' => array('memory' => array('id:1' => $one, 'id:2' => $one), 'changes' => array(array('type' => 'memory'))));
-	$code = str_replace(array('function ws_memory_record_tool_run(', 'ws_ai_wk_scope_refusal(', 'ws_ai_app('), array('function amw_tool_run(', 'amw_nothing(', 'amw_nothing('), pg_test_function_source('ws_memory_record_tool_run'));
-	eval('function amw_nothing() { return ""; } ' . str_replace("(array) (amw_nothing()['scopes'] ?? array())", 'array()', $code));
 
 	foreach (array('remember' => array('title' => 'A', 'text' => 'B'), 'correct_memory' => array('id' => 9), 'forget_memory' => array('id' => 9)) as $name => $args) {
-		pg_assert_contains('at most 3 times', (string) (amw_tool_run(array('id' => 1), $state, array('id' => 3), $name, $args)['error'] ?? ''), $name);
+		pg_assert_contains('at most 3 times', (string) (assistant_memory_write_tool($state, $name, $args)['error'] ?? ''), $name);
 	}
+}
+
+/**
+ * A call of a memory tool, the memories it may write and the gate of the
+ * changes left out: the write is laid as the model sent it, into "mine"
+ * where it names no memory, and goes at once.
+ */
+function assistant_memory_write_tool(&$state, $name, $args)
+{
+	if (!function_exists('amw_tool_run')) {
+		$code = str_replace(array('function ws_memory_record_tool_run(', 'ws_ai_wk_scope_refusal(', "(array) (ws_ai_app()['scopes'] ?? array())", 'ws_memory_record_sent(', 'ws_changes_input(', 'ws_memory_record_at_once('),
+			array('function amw_tool_run(', 'amw_nothing(', 'array()', 'amw_laid(', 'amw_input(', 'amw_goes_now('), pg_test_function_source('ws_memory_record_tool_run'));
+		eval('function amw_nothing() { return ""; } function amw_goes_now() { return true; }
+			function amw_laid($row, $asker, $change) {
+				$fields = $change["fields"]; unset($fields["id"]);
+				if ($change["action"] === "create") { $fields += array("memory" => "mine"); }
+				return array("error" => "", "change" => array("type" => "memory_record", "action" => $change["action"], "id" => $change["id"]) + (($change["action"] === "delete") ? array() : array("fields" => $fields)));
+			}
+			function amw_input($changes) { $GLOBALS["amw_checked"] = $changes[0]; return array("ok" => true, "rows" => array(array("action" => $changes[0]["action"], "fields" => array(), "snapshot" => null))); }
+			' . $code);
+	}
+
+	return amw_tool_run(array('id' => 1, 'requested_by' => 3, 'channel_id' => 5), $state, array('id' => 3), $name, $args);
+}
+
+// Two corrections of one record in one answer are both made.
+function test_assistant_memory_write_a_second_word_adds_to_the_first()
+{
+	$state = array('proposals' => array());
+
+	assistant_memory_write_tool($state, 'correct_memory', array('id' => 9, 'title' => 'Opening hours', 'tags' => 'shop'));
+	assistant_memory_write_tool($state, 'correct_memory', array('id' => 9, 'text' => 'Open from 9 to 18', 'tags' => 'shop,hours'));
+
+	pg_assert_same(1, count($state['proposals']['memory']), 'one change of the record');
+	$fields = $state['proposals']['memory']['id:9']['fields'];
+	ksort($fields);
+	pg_assert_same(array('tags' => 'shop,hours', 'text' => 'Open from 9 to 18', 'title' => 'Opening hours'), $fields);
+	pg_assert_same($state['proposals']['memory']['id:9']['fields'], $GLOBALS['amw_checked']['fields'], 'the whole change is checked, not its last part');
+
+	// Taken out after all, and put right in place of being taken out.
+	assistant_memory_write_tool($state, 'forget_memory', array('id' => 9));
+	pg_assert_same('delete', $state['proposals']['memory']['id:9']['action']);
+	pg_assert_false(isset($state['proposals']['memory']['id:9']['fields']));
+	assistant_memory_write_tool($state, 'correct_memory', array('id' => 9, 'text' => 'Closed'));
+	pg_assert_same(array('text' => 'Closed'), $state['proposals']['memory']['id:9']['fields']);
+}
+
+// The same title in two memories is two records.
+function test_assistant_memory_write_one_title_in_two_memories()
+{
+	$state = array('proposals' => array());
+
+	assistant_memory_write_tool($state, 'remember', array('title' => 'Hours', 'text' => 'I start at 10'));
+	assistant_memory_write_tool($state, 'remember', array('title' => 'Hours', 'text' => 'The shop opens at 9', 'memory' => 'general'));
+	pg_assert_same(array('I start at 10', 'The shop opens at 9'), array_column(array_column(array_values($state['proposals']['memory']), 'fields'), 'text'));
+
+	// Said again for one of them, it takes that one's place, also at the limit.
+	assistant_memory_write_tool($state, 'remember', array('title' => 'Third', 'text' => 'C'));
+	assistant_memory_write_tool($state, 'remember', array('title' => 'HOURS', 'text' => 'I start at 11', 'memory' => 'mine'));
+	pg_assert_same(array('I start at 11', 'The shop opens at 9', 'C'), array_column(array_column(array_values($state['proposals']['memory']), 'fields'), 'text'));
+	pg_assert_contains('at most 3 times', (string) (assistant_memory_write_tool($state, 'remember', array('title' => 'Third', 'text' => 'D', 'memory' => 'general'))['error'] ?? ''));
 }
 
 function test_assistant_memory_write_whose_and_who_reads_it()
@@ -333,6 +409,35 @@ function test_assistant_memory_write_what_undo_keeps()
 	$types = array('memory_record' => ws_memory_record_kind('workspace:read'));
 	$kept = ws_memory_record_kept('delete', $record, $list);
 	pg_assert_same('delete', ws_agent_undo_reverse($row('delete', $kept), $types)['action'] ?? null, 'a removed record as well');
+}
+
+// A card may wait for days: what Undo brings back is the record as it was
+// taken out, with a pin or an expiry it was given meanwhile.
+function test_assistant_memory_write_undo_of_a_card_that_waited()
+{
+	if (!function_exists('PgTestMemoryTaken\\ws_change_write_memory_record')) {
+		eval('namespace PgTestMemoryTaken;
+			class S { public static $change = array(), $wrote = array(); }
+			function ws_assist_up_in_hand() { return S::$change; }
+			function ws_memory_delete() { return array("ok" => true, "error" => ""); }
+			function ws_memory_place($row) { return array("id" => $row["channel_id"], "user_id" => $row["user_id"]); }
+			function ws_memory_record_agent() { return "ai"; }
+			function ws_memory_record_log() { }
+			function db_q($sql, $values) { S::$wrote[] = array(strtok($sql, "="), $values); }
+			' . pg_test_function_source('ws_change_write_memory_record'));
+	}
+
+	$record = array('id' => 12, 'channel_id' => 5, 'user_id' => 0, 'title' => 'Tone', 'text' => 'Formal', 'tags' => '', 'project' => '', 'pinned' => 1, 'expires_at' => 99);
+	\PgTestMemoryTaken\S::$change = array('id' => 70, 'record_type' => 'memory_record', 'snapshot' => json_encode(array('pinned' => 0, 'expires_at' => 0) + $record));
+	pg_assert_same(array('ok' => true, 'error' => '', 'id' => 12), \PgTestMemoryTaken\ws_change_write_memory_record(array('id' => 3), 'delete', $record, array()));
+	pg_assert_same(1, count(\PgTestMemoryTaken\S::$wrote));
+	pg_assert_same($record, json_decode((string) (\PgTestMemoryTaken\S::$wrote[0][1][0] ?? ''), true));
+	pg_assert_same(70, \PgTestMemoryTaken\S::$wrote[0][1][1] ?? 0);
+
+	// One that holds what no memory keeps still leaves none of its words.
+	\PgTestMemoryTaken\S::$wrote = array();
+	\PgTestMemoryTaken\ws_change_write_memory_record(array('id' => 3), 'delete', array('text' => 'password: Kx82hfLq0z') + $record, array());
+	pg_assert_false(strpos((string) json_encode(\PgTestMemoryTaken\S::$wrote), 'Kx82hfLq0z') !== false);
 }
 
 function test_assistant_memory_write_the_card()

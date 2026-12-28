@@ -101,6 +101,7 @@
             var place = fold.querySelector('[data-ws-keeper-run-body]');
 
             body.key = fold.getAttribute('data-ws-keeper-run');
+            fold.setAttribute('data-reads', '');
 
             if (button) {
                 button.disabled = true;
@@ -108,6 +109,8 @@
 
             window.pgTokenFetch(body).then(function (answer) {
                 var fine = answer && (answer.status === 'success');
+
+                fold.removeAttribute('data-reads');
 
                 if (fine) {
                     place.innerHTML = answer.data.html;
@@ -123,6 +126,8 @@
                     fold.querySelector('summary').focus();
                 }
             }, function () {
+                fold.removeAttribute('data-reads');
+
                 if (button) {
                     button.disabled = false;
                     told(root.getAttribute('data-lost'), 'theme-danger');
@@ -169,10 +174,16 @@
 
         // A fold tells its opening to itself alone.
         list.addEventListener('toggle', function (event) {
-            if (event.target.open && event.target.matches('[data-ws-keeper-run]') && !event.target.hasAttribute('data-read')) {
+            if (event.target.open && event.target.matches('[data-ws-keeper-run]') && !event.target.hasAttribute('data-read') && !event.target.hasAttribute('data-reads')) {
                 read(event.target, { action: 'ws_site_keeper_run' });
             }
         }, true);
+
+        // The one a card's link leads to stands open already.
+        list.querySelectorAll('[data-ws-keeper-run][open]:not([data-read])').forEach(function (fold) {
+            read(fold, { action: 'ws_site_keeper_run' });
+            fold.scrollIntoView({ block: 'center' });
+        });
 
         list.addEventListener('click', function (event) {
             var older = event.target.closest('[data-ws-keeper-runs]');

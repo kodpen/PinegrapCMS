@@ -63,16 +63,17 @@ function ws_keeper_run_of($keeper, $id)
  *
  * @param array[] $runs  ws_keeper_runs()
  * @param array   $names duty key => name, ws_keeper_report_duties()
+ * @param int     $open  the run that is drawn open, 0 for none
  * @return string HTML, '' for none
  */
-function ws_keeper_runs_rows_html($runs, $names)
+function ws_keeper_runs_rows_html($runs, $names, $open = 0)
 {
     $html = '';
 
     foreach (array_slice($runs, 0, WS_KEEPER_RUNS_SHOWN) as $run) {
         $key = (string) preg_replace('/^d_/', '', (string) $run['node_id']);
         $pill = ws_assist_card_pill(ws_assist_card_state($run, 1), (string) $run['outcome'], array('pending' => max(1, (int) $run['proposed'] - (int) $run['applied']), 'questions' => 0, 'applied' => (int) $run['applied']));
-        $html .= '<details class="pg-sub-fold" data-ws-keeper-run="' . (int) $run['id'] . '"><summary class="pg-sub-fold-head"><span class="pg-sub-fold-name">' . h($names[$key] ?? lang('A duty that is no longer there')) . '</span>'
+        $html .= '<details class="pg-sub-fold" data-ws-keeper-run="' . (int) $run['id'] . '"' . (((int) $run['id'] === $open) ? ' open' : '') . '><summary class="pg-sub-fold-head"><span class="pg-sub-fold-name">' . h($names[$key] ?? lang('A duty that is no longer there')) . '</span>'
             . '<span class="pg-sub-fold-state pg-tabular">' . h(pg_short_time_text((int) $run['started_at'] ?: (int) $run['created_at'], 'day_and_time')) . '</span>'
             . '<span class="pg-pill pg-tone-' . h($pill['tone']) . '">' . h($pill['label']) . '</span><i class="bi bi-chevron-down pg-sub-fold-chevron" aria-hidden="true"></i></summary>'
             . '<div class="pg-sub-fold-body" data-ws-keeper-run-body aria-live="polite"><p class="pg-text-2 mb-0">' . h(lang('Loading…')) . '</p></div></details>';
@@ -90,10 +91,14 @@ function ws_keeper_runs_rows_html($runs, $names)
  *
  * @param array[] $runs  ws_keeper_runs()
  * @param array   $names duty key => name
+ * @param array|null $open the run a link leads to, drawn open: in its place, or
+ *                       over the list where it is older
  * @return string HTML
  */
-function ws_keeper_runs_html($runs, $names)
+function ws_keeper_runs_html($runs, $names, $open = null)
 {
+    $rows = $runs ? ws_keeper_runs_rows_html($runs, $names, $open ? (int) $open['id'] : 0) : ws_keeper_runs_none_html();
+    $rows = ($open && (strpos($rows, 'data-ws-keeper-run="' . (int) $open['id'] . '"') === false)) ? ws_keeper_runs_rows_html(array($open), $names, (int) $open['id']) . $rows : $rows;
     $options = '<option value="">' . h(lang('All duties')) . '</option>';
 
     foreach ($names as $key => $name) {
@@ -102,7 +107,7 @@ function ws_keeper_runs_html($runs, $names)
 
     return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-runs"><div class="ws-keeper-may-head"><h2 class="pg-title-section mb-0" id="ws-keeper-runs">' . h(lang('Latest runs')) . '</h2>'
         . (($runs && (count($names) > 1)) ? '<select class="pg-input ws-keeper-runs-of" data-ws-keeper-runs-of aria-label="' . h(lang('Show the runs of')) . '">' . $options . '</select>' : '') . '</div>'
-        . '<div class="ws-keeper-allow ws-keeper-kept" data-ws-keeper-run-list data-undo-title="' . h(lang('Undo this run?')) . '" data-undo-message="' . h(lang('Every change of this run that can still be undone goes back as it was.')) . '">' . ($runs ? ws_keeper_runs_rows_html($runs, $names) : ws_keeper_runs_none_html()) . '</div></section>';
+        . '<div class="ws-keeper-allow ws-keeper-kept" data-ws-keeper-run-list data-undo-title="' . h(lang('Undo this run?')) . '" data-undo-message="' . h(lang('Every change of this run that can still be undone goes back as it was.')) . '">' . $rows . '</div></section>';
 }
 
 /**

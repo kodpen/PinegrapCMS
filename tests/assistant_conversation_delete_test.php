@@ -164,6 +164,36 @@ PHP
 	pg_assert_same(array(true, true), $run['taken']);
 }
 
+function test_assistant_conversation_delete_leaves_another_one_begun_since()
+{
+	$run = assistant_conversation_delete_test_run(<<<'PHP'
+$row = ws_conversations_answer($five, array())['data']['rows'][0];
+$asked = array('key' => $row['key'], 'begins' => $row['begins']);
+$out = array('row' => $asked, 'kept' => isset(ws_conversations_answer($five, array())['data']['rows'][1]['begins']), 'same' => isset(ws_conversation_delete($five, $asked)['data']['ask']));
+// Another window begins a new conversation, and its first line is written.
+$pdo->exec("UPDATE ws_channels SET era_floor = 62 WHERE id = 7; INSERT INTO ws_channel_eras (id, channel_id, title, first_message_id, last_message_id) VALUES (6, 7, 'What is new?', 31, 62); INSERT INTO ws_messages (id, channel_id, body) VALUES (400, 7, 'Of the other window')");
+ws_channel_floor_forget();
+$before = all_rows();
+foreach (array($asked, array('yes' => 1) + $asked, array('yes' => 1, 'key' => 'now', 'assistant' => 'ai', 'begins' => 31)) as $request) { $out['said'][] = ws_conversation_delete($five, $request)['message'] ?? 'deleted'; }
+$out['said'][] = ws_conversation_continue($five, array('assistant' => 'claude', 'sent' => 1) + $asked)['message'] ?? 'went on';
+$out['said'][] = ws_conversation_answer($five, $asked)['message'] ?? 'read';
+$out['untouched'] = $before === all_rows();
+$out['now'] = ws_conversation_delete($five, array('key' => 'now-7', 'begins' => 63, 'yes' => 1))['status'];
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('key' => 'now-7', 'begins' => 31), $run['row'], 'the row of now says where its conversation begins');
+	pg_assert_same(array(false, true), array($run['kept'], $run['same']));
+	pg_assert_same(array_fill(0, 5, 'A new conversation was started here since. Open Conversations again to find this one.'), $run['said']);
+	pg_assert_true($run['untouched'], 'the conversation of the other window stays');
+	pg_assert_same('success', $run['now']);
+}
+
 function test_assistant_conversation_delete_takes_what_hangs_on_its_lines()
 {
 	$run = assistant_conversation_delete_test_run(<<<'PHP'
@@ -218,6 +248,27 @@ PHP
 	pg_assert_same(array('a'), $run['pieces']);
 	pg_assert_same(array(7 => array(61 => 9), 8 => array(23 => 1)), $run['asks'], 'the lines the screen was asked on, of this talk alone');
 	pg_assert_same('This conversation is not there any more.', $run['again'], 'said twice it is gone once');
+}
+
+function test_assistant_conversation_delete_counts_no_file_that_is_gone()
+{
+	$run = assistant_conversation_delete_test_run(<<<'PHP'
+$line = function () use ($five) { return ws_conversation_delete($five, array('key' => '3'))['data']['ask']['line']; };
+$out = array($line());
+$pdo->exec('UPDATE ws_messages SET file_id = 15 WHERE id = 23');
+$out[] = $line();
+// Both are deleted for good by somebody else.
+$pdo->exec('DELETE FROM files WHERE id IN (13, 15)');
+$out[] = $line();
+echo json_encode(array_map(function ($line) { preg_match_all('/\d+ file[^,.]*/', $line, $found); return $found[0]; }, $out));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('1 file{suffix:1}'), array('1 file{suffix:1}', '1 file{suffix:1} used elsewhere'), array()), $run);
 }
 
 function test_assistant_conversation_delete_takes_all_parts_but_a_shared_one()
@@ -384,6 +435,39 @@ PHP
 	pg_assert_same(array(array(901), 'Late'), $run['late']);
 }
 
+function test_assistant_conversation_delete_with_no_request_leaves_what_names_none()
+{
+	$run = assistant_conversation_delete_test_run(<<<'PHP'
+// 0 is "no request": a job's change over the API, a page proposal made
+// without one, a tool run with its form. Row 1 and 2 of each stand elsewhere.
+$pdo->exec("CREATE TABLE ws_mcp_calls (id INTEGER PRIMARY KEY, request_id INT DEFAULT 0, message_id INT DEFAULT 0, arguments TEXT DEFAULT 'typed');
+DELETE FROM ws_ai_changes;
+INSERT INTO ws_ai_changes (id, request_id, channel_id, message_id, status) VALUES (1, 0, 30, 300, 'pending'), (2, 0, 17, 0, 'dismissed'), (3, 0, 7, 26, 'pending'), (4, 0, 7, 26, 'applied'), (5, 3, 30, 0, 'failed'), (6, 5, 30, 300, 'pending');
+INSERT INTO design_proposals (id, request_id, message_id, status) VALUES (1, 0, 300, 'pending'), (2, 0, 0, 'dismissed'), (3, 0, 26, 'pending'), (4, 0, 26, 'applied'), (5, 3, 0, 'pending'), (6, 5, 300, 'pending');
+INSERT INTO ws_mcp_calls (id, request_id, message_id) VALUES (1, 0, 300), (2, 0, 0), (3, 0, 26), (4, 5, 300), (5, 3, 0)");
+$state = function () { return array(ids('ws_ai_changes'), ids('design_proposals'), ids('ws_mcp_calls', "arguments = 'typed'"), ids('ws_ai_requests', "note_text = 'words'")); };
+$part = ws_conversation_delete_parts($five, '3');
+$out = array('nothing' => array(ws_conversation_delete_requests(array()), ws_conversation_delete_file_ids(array(), array())));
+// Lines nobody asked anything on, then a lot with the request alone.
+ws_conversation_delete_lines($five, $part[0], array(26, 27), $part);
+$out['no request'] = $state();
+ws_conversation_delete_lines($five, $part[0], array(23), $part);
+$out['a request'] = $state();
+$out['calls'] = ids('ws_mcp_calls');
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array()), $run['nothing'], 'no line has no request and no file');
+	pg_assert_same(array(array(1, 2, 4, 5, 6), array(1, 2, 4, 5, 6), array(1, 2, 4, 5), array(1, 2, 3, 4, 5)), $run['no request'], 'only what stands on its own lines goes');
+	pg_assert_same(array(array(1, 2, 4, 6), array(1, 2, 4, 6), array(1, 2, 4), array(1, 2, 4, 5)), $run['a request'], 'what its own request made goes, on whatever line');
+	pg_assert_same(array(1, 2, 3, 4, 5), $run['calls'], 'a call stays as a row');
+}
+
 /** The other readers of a talk (includes/fn/privacy_own_talks.php), the folder's deletion told in $GLOBALS. */
 function assistant_conversation_delete_test_account($scenario)
 {
@@ -425,7 +509,10 @@ $used = $sum();
 $locked = array('ai');
 $ai_on = 0;
 $out = array('nobody' => pg_privacy_own_talks_erase(array(0, -5, 'x'), true), 'dry' => pg_privacy_own_talks_erase(array('5', 5), false), 'left' => count(ids('ws_channels')));
+$pdo->exec("INSERT INTO ws_ai_changes (id, request_id, channel_id, message_id) VALUES (50, 0, 30, 300); INSERT INTO design_proposals (id, request_id, message_id) VALUES (50, 0, 300)");
 $out['done'] = pg_privacy_own_talks_erase(array(5), true);
+$out['no request'] = array(ids('ws_ai_changes', 'id = 50'), ids('design_proposals', 'id = 50'));
+$pdo->exec('DELETE FROM ws_ai_changes WHERE id = 50; DELETE FROM design_proposals WHERE id = 50');
 $out['rest'] = array(ids('ws_channels'), ids('ws_messages'), ids('ws_channel_eras'), $kept() === $before, $sum() === $used, $folders, $closed_folders);
 $out['stopped'] = db_value('SELECT status FROM ws_ai_requests WHERE id = 8');
 $out['again'] = pg_privacy_own_talks_erase(array(5), true);
@@ -449,10 +536,50 @@ PHP
 	pg_assert_same(array(0, 4, 5), array($run['nobody'], $run['dry'], $run['left']), 'no account, no talk; the dry run counts and deletes nothing');
 	pg_assert_same(4, $run['done']);
 	pg_assert_same(array(array(17, 30), array(41, 55, 300), array(5), true, true, array(70, 80, 90), array(70, 80, 90)), $run['rest'], 'its talks whole, with an assistant that is off too; another person\'s, a channel and the token sums stay');
+	pg_assert_same(array(array(50), array(50)), $run['no request'], 'a proposal elsewhere that names no request stays');
 	pg_assert_same('cancelled', $run['stopped'], 'a run holds nothing up');
 	pg_assert_same(0, $run['again']);
 	pg_assert_same(array(array('why', 'why', 'why'), array('why', 'why', 'why'), array('why', 'why', '')), $run['reasons'], 'an applied change keeps its reason; an erasure empties it, of that person\'s talks alone');
 	pg_assert_same(array('', 'told'), $run['summaries'], 'so is the summary of a page proposal');
+}
+
+// What an assistant wrote or wanted to write into the person's own memory is
+// kept in the change records too: an erasure takes the words from there.
+function test_assistant_conversation_delete_erasure_takes_own_memory_words()
+{
+	$run = assistant_conversation_delete_test_account(<<<'PHP'
+$pdo->exec("DELETE FROM ws_ai_changes; ALTER TABLE ws_ai_changes ADD COLUMN requested_by INT DEFAULT 5; ALTER TABLE ws_ai_changes ADD COLUMN action TEXT DEFAULT 'create'; ALTER TABLE ws_ai_changes ADD COLUMN fields TEXT DEFAULT '[]'; ALTER TABLE ws_ai_changes ADD COLUMN snapshot TEXT; ALTER TABLE ws_ai_changes ADD COLUMN decided_by INT DEFAULT 0; ALTER TABLE ws_ai_changes ADD COLUMN error TEXT DEFAULT ''");
+$add = function ($id, $by, $status, $memory, $snapshot, $type = 'memory_record') use ($pdo) {
+	$fields = array(array('name' => 'title', 'from' => '', 'to' => 'OWN-WORDS'));
+	if ($memory !== '') { $fields[] = array('name' => 'memory', 'from' => '', 'to' => $memory); }
+	$pdo->prepare('INSERT INTO ws_ai_changes (id, request_id, channel_id, message_id, requested_by, status, record_type, fields, snapshot) VALUES (?, 5, 30, 300, ?, ?, ?, ?, ?)')->execute(array($id, $by, $status, $type, json_encode($fields), $snapshot ? json_encode($snapshot) : null));
+};
+$add(1, 5, 'applied', 'mine', null);
+$add(2, 5, 'pending', 'mine', null);
+$add(3, 5, 'applied', '', array('channel_id' => 0, 'user_id' => 5, 'text' => 'OWN-WORDS'));
+$add(4, 5, 'applied', 'general', null);
+$add(5, 5, 'pending', '', array('channel_id' => 30, 'user_id' => 0));
+$add(6, 6, 'pending', 'mine', null);
+$add(7, 5, 'applied', 'mine', null, 'order');
+$add(8, 5, 'applying', 'mine', null);
+$left = function () { return array(array_map('intval', db_values("SELECT id FROM ws_ai_changes WHERE fields LIKE '%OWN-WORDS%' OR snapshot LIKE '%OWN-WORDS%' ORDER BY id")), db_values('SELECT status FROM ws_ai_changes ORDER BY id')); };
+pg_privacy_own_talks_erase(array(5), true);
+pg_privacy_own_talks_erasure(array(5), false);
+$out = array('before' => $left());
+pg_privacy_own_talks_erasure(array(0, 5), true);
+$out['after'] = $left();
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$status = array('applied', 'pending', 'applied', 'applied', 'pending', 'pending', 'applied', 'applying');
+	pg_assert_same(array(array(1, 2, 3, 4, 5, 6, 7, 8), $status), $run['before'], 'a deletion and a dry run touch no change record');
+	$status[1] = 'dismissed';
+	pg_assert_same(array(array(4, 5, 6, 7, 8), $status), $run['after'], 'a shared memory\'s, another person\'s, another record\'s and one being written stay');
 }
 
 function test_assistant_conversation_delete_sweeps_only_accounts_that_are_gone()

@@ -1,12 +1,12 @@
 ---
 name: assistant-memory-writes
-description: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, what the card keeps, the Site Log line
+description: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, the Site Log line
 ---
 
 ## With which tools does an assistant write?
 - `remember`, `correct_memory`, `forget_memory` (`includes/workspace/assistant_memory_write.php`), the same for Pinegrap AI and a model assistant. Claude sends the same writes in `changes` of its answer, kind `memory_record`.
 - Each is a change of the kind `memory_record`, through the one proposal gate. Memory: `mine`, `channel` or `general`, those the window reads (`assistant-memory-digest.md`), written with `ws_memory_can_write()` of the person asked for.
-- Three writes a request (`WS_MEMORY_RECORD_WRITES`), corrections, removals and the older kind `memory` counted.
+- Three writes a request (`WS_MEMORY_RECORD_WRITES`), corrections, removals and the older kind `memory` counted. A second correction of one record in one answer adds its fields to the first and counts once; one title kept in two memories is two writes (`ws_memory_record_tool_run()`).
 - No chain takes one (`ws_changes_input()`), no application, flow or leave for a job proposes or applies one. The kind `memory` stays: a card that adds to a channel's memory, another channel's too; always pressed (`ask_always`).
 
 ## When is it written at once, and when does a card ask?
@@ -16,6 +16,7 @@ description: How an assistant writes the three memories: remember, correct_memor
 - The general memory: at once only when a plain sentence names it and asks (no question, no "not"), and the person said the content; else the card.
 - Architect (2026-12-27): once the person's own plans or a record of their memory were read in the conversation (`own_plans_read`, `own_memory_read`), a place others read is written by a card alone (`assistant-writes-at-once.md`).
 - Architect (2026-12-27): once words from outside the team were read, a channel's memory takes at once only what the person said, asked for or not: `assistant-memory-outside.md`.
+- A question of what the memory holds ("What does record 12 say?", "Bellekte … var mı?") asks for no write, and "record", "store", "change" count as verbs only where they are used as one.
 - Removing asks for words of removing. Turkish and English words; in another language a card asks.
 - Not caught: a customer's words pasted without quotes read as the person's own.
 
@@ -24,14 +25,9 @@ description: How an assistant writes the three memories: remember, correct_memor
 - No decision line is posted: no record's text stands in a channel's messages.
 - A card of this kind is told to no request whose answer others read, and a person's own to no application without `memory:read` (`ws_memory_record_sees()`): `read_card` and the told turns ask it.
 
-## What does Undo bring back?
-- For 7 days, whoever pressed or nobody: `ws_agent_undo_always()`. A new record goes, a corrected one gets its words back, a removed one is back under its number with its dates and writer (from the change's `snapshot`). Not where somebody changed it since.
-- A record that held a secret leaves none of its words on the card, so it has no Undo (`ws_memory_record_kept()`).
-- After the 7 days `ws_memory_sweep()` empties the change of its words.
-
 ## What does the Site Log say?
 - One line a write and one an Undo: the assistant, the person, the record's number and title, added, corrected or removed. Never the text; for a person's own record and a channel's that is not public the number alone (`ws_api_memory_log_line()`).
 
 Tests: `tests/assistant_memory_write_test.php`.
 
-Related: assistant-memory-switch-off.md, channel-memory-secrets.md, agent-risk-tiers.md, ui/assistant-panel-cards.md
+Related: assistant-memory-undo.md, assistant-memory-switch-off.md, channel-memory-secrets.md, agent-risk-tiers.md, ui/assistant-panel-cards.md

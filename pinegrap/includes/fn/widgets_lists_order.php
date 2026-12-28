@@ -979,7 +979,7 @@ function pg_sw_list_order_proof_rows($proofs)
             '__proof_answer_note'      => (string)$proof['answer_note'],
             '__proof_answer_note_html' => nl2br(h((string)$proof['answer_note'])),
             '__proof_page_url'         => (string)$proof['page_url'],
-            '__proof_page_label'       => ((string)$proof['page_url'] !== '') ? pg_order_proof_open_label((string)$proof['state']) : '',
+            '__proof_page_label'       => ((string)$proof['page_url'] !== '') ? pg_order_proof_open_label((string)$proof['state'], !isset($proof['open']) || $proof['open']) : '',
         );
     }
     return array('order.proofs' => array(0 => $rows));

@@ -42,17 +42,23 @@ function pg_import_user_by_email($email)
 
 /**
  * Why the writer skips an author for its address, '' when the address is
- * free: none or not valid, or a user holds it. The dry run asks it too.
+ * free: none or not valid, or a user holds it. The dry run asks it too, and
+ * there also of the authors the file named before.
  *
  * @param array $item
+ * @param array $import
  * @return string
  */
-function pg_import_precheck_user($item)
+function pg_import_precheck_user($item, $import = array())
 {
     $email = pg_email_one_spelling(trim((string) (((array) ($item['data'] ?? array()))['email'] ?? '')));
 
     if (!validate_email_address($email)) {
         return lang('The author has no valid e-mail address.');
+    }
+
+    if (pg_import_check_address_held($import, 'user', $email)) {
+        return lang('An author before it in the file has the same e-mail address.');
     }
 
     if (pg_import_user_by_email($email) > 0) {

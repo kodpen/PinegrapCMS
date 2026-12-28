@@ -9,7 +9,7 @@ module: image_editor
 - The chosen dot is ringed (`.pgie-dot.on`); the last dot is the colour input (`.pgie-dot.pgie-any`), ringed when the colour is in neither row. `opts.transparent` puts none first as a checker dot. Drawing line 15 (`image-editor-panel-drawing.md`).
 
 ## How does it behave?
-- A dot picks at once (`pick(color, false)`); the colour input picks live while it moves, one undo step, and once more on its change. The arrows move along the dots.
+- A dot picks at once (`pick(color, false)`); the colour input picks live while it moves, one undo step, and once more on its change, which makes no step of its own. The arrows move along the dots.
 - The code is typed with or without the hash, six or three digits (`M.hexParse()`, in the model's `PANEL` section); anything else puts the shown code back. The field shows `M.hexText()`: empty for none or a colour that is not a hex code. The field is named by the control's label for a screen reader: no label of its own.
 - The eyedropper is the last button of the palette row (`image-editor-eyedropper.md`). `opts.custom: false` leaves the colour input and it out. The callers and their `pick` did not change.
 

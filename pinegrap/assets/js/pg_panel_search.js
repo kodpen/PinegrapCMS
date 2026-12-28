@@ -97,20 +97,33 @@
     // with a key match only when the key is a whole word of them or at least
     // four letters long: the short abbreviation keys ('ad', 'ip', 'kis')
     // would otherwise match every longer word that begins with them ('adres',
-    // 'ipek', 'kisayol').
+    // 'ipek', 'kisayol'). The screen's own name matches as a key does, from
+    // its start: what a menu says is what people type.
     function screenRank(typed, screen) {
         var words = window.pgFoldTR(typed);
-        var found = false;
 
         if (words === '') {
             return -1;
         }
 
+        // A settings section reads "Settings - Mail": its name is what
+        // follows, or "set" would find every section there is.
+        var label = window.pgFoldTR(screen.label);
+        var parts = label.split(' - ');
+        var name = parts[parts.length - 1];
+
+        if ((name === words) || (label === words)) {
+            return 0;
+        }
+
+        var starts = (name.indexOf(words) === 0) || ((parts.length > 1) && (words.indexOf(parts[0] + ' ') === 0) && (label.indexOf(words) === 0));
+        var found = starts;
+
         for (var i = 0; i < screen.keys.length; i++) {
             var key = window.pgFoldTR(screen.keys[i]);
 
             if (key === words) {
-                return 0;
+                return 1;
             }
 
             if ((key.indexOf(words) === 0)
@@ -123,7 +136,7 @@
             return -1;
         }
 
-        return (window.pgFoldTR(screen.label).indexOf(words) === 0) ? 1 : 2;
+        return (starts || (label.indexOf(words) === 0)) ? 2 : 3;
     }
 
     // The screens the words find, the best first, else in the order the

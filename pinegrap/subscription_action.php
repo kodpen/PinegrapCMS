@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What a signed-in customer does with one of their subscriptions from the
- * my_account widget's subscriptions section: pause, resume, cancel at the
- * end of the paid period, or open the payment service's card page
+ * my_account widget's subscriptions section: pause, resume, skip the next
+ * delivery, cancel at the end of the paid period, or open the payment service's card page
  * (pg_subscription_customer_action(), includes/fn/subscriptions_account.php),
  * or choose the address its renewals are delivered to
  * (pg_subscription_address_customer_change()).
@@ -32,7 +32,7 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
 
 validate_token_field();
 
-pg_request_single_values(array('id', 'action', 'send_to', 'entry_id'));
+pg_request_single_values(array('id', 'action', 'send_to', 'entry_id', 'day'));
 
 $subscription_user_id = (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? (int) USER_ID : 0;
 
@@ -62,7 +62,9 @@ $subscription_result = pg_subscription_customer_action(
     $subscription_user_id,
     (int) ($_POST['id'] ?? 0),
     (string) ($_POST['action'] ?? ''),
-    URL_SCHEME . HOSTNAME_SETTING . $subscription_send_to
+    URL_SCHEME . HOSTNAME_SETTING . $subscription_send_to,
+    null,
+    $_POST['day'] ?? null
 );
 
 if ($subscription_result['result'] === 'redirect') {
@@ -78,6 +80,8 @@ switch ($subscription_result['result']) {
         $subscription_messages = array(
             'pause'  => lang('Your subscription has been paused.'),
             'resume' => lang('Your subscription has been resumed.'),
+            'skip'   => lang('Your next delivery is skipped. The date of the next charge is shown with the subscription.'),
+            'unskip' => lang('The skip is taken back. The date of the next charge is shown with the subscription.'),
             'cancel' => lang('Your subscription has been cancelled. No further charges will be made.'),
         );
         $subscription_notices->add_notice(h($subscription_messages[(string) $_POST['action']]));

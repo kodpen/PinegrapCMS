@@ -173,7 +173,8 @@ function ws_message_payloads($viewer, $rows)
 {
 	return array_map(function ($row) use ($viewer) {
 		return array('id' => $row['id'], 'mine' => ($row['sender_kind'] === 'user') && ((int) $row['sender_id'] === $viewer['id']), 'kind' => ($row['sender_kind'] === 'system') ? 'system' : 'message',
-			'html' => h($row['body']), 'timestamp' => $row['created_at'], 'deleted' => (int) $row['deleted_at'] > 0, 'can_edit' => true, 'can_react' => true, 'raw' => $row['body']);
+			'html' => h($row['body']), 'timestamp' => $row['created_at'], 'deleted' => (int) $row['deleted_at'] > 0, 'can_edit' => true, 'can_react' => true, 'raw' => $row['body'],
+			'file_gone' => isset($GLOBALS['gone_files'][(int) $row['id']]) ? array('name' => $GLOBALS['gone_files'][(int) $row['id']]) : null);
 	}, $rows);
 }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
