@@ -610,7 +610,7 @@ function pg_booking_customer_view_rows($rows, $now)
                 'id' => (int) $row['id'], 'service' => (string) $row['service_name'], 'status' => $status,
                 'status_label' => pg_booking_customer_status_label($status),
                 'tone' => isset($tones[$status]) ? $tones[$status] : 'secondary',
-                'details' => $times['date'] . ' ' . $times['time']
+                'details' => $times['date'] . ' ' . pg_booking_with_zone($times['time'], $times['zone'])
                     . (((string) $row['staff_name'] !== '') ? ' · ' . (string) $row['staff_name'] : '')
                     . (($resources !== '') ? ' · ' . $resources : '')
                     . (($deposit !== '') ? ' · ' . $deposit : ''),
