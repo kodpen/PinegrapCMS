@@ -165,6 +165,22 @@ function test_list_import_run_drops_a_line_cut_short()
 	list_import_run_test_clean($token);
 }
 
+// A server that fixes max_execution_time ends the request with its own bare
+// error page: the import stops itself before that, between two rows.
+function test_list_import_run_stops_before_the_servers_time_is_over()
+{
+	pg_assert_false(pg_list_run_time_over(20.0, 30), 'time left');
+	pg_assert_true(pg_list_run_time_over(21.0, 30), 'three tenths are kept for the end of the file and the answer');
+	pg_assert_false(pg_list_run_time_over(500.0, 0), 'no limit');
+	pg_assert_false(pg_list_run_time_over(500.0, 9999), 'a limit the import could raise');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
+	$next = substr($source, (int) strpos($source, 'function pg_list_run_next('), 2600);
+
+	pg_assert_contains("\$run['token'] !== ''", $next, 'only a run that can be continued stops');
+	pg_assert_true(strpos($next, 'pg_list_run_time_over(') > strpos($next, 'fgets('), 'and not once the last row is done');
+}
+
 function test_list_import_run_is_one_requests_at_a_time()
 {
 	$token = list_import_run_test_token('lock');
