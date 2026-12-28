@@ -1133,19 +1133,18 @@ function pg_legal_documents_enabled()
 }
 
 /**
- * Whether a site installed from a starter site begins with the checkout
- * documents switched on. Turkish distance-selling rules require both
- * documents, so a Turkish starter site starts with them; its template
- * columns stay empty and read the built-in templates. Any other
- * language, and a restored backup (no starter language), starts off, as an
- * upgrade does.
+ * Whether a new site begins with the checkout documents switched on. Turkish
+ * distance-selling rules require both documents of a seller in Türkiye, so a
+ * site there starts with them, whatever its language; its template columns
+ * stay empty and read the built-in templates. Any other country, and a
+ * restored backup (no country), starts off, as an upgrade does.
  *
- * @param string $starter_language  the starter site's language, '' for a backup
+ * @param string $country  the new site's two-letter country code, '' for a backup
  * @return bool
  */
-function pg_legal_documents_on_for_new_site($starter_language)
+function pg_legal_documents_on_for_new_site($country)
 {
-    return strtolower(trim((string) $starter_language)) === 'tr';
+    return strtoupper(trim((string) $country)) === 'TR';
 }
 
 /**
@@ -2198,7 +2197,7 @@ function pg_legal_withdrawal_deadline(array $windows)
  *
  * Only recipients with goods to ship count (an order of downloads or services
  * alone has no delivery to start the period). A cancelled order has none, nor
- * has one whose goods carry no right of withdrawal by today's marks
+ * has one whose goods carry no right of withdrawal today
  * (pg_withdrawal_line_exempt()).
  * Each delivery's window is the returns flow's (pg_return_delivery_state()),
  * so the arrival dates of its parcels count: a known delivery once every

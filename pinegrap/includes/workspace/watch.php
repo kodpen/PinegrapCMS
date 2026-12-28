@@ -1712,7 +1712,8 @@ function ws_events_switch_starts($rule, $event_id, $event, $payload)
  * What the placeholders of an action started by an event become, for the
  * action's creator: the event's name, the record's tag, its link and name,
  * a form's fields, the customer, an order's amount and status. Each is
- * filled only where the creator may see the record.
+ * filled only where the creator may see the record; in place of a name
+ * withheld or missing stands the kind's own word (ws_events_title_word()).
  *
  * @param array  $viewer the creator
  * @param string $event
@@ -1724,11 +1725,12 @@ function ws_events_fill_values($viewer, $event, $payload)
     $catalog = ws_events_catalog();
     list($type, $id) = ws_events_record_of($event, $payload);
     $info = $catalog[$event] ?? null;
+    $word = ws_events_title_word($event, $type, (string) ($info['record'] ?? ''));
     $values = array(
         '{{event}}'         => $info ? (string) $info['label'] : (string) $event,
         '{{record}}'        => '',
         '{{record_link}}'   => '',
-        '{{record_title}}'  => '',
+        '{{record_title}}'  => $word,
         '{{form_fields}}'   => '',
         '{{customer}}'      => '',
         '{{amount}}'        => '',
@@ -1745,7 +1747,7 @@ function ws_events_fill_values($viewer, $event, $payload)
         }
 
         $values['{{record}}'] = (($type !== '') && ($id > 0)) ? '<#' . $type . ':' . $id . '>' : '';
-        $values['{{record_title}}'] = (string) ($payload['flow_name'] ?? '');
+        $values['{{record_title}}'] = ((string) ($payload['flow_name'] ?? '') !== '') ? (string) $payload['flow_name'] : $word;
         $values['{{message}}'] = trim((string) ($payload['box'] ?? '') . ': ' . (string) ($payload['sentence'] ?? ''), ': ');
 
         return $values;
@@ -1768,7 +1770,7 @@ function ws_events_fill_values($viewer, $event, $payload)
         return $values;
     }
 
-    $values['{{record_title}}'] = (string) $ref['label'];
+    $values['{{record_title}}'] = (trim((string) $ref['label']) !== '') ? (string) $ref['label'] : $word;
     $values['{{record_link}}'] = ws_events_absolute_url($ref['url']);
 
     switch ($type) {
@@ -1807,6 +1809,64 @@ function ws_events_fill_values($viewer, $event, $payload)
     }
 
     return $values;
+}
+
+/**
+ * What {{record_title}} reads where the name is withheld from the action's
+ * creator or there is none: the word of the record's kind, "a contact",
+ * "an order". It goes by the event and the kind alone, so a record withheld,
+ * one deleted since and one the event never found read the same. Where the
+ * title is not the tagged record's name (a failed run's flow, a request, an
+ * e-mail's subject) the word is that thing's. Pure.
+ *
+ * @param string $event
+ * @param string $type   the kind of the event's record (ws_events_record_of()), '' when it has none
+ * @param string $record the kind the catalogue gives the event, '' for an event about no record
+ * @return string '' for an event about no record
+ */
+function ws_events_title_word($event, $type, $record)
+{
+    switch ((string) $event) {
+        case 'workspace.flow.run.failed':
+            return lang('a flow');
+        case 'workspace.approval.decided':
+            return lang('an approval request');
+        case 'workspace.mail.received':
+            return lang('a message');
+    }
+
+    $kind = ((string) $type !== '') ? (string) $type : (string) $record;
+
+    return ($kind !== '') ? ws_tag_neutral_label($kind, 0) : '';
+}
+
+/**
+ * A text whose {{record_title}} is about to be filled with the word of the
+ * record's kind (ws_events_title_word()): the word written in, its first
+ * letter upper-cased, where the placeholder opens the text, a line or a
+ * sentence; the others are left to be filled. Filled with a name, the text
+ * is as it was.
+ *
+ * @param string $text
+ * @param string $title   what {{record_title}} becomes
+ * @param string $event
+ * @param array  $payload
+ * @return string
+ */
+function ws_events_title_opening($text, $title, $event, $payload)
+{
+    $title = (string) $title;
+    $record = (string) (ws_events_catalog()[$event]['record'] ?? '');
+
+    if (($title === '') || ($title !== ws_events_title_word($event, ws_events_record_of($event, $payload)[0], $record))) {
+        return (string) $text;
+    }
+
+    $opening = pg_initials_upper(mb_substr($title, 0, 1)) . mb_substr($title, 1);
+
+    return (string) preg_replace_callback('/(^\s*|\n\s*|[.!?]\s+)\{\{record_title\}\}/', function ($match) use ($opening) {
+        return $match[1] . $opening;
+    }, (string) $text);
 }
 
 /**
@@ -1851,8 +1911,8 @@ function ws_events_absolute_url($url)
  * the action's creator: the task or the channel tagged, its name and link,
  * the status the task moved to or how the request ended, who did it, and a
  * guest's name and words. The name and the link only where the creator may
- * read the record or the channel; the tag is drawn for each reader by their
- * own rights.
+ * read the record or the channel, else the word $values came with; the tag
+ * is drawn for each reader by their own rights.
  *
  * @param array      $viewer  the creator
  * @param string     $event
@@ -1864,9 +1924,10 @@ function ws_events_absolute_url($url)
 function ws_events_own_values($viewer, $event, $payload, $values, $ref)
 {
     $known = $ref && $ref['known'];
+    $word = $values['{{record_title}}'];
 
     if ($known) {
-        $values['{{record_title}}'] = (string) $ref['label'];
+        $values['{{record_title}}'] = (trim((string) $ref['label']) !== '') ? (string) $ref['label'] : $word;
         $values['{{record_link}}'] = ws_events_absolute_url($ref['url']);
     }
 
@@ -1894,7 +1955,7 @@ function ws_events_own_values($viewer, $event, $payload, $values, $ref)
         : '';
 
     if ($event === 'workspace.approval.decided') {
-        $values['{{record_title}}'] = (string) ($payload['title'] ?? '');
+        $values['{{record_title}}'] = (trim((string) ($payload['title'] ?? '')) !== '') ? (string) $payload['title'] : $word;
         $values['{{record_link}}'] = $link;
         $values['{{record_status}}'] = (string) (ws_events_approval_outcomes()[(string) ($payload['status'] ?? '')] ?? '');
 
@@ -1905,7 +1966,7 @@ function ws_events_own_values($viewer, $event, $payload, $values, $ref)
 
     // An e-mail: who wrote and the subject; its text stays on the card.
     if ($event === 'workspace.mail.received') {
-        $values['{{record_title}}'] = (string) ($payload['subject'] ?? '');
+        $values['{{record_title}}'] = (trim((string) ($payload['subject'] ?? '')) !== '') ? (string) $payload['subject'] : $word;
         $values['{{customer}}'] = (string) ($payload['customer'] ?? '');
 
         return $values;

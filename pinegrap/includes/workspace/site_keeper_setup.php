@@ -170,7 +170,8 @@ function ws_keeper_setup_assistants($viewer)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
             // Only one whose test holds is not refused.
             $one['passed'] = true;
-            $one['notes'] = ws_keeper_outside_notes();
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+            $one['notes'] = ws_keeper_outside_notes(ws_keeper_second_assistant((string) $key, time()) !== '');
             $one['cannot'] = ws_keeper_outside_ready_not(array_keys(ws_keeper_outside_readable((string) $key, $viewer)));
         }
 

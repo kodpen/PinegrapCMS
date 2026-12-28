@@ -225,7 +225,7 @@ function pg_order_untaxed_recipients($order_id, $addresses = null, $discount = n
         return array();
     }
 
-    $order = db_item("SELECT status, tax_exempt" . (pg_vat_order_ready() ? ', vat_id' : '') . " FROM orders WHERE id = '" . $order_id . "'");
+    $order = db_item("SELECT status, tax_exempt" . (pg_vat_order_ready() ? ', vat_id' : '') . (pg_schema_has('orders', 'follows_order_id') ? ', follows_order_id' : '') . " FROM orders WHERE id = '" . $order_id . "'");
 
     if (!is_array($order) || ((string) $order['status'] !== 'incomplete')) {
         return array();
@@ -233,7 +233,13 @@ function pg_order_untaxed_recipients($order_id, $addresses = null, $discount = n
 
     $addresses = ($addresses === null) ? pg_order_tax_addresses() : $addresses;
     $mode = pg_vat_order_tax_mode($order['tax_exempt'], (string) ($order['vat_id'] ?? ''));
-    $exempt_places = pg_checkout_exempt_places($mode, $order_id);
+    // An exchange stands on the first order's exemption, line by line, not on
+    // the certificates of today.
+    $follows = ($mode === 'exempt') && ((int) ($order['follows_order_id'] ?? 0) > 0);
+    $taxed = $follows ? array_flip(array_map('intval', array_column(array_filter((array) db_items("SELECT ship_to_id, tax_total FROM order_items WHERE order_id = '" . $order_id . "'"), function ($line) {
+        return (int) $line['tax_total'] > 0;
+    }), 'ship_to_id'))) : array();
+    $exempt_places = $follows ? null : pg_checkout_exempt_places($mode, $order_id);
     $today = date('Y-m-d');
     $site_country = (string) pg_erp_store_country();
     $recipients = array();
@@ -244,7 +250,7 @@ function pg_order_untaxed_recipients($order_id, $addresses = null, $discount = n
         $list_country = '';
         $zone_rate = pg_tax_rate_for_buyer_address($country, (string) ($address['state'] ?? ''), $today, $list_country);
 
-        $its_mode = pg_tax_mode_at($mode, $exempt_places, $country, (string) ($address['state'] ?? ''));
+        $its_mode = isset($taxed[(int) $ship_to['id']]) ? 'taxed' : pg_tax_mode_at($mode, $exempt_places, $country, (string) ($address['state'] ?? ''));
 
         // Its goods can only make it pay: without them it is no candidate either.
         if (pg_recipient_pays_no_tax($its_mode, (int) $ship_to['id'], $country, $site_country, $zone_rate, array())) {

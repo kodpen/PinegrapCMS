@@ -42,6 +42,15 @@ function test_site_keeper_kept_names_every_act_of_its_own()
 	}
 }
 
+function test_site_keeper_kept_shows_the_single_changes_after_words_from_outside()
+{
+	$entry = array('name' => 'stock.update.quantity', 'from' => 0, 'to' => 500, 'words' => 'between 0 and 500');
+	$duty = site_keeper_kept_test_duty(array('areas' => array('products' => 'apply'), 'tier3' => array('stock.update.quantity'), 'alone' => array($entry)));
+
+	pg_assert_contains(h(ws_keeper_alone_text($entry)), ws_keeper_allow_facts_html(array('id' => 1), $duty, ws_keeper_kept_acts($duty)));
+	pg_assert_same(false, strpos(ws_keeper_allow_facts_html(array('id' => 1), $duty, null), h(ws_keeper_alone_text($entry))), 'its switches say it on the step "Permission"');
+}
+
 function test_site_keeper_kept_history_tells_what_came_and_what_went()
 {
 	$viewer = array('id' => 1);
@@ -60,13 +69,17 @@ function test_site_keeper_kept_history_tells_what_came_and_what_went()
 	pg_assert_same($gone(ws_keeper_named('product.delete')), $say('tier3', 'product.delete'));
 	pg_assert_same('', $say('assistant', 'ai'), 'the one that came says it');
 	pg_assert_same('', $say('text'), 'nothing to name');
+	// A single change made after words from outside too is an entry, not a name.
+	$entry = array('name' => 'stock.update.quantity', 'from' => 0, 'to' => 500, 'words' => 'between 0 and 500');
+	pg_assert_same($gone($say('alone', $entry, '', false)), $say('alone', $entry), 'only its use after such words went');
+	pg_assert_contains(ws_keeper_alone_text($entry), $say('alone', $entry, '', false));
 	pg_assert_same(lang('A new duty'), $say('duty', '', '', false));
 	pg_assert_same('', $say('of another version', '', '', false));
 
 	// Every code the difference can hold has its words on both sides.
 	$wake = array('type' => 'at', 'repeat' => 'daily', 'every' => 1, 'time' => '09:00');
 	$old = array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'duties' => array(site_keeper_kept_test_duty()));
-	$new = array('duties' => array(site_keeper_kept_test_duty(array('areas' => array('products' => 'apply'), 'publish' => true, 'tier3' => array('product.delete'), 'reads' => array('order'), 'web' => array('https://example.com/a'),
+	$new = array('duties' => array(site_keeper_kept_test_duty(array('areas' => array('products' => 'apply'), 'publish' => true, 'tier3' => array('product.delete', 'product.update.enabled'), 'alone' => array(array('name' => 'product.update.enabled', 'values' => array(false), 'words' => 'x')), 'reads' => array('order'), 'web' => array('https://example.com/a'),
 		'web_search' => true, 'wakes' => array($wake, array('time' => '11:00') + $wake)))), 'report_to' => array('a@example.test')) + $old;
 	$items = ws_keeper_plan_difference(ws_keeper_plan($old), ws_keeper_plan($new));
 	pg_assert_true(count($items) > 6);

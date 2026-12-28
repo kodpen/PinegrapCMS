@@ -112,8 +112,8 @@ function pg_install_owed_chosen_language($content_language, $software_language)
     return ($software_language !== '') ? $software_language : $content_language;
 }
 
-// The language the legal documents step asks with: the chosen language, or
-// the content's language for a state kept before it was written; '' for a
+// The language whose home country the legal documents step falls back on: the
+// chosen language, or the content's language for a state kept before it was written; '' for a
 // restored backup. Pure.
 function pg_install_owed_legal_language($owed)
 {
@@ -128,6 +128,31 @@ function pg_install_owed_legal_language($owed)
     }
 
     return $content_language;
+}
+
+// The country a new site is in, kept beside the owed state for the checkout
+// legal documents: the one named at the installation, else the home country
+// of the chosen language, from the function the region is written by; '' for
+// a restored backup.
+function pg_install_owed_country($owed, $country)
+{
+    $language = pg_install_owed_legal_language($owed);
+
+    if ($language === '') {
+        return '';
+    }
+
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/install_region.php';
+
+    return pg_install_region_country($language, $country);
+}
+
+// The country the legal documents step asks with. A state kept by an older
+// package has none and takes the home country of its language; '' for a
+// restored backup.
+function pg_install_owed_legal_country($owed)
+{
+    return pg_install_owed_country($owed, (is_array($owed) && isset($owed['country'])) ? $owed['country'] : '');
 }
 
 // The steps still owed, in order. A restored backup (no starter language) is
@@ -340,11 +365,11 @@ function pg_install_owed_step($key, array $owed)
             $answer['line'] = pg_install_search_closed_write();
             break;
 
-        // A site installed in Turkish asks for the pre-information form and the distance
-        // sales contract at checkout from its first day, whatever its content's language
-        // (the classic sample site is English); the upgrade added the switch off.
+        // A site in Türkiye asks for the pre-information form and the distance sales
+        // contract at checkout from its first day, whatever its language; the upgrade
+        // added the switch off.
         case 'legal_documents':
-            if (pg_legal_documents_on_for_new_site(pg_install_owed_legal_language($owed)) && install_column_exists('config', 'ecommerce_legal_documents')) {
+            if (pg_legal_documents_on_for_new_site(pg_install_owed_legal_country($owed)) && install_column_exists('config', 'ecommerce_legal_documents')) {
                 db("UPDATE config SET ecommerce_legal_documents = 1");
                 $answer['line'] = array(lang('Switched on the pre-information form and the distance sales contract at checkout'), lang('Site Settings › Visitors and privacy › Legal Documents'), 'ok');
             }

@@ -151,7 +151,7 @@ function api_storefront_customer_update($params) {
 	}
 
 	// Still there, or 404, before anything is judged.
-	api_storefront_profile_row($shopper['user_id']);
+	$row = api_storefront_profile_row($shopper['user_id']);
 
 	$errors = array();
 
@@ -178,6 +178,15 @@ function api_storefront_customer_update($params) {
 			$params['country'] = (string)$code;
 
 		}
+
+	}
+
+	$state = api_storefront_state_kept($params, $fields, $row['business_country'] ?? '', $row['business_state'] ?? '', $errors);
+
+	if ($state !== null) {
+
+		$params['state'] = $state;
+		$fields['state'] = api_storefront_profile_fields()['state'];
 
 	}
 

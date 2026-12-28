@@ -13,6 +13,8 @@
  *   (online payments) or the bank account (offline, transfer, cash). Without
  *   the ERP module the part gift cards paid is a second payment, into the
  *   Gift cards account, and a gift card product's line is booked there too.
+ * - A line paid on the customer's behalf is booked to the account chosen for
+ *   such lines, never to income; a document with one waits for the account.
  * - A refund is an AUTHORISED credit note (ACCRECCREDIT). Without the ERP
  *   module it is paid out at once, unless the refund was store credit or a
  *   gift card; with it, the receipt that pays the return pays it out.
@@ -176,20 +178,64 @@ function pg_accounting_sync_sells_gift_card(array $lines, array $gift_card_produ
 }
 
 /**
- * The account a sale's line is booked to: the Gift cards account for a gift
- * card product (a card sold is owed, not earned), the income account for
- * the rest. Pure.
+ * The role of the account a line is booked to: gift_card for a gift card
+ * product (a card sold is owed, not earned), on_behalf for a line paid on
+ * the customer's behalf (passed on, not earned), income for the rest. Pure.
  *
- * @param array $line               product_id
+ * @param array $line               product_id, on_behalf
+ * @param array $gift_card_products product ids of gift card products
+ * @return string
+ */
+function pg_accounting_sync_line_role(array $line, array $gift_card_products)
+{
+    if (in_array((int) ($line['product_id'] ?? 0), $gift_card_products, true)) {
+        return 'gift_card';
+    }
+
+    return !empty($line['on_behalf']) ? 'on_behalf' : 'income';
+}
+
+/**
+ * The wait of a document that holds a line paid on the customer's behalf
+ * while no account is chosen for such lines, null for any other document.
+ * Pure but for lang().
+ *
+ * @param array  $lines
+ * @param array  $gift_card_products product ids of gift card products
+ * @param array  $accounts           role => id, ...
+ * @param string $service            Xero or QuickBooks
+ * @return array|null the driver's answer
+ */
+function pg_accounting_sync_on_behalf_waits(array $lines, array $gift_card_products, array $accounts, $service)
+{
+    if ((string) ($accounts['on_behalf']['id'] ?? '') !== '') {
+        return null;
+    }
+
+    foreach ($lines as $line) {
+        if (pg_accounting_sync_line_role($line, $gift_card_products) === 'on_behalf') {
+            return pg_accounting_sync_xero_not_ready(lang(array(
+                'string' => 'A line is paid on the customer\'s behalf: the document waits until the account for such lines is chosen on the Connections page of {var:1}.',
+                'vars'   => (string) $service,
+            )));
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The account a document's line is booked to (pg_accounting_sync_line_role()).
+ * Pure.
+ *
+ * @param array $line               product_id, on_behalf
  * @param array $gift_card_products product ids of gift card products
  * @param array $accounts           role => id, ...
  * @return string
  */
 function pg_accounting_sync_line_account(array $line, array $gift_card_products, array $accounts)
 {
-    $role = in_array((int) ($line['product_id'] ?? 0), $gift_card_products, true) ? 'gift_card' : 'income';
-
-    return (string) ($accounts[$role]['id'] ?? '');
+    return (string) ($accounts[pg_accounting_sync_line_role($line, $gift_card_products)]['id'] ?? '');
 }
 
 /**
@@ -573,37 +619,63 @@ function pg_accounting_sync_share_out($amount, array $totals)
 }
 
 /**
+ * The part of a sale a line belongs to when money given back is shared over
+ * it: its tax rate and the account it was booked to. Pure.
+ *
+ * @param array $line               product_id, on_behalf, tax_rate
+ * @param array $gift_card_products product ids of gift card products
+ * @return string "rate id|role"
+ */
+function pg_accounting_sync_part_key(array $line, array $gift_card_products)
+{
+    return pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0) . '|' . pg_accounting_sync_line_role($line, $gift_card_products);
+}
+
+/**
+ * What a part's key says, with its amount. Pure.
+ *
+ * @param string $key    pg_accounting_sync_part_key()
+ * @param int    $amount
+ * @return array tax_rate_id, role, amount
+ */
+function pg_accounting_sync_part($key, $amount)
+{
+    list($rate_id, $role) = explode('|', (string) $key);
+
+    return array('tax_rate_id' => (int) $rate_id, 'role' => $role, 'amount' => (int) $amount);
+}
+
+/**
  * A refund recorded without lines (order_refunds) shared over the sale's
  * tax rates and, within a rate, over the account each line was booked to:
  * a gift card product's part goes back off the Gift cards account it was
- * sold onto, the rest off income. Before, the whole refund came off income
- * while the card's sale stayed owed on the Gift cards account. Pure.
+ * sold onto, a part paid on the customer's behalf off that account, the
+ * rest off income. Before, the whole refund came off income while the
+ * card's sale stayed owed on the Gift cards account. Pure.
  *
  * @param int   $amount             refund, minor units, tax included
- * @param array $lines              the sale's lines: product_id, line_total, discount_amount,
- *                                  tax_total, tax_rate
+ * @param array $lines              the sale's lines: product_id, on_behalf, line_total,
+ *                                  discount_amount, tax_total, tax_rate
  * @param array $gift_card_products product ids of gift card products
- * @return array[] tax_rate_id, gift_card (bool), amount; in the order the parts first come
+ * @return array[] tax_rate_id, role, amount; in the order the parts first come
  */
 function pg_accounting_sync_refund_parts($amount, array $lines, array $gift_card_products)
 {
     $totals = array();
 
     foreach ($lines as $line) {
-        $key = pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0) . '|'
-            . (in_array((int) ($line['product_id'] ?? 0), $gift_card_products, true) ? '1' : '0');
+        $key = pg_accounting_sync_part_key($line, $gift_card_products);
         $totals[$key] = ($totals[$key] ?? 0) + pg_accounting_sync_line_gross($line);
     }
 
     if (!$totals) {
-        $totals['0|0'] = 0;
+        $totals['0|income'] = 0;
     }
 
     $parts = array();
 
     foreach (pg_accounting_sync_share_out($amount, $totals) as $key => $share) {
-        list($rate_id, $gift_card) = explode('|', (string) $key);
-        $parts[] = array('tax_rate_id' => (int) $rate_id, 'gift_card' => ($gift_card === '1'), 'amount' => (int) $share);
+        $parts[] = pg_accounting_sync_part($key, $share);
     }
 
     return $parts;
@@ -1578,6 +1650,10 @@ function pg_accounting_sync_xero_order($order_id)
     $built = $charged ? erp_order_lines($order, $charged, null, true)
         : array('lines' => array(), 'totals' => array('grand_total' => 0, 'charges_left' => 0, 'gift_card_total' => 0));
 
+    // The mark an order's line gets on its invoice, which the site makes the
+    // same way (erp_invoice_from_order()).
+    $built['lines'] = erp_on_behalf_order_lines($built['lines'], erp_on_behalf_products(array_column($items, 'product_id')));
+
     $gift_card_products = array();
 
     foreach ($items as $item) {
@@ -1595,6 +1671,82 @@ function pg_accounting_sync_xero_order($order_id)
         'paid'               => pg_accounting_sync_gift_card_split($built['totals']['grand_total'], (int) ($order['total'] ?? 0),
             (int) ($built['totals']['gift_card_total'] ?? 0)),
     );
+}
+
+/**
+ * The lines of an order kept as booked to the account for money paid on the
+ * customer's behalf, when its sale was sent.
+ *
+ * @param array $target service, company
+ * @param array $lines  order_item_id
+ * @return array order line id => true
+ */
+function pg_accounting_sync_on_behalf_kept(array $target, array $lines)
+{
+    $ids = array_unique(array_filter(array_map('intval', array_column($lines, 'order_item_id'))));
+
+    if (!$ids) {
+        return array();
+    }
+
+    $kept = array();
+    $result = db_q("SELECT local_id FROM accounting_sync
+        WHERE service = ? AND company = ? AND kind = 'item' AND local_table = 'order_items_on_behalf' AND local_id IN (" . implode(',', $ids) . ")",
+        array((string) $target['service'], (string) $target['company']));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $kept[(int) $row['local_id']] = true;
+    }
+
+    return $kept;
+}
+
+/**
+ * Keeps which lines of an order go to the account for money paid on the
+ * customer's behalf, just before its sale is sent. An order's line has no
+ * mark of its own, only its product's, which may change before a refund.
+ *
+ * @param array $target service, company
+ * @param array $lines  order_item_id, on_behalf
+ */
+function pg_accounting_sync_on_behalf_keep(array $target, array $lines)
+{
+    $kept = pg_accounting_sync_on_behalf_kept($target, $lines);
+    $marked = array();
+
+    foreach ($lines as $line) {
+        if (!empty($line['on_behalf']) && ((int) ($line['order_item_id'] ?? 0) > 0)) {
+            $marked[(int) $line['order_item_id']] = true;
+        }
+    }
+
+    foreach (array_diff_key($marked, $kept) as $id => $yes) {
+        pg_accounting_sync_pair_save($target, 'item', 'order_items_on_behalf', $id, 'on_behalf');
+    }
+
+    foreach (array_diff_key($kept, $marked) as $id => $yes) {
+        pg_accounting_sync_pair_drop($target, 'item', 'order_items_on_behalf', $id);
+    }
+}
+
+/**
+ * An order whose lines carry the marks its sale was sent with, so what is
+ * given back leaves the accounts it was booked to. A sale sent before such
+ * lines had an account went to income whole and comes back from there.
+ *
+ * @param array $target service, company
+ * @param array $order  pg_accounting_sync_xero_order()
+ * @return array
+ */
+function pg_accounting_sync_order_as_booked(array $target, array $order)
+{
+    $kept = pg_accounting_sync_on_behalf_kept($target, $order['lines']);
+
+    foreach ($order['lines'] as $index => $line) {
+        $order['lines'][$index]['on_behalf'] = isset($kept[(int) ($line['order_item_id'] ?? 0)]) ? 1 : 0;
+    }
+
+    return $order;
 }
 
 /**
@@ -1723,6 +1875,13 @@ function pg_accounting_sync_xero_send_document(array $context, array $row, $type
         }
     }
 
+    $gift_card_products = (array) ($document['gift_card_products'] ?? array());
+    $waits = pg_accounting_sync_on_behalf_waits($lines, $gift_card_products, $context['accounts'], 'Xero');
+
+    if ($waits !== null) {
+        return $waits;
+    }
+
     $tax_types = pg_accounting_sync_xero_tax_types($context['target'], $lines);
     $missing = pg_accounting_sync_xero_unmatched($lines, $tax_types);
 
@@ -1747,8 +1906,6 @@ function pg_accounting_sync_xero_send_document(array $context, array $row, $type
     }
 
     $xero_lines = array();
-
-    $gift_card_products = (array) ($document['gift_card_products'] ?? array());
 
     foreach ($lines as $line) {
         $which = (int) ($line['product_id'] ?? 0) . (pg_accounting_sync_xero_one_piece($line, $discounts) ? '-sum' : '');
@@ -1798,6 +1955,8 @@ function pg_accounting_sync_xero_sale(array $context, array $row)
         if (pg_accounting_sync_sells_gift_card($sale['lines'], $sale['gift_card_products']) && ($context['accounts']['gift_card']['id'] === '')) {
             return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('Xero'));
         }
+
+        pg_accounting_sync_on_behalf_keep($context['target'], $sale['lines']);
 
         return pg_accounting_sync_xero_send_document($context, $row, 'ACCREC', pg_accounting_sync_xero_order_buyer($order), $sale['lines'], array(
             'date'               => pg_accounting_sync_xero_date(!empty($order['paid_at']) ? $order['paid_at'] : ($order['order_date'] ?? 0)),
@@ -2213,17 +2372,19 @@ function pg_accounting_sync_xero_refund(array $context, array $row)
         }
 
         $lines = array();
+        $order = pg_accounting_sync_order_as_booked($context['target'], $order);
         $parts = pg_accounting_sync_refund_shares($refund, $order);
 
-        if (in_array(true, array_column($parts, 'gift_card'), true) && ($context['accounts']['gift_card']['id'] === '')) {
+        if (in_array('gift_card', array_column($parts, 'role'), true) && ($context['accounts']['gift_card']['id'] === '')) {
             return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('Xero'));
         }
 
         foreach ($parts as $part) {
             $lines[] = array(
                 // A gift card product's part goes back off the Gift cards account.
-                'product_id'  => $part['gift_card'] ? (int) $order['gift_card_products'][0] : 0,
-                'sale_line'   => $part['gift_card'] ? pg_accounting_one_piece_first($order['lines'], $order['gift_card_products'][0]) : null,
+                'product_id'  => ($part['role'] === 'gift_card') ? (int) $order['gift_card_products'][0] : 0,
+                'on_behalf'   => ($part['role'] === 'on_behalf') ? 1 : 0,
+                'sale_line'   => ($part['role'] === 'gift_card') ? pg_accounting_one_piece_first($order['lines'], $order['gift_card_products'][0]) : null,
                 'description' => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
                 'quantity'    => 1,
                 'unit_price'  => $part['amount'],

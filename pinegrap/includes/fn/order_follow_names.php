@@ -246,9 +246,11 @@ function pg_return_exchange_unplaced(array $returns, $tree_json)
  * @param string $short   what the buyer still owes, plain text, '' for none
  * @param string $paid    what the buyer paid on top, plain text, '' for none
  * @param string $refund  what went back to the buyer, plain text, '' for none
+ * @param bool   $covered the return paid the whole order; false where a rest
+ *                        was never paid and is asked for no more
  * @return string HTML
  */
-function pg_return_exchange_told_html($name, $short, $paid, $refund)
+function pg_return_exchange_told_html($name, $short, $paid, $refund, $covered = true)
 {
     $said = array(($name !== '')
         ? lang(array('string' => 'Exchanged with order {var:1}', 'vars' => array($name))) . '.'
@@ -258,7 +260,7 @@ function pg_return_exchange_told_html($name, $short, $paid, $refund)
         $said[] = h(lang(array('string' => 'Still to pay: {var:1}.', 'vars' => array($short))));
     } elseif ($paid !== '') {
         $said[] = h(lang(array('string' => 'Paid for the difference: {var:1}.', 'vars' => array($paid))));
-    } else {
+    } elseif ($covered) {
         $said[] = h(lang('Your return paid for it in full.'));
     }
 
@@ -294,13 +296,15 @@ function pg_return_exchange_shown(array $shown, array $return, array $order)
     $done = ((int) ($return['refunded_at'] ?? 0) > 0);
     $short = max(0, (int) $made['gift_card_short']);
     $paid = max(0, (int) $made['total'] - pg_order_return_paid($made) - $short);
+    $asked = pg_order_short_asked($made);
     $refund = $done ? max(0, (int) ($return['refund_amount'] ?? 0)) : 0;
 
     $shown['exchange_html'] = pg_return_exchange_told_html(
         pg_order_follow_buyer_name($made, pg_order_rights_user_id($order)),
-        ($short > 0) ? pg_order_money($made, $short) : '',
+        ($asked > 0) ? pg_order_money($made, $asked) : '',
         ($paid > 0) ? pg_order_money($made, $paid) : '',
-        ($refund > 0) ? pg_return_money_text($refund, $order) : '');
+        ($refund > 0) ? pg_return_money_text($refund, $order) : '',
+        $short <= 0);
 
     if ($done) {
         $shown['status_label'] = lang('Exchanged');

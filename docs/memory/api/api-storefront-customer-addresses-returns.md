@@ -17,6 +17,7 @@ module: address_book, return_customer
 
 ## What does an address change check?
 - Only the fields sent are written, but a new `country` is judged with the stored state and zip code: 422 names `state` and `zip` when the new country asks for them.
+- `state` (code or name) is kept as the code: `api_storefront_state_kept()`, also for the profile. 422 for one the store does not list; any text where it lists none. An old unlisted one blocks no other change (#22535).
 - Unknown fields and values the schema refuses are told first, all together; the form's rules (required, state, zip, a name already used) next, all together. Nothing is written in either case.
 - Blanks around a value are cut, as the website's form does.
 - `address_type` is optional here; the website's page has a switch that requires it.

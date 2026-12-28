@@ -13,7 +13,7 @@ description: How the Site keeper's notebook is kept clean (site_keeper_upkeep.ph
 - Stay: a decision when its record closes, how far a run looked, a line a person put back.
 - Architect (2026-12-27): neither the site nor a run drops a lesson; only a person does. A removed duty's lessons stay on its page.
 - While the keeper is paused its records cannot be read, so nothing goes for what they say.
-- An ended keeper's lines go as a whole, lessons too.
+- An ended keeper's lines go as a whole, lessons too, unless a person keeps them for a new one (`site-keeper-removed.md`).
 
 ## What are removed lines?
 - They stand 30 days and can be put back; `ws_memory_sweep()` then deletes them. Nothing else deletes a line but an administrator.

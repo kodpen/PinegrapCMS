@@ -88,6 +88,7 @@ function workspace_assist_never_owner_test_job()
 		function ws_assist_item() { return 1; }
 		function ws_message_touch() {}
 		function ws_assist_changes_cap($max) { return $max; }
+		function ws_assist_proposed_count() { return 0; }
 
 		function ws_ai_viewer($id) { return array("id" => 1, "role" => 0); }
 		function ws_ai_readable_types($actor) { return array_fill_keys(array_column(S::$kinds, "tag"), ""); }

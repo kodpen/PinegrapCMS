@@ -16,7 +16,7 @@ description: The Site keeper's screen once something is allowed (site_keeper_run
 - The single wakes the keeper set (`site_keeper_wakes_card.php`, over `ws_site_keeper_wakes_waiting()`): time, duty, note as plain text, whether it was written after words from outside, "Remove" without a question. One whose time has passed waits for a pause to end or the share to come back, and says so.
 
 ## What does a duty's row say?
-- Its rhythm, its last run with the work card's own pill, seven days in figures (`ws_keeper_figures()`), "Pause" or "Go on", "Remove" with a question. The figures come from the site's rows, never from an assistant's words.
+- Its rhythm, its last run with the work card's own pill, seven days in figures (`ws_keeper_figures()`), how often the records it made were read in them (`keeper-duty-worth.md`), "Pause" or "Go on", "Remove" with a question. The figures come from the site's rows, never from an assistant's words.
 - "Change" leads to the step "Duties". A duty that is allowed has no bin there: left out of a new plan it would stay allowed, so it is removed on this list, at once (`ws_keeper_narrow()`).
 
 ## What is a person's pause of one duty?

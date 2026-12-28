@@ -10,6 +10,9 @@ description: Step 3, Connect, of New application and of a new secret: the one to
 - "I copied the token" frees Close; the foot says that the token is not shown again once the window is closed.
 - A new secret for an application that exists opens this step alone, without the Step line.
 
+## What when a part was refused after Create?
+- An alert above the token: agent, channel, return addresses (`problems` of `api_new_credentials`, #22493).
+
 ## What does a start without a token show?
 - The sign-in application and team devices have no secret: no box, no tick and no sentence about a token. The step says what connects instead: the MCP address and the sign-in, or the client key and the sign-in address.
 

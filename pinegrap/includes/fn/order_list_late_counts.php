@@ -98,7 +98,8 @@ function pg_order_list_late_probes(array $filter, $limit)
  *                        the places are then as wide as $most
  * @param string $list_tab
  * @param bool   $proofs  whether the shop asks for proofs; without it their
- *                        filter is shown only if the counts find one
+ *                        filter is shown only if the counts find one, as
+ *                        that of the exempt orders without a certificate is
  * @param int    $most    a number no count is above
  * @return string
  */
@@ -114,7 +115,7 @@ function pg_order_list_quick_late_html($current, array $counts, $list_tab, $proo
             ? '<span class="pg-seg-count pg-tabular">' . pg_format_number((int) $counts[$key], 0) . '</span>'
             : '<span class="pg-seg-count pg-seg-count-late pg-tabular" data-count="' . (($code === '') ? 'all' : h($code)) . '">' . pg_order_list_late_mark_html() . '</span>';
         $items .= '<a class="pg-seg-item' . (($code === $current) ? ' is-active" aria-current="true"' : '"')
-            . ((($code === 'proof') && !$proofs) ? ' hidden' : '')
+            . (((($code === 'proof') && !$proofs) || (($code === 'no_certificate') && ($code !== $current))) ? ' hidden' : '')
             . ' href="view_orders.php?quick=' . h($code) . pg_order_list_tab_query($list_tab) . '">' . h($label) . ' ' . $count . '</a>';
     }
 

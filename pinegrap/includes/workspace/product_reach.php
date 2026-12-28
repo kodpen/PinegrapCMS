@@ -528,13 +528,15 @@ function ws_pr_check($viewer, $action, $record, $values)
         }
 
         // A variant keeps its set's hold, as the product screen and the API's
-        // create and update keep it. A new product is in no set yet: the sets
-        // it is filed into hold it.
+        // create and update keep it: a set it is in holds it once its choice
+        // changes. A new product is in no set yet: the sets it is filed into
+        // hold it.
         $groups = $creates
             ? array_map('intval', (array) ($values['group_ids'] ?? array()))
             : (array) db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . $id . "'");
+        $stored = $creates ? array() : array_column((array) ($record['__options'] ?? array()), 'option_id', 'attribute_id');
 
-        foreach (pg_variant_set_group_ids($groups) as $group_id) {
+        foreach (pg_variant_set_sets_to_hold(pg_variant_set_group_ids($groups), $creates ? array() : $groups, $stored, $chosen) as $group_id) {
             $shape = pg_variant_set_shape($group_id);
             $fit = pg_variant_set_member_check($id, $chosen, $shape);
 

@@ -68,6 +68,7 @@ function site_keeper_flows_test_unasked()
 		'ws_flows_naming'              => 'lists flows whose boxes name a person; a duty names none',
 		'ws_flows_start_graphs'        => 'is handed the rows its reader may see',
 		'ws_gone_flows_pause'          => 'pauses the flows of an account that is deleted',
+		'ws_keeper_removed_flows_empty' => 'empties the duties of a keeper removed 30 days ago',
 		'ws_keeper_report_names'       => 'names the keeper\'s own duties in the report its people are sent',
 		'ws_notice_join_sql'           => 'joins the inbox lines of its reader',
 		'ws_scheduled_convert'         => 'makes a flow of a person\'s scheduled action',

@@ -14,7 +14,7 @@ module: product_label
 - As the panel writes the shop's own prices: the shop's currency with its sign, its decimals and the site's separators (`pg_product_label_price()`), never a visitor's currency.
 
 ## Which attributes does a label print?
-- The product's options in their order, without the attributes a product can have several of (`docs/memory/commerce/product-attribute-several.md`).
+- The product's options in their order, without the attributes a product can have several of (`docs/memory/commerce/product-attribute-several.md`) and without a "No Thanks" option, which before #22560 was printed as if it were a color or a size.
 
 ## How does the Label Designer name an element's place and size?
 - "Left (mm)", "Top (mm)", "Width (mm)", "Height (mm)", never one letter: "Y" stood twice in Turkish, for the place from the top and for Yükseklik. The words are also in the `pgLang()` list of `includes/fn/output.php`.

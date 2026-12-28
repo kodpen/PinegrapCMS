@@ -9,7 +9,7 @@ module: assistant_panel, designer_ai_calls
 - The Studio's side: `assets/js/designer_ai_watch.js` (`PgAiWatch`), in the Studio's assistant bundle (`includes/designer_parts/ai.php`). The bundle also carries the shared `pg_assistant_watch.js` and `pg_assistant_watch_switch.js`; a second load of either returns at once (`tests/js_bundles_test.php` names what two bundles share).
 
 ## What does the assistant get?
-- Text: the page, the design, the canvas size, the selected element, and the canvas's outline, one element a line: `[id] name <tag.class>: words`. Never the Studio's panels.
+- Text: the page, the design, the canvas size, the selected element, and the canvas's outline, one element a line, a space deeper than the one it stands in: `[id] name <tag.class>: words`. Never the Studio's panels.
 - An element selected inside a shared component or a system widget: `Selected: Link <a.navbar-brand>, in the shared component "Header"`, then whether a request can change it (`aiBridge().selectedInside()`, #22221). A component's id can equal a page element's, so `selected()` asks `_resolveSharedSid()` first. One filled from a record (`_bindings`) tells no words.
 - With the picture on, a frame of the tab with the first turn, and one with each look.
 - `ai_ask` takes `screen_view` and `screen_picture`; a line sent while a request runs carries its text too.
