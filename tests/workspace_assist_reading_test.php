@@ -29,6 +29,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_drawn_page.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/function_text.php');
 
@@ -71,7 +74,7 @@ function workspace_assist_reading_load()
 	);
 
 	foreach (array('ws_ai_file_tool_run', 'ws_ai_view_image_run', 'ws_ai_module_reads_read', 'ws_report_ai_read', 'ws_ai_reads_read', 'ws_watch_read', 'ws_mend_tool_read', 'ws_content_look_tool_run',
-		'ws_mail_ai_list', 'ws_mail_ai_read', 'ws_search_ai_messages', 'ws_runs_ai_read_flow_runs', 'ws_flow_ai_read') as $name) {
+		'ws_mail_ai_list', 'ws_mail_ai_read', 'ws_search_ai_messages', 'ws_runs_ai_read_flow_runs', 'ws_flow_ai_read', 'ws_ai_drawn_page_tool_run') as $name) {
 		$answers[$name] = '$GLOBALS["wart"]["readers"][] = "' . $name . '"; ' . $reader;
 	}
 
@@ -361,4 +364,34 @@ function test_workspace_assist_reading_lines_fold_before_a_refusal_goes()
     pg_assert_same('refused', $log[0]['kind'], 'the refusal is kept');
     pg_assert_same(WS_ASSIST_LOG_LINES, count($log), 'the log keeps its length');
     pg_assert_same(7, $log[1]['values']['folded'], 'the oldest readings are one line');
+}
+
+// A page as a visitor meets it: the page has to be the job's to read as a
+// record, a draft is met by nobody, and who reads the answer is asked with
+// the job's own request.
+function test_workspace_assist_reading_page_as_visitor()
+{
+	$held = function ($page, $gate) {
+		if (!function_exists('PgReadingHeldTest\ws_assist_reading_page_held')) {
+			eval('namespace PgReadingHeldTest; function ws_assist_gate($job, $type, $action, $id) { return ($type . $action . $id === "pageread" . $GLOBALS["wart_page"]) ? $GLOBALS["wart_gate"] : "apply"; }
+				function pg_page_is_draft($folder) { return $folder === 3; } function pg_folder_binned($folder) { return $folder === 9; } ' . pg_test_function_source('ws_assist_reading_page_held'));
+		}
+
+		$GLOBALS['wart_gate'] = $gate;
+		$GLOBALS['wart_page'] = 5;
+
+		return \PgReadingHeldTest\ws_assist_reading_page_held(array('id' => 7), array('page_id' => '5', 'page_folder' => (string) $page));
+	};
+
+	pg_assert_same('', $held(1, 'read'));
+	pg_assert_contains('Outside the job', $held(1, 'off'), 'a page on "Do not touch"');
+	pg_assert_same(WS_AI_DRAWN_PAGE_NONE, $held(3, 'apply'), 'a draft');
+	pg_assert_same(WS_AI_DRAWN_PAGE_NONE, $held(9, 'apply'), 'in the Recycle Bin');
+
+	$run = pg_test_function_source('ws_assist_reading_run');
+	pg_assert_contains('ws_ai_drawn_page_tool_run($row, $actor', $run, 'the request with its job, whose card has more readers');
+	pg_assert_contains('ws_assist_reading_page_held($job, $page)', $run);
+	pg_assert_same(true, ws_outside_words_tool('read_page_as_visitor', array('page_id' => 5)), 'what a page says is words from outside');
+	pg_assert_same(array('page:5'), ws_assist_told_reads('read_page_as_visitor', array('page_id' => 5), array()));
+	pg_assert_same(array('other'), ws_assist_told_reads('read_page_as_visitor', array('address' => '/blog/first'), array()));
 }

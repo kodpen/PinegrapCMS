@@ -1855,3 +1855,35 @@ function pg_pfu_cart_save_file($liveform, $html_field_name, $field, $order_id, $
 
     return $action;
 }
+
+/**
+ * Whether the layout a cart or an Express Order page is drawn with has a box
+ * for a File Upload field. The generated layout does, by product_form.php; a
+ * page's own layout file written before product forms took files, the starter
+ * site's among them, leaves the field out, so a buyer could not give a file
+ * and was refused for a required one.
+ *
+ * @param int|string $page_id
+ * @return bool
+ */
+function pg_pfu_layout_draws_boxes($page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+    $modified = (int) db_value("SELECT layout_modified FROM page WHERE page_id = '" . (int) $page_id . "'");
+    $file = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, $page_id, $modified, pg_hosted());
+
+    return ($file === '') || pg_pfu_layout_text_draws_boxes((string) file_get_contents($file));
+}
+
+/**
+ * Whether a layout file's text draws File Upload fields itself or by the
+ * shared template. Pure.
+ *
+ * @param string $text
+ * @return bool
+ */
+function pg_pfu_layout_text_draws_boxes($text)
+{
+    return (strpos((string) $text, 'file upload') !== false) || (strpos((string) $text, 'product_form.php') !== false);
+}

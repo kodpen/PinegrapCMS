@@ -177,13 +177,14 @@ function ws_events_catalog()
             );
         }
 
-        // A renewal is about its order; a failure or a cancellation about
-        // the customer's contact (ws_events_record_of()).
+        // A renewal is about its order; a failure, a cancellation or a skip
+        // about the customer's contact (ws_events_record_of()).
         if (function_exists('pg_subscriptions_ready') && pg_subscriptions_ready()) {
             $catalog += array(
                 'subscription.renewed'   => array('label' => lang('A subscription is renewed'), 'when' => lang('When a subscription is renewed'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
                 'subscription.failed'    => array('label' => lang('A subscription renewal fails'), 'when' => lang('When a subscription renewal fails'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
                 'subscription.cancelled' => array('label' => lang('A subscription is cancelled'), 'when' => lang('When a subscription is cancelled'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
+                'subscription.skipped'   => array('label' => lang('A delivery of a subscription is skipped'), 'when' => lang('When a delivery of a subscription is skipped'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
             );
         }
 

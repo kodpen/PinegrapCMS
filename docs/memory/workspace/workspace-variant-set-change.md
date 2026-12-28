@@ -9,7 +9,7 @@ description: A variant set added from a change card (variant_set, PR #1943): fie
 
 ## Which fields?
 - `name`, `short_description` (the group's name when given), `full_description`, `enabled` (off sale unless true); create-only `parent_id` or `parent_name`, `price` (the base, minor units), `price_rules`, `axes`, `variants`, and the shared fields the route takes (tax rate, weight, sizes, MPN, pictures …): words, category and limits in commerce/variant-set-whole.md.
-- `variants` (`ws_change_variant_rows()`, pure, limit [100 rows, 100 characters]): objects of name (SKU), short_description, gtin, barcode, images, compare_at_price, attributes ({attribute, option} by word or {attribute_id, option_id}, one per attribute), price (whole minor units, `pg_catalog_variant_set_minor_units()`; left out: priced by the rules), quantity (0..1000000, tracks the stock). A SKU twice refused. Refusals name `variants[i].field`.
+- `variants` (`ws_change_variant_rows()`, pure, limit [100 rows, 100 characters]): objects of name (SKU), short_description, gtin, barcode, images, compare_at_price, attributes ({attribute, option} by word or {attribute_id, option_id}, one per attribute), price (whole minor units, `pg_catalog_variant_set_minor_units()`; left out: priced by the rules), quantity (0..1000000, tracks the stock). A SKU twice, an unknown field: refused. Refusals name `variants[i].field`.
 - `price_rules` (`ws_change_price_rules()`, pure): the list POST /product-groups/variant-sets takes; amounts whole ints, kept as its `attributes`.
 
 ## What is checked?

@@ -13,7 +13,7 @@ description: What functions.php must load and what a caller loads itself: the te
 
 ## What does the test say?
 - Every file outside the general load, taken out or never in it: a call, constant, class or a callback's name in a string that has no load before it on some path (`function-file-reader.md`).
-- Of a module of `includes/fn/` a `function_exists()` too: a guard that finds nothing leaves its check out without an error. Take the guard out and load the file. Of the ERP, the Workspace or the API it asks whether the module is there, and may stand.
+- Of a file of `includes/fn/`, `includes/explorer/`, `includes/settings/` and `includes/translate/` a `function_exists()` too: a guard that finds nothing leaves its check out without an error. Take the guard out and load the file. Of the ERP, the Workspace or the API it asks whether the module is there, and may stand (`load-by-entry-point-hunt.md`: what such guards hid).
 - `functions_manifest_load_test_known()` holds the places read and found right, with the reason. It takes no new line, and a line there that is loaded now fails too. A module taken out has none.
 
 ## What does it not see?

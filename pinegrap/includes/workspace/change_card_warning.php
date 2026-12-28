@@ -103,6 +103,8 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
         $warning = ws_order_ship_mail_warning((int) $row['record_id']);
     } elseif ($sees && $pending && ws_order_document_is($type, $action)) {
         $warning = ws_order_documents_warning($viewer, $action, (int) $row['record_id'], $values);
+    } elseif ($sees && $pending && ($type === 'subscription')) {
+        $warning = ws_subscription_warning(ws_subscription_row((int) $row['record_id']), $values);
     } elseif ($sees && $pending && ($type === 'erp_invoice')) {
         $warning = ws_erp_invoice_warning($row);
     } elseif ($sees && $pending && in_array($type . ':' . $action, array('return:create', 'return:label'), true)) {

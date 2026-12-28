@@ -437,6 +437,27 @@ function ws_ai_mk_bulk_refusal($bulk, $seen, $scopes)
 }
 
 /**
+ * Whether a proposed answer names a conversation nobody listed or read here:
+ * a number made up would write to another customer. Pure.
+ *
+ * @param string $type
+ * @param string $field the field as it was sent
+ * @param mixed  $value
+ * @param array  $state the conversation's state: seen (ws_ai_seen_record())
+ * @return bool
+ */
+function ws_ai_mk_reply_guessed($type, $field, $value, $state)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+
+    if (((string) $type !== 'mail_reply') || (ws_change_field_key('mail_reply', $field) !== 'conversation_id')) {
+        return false;
+    }
+
+    return !in_array('mail_state:' . (is_scalar($value) ? (int) $value : 0), (array) ($state['seen'] ?? array()), true);
+}
+
+/**
  * A list of conversations as sent: a list, or ids separated by commas. Pure.
  *
  * @param mixed $ids
@@ -500,7 +521,8 @@ function ws_ai_mk_bulk_input($asker, $bulk)
             return $fail(lang('One of these conversations is gone, or the person may not answer it. List the e-mails again.'));
         }
 
-        $refusal = ws_ai_mk_box_refusal(ws_mail_box((int) $record['box_id']));
+        $box = ws_mail_box((int) $record['box_id']);
+        $refusal = ws_ai_mk_box_refusal($box);
 
         if ($refusal !== '') {
             return $fail($refusal);
@@ -512,7 +534,12 @@ function ws_ai_mk_bulk_input($asker, $bulk)
             continue;
         }
 
-        $refusal = ws_ai_mk_check($asker, $record, array($field => $value));
+        $refusal = ws_ai_mk_bulk_refused($record, ws_ai_mk_check($asker, $record, array($field => $value)));
+
+        // The stand-in of whoever it is given to holds it already.
+        if ($refusal === null) {
+            continue;
+        }
 
         if ($refusal !== '') {
             return $fail($refusal);
@@ -523,9 +550,9 @@ function ws_ai_mk_bulk_input($asker, $bulk)
 
         if (count($sample) < WS_BULK_ROWS) {
             $sample[] = array(
-                'label'      => (string) $record['__label'],
+                'label'      => ws_ai_mk_label_boxed($record, $box),
                 'from'       => ws_ai_mk_show('mail_state', $field, $from),
-                'to'         => ws_ai_mk_show('mail_state', $field, $value),
+                'to'         => ($field === 'holder') ? ws_ai_mk_goes_said($asker, $record, $value) : ws_ai_mk_show('mail_state', $field, $value),
                 'channel_id' => (int) $record['channel_id'],
             );
         }
@@ -553,6 +580,89 @@ function ws_ai_mk_bulk_input($asker, $bulk)
         // What each held when it was proposed (ws_ai_mk_unmoved()).
         'was'         => $was,
     ));
+}
+
+/**
+ * A conversation's name with its mailbox: one customer may write the same
+ * subject to two of them. Pure.
+ *
+ * @param array      $record ws_change_record()
+ * @param array|null $box    ws_mail_boxes
+ * @return string
+ */
+function ws_ai_mk_label_boxed($record, $box)
+{
+    return implode(' · ', array_filter(array((string) $record['__label'], (string) ($box['name'] ?? '')), 'strlen'));
+}
+
+/**
+ * One conversation of a list refused, by its name, so the rest can be
+ * proposed without it; null for one there is nothing to change on. Pure but
+ * for lang().
+ *
+ * @param array  $record  ws_change_record()
+ * @param string $refusal ws_ai_mk_check()
+ * @return string|null
+ */
+function ws_ai_mk_bulk_refused($record, $refusal)
+{
+    if ($refusal === ws_mail_conversation_error_text('nothing')) {
+        return null;
+    }
+
+    return ($refusal === '') ? '' : (string) $record['__label'] . ': ' . $refusal;
+}
+
+/**
+ * Who holds a conversation given to this person: 0 for themselves, the
+ * stand-in's id while they are away (mail_away.php). Taking it oneself
+ * stays, as ws_mail_conversation_check() has it.
+ *
+ * @param array $viewer who applies it
+ * @param array $record the conversation
+ * @param mixed $holder ws_ai_mk_holder()
+ * @return int
+ */
+function ws_ai_mk_goes($viewer, $record, $holder)
+{
+    $holder = ctype_digit((string) $holder) ? (int) $holder : 0;
+
+    if (($holder <= 0) || ($holder === (int) $viewer['id']) || !function_exists('ws_mail_away_stand_in')) {
+        return 0;
+    }
+
+    $goes = (int) ws_mail_away_stand_in($holder, ws_channel((int) $record['channel_id']));
+
+    return ($goes === $holder) ? 0 : $goes;
+}
+
+/**
+ * The holder a card names: the person, or their stand-in and for whom. Pure
+ * but for lang().
+ *
+ * @param string $name     the person it is given to
+ * @param string $stand_in '' when they hold it themselves
+ * @return string
+ */
+function ws_ai_mk_goes_text($name, $stand_in)
+{
+    return ($stand_in === '') ? (string) $name
+        : lang(array('string' => '{var:1}, standing in for {var:2}', 'vars' => array((string) $stand_in, (string) $name)));
+}
+
+/**
+ * ws_ai_mk_goes_text() for one conversation of a list.
+ *
+ * @param array $viewer
+ * @param array $record
+ * @param mixed $holder
+ * @return string
+ */
+function ws_ai_mk_goes_said($viewer, $record, $holder)
+{
+    $goes = ws_ai_mk_goes($viewer, $record, $holder);
+
+    return ws_ai_mk_goes_text(ws_ai_mk_show('mail_state', 'holder', $holder), ($goes > 0) ? ws_person_name($goes) : '');
 }
 
 /**
@@ -684,6 +794,13 @@ function ws_ai_mk_bulk_write($viewer, $change_id, $spec, &$state, $id)
 
         unset($state['undo'][$id]);
         $refusal = $done['error'];
+    }
+
+    // It holds what the change gives by now: the stand-in took it.
+    if ($refusal === ws_mail_conversation_error_text('nothing')) {
+        $state['skipped']++;
+
+        return;
     }
 
     $state['failed']++;

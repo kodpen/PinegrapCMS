@@ -55,6 +55,10 @@ function subscription_skip_test_io(array &$store, array &$calls)
 			$calls[] = array('event', $kind, $detail);
 			return 1;
 		},
+		'announce' => function ($id, $kind, $before, $after, $order_id, $beside) use (&$calls) {
+			$calls[] = array('announce', $kind, $beside['skipped_date']);
+			return true;
+		},
 		'set_status' => function () use (&$calls) {
 			$calls[] = array('set_status');
 			return true;
@@ -146,7 +150,7 @@ function test_subscription_skip_from_my_account_once()
 
 	pg_assert_true(in_array('skip', pg_subscription_customer_actions($store), true), 'offered');
 	pg_assert_same('done', pg_subscription_customer_action(17, 7, 'skip', '', $io, '2097-02-28')['result']);
-	pg_assert_same(array(array('lock'), array('move', '2097-03-31 10:00'), array('event', 'skipped', '2097-02-28 customer'), array('unlock')), $calls,
+	pg_assert_same(array(array('lock'), array('move', '2097-03-31 10:00'), array('event', 'skipped', '2097-02-28 customer'), array('announce', 'skipped', '2097-02-28'), array('unlock')), $calls,
 		'inside the lock, no status, no service called');
 
 	$calls = array();
@@ -180,6 +184,14 @@ function test_subscription_skip_lost_to_another_move()
 	};
 	pg_assert_false(pg_subscription_store_move($row, 'skip', 'customer', $io), 'the write found another row');
 	pg_assert_same(array(array('lock'), array('unlock')), $calls, 'no event');
+
+	$io = subscription_skip_test_io($store, $calls);
+	$io['event'] = function () {
+		return 0;
+	};
+	$calls = array();
+	pg_assert_true(pg_subscription_store_move($row, 'skip', 'customer', $io));
+	pg_assert_false(in_array('announce', array_column($calls, 0), true), 'an event that was not written is not announced');
 }
 
 function test_subscription_skip_by_staff_and_its_history()
@@ -259,7 +271,7 @@ function test_subscription_skip_taken_back_and_skipped_again()
 
 	$calls = array();
 	pg_assert_same('done', $press('unskip', '2097-02-28'));
-	pg_assert_same(array(array('lock'), array('move', '2097-02-28 10:00'), array('event', 'skip_taken_back', '2097-02-28 customer'), array('unlock')), $calls);
+	pg_assert_same(array(array('lock'), array('move', '2097-02-28 10:00'), array('event', 'skip_taken_back', '2097-02-28 customer'), array('announce', 'skip_taken_back', '2097-02-28'), array('unlock')), $calls);
 	pg_assert_same('refused', $press('unskip', '2097-02-28'), 'a second press');
 	pg_assert_same('done', $press('skip', '2097-02-28'), 'skipped again');
 	pg_assert_same('done', pg_subscription_operator_action(array('id' => 3, 'username' => 'ayse'), 7, 'unskip', $io, '2097-02-28')['result'], 'staff take it back');

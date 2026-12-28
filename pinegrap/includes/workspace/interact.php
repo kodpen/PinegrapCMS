@@ -1041,6 +1041,11 @@ function ws_poll_edit($viewer, $poll, $data, $as_app = 0)
     db("UPDATE ws_polls SET multiple = '" . ($multiple ? 1 : 0) . "', anonymous = '" . ($anonymous ? 1 : 0) . "', closes_at = '" . $closes_at . "'
         WHERE id = '" . (int) $poll['id'] . "'");
 
+    // A look that came between the question and its options holds the old
+    // ones: the last touch is later than the one it read, in the same second
+    // too.
+    db("UPDATE ws_messages SET touched_at = GREATEST('" . time() . "', touched_at + 1) WHERE id = '" . (int) $message['id'] . "'");
+
     // Only the tags the edit adds to the question or the options ask.
     require_once(dirname(__FILE__) . '/poll_agent_votes.php');
     ws_poll_ask_tags($viewer, ws_channel($poll['channel_id']), (int) $message['id'], $before, array('question' => $question, 'options' => $options), ws_message_by_app($as_app));
@@ -1455,6 +1460,8 @@ function ws_polls_map($message_ids, $viewer)
             'voters'     => count($people_voted),
             'agent_voters' => count($agents_voted),
             'options'    => $list,
+            // What the answer to an agent question was given to.
+            'words_mark' => $question['agent_question'] ? ws_agent_question_words_mark($poll, $options[$poll_id] ?? array()) : '',
             'voted'      => !empty($mine),
             // Refused past closes_at before anything closes the poll, and in an
             // earlier version of the conversation, as the vote refuses it.
@@ -1522,8 +1529,9 @@ function ws_poll_vote_state($poll, $in_past, $now = null)
         return array('ok' => false, 'error' => ws_poll_withdrawn_text($poll), 'field' => 'withdrawn_at', 'expired' => false);
     }
 
+    // An agent question is closed by its answer alone.
     if ((int) $poll['closed_at'] > 0) {
-        return array('ok' => false, 'error' => lang('The poll is closed.'), 'field' => 'closes_at', 'expired' => false);
+        return array('ok' => false, 'error' => ws_agent_question_is($poll) ? lang('The question was already answered.') : lang('The poll is closed.'), 'field' => 'closes_at', 'expired' => false);
     }
 
     if (((int) $poll['closes_at'] > 0) && ((int) $poll['closes_at'] <= $now)) {
@@ -1600,9 +1608,11 @@ function ws_poll_vote_check($viewer, $poll)
  * @param string $other_text the words on the "Other" row
  * @param int    $app_id     the agent's application voting as itself, whose owner $viewer is; the
  *                           caller asked ws_poll_agent_may_vote(). 0 for the person
+ * @param string|null $words_mark what an agent question's card was drawn with
+ *                               (ws_agent_question_words_mark()); null: not said
  * @return array ok, error, field
  */
-function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '', $app_id = 0)
+function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '', $app_id = 0, $words_mark = null)
 {
     $checked = ws_poll_vote_check($viewer, $poll);
 
@@ -1642,6 +1652,12 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '', $app_id = 0
 
     if ($question) {
         $refusal = ws_agent_question_choice_refusal($chosen);
+
+        if ($refusal === '') {
+            $message = ws_message((int) $poll['message_id']);
+            $options = (array) db_items("SELECT * FROM ws_poll_options WHERE poll_id = '" . (int) $poll['id'] . "'");
+            $refusal = ws_agent_question_seen_refusal($words_mark, ws_agent_question_words_mark(array('body' => $message['body'] ?? '') + $poll, $options));
+        }
 
         if ($refusal !== '') {
             return array('ok' => false, 'error' => $refusal, 'field' => 'option_ids');

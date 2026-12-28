@@ -135,6 +135,24 @@ function test_image_editor_svg_words_place()
 	pg_assert_same('<g/>', $r['same'], 'the layer itself is not changed');
 }
 
+// A part of a drawing stays hidden, in the groups and in the motion of the
+// drawing it comes from; a shadow or a blend of the whole is not put on each.
+function test_image_editor_svg_words_a_part_stays_where_the_drawing_stood()
+{
+	$r = image_editor_svg_words_node(
+		'var l = { type: "svg", hidden: true, grp: ["g1"], gfx: { g1: { opacity: 0.4 } }, anim: { "in": { kind: "fade" } }, shadow: { color: "#ff0000", blur: 4, dx: 6, dy: 2 }, blend: "multiply", fileName: "a.svg" };' . "\n"
+		. 'console.log(JSON.stringify({ part: W.state ? W.state(l, { type: "svg" }) : {}, plain: W.state ? W.state({ type: "svg" }, { type: "svg" }) : {} }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('type' => 'svg', 'grp' => array('g1'), 'gfx' => array('g1' => array('opacity' => 0.4)), 'hidden' => true, 'anim' => array('in' => array('kind' => 'fade'))), $r['part'], 'hidden, in its group, with its motion');
+	pg_assert_same(array('type' => 'svg'), $r['plain'], 'nothing for a plain drawing');
+}
+
 // The server sets the first line by estimated letter heights (0.8 and 0.2 of
 // the size), the stage by the font's own: the line stays where it was drawn,
 // also in a turned text.

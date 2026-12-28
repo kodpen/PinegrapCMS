@@ -1,0 +1,115 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Undo of a card of many tasks that is cut off in the middle
+ * (ws_bulk_work_undo(), ws_bulk_work_undo_release() in
+ * includes/workspace/bulk_work.php): what was put back is kept row by row,
+ * and the rest can be undone afterwards (helpers/bulk_undo_run.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// A card that renamed three tasks, taken by an Undo that began at $at.
+function pg_test_bulk_undo_file($at)
+{
+	$file = tempnam(sys_get_temp_dir(), 'pgundo');
+	$pdo = new PDO('sqlite:' . $file);
+	$pdo->exec("CREATE TABLE task (id INTEGER PRIMARY KEY, title TEXT, written INT DEFAULT 0);
+		CREATE TABLE touched (id INT);
+		CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, message_id INT, record_type TEXT, action TEXT, status TEXT, fields TEXT, snapshot TEXT, undone_by INT, undone_at INT)");
+	$spec = array('type' => 'task', 'action' => 'update', 'rows' => array());
+	$state = array('ids' => array(), 'rows' => array(), 'undo' => array());
+
+	for ($id = 1; $id <= 3; $id++) {
+		$pdo->exec("INSERT INTO task (id, title) VALUES ($id, 'New $id')");
+		$spec['rows'][$id] = array('id' => $id, 'fields' => array());
+		$state['rows'][$id] = array('done', '');
+		$state['undo'][$id] = array('id' => $id, 'before' => array('title' => 'Old ' . $id), 'after' => array('title' => 'New ' . $id));
+	}
+
+	$pdo->prepare("INSERT INTO ws_ai_changes VALUES (1, 5, 'task', 'bulk', 'undone', ?, ?, 7, ?)")->execute(array(json_encode($spec), json_encode($state), $at));
+
+	return $file;
+}
+
+function pg_test_bulk_undo_run($file, $does, $dies = 0)
+{
+	$said = (string) shell_exec(implode(' ', array_map('escapeshellarg', array(PHP_BINARY, __DIR__ . '/helpers/bulk_undo_run.php', $file, $does, (string) $dies))) . ' 2>&1');
+	$pdo = new PDO('sqlite:' . $file);
+	$row = $pdo->query('SELECT * FROM ws_ai_changes')->fetch(PDO::FETCH_ASSOC);
+
+	return array('said' => json_decode($said, true), 'raw' => $said, 'status' => $row['status'], 'by' => (int) $row['undone_by'], 'state' => json_decode($row['snapshot'], true),
+		'tasks' => $pdo->query('SELECT title FROM task ORDER BY id')->fetchAll(PDO::FETCH_COLUMN), 'written' => (int) $pdo->query('SELECT SUM(written) FROM task')->fetchColumn());
+}
+
+function test_ws_bulk_undo_cut_off_is_finished_afterwards()
+{
+	$now = 1800000000;
+	$file = pg_test_bulk_undo_file($now - 700);
+
+	// The last row goes back first; the process ends at the second.
+	$cut = pg_test_bulk_undo_run($file, 'undo', 2);
+	pg_assert_same(array('New 1', 'New 2', 'Old 3'), $cut['tasks'], $cut['raw']);
+	pg_assert_same('back', $cut['state']['rows'][3][0], 'the row that went back is kept as such');
+	pg_assert_same('done', $cut['state']['rows'][2][0]);
+
+	$early = pg_test_bulk_undo_run($file, 'sweep', $now - 600);
+	pg_assert_same('undone', $early['status'], 'an Undo that may still be running is left alone');
+
+	$free = pg_test_bulk_undo_run($file, 'sweep', $now);
+	pg_assert_same(array('applied', 0), array($free['status'], $free['by']), 'its Undo is offered again: ' . $free['raw']);
+
+	$rest = pg_test_bulk_undo_run($file, 'undo');
+	pg_assert_true($rest['said']['ok'], $rest['raw']);
+	pg_assert_same(array('Old 1', 'Old 2', 'Old 3'), $rest['tasks']);
+	pg_assert_same(3, $rest['written'], 'no task is written twice');
+	pg_assert_same(array('done' => 3, 'left' => 0), $rest['state']['undone'], 'the count is of the whole card');
+	pg_assert_false(isset($rest['state']['undoing']));
+	unlink($file);
+}
+
+function test_ws_bulk_undo_cut_off_after_its_last_row_stays_undone()
+{
+	$file = pg_test_bulk_undo_file(1000);
+	$pdo = new PDO('sqlite:' . $file);
+	$state = json_decode($pdo->query('SELECT snapshot FROM ws_ai_changes')->fetchColumn(), true);
+	$state['rows'] = array(1 => array('back', ''), 2 => array('back', ''), 3 => array('back', ''));
+	$state['undoing'] = 1;
+	$pdo->prepare('UPDATE ws_ai_changes SET snapshot = ?')->execute(array(json_encode($state)));
+	$pdo = null;
+
+	$out = pg_test_bulk_undo_run($file, 'sweep', 2000);
+	pg_assert_same('undone', $out['status'], $out['raw']);
+	pg_assert_same(array('done' => 3, 'left' => 0), $out['state']['undone']);
+	pg_assert_false(isset($out['state']['undoing']));
+	unlink($file);
+}
+
+// Nothing went back: the card stands as it was applied.
+function test_ws_bulk_undo_that_puts_nothing_back()
+{
+	$file = pg_test_bulk_undo_file(1000);
+	$pdo = new PDO('sqlite:' . $file);
+	$pdo->exec("UPDATE task SET title = 'Mine'");
+	$before = json_decode($pdo->query('SELECT snapshot FROM ws_ai_changes')->fetchColumn(), true);
+	$pdo = null;
+
+	$out = pg_test_bulk_undo_run($file, 'undo');
+	pg_assert_false($out['said']['ok'], $out['raw']);
+	pg_assert_same($before, $out['state']);
+	pg_assert_same(array('Mine', 'Mine', 'Mine'), $out['tasks']);
+	unlink($file);
+}
+
+function test_ws_bulk_undo_is_released_with_the_bulk_carry_on()
+{
+	pg_assert_contains('ws_bulk_work_undo_release(', pg_test_function_source('ws_bulk_continue'));
+}

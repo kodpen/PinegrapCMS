@@ -1260,7 +1260,10 @@
             }
 
             if (resp && typeof resp.message === 'string' && resp.message !== '') {
-                throw failure(resp.message, 'server');
+                var refused = failure(resp.message, 'server');
+
+                refused.code = resp.code || '';
+                throw refused;
             }
 
             report(sub, resp);
@@ -1607,6 +1610,47 @@
         return Promise.resolve().then(function () { return b.findings(); }).catch(function () { return []; });
     }
 
+    // The request whose answer is missing (workspace_send_key.js): asked
+    // again, by itself or by hand, it goes under the same key and the site
+    // answers with the one that is there. A new keeper with every other
+    // request: the same words sent later are asked on purpose.
+    var askKeys = { keeper: null, sign: '', missed: false };
+
+    function askOnce(fields, body) {
+        var kit = window.PGWsSendKey;
+
+        if (!kit) {
+            return post('ai_ask', body);
+        }
+
+        // The page's tree, the Console and the screen's text may differ by
+        // the time it is sent again.
+        var sign = JSON.stringify([body.page_id, body.component_id, fields.agent, fields.scope, fields.node_id, fields.prompt, fields.attachments, fields.continues, fields.mode, fields.mends, fields.fix]);
+
+        if (!askKeys.keeper || (sign !== askKeys.sign)) {
+            askKeys = { keeper: kit.keeper(), sign: sign, missed: false };
+        }
+
+        var mine = askKeys;
+
+        return mine.keeper.send(sign, function (key) {
+            return post('ai_ask', Object.assign({}, body, { send_key: key })).catch(function (err) {
+                err.lost = (err.pgKind !== 'server') || (err.code === 'still_running');
+                mine.missed = mine.missed || err.lost;
+                throw err;
+            });
+        }).then(function (resp) {
+            // The card of the first answer may be older than the request is
+            // now: the talk is read again.
+            if (mine.missed) {
+                mine.missed = false;
+                state.talk = null;
+            }
+
+            return resp;
+        });
+    }
+
     // Asks: from the box (clear the box once it is taken) or from "Go on"
     // and "Start again" on a stopped request (continues, mode).
     function ask(fields, fromBox) {
@@ -1620,7 +1664,7 @@
         // them with console_read, without asking (the list lives here only).
         var rows = (typeof b.consoleRows === 'function') ? b.consoleRows(60) : [];
 
-        post('ai_ask', Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, watch ? watch.sent() : {}, fields)).then(function (resp) {
+        askOnce(fields, Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, watch ? watch.sent() : {}, fields)).then(function (resp) {
             state.sending = false;
 
             // Only the box asks with the picker's choice; "Go on" keeps the
@@ -1674,8 +1718,8 @@
             poll(true);
         }).catch(function (err) {
             state.sending = false;
-            // No answer, or one that could not be read: nothing was asked,
-            // and Try again sends the same words. The site's own sentence
+            // No answer, or one that could not be read: Try again sends the
+            // same request (askOnce()). The site's own sentence
             // (a page not saved, too many waiting) is shown as it is.
             var lost = (err && (err.pgKind === 'unreached' || err.pgKind === 'unreadable'));
 

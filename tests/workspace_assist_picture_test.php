@@ -40,6 +40,7 @@ function workspace_assist_picture_load()
 		'ws_ai_viewer'             => 'return array("id" => 3, "role" => 3) + (empty($GLOBALS["wapt"]["keeper"]) ? array() : array("report_channel" => 5));',
 		'pg_file_refused'          => 'return in_array(func_get_arg(0), $GLOBALS["wapt"]["closed"], true);',
 		'pg_user_id_is_keeper'     => 'return !empty($GLOBALS["wapt"]["keeper"]);',
+		'ws_assist_picture_sources_stay' => 'return func_get_arg(2);',
 		'ws_assist_rn_left_keep'   => '$GLOBALS["wapt"]["left"] = func_get_args();',
 		'pg_folder_binned'         => 'return func_get_arg(0) === 99;',
 		'pg_file_local_copy'       => 'return $GLOBALS["wapt"]["path"];',

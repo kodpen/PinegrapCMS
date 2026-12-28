@@ -21,6 +21,7 @@
  *     other roads). A row that drags already keeps its own drag. A row the
  *     server drew with data-pg-ref (pg_list_table_row_html()) is made
  *     draggable when the mouse first comes over it.
+ *     The link that opens the row's record carries the tag too.
  *   PGWsRefDrag.intoTalk(field, ref)
  *     Puts a tag ({token, label, icon}) into a talk's field: "Ask the
  *     assistant" of a row's menu (workspace.js, or [data-pg-ref-ask] in a
@@ -124,7 +125,7 @@
 
     // Whether a press on a tagged row starts the record's drag: with a
     // mouse, while a box on the page takes a record, and not on words the
-    // press selects (a message's text). A draggable row's words cannot be
+    // press selects (a message's text, a field's). A draggable row's words cannot be
     // selected, so the row drags only where a drop can land.
     function rowDrags(mouse, boxesShown, onWords) {
         return !!mouse && (boxesShown > 0) && !onWords;
@@ -215,6 +216,9 @@
     // text. Its face, name and time still drag the message.
     var WORDS = '.ws-msg-body';
 
+    // A field in a row (a list's quick edit), whose text a press selects.
+    var FIELDS = 'input, textarea, select, [contenteditable="true"]';
+
     // Each press decides whether the row it lands on drags: the Assistant
     // column may have closed, or the channel's Board tab shows no box,
     // since the row was made draggable. A Board card keeps its own drag
@@ -226,9 +230,17 @@
             return;
         }
 
-        var words = event.target.closest(WORDS);
+        var words = event.target.closest(WORDS + ', ' + FIELDS);
 
         row.draggable = rowDrags(canDrag(), boxes().length, !!(words && row.contains(words)));
+
+        // A picture in the row (a product's, a person's face) would drag as
+        // a file of its own: the row, or the link around it, drags instead.
+        var picture = row.draggable ? event.target.closest('img') : null;
+
+        if (picture && row.contains(picture)) {
+            picture.draggable = false;
+        }
     }, true);
 
     // "Ask the assistant" of a panel list's row menu: the column opens with
@@ -254,6 +266,18 @@
         }
     });
 
+    // Whether a link dragged inside a row stands for the row's record: the
+    // link that opens it (its name) or any other to the same address. The
+    // browser drags a link on its own, and a drop gave the address of the
+    // record's screen. A link elsewhere and one among a message's words do
+    // not stand for it.
+    function standsForRow(node, row) {
+        var link = node.closest(FIELDS + ', img, ' + WORDS) ? null : node.closest('a');
+        var opens = link ? row.querySelector('a[data-pg-open]') : null;
+
+        return !!opens && (opens.href === link.href);
+    }
+
     document.addEventListener('dragstart', function (event) {
         var row = (event.target && event.target.closest) ? event.target.closest('[data-pg-ref]') : null;
 
@@ -261,8 +285,8 @@
             return;
         }
 
-        // A link, a picture or a button inside the row drags itself.
-        if ((event.target !== row) && event.target.closest('a, img, button, input, textarea, [contenteditable="true"]')) {
+        // Something inside the row that drags itself, and is not the record.
+        if ((event.target !== row) && !standsForRow(event.target, row)) {
             return;
         }
 
@@ -272,7 +296,8 @@
             icon: row.getAttribute('data-pg-ref-icon') || ''
         }));
 
-        if (event.dataTransfer.effectAllowed === 'uninitialized') {
+        // A link's own drag keeps every effect, for a tab or a bookmark.
+        if ((event.target === row) && (event.dataTransfer.effectAllowed === 'uninitialized')) {
             event.dataTransfer.effectAllowed = 'copy';
         }
     });
@@ -432,6 +457,12 @@
             editor.restore();
         }
 
+        // What was typed just before is a step of its own: an undo takes
+        // back the chip alone.
+        if (editor.history && editor.history.pending) {
+            editor.record();
+        }
+
         // The # list's words: "#" before a record's label; a message's chip
         // says "Message #12" itself.
         var plain = (ref.label.charAt(0) === '#') || (ref.token.indexOf('<#message:') === 0);
@@ -439,23 +470,47 @@
         editor.replaceTyped(0, { token: ref.token, shown: plain ? ref.label : '#' + ref.label, icon: ref.icon });
     }
 
+    // Types text at the caret of the field with the focus.
+    function typed(text) {
+        try {
+            return document.execCommand('insertText', false, text);
+        } catch (error) {
+            return false;
+        }
+    }
+
     function intoTalk(field, ref) {
         if (!field || !ref || !TOKEN.test(ref.token || '')) {
             return;
         }
 
-        var start = (document.activeElement === field) ? field.selectionStart : field.value.length;
-        var end = (document.activeElement === field) ? field.selectionEnd : field.value.length;
-        var got = textInsert(field.value, start, end, ref.token);
+        // The press on the row took the focus from the field, which keeps its
+        // caret all the same. Words left selected in it stay: the tag goes
+        // in after them.
+        var at = field.selectionEnd;
+        var got = textInsert(field.value, at, at, ref.token);
 
         if (field.maxLength > 0 && got.value.length > field.maxLength) {
+            field.focus();
+
+            if (window.pgToast && t('as_full')) {
+                window.pgToast({ message: t('as_full'), variant: 'warning' });
+            }
+
             return;
         }
 
-        field.value = got.value;
         field.focus();
+        field.setSelectionRange(at, at);
+
+        // Typed in, so that the browser's undo takes it back; a value
+        // written over clears the field's undo steps.
+        if (!typed(got.value.slice(at, got.caret))) {
+            field.value = got.value;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
         field.setSelectionRange(got.caret, got.caret);
-        field.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     document.addEventListener('drop', function (event) {
