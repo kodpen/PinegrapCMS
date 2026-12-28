@@ -2309,6 +2309,7 @@
     "Its number, its state (open, waiting for your answer or closed) and the date of the last answer.": "Su número, su estado (abierto, a la espera de su respuesta o cerrado) y la fecha de la última respuesta.",
     "Its old address leads nowhere here: {var:1}": "Su dirección antigua no lleva aquí a ninguna parte: {var:1}",
     "Its order was cancelled.": "Su pedido se canceló.",
+    "Its orders on account without an invoice yet are not counted: {var:1}, {var:2} in all.": "Sus pedidos a cuenta aún sin factura no se han contado: {var:1}, {var:2} en total.",
     "Its own agent answers": "Responde su propio agente",
     "Its own code would be": "Su propio código sería",
     "Its own prices": "Sus propios precios",

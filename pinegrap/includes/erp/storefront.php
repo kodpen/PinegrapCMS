@@ -272,11 +272,56 @@ function erp_storefront_on_account($limit, $balance, $pending, $total)
 function erp_storefront_on_account_pending($account_id)
 {
     return (int) db_value("SELECT COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) FROM orders
-        WHERE erp_on_account = 1
+        WHERE " . erp_storefront_on_account_waiting_sql($account_id));
+}
+
+/**
+ * The orders erp_storefront_on_account_pending() adds up, counted too: what a
+ * typed invoice's credit warning says of them (erp_credit_invoice_warning()).
+ *
+ * @param int $account_id
+ * @param int $except_order_id  an order to leave out, the one an invoice is made from; 0 for none
+ * @return array  count, total (kurus, base currency)
+ */
+function erp_storefront_on_account_waiting($account_id, $except_order_id = 0)
+{
+    $row = db_item("SELECT COUNT(*) AS waiting, COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) AS total
+        FROM orders WHERE " . erp_storefront_on_account_waiting_sql($account_id, $except_order_id));
+
+    return array('count' => (int) ($row['waiting'] ?? 0), 'total' => (int) ($row['total'] ?? 0));
+}
+
+/**
+ * The numbers of the first orders of erp_storefront_on_account_waiting().
+ *
+ * @param int $account_id
+ * @param int $except_order_id
+ * @param int $limit
+ * @return string[]
+ */
+function erp_storefront_on_account_waiting_numbers($account_id, $except_order_id, $limit)
+{
+    return array_map('strval', (array) db_values("SELECT orders.order_number FROM orders
+        WHERE " . erp_storefront_on_account_waiting_sql($account_id, $except_order_id) . "
+        ORDER BY orders.id LIMIT " . max(1, (int) $limit)));
+}
+
+/**
+ * The condition of the orders on the account that no invoice was written for
+ * yet, as erp_storefront_on_account_pending() describes them.
+ *
+ * @param int $account_id
+ * @param int $except_order_id
+ * @return string  SQL over orders
+ */
+function erp_storefront_on_account_waiting_sql($account_id, $except_order_id = 0)
+{
+    return "erp_on_account = 1
           AND erp_account_id = '" . (int) $account_id . "'
           AND erp_invoice_id = 0
           AND status IN ('complete', 'exported')
-          AND NOT " . erp_order_outside_sql('orders') . erp_storefront_opened_sql($account_id));
+          AND NOT " . erp_order_outside_sql('orders') . erp_storefront_opened_sql($account_id)
+        . (((int) $except_order_id > 0) ? " AND orders.id <> '" . (int) $except_order_id . "'" : '');
 }
 
 /**
