@@ -26,6 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_alone_list.php');
+
 /** The shape of a plan; one of another version is no plan. */
 define('WS_KEEPER_PLAN_VERSION', 1);
 
@@ -308,6 +310,8 @@ function ws_keeper_duty($duty)
         'outside_texts' => (($duty['outside_texts'] ?? null) === true),
         'tier3'   => $list('tier3', 100, 120),
         'reads'   => $list('reads', 50, 32),
+        // Done alone after words from outside too (site_keeper_alone_list.php).
+        'alone'   => ws_keeper_alone($duty['alone'] ?? null),
         'because' => array(),
         'web'     => ws_assist_outside_web_normalize($duty['web'] ?? null),
         'web_search' => (($duty['web_search'] ?? null) === true),
@@ -601,6 +605,11 @@ function ws_keeper_duty_settle($duty, $names)
     }
 
     $duty['tier3'] = array_values($duty['tier3']);
+    list($duty['alone'], $gone) = ws_keeper_alone_settled($duty, $names);
+
+    foreach ($gone as $name) {
+        $duty['notes'][] = array('code' => 'alone_idle', 'about' => $name);
+    }
 
     if ($duty['publish'] && (($duty['areas']['page_new'] ?? '') !== 'apply')) {
         $duty['publish'] = false;
@@ -812,6 +821,7 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         }
     }
 
+    $alone = ws_keeper_alone_check($entry['alone'] ?? null, $text, $lists['alone'] ?? array(), $note);
     $reads = array();
 
     foreach ($many('reads') as $type) {
@@ -918,7 +928,7 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
         'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
-        'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads,
+        'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads, 'alone' => $alone,
         'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
     ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
 }
@@ -943,6 +953,7 @@ function ws_keeper_plan_cut($plan, $holder)
         $note = function ($about) use (&$duty) {
             $duty['notes'][] = array('code' => 'right', 'about' => (string) $about);
         };
+        $asked = $duty['tier3'];
 
         foreach ($duty['areas'] as $area => $level) {
             $lowered = ws_assist_area_level_kept($area, ws_assist_level_min($level, $holder['areas'][$area] ?? 'off'));
@@ -998,7 +1009,9 @@ function ws_keeper_plan_cut($plan, $holder)
             }
         }
 
-        foreach ((array) ($holder['tier3'] ?? array()) as $name) {
+        // Those of the duty that the person does not hold too: what stands on
+        // one of them in its list goes with it.
+        foreach (array_merge((array) ($holder['tier3'] ?? array()), $asked) as $name) {
             $parts = explode('.', $name);
             $names[$name] = array('area' => ws_assist_area_of($parts[0], $parts[1] ?? ''));
         }

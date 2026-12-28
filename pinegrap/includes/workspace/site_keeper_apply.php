@@ -57,9 +57,11 @@ function ws_keeper_outside_why($change, $types = null)
 
 /**
  * Does a change wait for a person because its job knows words from outside?
+ * The duty's list of single changes is asked first (ws_keeper_alone_holds()).
  * The duty's own switch lets it go on, but for an assistant whose reads are
  * not seen here.
  *
+ * @param array|null $duty    ws_keeper_plan_duty()
  * @param array      $change  ws_ai_changes row
  * @param bool       $outside ws_outside_words_read()
  * @param bool       $switch  the duty's outside_texts
@@ -67,9 +69,9 @@ function ws_keeper_outside_why($change, $types = null)
  * @param array|null $types   ws_change_types()
  * @return bool
  */
-function ws_keeper_outside_waits($change, $outside, $switch, $unseen, $types = null)
+function ws_keeper_outside_waits($duty, $change, $outside, $switch, $unseen, $types = null)
 {
-    if (!$outside || ($switch && !$unseen)) {
+    if (!$outside || ws_keeper_alone_holds($duty, $change, $types) || ($switch && !$unseen)) {
         return false;
     }
 
@@ -364,7 +366,7 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     $types = ws_change_types();
 
-    if (ws_keeper_outside_waits($change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
+    if (ws_keeper_outside_waits($duty, $change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
         return 'words';
     }
 
