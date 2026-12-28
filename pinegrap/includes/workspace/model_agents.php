@@ -1887,6 +1887,13 @@ function ws_model_agent_blocked($agent)
  */
 function ws_model_request_stale($row, $agent, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+    // Nobody has gone on with it: the next carrier does.
+    if ($agent && ws_request_waits_carrier($row, $now)) {
+        return false;
+    }
+
     $since = max((int) ($row['sent_at'] ?? 0), (int) ($row['claimed_at'] ?? 0));
     $waits = $agent && ((int) ($agent['door_failures'] ?? 0) > 0) && ((int) ($agent['door_last_knock'] ?? 0) >= $since);
 
@@ -2087,6 +2094,7 @@ function ws_model_agent_steps($agent, $budget)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_activity.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
 
     $value = 'model:' . (int) $agent['id'];
     $started = time();
@@ -2137,6 +2145,7 @@ function ws_model_agent_steps($agent, $budget)
         // Asked with "Think deeply": its calls carry the provider's own
         // setting (ws_model_http()). Cleared also when the step throws.
         ws_ai_thinking(ws_talk_think_of($row));
+        $began = time();
 
         try {
             $step = ws_request_carry(function () use ($row) {
@@ -2146,6 +2155,7 @@ function ws_model_agent_steps($agent, $budget)
             ws_ai_thinking(false);
         }
 
+        ws_request_worked($row, time() - $began);
         ws_ai_usage_request(0);
         // A line that came too late for the closed request is asked now.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
