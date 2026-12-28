@@ -788,6 +788,7 @@
 - order-mails-follow-its-state.md: A cancelled order's waiting automatic e-mails stop and start again on Restore Order with their own times; a restore tells the customer the order stands; an order paid at the door is asked for a review
 - order-mails-language.md: The language of a cancelled order's e-mail and of the four return e-mails, the customer's own request, orders that keep no language, and a figure's marks per language (#18827)
 - order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status() [decision: here]
+- order-no-certificate-on-file.md: "No certificate on file": the mark of an order sold tax-exempt by the box with no certificate behind it, on View Orders, View Order, the order export and the API's order (certificate_on_file)
 - order-nothing-to-pay-hunt.md: Bug hunt of an order whose total is 0 (free product, whole discount, gift cards): paid_at stays 0, how it is told from an unpaid order, what was fixed, what read clean
 - order-oversold-warning.md: Oversold warning (#10682): a sale line short of stock with back orders off raises one oversold bell line per order; the order screen notes "Taken from stock: a of b" [decision: decisions-made-product-181.md]
 - order-own-tax-number-papers.md: Which papers, exports, API answers and webhooks of an order name the order's own tax number, which number a renewal's VAT check asks about, and what still reads the contact card

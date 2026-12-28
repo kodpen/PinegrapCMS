@@ -186,6 +186,7 @@
 - csv-set-byte-readers.md: The "Character set" pick in the importers that hold a file's bytes (accounting, bank, short links, notes, translations, product drafts): one shared reader, its order, what takes no pick
 - csv-set-on-import-forms.md: The "Character set" choice of the import forms (PRs #20641, #20681): one shared select, how the pick reaches the reader, where a form says "Read as …", a refused pick, which importers have none
 - currency-sign-by-language.md: Where the currency sign stands beside a figure (1.234,56 €, € 1.234,56): the patterns by language (Unicode CLDR 49.1), the money printer and its script twins, the setting
+- currency-sign-spanish-country.md: A Spanish-speaking shop in the Americas has its currency sign before the figure ($129.00), Spain after it (129,00 €): which countries, where the rule stands, when it is asked
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
 - customer-address-changes-hunt.md: Bug hunt of a customer who changes their e-mail address, name and phone (2026-12-25, #20763): what the account has not finished takes the new details; what read clean, what was left

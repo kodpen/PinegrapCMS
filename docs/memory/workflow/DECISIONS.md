@@ -3449,7 +3449,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/agent-duty.md: An agent's duty text (AF1 #9785, AF3 #9821): the "Duty" box on the agent's form, ws_agents.duty TEXT NULL, "Your duty" and the channel's other agents in its instructions, the agent card
 - workspace/agent-edit-hold.md: An agent waits while its message is edited: the edit box's beat, held_until, "Being edited, @agent is waiting", 409 editing / edited, a save in each status (#8869)
 - workspace/agent-feedback.md: Right or Wrong on an agent's reply (AF5a #9814, AF5b #9850): the ws_agent_feedback table, who marks, the buttons under a reply, the counts on the cards, GET /workspace/agent-feedback
-- workspace/agent-files-unread-refusal.md: An app agent's first answer is refused with 409 files_unread while its request's files were never fetched; a fetch or the second answer passes
+- workspace/agent-files-unread-refusal.md: An app agent's answer is refused with 409 files_unread, every time, until it fetches a file of the request or says in files_unread why it could not; its messages and polls in that channel wait too
 - workspace/agent-flows-hunt.md: Bug hunt of the Ask an agent box and agent-started runs (flow_agent_box.php, 2026-12-19): assistant and summary box tiers, a paused agent's key, a late answer; what read clean
 - workspace/agent-gone-request-and-schedule.md: Decided, not built yet: a claimed app agent request silent for a day is closed as failed; an agent in no channel keeps its schedule but gets no wake
 - workspace/agent-instructions-contact-details.md: What an application agent may do with contact details it reads over the API: for its own work, the field named and never the value where others read
