@@ -158,3 +158,32 @@ JS
 
 	pg_assert_same(array('', '', 'and one more thing', 'Something else', '', 'next'), $answer);
 }
+
+// Pressing an answered line that is not on the page brings the earlier
+// pages until it is, and stops where there are none.
+function test_an_answered_line_far_back_is_brought()
+{
+	$answer = workspace_guest_project_hunt_test_run(array('goToLine'), <<<'JS'
+var EARLIER_PAGES_MAX = 10, state = { more: true, first: 300 }, seen = [], reads = 0, shown = {};
+var log = { scrollTop: 5, querySelector: function (q) { var id = +/\d+/.exec(q)[0]; return shown[id] ? { id: id } : null; } };
+function flashLine(row) { seen.push(row.id); }
+function readEarlier() { reads++; state.first -= 80; state.more = state.first > 0; if (state.first <= 100) { shown[100] = 1; } return Promise.resolve(true); }
+JS
+		, <<<'JS'
+goToLine(100);
+setTimeout(function () {
+    var out = [seen.slice(), reads];
+    goToLine(100); out.push(seen.length, reads);
+    state.more = false; goToLine(7); out.push(seen.length, reads);
+    state.more = true; state.first = 5000; reads = 0; goToLine(8);
+    setTimeout(function () { out.push(seen.length, reads, log.scrollTop); console.log(JSON.stringify(out)); }, 10);
+}, 10);
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(100), 3, 2, 3, 2, 3, 2, 10, 0), $answer);
+}

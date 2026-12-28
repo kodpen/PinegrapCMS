@@ -401,23 +401,19 @@
     }
 
     // The page of lines before the first one held, drawn over it; what is on
-    // the screen stays where it is.
-    function showEarlier(pressed) {
-        pressed.disabled = true;
-
+    // the screen stays where it is. Answers whether lines were brought.
+    function readEarlier() {
         var asked = state.first;
 
-        post('earlier', { before: asked }).then(function (data) {
+        return post('earlier', { before: asked }).then(function (data) {
             if (!data || (data.status !== 'ok')) {
                 apply(data);
-                pressed.disabled = false;
-                return;
+                return false;
             }
 
             // Let go meanwhile by an answer that came first.
             if (state.first !== asked) {
-                pressed.disabled = false;
-                return;
+                return false;
             }
 
             var fromEnd = log.scrollHeight - log.scrollTop;
@@ -428,14 +424,61 @@
             drawMessages(joinLines(state.messages, { ids: [], messages: data.messages }, Infinity, []));
             log.scrollTop = log.scrollHeight - fromEnd;
 
-            var next = log.querySelector('.pg-guest-earlier button');
+            return true;
+        }).catch(function () {
+            toast(t('error'));
+            return false;
+        });
+    }
+
+    function showEarlier(pressed) {
+        pressed.disabled = true;
+
+        readEarlier().then(function (brought) {
+            pressed.disabled = false;
+
+            var next = brought ? log.querySelector('.pg-guest-earlier button') : null;
 
             if (next) {
                 next.focus({ preventScroll: true });
             }
-        }).catch(function () {
-            pressed.disabled = false;
-            toast(t('error'));
+        });
+    }
+
+    function flashLine(row) {
+        row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        row.classList.add('pg-guest-flash');
+        setTimeout(function () { row.classList.remove('pg-guest-flash'); }, 1600);
+    }
+
+    // How many earlier pages one press on an answered line brings at most;
+    // from there "Earlier messages" goes on.
+    var EARLIER_PAGES_MAX = 10;
+
+    // To a line of the conversation: one before the first line held is
+    // brought first, page by page.
+    function goToLine(id, brought) {
+        var row = log.querySelector('[data-id="' + id + '"]');
+        var pagesRead = brought || 0;
+
+        if (row) {
+            flashLine(row);
+            return;
+        }
+
+        if (!state.more || (id >= state.first)) {
+            return;
+        }
+
+        if (pagesRead >= EARLIER_PAGES_MAX) {
+            log.scrollTop = 0;
+            return;
+        }
+
+        readEarlier().then(function (more) {
+            if (more) {
+                goToLine(id, pagesRead + 1);
+            }
         });
     }
 
@@ -629,13 +672,7 @@
             quoteWords.appendChild(document.createTextNode(message.parent.text));
             quote.appendChild(quoteWords);
             quote.addEventListener('click', function () {
-                var target = log.querySelector('[data-id="' + message.parent.id + '"]');
-
-                if (target) {
-                    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                    target.classList.add('pg-guest-flash');
-                    setTimeout(function () { target.classList.remove('pg-guest-flash'); }, 1600);
-                }
+                goToLine(message.parent.id);
             });
             quoteWrap.appendChild(quote);
             bubble.appendChild(quoteWrap);
