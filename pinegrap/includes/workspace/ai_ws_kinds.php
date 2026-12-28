@@ -603,6 +603,21 @@ function ws_ai_wk_cell_rows($action, $item, $table_id, $row_id, $viewer, $limit)
 }
 
 /**
+ * The table a new row goes into as its card says it: by its name to who may
+ * open it, by its number to anybody else.
+ *
+ * @param array $viewer
+ * @param int   $table_id
+ * @return string
+ */
+function ws_ai_wk_table_words($viewer, $table_id)
+{
+    $table = ws_wtable((int) $table_id);
+
+    return ($table && ws_wtable_may(ws_wtable_access($viewer, $table), 'read')) ? (string) $table['name'] : ('#' . (int) $table_id);
+}
+
+/**
  * Why a flow cannot take this change as it is now: switched on only from
  * paused, off only from live, run only while live. Pure.
  *

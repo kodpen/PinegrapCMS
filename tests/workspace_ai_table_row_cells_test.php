@@ -112,6 +112,12 @@ function test_an_assistants_table_row_card_shows_each_cell_in_words()
 	pg_assert_same(array('Order: “<#order:5>” → “(empty)”', 'Price: “1,250.00 TRY” → “99.00 TRY”', 'Paid: “No” → “Yes”', 'Owner: “Ada Example” → “(empty)”'), $run['out'][1] ?? '', 'the line posted');
 }
 
+function test_a_proposed_table_row_names_its_table_to_who_may_open_it()
+{
+	$run = workspace_ai_table_row_cells_test_run('return array(ws_ai_wk_table_words(array("id" => 1), 4), ws_ai_wk_table_words(array("id" => 1), 5));');
+	pg_assert_same(array('Customers', '#5'), $run['out'], 'the name, and the number of one that cannot be opened');
+}
+
 // The import's file is loaded by the screens that import alone: the reading
 // of a number loads it itself, as the bench above lays every function out.
 function test_a_proposed_number_loads_the_reading_it_borrows()
