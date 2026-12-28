@@ -159,52 +159,90 @@ function erp_bank_currency_field($column, $key)
 }
 
 /**
- * The currency of one row, by the Currency column and by the amount's own
- * cell: another one in either place is enough.
+ * The currency of one row, by the Currency column, by the amount's own cell
+ * and by its heading: another one in any of them is enough. What stands above
+ * the table speaks for a row that none of them says anything of.
  *
  * @param array  $cells
- * @param array  $mapping   with 'currency' (column) and 'currencies' (key => own | other)
+ * @param array  $mapping   with 'currency' (column), 'currencies' (key => own | other),
+ *                          'over' (column => heading) and 'named' (erp_bank_title_currencies())
  * @param string $own       the bank account's, in capitals
  * @return array ['other' => string, the other currency's name, '' for the account's own,
  *               'field' => string, the form field of the column that says it,
- *               'open' => bool, a value nobody answered for]
+ *               'asked' => array key => ['label' => string, 'place' => column | file],
+ *               what only a person can say]
  */
 function erp_bank_row_currency($cells, $mapping, $own)
 {
     $cells = (array) $cells;
     $column = (int) ($mapping['currency'] ?? -1);
-    $open = false;
+    $asked = array();
+    $silent = true;
+    $judge = function ($said, $label, $place) use (&$asked, &$silent, $mapping) {
+        if ($said === null) {
+            $key = erp_bank_currency_key($label);
+            $asked[$key] = array('label' => trim($label), 'place' => $place);
+            $said = ((((array) ($mapping['currencies'] ?? array()))[$key] ?? '') === 'other') ? trim($label) : '';
+            $silent = false;
+        }
+
+        $silent = $silent && ($said === '');
+
+        return $said;
+    };
+    $other = function ($said, $field) use (&$asked) {
+        return array('other' => $said, 'field' => $field, 'asked' => $asked);
+    };
 
     if ($column >= 0) {
         $cell = (string) ($cells[$column] ?? '');
-        $said = erp_bank_currency_read($cell, $own);
-
-        if ($said === null) {
-            $answer = ((array) ($mapping['currencies'] ?? array()))[erp_bank_currency_key($cell)] ?? '';
-            $open = !in_array($answer, array('own', 'other'), true);
-            $said = ($answer === 'other') ? trim($cell) : '';
-        }
+        $said = $judge(erp_bank_currency_read($cell, $own), $cell, 'column');
 
         if (($said !== '') && ($said !== $own)) {
-            return array('other' => $said, 'field' => 'col_currency', 'open' => false);
+            return $other($said, 'col_currency');
         }
     }
 
-    foreach (((int) ($mapping['amount'] ?? -1) >= 0) ? array('amount') : array('debit', 'credit') as $name) {
-        $cell = ((int) ($mapping[$name] ?? -1) >= 0) ? (string) ($cells[(int) $mapping[$name]] ?? '') : '';
-        $said = (erp_bank_amount($cell) !== null) ? erp_bank_amount_currency($cell) : '';
+    $amount = 'amount';
 
-        // Other pounds are written £ as well.
-        if (($said === 'GBP') && (strpos($cell, '£') !== false) && erp_bank_is_pound($own)) {
+    foreach (((int) ($mapping['amount'] ?? -1) >= 0) ? array('amount') : array('debit', 'credit') as $name) {
+        $at = (int) ($mapping[$name] ?? -1);
+        $cell = ($at >= 0) ? (string) ($cells[$at] ?? '') : '';
+
+        if (erp_bank_amount($cell) === null) {
             continue;
         }
 
+        $amount = $name;
+        $said = erp_bank_amount_currency($cell);
+
+        // Other pounds are written £ as well.
+        if (($said === 'GBP') && (strpos($cell, '£') !== false) && erp_bank_is_pound($own)) {
+            $said = $own;
+        }
+
+        if ($said === '') {
+            $verdict = erp_bank_amount_verdict($cell, (string) (((array) ($mapping['over'] ?? array()))[$at] ?? ''), $own);
+            $said = $judge($verdict['said'], $verdict['label'], 'file');
+        } else {
+            $silent = false;
+        }
+
         if (($said !== '') && ($said !== $own)) {
-            return array('other' => $said, 'field' => 'col_' . $name, 'open' => false);
+            return $other($said, 'col_' . $name);
         }
     }
 
-    return array('other' => '', 'field' => '', 'open' => $open);
+    if ($silent && !empty($mapping['named'])) {
+        $verdict = erp_bank_title_verdict($mapping['named'], $own);
+        $said = $judge($verdict['said'], $verdict['label'], 'file');
+
+        if (($said !== '') && ($said !== $own)) {
+            return $other($said, 'col_' . $amount);
+        }
+    }
+
+    return $other('', '');
 }
 
 /**
@@ -259,34 +297,31 @@ function erp_bank_own_rows($rows, $mapping, $currency)
 }
 
 /**
- * The values of the Currency column a person is asked for, on the lines that
- * would be taken in.
+ * What a person is asked for on the lines that would be taken in: values of
+ * the Currency column, a sign beside the amounts, a heading or a text above
+ * the table that leaves the currency open.
  *
  * @param array  $rows      without the heading row
- * @param array  $mapping
+ * @param array  $mapping   erp_bank_row_currency()'s
  * @param string $currency  the bank account's
- * @return array  key => ['label' => the cell as written, 'lines' => int]
+ * @return array  key => ['label' => as written, 'place' => column | file, 'lines' => int]
  */
 function erp_bank_currency_values($rows, $mapping, $currency)
 {
     $own = strtoupper(trim((string) $currency));
-    $column = (int) ($mapping['currency'] ?? -1);
     $values = array();
 
-    foreach ((($column >= 0) && ($own !== '')) ? (array) $rows : array() as $cells) {
-        $cell = trim((string) (((array) $cells)[$column] ?? ''));
+    foreach (($own !== '') ? (array) $rows : array() as $cells) {
+        $asked = erp_bank_row_currency($cells, $mapping, $own)['asked'];
 
-        if ((erp_bank_currency_read($cell, $own) !== null) || !erp_bank_row_is_line($cells, $mapping)) {
+        if (!$asked || !erp_bank_row_is_line($cells, $mapping)) {
             continue;
         }
 
-        $key = erp_bank_currency_key($cell);
-
-        if (!isset($values[$key])) {
-            $values[$key] = array('label' => $cell, 'lines' => 0);
+        foreach ($asked as $key => $value) {
+            $values[$key] = $values[$key] ?? $value + array('lines' => 0);
+            $values[$key]['lines']++;
         }
-
-        $values[$key]['lines']++;
     }
 
     return $values;
@@ -302,6 +337,10 @@ function erp_bank_currency_values($rows, $mapping, $currency)
  */
 function erp_bank_currency_fits($values)
 {
+    $values = array_filter($values, function ($value) {
+        return ($value['place'] ?? 'column') === 'column';
+    });
+
     foreach ($values as $value) {
         if ((mb_strlen($value['label']) > 40) || ((preg_match('/\d/', $value['label']) === 1) && (preg_match('/^\d{3}$/', $value['label']) !== 1))) {
             return false;

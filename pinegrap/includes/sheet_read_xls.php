@@ -795,7 +795,7 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
         $cell = $this->pg_cell($string, (array) $info);
 
         if ($cell !== null) {
-            $this->pg_cells[$row][$col] = $cell['t'] . $cell['v'];
+            $this->pg_cells[$row][$col] = $cell['t'] . $cell['v'] . (isset($cell['currency']) ? "\0" . $cell['currency'] : '');
         }
     }
 
@@ -860,7 +860,9 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
                     $row[] = null;
                 }
 
-                $row[$column] = array('t' => $packed[0], 'v' => (string) substr($packed, 1));
+                // The currency of a number's format stands behind a zero byte.
+                $parts = ($packed[0] === 'n') ? explode("\0", $packed, 2) : array($packed);
+                $row[$column] = array('t' => $packed[0], 'v' => (string) substr($parts[0], 1)) + (isset($parts[1]) ? array('currency' => $parts[1]) : array());
             }
 
             // Given rows are let go as the walk goes on.
@@ -931,7 +933,14 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
             $cell = array('t' => 'n', 'v' => sprintf('%.15G', $number));
             $digits = ($xf >= 0) ? $this->pg_xf_zero_digits($xf) : 0;
 
-            return ($digits > 0) ? pg_sheet_zero_pad($cell, $digits) : $cell;
+            if ($digits > 0) {
+                return pg_sheet_zero_pad($cell, $digits);
+            }
+
+            $format = ($xf >= 0) ? (int) ($this->xfRecords[$xf]['formatIndex'] ?? -1) : -1;
+            $currency = isset($this->pg_formats[$format]) ? pg_sheet_format_currency($this->pg_formats[$format]) : '';
+
+            return $cell + (($currency !== '') ? array('currency' => $currency) : array());
         }
 
         if (($value === null) || ($value === '')) {
