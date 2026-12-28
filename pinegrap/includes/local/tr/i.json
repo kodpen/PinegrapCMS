@@ -1866,6 +1866,7 @@
     "It did not work this time. What is done stays done: try again.": "Bu kez olmadı. Yapılanlar geçerli kalır: yeniden deneyin.",
     "It does only what you allowed, and you can stop it at any time.": "Yalnızca izin verdiğiniz işleri yapar, onu istediğiniz an durdurabilirsiniz.",
     "It draws the common region wherever its tag stands; deleting it brings back the region's earlier content on those pages.": "Ortak bölgeyi etiketinin bulunduğu her yerde çizer; silinirse bu sayfalarda bölgenin önceki içeriği geri gelir.",
+    "It ends on {var:1}. For now every change waits for you on a card after that too.": "{var:1} tarihinde biter. Şimdilik ondan sonra da her değişiklik bir kartta sizi bekler.",
     "It ends on {var:1}. From then on the Site keeper makes the changes you allowed by itself.": "Bitiş: {var:1}. O andan sonra Site bekçisi izin verdiğiniz değişiklikleri kendi başına yapar.",
     "It expires {var:1} days after delivery.": "Teslimden {var:1} gün sonra geçerliliğini yitirir.",
     "It failed at this part, so nothing of it was changed: {var:1}.": "Şu adımda başarısız oldu, bu yüzden hiçbiri değiştirilmedi: {var:1}.",

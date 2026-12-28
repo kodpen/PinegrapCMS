@@ -58,7 +58,7 @@ function ws_keeper_allow_html($viewer, $keeper)
     }
 
     $body = ($permission['allowed'] ? ws_keeper_allow_new_html($viewer, ws_keeper_plan_difference($permission['allowed'], $plan), $name) : '')
-        . (($can && !WS_SITE_KEEPER_ALONE) ? '<div class="alert theme-primary small py-3 mb-0">' . h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')) . '</div>' : '')
+        . ($can ? ws_keeper_allow_waits_html(WS_SITE_KEEPER_ALONE) : '')
         . $cards
         . (($not !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('Left out: it cannot do these')) . '</div><div class="pg-card-inner">' . $not . '</div></div>' : '')
         . ($can ? ws_keeper_page_html($viewer, $plan) . ws_keeper_allow_never_html() . ws_keeper_allow_reports_html($viewer, $plan, ($keeper['allowed_at'] === 0)) : '');
@@ -68,6 +68,18 @@ function ws_keeper_allow_html($viewer, $keeper)
         '<div class="ws-keeper-allow" data-ws-keeper-allow data-mark="' . h($permission['proposed']['mark']) . '">' . $body . '</div>',
         '<a class="pg-button pg-button-ghost" href="site_keeper.php?step=2"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</a>'
             . ($can ? '<button type="button" class="pg-button pg-button-fill" data-ws-keeper-start data-none="' . h(lang('Leave at least one duty on.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Allow and start')) . '</button>' : ''));
+}
+
+/**
+ * What a permission says while the keeper changes nothing by itself. Pure
+ * but for lang().
+ *
+ * @param bool $alone WS_SITE_KEEPER_ALONE
+ * @return string HTML, '' where it does
+ */
+function ws_keeper_allow_waits_html($alone)
+{
+    return $alone ? '' : '<div class="alert theme-primary small py-3 mb-0">' . h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')) . '</div>';
 }
 
 /**

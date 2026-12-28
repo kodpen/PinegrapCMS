@@ -43,7 +43,7 @@ function site_keeper_test_run($script, $open = true)
 		return null;
 	}
 
-	$ran = pg_test_php_run(($open ? 'define("WS_SITE_KEEPER_OPEN", true);' : '') . 'define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
+	$ran = pg_test_php_run('define("WS_SITE_KEEPER_OPEN", ' . ($open ? 'true' : 'false') . ');define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 class db { public static $con = null; public static $hit = 0; }
 $offered = true; $house = true; $ready = true; $taken = false; $log = array(); $before_insert = null;
 $admin = array('id' => 1, 'role' => 0, 'member' => true); $manager = array('id' => 2, 'role' => 2, 'member' => true); $member = array('id' => 3, 'role' => 3, 'member' => true);
@@ -238,21 +238,20 @@ function test_site_keeper_takes_a_tested_assistant_alone()
 	pg_assert_same(array('', '', true), $out['taken']);
 }
 
-// Before the set-up screen is there it is offered nowhere: none can be set
-// up, no row is drawn, and no assistant has a tool that speaks of it.
-function test_site_keeper_is_shut_until_it_is_opened()
+// WS_SITE_KEEPER_OPEN alone opens it. While it is false it is offered nowhere:
+// none can be set up and no row is drawn. An administrator's own connection
+// reads whether the site can have one.
+function test_site_keeper_is_opened_by_its_switch_alone()
 {
-	$out = site_keeper_test_run('$out = array(ws_site_keeper_offered(), ws_site_keeper_create($admin, "ai", 1000)["ok"], rows());', false);
-
-	if ($out !== null) {
-		pg_assert_same(array(false, false, 0), $out);
+	foreach (array(array(false, array(false, false, 0)), array(true, array(true, true, 1))) as $case) {
+		$out = site_keeper_test_run('$out = array(ws_site_keeper_offered(), ws_site_keeper_create($admin, "ai", 1000)["ok"], rows());', $case[0]);
+		pg_assert_true(($out === null) || ($out === $case[1]), json_encode($out));
 	}
 
-	pg_assert_same(false, WS_SITE_KEEPER_OPEN);
-	pg_assert_same(null, ws_site_keeper_part(array('id' => 1, 'role' => 0, 'member' => true)));
+	pg_assert_contains('if (!WS_SITE_KEEPER_OPEN ||', pg_test_function_source('ws_site_keeper_part'));
 
 	foreach (ws_site_keeper_api_routes() as $route) {
-		pg_assert_same(false, $route['mcp'] ?? true, $route['id']);
+		pg_assert_same(true, $route['mcp'] ?? true, $route['id']);
 	}
 }
 
@@ -264,6 +263,8 @@ function test_site_keeper_card_says_one_sentence()
 
 	pg_assert_same(array(1, 0, 1), array(substr_count($here, '<a '), substr_count($here, 'kodpen.com'), substr_count($elsewhere, '<a href="https://www.kodpen.com/iletisim"')));
 	pg_assert_contains('href="site_keeper.php"', $here, 'and the way to its screen');
+	pg_assert_same(WS_SITE_KEEPER_ALONE, strpos($here, h(lang('The Site keeper does the daily work you give it by itself and writes to you about what it did.'))) !== false, 'says that it works by itself only where it does');
+	pg_assert_same(!WS_SITE_KEEPER_ALONE, strpos($here, h(lang('The Site keeper does the daily work you give it, asks you on a card before each change and writes to you about what it did.'))) !== false);
 	pg_assert_same(false, strpos($elsewhere, 'site_keeper.php'), 'set-up does not open where it is not offered');
 
 	foreach (array($here, $elsewhere) as $html) {

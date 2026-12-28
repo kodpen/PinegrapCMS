@@ -486,9 +486,12 @@ function ws_keeper_trial_mail($keeper, $actor, $trial_until, $now)
     return ws_keeper_tell_once($keeper, $was, array('trial' => (int) $trial_until, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $trial_until) {
         $title = lang('The Site keeper\'s trial week is about to end');
         $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts);
-        array_unshift($parts, array('title' => '', 'lines' => array(
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+        array_unshift($parts, array('title' => '', 'lines' => WS_SITE_KEEPER_ALONE ? array(
             lang(array('string' => 'It ends on {var:1}. From then on the Site keeper makes the changes you allowed by itself.', 'vars' => pg_ops_alert_moment($trial_until))),
             lang('To stop that, pause it or change its permission in the panel.'),
+        ) : array(
+            lang(array('string' => 'It ends on {var:1}. For now every change waits for you on a card after that too.', 'vars' => pg_ops_alert_moment($trial_until))),
         )));
 
         return array(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $title))), ws_keeper_report_html($title, $parts, true));

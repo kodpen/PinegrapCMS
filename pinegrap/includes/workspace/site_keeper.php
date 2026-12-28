@@ -22,13 +22,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
 /**
- * Whether a site can have a keeper at all. Off until a keeper can run: no
- * row is drawn, its screen says one sentence and none can be set up. data/config.php names true
- * for a test server. The step that turns it on adds the row pgset-ws-keeper
- * to the search of the settings (includes/settings/registry.php).
+ * Whether a site can have a keeper at all. data/config.php can name false:
+ * then no row is drawn, its screen says one sentence, none can be set up and
+ * one that was set up runs nothing.
  */
 if (!defined('WS_SITE_KEEPER_OPEN')) {
-    define('WS_SITE_KEEPER_OPEN', false);
+    define('WS_SITE_KEEPER_OPEN', true);
 }
 
 /**

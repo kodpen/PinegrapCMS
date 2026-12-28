@@ -124,3 +124,15 @@ function test_site_keeper_kept_report_shows_who_really_gets_it()
 	pg_assert_contains('theme-warning', $none);
 	pg_assert_contains('data-ws-keeper-of="day" hidden', $none);
 }
+
+// "Applies" on the keeper's page and at the set-up: what it means follows the
+// switch, in every stage of the opening.
+function test_site_keeper_kept_says_while_every_change_waits()
+{
+	pg_assert_same('', ws_keeper_allow_waits_html(true));
+	pg_assert_contains(h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')), ws_keeper_allow_waits_html(false));
+
+	foreach (array('ws_keeper_kept_html', 'ws_keeper_allow_html') as $function) {
+		pg_assert_contains('ws_keeper_allow_waits_html(WS_SITE_KEEPER_ALONE)', pg_test_function_source($function));
+	}
+}

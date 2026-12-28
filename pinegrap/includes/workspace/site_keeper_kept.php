@@ -51,10 +51,12 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
     $people = ws_people(array_values(array_unique(array_filter(array_merge(array($keeper['allowed_by']), array_column($history, 'by'))))));
     $names = array_column($people, 'name', 'id');
     $duties = '';
+    $applies = false;
 
     foreach ($permission['allowed']['duties'] as $duty) {
         if ($duty['can']) {
             $acts = ws_keeper_kept_acts($duty);
+            $applies = $applies || $acts;
             $state = $acts ? lang('Applies') : (in_array('propose', $duty['areas'], true) ? lang('Proposes') : lang('Reads'));
             $duties .= pg_sub_fold(ws_keeper_duty_called($duty), $state, ws_keeper_allow_facts_html($viewer, $duty, $acts) . ws_keeper_page_fact($duty));
         }
@@ -63,6 +65,7 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
     return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-kept"><div class="ws-keeper-may-head"><h2 class="pg-title-section mb-0" id="ws-keeper-kept">' . h(lang('Permission')) . '</h2>'
         . ($offered ? '<a class="pg-button pg-button-quiet pg-button-sm" href="site_keeper.php?step=2"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Change')) . '</a>' : '') . '</div>'
         . '<p class="pg-text-2 mb-0">' . h(lang(array('string' => 'Allowed by {var:1}, {var:2}.', 'vars' => array($names[$keeper['allowed_by']] ?? lang('Former member'), pg_short_time_text($keeper['allowed_at']))))) . '</p>'
+        . ($applies ? ws_keeper_allow_waits_html(WS_SITE_KEEPER_ALONE) : '')
         . (($duties !== '') ? '<div class="ws-keeper-allow ws-keeper-kept">' . $duties . '</div>' : '')
         . ($history ? pg_sub_fold(lang('History'), (string) count($permission['history']), ws_keeper_history_html($viewer, $history, $names, count($permission['history']))) : '')
         . '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_remove" data-title="' . h(lang('Remove the keeper?')) . '" data-message="'

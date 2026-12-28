@@ -269,7 +269,8 @@ function test_site_keeper_gate_the_sites_settings_only_lower()
 
 	pg_assert_same('apply', ws_keeper_gate_level('apply', 'apply', true), 'at once when it acts alone');
 	pg_assert_same('propose', ws_keeper_gate_level('apply', 'apply', false), 'a card until then');
-	pg_assert_same(false, WS_SITE_KEEPER_ALONE, 'it does not act alone yet');
+	pg_assert_contains(', WS_SITE_KEEPER_ALONE);', pg_test_function_source('ws_assist_gate'), 'its switch decides which');
+	pg_assert_true(!WS_SITE_KEEPER_ALONE || WS_SITE_KEEPER_OPEN, 'none acts alone where none can be had');
 }
 
 function test_site_keeper_gate_leaves_alone_what_is_on_the_list()
