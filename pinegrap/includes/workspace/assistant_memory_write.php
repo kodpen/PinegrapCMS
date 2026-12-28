@@ -491,7 +491,14 @@ function ws_memory_record_sent($row, $asker, $change, $claude)
         return array('error' => $error, 'change' => array());
     };
     $action = (string) ($change['action'] ?? 'create');
-    $sent = array_filter((array) ($change['fields'] ?? array()), 'is_scalar');
+    $sent = (array) ($change['fields'] ?? array());
+
+    // Tags also come as a list.
+    if (is_array($sent['tags'] ?? null)) {
+        $sent['tags'] = implode(',', array_filter($sent['tags'], 'is_scalar'));
+    }
+
+    $sent = array_filter($sent, 'is_scalar');
     $place = ws_assistant_memory_place($row, $asker, $claude);
     $reach = ws_assistant_memory_reach($asker, $place);
     $fields = array();

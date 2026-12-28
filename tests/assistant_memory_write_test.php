@@ -272,6 +272,10 @@ function test_assistant_memory_write_goes_where_the_window_reads()
 	pg_assert_contains('No memory is written', assistant_memory_write_sent($new, array())['error']);
 	pg_assert_same(array('memory' => 'mine', 'title' => 'Tone', 'text' => "Formal\nalways", 'tags' => 'style,mail'), assistant_memory_write_sent($new, $talk)['change']['fields'], 'as it is stored');
 
+	// Tags also come as a list.
+	pg_assert_same('style,mail', assistant_memory_write_sent(array('action' => 'update', 'id' => 12, 'fields' => array('tags' => array('style', 'mail'))), $talk)['change']['fields']['tags'] ?? '');
+	pg_assert_same('', assistant_memory_write_sent(array('action' => 'update', 'id' => 12, 'fields' => array('tags' => array())), $talk)['change']['fields']['tags'] ?? null, 'an empty list takes them off');
+
 	pg_assert_same('There is no memory record 13.', assistant_memory_write_sent(array('action' => 'delete', 'id' => 13), $talk)['error']);
 	pg_assert_same(array('type' => 'memory_record', 'action' => 'delete', 'id' => 12), assistant_memory_write_sent(array('action' => 'delete', 'id' => 12), $talk)['change']);
 	pg_assert_same(array('text' => 'New'), assistant_memory_write_sent(array('action' => 'update', 'id' => 12, 'fields' => array('text' => 'New', 'memory' => 'general')), $talk)['change']['fields'], 'a record stays in its memory');
