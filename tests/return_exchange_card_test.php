@@ -131,6 +131,29 @@ function test_return_exchange_card_says_why_no_order_can_be_made()
 	pg_assert_contains('kept every part', $say(array(), array('kept' => array('whole' => array(12 => 3190))), false, array()));
 }
 
+// Of three shirts with a name each the third is sent back: the new one is
+// printed with the third name, not with the first.
+function test_return_exchange_press_keeps_the_answers_of_the_piece_that_came_back()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_press.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow.php');
+
+	$pieces = function ($quantity, array $said) {
+		$line = array('quantity' => $quantity, 'pieces' => $said, 'exchanges' => array(12 => array('name' => 'SHIRT-L')));
+		$lines = pg_return_exchange_press_lines(array('lines' => array(7 => $line, 8 => $line)), array(7 => 12, 8 => 0), array(7 => array('quantity' => $quantity, 'price' => 2000)));
+		pg_assert_same(1, count($lines), 'a line without a choice is not exchanged');
+		pg_assert_same(array(7, 12, 'SHIRT-L', 2000), array($lines[0]['item'], $lines[0]['product_id'], $lines[0]['product_name'], $lines[0]['price']));
+
+		return pg_order_follow_pieces($lines[0]['pieces'], $quantity);
+	};
+
+	pg_assert_same(array(3 => 1), $pieces(1, array(3)));
+	pg_assert_same(array(2 => 1, 3 => 2), $pieces(2, array(2, 3)));
+	pg_assert_same(array(1 => 1, 2 => 2), $pieces(2, array()), 'not said: the first ones, as before');
+	pg_assert_same(array(3 => 1, 1 => 2), $pieces(2, array(3)), 'one of two said: that one is among them');
+	pg_assert_contains("'pieces'     => (array) (\$item['pieces'] ?? array())", pg_test_function_source('pg_return_exchange_order_read'));
+}
+
 // The press keeps why the goods came back in the new order's staff note.
 function test_return_exchange_press_says_why_the_goods_came_back()
 {

@@ -384,7 +384,9 @@ function pg_return_exchange_difference_charged($difference, $include, $charged, 
  *                    sale and earlier (pg_return_exchange_order_price()),
  *                    worth, charged (delivery), refusal (plain text, '' when
  *                    an order can be made) and lines: order item id => id,
- *                    name, product_id, gift_card, quantity, wish, exchanges
+ *                    name, product_id, gift_card, quantity, pieces (the
+ *                    numbers of those that come back, empty while not said),
+ *                    wish, exchanges
  *                    (product id => label, difference, rate, name)
  */
 function pg_return_exchange_order_read($return, $now)
@@ -434,6 +436,7 @@ function pg_return_exchange_order_read($return, $now)
             'gift_card'  => $first['lines'][$id]['gift_card'],
             'quantity'   => (int) $item['quantity'],
             'returnable' => (int) $item['quantity'],
+            'pieces'     => (array) ($item['pieces'] ?? array()),
             'wish'       => (int) ($item['exchange_product_id'] ?? 0),
             'exchanges'  => array(),
         );
