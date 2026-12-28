@@ -1795,8 +1795,8 @@ function ws_ai_loop_sentence($which)
 }
 
 /**
- * Does this request run on the made-up site of a model assistant's test
- * (model_test_run.php)? The loop then takes its tools, its people's answers
+ * Does this request run on the made-up site of a test, a model assistant's or
+ * Pinegrap AI's (model_test_run.php)? The loop then takes its tools, its people's answers
  * and its ending from there. Only a request with no row (id 0) can: a real
  * one is never taken for it, and one with no row outside a test ends at its
  * first step (ws_request_step_ends()).
@@ -2516,8 +2516,12 @@ function ws_ai_response_problem($response)
     // Pinegrap AI's hold.
     $running = function_exists('ws_model_running') ? ws_model_running() : null;
 
+    if (ws_ai_test_site()) {
+        return ws_model_test_problem($running, $response);
+    }
+
     if ($running) {
-        return ws_ai_test_site() ? ws_model_test_problem($running, $response) : ws_model_response_problem($running, $response);
+        return ws_model_response_problem($running, $response);
     }
 
     $verdict = ws_ai_license_verdict($response);
@@ -2559,12 +2563,7 @@ function ws_ai_response_problem($response)
         return 'format';
     }
 
-    // A model that is no longer served: the next call looks the list up
-    // again.
-    if (in_array($response['http'], array(400, 404), true) && (strpos($body, 'model') !== false)) {
-        db("UPDATE config SET ws_ai_model = ''");
-        ws_ai_config(true);
-    }
+    ws_ai_model_gone($response);
 
     // The licence's allowance refused the call: the gateway names why and
     // until when (ws_ai_quota_refusal()).
@@ -2582,6 +2581,20 @@ function ws_ai_response_problem($response)
     ws_ai_hold((($response['http'] === 0) || ($response['http'] >= 500) || ($response['http'] === 429)) ? 60 : 15, ws_ai_http_error($response));
 
     return 'error';
+}
+
+/**
+ * After a failed call of Pinegrap AI: a model that is no longer served is
+ * forgotten, and the next call looks the list up again.
+ *
+ * @param array $response ws_ai_http()
+ */
+function ws_ai_model_gone($response)
+{
+    if (in_array($response['http'], array(400, 404), true) && (strpos(strtolower((string) $response['body']), 'model') !== false)) {
+        db("UPDATE config SET ws_ai_model = ''");
+        ws_ai_config(true);
+    }
 }
 
 /**
