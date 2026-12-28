@@ -335,6 +335,12 @@ function test_workspace_assist_reading_record()
 	pg_assert_contains('Ada', implode(' ', $read['detail']));
 	$read = $line('looked', array('tool' => 'list_mail', 'reading' => '', 'by' => 3));
 	pg_assert_same(1, count($read['detail']), 'an area\'s reading names no person');
+	$read = $line('looked', array('tool' => 'read_watch', 'reading' => 'firewall_counts', 'by' => 3));
+	pg_assert_same(1, count($read['detail']), 'the box names what it watches, so no Permissions tab is spoken of');
+	pg_assert_contains(ws_watch_labels()['firewall_counts'], $read['detail'][0]);
+	pg_assert_true($read['detail'] !== $line('looked', array('tool' => 'read_watch', 'reading' => 'backup_state', 'by' => 3))['detail']);
+	$read = $line('looked', array('tool' => 'read_report', 'reading' => 'sales', 'by' => PG_SITE_KEEPER_ID));
+	pg_assert_same(1, count($read['detail']), 'the Site keeper has no Permissions tab: its duties\' permission stands on its own screen');
 	pg_assert_true($line('refused', array('tool' => 'read_report', 'reading' => 'visitors', 'action' => 'read'))['text'] !== '');
 
 	foreach (workspace_assist_reading_all() as $reading) {

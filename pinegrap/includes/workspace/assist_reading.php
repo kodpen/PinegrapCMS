@@ -592,6 +592,12 @@ function ws_assist_reading_label($tool, $kind)
         return $tools[$tool];
     }
 
+    if ((string) $tool === 'read_watch') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+
+        return $about['watch'] . (isset(ws_watch_labels()[$kind]) ? ': ' . ws_watch_labels()[$kind] : '');
+    }
+
     $name = ($of && ($of['area'] !== '')) ? (string) (ws_assist_areas()[$of['area']]['label'] ?? '') : (string) ($about[$of['about'] ?? ''] ?? '');
     $name = ($name !== '') ? $name : lang('Site records');
 
@@ -600,9 +606,11 @@ function ws_assist_reading_label($tool, $kind)
 
 /**
  * A reading's details in the job record: its name and, where no area of the
- * box holds it, with whose rights it was read. Pure but for lang().
+ * box holds it, with whose rights it was read. A watch reading is one the
+ * box names, and the Site keeper's duties have no Permissions tab. Pure but
+ * for lang().
  *
- * @param array  $values tool, reading
+ * @param array  $values tool, reading, by
  * @param string $person who the flow runs for, '' when not known
  * @return string[]
  */
@@ -613,7 +621,7 @@ function ws_assist_reading_detail($values, $person)
     $of = ws_assist_reading_of($tool, $kind);
     $detail = array(ws_assist_reading_label($tool, $kind));
 
-    if ($of && ($of['area'] === '')) {
+    if ($of && ($of['area'] === '') && ($tool !== 'read_watch') && !pg_user_id_is_keeper($values['by'] ?? 0)) {
         $detail[] = ($person !== '')
             ? lang(array('string' => 'in no area of the Permissions tab: read with the rights of {var:1}', 'vars' => $person))
             : lang('in no area of the Permissions tab');
