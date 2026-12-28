@@ -552,7 +552,14 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     );
 
     // Which records.
-    $scope = (string) ($bulk['scope'] ?? 'all');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    $refusal = ws_bulk_scope_refusal($bulk);
+
+    if ($refusal !== '') {
+        return $fail($refusal);
+    }
+
+    $scope = trim((string) ($bulk['scope'] ?? 'all'));
 
     if ($scope === 'group') {
         $group_id = (int) ($bulk['group_id'] ?? 0);
@@ -737,7 +744,6 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         return $fail(ws_bulk_reach_refusal((int) $match['total']));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
     $refusal = ($action === 'update') ? ws_bulk_empty_refusal($asker, $spec, $match['ids']) : '';
 
     if ($refusal !== '') {
@@ -953,7 +959,7 @@ function ws_bulk_new_value($spec, $field, $record)
             }
 
             if (in_array($field[0], array('money', 'int'), true)) {
-                $to = ws_change_value($field, (int) max(0, $number));
+                $to = ws_change_value($field, (int) round(max(0, $number)));
             } else {
                 $to = ws_change_value($field, ws_change_decimal_text(max(0, $number), (int) $field[1][2]));
             }

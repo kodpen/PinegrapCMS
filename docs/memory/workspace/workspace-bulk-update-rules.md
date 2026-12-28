@@ -5,7 +5,7 @@ description: Bulk update rules (bulk.php, #12739): money never lowered to zero, 
 
 ## Can a bulk decrease make a product free?
 - No. `ws_bulk_new_value()`: an `add` with a negative value or a negative `percent` on a `money` field that would end at or below zero (after rounding, `round` whole included) returns null, so the record is counted "left as they were", as `pg_bulk_price_change()` refuses it in the panel (`commerce/product-bulk-price-edit.md`).
-- Before (#12739): the result was clamped to 0, so "subtract 10.00 from every price" made every cheaper product free. A count (`int`, stock quantity) still stops at 0.
+- Before (#12739): the result was clamped to 0, so "subtract 10.00 from every price" made every cheaper product free. A count (`int`, stock quantity) still stops at 0; a percentage of it is rounded, never cut: 100 by 15% is 115 (it was 114, #22605).
 
 ## What is a changed amount rounded to?
 - The shop currency's smallest unit (`pg_shop_money_step()`): whole amounts in yen or Chilean peso, else hundredths; `round` whole always whole units (`commerce/typed-whole-amounts.md`).

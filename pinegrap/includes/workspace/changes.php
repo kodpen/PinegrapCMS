@@ -200,7 +200,7 @@ function ws_change_types()
             'fields'   => array(
                 // Named as the product screen names them: the merchant's code, and
                 // the name customers see.
-                'name'                    => array('text', 100, lang('Product ID / SKU'), 'name'),
+                'name'                    => array('text', 100, lang('Product ID / SKU'), 'name', 'whole'),
                 'title'                   => array('text', 255, lang('Web Browser Title'), 'title'),
                 'short_description'       => array('long', 100, lang('Product Name'), 'short_description'),
                 'full_description'        => array('long', 60000, lang('Full Description'), 'full_description'),
@@ -2216,6 +2216,15 @@ function ws_change_variant_rows($value, $limit, $label = 'variants')
             return lang(array('string' => '{var:1} is a list of variant objects.', 'vars' => $label));
         }
 
+        // Named, not dropped: the variant would be made without it.
+        $taken = array('name', 'short_description', 'gtin', 'barcode', 'attributes', 'price', 'quantity', 'compare_at_price', 'images');
+
+        foreach (array_diff_key($entry, array_flip($taken)) as $name => $unknown) {
+            if (($unknown !== null) && ($unknown !== '')) {
+                return lang(array('string' => '{var:1} is not a field of a variant: it takes {var:2}. What it does not take is given to the whole set, or to the product once it is made.', 'vars' => array($where . '.' . $name, implode(', ', $taken))));
+            }
+        }
+
         $row = array();
 
         foreach (array('name' => (int) $limit[1], 'short_description' => (int) $limit[1], 'gtin' => 50, 'barcode' => 100) as $name => $longest) {
@@ -3552,6 +3561,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             }
 
             $refusal = ws_pf_bundle_refusal($action, $record, (array) $values);
+            $refusal = ($refusal !== '') ? $refusal : ws_pf_code_refusal($action, $record, (array) $values);
             $refusal = ($refusal !== '') ? $refusal : ws_pr_check($viewer, $action, $record, (array) $values);
 
             return ($refusal !== '') ? $refusal : ws_pf_check($action, $record, (array) $values, ws_change_types()['product']['fields'], $viewer);

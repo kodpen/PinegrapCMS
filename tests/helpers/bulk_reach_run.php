@@ -148,6 +148,7 @@ foreach (array('MAX' => 1000, 'STEP' => 40, 'AI_STEP' => 6, 'SAMPLE' => 5, 'ROWS
 function ws_bulk_sets_is() { return false; }
 function ws_bulk_pictures_is() { return false; }
 function ws_bulk_generate_ready() { return true; }
+function ws_bulk_delete_allowed() { return true; }
 function ws_bulk_generate($viewer, $spec, $ids) { return array_fill_keys($ids, array($spec['field'] => '')); }
 
 bulk_reach_load('changes.php', array('ws_change_field', 'ws_change_value_empty', 'ws_change_required_refusal', 'ws_change_money_decimal', 'ws_change_value', 'ws_change_current_value', 'ws_change_value_refusal'));
@@ -209,6 +210,26 @@ foreach (array('product' => array('name', 'keywords', 'price'), 'offer' => array
 		$out['empty'][$type . '.' . $field] = $run(array('type' => $type, 'field' => $field, 'value' => ''));
 	}
 }
+
+// Records named, their scope left out, given as all or not a scope: how many
+// would be reached, or the refusal.
+$reach = function ($bulk) use ($asker) {
+	$checked = ws_bulk_input($asker, $bulk + array('type' => 'product', 'action' => 'update', 'field' => 'price', 'operation' => 'percent', 'value' => 10));
+
+	return $checked['ok'] ? $checked['matched'] : $checked['error'];
+};
+$out['scope'] = array();
+
+foreach (array('ids' => array(2), 'ids text' => '2', 'search' => 'mug-2', 'group_id' => 5, 'filter' => array('search' => 'mug-2'), 'values' => array(2 => 900), 'rows' => '[{"id":2}]') as $name => $given) {
+	$selector = array(($name === 'ids text') ? 'ids' : $name => $given);
+	$out['scope'][$name] = array($reach($selector), $reach($selector + array('scope' => 'all')), $reach($selector + array('scope' => '', 'action' => 'delete')));
+}
+
+$out['scope kept'] = array(
+	$reach(array('scope' => 'selected', 'ids' => array(2))), $reach(array('scope' => 'ids', 'ids' => array(2), 'search' => 'mug')),
+	$reach(array('scope' => 'all', 'ids' => '', 'search' => ' ', 'group_id' => 0, 'values' => '{}', 'rows' => '[]', 'filter' => null)), $reach(array()),
+	$reach(array('scope' => 'all', 'operation' => 'values', 'values' => array(2 => 900))),
+);
 
 // A task's date left out of the call, and sent empty.
 $out['task'] = array(
