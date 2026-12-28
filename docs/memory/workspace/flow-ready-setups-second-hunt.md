@@ -30,4 +30,4 @@ description: Second bug hunt of the ready setups and flow templates: those with 
 ## How is it tried again?
 - Tests: `tests/workspace_flow_ready_second_hunt_test.php`. The model's address is set to a small local server that answers what the case needs; time passes by setting `wake_at` and `wait_key` back.
 
-Related: docs/memory/workspace/flow-ready-setups-hunt.md, docs/memory/workspace/workspace-flows-template-two-ways.md, docs/memory/workspace/workspace-flows-quick-setup-review-recipe.md
+Related: docs/memory/workspace/flow-ready-setups-third-hunt.md (walked what was not run here), docs/memory/workspace/flow-ready-setups-hunt.md, docs/memory/workspace/workspace-flows-template-two-ways.md, docs/memory/workspace/workspace-flows-quick-setup-review-recipe.md
