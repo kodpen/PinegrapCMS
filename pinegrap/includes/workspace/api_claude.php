@@ -3740,7 +3740,8 @@ function ws_api_claude_answer($params)
     ws_claude_react((int) $row['message_id'], '👀', false);
     ws_claude_react((int) $row['message_id'], '✅', true);
 
-    ws_api_log(lang(array('string' => 'Claude answered a request in #{var:1}', 'vars' => $channel['name'])));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+    ws_api_log(ws_channel_log_answered('Claude', $channel, lang(array('string' => 'Claude answered a request in #{var:1}', 'vars' => $channel['name']))));
     ws_claude_added_settle($row);
 
     api_ok(array_merge(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])), $fill ? array('fill' => $fill) : array()));

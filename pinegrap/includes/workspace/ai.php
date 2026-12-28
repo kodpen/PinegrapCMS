@@ -3565,7 +3565,9 @@ function ws_ai_log_answered($channel)
         return ws_model_log_answered($running, $channel);
     }
 
-    return lang(array('string' => 'Pinegrap AI answered a request in #{var:1}', 'vars' => $channel['name']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+
+    return ws_channel_log_answered('Pinegrap AI', $channel, lang(array('string' => 'Pinegrap AI answered a request in #{var:1}', 'vars' => $channel['name'])));
 }
 
 /**
@@ -6043,6 +6045,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         $brief = pg_design_ai_brief($view, (string) $row['node_id'], $request_text, ws_ai_request_language($request_text));
         // What the page's last requests did, and a stopped one taken up.
         $parts = array_merge(pg_design_ai_work_brief($row), array('People in the workspace:', pg_ai_data_block('people', ws_ai_team_text()), ''), $memory, array_slice(explode("\n", $brief), 0, -2));
+
+        if (pg_design_ai_is_site_request($row)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_design.php');
+            $parts = array_merge($parts, array(''), pg_design_ai_open_design_lines(pg_design_ai_open_design($row)));
+        }
+
         pg_design_ai_context_brief($row, implode("\n", $parts));
     } elseif ((int) ($row['note_id'] ?? 0) > 0) {
         $note = $place['note'];
@@ -6866,7 +6874,7 @@ function ws_ai_tools($row)
         // (scheduled_draft.php), waits under the answer to be saved.
         if (function_exists('ws_scheduled_draft_ai_offered') && ws_scheduled_draft_ai_offered($row, $asker)) {
             $tools[] = $tool('propose_scheduled_action', 'Draft a scheduled action, only when the request asks for something to be done later on its own, again and again, or whenever something happens. It is drafted from the sentence as a flow and waits under your answer; the person who asked opens it on the Flows canvas and publishes it. Such a request reads like "every Monday at 9...", "when a task moves to Waiting..." or "remind the team tomorrow at 10": a scheduled action, not a task. Call it once for each action (at most ' . WS_SCHEDULED_DRAFT_PER_ANSWER . ') with the request as one complete sentence. Never write that it is scheduled or set up.', array(
-                'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names.'),
+                'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names, and an amount with its currency exactly as the person wrote it.'),
             ), array('sentence'));
         }
 
@@ -7468,6 +7476,16 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if ((int) ($row['mcp_server_id'] ?? 0) > 0) {
         return function_exists('ws_mcp_ask_tool_run') ? ws_mcp_ask_tool_run($row, $state, $name, $args) : array('error' => 'The service cannot be reached.');
+    }
+
+    // A run of the Site keeper: what it reads is counted and kept, and the
+    // call comes back here (site_keeper_context.php).
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && empty($state['keeper_in'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+
+        if (pg_user_id_is_keeper($row['requested_by'])) {
+            return ws_keeper_tool_run($row, $state, $name, (array) $args);
+        }
     }
 
     // A flow's assistant job: its tools pass its gate first; only a search

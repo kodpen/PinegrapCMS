@@ -34,7 +34,8 @@ define('WS_KEEPER_ASK_NAMES_MAX', 200);
  * @param array      $viewer
  * @param string     $assistant ai or model:<id>
  * @param array|null $model     the model assistant's row, null for Pinegrap AI
- * @return array areas, tier3, tier3_site, reads, events, forms, folders, languages, channels, mcp, search
+ * @return array areas, tier3, tier3_site, reads, events, forms, folders, languages, channels, mcp, search,
+ *               counts, run
  */
 function ws_keeper_lists($viewer, $assistant, $model)
 {
@@ -100,6 +101,8 @@ function ws_keeper_lists($viewer, $assistant, $model)
     }
 
     $form = ws_scheduled_draft_lists($viewer, 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 
     return array(
         'areas'      => $areas,
@@ -115,6 +118,10 @@ function ws_keeper_lists($viewer, $assistant, $model)
         'channels'   => $form['channels'],
         'mcp'        => $mcp,
         'search'     => in_array((string) $assistant, ws_assist_outside_search_assistants(), true),
+        // For the site's own guess of a run's tokens; the assistant is not told them.
+        'counts'     => array_column(ws_keeper_news(array_keys(ws_keeper_news_kinds()), 0), 'count', 'kind'),
+        'run'        => array('records' => ws_keeper_context_settings(pg_config_text(WS_KEEPER_CONTEXT_ROW))['records'],
+            'tokens' => ws_keeper_allowance_settings(json_decode(pg_config_text(WS_KEEPER_ALLOWANCE_ROW), true))['run_tokens']),
     );
 }
 

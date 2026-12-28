@@ -29,7 +29,7 @@ description: A sum the person names in another currency on an assistant's change
 ## What does a shop with one currency see?
 - Nothing: no line in the guide, no parameter, no check, no query beyond the list of currencies.
 
-## What is left out?
-- A flow's or a scheduled action's draft (`propose_scheduled_action`, `propose_flow`) opens on the Flows canvas with its amounts in boxes under the shop's currency; the person's words are not held against it.
+## And a drafted flow or scheduled action?
+- Held and converted by the same functions: `assistant-draft-currency.md`.
 
 Related: docs/memory/workspace/assistant-money-told.md, docs/memory/workspace/plain-field-markup.md, docs/memory/commerce/order-charged-currency.md

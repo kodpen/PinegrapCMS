@@ -196,10 +196,12 @@ function ws_assist_card_number($number)
 function ws_assist_card_stop_reason($log, $name = '')
 {
     $why = '';
+    $of = '';
 
     foreach ((array) $log as $line) {
         if ((string) ($line['kind'] ?? '') === 'stopped') {
             $why = (string) ($line['values']['why'] ?? '');
+            $of = (string) ($line['values']['of'] ?? '');
         }
     }
 
@@ -229,7 +231,7 @@ function ws_assist_card_stop_reason($log, $name = '')
             return lang('The run was cancelled.');
 
         case 'ceiling':
-            return lang('It stopped at its ceiling of tokens.');
+            return ($of === 'records') ? lang('It stopped at its ceiling of opened records.') : (($of === 'calls') ? lang('It stopped at its ceiling of tool calls.') : lang('It stopped at its ceiling of tokens.'));
 
         case 'share':
             return lang('The Site keeper used its share of the day\'s tokens.');

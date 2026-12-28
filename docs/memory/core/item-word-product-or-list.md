@@ -20,6 +20,7 @@ description: lang('Item') is a product in carts, orders, receipts and invoices; 
 - A walk-in's number is `Queue number` (the API's "not found", the flow's value); `Number` is a kind of value ("Sayı").
 
 ## Which wordings changed alone?
+- `Article` is a written text, "Yazı" in Turkish, asked only by the bike shop's News form (`blog_new`); it read "Ürün" over the post's text (#22337). A site that imported the template before keeps the stored label (`form_fields.label`).
 - `Body` is "Textkörper" in German: an e-mail's text, a table's body and a request's body. `Browse` is "Göz at" in Turkish, a button and a way to show a group; "Tarama" is scanning.
 
 - Held by `tests/item_word_product_test.php`. Related: [[panel-shared-keys]], [[lang-pack-translating]].

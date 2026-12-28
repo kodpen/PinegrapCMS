@@ -173,7 +173,7 @@ function test_assistant_screen_block_page_report_refused()
 	$read = assistant_screen_block_test_source('includes/workspace/report_ai.php', 'ws_report_ai_read');
 
 	pg_assert_contains("if ((\$key === 'page') && (\$page_id <= 0)) {", $read, 'a page id is needed');
-	pg_assert_true(strpos($read, '$page_id <= 0') < strpos($read, 'api_load_owner('), 'before anything is read');
+	pg_assert_true(strpos($read, '$page_id <= 0') < (int) strpos($read, 'ws_ai_asker_owner('), 'before anything is read');
 
 	// The Studio offers the page report alone.
 	pg_assert_contains("array_intersect(\$keys, array('page'))", assistant_screen_block_test_source('includes/workspace/report_ai.php', 'ws_report_ai_offered'));

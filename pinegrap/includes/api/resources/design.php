@@ -1380,7 +1380,9 @@ function api_design_search_out($found) {
 			'component_id'   => $component ? (int)$place['component_id'] : null,
 			'component_name' => $component ? (string)$place['component'] : null,
 			'node_id'        => (string)$place['node'],
-			'text'           => (string)$place['text']
+			'text'           => (string)$place['text'],
+			'designs'        => isset($place['designs']) ? $place['designs'] : (isset($place['design']) ? array((string)$place['design']) : array()),
+			'open_design'    => isset($place['open_design']) ? (bool)$place['open_design'] : null
 		);
 
 	}
@@ -1413,7 +1415,9 @@ function api_design_search_place_schema() {
 		'component_id'   => 'integer?',
 		'component_name' => 'string?',
 		'node_id'        => 'string',
-		'text'           => 'string'
+		'text'           => 'string',
+		'designs'        => 'string[]',
+		'open_design'    => 'boolean?'
 	);
 
 }

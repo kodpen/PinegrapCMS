@@ -272,7 +272,7 @@ function test_workspace_ai_report_tools_rights_person()
 
 	$read = workspace_ai_report_tools_source('includes/workspace/report_ai.php', 'ws_report_ai_read');
 
-	pg_assert_contains('api_load_owner((int) $asker[\'id\'])', $read, 'the asker is the caller');
+	pg_assert_contains('$owner = ws_ai_asker_owner($asker);', $read, 'the asker is the caller');
 	pg_assert_contains('ws_report_ai_scopes($owner)', $read, 'under the key narrowed to the asker');
 	pg_assert_contains('ws_report_ai_route_run(ws_report_ai_route_for($route, $owner, $asker), $query, $scopes)', $read, 'run with the asker as its owner');
 	pg_assert_contains('in_array($key, ws_report_ai_offered($row, $asker), true)', $read, 'the gate again at each call');

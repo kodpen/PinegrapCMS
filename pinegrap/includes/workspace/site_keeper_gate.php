@@ -252,7 +252,6 @@ function ws_keeper_tools_not()
 {
     return array(
         'ask_question'           => 'nobody is there to answer: a keeper never asks',
-        'load_tools'             => 'brings the readings that are not given yet',
         'read_memory'            => 'the memory is people\'s; a keeper\'s own comes with its notebook',
         'note_for_next_time'     => 'the notes come with the keeper\'s notebook',
         'search_messages'        => 'a channel\'s messages are no part of the area Workspace: they are named by themselves',

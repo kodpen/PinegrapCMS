@@ -495,3 +495,17 @@ function test_site_keeper_plan_a_changed_tool_is_outside_the_permission()
 	pg_assert_false(ws_keeper_allows_tool(null, 2, $tool), 'no entry');
 	pg_assert_false(ws_keeper_allows_tool(ws_keeper_duty(array('mcp' => array(array('id' => 2, 'tools' => array('x' => 'y'))))), 2, array()), 'a tool without a name');
 }
+
+function test_site_keeper_plan_guesses_a_run_by_the_records_it_opens()
+{
+	$most = array('records' => 50, 'tokens' => 100000);
+	$guess = function ($type, $kinds, $counts) use ($most) {
+		return ws_keeper_tokens_guess(array(array('type' => $type)), $kinds, $counts, $most);
+	};
+
+	pg_assert_same(100000, $guess('at', array('order'), array('order' => 5000)), 'never over what a run may take');
+	pg_assert_same(30 * WS_KEEPER_RECORD_TOKENS, $guess('at', array('order', 'comment'), array('order' => 30, 'comment' => 4, 'page' => 5000)), 'of what it reads');
+	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, $guess('at', array('order'), array('order' => 6)), 'a small site keeps the least');
+	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, $guess('event', array('order'), array('order' => 5000)), 'an event is about one record');
+	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, ws_keeper_tokens_guess(array(), array(), array(), array()));
+}
