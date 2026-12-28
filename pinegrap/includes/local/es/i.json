@@ -1799,6 +1799,7 @@
     "It came from the wholesale enquiry form. Arrange the tasting and agree the bakes under the enquiry on its page, and set the status; what you write there reaches the customer by e-mail.": "Llegó desde el formulario de consulta mayorista. Organice la degustación y acuerde las hornadas debajo de la consulta en su página, y defina el estado; lo que escriba ahí le llega al cliente por correo.",
     "It came from the youth theatre form. Offer a place or the waiting list under the request on its page and set the status; what you write there reaches the family by e-mail.": "Llegó desde el formulario de teatro juvenil. Ofrezca una plaza o la lista de espera debajo de la solicitud en su página y defina el estado; lo que escriba ahí le llega a la familia por correo.",
     "It can be brought back for {var:1} days.": "Se puede recuperar durante {var:1} días.",
+    "It can be taken back until the day before.": "Se puede retirar hasta el día anterior.",
     "It can be turned on only while the page is closed to search engines.": "Solo se puede activar mientras la página está cerrada a los buscadores.",
     "It can only be dropped inside an <strong>Express Order (Checkout)</strong> system widget, at most one per widget. Design the address and shipping-method fields inside it.": "Solo se puede soltar dentro de un widget de sistema <strong>Pedido exprés (Finalizar compra)</strong>, como máximo uno por widget. Diseñe dentro los campos de dirección y método de envío.",
     "It can only be dropped inside an <strong>Express Order</strong> system widget, at most one per widget. Design the address and delivery fields inside it; the server repeats it for every recipient.": "Solo se puede soltar dentro de un widget de sistema <strong>Pedido exprés</strong>, como máximo uno por widget. Diseñe dentro los campos de dirección y entrega; el servidor lo repite para cada destinatario.",
@@ -2580,5 +2581,6 @@
     "iyzico rejected payment {var:1} as fraud.": "iyzico rechazó el pago {var:1} por fraude.",
     "iyzico rejected the renewal of subscription #{var:1} as fraud (payment {var:2}).": "iyzico rechazó la renovación de la suscripción n.º {var:1} por fraude (pago {var:2}).",
     "iyzico renewal of subscription #{var:1} was not accepted: code {var:2}, message {var:3}": "No se aceptó la renovación en iyzico de la suscripción n.º {var:1}: código {var:2}, mensaje {var:3}",
-    "iyzico says that the renewal of subscription #{var:1} was paid ({var:2}).": "iyzico dice que la renovación de la suscripción #{var:1} se pagó ({var:2})."
+    "iyzico says that the renewal of subscription #{var:1} was paid ({var:2}).": "iyzico dice que la renovación de la suscripción #{var:1} se pagó ({var:2}).",
+    "iyzico: {var:1} payment records without a time were deleted": "iyzico: se eliminaron {var:1} registros de pago sin hora"
 }
