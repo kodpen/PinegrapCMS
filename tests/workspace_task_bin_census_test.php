@@ -36,6 +36,7 @@ function workspace_task_bin_census_allowed()
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_lines' => 'a task in the bin takes the checklist over too before its line is deleted, as it can come back',
 		'includes/workspace/api_task_bin.php::ws_api_tasks_binned_list'  => 'GET /workspace/tasks?deleted=1 lists the bin itself',
 		'includes/workspace/claude.php::ws_claude_draft_orphan_task'     => 'finds the task a stuck draft already made, binned or not, so it is never made twice',
+		'includes/workspace/content_rules.php::ws_content_rules_task_private' => 'a binned task read by a list of the bin is judged by its channel, as a live one is',
 		'includes/workspace/flow_runs.php::ws_flow_step_task_find'       => 'a retried flow step finds the task it made, binned or not, so it is never made twice',
 		'includes/workspace/guests.php::ws_guest_check'                  => 'a checklist made into a task stays the task\'s while it is in the bin, so a restore finds it as it was',
 		'includes/workspace/ai_board_kinds.php::ws_ai_bk_choice_tasks'   => 'a binned task\'s field values count, as a restore brings them back',
