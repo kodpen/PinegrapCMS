@@ -201,6 +201,39 @@ function test_order_send_again_dialog_reopens_as_it_was_sent()
 	pg_assert_true(strpos(pg_order_send_again_line_html(order_send_again_test_deliveries()[3]['lines'][9], '', array()), ' disabled>') !== false);
 }
 
+function test_order_send_again_says_what_is_in_stock()
+{
+	$part = function ($id, $each, $stock) {
+		return array('product_id' => $id, 'name' => 'P' . $id, 'each' => $each, 'stock' => $stock);
+	};
+
+	pg_assert_same(null, pg_order_send_again_stock(array($part(1, 1, null))), 'not counted');
+	pg_assert_same(0, pg_order_send_again_stock(array($part(1, 1, 0))));
+	pg_assert_same(2, pg_order_send_again_stock(array($part(1, 1, 9), $part(2, 2, 5), $part(3, 1, null))), 'a set: what its scarcest part allows');
+	pg_assert_same(0, pg_order_send_again_stock(array($part(1, 1, -3))), 'never below nothing');
+
+	$line = order_send_again_test_deliveries()[3]['lines'][8];
+	pg_assert_contains('In stock: 0', pg_order_send_again_line_html(array('stock_parts' => array($part(1, 1, 0))) + $line, '', array()), 'the dialog says that none is left');
+	pg_assert_true(strpos(pg_order_send_again_line_html(array('stock_parts' => array($part(1, 1, null))) + $line, '', array()), 'In stock') === false, 'a product that is not counted has no figure');
+}
+
+function test_order_send_again_names_what_the_stock_does_not_cover()
+{
+	$short = function (array $wanted) {
+		return pg_order_send_again_short($wanted);
+	};
+	$cup = array('product_id' => 1, 'name' => 'Cup', 'each' => 1, 'stock' => 3);
+	$tea = array('product_id' => 2, 'name' => 'Tea', 'each' => 1, 'stock' => null);
+
+	pg_assert_same(array(), $short(array(array('quantity' => 3, 'parts' => array($cup, $tea)))));
+	pg_assert_same(array(1 => array('name' => 'Cup', 'stock' => 3)), $short(array(
+		array('quantity' => 2, 'parts' => array($cup)), array('quantity' => 1, 'parts' => array(array('each' => 2) + $cup)))), 'alone and in a set, together more than there is');
+
+	$out = order_send_again_test_run();
+	pg_assert_same(array(8 => array('name' => 'CUP', 'stock' => 0)), $out['made']['short'], 'the press says it');
+	pg_assert_same(array(), $out['checked']['short']);
+}
+
 function test_order_send_again_address_words_follow_the_country()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_send_again.php');
