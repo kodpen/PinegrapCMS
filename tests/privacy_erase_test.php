@@ -129,7 +129,7 @@ function test_privacy_erase_tables_are_pinned()
 		array(
 			'ship_tos' => 'anonymise', 'order_documents' => 'anonymise',
 			'order_returns' => 'anonymise', 'order_refund_attempts' => 'anonymise', 'order_refunds' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'site_log' => 'anonymise', 'product_audit' => 'anonymise', 'public_addresses' => 'delete', 'import_reports' => 'anonymise', 'import_items' => 'anonymise', 'import_files' => 'delete', 'waiting_imports' => 'delete', 'key_code_notes' => 'anonymise', 'erp_reconciliation_log' => 'anonymise', 'order_vat_ids' => 'anonymise', 'subscription_vat_checks' => 'anonymise', 'invoice_vat_notes' => 'anonymise', 'order_line_watchers' => 'anonymise', 'webhook_queue' => 'anonymise', 'ws_events_in' => 'delete', 'ws_scheduled_queue' => 'delete', 'ws_flow_runs_open' => 'anonymise', 'ws_events_in_said' => 'anonymise', 'ws_scheduled_queue_said' => 'anonymise', 'ws_flow_runs_said' => 'anonymise', 'ws_assist_items' => 'anonymise', 'ws_assist_jobs' => 'anonymise', 'ws_ai_changes' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_bank_ledger' => 'anonymise', 'erp_bank_cash' => 'anonymise', 'erp_accounts' => 'anonymise',
-			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_cash_transactions' => 'anonymise', 'erp_cheques' => 'anonymise', 'erp_document_mails' => 'anonymise',
+			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_invoice_recurrences' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_cash_transactions' => 'anonymise', 'erp_cheques' => 'anonymise', 'erp_document_mails' => 'anonymise',
 			'order_item_proofs' => 'anonymise',
 			'order_withdrawals' => 'anonymise',
 			'comments' => 'anonymise', 'prototype_comments' => 'anonymise', 'prototype_verdicts' => 'anonymise', 'prototype_link_approvers' => 'anonymise', 'remote_comments' => 'delete', 'ap_followers' => 'delete', 'ap_reactions' => 'delete', 'consent_log' => 'anonymise', 'ws_approval_guests' => 'anonymise', 'ws_events' => 'anonymise', 'ws_mail_conversations' => 'delete', 'ws_own_lines' => 'anonymise', 'ws_guest_sessions' => 'delete', 'ws_channels' => 'anonymise', 'ws_guests' => 'anonymise', 'ws_personal_plans' => 'anonymise', 'cart_quotes' => 'anonymise', 'privacy_requests' => 'anonymise',
@@ -187,7 +187,7 @@ function test_privacy_erase_tables_are_pinned()
 			'gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
 			'order_item_gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
 			'store_credit' => array('user_id' => 0),
-			'subscriptions' => array('card_ref' => '', 'card_last4' => '', 'user_id' => 0, 'address_book_id' => null),
+			'subscriptions' => array('card_ref' => '', 'card_last4' => '', 'user_id' => 0, 'address_book_id' => null, 'line_answers' => null),
 			'site_log' => array('log_description' => '{name}'),
 			'product_audit' => array('label' => '{name}'),
 			'import_reports' => array('report' => ''),
@@ -213,6 +213,7 @@ function test_privacy_erase_tables_are_pinned()
 				'account_postcode' => '', 'account_email' => '{token}',
 			),
 			'erp_quotes' => array('form_data' => ''),
+			'erp_invoice_recurrences' => array('status' => 'stopped', 'form_data' => '', 'last_error' => ''),
 			'erp_waybills' => array(
 				'ship_to_title' => '{name}', 'ship_to_address' => '', 'ship_to_district' => '',
 				'ship_to_city' => '', 'ship_to_state' => '',
@@ -308,6 +309,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'erp_accounts' => array('id' => 'account_ids'),
 			'erp_invoices' => array('account_id' => 'account_ids'),
 			'erp_quotes' => array('account_id' => 'account_ids'),
+			'erp_invoice_recurrences' => array('account_id' => 'account_ids'),
 			'erp_waybills' => array('account_id' => 'account_ids'),
 			'erp_cash_transactions' => array('account_id' => 'account_ids'),
 			'erp_cheques' => array('account_id' => 'account_ids'),

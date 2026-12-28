@@ -326,7 +326,8 @@ function ws_flow_templates_ways($fill, $days)
     $end = array('kind' => 'end', 'config' => array());
 
     // Two messages a week apart, then a call. A customer who orders steps
-    // off at once, wherever the run stands: the flow leaves on the order.
+    // off at once, wherever the run stands: the flow leaves on the order. An
+    // order from a marketplace is announced by its own event alone.
     // Both messages ask consent as they go; one that may not be written to
     // still reaches the call. The SMS is there only where one can leave.
     if (!empty($ways['no_order']) || !$store) {
@@ -336,7 +337,7 @@ function ws_flow_templates_ways($fill, $days)
         $spec = array('key' => 'win_back_steps', 'category' => 'sales', 'icon' => 'bi-arrow-counterclockwise',
             'title' => lang('Win back a quiet customer'),
             'help' => lang('A customer without an order for 30 days gets an e-mail, a week later a second message, and a week after that a task to call them. An order ends it at once. Only those who agreed to marketing are written to.'),
-            'leave' => array(array('event' => 'order.created')),
+            'leave' => array(array('event' => 'order.created'), array('event' => 'marketplace.order.imported')),
             'boxes' => array(
                 'start'  => array('kind' => 'no_order', 'config' => array('days' => 30)),
                 'first'  => $mail($words['first_subject'], $words['first'], 'marketing'),
@@ -359,7 +360,8 @@ function ws_flow_templates_ways($fill, $days)
     }
 
     // By hand: a run started by hand has no product, so its name is asked
-    // first; the product found by that name gives the facts. The post is
+    // first; the product found by that name gives the facts, looked for in
+    // its code (name) and in its title (short_description). The post is
     // read by visitors, so what the model is told stands in the site's
     // language.
     $products = !empty($ways['products']);
@@ -374,8 +376,8 @@ function ws_flow_templates_ways($fill, $days)
             'start' => array('kind' => 'manual', 'config' => array('subject' => '')),
             'which' => $ask(lang('Which product is being launched?'), lang('Write the product\'s name and approve. Pinegrap AI writes about it.'), 48, lang('The product\'s name')),
         ) + ($products ? array(
-            'find'  => array('kind' => 'records_find', 'config' => array('record' => 'product', 'page_id' => 0, 'match' => 'all',
-                'where' => '[{"column":"name","op":"contains","value":"{{node.which.answer}}"}]', 'dir' => 'desc', 'limit' => 1, 'sum' => '')),
+            'find'  => array('kind' => 'records_find', 'config' => array('record' => 'product', 'page_id' => 0, 'match' => 'any',
+                'where' => '[{"column":"name","op":"contains","value":"{{node.which.answer}}"},{"column":"short_description","op":"contains","value":"{{node.which.answer}}"}]', 'dir' => 'desc', 'limit' => 1, 'sum' => '')),
         ) : array()) + array(
             'write' => array('kind' => 'write_post', 'config' => array('home' => 0, 'prompt' => $brief . "\n" . $facts, 'publish' => false, 'closes_in' => 6),
                 'setting' => array('place', 'home')),
@@ -385,13 +387,14 @@ function ws_flow_templates_ways($fill, $days)
             'tell'  => $post('{{node.short.answer}}'),
             'send'  => $task(lang('Publish the post and send the campaign for {{node.which.answer}}'), lang('The launch was approved. Note: {{node.ask.answer}}') . "\n" . '{{node.write.link}}', 1, 'high'),
             'redo'  => $task(lang('Work on the launch of {{node.which.answer}}'), lang('It was not approved. Reason: {{node.ask.answer|none was written}}') . "\n" . '{{node.write.link}}', 2),
+            'late'  => $task(lang('Work on the launch of {{node.which.answer}}'), lang('Nobody decided on the launch in time. The draft of the post waits here:') . "\n" . '{{node.write.link}}', 2),
             'stuck' => $task(lang('Write the launch of {{node.which.answer}} by hand'), lang('Pinegrap AI could not finish the post or the announcement. The run says why.'), 2),
             'gone'  => $end,
         ),
         'edges' => array_merge(array(array('start', 'which', 'next')),
             $products ? array(array('which', 'find', 'approved'), array('find', 'write', 'done'), array('find', 'write', 'failed')) : array(array('which', 'write', 'approved')),
             array(array('write', 'short', 'done'), array('write', 'stuck', 'failed'), array('short', 'ask', 'done'), array('short', 'stuck', 'failed'),
-                array('ask', 'tell', 'approved'), array('ask', 'send', 'approved'), array('ask', 'redo', 'rejected'), array('ask', 'redo', 'expired'), array('ask', 'redo', 'withdrawn'),
+                array('ask', 'tell', 'approved'), array('ask', 'send', 'approved'), array('ask', 'redo', 'rejected'), array('ask', 'late', 'expired'), array('ask', 'redo', 'withdrawn'),
                 array('which', 'gone', 'expired'), array('which', 'gone', 'withdrawn'))));
 
     // The channel is chosen, so that a colleague joining a second one does
@@ -419,7 +422,8 @@ function ws_flow_templates_ways($fill, $days)
 
     // An assistant looks over the site each morning. Every area it may write
     // in stands at "Proposes", the rest at "Reads": nothing of it applies by
-    // itself.
+    // itself. A job that stopped early may have no line to report, so the
+    // post starts with the words that were approved.
     if (is_array($ways['assist'] ?? null) && function_exists('ws_step_assist_normalize')) {
         $areas = array();
 
@@ -438,12 +442,12 @@ function ws_flow_templates_ways($fill, $days)
                     'instruction' => lang('Look over what is new on the site since yesterday: pages, posts, comments and addresses not found. Propose the corrections you are sure of, and write a short report of what you found. When nothing needs a correction, propose nothing.'),
                     'channel_id' => $channel, 'areas' => $areas, 'quiet_nothing' => true)), 'setting' => array('channel', 'channel_id')),
                 'none'  => $end,
-                'ask'   => $ask(lang('Post the assistant\'s report?'), '{{node.job.summary}}', 12),
-                'tell'  => $post('{{node.job.report}}'),
+                'ask'   => $ask(lang('Post the assistant\'s report?'), '{{node.job.summary}}' . "\n" . '{{node.job.questions}}', 12),
+                'tell'  => $post('{{node.job.summary}}' . "\n" . '{{node.job.report}}'),
                 'stuck' => $lead(lang('The assistant could not finish its daily job. The run says why.')),
             ),
             'edges' => array(array('start', 'job', 'next'), array('job', 'none', 'nothing'), array('job', 'ask', 'changed'), array('job', 'ask', 'partial'),
-                array('job', 'ask', 'rejected'), array('job', 'stuck', 'failed'), array('ask', 'tell', 'approved'), array('ask', 'none', 'expired'), array('ask', 'none', 'withdrawn')));
+                array('job', 'ask', 'question'), array('job', 'ask', 'rejected'), array('job', 'stuck', 'failed'), array('ask', 'tell', 'approved'), array('ask', 'none', 'expired'), array('ask', 'none', 'withdrawn')));
     }
 
     // What the person who decides writes goes to the customer word for word;

@@ -241,7 +241,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('App Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the app developer.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

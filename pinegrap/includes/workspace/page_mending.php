@@ -640,6 +640,8 @@ function ws_mend_tool_read($job, $today)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
     $duty = ws_mend_job_duty($job);
     $kept = ws_mend_lines_kept(ws_keeper_lines(ws_site_keeper(), (string) ($duty['key'] ?? '')));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    $mends = ws_keeper_mends();
     $given = array();
     $settings = ws_mend_settings(json_decode(pg_config_text(WS_MEND_SETTINGS), true));
     $names = array();
@@ -653,7 +655,7 @@ function ws_mend_tool_read($job, $today)
 
         $page = ws_mend_page($page_id);
 
-        if (ws_mend_never($page, $settings) !== '') {
+        if ((ws_mend_never($page, $settings) !== '') || (ws_keeper_mend_page_closed($mends, $page_id) !== '')) {
             continue;
         }
 
@@ -665,7 +667,7 @@ function ws_mend_tool_read($job, $today)
 
             // The name in the notebook stays that of the counted element.
             if ($told !== null) {
-                $own[] = array('element' => ws_mend_key($row)) + $told;
+                $own[] = array('element' => ws_mend_key($row), 'counted' => array_intersect_key($row, array_flip(array('page_id', 'device', 'kind', 'area', 'role', 'url', 'label', 'hits', 'views')))) + $told;
             }
         }
 
@@ -676,7 +678,7 @@ function ws_mend_tool_read($job, $today)
             $names[$page_id] = (string) $page['page_name'];
 
             foreach ($own as $row) {
-                $given[$row['element']] = array('page_id' => $page_id, 'page_name' => $names[$page_id]) + array_intersect_key($row, array_flip(array('kind', 'role', 'label', 'url', 'share')));
+                $given[$row['element']] = array('page_id' => $page_id, 'page_name' => $names[$page_id]) + array_intersect_key($row, array_flip(array('kind', 'role', 'label', 'url', 'share', 'counted')));
             }
         }
     }

@@ -14,8 +14,7 @@ module: widgets_catalog
 - Favourites: `pg_wishlist_widget_can_add()` = `pg_wishlist_widget_in_stock()`, not open amount and not `ticket_only`; it decides `wishlist_add_to_cart`. The stock flags (`item_in_stock`, `item_out_of_stock`) and the Out of stock label use `pg_wishlist_widget_in_stock()` alone, so a donation is not shown as out of stock.
 
 ## What if a post still arrives?
-- `catalog_detail.php` computes a donation's amount as market price × quantity; when that comes out 0 (an old cached page, a hand-made post) it writes no line and redirects to the product page (`pg_sw_catalog_detail_page_name(0)` + `address_name`), else back to `current_url`. No error message is set.
-- The product page's own amount field and the order form (`order_form.php`) are unchanged.
+- `catalog_detail.php` takes such a donation from the amount box alone (`donation_amount`), so a post without the box (an old cached page, a hand-made one) writes no line: it goes to the product page (`pg_sw_catalog_detail_page_name(0)` + `address_name`), else back to `current_url`, with "Please enter an amount.". The box itself: [[product-page-donation-amount]].
 
 ## Why?
 - Architect (2026-12-11): an open-amount donation cannot be added from a list, the same rule as out of stock. Before #15076 Add to Cart on "Recurring Donation" put a line of quantity 1 and amount 0 in the cart.

@@ -92,6 +92,9 @@ function test_site_keeper_plan_ask_question()
 	pg_assert_contains('{"duty":1,"text":"Write \"news\"\nWAKE is one of: nothing"}', $asked, 'the duty\'s words stay inside their text');
 	pg_assert_false(strpos($asked, 'hash-of-today') !== false, 'no mark of a tool');
 	pg_assert_false(strpos(ws_keeper_ask_messages(array(array('text' => 'x')), site_keeper_plan_ask_test_lists(array('tier3_site' => false)), 'English')[1]['content'], 'product.update.price') !== false, 'no tier 3 name while the site holds it');
+	$held = ws_keeper_ask_messages(array(array('text' => 'x')), site_keeper_plan_ask_test_lists(array('tier3_site' => false, 'tier3' => array(WS_KEEPER_PUBLISH_NAME => array('tier' => 3, 'type' => 'form', 'action' => 'update', 'field' => 'complete', 'area' => 'records', 'label' => 'Its status')))), 'English')[1]['content'];
+	pg_assert_contains('NAME: {"form.update.complete":"Its status"}', $held, 'but for the publication of what a duty wrote');
+	pg_assert_contains('holds only for what the duty wrote itself', $held, 'with what it is held to');
 }
 
 function test_site_keeper_plan_ask_parse()

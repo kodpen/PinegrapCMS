@@ -142,7 +142,7 @@ if (!$_POST || $plan_fill || $products_fill) {
         $card_options['lines'] = erp_invoice_form_lines($liveform, erp_purchase_order_rows_for_products($product_ids, $on_order, $in_base));
 
         if ($fresh || $products_fill) {
-            $liveform->add_notice(h(lang('The lines are what each product needs to get back to its minimum, at its last purchase price. Pick the supplier and check them.')));
+            $liveform->add_notice(h(lang('The lines are what brings each product above its minimum, at its last purchase price. Pick the supplier and check them.')));
 
             if (!empty($on_order)) {
                 $liveform->add_notice(h(lang(array(

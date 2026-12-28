@@ -75,7 +75,8 @@ function site_keeper_gate_test_ask($duty, $type, $action, $fields = array(), $si
 
 	if (!$made) {
 		$made = true;
-		eval('namespace PgKeeperGateTest; ' . pg_test_function_source('ws_assist_gate') . '
+		eval('namespace PgKeeperGateTest; ' . pg_test_function_source('ws_assist_gate') . pg_test_function_source('ws_keeper_publishes_own') . '
+			function ws_keeper_own_draft($id, $duty) { return (\site_keeper_gate_test_state()["site"]["own"] ?? "") === $id . $duty; }
 			function ws_ai_viewer($id) { return array("id" => $id, "role" => 2, "member" => true); }
 			function ws_ai_readable_types($actor) { return array("page" => "Page", "product" => "Product", "form" => "Form", "order" => "Order", "contact" => "Contact") + array_fill_keys(\site_keeper_gate_test_watched(), "Watched"); }
 			function ws_change_types() { return \site_keeper_gate_test_types(); }
@@ -84,7 +85,7 @@ function site_keeper_gate_test_ask($duty, $type, $action, $fields = array(), $si
 			function ws_assist_job_settings($job) { $box = \ws_step_assist_normalize(array("areas" => array_fill_keys(array_keys(\ws_assist_area_rows()), "apply"), "tier3" => true, "publish" => true)); return \ws_keeper_job_is($job) ? \ws_keeper_job_settings($box, ws_keeper_job_duty($job)) : $box; }
 			function ws_assist_record_ref($actor, $type, $id) { return array("label" => "x"); }
 			function ws_change_allowed($viewer, $type, $id) { return true; }
-			function ws_assist_scope_reaches($scope, $type, $action, $id, $fields) { return true; }
+			function ws_assist_scope_reaches($scope, $type, $action, $id, $fields) { return empty(\site_keeper_gate_test_state()["site"]["elsewhere"]); }
 			function ws_assist_pn_own_draft($job, $id) { return true; }
 			function ws_outside_words_read($job) { return !empty(\site_keeper_gate_test_state()["site"]["outside"]); }
 			function ws_keeper_leaves_alone($duty, $type, $action, $id, $fields, $area = null) { return \ws_keeper_touch_of($type, $action, $fields, (string) $area, \site_keeper_gate_test_state()["site"]["page"] ?? array(), (array) ($duty["touch"] ?? array()), ws_change_types()); }
@@ -270,6 +271,38 @@ function test_site_keeper_gate_the_sites_settings_only_lower()
 	pg_assert_same('apply', ws_keeper_gate_level('apply', 'apply', true), 'at once when it acts alone');
 	pg_assert_same('propose', ws_keeper_gate_level('apply', 'apply', false), 'a card until then');
 	pg_assert_same(false, WS_SITE_KEEPER_ALONE, 'it does not act alone yet');
+}
+
+// The site's switch for what cannot be undone is off: what a duty made itself
+// goes on the site where its permission names the place, and nothing else of
+// that weight does.
+function test_site_keeper_gate_its_own_record_is_published_whatever_the_switch_says()
+{
+	$done = site_keeper_gate_test_done();
+	$names = array('form.update.complete', 'product.update.price', 'page.update.address', 'page.delete');
+	$placed = site_keeper_gate_test_duty(array('tier3' => $names, 'scope' => array('records' => array('forms' => array(12))), 'publish' => true));
+	$own = array('tier3' => false, 'own' => '7d_a');
+
+	pg_assert_same($done, site_keeper_gate_test_ask($placed, 'form', 'update', array('complete'), $own), 'its own draft in the named collection');
+
+	foreach (array(
+		'another record'                  => array($placed, 'form', 'update', array('complete'), array('own' => '') + $own),
+		'another duty\'s draft'           => array($placed, 'form', 'update', array('complete'), array('own' => '7d_b') + $own),
+		'another collection'              => array($placed, 'form', 'update', array('complete'), array('elsewhere' => true) + $own),
+		'its text in the same change'     => array($placed, 'form', 'update', array('complete', 'answers'), $own),
+		'no collection named'             => array(site_keeper_gate_test_duty(array('tier3' => $names)), 'form', 'update', array('complete'), $own),
+		'the publication not allowed'     => array(site_keeper_gate_test_duty(array('scope' => array('records' => array('forms' => array(12))))), 'form', 'update', array('complete'), $own),
+		'a price'                         => array($placed, 'product', 'update', array('price'), $own),
+		'a page\'s address'               => array($placed, 'page', 'update', array('address'), $own),
+		'a deletion'                      => array($placed, 'page', 'delete', array(), $own),
+		'the site lets nobody apply'      => array($placed, 'form', 'update', array('complete'), array('ceiling' => 'propose') + $own),
+	) as $what => $asked) {
+		pg_assert_same('read', site_keeper_gate_test_ask($asked[0], $asked[1], $asked[2], $asked[3], $asked[4]), $what);
+	}
+
+	pg_assert_same('propose', site_keeper_gate_test_ask($placed, 'form', 'update', array('complete'), $own, null, 5), 'a person\'s job still asks');
+	pg_assert_same($done, site_keeper_gate_test_ask($placed, 'page_publish', 'update', array('live'), $own), 'a page it made never stood behind the switch');
+	pg_assert_same($done, site_keeper_gate_test_ask($placed, 'form', 'update', array('complete'), array('tier3' => true)), 'with the switch on any record there, as before');
 }
 
 function test_site_keeper_gate_leaves_alone_what_is_on_the_list()

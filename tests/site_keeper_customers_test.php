@@ -224,7 +224,7 @@ function test_site_keeper_customers_a_form_gives_the_visitors_words_alone()
 	pg_assert_same(array($values[0]), $told['data'][0]['values']);
 	$rows = array('id' => 8, 'values' => array(array('field_id' => 1, 'rows' => array(array('id' => 2, 'values' => $values)))));
 	pg_assert_same(array($values[0]), ws_keeper_visitor_part($rows, 'form_submissions', $fields)['values'][0]['rows'][0]['values'], 'a row of a table of answers too');
-	pg_assert_contains('ws_keeper_form_fields($result)', pg_test_function_source('ws_keeper_answer_of'));
+	pg_assert_contains('ws_keeper_form_fields($result, $duty)', pg_test_function_source('ws_keeper_answer_of'));
 }
 
 // The record in hand of a list comes in the first message, not by a tool.
@@ -232,7 +232,7 @@ function test_site_keeper_customers_the_record_in_hand_is_cut_too()
 {
 	foreach (array('ws_assist_start', 'ws_assist_claude_brief') as $function) {
 		$source = pg_test_function_source($function);
-		$cut = strpos($source, "ws_keeper_answer(\$row, 'read_record'");
+		$cut = strpos($source, "ws_keeper_answer(\$row, 'read_record', array('type' => (string) \$item['record_type'], 'id' => (int) \$item['record_id'])");
 		pg_assert_true(($cut !== false) && ($cut < strpos($source, 'ws_assist_record_brief(')), $function);
 	}
 }

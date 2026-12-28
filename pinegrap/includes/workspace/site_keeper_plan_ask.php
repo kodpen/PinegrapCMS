@@ -433,6 +433,8 @@ function ws_keeper_ask_messages($duties, $lists, $language)
         '- Ask for the least that does the duty. Leave out every key the duty does not need. "read" where reading is enough; "propose" leaves each change to a person; "apply" only where the duty\'s own words ask the assistant to act.',
         '- words: for "apply", for publish, for after_web, for at_night and for each tier3 name, copy the words of the duty that ask for it, exactly as they stand there. Without them it is not allowed.',
         '- tier3: changes that weigh more, by NAME; no level of an area holds them. They need their area at propose or apply too.',
+        '- ' . WS_KEEPER_PUBLISH_NAME . ' publishes a record: ask for it where the duty\'s words ask to publish, and name in scope the forms it publishes in.'
+            . (empty($lists['tier3_site']) ? ' It holds only for what the duty wrote itself, and without those forms it is not allowed.' : ''),
         '- alone: a run that read what a visitor or customer wrote (an order, a comment, a form, a page elsewhere) asks a person before every change they can see, but for those listed here: a FIELD with the few values it may set, or from and to where the FIELD is a number. Only where the duty\'s words ask for that very change; words as above; a number\'s end must stand in the duty\'s text, money in hundredths (50.00 is 5000). It needs its area at apply, and its NAME under tier3 where it has one.',
         '- after_web: a run that read the web, or anything a visitor wrote, puts nothing on the site by itself; with after_web it still writes and publishes one new article or page a run, and nothing else. Only where the duty\'s words ask it to research and to publish without asking; it needs records or page_new at apply and that area narrowed under scope.',
         '- at_night: publishing waits for the end of the site\'s quiet hours; at_night publishes in them too. Only where the duty says at any hour, day and night or the like.',
@@ -448,7 +450,7 @@ function ws_keeper_ask_messages($duties, $lists, $language)
         'NAME: ' . $json(array_map(function ($row) {
             return $row['label'];
         }, array_filter($lists['tier3'], function ($row) use ($lists) {
-            return !empty($lists['tier3_site']) || ($row['tier'] < WS_TIER_IRREVERSIBLE);
+            return !empty($lists['tier3_site']) || ($row['tier'] < WS_TIER_IRREVERSIBLE) || (($row['type'] . '.' . $row['action'] . '.' . $row['field']) === WS_KEEPER_PUBLISH_NAME);
         }))),
         'FIELD: ' . $json(array_map(function ($row) {
             return array('what' => $row['label']) + (($row['form'] === 'values') ? array('values' => $row['values']) : array('from' => $row['from'], 'to' => 'a number'));

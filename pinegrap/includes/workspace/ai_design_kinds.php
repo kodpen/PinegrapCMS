@@ -371,6 +371,32 @@ function ws_ai_dk_bundle_titles($items)
 }
 
 /**
+ * What a page's times do as they are set, when they move it on or off the
+ * site at once (pg_page_schedule_plan()). Pure but for lang().
+ *
+ * @param array $times publish_at, unpublish_at: unix times, 0 for none
+ * @param bool  $draft the page is a draft now
+ * @param int   $now
+ * @return string '' when nothing moves
+ */
+function ws_ai_dk_times_note($times, $draft, $now)
+{
+    $plan = pg_page_schedule_plan($times['publish_at'] ?? 0, $times['unpublish_at'] ?? 0, $draft, false, $now);
+
+    if (($plan['error'] !== '') || ($plan['draft'] === (bool) $draft)) {
+        return '';
+    }
+
+    if (!$plan['draft']) {
+        return lang('The publish time has passed: the page goes on the site as soon as this is applied.');
+    }
+
+    return ($plan['publish_at'] > 0)
+        ? lang('The page is on the site now: it goes off it until its publish time.')
+        : lang('The time to come off the site has passed: the page comes off it as soon as this is applied.');
+}
+
+/**
  * What a card says beside its fields: what is to be done, the
  * pages a bundle holds and the quiet line on what the press does.
  *
@@ -386,6 +412,17 @@ function ws_ai_dk_card($row)
         case 'page_restore':
             $out['action'] = lang('To be put back');
             $out['note'] = lang('What the page shows today stays in its History as a revision, so it can be put back.');
+
+            // What that version shows and the site no longer has, as the
+            // Studio's own question names it.
+            if ((string) $row['status'] === 'pending') {
+                $fields = array_column((array) json_decode((string) $row['fields'], true), 'to', 'name');
+                $revision = pg_page_revision_get($id, (int) ($fields['revision'] ?? 0));
+
+                if (!empty($revision['gone'])) {
+                    $out['note'] .= ' ' . lang(array('string' => 'Deleted since, so they do not come back: {var:1}.', 'vars' => array(ws_ai_dk_titles($revision['gone']))));
+                }
+            }
             break;
 
         case 'bundle_publish':
@@ -399,10 +436,10 @@ function ws_ai_dk_card($row)
         case 'page_times':
             $fields = array_column((array) json_decode((string) $row['fields'], true), 'to', 'name');
             $times = ws_ai_dk_times($fields);
-            $folder = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . $id . "'");
 
-            if (((string) $row['status'] === 'pending') && is_array($times) && (($times['publish_at'] ?? 0) > time()) && !pg_page_is_draft($folder)) {
-                $out['note'] = lang('The page is on the site now: it goes off it until its publish time.');
+            if (((string) $row['status'] === 'pending') && is_array($times)) {
+                $page = (array) db_item("SELECT page_folder, publish_at, unpublish_at FROM page WHERE page_id = '" . $id . "'");
+                $out['note'] = ws_ai_dk_times_note($times + $page, pg_page_is_draft((int) ($page['page_folder'] ?? 0)), time());
             }
             break;
     }

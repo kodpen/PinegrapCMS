@@ -305,7 +305,8 @@ function ws_ai_task_drawing_place($row, $asker, $new)
 
 /**
  * Why a piece of a task may not be kept now, '' when it may: the run was
- * stopped, or its file can no longer be attached.
+ * stopped, or its file can no longer be attached. The picture of a canvas the
+ * task holds already does not end with the run: without it the file is blank.
  *
  * @param int   $user_id
  * @param array $piece task, request
@@ -315,7 +316,7 @@ function ws_ai_task_piece_refusal($user_id, $piece)
 {
     $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $piece['request'] . "'");
 
-    if (!is_array($row) || ((int) $row['task_id'] !== (int) $piece['task']) || ((string) $row['status'] === 'cancelled')) {
+    if (!is_array($row) || ((int) $row['task_id'] !== (int) $piece['task']) || (((string) $row['status'] === 'cancelled') && !ws_talk_piece_of_canvas($piece))) {
         return lang('This request is already closed.');
     }
 

@@ -6,7 +6,6 @@ description: Columns and one index that 2026.11.0 adds before the code that read
 ## Which columns of 2026.11.0 are there before the code that reads them?
 | Column | Poll | The job that reads it |
 |---|---|---|
-| `subscriptions.quantity`, `subscriptions.line_answers` | 614 | a subscription's own line, read by its renewal, its price notice and its names (`commerce/subscriptions-own-line.md`) |
 | index `orders.idx_contact` | 453 | the readers of a contact's orders; no job has to follow |
 
 ## What happens when such a job is dropped?

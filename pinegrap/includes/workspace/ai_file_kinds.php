@@ -113,7 +113,7 @@ function ws_ai_wf_kinds()
                 'file_id'    => array('int', $id, lang('File of the file manager'), ''),
                 'new'        => array('enum', array('xlsx', 'docx'), lang('New file'), ''),
                 'name'       => array('text', 200, lang('Name'), ''),
-                'content'    => array('long', $text_max, lang('Text'), ''),
+                'content'    => array('long', $text_max, lang('Text'), '', 'whole'),
                 'text'       => array('long', 4000, lang('Message'), ''),
                 'parent_id'  => array('int', $id, lang('In reply to'), ''),
             ),
@@ -132,7 +132,7 @@ function ws_ai_wf_kinds()
                 'version'    => array('text', 64, lang('Version'), ''),
                 'cells'      => array('answers', array(WS_AI_WF_CHANGES_MAX, WS_AI_WF_VALUE_MAX), lang('Cells'), ''),
                 'paragraphs' => array('answers', array(WS_AI_WF_CHANGES_MAX, WS_AI_WF_VALUE_MAX), lang('Paragraphs'), ''),
-                'content'    => array('long', $text_max, lang('Text'), ''),
+                'content'    => array('long', $text_max, lang('Text'), '', 'whole'),
                 'replace'    => array('bool', 0, lang('Save over the file'), ''),
                 'copy'       => array('bool', 0, lang('Save a copy as .xlsx'), ''),
             ),
@@ -426,6 +426,31 @@ function ws_ai_wf_text_bytes($text, $encoding)
     }
 
     return array('ok' => true, 'error' => '', 'bytes' => $bytes);
+}
+
+/**
+ * What a card's new words come to for a text file of the file manager. A
+ * file whose words could not be read (over WS_FILE_TEXT_MAX, not text) is
+ * refused: its card shows it as empty, and all of it would be written over.
+ * The rest is written in the encoding the file came in. Pure but for lang().
+ *
+ * @param string|null $now      ws_file_text_read()
+ * @param string      $text     the new words
+ * @param string      $encoding ws_file_text_source_encoding()
+ * @return array ok, error, bytes
+ */
+function ws_ai_wf_file_bytes($now, $text, $encoding)
+{
+    if (!is_string($now)) {
+        return array('ok' => false, 'error' => lang('The words of this file cannot be read here, or the file is too large, so they are not changed from here.'), 'bytes' => '');
+    }
+
+    // A file may be emptied here; the preview window empties none.
+    if (trim((string) $text) === '') {
+        return array('ok' => true, 'error' => '', 'bytes' => (string) ws_file_text_encode((substr($now, -1) === "\n") ? "\n" : '', $encoding));
+    }
+
+    return ws_ai_wf_text_bytes((string) $text . ((substr($now, -1) === "\n") ? "\n" : ''), $encoding);
 }
 
 /**

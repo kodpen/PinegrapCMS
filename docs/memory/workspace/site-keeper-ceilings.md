@@ -5,7 +5,7 @@ description: How far a run of the Site keeper goes: 50 records opened, 80 tool c
 
 ## Which ceilings are there?
 - `ws_keeper_context_settings()`, the row `ws_site_keeper_context` of `config_text`: 50 records opened, 80 tool calls, 16 KB a notebook page. Architect (2026-12-27): 50 and 16 KB; the calls are there to catch a run going in circles, so they sit above what a full run with its writes needs. An administrator sets them (`ws_keeper_context_save()`); no screen yet.
-- The call over a ceiling is not made and marks the run, which ends as at its ceiling of tokens (`site-keeper-allowance.md`); a run that uses exactly its ceiling is not cut.
+- The call over a ceiling is not made and marks the run, which ends as at its ceiling of tokens (`site-keeper-allowance.md`); a run that uses exactly its ceiling is not cut. The site's sentence on the cut stands in the report unjudged (`ws_keeper_words_said()`, PR 22711).
 
 ## When is a cut run a failed one?
 - Architect (2026-12-27): one rule for tokens, records and calls: a cut run failed only when it did not move on, by the numbers the site wrote down, never by what the keeper says. Else a duty over a long list would be paused on its third day.

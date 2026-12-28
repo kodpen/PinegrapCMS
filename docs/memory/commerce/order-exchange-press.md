@@ -20,7 +20,7 @@ module: return_exchange_press, return_exchange_card, order_return_paid
 
 ## What does cancelling the exchange order do?
 - The return is free: it can be refunded or exchanged again. The cancelled order keeps `return_paid` as its record, says so on View Order and in the site log. It can be restored until the return is spent another way (`pg_order_return_paid_spent()`).
-- Goods of an exchange that came back and paid a third order hold the first return: cancelling the second order frees nothing while the third stands (`pg_order_return_paid_now_sql()`). Before, the first return was refunded in full beside it (PR 22439).
+- Goods of an exchange that came back and paid a third order hold the first return: cancelling the second order frees nothing while the third stands (`pg_order_return_paid_now_sql()`).
 - A refund of the freed return adds to what went back of it before; rights, points and tickets are not taken again. When it did not go out after all, `pg_return_refund_undone()` puts the return back as the first refund left it (`details` key `freed`).
 
 ## What does the affiliate earn?
@@ -28,7 +28,7 @@ module: return_exchange_press, return_exchange_card, order_return_paid
 - A returned set the buyer kept a part of (`order-returns-set-kept-amount.md`): the return pays less, and the kept share stays in the first commission (108.25, 30.00 kept: 78.25 paid, 3.77 earned).
 
 ## How are its papers closed in the ERP?
-- The new invoice is issued in full with its own day's tax; a receipt is written only for money that comes in. Until the return invoice is issued the new invoice reads open by the return's part: the card links to that step.
+- The new invoice is issued in full with its own day's tax; a receipt is written only for money that comes in. Until the return invoice is issued the new invoice reads open by the return's part: the card links to that step, once (`pg_return_invoice_issued()`).
 - Then free the amount on the first invoice's receipt and allocate it to the new invoice; nothing does it by itself. The order's "Refund of the money" step does not ask for the exchanged part (`erp_order_exchange_owed_off()`).
 
 Related: docs/memory/commerce/order-exchange-made.md, docs/memory/commerce/order-follow.md, docs/memory/commerce/order-returns-refund.md

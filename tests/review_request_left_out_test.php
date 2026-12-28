@@ -4,7 +4,7 @@
  *
  * Whom the review request e-mail leaves alone (includes/fn/reviews.php): an
  * item its buyer has reviewed or was refunded for, an order with nothing left
- * to ask about or whose goods went off sale, and a renewal of a subscription
+ * to ask about or whose goods went off sale, a date called off, and a renewal of a subscription
  * that was asked. Runs on SQLite in a process of its own.
  *
  * @author      Erdal Güral (Kodpen)
@@ -28,7 +28,8 @@ require_once(__DIR__ . '/helpers/php_run.php');
  * review($order, $type, $item, $published) writes a review from it,
  * ask($order) starts its request and says what the e-mail asks about, null
  * for no e-mail; subscription($id, $first, $renewals) ties orders together,
- * refund($order, $product, $units) gives units of a line back.
+ * refund($order, $product, $units) gives units of a line back,
+ * reserved($order, $product, $event, $number) puts a line on an event's date.
  *
  * @param string $script fills $out
  * @return mixed pg_test_php_run(), null without SQLite
@@ -51,7 +52,8 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 foreach (array(
 	'orders (id INTEGER, order_number INTEGER, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, billing_email_address TEXT, order_date INTEGER)',
-	'order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, saved_for_later INTEGER)',
+	'order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, saved_for_later INTEGER, calendar_event_id INTEGER DEFAULT 0, recurrence_number INTEGER DEFAULT 0)',
+	'gone_dates (event_id INTEGER, number INTEGER)',
 	'given_back (order_item_id INTEGER, units INTEGER)',
 	'products (id INTEGER, name TEXT, short_description TEXT, address_name TEXT, enabled TEXT, selection_type TEXT)',
 	'product_groups (id INTEGER, name TEXT, short_description TEXT, address_name TEXT, display_type TEXT, enabled TEXT)',
@@ -96,10 +98,13 @@ function pg_tr_data_text($text) { return $text; }
 // How the units a refund gave back are read has its own tests
 // (refunded_units_reviews_test.php).
 function pg_order_line_given_back_sql($line = 'l') { return '(SELECT COALESCE(SUM(given_back.units), 0) FROM given_back WHERE given_back.order_item_id = ' . $line . '.id)'; }
+// Whether a date still takes place has its own tests (calendar_event_changed.php).
+function pg_calendar_event_date_gone_now($event_id, $number) { return (bool) db_value("SELECT 1 FROM gone_dates WHERE (event_id = " . (int) $event_id . ") AND (number = " . (int) $number . ")"); }
 // The rule of what is bought has its own tests.
 function pg_test_bought_sql() { return "(orders.status = 'complete')"; }
 
 $source = (string) file_get_contents($pg_dir . '/includes/fn/reviews.php');
+$source = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');", '', $source);
 $source = preg_replace('/(function pg_review_bought_sql\(\)\s*\{)/', '$1 return pg_test_bought_sql();', $source, 1);
 eval('?>' . $source);
 require_once($pg_dir . '/includes/fn/order_completion.php');
@@ -119,6 +124,10 @@ function order($id, $products, $user = 5, $type = 'online', $contact = 50, $unit
 	foreach ($products as $product) {
 		db("INSERT INTO order_items (order_id, product_id, quantity, saved_for_later) VALUES ($id, $product, $units, 0)");
 	}
+}
+function reserved($order, $product, $event, $number)
+{
+	db("UPDATE order_items SET calendar_event_id = $event, recurrence_number = $number WHERE (order_id = $order) AND (product_id = $product)");
 }
 function refund($order, $product, $units = 1)
 {
@@ -305,6 +314,35 @@ $out[] = status(1);
 $out[] = status(2);
 PHP
 	, 'nothing left on sale');
+}
+
+// A place on a date that was called off: nobody was there to say how it was,
+// before the request starts or while it waits.
+function test_review_request_left_out_date_called_off()
+{
+	review_request_left_out_assert(array('Mug', null, "Coffee\nMug", 'ready', 'cancelled', 'ready'), <<<'PHP'
+db("INSERT INTO gone_dates VALUES (7, 3)");
+order(1, array(1, 2));
+reserved(1, 1, 7, 3);
+$out[] = ask(1);
+order(2, array(1), 6, 'online', 60);
+reserved(2, 1, 7, 3);
+$out[] = ask(2);
+order(3, array(1, 2));
+reserved(3, 1, 7, 4);
+$out[] = ask(3);
+
+order(4, array(1), 6, 'online', 60);
+reserved(4, 1, 7, 4);
+ask(4);
+send_pass();
+$out[] = status(4);
+db("INSERT INTO gone_dates VALUES (7, 4)");
+send_pass();
+$out[] = status(4);
+$out[] = status(3);
+PHP
+	, 'the trip that never sailed');
 }
 
 // Refunded before the shipment that starts the request.

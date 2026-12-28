@@ -29,11 +29,17 @@ function erp_bank_name_fold_test_names($description, $title)
 // İ, I, ı and i are one letter; ş, ç, ğ, ö and ü fold to their ASCII letter.
 function test_erp_bank_name_fold_turkish_letters()
 {
-	pg_assert_same('eft pg-test musteri a.s. odeme', erp_bank_name_fold('EFT PG-TEST MÜŞTERİ A.Ş. ÖDEME'));
-	pg_assert_same('pg-test musteri a.s.', erp_bank_name_fold('pg-test Müşteri A.Ş.'));
+	pg_assert_same('eft pg-test musteri as odeme', erp_bank_name_fold('EFT PG-TEST MÜŞTERİ A.Ş. ÖDEME'));
+	pg_assert_same('pg-test musteri as', erp_bank_name_fold('pg-test Müşteri A.Ş.'));
 	pg_assert_same('ayse yilmaz', erp_bank_name_fold('AYŞE  YILMAZ'));
 	pg_assert_same('ayse yilmaz', erp_bank_name_fold('Ayşe Yılmaz'));
 	pg_assert_same('cag dis', erp_bank_name_fold('ÇAĞ DIŞ'));
+}
+
+// A number keeps its stops: only one after a letter is read away.
+function test_erp_bank_name_fold_full_stops()
+{
+	pg_assert_same('1.500,00 ltd sti', erp_bank_name_fold('1.500,00 LTD.ŞTİ.'));
 }
 
 // A name in capitals, in ASCII spelling or with doubled spaces still names the account.
@@ -84,6 +90,11 @@ function test_erp_bank_line_names_whole_words()
 		array(true, '4711MARKET2026', 'Market', 'digits against it'),
 		array(true, "MARKET'IN ODEMESI", 'Market', 'an apostrophe after it'),
 		array(true, 'MUSTERI A.S.ODEME', 'Müşteri A.Ş.', 'a name that ends in a mark'),
+		array(true, 'GELEN EFT CINAR YAPI LTD STI ODEME', 'Çınar Yapı Ltd. Şti.', 'full stops the bank left out'),
+		array(true, 'CINAR YAPI LTD.STI.ODEME', 'Çınar Yapı Ltd. Şti.', 'no spaces after them'),
+		array(true, 'ISIK ELEKTRIK AS', 'Işık Elektrik A.Ş.', 'letters without their stops'),
+		array(true, 'ISIK ELEKTRIK A.S', 'Işık Elektrik AŞ', 'and with one of them'),
+		array(false, 'ISIK ELEKTRIK ASANSOR', 'Işık Elektrik A.Ş.', 'the start of another word'),
 		array(true, 'EFT YILMAZ INSAAT TIC', 'Yılmaz İnşaat', 'the line is cut after it'),
 		array(false, 'EFT YILMAZ INSAAT TIC', 'Yılmaz İnşaat Ticaret', 'a name cut at the end of the line'),
 	);

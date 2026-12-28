@@ -1040,6 +1040,7 @@
     "Payment Installment cannot be bigger than accepted Installment!": "¡Las cuotas del pago no pueden superar las cuotas aceptadas!",
     "Payment Method": "Método de pago",
     "Payment Methods": "Métodos de pago",
+    "Payment Methods (radios — Site Settings › Ecommerce › Payment methods)": "Métodos de pago (botones de opción; Configuración del sitio › Comercio electrónico › Métodos de pago)",
     "Payment Methods (radios — site Settings → E-Commerce)": "Métodos de pago (botones de opción; Configuración del sitio → Comercio electrónico)",
     "Payment Methods (radios)": "Métodos de pago (botones de opción)",
     "Payment Mode": "Modo de pago",

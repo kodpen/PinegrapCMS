@@ -1183,13 +1183,21 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
         }
     }
 
+    $sure = ($rest === true);
+
+    // Beside its own yes notes a rest that adds most of the rows is no count.
+    if ($sure && isset($aside['list']) && !$fresh && (ws_side_read_own_yes($aside, $kind, $pass) > 0) && ws_side_read_rest_most($aside, $kind, $pass, $open)) {
+        $rest = null;
+        $aside['rest_left'] = true;
+    }
+
     // The rows on the table that were not noted, where the reader says what they are.
     if (($rest !== null) && isset($aside['list']) && !$fresh) {
         foreach ($aside['list']['table']['ids'] as $id) {
             $had = $aside['found'][$kind . ':' . $id] ?? array('id' => (string) $id, 'kind' => $kind, 'is' => (string) ($aside['list']['ids'][$id] ?? ''), 'note' => '', 'before' => '', 'pass' => -1);
 
             if (!in_array((string) $id, $open, true) && (($had['pass'] !== $pass) || ($whole && !isset($had['yes'])))) {
-                $aside['found'][$kind . ':' . $id] = array('yes' => $rest, 'pass' => $pass) + $had;
+                $aside['found'][$kind . ':' . $id] = array('yes' => $rest, 'pass' => $pass, 'rest' => true) + $had;
             }
         }
     }
@@ -1210,7 +1218,7 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
         return $said + $doubt;
     }
 
-    $aside['rest_sure'] = !empty($aside['rest_sure']) || ($asked && ($rest === true));
+    $aside['rest_sure'] = !empty($aside['rest_sure']) || ($asked && $sure);
 
     $list = &$aside['list'];
     unset($list['rest_asked']);
@@ -1269,6 +1277,58 @@ function ws_side_read_some($rows)
 }
 
 /**
+ * How many records of this pass the reader noted with a yes and words of
+ * their own; 0 once it noted one with a no, as its notes are the exceptions
+ * then. Pure.
+ *
+ * @param array  $aside
+ * @param string $kind
+ * @param int    $pass  lists gone through before
+ * @return int
+ */
+function ws_side_read_own_yes($aside, $kind, $pass)
+{
+    $yes = 0;
+
+    foreach ((array) ($aside['found'] ?? array()) as $one) {
+        if (($one['pass'] === $pass) && ($one['kind'] === $kind) && empty($one['rest']) && ($one['note'] !== '') && isset($one['yes'])) {
+            if (!$one['yes']) {
+                return 0;
+            }
+
+            $yes++;
+        }
+    }
+
+    return $yes;
+}
+
+/**
+ * The rows on the table a rest would mark, where they are more than half of
+ * them; not for rows shown once more with their texts whole. Pure.
+ *
+ * @param array    $aside
+ * @param string   $kind
+ * @param int      $pass
+ * @param string[] $open  ids left open
+ * @return string[]
+ */
+function ws_side_read_rest_most($aside, $kind, $pass, $open)
+{
+    $table = (array) $aside['list']['table'];
+
+    if (!empty($table['whole'])) {
+        return array();
+    }
+
+    $marks = array_values(array_filter(array_diff(array_map('strval', $table['ids']), array_map('strval', $open)), function ($id) use ($aside, $kind, $pass) {
+        return ($aside['found'][$kind . ':' . $id]['pass'] ?? -1) !== $pass;
+    }));
+
+    return (2 * count($marks) > count($table['ids'])) ? $marks : array();
+}
+
+/**
  * The question back where rest would mark more than half of the rows on the
  * table as the answer and no note says of one that it is not: that is what a
  * value given the wrong way round looks like. A note with a no shows that the
@@ -1286,18 +1346,17 @@ function ws_side_read_rest_doubted($aside, $kind, $pass, $args, $open)
 {
     $table = (array) $aside['list']['table'];
 
-    if (!empty($aside['rest_sure']) || !empty($table['whole']) || in_array(false, array_column(array_filter((array) ($args['found'] ?? array()), 'is_array'), 'yes'), true)) {
+    if (!empty($aside['rest_sure']) || in_array(false, array_column(array_filter((array) ($args['found'] ?? array()), 'is_array'), 'yes'), true)) {
         return array();
     }
 
-    $marks = array_values(array_filter(array_diff(array_map('strval', $table['ids']), array_map('strval', $open)), function ($id) use ($aside, $kind, $pass) {
-        return ($aside['found'][$kind . ':' . $id]['pass'] ?? -1) !== $pass;
-    }));
+    $marks = ws_side_read_rest_most($aside, $kind, $pass, $open);
 
-    if (2 * count($marks) <= count($table['ids'])) {
+    if (!$marks) {
         return array();
     }
 
+    $own = ws_side_read_own_yes($aside, $kind, $pass);
     $rows = array();
     $length = 0;
 
@@ -1315,7 +1374,8 @@ function ws_side_read_rest_doubted($aside, $kind, $pass, $args, $open)
 
     return ($rows ? array('rows' => $rows) : array()) + array(
         'now' => 'Your rest is not written yet. As in_the_answer it says of each of the ' . count($marks) . ' rows you did not note that it is one of those the question asks for'
-            . ($rows ? '; ' . ((count($rows) === 1) ? 'one' : count($rows)) . ' of them ' . ((count($rows) === 1) ? 'is' : 'are') . ' here again' : '') . '. Read the question once more and call note_found with rest: in_the_answer if such a row is what it asks for, not_in_the_answer if it is not. Your notes are kept.',
+            . ($rows ? '; ' . ((count($rows) === 1) ? 'one' : count($rows)) . ' of them ' . ((count($rows) === 1) ? 'is' : 'are') . ' here again' : '') . '. '
+            . ($own ? 'You noted ' . $own . ' with yes yourself: where those are the answer, the rows you did not note are not_in_the_answer. ' : '') . 'Read what a record is judged by once more and call note_found with rest: in_the_answer if such a row answers it with yes, not_in_the_answer if it does not. Your notes are kept.',
     );
 }
 

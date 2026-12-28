@@ -34,4 +34,4 @@ description: An assistant's or application's change (kind form) that completes a
 ## Is a new submission the assistant makes the same?
 - No: `ws_ai_agenda_form_write()` (`ai_agenda_kinds.php`) announces `form.submitted` and sends none of the form's e-mails (`pinegrap-ai-agenda-writes.md`). Its card says "It is added as complete. No notification e-mail goes out."; one saved for later has no line.
 
-Related: docs/memory/workspace/workspace-scheduled-ask.md, docs/memory/ui/list-table-quick-edit-submitted-forms.md, docs/memory/api/form-submitted-source.md, docs/memory/designer/typed-submission-fee.md
+Related: docs/memory/workspace/assistant-leaves-statement-box.md, docs/memory/workspace/workspace-scheduled-ask.md, docs/memory/ui/list-table-quick-edit-submitted-forms.md, docs/memory/api/form-submitted-source.md, docs/memory/designer/typed-submission-fee.md
