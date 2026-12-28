@@ -1,6 +1,6 @@
 ---
 name: image-editor-surface-looks-hunt
-description: Bug hunt of the Artifact Canvas's surface looks (gradient, blobs, blend, texture, shadow, soft edge, inner light, duotone, glass): the saved picture, SVG, scene and video frame against the canvas (#22782)
+description: Bug hunt of the Artifact Canvas's surface looks (gradient, blend, texture, shadow, inner light, duotone, glass): the saved picture and frame against the canvas (#22782)
 module: image_editor
 ---
 
@@ -23,6 +23,6 @@ module: image_editor
 - A saved moving SVG file turns the shadow with the layer: CSS moves the whole group there.
 
 ## What was not tried?
-- Safari and Firefox; a real video layer's picture; a 4000 px canvas on the stage at 100 % (it does not fit a window); restoring a version through the server.
+- Safari and Firefox; a real video layer's picture; a 4000 px canvas with glass and an inner light (the sandbox, without a graphics card, does not finish drawing it, before #22782 as after); restoring a version through the server.
 
 Related: docs/memory/ui/image-editor-modern-looks.md, docs/memory/ui/image-editor-render.md, docs/memory/ui/image-editor-looks-in-motion.md
