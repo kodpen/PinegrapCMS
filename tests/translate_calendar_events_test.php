@@ -171,7 +171,7 @@ function test_translate_calendar_events_drawn()
 	pg_assert_contains("h(pg_tr_data_text((string) \$calendar_event['location']))", $source('get_calendar_event_view_screen_content.php'));
 	pg_assert_contains("pg_tr_data_text((string) \$calendar_event['name'])", $source('get_order_receipt_in_plain_text.php'));
 	pg_assert_contains("\$values['service'] = pg_tr_data_text(\$values['service']);", $source('includes/fn/booking_messages.php'));
-	pg_assert_contains("(lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')) => pg_tr_data_text((string) \$bm_row['service_name'])", $source('booking_manage.php'));
+	pg_assert_contains("(lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')) => pg_booking_service_for(pg_tr_data_text((string) \$bm_row['service_name'])", $source('booking_manage.php'));
 
 	$tickets = $source('includes/fn/event_tickets_page.php');
 	$views = strpos($tickets, 'function pg_event_tickets_page_views(');
