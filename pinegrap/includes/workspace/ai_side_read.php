@@ -672,7 +672,7 @@ function ws_side_read_end($row, $state, $steps, $summary, $failed, $limit = fals
 
         // Kept for a second call about the same records.
         if (($failed === '') || !empty($aside['found'])) {
-            $state['asides_done'][] = array('question' => (string) ($aside['question'] ?? ''), 'told' => $told, 'lists' => $lists);
+            $state['asides_done'][] = array('question' => (string) ($aside['question'] ?? ''), 'told' => $told, 'lists' => $lists) + array_filter(array('orders' => ws_side_read_order_numbers($aside)));
         }
     }
 
@@ -726,6 +726,11 @@ function ws_side_read_told($summary, $failed, $count, $limit = false, $aside = a
     $unnoted = $found ? (array) ($aside['unnoted'] ?? array()) : array();
     $read .= $unnoted ? ' ' . count($unnoted) . ' have no note: they were looked at, and the reader had nothing to say of them.' : '';
 
+    $alike = count(array_filter($found, function ($one) {
+        return isset($one['yes']) && ($one['note'] === '');
+    }));
+    $read .= $alike ? ' ' . $alike . ' of them stand without words of their own: each was looked at and judged with the others like it.' : '';
+
     $sums = ws_side_read_sums_told($lists);
     $read .= ($sums !== '') ? ' ' . $sums : '';
 
@@ -753,7 +758,8 @@ function ws_side_read_told($summary, $failed, $count, $limit = false, $aside = a
 
     $notes .= (($names !== '') && ($notes !== '')) ? "\n\nLooked at, without a note: " . $names : '';
     $block = pg_ai_data_block('side read', trim((($notes !== '') ? "Kept by the site, record by record:\n" . $notes . "\n\nThe reader's words:\n" : '') . $summary))
-        . ($more ? "\n" . $more . ' of the ' . count($found) . ' noted did not fit here: say how many there are in all, name these and offer the rest.' : '');
+        . ($more ? "\n" . $more . ' of the ' . count($found) . ' noted did not fit here: say how many there are in all, name these and offer the rest.' : '')
+        . ((strpos($notes, '<#') !== false) ? "\nWhere a line begins with a tag, name the record by that tag as it stands, and never put a number into a tag." : '');
 
     if ($failed !== '') {
         return 'The side read did not finish: ' . $failed . '. ' . $read . ($found

@@ -1245,6 +1245,12 @@ function ws_agent_change_undo($viewer, $change_id)
  */
 function ws_agent_undo_said($viewer, $change, $channel, $body)
 {
+    // The Site keeper learns from an Undo of its change.
+    if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_job')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
+        ws_keeper_lesson($viewer, $change, time());
+    }
+
     // Proposed on a task: its card says it.
     if (!$channel) {
         return array('ok' => true, 'error' => '', 'decision_id' => 0);

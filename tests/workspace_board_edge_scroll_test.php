@@ -113,7 +113,7 @@ function test_workspace_board_columns_take_a_drop_all_the_way_down()
 
 	pg_assert_true(preg_match('/\n\.ws-cb-col \{[^}]*align-self: stretch;/', $css) === 1, 'a column is as tall as the tallest one');
 	pg_assert_true(preg_match('/\.ws-cb-held \{\s*scroll-snap-type: none;/', $css) === 1, 'My Tasks\' phone strip does not snap while a card is held');
-	pg_assert_contains("card.classList.add('ws-cb-dragging');\n                edgeStart(self);", $source);
+	pg_assert_contains("card.classList.add('ws-cb-dragging');\n                edgeStart(self, self.colsNode, self.colsNode, true);", $source);
 	pg_assert_contains("self.drag = null;\n                edgeStop(self);", $source, 'letting go ends it');
 	pg_assert_contains('markInSight(self, list);', $source, 'the drop mark stays where it is seen');
 }

@@ -21,6 +21,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_CONTACT_VALUES_OUTSIDE', 'Somebody outside the team reads this answer: no e-mail address, telephone number, postal address, identity or tax number and no bank account is given here. Write none, not even one you read elsewhere.');
 
 /**
+ * What it says besides, where something was taken out. It names no kind and
+ * no length, and speaks of "…" alone: a field not given may be an empty one.
+ */
+define('WS_CONTACT_VALUES_LEFT_OUT', 'Where "…" stands in it the site left a value out: it was written there, and the person did write it where the words are theirs. Say that it is there and not given here, never that it was not written, and do not ask for it again here.');
+
+/**
  * The fields that hold a contact value, by the kind of record: the kinds of
  * change by their catalogue's keys, the kinds only read by the names
  * read_record gives. A kind that gains such a field is added here
@@ -194,7 +200,8 @@ function ws_contact_answers($form_id, $sets)
 /**
  * What a reading tool gave, as the request may hear it: with a guest among
  * the readers of its answer the contact values are left out, and the answer
- * leads to the person's own talk.
+ * leads to the person's own talk. A card that lost its values before it came
+ * here says so with the key values_left_out, which goes no further.
  *
  * @param array  $row    ws_ai_requests row
  * @param string $name   the tool
@@ -204,6 +211,12 @@ function ws_contact_answers($form_id, $sets)
 function ws_contact_values_read($row, $name, $result)
 {
     $records = in_array($name, array('search_records', 'read_record'), true);
+    $left_out = false;
+
+    if (($name === 'read_card') && is_array($result)) {
+        $left_out = !empty($result['values_left_out']);
+        unset($result['values_left_out']);
+    }
 
     if (!is_array($result) || isset($result['error']) || (!$records && !in_array($name, array('read_module', 'read_site', 'read_posts', 'list_mail', 'read_mail_conversation', 'read_talk', 'read_card'), true)) || !ws_contact_values_guest($row)) {
         return $result;
@@ -218,7 +231,10 @@ function ws_contact_values_read($row, $name, $result)
     // The asker's own past goes by its look, so the note comes with all of it.
     if (($out !== $result) || in_array($name, array('read_talk', 'read_card'), true)) {
         $says = ws_ai_answer_own_talk_says($row);
+        // An empty mailbox differs by its note alone.
+        $left_out = $left_out || (($out !== $result) && (($out['mails'] ?? null) !== array()));
         $out['note'] = trim((is_string($out['note'] ?? null) ? $out['note'] : '') . ' ' . WS_CONTACT_VALUES_OUTSIDE
+            . ($left_out ? ' ' . WS_CONTACT_VALUES_LEFT_OUT : '')
             . (($says !== '') ? ' End the answer with this sentence, put into the language of the request when that is another one: "' . $says . '"' : ''));
     }
 

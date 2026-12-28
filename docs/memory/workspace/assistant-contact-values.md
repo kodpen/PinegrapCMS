@@ -29,7 +29,7 @@ description: Which contact values (e-mail, telephone, address, tax number, bank 
 - `read_module`, `read_site`: the same over the API's rows (`contact_values_reads.php`). What a visitor opens stays whole, the shop's own telephone on it too; what no visitor opens (a draft, a disabled or recycled record, a folder behind a sign-in) does not (`ws_contact_values_open()`).
 - `read_posts`: a post is a form's submission, so its answers go by their field and their text by its look (`ws_contact_values_post()`), live ones too.
 - `list_mail`, `read_mail_conversation`: the dates, the state and the count alone.
-- `read_talk`, `read_card` and Claude's two routes (the asker's own talk, read from a channel after "Remember"): what stands in a text, a postal address by its look too, and always the note: `assistant-past-address-mask.md`.
+- `read_talk`, `read_card` and Claude's two routes (the asker's own talk, read from a channel after "Remember"): what stands in a text, a postal address by its look too, always the note, and what a "…" is: `assistant-past-address-mask.md`.
 - Claude's general reads that name such a request: `ws_contact_values_api_rows()` for the record search, the search box, the mail list, a conversation and a mail (every key stays, empty).
 
 ## What is not narrowed?

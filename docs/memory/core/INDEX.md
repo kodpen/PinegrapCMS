@@ -282,7 +282,7 @@
 - function-file-every-path.md: A function's file is loaded on every path that calls it: where the load stands, what a load in a branch does to the other branch, and the faults mended on 2026-12-26 with who met them
 - function-file-reader.md: How the test reads that a function's file is loaded on every path that calls it: one strict pass over the product, what it follows, what gets a require_once instead, its cost
 - functions-manifest-load.md: What functions.php must load and what a caller loads itself: the test that names a use of a module outside the manifest without a load before it, how a module is taken out, which modules are worth it
-- functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references.
+- functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references. [decision: here]
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
 - guest-page-language.md: The language and direction of a page only an outsider opens by a mailed link: pg_guest_page_language(), what it writes for staff, where the pages are listed
 - guest-session-flag.md: $_SESSION['software']['guest'] exists only after a visitor picks Guest; every guest-access check reads it with ?? false
@@ -313,6 +313,7 @@
 - lang-files.md: Turkish wording as sorted shards in includes/local/tr/: why, layout, pg_lang_map() the one reader, old tr.json on updated sites, tr_add.php (adding, removing), tr_resolve.php, check_lang.php, speed
 - lang-function-syntax.md: lang() call forms: plain, variables {var:N}, case modifiers |c |u |l, plural suffix, no text concatenated outside lang(), and the lang(['info' => true]) active-language query.
 - lang-key-behind-condition.md: A text that stands behind a condition inside lang() is checked for its Turkish too; what the check cannot see
+- lang-keys-by-capitals.md: Two lang() keys that differ only in capitals ("Card Orders" / "Card orders", "Correct Existing Records" / "Correct existing records") are both kept while the code reads both
 - lang-loader.md: Where lang() lives (includes/fn/lang.php), how get_file.php loads it without functions.php, the software language a request outside init.php speaks
 - lang-pack-french-terms-panel.md: The French word for the panel's actions, states, site and content, people and access, data and settings, with the wrong neighbours named
 - lang-pack-french-terms-shop.md: The French word for data and settings, the Workspace, the shop, invoices and ERP; the agreed short forms for column heads, days and months
@@ -669,6 +670,6 @@
 - widget-cart-load.md: How the cart and checkout widgets' files are loaded since functions.php no longer names them: who calls pg_widget_load(), where the functions others ask went, what it saved
 - widget-catalog-load.md: How the catalog and Favourites widgets' files are loaded since functions.php no longer names them: who calls pg_widget_load(), where the functions others ask went, what it saved
 - widget-comments-load.md: How the comments widgets' two files are loaded since functions.php no longer names them: who calls pg_widget_load('comments'), what every drawn page asks without them, what it saved
-- widget-families-left.md: The widget and comment files that stay in functions.php though a page may not need them: what each would free, how many places name it, why it stays
-- widget-files-load.md: How the files of a site's widgets are loaded: pg_widget_load() by family, the doors that call it, the helpers in widget_helpers.php that stay in every load, what the core costs a page
+- widget-families-left.md: The widget and comment files that stay in functions.php though a page may not need them: what each would free, how many places name it, why it stays [decision: decisions-made-product-370.md]
+- widget-files-load.md: How the files of a site's widgets are loaded: pg_widget_load() by family, the doors that call it, the helpers in widget_helpers.php that stay in every load, what the core costs a page [decision: decisions-made-product-397.md]
 - widget-small-families-load.md: How the order, cart and checkout lists, the part forms and the layout gallery's starters are loaded since functions.php no longer names them, and what it saved

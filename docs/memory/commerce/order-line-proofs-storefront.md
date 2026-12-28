@@ -17,8 +17,8 @@ module: order_proofs_buyer
 - While the shop is switched off every storefront route answers 503.
 
 ## How is an answer taken?
-- By the page's functions: `pg_order_proof_buyer_check()` says whether it would be taken and writes nothing (the rehearsal stops after it), `pg_order_proof_buyer_answer()` writes and mails the shop, the model announces the event. The same answer again is 200, mailed once (six at the same moment too).
-- 409 `proof_changed`, `proof_answered`, `proof_answered_often`, `order_cancelled` as in [[order-line-proofs-api]]; 409 `proof_file_gone`; 422 on `name` or `note`.
+- By the page's functions: `pg_order_proof_buyer_check()` says whether it would be taken and writes nothing (the rehearsal stops after it), `pg_order_proof_buyer_answer()` writes, mails the shop and rings its bell, the model announces the event. The same answer again is 200, mailed once (six at the same moment too).
+- 409 `proof_changed`, `proof_answered`, `proof_answered_often`, `order_cancelled`, `order_line_given_back` as in [[order-line-proofs-api]]; 409 `proof_file_gone`; 422 on `name` or `note`.
 - Ten answers an hour a line is the model's limit; beside it only the application's own rate limit counts. The ten return actions an hour are not used up by a proof.
 
 ## What does the answer leave out?

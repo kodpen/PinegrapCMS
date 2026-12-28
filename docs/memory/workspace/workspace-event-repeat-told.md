@@ -21,7 +21,7 @@ module: calendar_event_days
 
 ## What is left as it was?
 - A change applied at once, without a card, keeps its decision message: it names cleared dates only.
-- The filtered search's from/to looks at the first date alone (`ws_search_ai_dated_sql()`): a later date of a repeating event does not find it.
+- `read_module` (`calendar_events`) and the Site API's list still take a range by the first start alone: `workspace-event-search-any-date.md`, which also says how `search_records` finds an event by any of its dates.
 
 ## What did it fix?
 - #22307 (PR #22319): the assistant told a three-day event as an event of one day, and the card that moved it did not say its other days move too. The reads gave the first start and end alone. Test: `tests/calendar_event_days_test.php`.

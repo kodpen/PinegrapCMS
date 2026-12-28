@@ -552,6 +552,21 @@ function ws_memory_person_ready()
 }
 
 /**
+ * Whether this number may have a memory of its own to read: the Site
+ * keeper's rows are its notebook (site_keeper_notebook.php), which no reader
+ * of the memory gives, whoever asks for its number.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function ws_memory_person_kept($user_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    return ((int) $user_id > 0) && !pg_user_id_is_keeper($user_id) && ws_memory_person_ready();
+}
+
+/**
  * Leaves every person's own records out of a query over ws_channel_memory:
  * what each read of the table that is not one person's own list carries, a
  * list over channel_id 0 above all. '1 = 1' before the column is there.
@@ -646,7 +661,8 @@ function ws_memory_general_verdict($member, $role, $assistants, $keeps, $write)
 /**
  * Whether a person's own record is this reader's: the person it belongs to
  * and nobody else, whatever their role. A guest has no account (id 0) and
- * an account that left the team reads nothing here. Pure.
+ * an account that left the team reads nothing here, and the Site keeper has
+ * its notebook in place of one. Pure.
  *
  * @param array $viewer
  * @param int   $user_id whose record it is
@@ -654,7 +670,9 @@ function ws_memory_general_verdict($member, $role, $assistants, $keeps, $write)
  */
 function ws_memory_person_is($viewer, $user_id)
 {
-    return !empty($viewer['member']) && ((int) $user_id > 0) && ((int) ($viewer['id'] ?? 0) === (int) $user_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    return !empty($viewer['member']) && ((int) $user_id > 0) && !pg_user_id_is_keeper($user_id) && ((int) ($viewer['id'] ?? 0) === (int) $user_id);
 }
 
 /**
@@ -919,7 +937,7 @@ function ws_memory_row($id)
  */
 function ws_memory_rows($channel_id, $expired = true, $user_id = 0)
 {
-    if (!ws_memory_ready() || (((int) $user_id > 0) && !ws_memory_person_ready())) {
+    if (!ws_memory_ready() || (((int) $user_id > 0) && !ws_memory_person_kept($user_id))) {
         return array();
     }
 

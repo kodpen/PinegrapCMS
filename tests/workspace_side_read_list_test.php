@@ -451,8 +451,8 @@ function test_the_site_counts_the_rows_that_were_not_noted()
 	$read = side_read_site(123, $calls);
 	$aside = array('messages' => array());
 	ws_side_read_list_open($read, $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('name')), time() + 60);
-	ws_side_read_noted($read, $aside, array('found' => array(array('id' => 41, 'note' => 'speaks of it', 'yes' => false)), 'rest' => true), 5, time() + 60);
-	ws_side_read_noted($read, $aside, array('found' => array(array('id' => 90, 'note' => 'speaks of it', 'yes' => false)), 'rest' => true), 5, time() + 60);
+	ws_side_read_noted($read, $aside, array('found' => array(array('id' => 41, 'note' => 'speaks of it', 'yes' => false)), 'rest' => 'in_the_answer'), 5, time() + 60);
+	ws_side_read_noted($read, $aside, array('found' => array(array('id' => 90, 'note' => 'speaks of it', 'yes' => false)), 'rest' => 'in_the_answer'), 5, time() + 60);
 	pg_assert_same(' Of the records noted 121 are among those the question asks for (yes) and 2 are not (no).', ws_side_read_counted($aside['found']));
 	list($lines, $more) = ws_side_read_notes_told($aside['found'], 6000);
 	pg_assert_same(0, $more, 'all fit without a note');
@@ -467,7 +467,7 @@ function test_the_site_counts_the_rows_that_were_not_noted()
 
 	// Without rows on the table, or for rows not seen yet, rest says nothing.
 	$before = count($aside['found']);
-	ws_side_read_noted($read, $aside, array('found' => array(), 'rest' => true), 5, time() + 60);
+	ws_side_read_noted($read, $aside, array('found' => array(), 'rest' => 'in_the_answer'), 5, time() + 60);
 	pg_assert_same($before, count($aside['found']));
 	pg_assert_same('', ws_side_read_counted(array(array('id' => '1', 'note' => 'x'))));
 	pg_assert_contains('; of 1 it was not said', ws_side_read_counted(array(array('yes' => true), array('note' => 'x'))));
@@ -476,7 +476,7 @@ function test_the_site_counts_the_rows_that_were_not_noted()
 // Two calls of one turn: the second was written before the next rows came.
 function test_a_second_note_of_a_turn_does_not_pass_over_the_next_rows()
 {
-	$note = array('note_found', array('found' => array(), 'rest' => true));
+	$note = array('note_found', array('found' => array(), 'rest' => 'in_the_answer'));
 	$got = side_read_scripted('Which have a price?', array(
 		array(array('read_site', array('kind' => 'products', 'fields' => array('price')))),
 		array($note, $note),
@@ -609,7 +609,7 @@ function test_a_list_of_orders_brings_the_delivery_address_when_it_is_named()
 	pg_assert_same('900 (5000) to 846 (4946)', $done['ids_to_open_one'], 'an order by its number too, as the notes name it');
 	pg_assert_same(false, strpos(json_encode($aside), 'Secret Lane'));
 	$end = ws_side_read_told('One order has no postal code.', '', array('orders' => 55), false, $aside);
-	pg_assert_contains('- 900 (5000): postal code missing', $end);
+	pg_assert_contains('- <#order:900> number 5000: postal code missing', $end);
 	pg_assert_contains('Read of each: delivery_addresses, nothing else.', $end);
 	pg_assert_contains('Their ids: 900 (5000) to 846 (4946)', ws_side_read_begun(array('messages' => array(array(), array())) + $aside)['messages'][2]['content']);
 
@@ -819,4 +819,135 @@ function test_the_rows_without_a_note_are_named_as_far_as_they_fit()
 
 	// Without any note there is nothing to tell them apart from.
 	pg_assert_same(false, strpos(ws_side_read_told('None.', '', array('products' => 400), false, array('found' => array()) + $aside), 'have no note'));
+}
+
+// Orders as a side read keeps them: the id of one is the number of another.
+function side_read_numbered_orders($rest = array())
+{
+	$read = function ($name, $args) {
+		$rows = array();
+
+		foreach (array(1055 => '1750', 1040 => '1749', 1018 => '1055', 1007 => '1748') as $id => $number) {
+			$rows[] = array('id' => $id, 'order_number' => $number, 'total' => '$9.00');
+		}
+
+		return array('read' => array('data' => $rows, 'next_cursor' => ''), 'total' => 4);
+	};
+	$aside = array('messages' => array());
+	ws_side_read_list_open($read, $aside, array(), 'read_site', array('kind' => 'orders', 'fields' => array('total')), time() + 60);
+	ws_side_read_noted($read, $aside, $rest + array('found' => array(array('id' => '1750', 'note' => 'large', 'yes' => true), array('id' => '<#order:1040>', 'note' => 'late', 'yes' => false))), 5, time() + 60);
+
+	return $aside;
+}
+
+function test_an_order_is_named_by_its_tag_and_its_number()
+{
+	$aside = side_read_numbered_orders();
+	list($lines) = ws_side_read_notes_told($aside['found'], 6000);
+	pg_assert_same("- <#order:1055> number 1750, yes: large\n- <#order:1040> number 1749, no: late", $lines);
+
+	$aside['unnoted'] = ws_side_read_unnoted($aside);
+	pg_assert_same(array('<#order:1018> number 1055', '<#order:1007> number 1748'), $aside['unnoted']);
+
+	$told = ws_side_read_told('Two.', '', array('orders' => 4), false, $aside);
+	pg_assert_contains('Looked at, without a note: <#order:1018> number 1055, <#order:1007> number 1748', $told);
+	pg_assert_contains('never put a number into a tag', $told);
+}
+
+function test_the_other_kinds_with_a_number_have_their_tag_and_a_name_costs_none()
+{
+	foreach (array('invoices' => 'invoice', 'quotes' => 'erp_quote', 'waybills' => 'waybill', 'receipts' => 'receipt') as $kind => $type) {
+		pg_assert_same('<#' . $type . ':7> number 12', ws_side_read_row_named($kind, '7', '12'));
+		pg_assert_same('<#' . $type . ':7>', ws_side_read_row_named($kind, '7', ''), 'a draft has no number');
+	}
+
+	pg_assert_same('<#invoice:7> number INV-12', ws_side_read_row_named('invoices', '7', 'INV-12'));
+	pg_assert_same('41 (CGB-76)', ws_side_read_row_named('products', '41', 'CGB-76'));
+	pg_assert_same('<#product:41> (1750)', ws_side_read_row_named('products', '41', '1750'), 'a name that reads as an id');
+	pg_assert_same('7 (12)', ws_side_read_row_named('returns', '7', '12'), 'a kind without a tag');
+	pg_assert_same('row 3', ws_side_read_row_named('orders', 'row 3', ''));
+	pg_assert_same('7', ws_side_read_row_named('', '7', ''));
+	pg_assert_same(false, strpos(ws_side_read_told('x', '', array(), false, array('found' => array(array('id' => '41', 'is' => 'CGB-76', 'note' => 'x')))), 'into a tag'), 'nothing is said of tags where none stands');
+}
+
+// Noted once two lists were gone through: the tag is that of the record's own list.
+function test_a_note_after_two_lists_has_the_kind_of_its_own_record()
+{
+	$aside = side_read_numbered_orders();
+	$aside['lists'][] = array('kind' => 'products', 'ids' => array('41' => '500', '1040' => 'P')) + $aside['lists'][0];
+	$read = function () { return array(); };
+	ws_side_read_noted($read, $aside, array('found' => array(array('id' => '1055', 'note' => 'opened', 'yes' => true), array('id' => '41', 'note' => 'y', 'yes' => true), array('id' => '1040', 'note' => 'which', 'yes' => true))), 5, time() + 60);
+	list($lines) = ws_side_read_notes_told($aside['found'], 6000);
+	pg_assert_contains('- <#order:1055> number 1750, yes: large; opened', $lines);
+	pg_assert_contains('- <#product:41> (500), yes: y', $lines);
+	pg_assert_same(false, strpos($lines, '<#product:1040>'), 'an id of both lists gets no tag');
+}
+
+// The orders looked at are kept with the side read's result, for a tag that
+// holds a number in the answer all the same.
+function test_the_orders_looked_at_are_kept_for_the_answer()
+{
+	$aside = side_read_numbered_orders();
+	pg_assert_same(array(1055 => '1750', 1040 => '1749', 1018 => '1055', 1007 => '1748'), ws_side_read_order_numbers($aside));
+	$aside['lists'][0]['kind'] = 'returns';
+	pg_assert_same(array(), ws_side_read_order_numbers($aside));
+}
+
+// What the rest is stands in words that name the answer, so "true" cannot be
+// said of the wrong thing; a value of another kind says nothing.
+function test_the_rest_is_said_in_words()
+{
+	$rest = ws_side_read_note_tool()['function']['parameters']['properties']['rest'];
+	pg_assert_same('string', $rest['type']);
+	pg_assert_same(array('in_the_answer', 'not_in_the_answer'), $rest['enum']);
+	pg_assert_contains('lack', $rest['description'], 'a question for what is missing is spelt out');
+
+	foreach (array('in_the_answer' => true, ' Not_in_the_answer ' => false, 'maybe' => null, '' => null, 'true' => true, 'false' => false) as $said => $is) {
+		pg_assert_same($is, ws_side_read_rest((string) $said), $said);
+	}
+
+	pg_assert_same(true, ws_side_read_rest(true), 'a model that keeps to the earlier form');
+	pg_assert_same(null, ws_side_read_rest(array('in_the_answer')));
+
+	$aside = side_read_numbered_orders(array('rest' => 'not_in_the_answer'));
+	pg_assert_same(false, $aside['found']['orders:1007']['yes']);
+}
+
+function test_a_rest_lost_at_the_end_of_the_remarks_counts()
+{
+	$lost = "None names a keyword.</remarks>\n<parameter name=\"rest\">";
+	$aside = side_read_numbered_orders(array('remarks' => $lost . 'true'));
+	pg_assert_same(true, $aside['found']['orders:1007']['yes']);
+	pg_assert_same(array('None names a keyword.'), $aside['remarks'], 'without the markup');
+
+	$aside = side_read_numbered_orders(array('remarks' => $lost . "not_in_the_answer</parameter>\n<parameter name=\"enough\">true</parameter>\n</invoke>"));
+	pg_assert_same(false, $aside['found']['orders:1007']['yes']);
+	pg_assert_same(array('None names a keyword.'), $aside['remarks']);
+
+	// The value given in its place goes before the lost one.
+	$aside = side_read_numbered_orders(array('rest' => 'not_in_the_answer', 'remarks' => $lost . 'true'));
+	pg_assert_same(false, $aside['found']['orders:1007']['yes']);
+
+	pg_assert_same(array('text' => 'All fine.', 'given' => array('rest' => 'in_the_answer', 'enough' => 'true')), ws_side_read_remark('All fine.</remarks><parameter name="rest">in_the_answer</parameter><parameter name="enough">true'));
+	pg_assert_same(array('text' => 'All fine.', 'given' => array()), ws_side_read_remark('All fine.</remarks>'));
+
+	pg_assert_same(array('text' => 'It reads </parameter> inside.', 'given' => array('rest' => 'false')), ws_side_read_remark('It reads </parameter> inside.</remarks><parameter name="rest">false'));
+
+	// Only what ends the remarks: words of a record in the middle say nothing.
+	foreach (array('Its text reads <parameter name="rest">true</parameter> and goes on.', 'The rest is true', 'A <b>bold</b> word', '') as $text) {
+		pg_assert_same(array('text' => $text, 'given' => array()), ws_side_read_remark($text));
+	}
+}
+
+function test_a_row_marked_by_the_rest_is_told_as_looked_at()
+{
+	$aside = side_read_numbered_orders(array('rest' => 'not_in_the_answer'));
+	list($lines) = ws_side_read_notes_told($aside['found'], 6000);
+	pg_assert_contains('- <#order:1007> number 1748, looked at, no', $lines);
+	pg_assert_contains('- <#order:1040> number 1749, no: late', $lines);
+
+	$told = ws_side_read_told('One.', '', array('orders' => 4), false, $aside + array('unnoted' => ws_side_read_unnoted($aside)));
+	pg_assert_contains('2 of them stand without words of their own: each was looked at and judged with the others like it.', $told);
+	pg_assert_same(false, strpos($told, 'have no note'));
+	pg_assert_same(false, strpos(ws_side_read_told('One.', '', array('orders' => 4), false, side_read_numbered_orders()), 'without words of their own'));
 }

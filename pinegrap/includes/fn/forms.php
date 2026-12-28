@@ -1635,6 +1635,11 @@ function pg_log_operator_line($description, array $operators)
 
 function log_activity($description, $user = '')
 {
+    // What a job with a name of its own does (a run of the Site keeper) is
+    // that job's, whoever's request carries it on.
+    if (function_exists('pg_audit_job_name') && pg_audit_as_job() && (pg_audit_job_name() !== '')) {
+        $user = pg_audit_job_name();
+    }
     // If a username was not passed, and a user is logged in,
     // then use that user's username.
     if (($user == '') && defined('USER_USERNAME')) {

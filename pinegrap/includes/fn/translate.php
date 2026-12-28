@@ -1340,6 +1340,23 @@ function pg_tr_search_catalog($query)
 }
 
 /**
+ * What the shop's search box finds in the texts a page in another language
+ * shows (pg_tr_search_shop_find()); empty in the source language.
+ *
+ * @return array term => array('products' => ids, 'groups' => ids, 'options' => ids)
+ */
+function pg_tr_search_shop($query)
+{
+    if (!pg_tr_active()) {
+        return array();
+    }
+
+    pg_tr_load();
+
+    return pg_tr_search_shop_find($query);
+}
+
+/**
  * The search index items of the form records whose translated texts match a
  * search made on a page in another language, best first, then of those found
  * by a row their page shows (site_search_rows.php); empty in the source

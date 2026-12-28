@@ -69,7 +69,8 @@ function test_paid_order_bell_line_says_asked_and_had()
 function test_paid_order_completion_hands_the_places_to_the_bell()
 {
 	$lines = pg_test_function_source('pg_order_complete_lines');
-	pg_assert_contains('pg_reservation_spots_short($place_takes)', $lines, 'one bell line for the order');
+	pg_assert_contains('pg_order_complete_places_short($order_id, $lines, $place_takes)', $lines, 'one bell line for the order');
+	pg_assert_contains('pg_reservation_spots_short($place_takes)', pg_test_function_source('pg_order_complete_places_short'));
 	pg_assert_contains("(int) \$line['number_of_initial_spots'], \$had, ", pg_test_function_source('pg_order_complete_line_reservation'), 'read under the date\'s lock');
 }
 

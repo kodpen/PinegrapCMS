@@ -1889,6 +1889,15 @@
   line-clamp: 2;
 }
 
+/* The phone's sheet is wider than the panel: the name's column takes the
+   longest single word whole ("Unschärfestärke"), and the track is still
+   longer than in the panel. */
+@media (max-width: 599.98px) {
+  .pgie-slide {
+    grid-template-columns: 116px minmax(0, 1fr) 58px;
+  }
+}
+
 /* A slider that cannot move now (a locked clip's). */
 .pgie-slide.pgie-off {
   opacity: 0.38;

@@ -15,3 +15,4 @@ module: return_exchange_order
 ## How is the return set against it?
 - `pg_return_exchange_order_settle($worth, $total)`: what the return pays, what is still due, what goes back.
 - Both papers are full: the return invoice takes back the first goods with their tax, the new order's invoice states its full price with its tax. The return is a means of payment, never a discount. VAT 20%: 120.00 back, 132.00 sold, 12.00 due. 8.25% (40.00 less 10%, a variant 5.00 dearer): 38.97 back, 44.38 sold, 5.41 due.
+- The Commissions list, Edit Commission and the API (`exchange_for_order_number`) name the first order.

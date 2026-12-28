@@ -203,7 +203,15 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     // The Site keeper's job: no more than its permission names. What is asked
     // of a person every time is done at once where it is named there.
     $keeper = ws_keeper_job_is($job);
-    $allowed = $keeper ? ws_keeper_gate_allows(ws_keeper_job_duty($job), $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+    $duty = $keeper ? ws_keeper_job_duty($job) : null;
+    $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+
+    // Undone by people in two runs of the duty (site_keeper_lesson.php).
+    if ($duty && $change) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
+        $allowed = ws_keeper_paused($duty['key'], $type, $action) ? ws_assist_level_min($allowed, 'read') : $allowed;
+    }
+
     $facts['person'] = $facts['person'] && !in_array($allowed, array('propose', 'apply'), true);
 
     // A job that knows words from outside publishes nothing by itself, the
@@ -320,11 +328,18 @@ function ws_assist_job_tools($row, $types)
 
     // Tasks, scheduled actions and a post's draft (assist_work.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
 
     $more = array_merge(ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job), ws_assist_design_tools($row, $job, $actor), ws_assist_live_tools($job, $actor),
-        ws_assist_work_tools($row, $job, $actor));
+        ws_assist_work_tools($row, $job, $actor), ws_assist_bulk_tools($job));
 
-    return array_merge($tools, $keeper ? ws_keeper_tools_given($more) : $more);
+    if (!$keeper) {
+        return array_merge($tools, $more);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+
+    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()));
 }
 
 /**
@@ -487,6 +502,11 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
 
     foreach (pg_ai_prompt_rules('assistant') as $line) {
         $lines[] = $line;
+    }
+
+    if (pg_user_id_is_keeper($asker['id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+        $lines = ws_keeper_prompt_lines($lines);
     }
 
     return implode("\n", $lines);
@@ -738,7 +758,9 @@ function ws_assist_changes_cap($box, $proposed)
 {
     $day = (int) ws_assist_site_settings()['changes_day'];
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-    $used = (int) db_value(ws_assist_changes_day_sql(strtotime('today'))) + ws_assist_design_count(0, '', strtotime('today'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
+    $used = (int) db_value(ws_assist_changes_day_sql(strtotime('today'))) + ws_assist_design_count(0, '', strtotime('today'))
+        + ws_assist_bulk_more("c.assist_job_id > 0 AND c.created_at >= '" . strtotime('today') . "' AND COALESCE(j.trial, 0) = 0");
 
     return ws_assist_changes_cap_of($box, $proposed, $day - $used);
 }
@@ -753,9 +775,10 @@ function ws_assist_changes_cap($box, $proposed)
 function ws_assist_proposed_count($job_id, $status = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
 
     return (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "'" . (($status !== '') ? " AND status = '" . e($status) . "'" : ''))
-        + ws_assist_design_count($job_id, $status);
+        + ws_assist_design_count($job_id, $status) + ws_assist_bulk_more("c.assist_job_id = '" . (int) $job_id . "'" . (($status !== '') ? " AND c.status = '" . e($status) . "'" : ''));
 }
 
 /**
@@ -1436,6 +1459,12 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     // run left open (cancelled, or ended while it worked) is ended here.
     foreach ((array) db_items("SELECT j.*, COALESCE(r.status, '') AS run_status FROM ws_assist_jobs j LEFT JOIN ws_flow_runs r ON r.id = j.run_id
         WHERE j.flow_id = '" . (int) $run['flow_id'] . "' AND j.node_id = '" . e((string) $node['id']) . "' AND j.status IN ('queued', 'running', 'waiting')") as $open) {
+        // The Site keeper waits for nobody: a job of it that has only
+        // proposals left does not hold the duty's next run.
+        if (pg_user_id_is_keeper($open['actor_id']) && ((string) $open['status'] === 'waiting') && ws_flow_run_open((string) $open['run_status'])) {
+            continue;
+        }
+
         if (ws_assist_job_holds_box((string) $open['status'], (string) $open['run_status'])) {
             $busy = true;
             break;
@@ -1489,6 +1518,10 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $graph = ws_flow_run_graph($run);
     $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words'])
         || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
+
+    // The Site keeper's run: its duty, the permission it began under, its wake.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+    $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_run_config($run, $actor, (string) $node['id'], ws_site_keeper()) : array();
 
     // Tried again on its own: the job before is asked once more, as an
     // answer it was storing while it failed may have come after, and the
@@ -1970,7 +2003,13 @@ function ws_assist_start($row, $asker)
     // next record go on from it.
     $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
     $keeper_told = array();
-    $brief .= $keeper ? ws_keeper_wake_brief($job, $keeper_told) : '';
+
+    // What earlier runs left for a person, beside the wake's own brief.
+    if ($keeper) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        $brief .= ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+    }
+
     $told = strlen($brief);
 
     // An answer to its question or a reply on its card: the job's brief and
@@ -2185,6 +2224,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         return ws_assist_work_run($row, $state, $job, $name, $args);
     }
 
+    if ($name === 'propose_bulk_change') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
+
+        return ws_assist_bulk_run($row, $state, $job, $args);
+    }
+
     switch ($name) {
         case 'search_records':
             return (($type === 'all') || (ws_assist_gate($job, $type, 'read', 0) !== 'off')) ? null : $refused('read');
@@ -2397,6 +2442,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return empty($job['trial']) ? ws_assist_notes_run($job, $args) : ws_assist_trial_held($job, $name, $args);
 
+        case 'keeper_note':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+
+            return empty($job['trial']) ? ws_keeper_note_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
+
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 
         case 'propose_record': case 'mark_checks': return ws_assist_rn_tool_run($row, $state, $name, $args);
@@ -2537,7 +2588,7 @@ function ws_assist_answered($row, $text, $logged = false)
 
     // The job's sentence says what became of its changes (assist_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
-    ws_assist_words_kept($row, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text));
+    ws_assist_words_kept($row, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), (bool) $logged);
 
     if ($second) {
         ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);
@@ -2661,8 +2712,20 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
         return false;
     }
 
-    if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change) || ws_change_takes_canvas($change)
-        || (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) !== 'apply')) {
+    if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change) || ws_change_takes_canvas($change)) {
+        return false;
+    }
+
+    // The Site keeper's has a guard of its own before the write.
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        $applied = ws_keeper_apply($job, $actor, $change, $item);
+        ws_keeper_older_aside($change);
+
+        return $applied;
+    }
+
+    if ((ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) !== 'apply')) {
         return false;
     }
 
@@ -2699,6 +2762,13 @@ function ws_assist_deliver($row, $text, $rows, $channel, $pages = array())
 
     // The second pair of eyes writes no change.
     $rows = ws_assist_second_is($row) ? array() : $rows;
+
+    // The Site keeper adds no second proposal of what waits already.
+    if ($job && pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        $rows = ws_keeper_rows_kept($job, $rows);
+    }
+
     ws_changes_store($row, $card, $rows);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
     ws_assist_design_keep($row, $job, $pages, $text, $channel);

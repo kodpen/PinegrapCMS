@@ -9,7 +9,8 @@ module: order_placing
 - Architect (2026-12-27): the order has no checkout page. Its Pre-Save and Post-Save Hook Code does not run (the API text and the scope's description say so), its custom fields are not asked, the receipt is the plain one, and an account is opened only where a line grants a folder.
 
 ## What does it ask, in which order?
-- Prices being moved to another base currency, an address the shop has blocked, the shipping chosen (`pg_cart_checkout_shipping_check()`), the checkout as `GET /storefront/checkout` answers it (nothing missing, no message of type `error` or `warning`), the caller's `total`, the method, the documents, then the website's checks: `pg_order_lines_check()`, `pg_order_uses_check()`, `pg_order_stock_hold_check()` ([[submit-order-checks-split]]).
+- Prices being moved to another base currency, an address the shop has blocked, the shipping chosen (`pg_cart_checkout_shipping_check()`), the gift cards, the checkout as `GET /storefront/checkout` answers it (nothing missing, no message of type `error` or `warning`), the caller's `total`, the method, the documents, then the website's checks: `pg_order_lines_check()`, `pg_order_uses_check()`, `pg_order_stock_hold_check()` ([[submit-order-checks-split]]).
+- The gift cards and store credit are held until the call ends (`pg_order_gift_card_use_lock()`), before their balance is read; another order holding them is 409 `order_refused`.
 - Any other total, a lower one too, is 409 `total_changed` with the new totals. A page left open keeps the price it showed ([[price-changed-while-checkout-open]]); a call reads the cart again each time.
 - A refusal leaves the order open, with what had to change changed and priced again; the same call with the new total goes through.
 - "The shop's currency has changed" and "prices include tax now" are not told: both notes live in a visit, and a call has none, so they would come every time. The total says it.

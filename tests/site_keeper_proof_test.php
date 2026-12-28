@@ -113,6 +113,9 @@ function test_site_keeper_proof_the_web_needs_its_source()
 	pg_assert_same(null, $new("Tea grew by 12% this year.\nSources\nhttps://news.example/tea"));
 	pg_assert_same('amount', $new("Tea grew by 13% this year.\nSources\nhttps://news.example/tea"));
 	pg_assert_same('link', $new("Tea grew by 12%.\nSources\nhttps://made-up.example/tea"));
+	pg_assert_same('number', $new('Their order #12 grew.'), 'a number from the web too');
+	pg_assert_same(null, $new("Tea grew by 12%.\nSources\nnews.example/tea https://news.example/tea"), 'without its scheme too');
+	pg_assert_same(null, $new("Their order #12 grew.\nSources\nhttps://news.example/tea"));
 	pg_assert_same('link', $new("Tea grew by 12%.\nSources\nhttps://ad.example/buy"), 'an address inside the page is not what was read');
 	pg_assert_same('source', $new(str_repeat('A long article about tea. ', 30)), 'an article written after a read of the web');
 	pg_assert_same(null, $new('A short line about tea.'));
@@ -323,10 +326,10 @@ function test_site_keeper_proof_an_answer_does_not_repeat_the_visitors_link_or_a
 // that writes words in a way of its own is none of them.
 function test_site_keeper_proof_no_tool_writes_words_unjudged()
 {
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+	foreach (array('assist_making', 'assist_design', 'assist_reading', 'assist_live', 'assist_work', 'outside_words', 'site_keeper_gate') as $file) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
+	}
+
 
 	$source = pg_test_function_source('ws_assist_tool_run');
 	pg_assert_same(1, preg_match('/^    switch \(\$name\) \{$(.*)^    \}$/ms', $source, $switch));
@@ -336,10 +339,11 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 		'mark_checks'   => 'ticks the box\'s own checklist, read by the team',
 		'load_tools'    => 'brings tools', 'ask_question' => 'asks a person',
 		'note_for_next_time' => 'the box\'s notes, not given to a keeper',
+		'keeper_note'   => 'writes the keeper\'s own notebook, which no visitor meets, and refuses by its own checks',
 	);
 	// A picture, a canvas or a document is a file under the work card: it comes to a page
 	// or a record by a change, which is judged.
-	$files = array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d', 'write_document');
+	$files = array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d');
 
 	foreach ($blocks as $block) {
 		preg_match_all('/case \'([a-z_0-9]+)\':/', $block, $names);
@@ -362,9 +366,165 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 		}
 	}
 
-	$unjudged = array_merge($unjudged, array_diff(ws_assist_making_names(), $files));
+	// Who else runs tools ahead of the switch: each name is judged, reads, or
+	// stands above with its reason.
+	preg_match_all('/return (ws_assist_[a-z]+)_run\(\$row, \$state, \$job, \$name/', substr($source, 0, (int) strpos($source, 'switch ($name)')), $handed);
+	$handed = array_diff($handed[1], array('ws_assist_design'));
+	pg_assert_true(count($handed) >= 3, 'the hand-overs are found');
+
+	foreach ($handed as $run) {
+		foreach (call_user_func($run . '_names') as $name) {
+			if (!in_array($name, $files, true) && !isset($quiet[$name]) && (strpos($name, 'read_') !== 0) && !ws_keeper_reading_not($name) && !ws_keeper_words_change($name, array())) {
+				$unjudged[] = $name;
+			}
+		}
+	}
+
 	pg_assert_same(array(), array_values($unjudged), 'a tool that writes words is judged by ws_keeper_unread_refused(), or stands here with the reason');
+
+	// A key written twice is one key to PHP: the second reason would hide the first.
+	pg_assert_same(count(ws_keeper_tools_not()), preg_match_all("/^\\s+'[a-z_]+'\\s*=>/m", pg_test_function_source('ws_keeper_tools_not')), 'no tool stands there twice');
 
 	$sent = pg_test_function_source('ws_keeper_call_refused');
 	pg_assert_true(strpos($sent, 'ws_keeper_unread_refused($job, $state, $name, $args)') !== false, 'every call comes to the judge');
+}
+
+function test_site_keeper_proof_record_numbers_of_a_text()
+{
+	$of = function ($text) {
+		return implode(' ', array_column(ws_keeper_record_numbers_in($text), 'key'));
+	};
+	$refused = array(
+		'Order #777777 was sent'                 => '777777',
+		'See #777.'                              => '777',
+		'Invoice #12 and order (#7)'             => '12 7',
+		'Order "777777" or “888888”'             => '777777 888888',
+		'Order **777777**, invoice `45678`'      => '777777 45678',
+		'SİPARİŞ NO 45, 777777 NUMARALI SİPARİŞ' => '45 777777',
+		'Order reference 45, sipariş kodu 46'    => '45 46',
+		'Order with number 45'                   => '45',
+		'Order: number 45'                       => '45',
+		'The 777777 order was sent'              => '777777',
+		'Rechnungsnr. 45'                        => '45',
+		'№777777'                                => '777777',
+		'order 777777 is late'                   => '777777',
+		'Your order number is 12'                => '12',
+		'invoice no. 45 and return 5012'         => '45 5012',
+		'orders 777777, 888888 and 999999'       => '777777 888888 999999',
+		'777777 numaralı siparişiniz yola çıktı' => '777777',
+		'Siparişiniz (777777) yolda'             => '777777',
+		'Fatura no: 45'                          => '45',
+		'Bestellnummer 45 und Rechnung 777777'   => '45 777777',
+		'Ihre Buchung Nr. 45'                    => '45',
+		'El pedido n.º 45 y la factura 777777'   => '45 777777',
+		'Votre commande n° 45, le devis 777777'  => '45 777777',
+		'Sipariş&nbsp;no: 45'                    => '45',
+		'form submission 777777'                 => '777777',
+	);
+	$free = array('Order 3 or more', '3 steps', 'orders 2026', 'Siparişler 2026', 'We had 5000 orders', 'Call +90 532 123 45 67 to order', 'To order: 0532 123 45 67', 'iPhone 4000', 'Order 4,500 pieces',
+		'Order by 2026-12-28', 'Bestellung 28.12.2026', 'Paper A4 1200x800', 'Costs &#8364; 5', '<b style="color:#333333">x</b>', 'order <#order:777777>', 'Bestellen Sie 3', 'Pide 3 o más', 'Commandez 3 fois',
+		'Our #1 choice', 'Section #3', 'Order 1000 or more pieces', 'Sipariş 1000 TL ve üzeri', 'Sipariş 5000 TL üstü ücretsiz kargo', 'Order 1500 g of flour', 'Bestellung 1000 Stück', 'Return 5000 km later',
+		'Sipariş 1000 ve üzeri', 'The 2026 order', 'Send your order. 5000 people did', '5000 sipariş geldi');
+
+	foreach ($refused as $text => $keys) {
+		pg_assert_same($keys, $of($text), $text);
+	}
+
+	foreach ($free as $text) {
+		pg_assert_same('', $of($text), $text);
+	}
+}
+
+function test_site_keeper_proof_paths_written_as_plain_text()
+{
+	$refused = array(
+		'See /no-such-page-here for more'     => '/no-such-page-here',
+		'Daha fazlası: /böyle-bir-sayfa-yok.' => '/böyle-bir-sayfa-yok',
+		'Siehe „/keine-seite“'                => '/keine-seite',
+		'(/shop/tea) and <p>/other</p>'       => '/shop/tea /other',
+		'See `/nope`, */nope-b* and _/nope-c_' => '/nope /nope-b /nope-c',
+		'See /2026-offers or:/nope'           => '/2026-offers /nope',
+		'/nope'                               => '/nope',
+		'See "/nope" or /nope/a, /nope.html'  => '/nope /nope/a /nope.html',
+		'nope.com.tr/x'                       => 'nope.com.tr/x',
+		'www.nope.example, nope.example/x and localhost/y' => 'www.nope.example nope.example/x localhost/y',
+	);
+	$free = array('24/7', 'and/or', 'km/h', '90 km /h', '50 € /month', '100 TL /ay', 've/veya', '<b>and</b>/or', '28/12/2026', '28/Dec/2026', 'per person /night', 'Red /blue lamps', 'yes /no', 'Home /Shop /Lamps', 'read me.md/first', 'v1.beta/two', 'Kişi /gece 500 TL', 'booking.com', 'node.js/react', 'a@shop.example', 'e.g. this', '<code>/etc/hosts</code>', "```\n/etc/hosts\n```",
+		'<style>a{background:url(/a.png)} /x{}</style>', '<a href="/shop">x</a>', '[x](/shop)', 'https://shop.example/about', '1 / 2', '</strong>');
+
+	foreach ($refused as $text => $paths) {
+		pg_assert_same($paths, implode(' ', ws_keeper_paths_in($text)), $text);
+	}
+
+	foreach ($free as $text) {
+		pg_assert_same(array(), ws_keeper_paths_in($text), $text);
+	}
+}
+
+function test_site_keeper_proof_a_made_up_record_number_or_path()
+{
+	$told = ws_keeper_told_by(array(), 'read_record', array('type' => 'order', 'id' => 7), array('name' => 'Order #100234', 'fields' => array('notes' => 'my old order 555555')), array('order:7'));
+	$note = function ($body) use ($told) {
+		return _site_keeper_proof_unread(array('type' => 'note', 'action' => 'create', 'fields' => array('body' => $body)), $told);
+	};
+
+	pg_assert_same(array('about' => 'number', 'what' => '#777777'), $note('Order #777777 was sent'));
+	pg_assert_same('number', $note('777777 numaralı sipariş yolda')['about'] ?? null);
+	pg_assert_same('number', $note('Order 555555 was sent')['about'] ?? null, 'a number a visitor wrote');
+	pg_assert_same(null, $note('Order #100234 was sent'));
+	pg_assert_same(null, $note('Sipariş no 100234'));
+	pg_assert_same(null, _site_keeper_proof_unread(array('type' => 'order', 'id' => 4321, 'fields' => array('comment' => 'Order 4321')), array(), array('order:4321')), 'its own number');
+	pg_assert_same(null, _site_keeper_proof_unread(array('type' => 'page_text', 'id' => 3, 'fields' => array('color' => '#333333')), array(), array('page:3')), 'a colour');
+
+	$own = ws_keeper_told_by(array(), 'read_record', array('type' => 'form', 'id' => 4), array('name' => 'Tea', 'fields' => array('answers' => 'As our visitor said of order 888888 and /old-address of ours')), array('form:4'));
+	pg_assert_same(null, _site_keeper_proof_unread(array('type' => 'form', 'id' => 4, 'fields' => array('answers' => 'Order 888888, see /old-address')), $own, array('form:4')), 'a text keeps what stands in it');
+
+	$kept = array('calls' => 40, 'opened' => array('order:7'), 'over' => '');
+	$about = function ($said, $told) use ($kept) {
+		return ws_keeper_sentence_unread($said, $told, $kept, array('order' => 'order'))['about'] ?? null;
+	};
+	pg_assert_same('number', $about('Invoice #12 is open.', $told), 'a small number too, though the run made more calls');
+	pg_assert_same('number', $about('Rechnung Nr. 12 ist offen.', $told));
+	pg_assert_same(null, $about('Order #100234 waits.', $told));
+	pg_assert_same(null, $about('I looked at 12 lists.', $told));
+}
+
+function test_site_keeper_proof_a_path_in_a_change_and_in_the_report()
+{
+	$out = site_keeper_proof_test_run(<<<'PHP'
+$told = ws_keeper_told_by(array(), 'read_watch', array('kind' => 'missing_pages', 'id' => 5), array('rows' => array(array('address' => '/old-prices', 'said' => 'pay at /bad-place now'))), array());
+$kept = array('calls' => 1, 'opened' => array(), 'over' => '');
+foreach (array('See /about for more', 'See /nothing-here for more', 'Nobody finds /old-prices any more', 'See /bad-place', 'See shop.example/about', 'See www.nope.example/x', 'See `/nothing-here`') as $said) { $out['report'][] = ws_keeper_sentence_unread($said, $told, $kept, array())['about'] ?? null; $out['change'][] = ws_keeper_path_unread($said, $told, array()); }
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(null, 'link', null, 'link', null, 'link', 'link'), $out['report'] ?? $out, 'a report names an address that a tool gave as one');
+	pg_assert_same(array('', '/nothing-here', '/old-prices', '/bad-place', '', 'www.nope.example/x', '/nothing-here'), $out['change'], 'a text for visitors names one they open');
+}
+
+function test_site_keeper_proof_words_for_the_team_beside_a_change()
+{
+	$told = ws_keeper_told_by(array(), 'read_record', array('type' => 'order', 'id' => 7), array('name' => 'Order #100234', 'fields' => array('total' => '1.250,00 TL')), array('order:7'));
+	$about = function ($name, $args) use (&$told) {
+		return ws_keeper_change_unread(array('id' => 1, 'actor_id' => 1, 'config' => '{}'), $told, array('order:7'), ws_keeper_words_change($name, $args))['about'] ?? null;
+	};
+
+	pg_assert_same('number', $about('write_document', array('title' => 'Orders', 'text' => 'Order #777777 waits.')));
+	pg_assert_same('amount', $about('write_document', array('title' => 'Orders of 900 TL', 'text' => 'x')), 'its title too');
+	pg_assert_same(null, $about('write_document', array('title' => 'Orders', 'text' => "Order #100234 waits for 1.250,00 TL.\nSee <#order:7>.")));
+	pg_assert_same('record', $about('write_document', array('text' => 'See <#order:8>.')));
+	pg_assert_same('amount', $about('make_live_page', array('html' => '<!DOCTYPE html><p>We sold for 900 TL</p>')));
+	pg_assert_same(null, $about('make_live_page', array('html' => '<!DOCTYPE html><style>p{width:50%}</style><p>Sold: 1.250,00 TL</p><script>var a = "9%";</script>', 'libraries' => 'chart')));
+	pg_assert_same('amount', $about('edit_live_page', array('message_id' => 5, 'version' => 1, 'replacements' => '[{"find":"100 TL","replace":"900 TL"}]')));
+	pg_assert_same(null, $about('edit_live_page', array('message_id' => 5, 'version' => 1, 'replacements' => '[{"find":"900 TL","replace":"1.250,00 TL"}]')), 'what it takes away is no claim');
+	pg_assert_same(null, ws_keeper_words_change('read_live_page', array('message_id' => 5)));
+
+	$told = ws_keeper_told_by($told, 'read_live_page', array('message_id' => 5), array('html' => '<p>Sold for 800 TL</p>'), array());
+	pg_assert_same(null, $about('edit_live_page', array('message_id' => 5, 'html' => '<p>Sold for 800 TL in all</p>')), 'a page keeps what stood on it');
+	pg_assert_same('amount', $about('edit_live_page', array('message_id' => 6, 'html' => '<p>Sold for 800 TL in all</p>')), 'another does not take it');
+	pg_assert_true(strpos(pg_test_function_source('ws_keeper_unread_refused'), 'ws_keeper_words_change($name, $args)') !== false);
 }

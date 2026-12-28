@@ -14,5 +14,8 @@ description: Pinegrap AI's propose_scheduled_action: a sentence drafted in a cal
 - The row goes into `$state['proposals']['scheduled']` (the per-answer limit of 2 counts it); `ws_scheduled_draft_ai_store()` keeps only `type flow` rows (`ws_scheduled_draft_ai_rows()`, pure): an old-shape draft in a request asked before the upgrade is left out.
 - The model's texts and the final words (`ws_ai_proposed_line()`, `ws_ai_proposed_words()`) name the card's button: "I drafted the flow below. Nothing runs until you press Open as a flow on its card and publish it." The model is told never to send the person to the Flows screen: a draft is listed there only once opened (#17206; before, the answers said "open it on the Flows screen"). `propose_flow`'s note says the same.
 
+## What if the sentence changes a record?
+- It is not drafted here: the conversation is sent to `propose_flow` ([[workspace-scheduled-draft-change]], #22324).
+
 ## Tests
 - tests/workspace_scheduled_draft_test.php (`test_workspace_scheduled_draft_ai_keeps_flow_cards`, `test_workspace_scheduled_draft_ai_words`), parity table group `ai_drafts` (tests/workspace_flows_parity_test.php).

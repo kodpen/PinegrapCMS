@@ -459,6 +459,7 @@
     "Give the access by hand; the order says why.": "Erişimi elle verin; nedeni siparişte yazıyor.",
     "Give the agent a name of up to 100 characters.": "Ajana en çok 100 karakterlik bir ad verin.",
     "Give the amount you choose to the zoo's field projects in the wild or to the care of its animals.": "Seçtiğiniz tutarı hayvanat bahçesinin doğadaki saha projelerine ya da hayvanlarının bakımına bağışlayın.",
+    "Give the amount “{var:1}” is compared with, in {var:2}.": "“{var:1}” değerinin karşılaştırılacağı tutarı {var:2} cinsinden yazın.",
     "Give the assistant a daily job": "Asistana günlük bir iş ver",
     "Give the bundle a name of up to 100 characters.": "Pakete en fazla 100 karakterlik bir ad verin.",
     "Give the button a text.": "Düğmeye bir metin yazın.",
