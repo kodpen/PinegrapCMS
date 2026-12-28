@@ -243,6 +243,16 @@ function ws_assist_words_renew($job_id)
         $now = array('text' => trim($left . "\n\n" . $now['text']), 'short' => ($now['short'] !== '') ? $left . ' ' . $now['short'] : '');
     }
 
+    if (!empty($config['source_pictures_elsewhere'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
+        $elsewhere = ws_source_pictures_elsewhere_said($config, (array) db_items("SELECT fields FROM ws_ai_changes
+            WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type = 'record_new' AND status IN ('pending', 'applied')"));
+
+        if ($elsewhere !== '') {
+            $now = array('text' => trim($elsewhere . "\n\n" . $now['text']), 'short' => ($now['short'] !== '') ? $now['short'] . ' ' . $elsewhere : '');
+        }
+    }
+
     // What a visitor met on what the Site keeper's run published.
     $looks = ws_assist_words_looks($job);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');

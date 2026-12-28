@@ -553,6 +553,7 @@ function pg_iys_settings_save($decision, $user_id, $liveform)
         // Read just before the write: the job may have moved its cursors
         // since the pane was drawn.
         $stored = json_decode((string) db_value("SELECT options FROM connect_apps WHERE provider = 'iys'"), true);
+        $was_on = ((int) db_value("SELECT enabled FROM connect_apps WHERE provider = 'iys'") === 1);
 
         pg_connect_app_save(
             'iys',
@@ -563,7 +564,7 @@ function pg_iys_settings_save($decision, $user_id, $liveform)
             $user_id);
 
         if ($decision['enabled']) {
-            pg_iys_job_switch_on();
+            pg_iys_job_switch_on($was_on);
         }
     }
 
@@ -579,21 +580,7 @@ function pg_iys_settings_save($decision, $user_id, $liveform)
  *
  * @return bool the job is (now) in the list
  */
-function pg_iys_job_switch_on()
+function pg_iys_job_switch_on($was_on)
 {
-    if (!function_exists('pg_cron_dispatch_list') || !defined('JOB_DISPATCH_ENABLED') || !JOB_DISPATCH_ENABLED) {
-        return false;
-    }
-
-    $list = pg_cron_dispatch_list();
-
-    if (in_array('iys_job', $list, true)) {
-        return true;
-    }
-
-    $list[] = 'iys_job';
-
-    db("UPDATE config SET job_dispatch = '" . e(implode(',', $list)) . "'");
-
-    return true;
+    return pg_cron_job_join('iys_job', $was_on);
 }

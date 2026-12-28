@@ -2206,6 +2206,10 @@ function ws_ai_step($row)
             return 'done';
         }
 
+        // Refused until it has run (ai_writes_at_once.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_writes_at_once.php');
+        ws_ai_write_seen($state, $name, null);
+
         // Never run half: what the call would have changed stays as it was.
         if ($call['cut']) {
             $state['messages'][] = ws_ai_tool_message($call['id'], null, 'Your turn was cut off at its length while this call was written, so it was not run and nothing was changed. Make it again, smaller: split the work over several calls.');
@@ -2265,6 +2269,11 @@ function ws_ai_step($row)
             $inside = array_values(array_filter(ws_ai_text_calls($said), function ($written) {
                 return !in_array($written['name'], array('answer', 'fail'), true);
             }));
+
+            // Run below: what became of them is not counted as refused.
+            foreach ($inside as $written) {
+                ws_ai_write_seen($state, $written['name'], array());
+            }
 
             if (!empty($inside) && ($steps < $most - 2)) {
                 $ran = array();
@@ -2443,6 +2452,8 @@ function ws_ai_step($row)
             }
         }
 
+        ws_ai_write_seen($state, $name, $result);
+
         // A request asked in a person's talk shows each call on its work
         // list (assistant_talk_cards.php).
         ws_talk_work_tool($row, $name, $call['args'], $result);
@@ -2502,14 +2513,15 @@ function ws_ai_turn_order($calls)
 }
 
 /**
- * Does a tool's result hold back the answer of the same turn? Yes for a
- * tool that proposes or drafts, and for a page, live page, canvas or 3D
- * drawing tool, that answered with an error or whose arguments were not valid
- * JSON (it never ran): the answer was written before the model saw the result
- * and would describe what is not there. A proposing tool is known by its
- * name's beginning, one of the Studio by its ability, so a new one is held too.
- * A page tool's warning holds it back too, and a canvas or a page that is
- * to be looked at or mended first (canvas_look.php, design_look.php).
+ * Does a tool's result hold back the answer of the same turn? Yes for every
+ * tool that leaves something behind, a proposal or what it writes at once
+ * (ws_ai_tool_writes()), and for a page, live page or canvas tool that reads,
+ * where it answered with an error or its arguments were not valid JSON (it
+ * never ran): the answer was written before the model saw the result and
+ * would describe what is not there.
+ * A page tool's warning holds it back too, fields the open screen did not
+ * take, and a canvas or a page that is to be looked at or mended first
+ * (canvas_look.php, design_look.php).
  *
  * @param string     $name
  * @param array|null $result null when the arguments were not valid JSON
@@ -2522,13 +2534,9 @@ function ws_ai_holds_answer($name, $result)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_writes_at_once.php');
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
-
-    $makes = preg_match('/^(?:propose|draft)_/', $name)
-        || (in_array($name, ws_assistant_abilities()['design'], true) && !preg_match('/^(?:read|find)_/', $name));
-
-    if (!$page && !$makes && !in_array($name, array_merge(array('ask_page_design', 'write_translation', 'mark_checks', 'draw_3d', 'change_canvas', 'check_design'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
+    if (!$page && !in_array($name, array_merge(array('check_design'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true) && !ws_ai_tool_writes($name)) {
         return false;
     }
 
@@ -2537,7 +2545,7 @@ function ws_ai_holds_answer($name, $result)
     }
 
     // The rules of a kind, given in place of a card (ai_change_kinds.php).
-    return isset($result['error']) || isset($result['rules']) || ($page && isset($result['warning'])) || !empty($result['mend']) || !empty($result['shown']);
+    return isset($result['error']) || isset($result['rules']) || ($page && isset($result['warning'])) || !empty($result['not_written']) || !empty($result['mend']) || !empty($result['shown']);
 }
 
 /**
@@ -2950,6 +2958,7 @@ function ws_ai_final($row, $state, $model)
     // Proposals that no longer hold (a record changed meanwhile) do not keep
     // the words from the channel, which then say that none stands there.
     if (!$result['ok']) {
+        $text = ws_ai_writes_worded($row, $state, $text);
         $result = ws_ai_deliver($row, ws_ai_new_settles($row) ? ws_ai_new_worded($text, lang('No proposal stands under this answer.')) : $text, array());
     }
 

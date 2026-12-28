@@ -269,6 +269,32 @@ PHP
 	pg_assert_contains('if (!ws_site_keeper_may($viewer)) {', substr($source, strpos($source, 'function ws_keeper_notebook_delete('), 200));
 }
 
+// A person's correction stands: no run and no upkeep takes it, and the old
+// wording is a removed line that can be put back.
+function test_site_keeper_notebook_keeps_a_persons_correction()
+{
+	$out = site_keeper_notebook_run('
+		$job = job("blog", array("outside_words" => 1)); say($job, array("text" => "Closed on Sunday", "about" => "hours", "kind" => "decided"));
+		$out["no"] = array(ws_keeper_notebook_correct($manager, 1, "x", 2100)["ok"], ws_keeper_notebook_correct($admin, 9, "x", 2100)["ok"], ws_keeper_notebook_correct($admin, 1, " ", 2100)["ok"], ws_keeper_notebook_correct($admin, 1, "Call 05321234567", 2100)["ok"]);
+		$out["done"] = ws_keeper_notebook_correct($admin, 1, "Closed on Monday", 2100)["ok"];
+		$line = ws_keeper_lines(ws_site_keeper(), "blog")[0]; $out["line"] = array($line["id"], $line["text"], $line["outside"], $line["person"]);
+		$old = ws_keeper_notebook($admin, 2100)["removed"][0]; $out["old"] = array($old["text"], $old["why"], $old["outside"]);
+		say(job("blog"), array("text" => "Closed on Friday", "about" => "hours", "kind" => "decided", "drop" => array(1)));
+		ws_keeper_upkeep(700000); $out["page"] = page("blog");
+		$out["lesson"] = ws_keeper_lesson($admin, array("record_type" => "page", "action" => "update", "record_id" => 3, "assist_job_id" => $job), 2200); $out["site"] = ws_keeper_notebook_correct($admin, $out["lesson"], "x", 2300)["ok"];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, false, false, false), $out['no']);
+	pg_assert_same(true, $out['done']);
+	pg_assert_same(array(1, 'Closed on Monday', false, true), $out['line']);
+	pg_assert_same(array('Closed on Sunday', 'corrected', true), $out['old']);
+	pg_assert_same(array('Closed on Monday', 'Closed on Friday'), $out['page']);
+	pg_assert_same(false, $out['site'], 'a lesson is the site\'s');
+}
+
 // A rehearsal answers what the write would, and leaves no trace.
 function test_site_keeper_notebook_rehearses_a_line()
 {
@@ -311,7 +337,7 @@ function test_site_keeper_notebook_stands_in_what_a_wake_reads()
 function test_site_keeper_notebook_points_only_at_known_kinds()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
-	$line = array('id' => 4, 'at' => 0, 'kind' => 'waits', 'record' => 'booking:9', 'about' => 'green', 'text' => 'Offered order:7 a lamp', 'outside' => true);
+	$line = array('id' => 4, 'at' => 0, 'kind' => 'waits', 'record' => 'booking:9', 'about' => 'green', 'text' => 'Offered order:7 a lamp', 'outside' => true, 'person' => false);
 	$given = ws_keeper_page_given(array($line, array('outside' => false) + $line));
 	pg_assert_contains(' waits booking:9: order:7 (written after', explode("\n", $given)[0], 'the record a line is about was opened by its run');
 	pg_assert_contains(' waits booking:9 (green): Offered order:7 a lamp', explode("\n", $given)[1]);

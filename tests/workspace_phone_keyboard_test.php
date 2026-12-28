@@ -123,3 +123,28 @@ function test_workspace_phone_keyboard_box_with_a_field_stays()
 	pg_assert_same(1, preg_match('/function ctxOwnField\(\) \{[^}]*touchScreen\(\)/', $source), 'with a mouse a resize closes it as before');
 	pg_assert_contains('box.style.top = Math.max(seen.top + 8, Math.min(y, seen.bottom - height - 8))', $source);
 }
+
+// The rules serve every drawer and dialog of the panel, and workspace.js is
+// loaded on the Workspace's pages only: pg_ui.js, loaded on every panel
+// screen, tells the same values, and the two measures never part.
+function test_workspace_phone_keyboard_told_on_every_screen()
+{
+	$source = workspace_phone_keyboard_test_source('js/pg_ui.js');
+
+	foreach (array("'--ws-kb'", "'--ws-kb-top'", "'ws-kb-up'", "'ws-kb-low'") as $name) {
+		pg_assert_contains($name, $source, 'pg_ui.js tells ' . $name);
+	}
+	pg_assert_contains("view.addEventListener('resize', tellKeyboard)", $source);
+	pg_assert_contains("view.addEventListener('scroll', tellKeyboard)", $source);
+	pg_assert_contains("field.closest('.drawer, .dialog')", $source, 'the field written in is brought into sight');
+
+	$workspace = workspace_phone_keyboard_test_source('js/workspace.js');
+	$same = function ($name, $args) use ($source, $workspace) {
+		$rule = '/^    function ' . $name . '\(' . $args . '\) \{.*?^    \}$/ms';
+		pg_assert_same(1, preg_match($rule, $source, $here), $name . '() in pg_ui.js');
+		pg_assert_same(1, preg_match($rule, $workspace, $there), $name . '() in workspace.js');
+		pg_assert_same($there[0], $here[0], $name . '() is one measure');
+	};
+	$same('toastHidden', 'view, whole');
+	$same('keyboardRoom', 'view, whole, tablet, touch');
+}

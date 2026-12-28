@@ -358,7 +358,7 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	$held[] = 'load_tools';
 	// Of the keeper alone: each changes no record of the site and refuses by
 	// its own checks.
-	$own = array('keeper_note', 'name_stuck_cause', 'set_wake');
+	$own = array('keeper_note', 'hand_over', 'name_stuck_cause', 'set_wake');
 	$held = array_merge($held, $own);
 	$not = array_keys(ws_keeper_tools_not());
 

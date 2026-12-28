@@ -47,14 +47,131 @@ function ws_canvas_svg_sides()
 
 /**
  * The presentation attributes a root passes down to its children
- * (INHERITED of pg_image_editor_svg.js).
+ * (SVG_INHERITED of pg_image_editor_model.js).
  *
  * @return string[]
  */
 function ws_canvas_svg_inherited()
 {
     return array('fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
-        'stroke-miterlimit', 'stroke-dasharray', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'color');
+        'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant',
+        'font-stretch', 'text-anchor', 'color', 'clip-rule', 'visibility', 'letter-spacing', 'word-spacing', 'text-decoration',
+        'dominant-baseline', 'direction', 'writing-mode', 'paint-order', 'shape-rendering', 'text-rendering', 'image-rendering',
+        'marker-start', 'marker-mid', 'marker-end', 'color-interpolation-filters');
+}
+
+/**
+ * What a root's look says of the drawing as a whole, not of each child
+ * (SVG_WHOLE of pg_image_editor_model.js).
+ *
+ * @return string[]
+ */
+function ws_canvas_svg_whole()
+{
+    return array('opacity', 'clip-path', 'mask', 'filter');
+}
+
+/**
+ * The look a drawing's root gives it: its presentation attributes, over
+ * them the rules of the style sheet that name the root itself (by its id,
+ * its classes or both), over those its style attribute. Pure;
+ * M.svgRootLook().
+ *
+ * @param array  $attributes the root's, name => value
+ * @param string $css        the text of its style sheets, sanitized
+ * @return array name => value, of ws_canvas_svg_inherited() and
+ *               ws_canvas_svg_whole() alone
+ */
+function ws_canvas_svg_root_look($attributes, $css)
+{
+    $names = array_merge(ws_canvas_svg_inherited(), ws_canvas_svg_whole());
+    $id = (string) ($attributes['id'] ?? '');
+    $classes = preg_split('/\s+/', trim((string) ($attributes['class'] ?? '')));
+    $look = array();
+    $put = function ($text) use (&$look, $names) {
+        foreach (explode(';', (string) $text) as $declaration) {
+            $parts = explode(':', $declaration, 2);
+            $name = strtolower(trim($parts[0]));
+            $value = trim(preg_replace('/!\s*important\s*$/i', '', $parts[1] ?? ''));
+
+            if (($value !== '') && in_array($name, $names, true)) {
+                $look[$name] = $value;
+            }
+        }
+    };
+
+    foreach ($names as $name) {
+        if (isset($attributes[$name])) {
+            $look[$name] = (string) $attributes[$name];
+        }
+    }
+
+    preg_match_all('/([^{}]+)\{([^{}]*)\}/', (string) $css, $rules, PREG_SET_ORDER);
+
+    foreach ($rules as $rule) {
+        foreach (explode(',', $rule[1]) as $selector) {
+            $selector = trim($selector);
+
+            // The sanitizer writes a rule on a class of the root under the
+            // root's id too ("#id .icon").
+            if ($id !== '') {
+                $selector = preg_replace('/^(?:#' . preg_quote($id, '/') . ')+\s+/', '', $selector);
+            }
+
+            if (!preg_match('/^(?:#([a-zA-Z0-9_-]+))?((?:\.[a-zA-Z0-9_-]+)*)$/', $selector, $m) || ($selector === '')) {
+                continue;
+            }
+
+            if ((($m[1] === '') || ($m[1] === $id)) && !array_diff(array_filter(explode('.', $m[2]), 'strlen'), $classes)) {
+                $put($rule[2]);
+                break;
+            }
+        }
+    }
+
+    $put($attributes['style'] ?? '');
+
+    return $look;
+}
+
+/**
+ * An opacity as written (a number or a percentage) from 0 to 1, 1 for
+ * anything else. Pure; M.svgOpacity().
+ *
+ * @param mixed $value
+ * @return float|int
+ */
+function ws_canvas_svg_opacity($value)
+{
+    if (!preg_match('/^\s*([0-9]*\.?[0-9]+)\s*(%?)\s*$/', (string) $value, $m)) {
+        return 1;
+    }
+
+    $share = (float) $m[1] / (($m[2] === '%') ? 100 : 1);
+
+    return ($share >= 1) ? 1 : $share;
+}
+
+/**
+ * The look of a parsed drawing's root (ws_canvas_svg_root_look()).
+ *
+ * @param DOMElement $root
+ * @return array name => value
+ */
+function ws_canvas_svg_look($root)
+{
+    $attributes = array();
+    $css = '';
+
+    foreach ($root->attributes as $attribute) {
+        $attributes[$attribute->nodeName] = $attribute->value;
+    }
+
+    foreach ($root->getElementsByTagName('style') as $sheet) {
+        $css .= $sheet->textContent . "\n";
+    }
+
+    return ws_canvas_svg_root_look($attributes, $css);
 }
 
 /**
@@ -89,6 +206,120 @@ function ws_canvas_svg_numbers($value)
 }
 
 /**
+ * A length attribute (or a list of them) with its units and percentages as
+ * plain numbers, a percentage as its share of $whole; what is no such
+ * length (ems, words), and a percentage where $whole is null, as it is.
+ * Pure; M.svgPlain().
+ *
+ * @param mixed      $value
+ * @param float|null $whole
+ * @return string
+ */
+function ws_canvas_svg_units($value, $whole)
+{
+    $value = (string) $value;
+
+    if (!preg_match('/[0-9](?:%|px|pt|pc|in|cm|mm)/i', $value)) {
+        return $value;
+    }
+
+    $units = array('' => 1, 'px' => 1, 'pt' => 4 / 3, 'pc' => 16, 'in' => 96, 'cm' => 96 / 2.54, 'mm' => 96 / 25.4);
+    $out = array();
+
+    foreach (preg_split('/[\s,]+/', trim($value)) as $one) {
+        if (!preg_match('/^([-+]?[0-9]*\.?[0-9]+(?:e[-+]?[0-9]+)?)(%|px|pt|pc|in|cm|mm)?$/i', $one, $m) || ((($m[2] ?? '') === '%') && ($whole === null))) {
+            return $value;
+        }
+
+        $unit = strtolower($m[2] ?? '');
+        $n = floor((float) $m[1] * (($unit === '%') ? $whole / 100 : $units[$unit]) * 1e6 + 0.5) / 1e6;
+        $text = rtrim(rtrim(sprintf('%.6F', $n), '0'), '.');
+        $out[] = ($text === '-0') ? '0' : $text;
+    }
+
+    return implode(' ', $out);
+}
+
+/**
+ * The length attributes a drawing's elements are placed and sized by, and
+ * what their percentages are of: the width, the height or the diagonal
+ * (SVG_LENGTHS of pg_image_editor_model.js).
+ *
+ * @return array name => 0, 1 or 2
+ */
+function ws_canvas_svg_lengths()
+{
+    return array('x' => 0, 'x1' => 0, 'x2' => 0, 'cx' => 0, 'fx' => 0, 'rx' => 0, 'dx' => 0, 'width' => 0, 'y' => 1, 'y1' => 1, 'y2' => 1, 'cy' => 1, 'fy' => 1,
+        'ry' => 1, 'dy' => 1, 'height' => 1, 'r' => 2, 'stroke-width' => 2, 'stroke-dashoffset' => 2);
+}
+
+/**
+ * The lengths below a drawing's node as plain numbers of its space: moved
+ * into a layer, a percentage would be of another size than the file's.
+ * resolveUnits() in pg_image_editor_svg.js.
+ *
+ * @param DOMElement $node
+ * @param array|null $view the width and height percentages are of; null
+ *                         inside what is measured by a box of its own
+ */
+function ws_canvas_svg_resolve($node, $view)
+{
+    $lengths = ws_canvas_svg_lengths();
+    $whole = $view ? array($view[0], $view[1], sqrt(($view[0] * $view[0] + $view[1] * $view[1]) / 2)) : array(null, null, null);
+    // Which attribute says that an element's own lengths, or its content's,
+    // are shares of what it is used on, and what holds without it.
+    $own = array('linearGradient' => 'gradientUnits', 'radialGradient' => 'gradientUnits', 'pattern' => 'patternUnits', 'mask' => 'maskUnits', 'filter' => 'filterUnits');
+    $content = array('clipPath' => 'clipPathUnits', 'mask' => 'maskContentUnits', 'pattern' => 'patternContentUnits', 'filter' => 'primitiveUnits');
+
+    foreach ($node->childNodes as $child) {
+        if (!($child instanceof DOMElement)) {
+            continue;
+        }
+
+        $name = $child->localName;
+        $shares = isset($own[$name]) && ($child->getAttribute($own[$name]) !== 'userSpaceOnUse');
+
+        foreach ($lengths as $attribute => $axis) {
+            if ($child->hasAttribute($attribute)) {
+                $child->setAttribute($attribute, ws_canvas_svg_units($child->getAttribute($attribute), $shares ? null : $whole[$axis]));
+            }
+        }
+
+        if ($child->hasAttribute('font-size')) {
+            $child->setAttribute('font-size', ws_canvas_svg_units($child->getAttribute('font-size'), null));
+        }
+
+        if ($child->hasAttribute('style')) {
+            $child->setAttribute('style', preg_replace_callback('/((?:^|;)\s*(font-size|stroke-width|stroke-dashoffset)\s*:\s*)([^;!]*[^;!\s])/i', function ($m) use ($whole) {
+                $size = ws_canvas_svg_units($m[3], (strtolower($m[2]) === 'font-size') ? null : $whole[2]);
+
+                return $m[1] . $size . (($size !== $m[3]) ? 'px' : '');
+            }, $child->getAttribute('style')));
+        }
+
+        $inner = $view;
+
+        if (in_array($name, array('svg', 'symbol', 'marker', 'pattern'), true)) {
+            $vb = ws_canvas_svg_numbers($child->getAttribute('viewBox'));
+
+            if ((count($vb) === 4) && ($vb[2] > 0) && ($vb[3] > 0)) {
+                $inner = array($vb[2], $vb[3]);
+            } elseif ($name === 'svg') {
+                $inner = $view ? array(ws_canvas_svg_length($child->getAttribute('width')) ?: $view[0], ws_canvas_svg_length($child->getAttribute('height')) ?: $view[1]) : null;
+            } elseif ($name !== 'pattern') {
+                $inner = null;
+            }
+        }
+
+        if (isset($content[$name]) && ($child->getAttribute($content[$name]) === 'objectBoundingBox')) {
+            $inner = null;
+        }
+
+        ws_canvas_svg_resolve($child, $inner);
+    }
+}
+
+/**
  * Two matrices multiplied, as M.mul() does ([a, b, c, d, e, f]). Pure.
  *
  * @param float[] $a
@@ -106,15 +337,17 @@ function ws_canvas_svg_mul($a, $b)
 
 /**
  * An SVG root's artboard (w, h: whole pixels within the editor's sizes) and
- * the matrix from its view box to the artboard, the view box fitted centred
- * keeping its ratio. Pure; M.svgRoot().
+ * the matrix from its view box to the artboard, the view box fitted as
+ * preserveAspectRatio says: centred keeping its ratio unless told otherwise.
+ * Pure; M.svgRoot().
  *
  * @param mixed $width
  * @param mixed $height
  * @param mixed $view_box
- * @return array w, h, m
+ * @param mixed $ratio    the preserveAspectRatio attribute
+ * @return array w, h, m, view: the width and height its percentages are of
  */
-function ws_canvas_svg_root($width, $height, $view_box)
+function ws_canvas_svg_root($width, $height, $view_box, $ratio = '')
 {
     list($min, $max) = ws_canvas_svg_sides();
     $vb = ws_canvas_svg_numbers($view_box);
@@ -136,13 +369,21 @@ function ws_canvas_svg_root($width, $height, $view_box)
     $ah = (int) floor(min(max($h, $min), $max) + 0.5);
 
     if (!$vb) {
-        return array('w' => $aw, 'h' => $ah, 'm' => array($aw / $w, 0, 0, $ah / $h, 0, 0));
+        return array('w' => $aw, 'h' => $ah, 'm' => array($aw / $w, 0, 0, $ah / $h, 0, 0), 'view' => array($w, $h));
     }
 
-    $k = min($aw / $vb[2], $ah / $vb[3]);
-    $fit = ws_canvas_svg_mul(array($k, 0, 0, $k, 0, 0), array(1, 0, 0, 1, -$vb[0], -$vb[1]));
+    $fit = preg_match('/^\s*(none|x(Min|Mid|Max)Y(Min|Mid|Max))(?:\s+(meet|slice))?\s*$/', (string) $ratio, $m) ? $m : array('', '', 'Mid', 'Mid');
+    $kx = $aw / $vb[2];
+    $ky = $ah / $vb[3];
 
-    return array('w' => $aw, 'h' => $ah, 'm' => ws_canvas_svg_mul(array(1, 0, 0, 1, ($aw - $vb[2] * $k) / 2, ($ah - $vb[3] * $k) / 2), $fit));
+    if ($fit[1] === 'none') {
+        return array('w' => $aw, 'h' => $ah, 'm' => array($kx, 0, 0, $ky, -$vb[0] * $kx, -$vb[1] * $ky), 'view' => array($vb[2], $vb[3]));
+    }
+
+    $share = array('Min' => 0, 'Mid' => 0.5, 'Max' => 1);
+    $k = (($fit[4] ?? '') === 'slice') ? max($kx, $ky) : min($kx, $ky);
+
+    return array('w' => $aw, 'h' => $ah, 'm' => array($k, 0, 0, $k, ($aw - $vb[2] * $k) * $share[$fit[2]] - $vb[0] * $k, ($ah - $vb[3] * $k) * $share[$fit[3]] - $vb[1] * $k), 'view' => array($vb[2], $vb[3]));
 }
 
 /**
@@ -216,18 +457,20 @@ function ws_canvas_svg_id_map($ids, $taken)
 }
 
 /**
- * An attribute value with its references renamed: a whole "#id" (href) and
- * every url(#id). Pure; M.svgRenameValue().
+ * An attribute value with its references renamed: a whole "#id" of a link
+ * (href; anywhere else it is a colour such as #add) and every url(#id).
+ * Pure; M.svgRenameValue().
  *
  * @param string $value
  * @param array  $map
+ * @param bool   $link  false for an attribute that is no href
  * @return string
  */
-function ws_canvas_svg_rename_value($value, $map)
+function ws_canvas_svg_rename_value($value, $map, $link = true)
 {
     $value = (string) $value;
 
-    if (preg_match('/^\s*#(\S+)\s*$/', $value, $whole) && array_key_exists($whole[1], $map)) {
+    if ($link && preg_match('/^\s*#(\S+)\s*$/', $value, $whole) && array_key_exists($whole[1], $map)) {
         return '#' . $map[$whole[1]];
     }
 
@@ -296,7 +539,7 @@ function ws_canvas_svg_rename_ids($node, $map)
             $value = $a->value;
             $next = ($a->localName === 'id') && ($a->namespaceURI === null)
                 ? (array_key_exists($value, $map) ? $map[$value] : $value)
-                : ws_canvas_svg_rename_value($value, $map);
+                : ws_canvas_svg_rename_value($value, $map, $a->localName === 'href');
 
             if ($next === $value) {
                 continue;
@@ -373,7 +616,8 @@ function ws_canvas_svg_layer($svg, $taken = array())
 
     ws_canvas_svg_rename_ids($root, ws_canvas_svg_id_map($ids, $taken));
 
-    $size = ws_canvas_svg_root($root->getAttribute('width'), $root->getAttribute('height'), $root->getAttribute('viewBox'));
+    $size = ws_canvas_svg_root($root->getAttribute('width'), $root->getAttribute('height'), $root->getAttribute('viewBox'), $root->getAttribute('preserveAspectRatio'));
+    ws_canvas_svg_resolve($root, $size['view']);
     $out = new DOMDocument('1.0', 'UTF-8');
     $top = $out->createElementNS('http://www.w3.org/2000/svg', 'g');
     $inner = $out->createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -382,10 +626,8 @@ function ws_canvas_svg_layer($svg, $taken = array())
     $top->setAttribute('id', $root->getAttribute('id'));
     $inner->setAttribute('transform', ws_canvas_svg_matrix_text($size['m']));
 
-    foreach (ws_canvas_svg_inherited() as $name) {
-        if ($root->hasAttribute($name)) {
-            $inner->setAttribute($name, $root->getAttribute($name));
-        }
+    foreach (ws_canvas_svg_look($root) as $name => $value) {
+        $inner->setAttribute($name, $value);
     }
 
     foreach ($root->childNodes as $child) {

@@ -349,7 +349,7 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
             // The page read is a source. So is what a search tool found, where
             // its address is a value or a line of its own: one inside a
             // sentence is that text's word.
-            $page = ws_keeper_links_in((string) ($result['source'] ?? ''));
+            $page = ws_keeper_links_in(implode("\n", array_merge(array((string) ($result['source'] ?? '')), (array) ($result['addresses'] ?? array()))));
             preg_match_all('~(?:^|"\s*:\s*")\s*(?:[\p{L}]{1,12}:\s*)?(https?://[^\s"<>]+)\s*(?=$|"\s*[,}\]])~mu', $page ? '' : $data, $found);
             $told['sources'] = array_slice($told['sources'] + array_fill_keys(array_map('ws_keeper_link_key', $page ?: $found[1]), $page ? 'page' : 'found'), 0, WS_KEEPER_TOLD_MAX, true);
         }
@@ -895,6 +895,14 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
 function ws_keeper_unread_refused($job, $state, $name, $args)
 {
     $design = ws_keeper_design_change($name, $args) ?: ws_keeper_words_change($name, $args);
+
+    // A matter given to a person is read as the task it becomes.
+    if ($name === 'hand_over') {
+        $words = array_map(function ($key) use ($args) {
+            return is_scalar($args[$key] ?? null) ? (string) $args[$key] : '';
+        }, array('about', 'saw', 'tried'));
+        $design = array('type' => 'task', 'action' => 'create', 'id' => 0, 'fields' => array('title' => $words[0], 'description' => $words[1] . "\n" . $words[2]));
+    }
 
     if (!$design && ($name !== 'propose_change')) {
         return '';

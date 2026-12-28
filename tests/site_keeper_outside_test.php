@@ -185,7 +185,35 @@ function test_site_keeper_outside_every_call_asks_first()
 	$before('ws_keeper_outside_call', 'ws_keeper_call_over(', 'ws_keeper_outside_calling(');
 	$before('ws_keeper_outside_call', 'ws_keeper_outside_calling(', 'ws_keeper_call_refused(');
 	$before('ws_assist_agent_api_answer', 'ws_keeper_words_said(', 'ws_assist_claude_answer($row');
+	$before('api_send', '$body = ws_keeper_outside_least(', 'ws_keeper_outside_heard(');
 	$before('api_send', 'ws_keeper_outside_heard(', '$hook = api_send_hook()');
+}
+
+// An agent is told no more of a customer than the site's own runner: the same
+// cut, by whatever route a kind about a person is read.
+function test_site_keeper_outside_a_customer_is_told_as_little()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+	$order = array('id' => 7, 'staff_note' => 'Difficult', 'notes' => 'Call 0532 123 45 67', 'total' => 59995, 'billing_first_name' => 'Jo', 'items' => array(array('name' => 'Plate')));
+	$read = function ($name, $args, $status, $body) {
+		ws_keeper_outside_calling($name ? array('job' => 9, 'request' => 5, 'name' => $name, 'args' => $args) : array());
+		$told = ws_keeper_outside_least($status, $body);
+		ws_keeper_outside_calling(array());
+
+		return $told;
+	};
+	$least = array('id' => 7, 'notes' => 'Call [covered]', 'total' => 59995, 'items' => array(array('name' => 'Plate')));
+
+	pg_assert_same($least, $read('read_record', array('type' => 'order', 'id' => 7), 200, $order));
+	pg_assert_same(array('data' => array($least)), $read('search_records', array('type' => 'order'), 200, array('data' => array($order))));
+	pg_assert_same($order, $read('', array(), 200, $order), 'no call of a run');
+	pg_assert_same(array('price' => 5, 'notes' => 'x'), $read('read_record', array('type' => 'product', 'id' => 1), 200, array('price' => 5, 'notes' => 'x')), 'the site\'s own');
+
+	foreach (array_keys(ws_keeper_outside_routes()) as $route) {
+		$type = ws_assist_api_record($route, array())[0];
+		pg_assert_same(isset(ws_keeper_customer_kinds()[$type]), isset(ws_keeper_customer_readings()[$type]), $route);
+	}
 }
 
 /**
