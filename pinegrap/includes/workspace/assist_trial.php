@@ -98,6 +98,7 @@ function ws_assist_trial_tool_kinds()
         'edit_live_page'      => 'send',
         'note_for_next_time'  => 'send',
         'keeper_note'         => 'send',
+        'hand_over'           => 'send',
         'name_stuck_cause'    => 'send',
         'set_wake'            => 'send',
         'write_document'      => 'send',
@@ -424,6 +425,7 @@ function ws_assist_trial_would($name, $args)
         'write_document' => array('document', 'title', 0),
         'draft_post'     => array('post', '', 0),
         'propose_scheduled_action' => array('schedule', 'sentence', 0),
+        'hand_over'      => array('task', 'about', 0),
         'propose_bulk_change' => array('bulk', 'records', (($args['action'] ?? 'update') === 'create') ? 0 : 1),
     );
 
@@ -598,7 +600,7 @@ function ws_assist_trial_keep($row, $job, $change)
  * note is not kept; what would be made is counted in the log and not made.
  *
  * @param array  $job
- * @param string $name
+ * @param string $name ask_question | note_for_next_time | keeper_note | hand_over
  * @param array  $args
  * @param array  $state the conversation, whose record in hand (item) it is for
  * @return array what the model is told

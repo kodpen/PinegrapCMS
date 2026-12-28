@@ -32,7 +32,7 @@ function workspace_tag_short_reader_run($readers, $kinds)
 {
 	$sources = '';
 
-	foreach (array('ws_refs_resolve', 'ws_order_ref_label', 'ws_order_ref_kept_sql', 'ws_viewer_filled', 'ws_form_title_from_sql') as $name) {
+	foreach (array('ws_refs_resolve', 'ws_refs_task_day', 'ws_order_ref_label', 'ws_order_ref_kept_sql', 'ws_viewer_filled', 'ws_form_title_from_sql') as $name) {
 		$sources .= preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_source($name)) . "\n";
 	}
 
@@ -65,6 +65,7 @@ function pg_booking_agenda_status_badges() { return array(); }
 function pg_order_made_states($ids) { return array(); }
 function pg_order_made_state_text($state) { return ''; }
 function pg_short_time_text($time, $type) { return 'time'; }
+function ws_day_label($date, $with_year) { return 'day'; }
 function erp_quote_statuses() { return array(); }
 function ws_erp_quotes_readable() { return true; }
 function ws_erp_account_copy_select($table, $a, $b) { return ''; }

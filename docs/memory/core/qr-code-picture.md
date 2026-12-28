@@ -14,9 +14,12 @@ module: qr
 - `none`: no code was read. `origin`: the picture, or something drawn on the canvas, is of another site and the browser keeps its pixels. `broken`: no picture, or one that did not load. `reader`: `pg_qr_read.js` did not load; the next call tries again.
 
 ## How is a large photo read?
-- A side over 1,400 pixels: reduced to that first, then in overlapping cuts of 1,400 at full size, so that no canvas is as large as the photo (a phone refuses a very large one, and the reader takes 16 million pixels at most).
+- A side over 1,400 pixels: reduced to that first, then in overlapping cuts of 1,384 at full size, so that no canvas is as large as the photo (a phone refuses a very large one, and the reader takes 16 million pixels at most).
 - Measured in Chromium on a cloud server: a 4,000 x 3,000 photo takes 0.1 s when its code is large, 1.1 to 1.4 s with a code of 3 pixels a module or with none; 8,064 x 6,048 without a code about 5 to 6 s. A phone takes several times that, so a screen shows that it is reading.
 - The page breathes between two cuts; one cut holds it for 0.15 to 0.3 s there.
+
+## What about a picture cut out along the edge of its code?
+- Read: it is drawn with 8 white pixels around it, as `PgQrRead` finds no corner mark that touches the picture's edge. A light code on a dark ground cut out like this is not read.
 
 ## What about dark mode and transparent pictures?
 - A light code on a dark ground is read, with `inverted: true`. A picture turned dark only by CSS (`filter: invert()`) is read as its file is.

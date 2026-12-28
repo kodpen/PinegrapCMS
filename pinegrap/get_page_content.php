@@ -810,6 +810,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $content = pg_kb_vote_inject($content);
         }
 
+        // ── A record's likes ────────────────────────────────────────────────────────
+        // A form item view's like control a member may press brings the
+        // script that sends the like in place (pg_record_like_inject()).
+        if (!$email && strpos($content, 'data-pg-record-like-form=') !== false && function_exists('pg_record_like_inject')) {
+            $content = pg_record_like_inject($content);
+        }
+
         // ── Favourite hearts ────────────────────────────────────────────────────────
         // A catalog widget's heart (data-pg-wishlist) brings the script that
         // fills it from the visitor's list and saves to it (pg_wishlist_inject()),
@@ -871,14 +878,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // ── Messages placeholder expansion ─────────────────────────────────────────
     // Visual-designer `messages` content nodes baked into style_code as
     // `<!--pg-messages-placeholder-->`. Replace with live session messages.
-    // A placeholder may carry the node's alert look and dismiss button
-    // (`<!--pg-messages-placeholder:<look>:<0|1>-->`, pg_messages_marker_settings()).
+    // A placeholder may carry the node's alert look, dismiss button, class
+    // and style (pg_messages_marker()).
     if (strpos($content, '<!--pg-messages-placeholder') !== false
-        && preg_match('/<!--pg-messages-placeholder(?::[a-z]*:[01])?-->/', $content, $pg_messages_marker)) {
+        && preg_match('/' . pg_messages_marker_pattern() . '/', $content, $pg_messages_marker)) {
         $pg_messages_set  = pg_messages_marker_settings($pg_messages_marker[0]);
         $pg_messages_html = '';
-        // An e-mail body never shows (or uses up) the visitor's messages.
-        if (!$email && !empty($_SESSION['software']['liveforms']) && is_array($_SESSION['software']['liveforms'])) {
+        // An e-mail body, a background render (the editor's Preview, the SEO
+        // pass) and the search index never show the session's messages.
+        if (!$email && !pg_sw_messages_held_back() && !(defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true)
+            && !empty($_SESSION['software']['liveforms']) && is_array($_SESSION['software']['liveforms'])) {
             // The boxes carry the classes liveform's own output_errors() /
             // output_notices() emit (software_error + alert alert-danger /
             // software_notice + alert alert-success / software_warning +
@@ -886,16 +895,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // than through liveform instances, which returned empty in some
             // session states.
             //
-            // Pinegrap convention: messages persist until a page handler
-            // explicitly calls $liveform->remove_form(). READ ONLY here;
-            // never mutate / consume.
+            // The session is only read here: a form further down still
+            // needs its marks and typed values. What is printed is noted,
+            // left out by the form's own region and taken away when the
+            // request ends (pg_messages_shown_note()).
             foreach ($_SESSION['software']['liveforms'] as $lf_name => $lf_indexes) {
                 if (!is_array($lf_indexes)) continue;
                 foreach ($lf_indexes as $lf_idx => $lf_data) {
                     if (!is_array($lf_data)) continue;
                     // Errors (field by field), notices and warnings, as
                     // the widgets' Messages nodes print them.
-                    $pg_messages_html .= implode('', pg_messages_form_alerts($lf_data, $pg_messages_set));
+                    $pg_messages_boxes = pg_messages_form_alerts($lf_data, $pg_messages_set, isset($pg_messages_set['class']) ? $pg_messages_set['class'] : '');
+                    if ($pg_messages_boxes) {
+                        pg_messages_shown_note($lf_name, $lf_idx, $lf_data);
+                    }
+                    $pg_messages_html .= implode('', $pg_messages_boxes);
                 }
             }
         }
@@ -906,8 +920,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // messages region. Stripping the remaining markers prevents the same
         // alert from showing up multiple times when several widgets sit on
         // the same page.
-        $content = preg_replace('/<!--pg-messages-placeholder(?::[a-z]*:[01])?-->/', pg_regex_replacement($pg_messages_html), $content, 1);
-        $content = preg_replace('/<!--pg-messages-placeholder(?::[a-z]*:[01])?-->/', '', $content);
+        $content = preg_replace('/' . pg_messages_marker_pattern() . '/', pg_regex_replacement($pg_messages_html), $content, 1);
+        $content = preg_replace('/' . pg_messages_marker_pattern() . '/', '', $content);
     }
 
     // While the visual designer asks for the page's regions
@@ -2422,7 +2436,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // a product without a picture too.
                         if (!$_pg_sw_detail_only) {
                             $pg_og_sw_product_id = (int) ($_pg_sw_product['id'] ?? 0);
-                            $pg_og_sw_product_image_name = pg_shop_picture($_pg_sw_product['image_name'] ?? '', $_pg_sw_product['id'] ?? 0);
+                            $pg_og_sw_product_image_name = pg_shop_picture_given($_pg_sw_product['image_name'] ?? '', $_pg_sw_product['id'] ?? 0);
                             $pg_og_sw_product = true;
                         }
                     }
@@ -4319,12 +4333,19 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     WHERE forms.reference_code = ?";
                                 $result = db_q($query, array((string) $_GET['r'])) or output_error('Query failed.');
                                 $row = mysqli_fetch_assoc($result);
-                                
-                                $item_id = $row['id'];
-                                $form_editor_user_id = $row['form_editor_user_id'];
-                                $form_editor_username = $row['form_editor_username'];
-                                $form_editor_email_address = $row['form_editor_email_address'];
-                                $form_submitter_user_id = $row['user_id'];
+
+                                // A record the page keeps from this visitor has no thread here.
+                                require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_shown.php');
+
+                                if ($row && pg_classic_record_hidden($system_region_properties['page_id'], $row['id'])) {
+                                    $row = null;
+                                }
+
+                                $item_id = $row['id'] ?? null;
+                                $form_editor_user_id = $row['form_editor_user_id'] ?? null;
+                                $form_editor_username = $row['form_editor_username'] ?? null;
+                                $form_editor_email_address = $row['form_editor_email_address'] ?? null;
+                                $form_submitter_user_id = $row['user_id'] ?? null;
                                 
                                 $item_type = 'submitted_form';
                             }
@@ -5999,7 +6020,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 }
             
                 // store image name for open graph code later, none whose file was deleted
-                $image_name = pg_shop_picture($row['image_name'], ($sql_table == 'products') ? $item['id'] : 0);
+                $image_name = pg_shop_picture_given($row['image_name'], ($sql_table == 'products') ? $item['id'] : 0);
             }
         }
     }
@@ -6036,7 +6057,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
         if (($pg_sw_item['type'] == 'product') && empty($pg_og_sw_product_image_name) && ($pg_sw_item['image_name'] != '')) {
             $pg_og_sw_product_id = (int) ($pg_sw_item['id'] ?? 0);
-            $pg_og_sw_product_image_name = pg_shop_picture($pg_sw_item['image_name'], $pg_sw_item['id'] ?? 0);
+            $pg_og_sw_product_image_name = pg_shop_picture_given($pg_sw_item['image_name'], $pg_sw_item['id'] ?? 0);
         }
 
         if ($pg_sw_item['type'] == 'product') {

@@ -27,6 +27,9 @@ description: What the assistant of a flow's "Complete with an assistant" box is 
 ## Where does the card's sentence end?
 - The card and `summary` take the first two sentences (`ws_assist_two_sentences()`, at most 500 characters). A full stop inside a quotation ("…", “…”, «…») ends none; symptom: a card that stopped in the middle of a quoted text.
 
+## What does the proposal under the card say once it is decided?
+- Its summary, or the answer's first words where the assistant gave the page none, under "Written when it was proposed:" (`ws_assist_design_summary()`). Symptom: "waits as a proposal" right above "Applied by the job itself" (#22593).
+
 Tests: `tests/workspace_flow_assist_words_test.php`, `tests/ai_prompt_rules_test.php`, `tests/workspace_assist_design_test.php`, `tests/design_look_test.php`, `tests/workspace_flow_assist_jobs_test.php`.
 
 Related: docs/memory/workspace/workspace-flows-assist-words.md, docs/memory/workspace/workspace-flows-assist-page-design.md

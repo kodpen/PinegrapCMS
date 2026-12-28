@@ -214,6 +214,26 @@ function ws_assist_words_renew($job_id)
     }
 
     $now = ws_assist_words_now($said, ws_assist_words_counts($job, (int) $said['request']));
+    // First, as the assistant's own words may say that the record or its
+    // picture is there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
+    $config = json_decode((string) $job['config'], true);
+    $left = trim(ws_assist_rn_refused_said($config['record_refused'] ?? '') . ' ' . ws_assist_rn_left_said($config['pictures_left'] ?? array()));
+
+    if ($left !== '') {
+        $now = array('text' => trim($left . "\n\n" . $now['text']), 'short' => ($now['short'] !== '') ? $left . ' ' . $now['short'] : '');
+    }
+
+    if (!empty($config['source_pictures_elsewhere'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
+        $elsewhere = ws_source_pictures_elsewhere_said($config, (array) db_items("SELECT fields FROM ws_ai_changes
+            WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type = 'record_new' AND status IN ('pending', 'applied')"));
+
+        if ($elsewhere !== '') {
+            $now = array('text' => trim($elsewhere . "\n\n" . $now['text']), 'short' => ($now['short'] !== '') ? $now['short'] . ' ' . $elsewhere : '');
+        }
+    }
+
     $text = mb_substr($now['text'], 0, WS_ASSIST_ANSWER_MAX);
 
     if ($now['short'] !== (string) $said['short']) {

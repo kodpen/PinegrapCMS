@@ -5,14 +5,14 @@ module: ops_alerts
 ---
 
 ## What is there?
-- `ws_keeper_tell_now()` sends the mail at once: what it saw, what it did, what waits for a person. Its caller loads the Workspace's `bootstrap.php`, `site_keeper.php`, `site_keeper_plan.php` and this file; nothing calls it yet and nothing runs by itself. The summary and the mail of the trial week's last day are the step's second part (SK9b).
+- `ws_keeper_tell_now()` sends the mail at once: what it saw, what it did, what waits for a person. Its caller loads the Workspace's `bootstrap.php`, `site_keeper.php`, `site_keeper_plan.php` and this file: the keeper's own stops (`ws_keeper_stop_tell()`) and a run (`site-keeper-tell.md`). The summary and the mail of the trial week's last day are the step's second part (SK9b).
 - It answers `sent` and `why`, a code: no_keeper, no_address, not_allowed, empty (no line the site knows), told, failed.
 
 ## What may a mail say?
 - None of the assistant's words, ever: they could carry a customer's name or an order hidden in a text from outside, and no check finds a name reliably. They stand behind the link, after sign-in.
 - A line is a code of `ws_keeper_report_codes()` (`payment_failed`, `order_late`, `stock_low`…) with a record's kind, number and a count; an order by its order number. An unknown code is left out and counted under "More is in the panel". `site_alert` names an operations alert by its label. A new thing to say is a new code there, fine enough to be worth a mail.
 - The duty's name stands in it: an administrator wrote it.
-- The foot says that a reply is no order. One link, to the panel (`ws_keeper_report_url()`, the settings pane, without an anchor while the row's card is not listed; the keeper's screen takes its place); nothing acts from the mail.
+- The foot says that a reply is no order. One link of its own, to the panel (`ws_keeper_report_url()`, the settings pane, without an anchor while the row's card is not listed; the keeper's screen takes its place); a part may bring one more (`link`), as "Close this duty?" of the summary; nothing acts from the mail.
 
 ## Who gets it?
 - Only an address that stands in the keeper's row (`report.to`) and in the permission a person allowed (`permission.allowed.report_to`); `ws_keeper_report_to()` is the one reader. No fall-back to the site's address, none added by itself. With none, `ws_keeper_report_problem()` has the sentence.

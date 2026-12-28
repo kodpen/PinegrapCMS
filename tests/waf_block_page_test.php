@@ -109,3 +109,31 @@ function test_waf_deny_uses_the_kind()
 	pg_assert_contains("waf_deny_kind(\$status, '', waf_refusal_category())", $body);
 	pg_assert_contains('list($title, $body) = waf_deny_texts($kind, $end);', $body);
 }
+
+// A program is refused in the shape it reads: the Site API's error envelope,
+// or the panel's own, with the sentence and the reference in the message.
+function test_firewall_refusal_in_json()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/db_guard.php');
+
+	pg_assert_same(array('error' => array(
+		'code'       => 'rate_limited',
+		'message'    => 'Wait a minute. Reference: ABC123DEF456',
+		'request_id' => 'id',
+		'reference'  => 'ABC123DEF456',
+	)), json_decode(pg_firewall_refusal_json('api', 429, 'Wait a minute. Reference: ABC123DEF456', 'ABC123DEF456', 'id'), true));
+	pg_assert_same(array(
+		'status'    => 'error',
+		'error'     => 'firewall_refused',
+		'message'   => "Eri\u{15F}im",
+		'reference' => 'ABC123DEF456',
+	), json_decode(pg_firewall_refusal_json('json', 403, "Eri\u{15F}im", 'ABC123DEF456'), true));
+
+	pg_assert_contains('pg_firewall_refusal_json(', pg_test_function_source('waf_deny'), 'the firewall');
+	pg_assert_contains('pg_firewall_refusal_json(', pg_test_function_source('pg_ban_shield_check'), 'the ban shield');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+	$catalogue = api_error_catalogue();
+	pg_assert_same(403, $catalogue['firewall_refused'][0] ?? null, 'catalogued');
+	pg_assert_same(429, $catalogue['rate_limited'][0] ?? null, 'catalogued');
+}

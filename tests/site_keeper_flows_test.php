@@ -72,6 +72,7 @@ function site_keeper_flows_test_unasked()
 		'ws_keeper_report_names'       => 'names the keeper\'s own duties in the report its people are sent',
 		'ws_notice_join_sql'           => 'joins the inbox lines of its reader',
 		'ws_scheduled_convert'         => 'makes a flow of a person\'s scheduled action',
+		'ws_keeper_runs'               => 'lists the runs of the keeper\'s own duties on its screen, which administrators alone open',
 		'ws_site_keeper_duties_sync'   => 'makes and ends the duties of the keeper itself',
 		'ws_site_keeper_silent'        => 'names a duty whose wake never ran to the administrators',
 		'ws_site_keeper_live_flows'    => 'gives the keeper\'s own duties to its wakes',

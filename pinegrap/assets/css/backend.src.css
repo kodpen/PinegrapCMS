@@ -6131,6 +6131,11 @@ body.toolbar {
     width: 100%;
     border-left: 0;
   }
+  /* A notice shows over the column, which covers the screen here; its place
+     is written on the element (placeToastContainer()). */
+  body:has(.pg-assistant:not([hidden])) > #pg-toast-container {
+    z-index: 1045 !important;
+  }
 }
 .pg-assistant-head {
   flex: none;
@@ -48988,6 +48993,13 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
+.ws-keeper-lacks {
+  display: grid;
+  gap: 8px;
+}
+.ws-keeper-lacks:not(:has(> :not([hidden]))) {
+  position: absolute;
+}
 .ws-keeper-duties:empty {
   display: none;
 }
@@ -49131,6 +49143,65 @@ body.workspace.workspace_site_keeper .ws-shell-main {
 }
 .ws-keeper-share-row > .pg-input {
   width: 6rem;
+}
+/* The runs: a fold a run, its result at the end of its line. */
+.ws-keeper-runs-of {
+  width: auto;
+  max-width: 50%;
+}
+[data-ws-keeper-run] > .pg-sub-fold-head {
+  align-items: center;
+}
+[data-ws-keeper-run] .pg-sub-fold-chevron {
+  margin-inline-start: 0;
+}
+[data-ws-keeper-run-body] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.ws-keeper-run-words {
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
+}
+.ws-keeper-share-row > .ws-keeper-why {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+@media (max-width: 575.98px) {
+  [data-ws-keeper-run] > .pg-sub-fold-head {
+    flex-wrap: wrap;
+  }
+  [data-ws-keeper-run] .pg-sub-fold-name {
+    flex: 1 1 100%;
+  }
+  [data-ws-keeper-run] .pg-sub-fold-state {
+    white-space: normal;
+  }
+}
+/* The notebook: a line with what it is under it, its buttons at its end. */
+.ws-keeper-note-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-keeper-note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 0;
+}
+.ws-keeper-note-row + .ws-keeper-note-row {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.ws-keeper-note-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
 }
 /* The permission as it stands, its changes and when the summary goes. */
 .ws-keeper-kept {
@@ -49682,6 +49753,9 @@ button.pg-var-chip:focus-visible {
 .connections-drawer > .drawer-body {
   gap: 0;
   padding: 0;
+}
+.connections-drawer-said {
+  margin: 16px 20px;
 }
 .connections-drawer > .drawer-footer {
   display: flex;

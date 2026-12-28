@@ -56,7 +56,7 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
         if ($duty['can']) {
             $acts = ws_keeper_kept_acts($duty);
             $state = $acts ? lang('Applies') : (in_array('propose', $duty['areas'], true) ? lang('Proposes') : lang('Reads'));
-            $duties .= pg_sub_fold(ws_keeper_duty_called($duty), $state, ws_keeper_allow_facts_html($viewer, $duty, $acts));
+            $duties .= pg_sub_fold(ws_keeper_duty_called($duty), $state, ws_keeper_allow_facts_html($viewer, $duty, $acts) . ws_keeper_page_fact($duty));
         }
     }
 
@@ -134,8 +134,16 @@ function ws_keeper_history_text($viewer, $item, $went)
         case 'scope':
             return lang(array('string' => '{var:1}: in fewer places than before', 'vars' => ws_keeper_named($item['about'])));
 
+        case 'template':
+            $text = ws_keeper_difference_text($viewer, $item);
+            break;
+
         case 'channel':
             $text = ws_scheduled_channel_said($viewer, ws_channel((int) $item['about']));
+            break;
+
+        case 'alone':
+            $text = ws_keeper_difference_text($viewer, $item);
             break;
 
         case 'publish':
@@ -145,7 +153,8 @@ function ws_keeper_history_text($viewer, $item, $went)
             break;
 
         default:
-            $text = in_array($item['code'], array('address', 'web', 'mcp'), true) ? (string) $item['about'] : ws_keeper_named($item['about']);
+            // A kind of entry that is more than a name says itself.
+            $text = is_array($item['about']) ? ws_keeper_difference_text($viewer, $item) : (in_array($item['code'], array('address', 'web', 'mcp'), true) ? (string) $item['about'] : ws_keeper_named($item['about']));
     }
 
     return ($text !== '') ? lang(array('string' => 'Taken away: {var:1}', 'vars' => $text)) : '';

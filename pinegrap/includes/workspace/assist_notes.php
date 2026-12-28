@@ -833,7 +833,7 @@ function ws_assist_notes_ask($job_id)
 {
     $job = ws_assist_job((int) $job_id);
 
-    if (!$job || !function_exists('pg_ai_chat') || ws_assist_notes_rule_offer(ws_assist_log_lines((string) $job['log']))) {
+    if (!$job || ws_assist_notes_rule_offer(ws_assist_log_lines((string) $job['log']))) {
         return;
     }
 
@@ -854,6 +854,10 @@ function ws_assist_notes_ask($job_id)
     if ($model) {
         ws_model_running($model);
     }
+
+    // The job's last step may have been a person's decision, with no model
+    // asked in this request.
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
 
     $answer = pg_ai_chat($messages, array('max_tokens' => 300));
 

@@ -28,7 +28,7 @@ module: memory_secret_status, privacy_own_memory
 - Architect (2026-12-27): no older line goes silently for a new one. With no room left the new line is refused, and the summary names the duty whose notebook is full.
 
 ## What may an administrator do?
-- Read it (`ws_keeper_notebook()`), delete a line for good (`ws_keeper_notebook_delete()`), and put a removed one back within its 30 days (`ws_keeper_notebook_put_back()`); no screen draws it yet (SK14).
+- Read it (`ws_keeper_notebook()`), delete a line for good (`ws_keeper_notebook_delete()`), and put a removed one back within its 30 days (`ws_keeper_notebook_put_back()`), on the Site keeper's screen (`keeper-notes-screen.md`); correct a line (`ws_keeper_notebook_correct()`): no run and no upkeep changes it afterwards, and the old wording is a removed line. No screen draws the correcting yet.
 
 Tests: `tests/site_keeper_notebook_test.php`.
 Related: docs/memory/workspace/site-keeper-upkeep.md, docs/memory/workspace/job-outside-words-mark.md, docs/memory/workspace/channel-memory-kinds.md

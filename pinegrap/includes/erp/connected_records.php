@@ -52,20 +52,28 @@ function erp_connected_records($account_id, $contact_id, $user = null)
     }
 
     $scope = erp_contact_search_scope($user, $contact_id);
-    $rows = ($scope !== 'none') ? pg_person_rows('contact', $contact_id) : null;
 
-    if (!is_array($rows)) {
+    if ($scope === 'none') {
         return null;
     }
 
+    // Read from the account when it is the contact's: it is then among the
+    // rows as the open one, however many accounts the contact has.
     $linked = ($account_id > 0) && (pg_person_contact_id('erp_account', $account_id) === $contact_id);
+    $rows = $linked ? pg_person_rows('erp_account', $account_id) : pg_person_rows('contact', $contact_id);
+
+    if (!is_array($rows) || !is_array($rows['contact'])) {
+        return null;
+    }
 
     if (!$linked) {
         $rows['accounts'] = array();
+        $rows['more_accounts'] = false;
     }
 
     if ($scope !== 'all') {
         $rows['users'] = array();
+        $rows['more_users'] = false;
     }
 
     $records = pg_person_records('erp_account', $account_id, array('linked_contact' => $scope) + pg_person_viewer($user), $rows);
@@ -120,7 +128,8 @@ function erp_connected_records_html($found)
         }
     }
 
-    $output = pg_person_rows_html(array_merge(array($contact), $records['users']), array('contact_lines' => $lines));
+    $output = pg_person_rows_html(array_merge(array($contact), $records['users']), array('contact_lines' => $lines))
+        . (!empty($records['more_users']) ? pg_person_more_html() : '');
     $more .= pg_person_ledger_html($records, false);
 
     if ($more !== '') {
