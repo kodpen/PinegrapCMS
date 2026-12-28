@@ -1,0 +1,53 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests: what the ready setups and the flow templates say and when they start,
+ * as a run on a site showed it: a booking only asked for, a value the event
+ * leaves empty, a stored code in a text, a shop that is off.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/workspace_flow_recipes_people_test.php');
+require_once(__DIR__ . '/workspace_flow_templates_ways_test.php');
+
+function flow_ready_hunt_test_recipe($key)
+{
+	return array_column(ws_flow_quick_recipes(array('me' => 5)), null, 'key')[$key];
+}
+
+// The texts of a setup's steps, or of a template's boxes, one after another.
+function flow_ready_hunt_test_texts($boxes)
+{
+	$out = array();
+
+	foreach ($boxes as $box) {
+		$out = array_merge($out, array_filter(array_values(array_intersect_key($box['config'], array_flip(array('subject', 'body', 'title', 'description', 'text')))), 'is_string'));
+	}
+
+	return implode("\n", $out);
+}
+
+// booking.created also comes for a request that waits for the team: the guest
+// was thanked for a booking nobody had confirmed.
+function test_flow_ready_hunt_guest_is_told_of_a_confirmed_booking()
+{
+	$recipe = flow_ready_hunt_test_recipe('booking_tell');
+
+	pg_assert_same(array('event:booking.confirmed'), $recipe['fits']);
+	pg_assert_contains('{{trigger.start_text}}', $recipe['steps'][0]['config']['body']);
+	pg_assert_contains('{{trigger.service_name}}', $recipe['steps'][0]['config']['body']);
+
+	$values = ws_step_trigger_values(array('trigger' => 'event', 'event' => 'booking.confirmed',
+		'event_payload' => array('id' => 3, 'service_name' => 'Massage', 'start_at' => '2026-12-30T11:00:00Z')), true);
+
+	pg_assert_same(pg_short_time_text(strtotime('2026-12-30T11:00:00Z')), $values['start_text']);
+}

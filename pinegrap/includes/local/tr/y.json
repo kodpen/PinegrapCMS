@@ -979,6 +979,7 @@
     "Your booking enquiries": "Konser talepleriniz",
     "Your booking enquiries, their status and our answers, newest first.": "Konser talepleriniz, durumları ve yanıtlarımız, en yenisi önce.",
     "Your booking for today is found by the phone or e-mail you booked with; you are called at its time.": "Bugünkü randevunuz, randevu alırken verdiğiniz telefon veya e-postayla bulunur; randevu saatinizde çağrılırsınız.",
+    "Your booking for {{trigger.service_name}} is confirmed.": "{{trigger.service_name}} randevunuz onaylandı.",
     "Your booking has been cancelled.": "Randevunuz iptal edildi.",
     "Your booking has been cancelled. An e-mail about it is on its way.": "Randevunuz iptal edildi. Bununla ilgili bir e-posta gönderiliyor.",
     "Your booking has been moved. An e-mail with the new time is on its way.": "Randevunuz taşındı. Yeni saati içeren bir e-posta gönderiliyor.",
