@@ -18,6 +18,7 @@ description: What the Site keeper keeps to when it writes (site_keeper_articles.
 ## What stops a second article?
 - `ws_keeper_twin_refused()` in the keeper's gate looks a new article (record or page) up in the site's list by title and text. The refusal gives the old one's address, not its title (it may be a visitor's), and asks to renew it.
 - Renewing an article is a change of its record and is never held by this.
+- What no visitor finds yet, the keeper's own drafts, proposals and pages: `site-keeper-twins.md`.
 
 Tests: `tests/site_keeper_articles_test.php`.
 

@@ -103,7 +103,7 @@ function site_keeper_second_test_why($world, $id = 9)
 	\PgKeeperSecondTest\S::$w = $world + array('mailed' => false, 'needed' => true, 'checker' => 'ai', 'seen' => array('ok' => true), 'stopped' => '', 'until' => 0, 'night' => null, 'act' => array('page_publish', 'update'));
 	$job = array('assistant' => 'ai', 'config' => json_encode(array('second_seen' => array(9 => \PgKeeperSecondTest\S::$w['seen']))));
 
-	return \PgKeeperSecondTest\ws_keeper_held_why($job, array('id' => $id) + site_keeper_second_test_change(\PgKeeperSecondTest\S::$w['act'][0], array('publish' => 1, 'complete' => true), \PgKeeperSecondTest\S::$w['act'][1]), array(), 1000);
+	return \PgKeeperSecondTest\ws_keeper_held_why($job, array('id' => $id) + site_keeper_second_test_change(\PgKeeperSecondTest\S::$w['act'][0], (array('form' => array('complete' => true), 'order' => array())[\PgKeeperSecondTest\S::$w['act'][0]] ?? array('publish' => 1, 'complete' => true)), \PgKeeperSecondTest\S::$w['act'][1]), array(), 1000);
 }
 
 function test_site_keeper_second_fails_closed()

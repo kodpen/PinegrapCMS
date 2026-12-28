@@ -350,7 +350,8 @@ function ws_page_reach_folder_check($viewer, $record, $folder_id)
 
 /**
  * A field of this file as the card shows it, or null for any other field:
- * a folder by its name and who may open a page in it, a style by its name.
+ * a folder by its name and who may open a page or a file in it, a style by
+ * its name.
  *
  * @param string $type
  * @param string $name
@@ -359,7 +360,8 @@ function ws_page_reach_folder_check($viewer, $record, $folder_id)
  */
 function ws_page_reach_show($type, $name, $value)
 {
-    if ($type !== 'page') {
+    // A file is served with its folder's access too.
+    if (($type !== 'page') && (($type !== 'file') || ($name !== 'folder_id'))) {
         return null;
     }
 

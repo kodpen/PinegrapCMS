@@ -618,7 +618,7 @@ function ws_assist_decide_entries($viewer, $job, $entries)
         }
 
         $approvals = ws_assist_approvals_of($lines, (int) $id);
-        $entry['can_apply'] = ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'apply') && !in_array((int) $viewer['id'], $approvals, true);
+        $entry['can_apply'] = empty($entry['record_gone']) && ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'apply') && !in_array((int) $viewer['id'], $approvals, true);
         $entry['can_dismiss'] = ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'dismiss');
         $entry['no_right'] = false;
         $entry['approvals'] = ws_assist_approvals_label(count($approvals), $need, array_map('ws_person_name', $approvals), $settings['partial'] === 'none');

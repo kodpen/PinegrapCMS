@@ -453,9 +453,10 @@ function ws_assist_memory_text($entries, $max)
  *
  * @param array $actor
  * @param array $memory  ws_step_assist_normalize() memory
+ * @param int   $limit   the records of a tag at most, of those they may read
  * @return array[] id, channel_id, title, text
  */
-function ws_assist_memory_entries($actor, $memory)
+function ws_assist_memory_entries($actor, $memory, $limit = WS_ASSIST_MEMORY_RECORDS_MAX)
 {
     $kind = (string) ($memory['kind'] ?? 'none');
 
@@ -469,10 +470,32 @@ function ws_assist_memory_entries($actor, $memory)
         $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = 0 AND " . ws_memory_shared_sql() . " AND " . $live . " ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT 200");
     } elseif ($kind === 'tag') {
         $tag = (string) ($memory['tag'] ?? '');
-        $rows = array_filter((array) db_items("SELECT * FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . ws_memory_shared_sql() . " AND " . $live . "
-            ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC LIMIT 200"), function ($row) use ($tag) {
-            return in_array($tag, ws_memory_tags((string) $row['tags']), true);
-        });
+        $ids = array();
+        $open = array();
+
+        // Who may read a record and whether it holds this very tag are asked
+        // before the records are counted, or the others would take the places
+        // of the ones to hand over: the column's collation finds a tag that
+        // differs by its accents alone too. The texts are read of those left.
+        foreach ((array) db_items("SELECT id, channel_id, tags FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . ws_memory_shared_sql() . " AND " . $live . "
+            ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC") as $row) {
+            $channel_id = (int) $row['channel_id'];
+
+            if (!isset($open[$channel_id])) {
+                $open[$channel_id] = ws_memory_can_read($actor, array('channel_id' => $channel_id));
+            }
+
+            if ($open[$channel_id] && in_array($tag, ws_memory_tags((string) $row['tags']), true)) {
+                $ids[] = (int) $row['id'];
+
+                if (count($ids) >= (int) $limit) {
+                    break;
+                }
+            }
+        }
+
+        $held = $ids ? array_column((array) db_items("SELECT * FROM ws_channel_memory WHERE id IN (" . implode(', ', $ids) . ")"), null, 'id') : array();
+        $rows = array_values(array_intersect_key(array_replace(array_flip($ids), $held), $held));
     } else {
         $rows = array();
 
@@ -2055,7 +2078,8 @@ function ws_assist_start($row, $asker, $logs = true)
     // What earlier runs left for a person, beside the wake's own brief.
     if ($keeper && !$mends) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
-        $brief .= ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+        $brief .= ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting_titled(ws_keeper_waiting()), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
     }
 
     $told = strlen($brief);
@@ -2104,7 +2128,7 @@ function ws_assist_start($row, $asker, $logs = true)
         if ($keeper) {
             // No more of a customer than its own read_record gives.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
-            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type'], 'id' => (int) $item['record_id']), $fields);
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
