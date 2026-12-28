@@ -508,6 +508,26 @@ function test_page_trouble_script_names_a_field_before_its_label_repeats_what_wa
 	pg_assert_same(array('Budget'), array_column(json_decode($out[0]['f']['ct'], true)['f'], 3));
 }
 
+// "Found 3 results for: jane doe" says what the visitor typed.
+function test_page_trouble_script_keeps_no_words_of_the_address()
+{
+	foreach (array(
+		array('?query=Jane+DOE&page=2', 'Found 3 results for: jane doe', ''),
+		array('?query=J%C3%BCrgen', "Results for\n  J\u{00FC}rgen", ''),
+		array('?q=100%', 'Sold 100%', ''),
+		array('?page=2&sort=', '2 rooms by the sea', '2 rooms by the sea'),
+		array('', 'Our services', 'Our services'),
+	) as $case) {
+		$out = page_trouble_test_run('window.location.search = ' . json_encode($case[0]) . '; heading.innerText = ' . json_encode($case[1]) . '; tap(heading); pass(1001); out = stuck();');
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same(array(array('main', 'title', '', $case[2])), $out['x'], $case[1]);
+	}
+}
+
 // The script and the server hold the same lines: what one sends the other reads.
 function test_page_trouble_server_reads_what_the_script_sends()
 {

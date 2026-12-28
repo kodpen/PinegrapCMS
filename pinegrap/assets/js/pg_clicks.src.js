@@ -294,6 +294,29 @@
         return (style.cursor === 'pointer') || /underline/.test(style.textDecorationLine);
     }
 
+    // A heading's or a text's words; '' when they hold a value of the page's
+    // address: a search page's heading says what the visitor typed. A number
+    // of a page or a list (up to three digits) is not taken for typed.
+    function wordsOf(el) {
+        var words = labelOf(el);
+        var text = words.replace(/\s+/g, ' ').toLowerCase();
+        var typed = String((root.location && root.location.search) || '').slice(1).split('&').some(function (pair) {
+            var value = pair.slice(pair.indexOf('=') + 1).replace(/\+/g, ' ');
+
+            try {
+                value = decodeURIComponent(value);
+            } catch (e) {
+                // Compared as it stands.
+            }
+
+            value = value.replace(/\s+/g, ' ').trim().toLowerCase();
+
+            return (value !== '') && !/^\d{1,3}$/.test(value) && (text.indexOf(value) >= 0);
+        });
+
+        return typed ? '' : foldLabel(words);
+    }
+
     // Something that is no link or button, by the same four parts: a picture
     // (its address and alt), a heading, or a text that stands in the element
     // itself. Its words only where the page allows them, and a plain text's
@@ -313,12 +336,12 @@
         var heading = el.closest('h1,h2,h3,h4,h5,h6');
 
         if (heading) {
-            return [areaOf(el), 'title', '', words ? foldLabel(labelOf(heading)) : ''];
+            return [areaOf(el), 'title', '', words ? wordsOf(heading) : ''];
         }
 
         for (var i = 0, nodes = el.childNodes || []; i < nodes.length; i++) {
             if ((nodes[i].nodeType === 3) && /\S/.test(nodes[i].nodeValue)) {
-                return [areaOf(el), 'text', '', (words && linkish(el)) ? foldLabel(labelOf(el)) : ''];
+                return [areaOf(el), 'text', '', (words && linkish(el)) ? wordsOf(el) : ''];
             }
         }
 
