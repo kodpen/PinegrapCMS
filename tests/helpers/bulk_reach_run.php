@@ -162,7 +162,6 @@ foreach (array('MAX' => 1000, 'STEP' => 40, 'AI_STEP' => 6, 'SAMPLE' => 5, 'ROWS
 function ws_bulk_sets_is() { return false; }
 function ws_bulk_pictures_is() { return false; }
 function ws_bulk_generate_ready() { return true; }
-function ws_bulk_delete_allowed() { return true; }
 function ws_bulk_generate($viewer, $spec, $ids) { return array_fill_keys($ids, array($spec['field'] => '')); }
 
 bulk_reach_load('changes.php', array('ws_change_field', 'ws_change_value_empty', 'ws_change_required_refusal', 'ws_change_money_decimal', 'ws_change_value', 'ws_change_current_value', 'ws_change_value_refusal'));
