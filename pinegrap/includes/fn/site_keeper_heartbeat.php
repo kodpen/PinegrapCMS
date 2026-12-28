@@ -150,7 +150,10 @@ function pg_keeper_beat_save($viewer, $on)
         return array('ok' => false, 'error' => lang('The Site keeper could not be saved. Try again.'));
     }
 
-    unset($_SESSION['software']['settings']['license']);
+    // No session is open under cron, where PHP 7.1 warns at the name alone.
+    if (isset($_SESSION['software']['settings']['license'])) {
+        unset($_SESSION['software']['settings']['license']);
+    }
 
     return array('ok' => true, 'error' => '');
 }

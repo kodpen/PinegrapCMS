@@ -298,7 +298,10 @@ function ws_site_keeper_move($viewer, $to, $now)
 
     // The next panel page asks the licence again, by which the service hears
     // of a pause and an end (site_keeper_heartbeat.php).
-    unset($_SESSION['software']['settings']['license']);
+    // No session is open under cron, where PHP 7.1 warns at the name alone.
+    if (isset($_SESSION['software']['settings']['license'])) {
+        unset($_SESSION['software']['settings']['license']);
+    }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
     ws_site_keeper_duties_sync($now);
