@@ -1,0 +1,31 @@
+---
+name: site-keeper-after-web
+description: The Site keeper's right "Publishes after reading the web" (site_keeper_after_web.php): one new article or page a run, what else waits, how the draft is published in the same run, the quiet hours
+---
+
+## What does the right let a run do?
+- Architect (2026-12-28): a run that read the web may do one thing by itself: publish one new article or page in the collection or folder the permission names, with its pictures and languages. No other record, no mail, no change of an older text; links only to its sources and the site.
+- `after_web` of a duty: quoted from its words, of the weight of tier 3 (the site's own switch for that holds it), dropped where the area is not narrowed (`place`). It is not `outside_texts`, which stays a person's.
+
+## What does the guard ask?
+- `ws_keeper_after_web_holds()`, a closed list, asked before "words" is answered: in `ws_keeper_apply_why()`, `ws_content_rules_stamp()` and `ws_assist_pn_held_why()`; `ws_keeper_after_web_publishes()` in `ws_assist_gate()`.
+- One new thing a run (`ws_keeper_after_web_done()`, an undone one counts); its own words, files, share picture and languages; its publication. A link leads to the site or a listed address, a mail link never; a file is the job's own or public already.
+- A record whose completion would write to anybody waits (`pg_submitted_form_completing_sends()`).
+
+## Which words from outside does it stand?
+- Those of the duty's listed web addresses. Everything else that marks a job (a comment, an order, an MCP tool, a picture looked at, a form's record, a note) also sets `outside_else` of the job's config, and then the right holds nothing. Web search holds it off too: free search is a second right, not there yet.
+
+## How is an article live in the run that wrote it?
+- A job's new record is always a draft. Once `ws_keeper_apply()` wrote it, `ws_keeper_after_web_follow()` stores its publication as a second change and applies it through the same guard. A page's publication is stored by its writer and applied there too.
+- A page's draft of an earlier run counts as the run's one thing when the journal says that this duty made it and the page is as the keeper left it (`wrote.rows`, `ws_keeper_page_rows()`).
+
+## And in the quiet hours?
+- A publication waits as a proposal (`quiet` in `ws_keeper_held_more()`), whatever right it goes by, unless the duty has `at_night`. Nothing applies it when the hours end.
+
+## What is left?
+- Known: words planted in a listed source can colour the one article itself.
+- Known: a keeper makes no page yet; it is no full designer and its permission names no template.
+
+Tests: `tests/site_keeper_after_web_test.php`; on a sandbox with orders planted in a listed page, with and without the right (confirmed 1, 2026-12-28).
+
+Related: docs/memory/workspace/site-keeper-alone.md, docs/memory/workspace/job-outside-words-mark.md

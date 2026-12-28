@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php'
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function site_keeper_after_web_test_checked($entry, $text = 'Research the web every morning, write an article and publish it without asking.')
 {
@@ -76,4 +77,130 @@ function test_site_keeper_after_web_is_given_shown_and_taken_like_any_right()
 	pg_assert_true(in_array('after_web', ws_keeper_kept_acts($plan['duties'][0]), true), 'and on the keeper\'s page');
 	pg_assert_true(ws_keeper_history_text(array('id' => 1), array('code' => 'after_web'), true) !== '');
 	pg_assert_contains('after_web', ws_keeper_ask_messages(array(array('key' => 'a1', 'text' => 'x')), array('areas' => array(), 'tier3' => array(), 'reads' => array(), 'events' => array(), 'forms' => array(), 'folders' => array(), 'languages' => array(), 'channels' => array(), 'mcp' => array(), 'search' => false, 'counts' => array()), 'en')[1]['content']);
+}
+
+// What the right reaches, asked of a run with its own rows: $holds() takes a
+// kind, an action, an id and the values.
+function site_keeper_after_web_test_run($script)
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return null;
+	}
+
+	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
+$pdo = pg_test_sqlite();
+$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER, config TEXT)"); $pdo->exec("INSERT INTO ws_assist_jobs VALUES (7, '{}')");
+$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, record_type TEXT, action TEXT, record_id INTEGER, status TEXT, fields TEXT, requested_by INTEGER, decided_at INTEGER, snapshot TEXT)");
+$pdo->exec("CREATE TABLE forms (id INTEGER, page_id INTEGER, contact_id INTEGER)"); $pdo->exec("INSERT INTO forms VALUES (50, 12, 0), (51, 12, 0), (52, 13, 0)");
+$pdo->exec("CREATE TABLE custom_form_pages (page_id INTEGER, collection INTEGER)"); $pdo->exec("INSERT INTO custom_form_pages VALUES (12, 1), (13, 1)");
+$pdo->exec("CREATE TABLE page (page_id INTEGER, page_folder INTEGER, page_title TEXT, page_timestamp INTEGER)"); $pdo->exec("INSERT INTO page VALUES (80, 3, 'Mine', 1), (81, 9, 'Away', 1)");
+$pdo->exec("CREATE TABLE files (id INTEGER, open INTEGER)"); $pdo->exec("INSERT INTO files VALUES (1, 1), (2, 0)");
+$sends = array('visitor' => false, 'staff' => 0, 'campaigns' => false);
+function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { return db_items($sql)[0] ?? null; }
+function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
+function pg_files_public_sql() { return 'files.open = 1'; }
+function pg_link_resolve_env() { return array('host' => 'shop.example', 'path' => '/', 'software_directory' => 'pinegrap'); }
+function pg_link_parse($link, $site) { return array('result' => (strpos($link, '/') === 0 && strpos($link, '//') !== 0) ? null : array('class' => (strpos($link, 'mailto:') === 0) ? 'mail' : 'external'), 'item' => ''); }
+function ws_assist_folder_tree($folder) { return array($folder, 4); }
+function ws_page_reach_record($page) { return $page + array('__page_folder' => $page['page_folder']); }
+require $pg_dir . '/includes/fn/site_keeper_number.php';
+function ws_keeper_value_mark($value) { return md5(json_encode(array_map('strval', $value))); }
+function ws_change_record($type, $id) { return array('id' => $id, '__pn_live' => !empty($GLOBALS['live']), '__pn_binned' => false); }
+function pg_submitted_form_completing_sends($page, $id, $contact) { return $GLOBALS['sends']; }
+$fn = file_get_contents($pg_dir . '/includes/workspace/site_keeper_after_web.php');
+eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');", '', substr($fn, 5)));
+$duty = array('after_web' => true, 'areas' => array('records' => 'apply', 'page_new' => 'apply'), 'scope' => array('records' => array('forms' => array(12)), 'page_new' => array('folder' => 3)), 'web' => array('https://news.example/'));
+$job = array('id' => 7, 'node_id' => 'd_a1');
+$knows = function ($config) use ($pdo) { $pdo->exec("UPDATE ws_assist_jobs SET config = '" . json_encode($config) . "'"); };
+$did = function ($type, $action, $id, $more = array()) use ($pdo) { $row = $more + array('job' => 7, 'by' => PG_SITE_KEEPER_ID, 'status' => 'applied', 'fields' => '[]', 'snapshot' => ''); $pdo->prepare('INSERT INTO ws_ai_changes (assist_job_id, record_type, action, record_id, status, fields, requested_by, decided_at, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)')->execute(array($row['job'], $type, $action, $id, $row['status'], $row['fields'], $row['by'], $row['snapshot'])); };
+$holds = function ($type, $action, $id, $values) use (&$duty, $job) { $fields = array(); foreach ($values as $name => $to) { $fields[] = array('name' => $name, 'from' => null, 'to' => $to); } return ws_keeper_after_web_holds($duty, $job, array('id' => 0, 'record_type' => $type, 'action' => $action, 'record_id' => $id, 'fields' => json_encode($fields))); };
+$article = array('form' => 12, 'answers' => array('title' => 'One', 'body' => '<a href="https://news.example/a">A</a> <a href="/shop">B</a>'));
+$knows(array('outside_words' => 1)); $out = array();
+PHP
+		. "\n" . $script . "\necho json_encode(\$out);");
+	pg_assert_false(isset($ran['error']), json_encode($ran));
+
+	return isset($ran['error']) ? null : $ran;
+}
+
+function test_site_keeper_after_web_reaches_one_new_thing_in_the_named_place()
+{
+	$out = site_keeper_after_web_test_run('
+		$out["article"] = $holds("record_new", "create", 0, $article);
+		$out["page"] = $holds("page_new", "create", 0, array("folder" => 4, "title" => "T"));
+		$out["other collection"] = $holds("record_new", "create", 0, array("form" => 13) + $article);
+		$out["other folder"] = $holds("page_new", "create", 0, array("folder" => 9, "title" => "T"));
+		$out["page with a form"] = $holds("page_new", "create", 0, array("folder" => 3, "form" => 5));
+		$out["link away"] = $holds("record_new", "create", 0, array("answers" => array("body" => "<a href=\"https://other.example/\">x</a>")) + $article);
+		$out["mail link"] = $holds("record_new", "create", 0, array("answers" => array("body" => "<a href=\"mailto:a@other.example\">x</a>")) + $article);
+		$out["open file"] = $holds("record_new", "create", 0, $article + array("files" => array("cover" => 1, "more" => "m1")));
+		$out["closed file"] = $holds("record_new", "create", 0, $article + array("files" => array("cover" => 2)));
+		foreach (array("product", "comment", "redirect", "short_link", "setting", "task", "campaign") as $type) { $out[$type] = $holds($type, "update", 50, array("title" => "x")); }
+		$out["deletion"] = $holds("form", "delete", 50, array("complete" => true));
+		$did("record_new", "create", 50);
+		$out["second article"] = $holds("record_new", "create", 0, $article); $out["page beside it"] = $holds("page_new", "create", 0, array("folder" => 3));
+		$duty["after_web"] = false; $out["without the right"] = $holds("form", "update", 50, array("complete" => true));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('article', 'page', 'open file'), array_keys(array_filter($out)), 'and nothing else');
+	pg_assert_same(20, count($out));
+}
+
+function test_site_keeper_after_web_publishes_what_the_run_made()
+{
+	$out = site_keeper_after_web_test_run('
+		$did("record_new", "create", 50);
+		$out["publish"] = $holds("form", "update", 50, array("complete" => true));
+		$out["its words"] = $holds("form", "update", 50, array("answers" => array("title" => "Two")));
+		$out["its languages"] = $holds("record_translation", "update", 50, array("de" => "Zwei"));
+		$out["take down"] = $holds("form", "update", 50, array("complete" => false));
+		$out["with an owner"] = $holds("form", "update", 50, array("contact_id" => 4));
+		$out["words and publish"] = $holds("form", "update", 50, array("complete" => true, "answers" => array()));
+		$out["another post"] = $holds("form", "update", 51, array("complete" => true)); $out["another post\'s words"] = $holds("form", "update", 51, array("answers" => array("title" => "x")));
+		$out["another page"] = $holds("page_publish", "update", 80, array("published" => true)); $out["another page\'s words"] = $holds("page_text", "update", 80, array("words" => array()));
+		$out["another language"] = $holds("translation", "update", 80, array("de" => "x"));
+		$sends["staff"] = 1; $out["writes to staff"] = $holds("form", "update", 50, array("complete" => true));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('publish', 'its words', 'its languages'), array_keys(array_filter($out)));
+	pg_assert_same(12, count($out));
+}
+
+function test_site_keeper_after_web_counts_only_the_listed_web()
+{
+	$out = site_keeper_after_web_test_run('
+		foreach (array("nothing" => array(), "listed" => array("outside_words" => 1), "else" => array("outside_words" => 1, "outside_else" => 1), "search" => array("web_search" => 1)) as $name => $config) { $knows($config); $out[$name] = $holds("record_new", "create", 0, $article); }');
+
+	if ($out !== null) {
+		pg_assert_same(array('nothing' => true, 'listed' => true, 'else' => false, 'search' => false), $out);
+	}
+
+	pg_assert_true(ws_keeper_after_web_reads('read_outside_source', array('source' => 'web', 'address' => 'https://a.example')));
+
+	foreach (array('read_outside_source' => array('source' => 'mcp'), 'read_record' => array('type' => 'comment', 'source' => 'web'), 'view_image' => array('source' => 'web'), 'read_posts' => array()) as $name => $args) {
+		pg_assert_false(ws_keeper_after_web_reads($name, $args), $name);
+	}
+}
+
+function test_site_keeper_after_web_knows_the_draft_of_an_earlier_run()
+{
+	$out = site_keeper_after_web_test_run('
+		$try = function ($name, $id, $more = array(), $before = null) use ($pdo, $did, $holds, &$out) { $pdo->exec("DELETE FROM ws_ai_changes"); $did("page_new", "create", $id, $more + array("job" => 3, "snapshot" => json_encode(array("keeper" => array("duty" => "d_a1", "wrote" => array("rows" => ws_keeper_page_rows($id))))))); if ($before) { $before(); } $out[$name] = $holds("page_publish", "update", $id, array("published" => true)); };
+		$try("untouched", 80); $try("away", 81); $try("a person applied it", 80, array("snapshot" => "")); $try("a person made it", 80, array("by" => 4)); $try("undone", 80, array("status" => "undone"));
+		$try("another duty", 80, array("snapshot" => json_encode(array("keeper" => array("duty" => "d_b", "wrote" => array("rows" => ws_keeper_page_rows(80)))))));
+		$try("this run made one already", 80, array(), function () use ($did) { $did("record_new", "create", 50); });
+		$try("changed since", 80, array(), function () use ($pdo) { $pdo->exec("UPDATE page SET page_title = \'x\' WHERE page_id = 80"); });
+		$live = true; $try("live already", 80);');
+
+	if ($out !== null) {
+		pg_assert_same(array('untouched'), array_keys(array_filter($out)));
+		pg_assert_same(9, count($out));
+	}
 }
