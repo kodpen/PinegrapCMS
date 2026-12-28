@@ -93,7 +93,7 @@ function ws_ai_tk_kinds()
             'weekdays'  => array('lines', array(7, 1), lang('On these days'), '__weekdays'),
             'end_date'  => array('date', 0, lang('Repeat until'), '__end_date'),
             'end'       => array('enum', array('stop', 'complete'), lang('Repeat ends'), ''),
-        ), 'How a task repeats: id is the task\'s. Give frequency first on a task that does not repeat; interval 2 with weekly is every second week; weekdays 1 (Monday) to 7, for a weekly repeat; what is left out stays. end alone ends it: stop makes no more copies, complete also marks this task done');
+        ), 'How a task repeats: id is the task\'s. Give frequency first on a task that does not repeat; interval 2 with weekly is every second week; weekdays 1 (Monday) to 7, for a weekly repeat; what is left out stays. end alone ends it: stop makes no more copies, complete also marks this task done. The next copy is made from the newest one, its people and description included: what is changed there for one time goes on to the later copies, so say so to the person; what is for this copy alone belongs in a note');
     }
 
     if (ws_delegation_ready()) {
