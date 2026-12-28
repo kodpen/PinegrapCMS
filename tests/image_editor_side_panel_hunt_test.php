@@ -258,3 +258,23 @@ JS
 
 	pg_assert_same(array('free' => 'BODY', 'tile' => 'Photo 2', 'more' => true, 'asking' => 'Photo 3', 'answered' => 'Photo 3'), $r);
 }
+
+// A typed number with its thousands marked is that number in both
+// separators' panels; a decimal keeps the panel's meaning.
+function test_image_editor_side_panel_thousands()
+{
+	$r = image_editor_side_panel_run(array(''), <<<'JS'
+var p = function (s, sep) { var n = M.numParse(s, sep); return isNaN(n) ? null : n; };
+console.log(JSON.stringify({ comma: [p('1.920', ','), p('1.920,5', ','), p('1.234.567', ','), p('1.5', ','), p('0.125', ','), p('12,5', ',')],
+	point: [p('1,920', '.'), p('1,920.5', '.'), p('12,5', '.'), p('1.920', '.'), p('1,2,3', '.')] }));
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	// JSON has one kind of number: 1920 and 1920.0 read the same.
+	pg_assert_same(array(1920, 1920.5, 1234567, 1.5, 0.125, 12.5), $r['comma']);
+	pg_assert_same(array(1920, 1920.5, null, 1.92, null), $r['point']);
+}

@@ -20213,6 +20213,12 @@
     function numParse(text, sep) {
         var s = String((text === null || text === undefined) ? '' : text).replace(/[\s\u00a0]/g, '').replace(/\u2212/g, '-').replace(/^\+/, '').replace(/(px|%|°|[a-z\u00e7\u011f\u0131\u00f6\u015f\u00fc]{1,3})$/i, '');
 
+        // Marked thousands (1.920 where the decimal is a comma, 1,920 where it
+        // is a point) are the whole number, not 1.92.
+        if ((sep === ',') ? /^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s) : /^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s)) {
+            s = s.split((sep === ',') ? '.' : ',').join('');
+        }
+
         if (sep && (sep !== '.')) {
             s = s.split(sep).join('.');
         }
