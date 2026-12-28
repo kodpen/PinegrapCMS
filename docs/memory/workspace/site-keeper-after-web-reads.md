@@ -18,7 +18,8 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 
 ## Whose titles are told?
 - Those of published records that only staff or the keeper wrote, by the proof of `site-keeper-site-text.md`, and the keeper's own drafts by its journal (`ws_keeper_site_texts($ids, true)`).
-- Being live proves nothing: a visitor's record of a public form is complete as it is sent. A record of any other hand comes as its number, so that one of them in a home does not close the right for every run.
+- Being live proves nothing: a visitor's record of a public form is complete as it is sent. A record of any other hand comes in the listing as its number alone, so that one of them in a home does not close the right for every run.
+- Architect (2026-12-28): words that are not told cannot steer, so a listing that tells such a record by its number, kind and day alone leaves the right open. Nothing typed into it stands in the listing, a name or an address as little as the title.
 
 ## What of the articles of another hand?
 - Architect (2026-12-28): an article that cannot be proved the team's reaches the writer through the reader apart, title and text as facts with quotes (`site_keeper_articles_read.php`). So the keeper knows them also where an application or Pinegrap AI is set up.

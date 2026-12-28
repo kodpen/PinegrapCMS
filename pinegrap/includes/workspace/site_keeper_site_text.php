@@ -55,6 +55,11 @@ function ws_keeper_site_text_holds($facts)
         return false;
     }
 
+    // The keeper's name proves nothing without a change of its own.
+    if (!$facts['entries'] && array_filter(array($record['user_id'], $record['last_modified_user_id'], $record['form_editor_user_id']), 'pg_user_id_is_keeper')) {
+        return false;
+    }
+
     // What only a form sent from the site leaves.
     foreach (array('ip_address', 'contact_id', 'order_id', 'made_by_order_item_id') as $column) {
         if ((int) $record[$column] !== 0) {

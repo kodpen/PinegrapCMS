@@ -11,6 +11,7 @@ description: Which published posts of the site are no reading from outside for t
 - `ws_keeper_site_text_holds()` (pure), its facts read anew by `ws_keeper_site_texts($ids)`. What cannot be proved is outside.
 - Author, last editor and form editor are staff (role below 3) or the keeper; none of the columns a form sent from the site fills (IP address, contact, order, referrer, tracking code); no audit line that it was given to an account; no revision by the API or by a member.
 - Each change of it in the journal is this keeper's, from a run that read nothing from outside. Its proposal applied by a person counts too. Any other assistant's change makes it outside.
+- The keeper's name on a record proves nothing; its line in the journal does (architect, 2026-12-28). Without one the post is outside and its title is not told.
 - An application writes in its owner's name and leaves no mark of its own. So a post is outside when an application or a device was there between its making and its last save: every `api_apps` row from its creation on, `api_devices` while in use, and those deleted since, from the audit trail. Whether a call was noted is not asked of an application: Pinegrap AI writes a post (`draft_post`) through one inside the site, with no call, no journal entry and a person's name.
 - A post that still holds what the keeper stored last (`wrote.rows`) needs no look at the applications.
 

@@ -355,6 +355,31 @@ function test_site_keeper_after_web_stands_the_duties_own_order_of_calls()
 	pg_assert_same(array('ws_keeper_site_titles', array(true)), array($out['narrow'], $out['node']));
 }
 
+// A record of another hand is listed by its number: nothing typed into it is in
+// the listing, however it is searched, and the right stays. Its facts are the
+// reader's apart (site_keeper_articles_read_test.php).
+function test_site_keeper_after_web_tells_nothing_typed_into_a_record_of_another_hand()
+{
+	$out = site_keeper_after_web_test_calls('
+		$source(); $pdo->exec("UPDATE forms SET address_name = \'marker-address\', reference_code = \'MARKERCODE\' WHERE id = 53");
+		$ask = function () use ($call) { return array($call("search_records", array("type" => "form", "query" => "Lamp 53")), $call("search_records", array("type" => "form", "query" => "lamp")), $call("read_posts", array("home" => 12))); };
+		$out["told"] = $ask(); $out["open"] = $open(); $texts[53] = true; $out["ours"] = $ask();');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach ($out['told'] as $told) {
+		pg_assert_same(array('facts', 'articles', 'others', 'note'), array_keys($told));
+		pg_assert_same('F', $told['facts']);
+		pg_assert_same(array(53), $told['others']);
+		pg_assert_same(0, preg_match('/Lamp 53|marker/i', json_encode($told)));
+	}
+
+	pg_assert_same(true, $out['open']);
+	pg_assert_contains('Lamp 53', $out['ours'][0]['articles'], 'the same record once it is proved to be the site\'s own');
+}
+
 // Every other reading closes it, whatever came before.
 function test_site_keeper_after_web_each_other_reading_closes_it()
 {
