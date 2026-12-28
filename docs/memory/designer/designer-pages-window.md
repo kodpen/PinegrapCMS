@@ -4,7 +4,7 @@ description: The designer's Pages window (DP20): the Pages button and Ctrl+P, Ad
 ---
 
 ## What is the Pages window?
-- Every page of the design in one window (D50 to D52). It took the place of the "All pages" menu: `_pgTabsAllToggle()`, `_pgTabsAllFill()`, `_pgTabsAllPageMenu()` and the menu markup in `designer_screen.php` are gone.
+- Every page of the design in one window (D50 to D52). It took the place of the "All pages" menu.
 - The Pages button `#sd-tabs-all-btn` (in `#sd-tabs-all`, after the strip, with the count) and Ctrl+P (Cmd+P) open it; Ctrl+P a second time, the ×, Escape or a click outside close it. The button still shows only while a page has no tab in view (`_pgTabsAllSync()`, unchanged); Ctrl+P works always.
 - Ctrl+P had no handler before (K9): Ctrl+Shift+P stays the command palette, Ctrl+Alt+P the preview. Caught in the editor's keydown and in the canvas frame's, not while a field is typed in. Also a command palette row and a line of the shortcuts list.
 
@@ -13,7 +13,7 @@ description: The designer's Pages window (DP20): the Pages button and Ctrl+P, Ad
 - The search "Type a name or an address…": a page's name or address (`_pgPageAddress()`: `/` + saved name, `/` for the home page) holds the words, Turkish letters folded (`_pwFold()`, the tree search's fold, to be merged at DP25).
 - The filters All, Changed (`_pgPageDirty()`: unsaved changes), Draft (only with drafts ready), Recently opened, with their counts (not Recently opened's).
 - The pages by group in strip order, "Other" last (a page of an unknown group counts as Other); a group's head folds it (window only, not stored) and lists 8 rows then "N more pages" while nothing is searched or filtered. Recently opened is one list without heads, latest first, the open page first.
-- A row: changed dot, home or page icon, name, address (" · open" on the open page), the holder's lock and name in the warning colour, the draft pill, the content-change mark (`_pgContentChangeBadge(p, true)`), a locked page's lock (not openable), the three-dot button.
+- A row: changed dot, home or page icon, name, address (" · open" on the open page), the holder's lock and name in the warning colour, the draft pill, the content-change mark (`_pgContentChangeBadge(p, true)`), a locked page's lock (not openable), the three-dot button. A collection's page: its own icon and a lock, or the line of `collection-page-open-line.md`.
 
 ## Which keys and actions?
 - Focus stays in the search box (a combobox, `aria-activedescendant`): Up and Down walk the rows, Enter opens, F2 renames in the row (Enter or leaving commits, Escape keeps; `_pgPageNameSet()`, the strip rename's own setter), Escape clears, then closes.

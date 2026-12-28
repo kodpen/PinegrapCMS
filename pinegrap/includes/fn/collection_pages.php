@@ -644,7 +644,8 @@ function pg_coll_pages_link_detail($list_sid, $collection, $detail)
 
 /**
  * The designer endpoint's sub action collection_pages: op "list" (the
- * collections), "taken" (which addresses are taken), "make" (one thing).
+ * collections), "taken" (which addresses are taken), "folder" (the private
+ * folder a collection's page belongs in), "make" (one thing).
  * Designers only, as adding a page.
  *
  * @param array $request
@@ -661,6 +662,19 @@ function pg_coll_pages_panel($request, $user)
 
     if ($op === 'taken') {
         return array('status' => 'success', 'taken' => (object) pg_coll_pages_taken(isset($request['names']) ? $request['names'] : array()));
+    }
+
+    // The collections' private folder, for the editor to move a collection's
+    // page into; the save writes the move and asks for the page's own rights.
+    if ($op === 'folder') {
+        $folder = pg_coll_pages_folder_id();
+
+        if ($folder <= 0 || !check_edit_access($folder)) {
+            return array('status' => 'error', 'message' => lang('You do not have access to modify this folder.'));
+        }
+
+        return array('status' => 'success', 'folder_id' => $folder,
+            'name' => (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . $folder . "'"));
     }
 
     if ($op === 'make') {
