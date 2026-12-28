@@ -141,7 +141,7 @@
     "Safety questions": "Preguntas de seguridad",
     "Safety training and protective equipment from the first day": "Formación en seguridad y equipo de protección desde el primer día",
     "Safety {var:1} days · cover {var:2} days · dead stock after {var:3} days": "Seguridad {var:1} días · cobertura {var:2} días · existencias sin movimiento tras {var:3} días",
-    "Safety {var:1} days, cover {var:2} days; dead stock after {var:3} days without a sale.": "Seguridad {var:1} días, cobertura {var:2} días; existencias sin movimiento tras {var:3} días sin ventas.",
+    "Safety {var:1} days, cover {var:2} days; dead stock after {var:3} days without a sale or a use in a make.": "Seguridad {var:1} días, cobertura {var:2} días; existencias sin movimiento tras {var:3} días sin ventas ni uso en una elaboración.",
     "Sag and rebound set with you": "Hundimiento y rebote ajustados con usted",
     "Sage": "Salvia",
     "Sage Group ID": "ID de grupo de Sage",
