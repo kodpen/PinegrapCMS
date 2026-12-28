@@ -59,3 +59,51 @@ function test_erp_openings_rows_of_one_name_say_which()
 	pg_assert_contains('>Ayşe Yılmaz</a>', erp_openings_row($account, array(), array(), 'TRY', ''), 'a name of its own stays as it is');
 	pg_assert_contains('erp_account_labels(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php'), 'compared with every account, not with this page alone');
 }
+
+// An invoice of November was added to an opening balance of 31 December that
+// already held it, and the customer owed it twice.
+function test_erp_opening_day_and_the_warning_of_a_document_before_it()
+{
+	$openings = array('account' => array(1 => '2026-12-31'), 'contact' => array());
+
+	pg_assert_same('2026-12-31', erp_opening_covers_day(1, '2026-11-20', $openings), 'before it');
+	pg_assert_same('2026-12-31', erp_opening_covers_day(1, '2026-12-31', $openings), 'on its day');
+	pg_assert_same('', erp_opening_covers_day(1, '2027-01-01', $openings), 'after it');
+	pg_assert_same('', erp_opening_covers_day(2, '2026-11-20', $openings), 'an account without one');
+	pg_assert_same('', erp_opening_covers_day(1, '', $openings), 'no day');
+
+	pg_assert_same('', erp_opening_twice_text('', 'invoice'), 'nothing to say');
+	pg_assert_true(erp_opening_twice_text('2026-12-31', 'invoice') !== erp_opening_twice_text('2026-12-31', 'money'), 'each says what to take back');
+
+	foreach (array('add_erp_manual_invoice.php' => 'invoice', 'edit_erp_invoice_draft.php' => 'invoice', 'add_erp_receipt.php' => 'money', 'erp_bank_statement.php' => 'money') as $file => $what) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains("erp_opening_twice_warning(", $source, $file);
+		pg_assert_contains("'" . $what . "')", $source, $file);
+	}
+}
+
+// Record the N suggested lines posted the payments of December too, which
+// the opening balance had already taken off.
+function test_erp_bank_line_before_the_opening_is_not_suggested()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php');
+
+	$line = function ($id, $day) {
+		return array('id' => $id, 'status' => 'new', 'doc_date' => $day, 'amount' => 100, 'direction' => 'in');
+	};
+	$suggest = function ($line) {
+		return array('account_id' => 1, 'invoice_id' => ($line['id'] === 3) ? 9 : 0, 'reason' => '');
+	};
+	$none = function () {
+		return array();
+	};
+	$open = function () {
+		return '';
+	};
+	$opened = function () {
+		return array('account' => array(1 => '2026-12-31'), 'contact' => array());
+	};
+	$lines = array($line(1, '2026-12-20'), $line(2, '2027-01-02'), $line(3, '2026-12-21'));
+
+	pg_assert_same(array(2, 3), array_keys(erp_bank_statement_suggestions($lines, $suggest, $open, $none, $opened)), 'only the line that closes an invoice of these books stays from before');
+}

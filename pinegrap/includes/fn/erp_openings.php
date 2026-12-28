@@ -872,6 +872,62 @@ function erp_opening_covers_order($order, array $openings)
 }
 
 /**
+ * The day of an account's opening balance when a document of the account is
+ * dated on or before it, so the balance may already hold it.
+ *
+ * @param int        $account_id
+ * @param string     $doc_date  Y-m-d
+ * @param array|null $openings  erp_openings_dates(), null to read them
+ * @return string  Y-m-d, or '' when the document came after it or there is none
+ */
+function erp_opening_covers_day($account_id, $doc_date, $openings = null)
+{
+    if (((int) $account_id <= 0) || ((string) $doc_date === '')) {
+        return '';
+    }
+
+    $openings = is_array($openings) ? $openings : erp_openings_dates($account_id);
+    $opened = (string) ($openings['account'][(int) $account_id] ?? '');
+
+    return (($opened !== '') && ((string) $doc_date <= $opened)) ? $opened : '';
+}
+
+/**
+ * What the screen says after a document dated on or before the opening
+ * balance was written. Pure.
+ *
+ * @param string $opened  erp_opening_covers_day()
+ * @param string $what    'invoice', or 'money' for a receipt or a payment
+ * @return string  Plain text, '' when there is nothing to say
+ */
+function erp_opening_twice_text($opened, $what)
+{
+    if ((string) $opened === '') {
+        return '';
+    }
+
+    return lang(array(
+        'string' => ($what === 'invoice')
+            ? 'This invoice is not dated after the account\'s opening balance of {var:1}. If that balance already holds what was owed for it, it is now counted twice: cancel this invoice.'
+            : 'This movement is not dated after the account\'s opening balance of {var:1}. If that balance was already without this money, it is now counted twice: cancel the movement.',
+        'vars' => prepare_form_data_for_output($opened, 'date', false),
+    ));
+}
+
+/**
+ * erp_opening_twice_text() of one document.
+ *
+ * @param int    $account_id
+ * @param string $doc_date  Y-m-d
+ * @param string $what      'invoice' or 'money'
+ * @return string  Plain text, '' when there is nothing to say
+ */
+function erp_opening_twice_warning($account_id, $doc_date, $what)
+{
+    return erp_opening_twice_text(erp_opening_covers_day($account_id, $doc_date), $what);
+}
+
+/**
  * How many accounts brought in an opening balance of one side by a day, and
  * how much in the home currency.
  *
