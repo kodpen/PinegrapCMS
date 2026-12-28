@@ -167,3 +167,19 @@ function test_workspace_ai_booking_rooms_days_in_words()
 	pg_assert_same('{var:1}: yalnız {var:2} arası açık', $tr['{var:1}: open only {var:2}']);
 	pg_assert_same('{var:1}: tüm gün kapalı', $tr['{var:1}: closed all day']);
 }
+
+// The card of a room that is closed says which bookings it leaves standing,
+// and so does the answer once it is written, for a change without a card.
+function test_workspace_ai_booking_rooms_closed_one_names_its_bookings()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_move.php');
+
+	pg_assert_same('', ws_ai_br_left(null, array('enabled' => false)), 'a new room holds none');
+	pg_assert_same('', ws_booking_move_warning('booking_room', 0, array('name' => 'Room 1')), 'nor one that is only proposed');
+	pg_assert_contains("=== 'booking_room'", pg_test_function_source('ws_booking_move_warning'), 'the card asks');
+	pg_assert_contains('api_booking_room_left(', pg_test_function_source('ws_ai_br_left'), 'the sentence of the route');
+
+	$write = pg_test_function_source('ws_ai_br_write');
+	pg_assert_true(strpos($write, 'ws_ai_br_left(') < strpos($write, 'api_booking_room_save('), 'counted against the room as it was');
+	pg_assert_contains("'told' => array(\$left)", $write);
+}

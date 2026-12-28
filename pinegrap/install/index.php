@@ -9559,6 +9559,8 @@ function get_tables() {
 		'erp_invoice_items',
 		'erp_invoice_recurrences',
 		'erp_invoices',
+		'erp_make_items',
+		'erp_makes',
 		'erp_order_costs',
 		'erp_order_profit',
 		'erp_parasut_log',

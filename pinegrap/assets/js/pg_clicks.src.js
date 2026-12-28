@@ -294,6 +294,29 @@
         return (style.cursor === 'pointer') || /underline/.test(style.textDecorationLine);
     }
 
+    // A heading's or a text's words; '' when they hold a value of the page's
+    // address: a search page's heading says what the visitor typed. A number
+    // of a page or a list (up to three digits) is not taken for typed.
+    function wordsOf(el) {
+        var words = labelOf(el);
+        var text = words.replace(/\s+/g, ' ').toLowerCase();
+        var typed = String((root.location && root.location.search) || '').slice(1).split('&').some(function (pair) {
+            var value = pair.slice(pair.indexOf('=') + 1).replace(/\+/g, ' ');
+
+            try {
+                value = decodeURIComponent(value);
+            } catch (e) {
+                // Compared as it stands.
+            }
+
+            value = value.replace(/\s+/g, ' ').trim().toLowerCase();
+
+            return (value !== '') && !/^\d{1,3}$/.test(value) && (text.indexOf(value) >= 0);
+        });
+
+        return typed ? '' : foldLabel(words);
+    }
+
     // Something that is no link or button, by the same four parts: a picture
     // (its address and alt), a heading, or a text that stands in the element
     // itself. Its words only where the page allows them, and a plain text's
@@ -313,26 +336,53 @@
         var heading = el.closest('h1,h2,h3,h4,h5,h6');
 
         if (heading) {
-            return [areaOf(el), 'title', '', words ? foldLabel(labelOf(heading)) : ''];
+            return [areaOf(el), 'title', '', words ? wordsOf(heading) : ''];
         }
 
         for (var i = 0, nodes = el.childNodes || []; i < nodes.length; i++) {
             if ((nodes[i].nodeType === 3) && /\S/.test(nodes[i].nodeValue)) {
-                return [areaOf(el), 'text', '', (words && linkish(el)) ? foldLabel(labelOf(el)) : ''];
+                return [areaOf(el), 'text', '', (words && linkish(el)) ? wordsOf(el) : ''];
             }
         }
 
         return null;
     }
 
+    // The question a radio button or one of several check boxes answers. The
+    // label of such a box is the answer itself, so it is never read: the
+    // legend of a fieldset that holds this question alone, the name of its
+    // group, else the field's name. '' for a check box that stands alone.
+    function question(el) {
+        var own = attr(el, 'name');
+        var boxes = Array.prototype.filter.call((el.form && el.form.elements) || [], function (one) {
+            return attr(one, 'name') === own;
+        });
+
+        if ((el.type !== 'radio') && ((el.type !== 'checkbox') || (boxes.length < 2))) {
+            return '';
+        }
+
+        var set = el.closest('fieldset');
+        var alone = set && Array.prototype.every.call(set.querySelectorAll('input:not([type="hidden"]),select,textarea'), function (one) {
+            return attr(one, 'name') === own;
+        });
+        var legend = alone ? set.querySelector('legend') : null;
+        var group = el.closest('[role="radiogroup"],[role="group"]');
+        var title = group && root.document.getElementById(attr(group, 'aria-labelledby'));
+
+        return foldLabel(legend ? labelOf(legend) : '') || foldLabel(attr(group, 'aria-label'))
+            || foldLabel(title ? labelOf(title) : '') || foldLabel(own.replace(/\[\]$/, '')) || '?';
+    }
+
     // A form's field by its form's address and its own label, else what it
     // is called on the page. A label that holds a list or a text area is
     // passed over: its text would hold their content.
     function fieldName(el, siteHost) {
-        var label = el.labels && el.labels[0];
+        var asked = question(el);
+        var label = !asked && el.labels && el.labels[0];
         var text = (label && !label.querySelector('select,textarea')) ? labelOf(label) : '';
 
-        text = foldLabel(text) || foldLabel(attr(el, 'aria-label')) || foldLabel(attr(el, 'placeholder')) || foldLabel(attr(el, 'name'));
+        text = asked || foldLabel(text) || foldLabel(attr(el, 'aria-label')) || foldLabel(attr(el, 'placeholder')) || foldLabel(attr(el, 'name'));
 
         return text ? [areaOf(el), 'field', foldUrl(String(attr(el.form, 'action') && el.form.action || ''), siteHost), text] : null;
     }
@@ -394,8 +444,9 @@
         + '[role="button"],[role="link"],[role="tab"],[role^="menuitem"],[role="option"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="treeitem"],'
         + '.leaflet-container,.gm-style';
     // Clicked often in a moment for its own sake: a field and the plus and
-    // minus beside it, a player, a drawing, a slider's arrows.
-    var OFTEN = 'input:not([type="submit"]):not([type="button"]):not([type="image"]),select,textarea,label,summary,audio,video,canvas,[contenteditable],[data-bs-slide],.pg-qty-stepper,.leaflet-container,.gm-style';
+    // minus beside it, a player, a drawing, the arrows of a slider, a
+    // sideways row, a picture viewer or a calendar.
+    var OFTEN = 'input:not([type="submit"]):not([type="button"]):not([type="image"]),select,textarea,label,summary,audio,video,canvas,[contenteditable],[data-bs-slide],[data-slide],[data-pg-scroll],[data-pg-qty-action],[data-vc-arrow],.pgl-overlay,.flex-direction-nav,.slick-arrow,.swiper-button-next,.swiper-button-prev,[role="slider"],.pg-qty-stepper,.leaflet-container,.gm-style';
     var stuck = { r: [], x: [], f: [] };
     var known = {};
     var run = { el: null, at: [] };
@@ -404,6 +455,7 @@
     // moment ends the scroll or leaves the field.
     var moved = 0;
     var forms = [];
+    var names = new WeakMap();
     var formsSent = false;
 
     function note(list, parts) {
@@ -415,15 +467,29 @@
         }
     }
 
+    // Whether an element holds the page or most of it: half of its area.
+    function wraps(node) {
+        var html = doc.documentElement;
+
+        return node.offsetWidth * node.offsetHeight * 2 >= html.scrollWidth * html.scrollHeight;
+    }
+
     // Whether the page's own script listens for a click here: a handler set
     // on the element or a part it is in, or with jQuery, also one handed
-    // down from the document. One added with addEventListener() is not to be
-    // seen; what it changes is.
+    // down from the document. One set on the whole page (a wrapper that closes
+    // the menu) says nothing of the element. One added with
+    // addEventListener() is not to be seen; what it changes is.
     function handled(el) {
-        var jq = root.jQuery || root.software_$;
+        // The site's own copy of jQuery and the software's, each with its own
+        // handlers.
+        return [root.jQuery, root.software_$].some(function (jq) {
+            return handledBy(jq, el);
+        });
+    }
 
+    function handledBy(jq, el) {
         for (var node = el; node; node = node.parentNode) {
-            var outer = (node === doc) || (node === doc.body) || (node === doc.documentElement);
+            var outer = (node === doc) || (node === doc.body) || (node === doc.documentElement) || wraps(node);
             var kept = (jq && jq._data) ? jq._data(node, 'events') : null;
             var list = (kept && kept.click) || [];
 
@@ -548,7 +614,10 @@
         var el = event.target;
         var form = el && el.form;
 
-        if (!form || (event.isTrusted === false) || (doc.activeElement !== el) || (String(form.method).toLowerCase() !== 'post') || leftOut(el)) {
+        // A field the browser filled is not the one the visitor is in. A box,
+        // a slider or a file is only ever set by hand, and Safari gives it no
+        // focus.
+        if (!form || (event.isTrusted === false) || ((doc.activeElement !== el) && !/^(checkbox|radio|range|file)$/.test(el.type)) || (String(form.method).toLowerCase() !== 'post') || leftOut(el)) {
             return;
         }
 
@@ -556,6 +625,12 @@
         var last = forms.filter(function (entry) {
             return entry.form === form;
         })[0];
+
+        // Named at the first thing typed, before the page's own scripts hear
+        // of it: a label can show what was typed or the file picked.
+        if (!names.has(el)) {
+            names.set(el, fieldName(el, host));
+        }
 
         if (filled) {
             forget(form);
@@ -567,7 +642,23 @@
 
     ['submit', 'reset'].forEach(function (type) {
         doc.addEventListener(type, function (event) {
-            forget(event.target);
+            var form = event.target;
+            var last = forms.filter(function (entry) {
+                return entry.form === form;
+            })[0];
+
+            forget(form);
+
+            // A form whose script checks it was not sent when that script held
+            // it back over a field that is still wrong.
+            if (last && (type === 'submit')) {
+                root.setTimeout(function () {
+                    if (event.defaultPrevented && form.querySelector('input:invalid,select:invalid,textarea:invalid')) {
+                        forget(form);
+                        forms.push(last);
+                    }
+                }, 0);
+            }
         }, true);
     });
 
@@ -590,7 +681,7 @@
         if (leaving && !formsSent) {
             formsSent = true;
             forms.slice(0, 5).forEach(function (entry) {
-                note('f', fieldName(entry.el, host));
+                note('f', names.get(entry.el));
             });
         }
 

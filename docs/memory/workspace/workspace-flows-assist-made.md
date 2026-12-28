@@ -5,7 +5,7 @@ description: What the assistant job of a flow box makes (photos, a picture, a ca
 
 ## What can a flow's assistant job make?
 - A drawn picture (draw_picture) and a canvas design (draw_canvas), saved in Files in the name of the person the flow runs for; it searches free photos (find_photos) and reads and changes what it made (read_canvas, edit_canvas); 3D: `-3d.md`. A document (write_document) is a Markdown file named by its title. Code: `includes/workspace/assist_making.php`, tests `tests/workspace_assist_making_test.php` (#21412).
-- Pinegrap AI and the model assistants. Claude's brief names none of it.
+- Pinegrap AI, the model assistants, and Claude and app agents by the job's token (`-tools-api.md`).
 - The tools come by the instruction's words or `load_tools`, as the reading ones do (`workspace-flows-assist-reading.md`).
 
 ## Which settings, and where?

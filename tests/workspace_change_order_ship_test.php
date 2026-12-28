@@ -176,3 +176,69 @@ function test_workspace_change_order_ship_is_offered_to_every_proposer()
 	pg_assert_contains('order (update, ship, ', $claude, 'Claude\'s guide');
 	pg_assert_contains("array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', ", $ai, 'Pinegrap AI\'s propose_change');
 }
+
+// Order 7 goes to two addresses: 70 in Hungary with a box to open first, 71
+// with units on their way.
+function workspace_change_order_ship_test_two_addresses($scene)
+{
+	$code = pg_test_function_text('includes/workspace/bulk_orders.php', 'ws_bulk_orders_does');
+
+	foreach (array('addresses', 'address_label', 'show', 'mail_warning', 'mail_warning_of') as $name) {
+		$code .= "\n" . pg_test_function_text('includes/workspace/change_order_ship.php', 'ws_order_ship_' . $name);
+	}
+
+	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);' . $code . <<<'PHP'
+$rows = array(
+	70 => array('id' => 70, 'first_name' => 'Anna', 'last_name' => 'Nagy', 'company' => '', 'city' => 'Pécs', 'country' => 'HU'),
+	71 => array('id' => 71, 'first_name' => 'Bo', 'last_name' => 'Lee', 'company' => '', 'city' => 'Leeds', 'country' => 'GB'),
+);
+function shop($sql, $row) { preg_match('/SELECT (.*?) FROM/s', $sql, $found); return array_intersect_key($row, array_flip(array_map('trim', explode(',', $found[1])))); }
+function db_items($sql) { return array_map(function ($row) use ($sql) { return shop($sql, $row); }, array_values($GLOBALS['rows'])); }
+function db_item($sql) { return (strpos($sql, 'ship_tos') !== false) ? shop($sql, $GLOBALS['rows'][70]) : array('contact_id' => 0, 'billing_email_address' => 'a@example.test', 'type' => ''); }
+function lang($text) { return $text; }
+function pg_schema_has($table, $column = '') { return true; }
+function pg_person_name($first, $last, $country = '') { return ($country === 'HU') ? "$last $first" : "$first $last"; }
+function ws_order_ship_load() { }
+function pg_order_ship_mark_read($order, $address) { return array('ask' => ($address === 70) ? 'Open the box first.' : '', 'waits' => ($address === 71) ? 2 : 0); }
+function pg_units_waiting_text($count) { return ($count > 0) ? $count . ' units wait.' : ''; }
+function pg_order_shipped_mail_status() { return 'ready'; }
+function pg_order_cancellation_mails_customer($order) { return true; }
+function pg_order_ship_mail_address($order) { return $order['billing_email_address']; }
+function ws_bulk_orders_labels() { return array('ship' => 'Mark as shipped'); }
+function ws_change_show($type, $name, $value, $most) { return (string) $value; }
+PHP
+	. "\nprint json_encode((function () { global \$rows;\n" . $scene . "\n})());");
+}
+
+// The name stands as its country writes it, as on the order's screen.
+function test_workspace_change_order_ship_names_as_the_country_writes_them()
+{
+	$out = workspace_change_order_ship_test_two_addresses('return array(ws_order_ship_show("order", "address_id", 70), array_map("ws_order_ship_address_label", ws_order_ship_addresses(7)));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Nagy Anna, Pécs', array('70 (Nagy Anna)', '71 (Bo Lee)')), $out, json_encode($out));
+}
+
+// A row of many orders ships one address: what waits at another is no word
+// about it.
+function test_workspace_change_order_ship_row_tells_of_its_address_alone()
+{
+	$out = workspace_change_order_ship_test_two_addresses('$does = function ($address) { return ws_bulk_orders_does("ship", array("id" => 7), array(array("name" => "address_id", "to" => $address))); };
+$out = array($does(70), $does(71));
+$rows = array(70 => $rows[70]);
+$out[] = ws_bulk_orders_does("ship", array("id" => 7), array());
+return $out;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'Mark as shipped · Nagy Anna, Pécs · Open the box first. The customer is told by e-mail.',
+		'Mark as shipped · Bo Lee, Leeds · 2 units wait. The customer is told by e-mail.',
+		'Mark as shipped · Open the box first. The customer is told by e-mail.',
+	), $out, json_encode($out, JSON_UNESCAPED_UNICODE));
+}

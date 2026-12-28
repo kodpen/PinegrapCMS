@@ -6,7 +6,7 @@ module: subscriptions
 
 ## Which lines get a subscription row?
 - On a driver gateway in store mode (iyzico with stored-card renewals on, Stripe PaymentIntents) every recurring, priced line of the paid order, whatever its start date (`pg_subscription_checkout_lines()`). The card is registered whenever the cart has a priced recurring line, so today's payment stores it for the later lines too; with nothing to pay today it is saved without a payment.
-- A later line's row: `active`, the card of today's payment or the one saved without it, amount as for any row (line price × quantity + its tax), `next_charge_at` = the first second of `order_items.recurring_start_date` (`pg_subscription_later_start_at()`; 0 for no date, today or earlier).
+- A later line's row: `active`, the card of today's payment or the one saved without it, amount as for any row (line price × quantity + its tax), `next_charge_at` = the first second of `order_items.recurring_start_date` (`pg_subscription_later_start_at()`; 0 for no date, today or earlier). Later than the day the order's total was made, also when the order completes after midnight (`subscriptions-start-day-midnight.md`).
 
 ## Who makes the first charge?
 - The renewal job, on the start date, as any due row (`subscriptions-renewal.md`). The series then runs from the start date, not the order day: `pg_subscription_renewal_plan()` takes the first order's line (`recurring_start_date`, read by `pg_subscription_renewal_first_order()`) and anchors on it when it is after `created_at`.

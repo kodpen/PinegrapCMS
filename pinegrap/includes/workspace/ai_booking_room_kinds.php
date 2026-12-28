@@ -434,6 +434,26 @@ function ws_ai_br_show($type, $name, $value)
 }
 
 /**
+ * What the change of a room or device leaves standing where it can no longer
+ * be used, as Site Settings says it after its save; '' for a new one, a
+ * refused change, or when nothing is booked there.
+ *
+ * @param array|null $record ws_ai_br_record()
+ * @param array      $values
+ * @return string
+ */
+function ws_ai_br_left($record, $values)
+{
+    if (!is_array($record)) {
+        return '';
+    }
+
+    $prepared = ws_ai_br_prepare('booking_room', $record, (array) $values);
+
+    return ($prepared['error'] === '') ? implode(' ', api_booking_room_left($prepared['value'], pg_booking_resources(), time())) : '';
+}
+
+/**
  * Writes a change after its check, as the route does.
  *
  * @param array      $viewer
@@ -468,6 +488,7 @@ function ws_ai_br_write($viewer, $type, $action, $record, $values)
         return array('ok' => true, 'error' => '', 'id' => $id);
     }
 
+    $left = ($action === 'create') ? '' : ws_ai_br_left($record, $values);
     $saved = api_booking_room_save($prepared['value'], time());
 
     if ($saved <= 0) {
@@ -477,7 +498,7 @@ function ws_ai_br_write($viewer, $type, $action, $record, $values)
     ws_change_log(lang(array('string' => ($action === 'create') ? 'Room or device ({var:1}) was created.' : 'Room or device ({var:1}) was changed.',
         'vars' => array((string) ($values['name'] ?? ($record['name'] ?? ''))))));
 
-    return array('ok' => true, 'error' => '', 'id' => $saved);
+    return array('ok' => true, 'error' => '', 'id' => $saved) + (($left !== '') ? array('told' => array($left)) : array());
 }
 
 // The writers ws_change_write() calls by the kind's name; both are

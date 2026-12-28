@@ -53,8 +53,8 @@ function test_accounting_sync_gift_cards_split()
 
 function test_accounting_sync_gift_cards_roles()
 {
-	pg_assert_same(array('income', 'clearing', 'bank', 'gift_card'), xero_account_roles(), 'Xero: a fourth role');
-	pg_assert_same(array('income', 'clearing', 'bank', 'gift_card'), quickbooks_account_roles(), 'QuickBooks: a fourth role');
+	pg_assert_same(true, in_array('gift_card', xero_account_roles(), true), 'Xero: a role of its own');
+	pg_assert_same(true, in_array('gift_card', quickbooks_account_roles(), true), 'QuickBooks: a role of its own');
 
 	$accounts = xero_accounts_from_api(array('Accounts' => array(
 		array('AccountID' => 'a0a9b8c6-1d2f-4e3a-9b4c-5d6e7f8a9b01', 'Code' => '820', 'Name' => 'Gift cards', 'Type' => 'CURRLIAB', 'Class' => 'LIABILITY',

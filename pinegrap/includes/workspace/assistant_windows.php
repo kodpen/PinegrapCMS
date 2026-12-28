@@ -183,9 +183,9 @@ function ws_assistant_window_kinds()
         // reads, inside its box's areas (assist_reading.php), and makes
         // pictures, designs and documents (assist_making.php), pages
         // (assist_design.php), tasks (assist_work.php) and changes over
-        // many records (assist_bulk.php). Claude has no route for
-        // these in a job (ws_assistant_claude_routes()): the job's ways are
-        // Pinegrap AI's and a model assistant's.
+        // many records (assist_bulk.php). Claude and an
+        // app agent run the same tools with the job's token, through
+        // POST /workspace/assist-jobs/{id}/tools (assist_tools_api.php).
         'job'     => $studio + $canvas + array(
             'task_read'    => 'left_out: no task stands behind a job; a task is a record it reads with read_record',
             'channel_read' => 'left_out: no channel stands behind a job; it finds messages with search_messages',

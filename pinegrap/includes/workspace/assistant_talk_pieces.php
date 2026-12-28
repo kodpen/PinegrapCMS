@@ -546,7 +546,7 @@ function ws_talk_video_make($asker, $row, $args)
     $person = array('signed_in' => true, 'id' => (int) $asker['id'], 'role' => (int) ($user['role'] ?? 3), 'member' => false, 'guest' => false);
 
     if (!is_array($user) || !$file || pg_folder_binned((int) $file['folder']) || !pg_folder_view_access((int) $file['folder'], $person)
-        || pg_file_refused((int) $file['id'], $asker)) {
+        || pg_file_refused((int) $file['id'], $asker) || !ws_ai_made_from_open($asker, $row, (int) $file['id'])) {
         return array('error' => 'file is not a canvas the person may open. Nothing was made.');
     }
 

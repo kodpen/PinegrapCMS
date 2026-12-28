@@ -262,11 +262,11 @@ function ws_order_ship_load()
  * The order's shipping addresses, oldest first.
  *
  * @param int $order_id
- * @return array[] id, first_name, last_name, company, city
+ * @return array[] id, first_name, last_name, company, city, country
  */
 function ws_order_ship_addresses($order_id)
 {
-    $rows = db_items("SELECT id, first_name, last_name, company, city FROM ship_tos
+    $rows = db_items("SELECT id, first_name, last_name, company, city, country FROM ship_tos
         WHERE order_id = '" . (int) $order_id . "' ORDER BY id");
 
     return is_array($rows) ? $rows : array();
@@ -410,7 +410,7 @@ function ws_order_ship_show($type, $name, $value)
     }
 
     if (($name === 'address_id') && ((int) $value > 0)) {
-        $address = db_item("SELECT id, first_name, last_name, company, city FROM ship_tos WHERE id = '" . (int) $value . "'");
+        $address = db_item("SELECT id, first_name, last_name, company, city, country FROM ship_tos WHERE id = '" . (int) $value . "'");
 
         return is_array($address) ? ws_order_ship_address_label($address, false) : (string) (int) $value;
     }
@@ -424,9 +424,11 @@ function ws_order_ship_show($type, $name, $value)
  * shop yet.
  *
  * @param int $order_id
+ * @param int $address_id the address that is shipped, 0 for every one of
+ *                        the order's, each named
  * @return string
  */
-function ws_order_ship_mail_warning($order_id)
+function ws_order_ship_mail_warning($order_id, $address_id = 0)
 {
     ws_order_ship_load();
 
@@ -435,7 +437,9 @@ function ws_order_ship_mail_warning($order_id)
     $order = is_array($order) ? $order : array();
 
     $lines = array();
-    $addresses = ws_order_ship_addresses((int) $order_id);
+    $addresses = array_filter(ws_order_ship_addresses((int) $order_id), function ($address) use ($address_id) {
+        return ((int) $address_id <= 0) || ((int) $address['id'] === (int) $address_id);
+    });
 
     foreach ($addresses as $address) {
         $mark = pg_order_ship_mark_read((int) $order_id, (int) $address['id']);

@@ -148,6 +148,60 @@ function pg_visitor_page_answer($answer, $site)
    ------------------------------------------------------------------------ */
 
 /**
+ * The names the lists of a designed page give their own parts of its address:
+ * the page number's and the filters that read their value there.
+ *
+ * @param array $widgets pg_sw_page_widgets()
+ * @return string[]
+ */
+function pg_visitor_page_list_names($widgets)
+{
+    $names = array();
+
+    foreach ($widgets as $widget) {
+        $cfg = is_array($widget['cfg'] ?? null) ? $widget['cfg'] : array();
+        $names[] = pg_sw_url_param_name($cfg['page_param'] ?? '');
+
+        foreach (is_array($cfg['filters'] ?? null) ? $cfg['filters'] : array() as $filter) {
+            $names[] = (is_array($filter) && (($filter['dynamic_value'] ?? '') === 'url parameter'))
+                ? pg_sw_url_param_name($filter['dynamic_value_attribute'] ?? '') : '';
+        }
+    }
+
+    return array_values(array_unique(array_filter($names, 'strlen')));
+}
+
+/**
+ * The part of an address's query a page is read with: the record, and what
+ * its lists and calendar read to search, filter, sort and turn a page. The
+ * rest (a token, a signature, another person's order) never goes with a
+ * read. Pure.
+ *
+ * @param array    $query name => text
+ * @param string[] $own   pg_visitor_page_list_names()
+ * @return array get; left: the names left out, '' for one that is no name (a
+ *               campaign's mark is not counted)
+ */
+function pg_visitor_page_query($query, $own)
+{
+    $known = array('r', 'id', 'recurrence_number', 'page_number', 'query', 'cat', 'pmin', 'pmax', 'stock', 'sort', 'date', 'view', 'calendar_id', 'comments_page');
+    $get = array();
+    $left = array();
+
+    foreach ($query as $name => $value) {
+        $name = (string) $name;
+
+        if (in_array($name, $known, true) || in_array($name, $own, true) || preg_match('/^(sw)?\d{1,10}_(query|page_number|browse_field_id|browse_filter)$/D', $name)) {
+            $get[$name] = $value;
+        } elseif (($name !== 'page') && (strpos($name, 'utm_') !== 0)) {
+            $left[] = preg_match('/^[A-Za-z0-9_-]{1,40}$/D', $name) ? $name : '';
+        }
+    }
+
+    return array('get' => $get, 'left' => $left);
+}
+
+/**
  * Whether a classic page of this type draws without its visitor's own steps
  * (an order, an account, a link from an e-mail). Pure but for the two lists.
  *
@@ -195,7 +249,8 @@ function pg_visitor_page_draw($ask)
 
     $name = (string) $page['page_name'];
     $sub = trim((string) $ask['sub'], '/');
-    $get = array_intersect_key($ask['get'], array('r' => 1, 'id' => 1, 'page_number' => 1));
+    // What pg_visitor_page_query() let through, signed by this site.
+    $get = $ask['get'];
     $sample = '';
     $properties = array();
 
@@ -216,7 +271,7 @@ function pg_visitor_page_draw($ask)
         if ($to !== '') {
             return array('state' => 'moved', 'to' => $to);
         }
-    } elseif (($sub === '') && !$get) {
+    } elseif (($sub === '') && !isset($get['r']) && !isset($get['id'])) {
         // A classic page of one record, asked for by its own name: an event
         // or a product on sale stands in; a submission never does.
         $context = in_array($page['page_type'], array('calendar event view', 'catalog detail'), true)

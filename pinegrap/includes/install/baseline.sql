@@ -2938,6 +2938,33 @@ CREATE TABLE `erp_invoices` (
   KEY `idx_late_fee` (`account_id`,`late_fee_through`),
   KEY `idx_parent_invoice` (`parent_invoice_id`,`doc_type`,`status`,`grand_total`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `erp_make_items` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `make_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `product_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `direction` enum('out','in') NOT NULL DEFAULT 'out',
+  `product_name` varchar(255) NOT NULL DEFAULT '',
+  `quantity` decimal(15,4) NOT NULL DEFAULT 0.0000,
+  `cost_total` bigint(20) NOT NULL DEFAULT 0,
+  `sort` smallint(5) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_make` (`make_id`,`sort`),
+  KEY `idx_product` (`product_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `erp_makes` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `make_date` date NOT NULL DEFAULT '0000-00-00',
+  `status` enum('done','cancelled') NOT NULL DEFAULT 'done',
+  `share_by` enum('quantity','weight') NOT NULL DEFAULT 'quantity',
+  `note` varchar(255) NOT NULL DEFAULT '',
+  `cancel_reason` varchar(255) NOT NULL DEFAULT '',
+  `created_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `cancelled_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `cancelled_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_date` (`make_date`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_order_costs` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -3164,7 +3191,7 @@ CREATE TABLE `erp_stock_moves` (
   `product_id` int(10) unsigned NOT NULL DEFAULT 0,
   `invoice_id` int(10) unsigned NOT NULL DEFAULT 0,
   `line_id` int(10) unsigned NOT NULL DEFAULT 0,
-  `kind` enum('purchase','sale','purchase_return','sales_return','cancel') NOT NULL DEFAULT 'purchase',
+  `kind` enum('purchase','sale','purchase_return','sales_return','cancel','make_out','make_in','make_undo') NOT NULL DEFAULT 'purchase',
   `direction` enum('in','out') NOT NULL DEFAULT 'in',
   `quantity` decimal(15,4) NOT NULL DEFAULT 0.0000,
   `cost_total` bigint(20) NOT NULL DEFAULT 0,
@@ -5493,6 +5520,8 @@ CREATE TABLE `products` (
   `maximum_quantity_days` smallint(5) unsigned NOT NULL DEFAULT 0,
   `withdrawal_exempt` varchar(16) NOT NULL DEFAULT '',
   `image_alt` varchar(255) NOT NULL DEFAULT '',
+  `content_amount` decimal(12,4) DEFAULT NULL,
+  `content_unit` varchar(16) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),
