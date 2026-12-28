@@ -1582,6 +1582,21 @@
         return out;
     }
 
+    // A field went from one value to another by a fill or its Undo, not by
+    // the person: the looks made before it, whose answers are still to
+    // come, hold the new one.
+    function moved(ref, from, to) {
+        Object.keys(looks).forEach(function (id) {
+            var look = looks[id];
+
+            Object.keys(look.els).forEach(function (key) {
+                if ((look.els[key] === ref.el) && (look.was[key] !== undefined) && same(look.was[key], from)) {
+                    look.was[key] = to;
+                }
+            });
+        });
+    }
+
     function run(job) {
         var fill = job.fill;
         var column = job.column;
@@ -1769,6 +1784,7 @@
             job.refs = {};
             Object.keys(got).concat(job.also).forEach(function (key) {
                 job.refs[key] = now[key];
+                moved(now[key], before[key], job.after[key]);
             });
             job.marks = {};
             job.rows.forEach(function (row) {
@@ -1935,6 +1951,9 @@
             keys.forEach(function (key) {
                 if (now[key]) {
                     adoptRef(now[key]);
+                    if (!theirs.hasOwnProperty(key)) {
+                        moved(now[key], job.after[key], raw(now[key]));
+                    }
                 }
             });
             job.needed = needed;

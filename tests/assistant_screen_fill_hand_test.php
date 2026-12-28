@@ -228,3 +228,32 @@ function test_assistant_screen_fill_hand_undo_later()
 	pg_assert_same('FILLED 1a: old → AIUNSAVED · UndoSTUCK a', $got['other']);
 	pg_assert_same(array('done', 'done'), $got['said']);
 }
+
+// Two lines sent one after another: the second answer changes what the first
+// one wrote, which is no change of the person's; theirs still is, and Undo
+// is followed too.
+function test_assistant_screen_fill_hand_two_answers()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "1"), b = P.field("b", "b0"), c = P.field("c", "c0");
+		const one = P.look(), two = P.look(), three = P.look();
+		const first = P.fill(one, [["a", "10"], ["b", "B"], ["c", "C"]]);
+		await P.done(first);
+		b.value = "mine";
+		const second = P.fill(two, [["a", "12"], ["b", "BB"]]);
+		const out = {second: await P.done(second), now: [a.value, b.value]};
+		await P.undo(second);
+		await P.undo(first);
+		out.back = [a.value, c.value];
+		out.third = await P.done(P.fill(three, [["c", "CC"]]));
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('12', 'mine'), $got['now']);
+	pg_assert_same('FILLED 1a: 10 → 12LEFT 1b: touchedUNSAVED · Undo', $got['second']);
+	pg_assert_same(array('1', 'c0'), $got['back']);
+	pg_assert_same('FILLED 1c: c0 → CCUNSAVED · Undo', $got['third']);
+}
