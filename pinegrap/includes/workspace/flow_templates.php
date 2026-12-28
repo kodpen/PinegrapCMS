@@ -995,6 +995,20 @@ function ws_flow_template_need_module($need)
 }
 
 /**
+ * Whether an event of another area's record (a calendar, a form, a contact)
+ * is there only while the online store is on, as ws_events_catalog() lists
+ * them. ws_flow_template_need_module() names the module whose own record an
+ * event is about; these are not about an order. Pure.
+ *
+ * @param string $event
+ * @return bool
+ */
+function ws_flow_template_store_event($event)
+{
+    return preg_match('/^(?:form\.paid|application\..+|calendar_event\..+|calendar_day\.closed|ticket\.checked_in|customer\.(?:rhythm_stage_changed|reorder_due)|referral\.rewarded)$/', (string) $event) === 1;
+}
+
+/**
  * The one sentence a template that cannot be used on this site shows: what
  * must be turned on, set up or made to use it.
  *
@@ -1100,6 +1114,7 @@ function ws_flow_template_usable($template, $fill)
             }
 
             $module = ws_flow_template_need_module($need);
+            $module = (($module === '') && ws_flow_template_store_event($key)) ? 'store' : $module;
             $code = (($module !== '') && array_key_exists($module, $modules) && empty($modules[$module])) ? $module : 'update';
         }
 

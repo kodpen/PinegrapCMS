@@ -159,6 +159,7 @@
     "E-mail: Text": "E-posta: Metin",
     "E-mail: Text and Button": "E-posta: Metin ve Düğme",
     "E-mail: Two Columns": "E-posta: İki Sütun",
+    "E-mail: {{trigger.email|–}}": "E-posta: {{trigger.email|–}}",
     "E-mailed Code": "E-postayla Gelen Kod",
     "E-mails": "E-postalar",
     "E-mails a day, from {var:1} to {var:2}. Past it the application keeps drafts until the next day.": "Günlük e-posta sayısı, {var:1} ile {var:2} arası. Aşılınca uygulama ertesi güne kadar taslak bırakır.",
