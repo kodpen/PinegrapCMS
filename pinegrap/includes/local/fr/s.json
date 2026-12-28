@@ -4500,6 +4500,7 @@
     "Signed-in guests see the directory from their account.": "Les clients connectés voient l’annuaire depuis leur compte.",
     "Signed-in learners see the directory from their account.": "Les apprenants connectés voient l’annuaire depuis leur compte.",
     "Signed-in members like comments; a visitor is asked to sign in. Every comments widget on a page must have it on.": "Les membres connectés aiment des commentaires ; un visiteur est invité à se connecter. L’option doit être activée dans chaque widget de commentaires d’une page.",
+    "Signed-in members like the record; a visitor is asked to sign in. Click inside the layout and add the \"{var}\" part from the Components list.": "Les membres connectés aiment l’enregistrement ; un visiteur est invité à se connecter. Cliquez dans la mise en page et ajoutez l’élément « {var} » depuis la liste Composants.",
     "Signed-in members see the directory from their account.": "Les membres connectés voient l’annuaire depuis leur compte.",
     "Signed-in owners see the directory from their account.": "Les propriétaires connectés voient l’annuaire depuis leur compte.",
     "Signed-in parents see the directory from their account.": "Les parents connectés voient l’annuaire depuis leur compte.",

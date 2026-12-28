@@ -6852,6 +6852,7 @@
     "The last day is before the first day.": "Der letzte Tag liegt vor dem ersten Tag.",
     "The last day is not valid.": "Der letzte Tag ist nicht gültig.",
     "The last day it counts. Empty: no end.": "Der letzte Tag, an dem sie gilt. Leer: kein Ende.",
+    "The last day members can like a record or take a like back, in the site's time zone. After it the page says that voting has ended and the number stays. Empty: no end.": "Der letzte Tag, an dem Mitglieder einen Datensatz liken oder ein Like zurücknehmen können, in der Zeitzone der Website. Danach meldet die Seite, dass die Abstimmung beendet ist, und die Zahl bleibt. Leer: kein Ende.",
     "The last day must be a date in the future, or left empty.": "Der letzte Tag muss ein Datum in der Zukunft sein oder leer bleiben.",
     "The last day of the link cannot be in the past.": "Der letzte Tag des Links darf nicht in der Vergangenheit liegen.",
     "The last day of the right of withdrawal is known": "Der letzte Tag des Widerrufsrechts ist bekannt",

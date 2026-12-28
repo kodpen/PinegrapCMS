@@ -65,6 +65,38 @@ function test_record_likes_a_page_without_the_switch_takes_no_like()
 	pg_assert_true(pg_record_likes_switch(array('regionType' => 'form_item_view', 'likes' => true)), 'on');
 }
 
+function test_record_likes_the_last_day_holds_to_its_end_in_the_sites_time_zone()
+{
+	$zone = date_default_timezone_get();
+	$cfg = array('likes' => true, 'likes_until' => '2026-12-30');
+
+	foreach (array('Europe/Istanbul', 'America/Los_Angeles') as $site) {
+		date_default_timezone_set($site);
+		pg_assert_false(pg_record_likes_ended($cfg, mktime(0, 0, 0, 12, 30, 2026)), $site . ': the day begins');
+		pg_assert_false(pg_record_likes_ended($cfg, mktime(23, 59, 59, 12, 30, 2026)), $site . ': its last second');
+		pg_assert_true(pg_record_likes_ended($cfg, mktime(0, 0, 0, 12, 31, 2026)), $site . ': the next midnight');
+	}
+
+	date_default_timezone_set($zone);
+
+	foreach (array(null, '', 'soon', '2020-02-31', '2020-1-1', "2020-01-01\n", 20200101, array('2020-01-01')) as $none) {
+		pg_assert_false(pg_record_likes_ended(array('likes_until' => $none)), 'no end: ' . json_encode($none));
+	}
+
+	pg_assert_false(pg_record_likes_ended(array('likes' => true)), 'a widget from before the setting');
+}
+
+function test_record_likes_after_the_last_day_nobody_likes_or_takes_back()
+{
+	pg_assert_same('ended', pg_record_like_refusal(record_likes_test_facts(array('likes_ended' => true))));
+	pg_assert_same('off', pg_record_like_refusal(record_likes_test_facts(array('likes_ended' => true, 'likes_on' => false))));
+	pg_assert_same('not_found', pg_record_like_refusal(record_likes_test_facts(array('likes_ended' => true, 'may_read' => false))), 'a record the member may not see says nothing of the vote');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_likes.php');
+	pg_assert_contains("\$facts['likes_ended'] = is_array(\$widget) && pg_record_likes_ended(\$widget['cfg']);", $source);
+	pg_assert_contains("'ended' => array(lang('Voting has ended.'), 403)", file_get_contents(PG_FUNCTIONS_DIR . '/record_like.php'));
+}
+
 function test_record_likes_a_member_never_likes_their_own_record()
 {
 	pg_assert_same('own', pg_record_like_refusal(record_likes_test_facts(array('user_id' => 9))), 'the sender');

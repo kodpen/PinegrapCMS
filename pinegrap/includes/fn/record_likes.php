@@ -27,6 +27,8 @@
 //                                            asks a visitor to sign in
 //   text   record_like_count                 how many members like it
 //   shown when record_has_likes, record_liked_by_me
+// After the widget's last day (likes_until) nobody likes or takes a like
+// back: the control's place says that the voting has ended, the number stays.
 // assets/js/pg_record_like.js sends the like in place; a button works
 // without it. A Form List View prints record_like_count on its cards and
 // orders by it (pg_sw_counter_order_sql()).
@@ -53,10 +55,12 @@ function pg_record_likes_ready()
  * - sign_in: no account (user_id is not an int above 0).
  * - not_found: no record, or a page or record the member may not see.
  * - off: the page's record view does not take likes.
+ * - ended: the last day of the page's record view is over.
  * - own: the member sent the record.
  *
  * @param mixed $facts user_id (int), record (row: id, user_id; null for
- *                     none), likes_on (bool), may_read (bool)
+ *                     none), likes_on (bool), likes_ended (bool),
+ *                     may_read (bool)
  * @return string
  */
 function pg_record_like_refusal($facts)
@@ -81,6 +85,10 @@ function pg_record_like_refusal($facts)
         return 'off';
     }
 
+    if (!empty($facts['likes_ended'])) {
+        return 'ended';
+    }
+
     if (isset($record['user_id']) && ((int) $record['user_id'] === $user_id)) {
         return 'own';
     }
@@ -102,10 +110,30 @@ function pg_record_likes_switch($cfg)
 }
 
 /**
+ * Whether the last day a record view takes likes on is over: its option
+ * likes_until (YYYY-MM-DD), a day in the site's time zone, holds through the
+ * end of that day. Empty, or no day of the calendar, sets no end.
+ *
+ * @param mixed    $cfg the form_item_view widget's system_region_config
+ * @param int|null $now the moment asked for, null for this one
+ * @return bool
+ */
+function pg_record_likes_ended($cfg, $now = null)
+{
+    $until = (is_array($cfg) && isset($cfg['likes_until']) && is_string($cfg['likes_until'])) ? $cfg['likes_until'] : '';
+
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $until, $day) || !checkdate((int) $day[2], (int) $day[3], (int) $day[1])) {
+        return false;
+    }
+
+    return date('Y-m-d', ($now === null) ? time() : (int) $now) > $until;
+}
+
+/**
  * What pg_record_like_refusal() is asked for a record on a page and the
  * member signed in now: whether the page's record view shows them the record
  * (the page's view access, the widget's access setting and record filters)
- * and takes likes. A record staff see only as a preview of one that is not
+ * and takes likes, and until when. A record staff see only as a preview of one that is not
  * live is not shown.
  *
  * @param int $page_id   the page the like is given on
@@ -120,6 +148,7 @@ function pg_record_like_facts($page_id, $record_id)
         'user_id' => $signed_in ? $user_id : 0,
         'record' => null,
         'likes_on' => false,
+        'likes_ended' => false,
         'may_read' => false,
     );
 
@@ -144,6 +173,7 @@ function pg_record_like_facts($page_id, $record_id)
     $facts['record'] = $context['form'];
     $facts['may_read'] = ($context['visible'] === true);
     $facts['likes_on'] = is_array($widget) && pg_record_likes_switch($widget['cfg']);
+    $facts['likes_ended'] = is_array($widget) && pg_record_likes_ended($widget['cfg']);
 
     return $facts;
 }
@@ -250,7 +280,8 @@ function pg_record_likes_forget_user($user_id)
 
 /**
  * How a Form Item View draws its like: 'press' for a member signed in,
- * 'sign_in' for a visitor, '' when it draws none (the switch is off, an
+ * 'sign_in' for a visitor, 'ended' for everybody once its last day is over,
+ * '' when it draws none (the switch is off, an
  * e-mail, the search index, a widget the door would not ask because the
  * page's first record view is another one, no table yet).
  *
@@ -273,6 +304,12 @@ function pg_record_like_mode($cfg, $widget_id, $page_id, $email)
         return '';
     }
 
+    // A stored copy of the page ends with the site's day (pg_page_cache_ends()),
+    // so none shows the control after it.
+    if (pg_record_likes_ended($cfg)) {
+        return 'ended';
+    }
+
     return (defined('USER_LOGGED_IN') && (USER_LOGGED_IN == true) && defined('USER_ID') && ((int) USER_ID > 0)) ? 'press' : 'sign_in';
 }
 
@@ -286,14 +323,16 @@ function pg_record_like_mode($cfg, $widget_id, $page_id, $email)
  * pg_record_like_finish() reads; an element bound to the count is marked
  * for the script and is not cut out while there is no like yet. A control
  * inside another form or inside a list of the record's has no place and
- * goes.
+ * goes. With 'ended' the first control's place says that the voting has
+ * ended, whatever condition the control had, and the others go.
  *
  * @param array  $node
  * @param string $mode    pg_record_like_mode()
  * @param int    $page_id
  * @param bool   $placed  false below a form or a list
+ * @param bool   $said    the end of the voting stands in the tree already
  */
-function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true)
+function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said = false)
 {
     static $marks = 0;
 
@@ -319,7 +358,7 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true)
         $bindings = (isset($child['props']['_bindings']) && is_array($child['props']['_bindings'])) ? $child['props']['_bindings'] : array();
         $condition = isset($bindings['eo_visible_if']) ? $bindings['eo_visible_if'] : '';
         $form = isset($child['type'], $child['props']['tag']) && ($child['type'] === 'semantic') && (strtolower((string) $child['props']['tag']) === 'form');
-        pg_record_like_bindings($child, $mode, $page_id, $placed && !$form && !pg_sw_list_is_sourced($child));
+        pg_record_like_bindings($child, $mode, $page_id, $placed && !$form && !pg_sw_list_is_sourced($child), $said);
 
         $conditional = ($mode !== '') && in_array($condition, array('record_has_likes', 'record_liked_by_me'), true);
 
@@ -328,7 +367,17 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true)
         }
 
         if (isset($bindings['action']) && ($bindings['action'] === 'record_like')) {
-            $child = (($mode !== '') && $placed) ? pg_record_like_control($child, $mode, $page_id) : null;
+            if ($mode === 'ended') {
+                if ($said || !$placed || (pg_record_like_control($child, 'press', $page_id) === null)) {
+                    continue;
+                }
+
+                $said = true;
+                $conditional = false;
+                $child = $html('<span class="pg-record-likes-ended small text-body-secondary">' . h(lang('Voting has ended.')) . '</span>');
+            } else {
+                $child = (($mode !== '') && $placed) ? pg_record_like_control($child, $mode, $page_id) : null;
+            }
 
             if ($child === null) {
                 continue;
