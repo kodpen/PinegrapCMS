@@ -336,3 +336,25 @@ JS
 	pg_assert_contains("self.takeQuestions(data.question_stack || null);\n                self.questionsOpened();", $js);
 	pg_assert_contains('draft.channelId = self.channel.id;', workspace_question_cards_test_method('questionCardNode'));
 }
+
+// A card that comes by itself under the pointer, or changes its words there,
+// takes no press for a moment: nobody answers what they could not read.
+function test_workspace_question_cards_come_quiet_with_new_words()
+{
+	$result = workspace_question_cards_test_run(array('questionIsNew'), <<<'JS'
+function asks(id, mark) { return {poll_id: id, message: {poll: {words_mark: mark}}}; }
+view.stack = {asks: ''};
+var out = [];
+[asks(1, 'a'), asks(1, 'a'), asks(1, 'b'), null, asks(1, 'b'), asks(2, 'c'), asks(2, 'c')].forEach(function (one) {
+    out.push(view.questionIsNew(one));
+});
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (is_array($result)) {
+		pg_assert_same(array(true, false, true, false, true, true, false), $result, 'the first, reworded, folded, opened again, the next');
+	}
+
+	pg_assert_contains('if (fresh || motion) {', workspace_question_cards_test_method('drawQuestions'));
+}

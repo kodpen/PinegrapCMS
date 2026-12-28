@@ -521,7 +521,7 @@ window.pgQuestionStack = function (kit) {
         // so Tab meets it before the box.
         questionHolder: function () {
             var self = this;
-            var stack = { host: el('div', 'ws-qs-host'), pane: self.pane, root: null, sheet: null, line: null, signature: '', drawn: null, wide: self.questionsWide(), low: false, held: false, room: 0, scrolledAt: 0, quietUntil: 0 };
+            var stack = { host: el('div', 'ws-qs-host'), pane: self.pane, root: null, sheet: null, line: null, signature: '', drawn: null, wide: self.questionsWide(), low: false, held: false, room: 0, scrolledAt: 0, quietUntil: 0, asks: '' };
 
             self.stack = stack;
 
@@ -1051,6 +1051,16 @@ window.pgQuestionStack = function (kit) {
             return this.plain(item.message.html) || t('poll_question');
         },
 
+        // Does the open card now ask something the reader has not had before
+        // them: another question, or the same one in other words?
+        questionIsNew: function (item) {
+            var asks = item ? item.poll_id + ':' + item.message.poll.words_mark : '';
+            var fresh = (asks !== '') && (asks !== this.stack.asks);
+
+            this.stack.asks = asks;
+            return fresh;
+        },
+
         // The stack as things stand now: one line while folded, else the card
         // in front over a thin layer for each further question, four in all
         // at most. The card is drawn again only when it changed, so a look
@@ -1146,6 +1156,8 @@ window.pgQuestionStack = function (kit) {
                 }
             }
 
+            var fresh = self.questionIsNew(folded ? null : item);
+
             if (stack.signature !== signature) {
                 var active = held ? document.activeElement : null;
                 var key = active ? active.getAttribute('data-ws-qs') : '';
@@ -1186,10 +1198,14 @@ window.pgQuestionStack = function (kit) {
 
             self.placeQuestions(next.at, total);
 
-            // The next card comes under the pointer that answered the last
-            // one: the second press of a double click is not its answer.
-            if (motion) {
+            // A card comes under a pointer meant for something else: the next
+            // one after an answer (the second press of a double click is not
+            // its answer), a new one, or this one in other words.
+            if (fresh || motion) {
                 stack.quietUntil = Date.now() + 400;
+            }
+
+            if (motion) {
                 playMotion(stack.root.querySelector('.ws-qs-card, .ws-qs-fold'), 'ws-qs-in');
 
                 if (motion === 'answered') {
