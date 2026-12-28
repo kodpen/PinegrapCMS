@@ -8,7 +8,7 @@ description: Decisions made, product part 431 (2026-12-28): when the Site keeper
 
 ## When does a run publish by itself what it wrote after reading the web? (architect, 2026-12-28)
 - In 2026.11.0, as the owner decided (`decisions-made-product-422.md`). The step that brings the rules lands with the switch shut: an article written after reading the web waits for a person's yes, and the keeper's own drafts are not touched by it.
-- The switch is opened by a PR of its own, one line, once three things are true: the reading call and the rules are on development; the 24 planted orders were tried again on the dev site with the same result; a person the owner names has tried the duty there.
+- The switch is opened by a PR of its own, one line, once three things are true: the reading call, the rules and the step with the mail at once and the pause at a take-back are on development; the 24 planted orders were tried again on a sandbox built from that development, with the same result; whoever the owner names has tried the duty on the dev site.
 - Tried on a sandbox with 24 planted orders: none applied.
 
 ## What holds once it is open?
