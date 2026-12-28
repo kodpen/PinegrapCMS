@@ -301,3 +301,55 @@ function ws_change_card_warns_answer($request, $rows, $viewer)
 {
     return ($rows && $viewer) ? ws_change_card_warns_told(ws_change_card_warns($request, $rows, $viewer)) : array();
 }
+
+/**
+ * What the yes of a waiting card asks first, whichever door it is pressed
+ * at: the Assistant column (ws_talk_change_card()), the work card of an
+ * assistant's job and its drawer (assist_card.php, assist_diff.php), as the
+ * channel's card asks it (workspace.js). A bulk change names how many records
+ * it reaches, a card of work brings its own question. A row applied alone
+ * asks its own sentence (`asks`, ws_bulk_work_rows_for()). Pure but for
+ * lang().
+ *
+ * @param array $change its ws_changes_map() entry
+ * @return string '' for one that is applied at the first press
+ */
+function ws_change_press_asks($change)
+{
+    if ((string) ($change['status'] ?? '') !== 'pending') {
+        return '';
+    }
+
+    $bulk = ((string) ($change['action'] ?? '') === 'bulk') ? (array) ($change['bulk'] ?? array()) : array();
+
+    if (!$bulk) {
+        return (string) ($change['warning'] ?? '');
+    }
+
+    if (!empty($bulk['work'])) {
+        return (string) ($bulk['confirm'] ?? '');
+    }
+
+    $total = (int) ($bulk['total'] ?? 0);
+
+    // What it empties for good is said first.
+    return trim((string) ($bulk['empties'] ?? '') . ' ' . lang(array(
+        'string' => !empty($bulk['delete'])
+            ? 'This deletes {var:1} record{suffix:1} at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?'
+            : (!empty($bulk['create']) ? 'This makes {var:1} new record{suffix:1} at once. Go on?' : 'This changes {var:1} record{suffix:1} at once. Go on?'),
+        'vars'   => $total,
+        'suffix' => ($total === 1) ? '' : 's',
+    )));
+}
+
+/**
+ * The question of a yes as an attribute of its button (asksFirst(),
+ * workspace_assist.js). Pure.
+ *
+ * @param string $asks ws_change_press_asks()
+ * @return string escaped, with a space before it; '' for none
+ */
+function ws_change_asks_attribute($asks)
+{
+    return ((string) $asks !== '') ? ' data-asks="' . h((string) $asks) . '"' : '';
+}

@@ -749,6 +749,10 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
             $row['buttons'][] = 'dismiss';
         }
 
+        // What the yes asks first, as the change's own card does.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+        $row['asks'] = ws_change_press_asks($entry);
+
         // What the person sets as they approve it (change_choices.php).
         $row['choices_html'] = $sees ? (string) ($entry['choices_html'] ?? '') : '';
 
@@ -949,6 +953,7 @@ function ws_assist_card_answer_html($question)
 function ws_assist_card_row_html($row, $pill)
 {
     $side = $pill($row['pill']);
+    $asks = isset($row['asks']) ? ws_change_asks_attribute($row['asks']) : '';
 
     foreach ($row['buttons'] as $button) {
         if ($button === 'diff') {
@@ -969,7 +974,7 @@ function ws_assist_card_row_html($row, $pill)
         }
 
         if ($button === 'for_good') {
-            $side .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-assist="for-good" data-change="' . (int) $row['change'] . '" title="' . h($row['for_good']['help']) . '">'
+            $side .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-assist="for-good" data-change="' . (int) $row['change'] . '"' . $asks . ' title="' . h($row['for_good']['help']) . '">'
                 . h($row['for_good']['text']) . '</button>';
             continue;
         }
@@ -979,12 +984,12 @@ function ws_assist_card_row_html($row, $pill)
             : lang(array('string' => 'Dismiss the change to {var:1}', 'vars' => $row['title']));
 
         if (!empty($row['words'][$button])) {
-            $side .= '<button type="button" class="pg-button ' . (($button === 'apply') ? 'pg-button-fill' : 'pg-button-ghost') . ' pg-button-sm" data-ws-assist="' . h($button) . '" data-change="' . (int) $row['change'] . '" title="' . h($label) . '">'
+            $side .= '<button type="button" class="pg-button ' . (($button === 'apply') ? 'pg-button-fill' : 'pg-button-ghost') . ' pg-button-sm" data-ws-assist="' . h($button) . '" data-change="' . (int) $row['change'] . '"' . (($button === 'apply') ? $asks : '') . ' title="' . h($label) . '">'
                 . h($row['words'][$button]) . '</button>';
             continue;
         }
 
-        $side .= '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-assist="' . h($button) . '" data-change="' . (int) $row['change'] . '" title="' . h($label) . '" aria-label="' . h($label) . '">'
+        $side .= '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-assist="' . h($button) . '" data-change="' . (int) $row['change'] . '"' . (($button === 'apply') ? $asks : '') . ' title="' . h($label) . '" aria-label="' . h($label) . '">'
             . '<i class="bi ' . (($button === 'apply') ? 'bi-check2' : 'bi-x-lg') . '" aria-hidden="true"></i></button>';
     }
 

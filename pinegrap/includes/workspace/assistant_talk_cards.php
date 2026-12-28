@@ -847,7 +847,7 @@ function ws_talk_change_card($change, $icon)
         $note = trim((string) ($change['note'] ?? '') . ' ' . (string) $bulk['said']);
 
         foreach ($rows as $index => $row) {
-            $rows[$index] += array_intersect_key($fields[$index], array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1));
+            $rows[$index] += array_intersect_key($fields[$index], array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1, 'asks' => 1));
         }
 
         $more = max(0, (int) $bulk['total'] - count($rows));
@@ -872,23 +872,7 @@ function ws_talk_change_card($change, $icon)
         $note = lang(array('string' => 'Runs with your own account on @{var:1}.', 'vars' => (string) ($change['account']['alias'] ?? '')));
     }
 
-    // Apply asks once more, as a channel's card does: with the card's own
-    // warning, or naming how many records a bulk change reaches.
-    $confirm = (string) ($change['warning'] ?? '');
-
-    if ($work) {
-        $confirm = (string) $bulk['confirm'];
-    } elseif ($bulk) {
-        $confirm = lang(array(
-            'string' => !empty($bulk['delete'])
-                ? 'This deletes {var:1} record{suffix:1} at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?'
-                : (!empty($bulk['create']) ? 'This makes {var:1} new record{suffix:1} at once. Go on?' : 'This changes {var:1} record{suffix:1} at once. Go on?'),
-            'vars'   => (int) ($bulk['total'] ?? 0),
-            'suffix' => ((int) ($bulk['total'] ?? 0) === 1) ? '' : 's',
-        ));
-        // What it empties for good is said first.
-        $confirm = trim((string) ($bulk['empties'] ?? '') . ' ' . $confirm);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
 
     return array(
         'id'          => (int) ($change['id'] ?? 0),
@@ -938,7 +922,8 @@ function ws_talk_change_card($change, $icon)
         // A bulk change and an MCP call are each decided on their own card,
         // never by "Apply all".
         'alone'       => !empty($change['alone']) || $bulk || $mcp,
-        'confirm'     => ($status === 'pending') ? $confirm : '',
+        // Asked before Apply, as a channel's card asks.
+        'confirm'     => ws_change_press_asks($change),
         // The two answers of a change that is asked every time, in place of
         // Apply and Dismiss.
         'yes'         => (string) ($change['words']['apply'] ?? ''),

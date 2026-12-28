@@ -199,6 +199,22 @@
         });
     }
 
+    // The question of a yes that has one (ws_change_press_asks()), with what
+    // was chosen beside the button after it, as the change's own card asks.
+    function asksFirst(h, button, place) {
+        var question = button.getAttribute('data-asks');
+
+        if (!question) {
+            return Promise.resolve(true);
+        }
+
+        return h.ask([question].concat(Array.prototype.map.call(place.querySelectorAll('.ws-change-choice'), function (choice) {
+            var typed = choice.querySelector('[data-ws-choice][type=email]');
+
+            return typed ? choice.querySelector('label').textContent + ': ' + typed.value + '.' : choice.querySelector('.ws-change-warning').textContent;
+        })).join(' '), button.textContent.trim() || h.t('change_apply'), true);
+    }
+
     function decide(button, action) {
         var shown = diff;
         var choices = (action === 'ws_ai_change_apply') ? chosen(shown.node) : [];
@@ -207,6 +223,14 @@
             return;
         }
 
+        asksFirst(shown.h, button, shown.node).then(function (yes) {
+            if (yes) {
+                decided(shown, button, action, choices);
+            }
+        });
+    }
+
+    function decided(shown, button, action, choices) {
         button.disabled = true;
         shown.h.api(action, (action === 'ws_ai_change_apply') ? { change_id: shown.change, choices: choices } : { change_id: shown.change }).then(function (answer) {
             bookingsSaid(shown.h, answer);
@@ -359,7 +383,11 @@
                 var choices = chosen(row);
 
                 if (choices) {
-                    send(Array.prototype.slice.call(row.querySelectorAll('[data-ws-assist="apply"], [data-ws-assist="for-good"], [data-ws-assist="dismiss"]')), view, h, 'ws_ai_change_apply', { change_id: changeId, choices: choices, for_good: (what === 'for-good') ? 1 : 0 }, function (answer) { bookingsSaid(h, answer); });
+                    asksFirst(h, button, row).then(function (yes) {
+                        if (yes) {
+                            send(Array.prototype.slice.call(row.querySelectorAll('[data-ws-assist="apply"], [data-ws-assist="for-good"], [data-ws-assist="dismiss"]')), view, h, 'ws_ai_change_apply', { change_id: changeId, choices: choices, for_good: (what === 'for-good') ? 1 : 0 }, function (answer) { bookingsSaid(h, answer); });
+                        }
+                    });
                 }
             } else if (what === 'dismiss') {
                 send([button], view, h, 'ws_ai_change_dismiss', { change_id: changeId });
