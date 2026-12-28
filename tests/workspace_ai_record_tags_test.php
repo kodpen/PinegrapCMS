@@ -203,7 +203,7 @@ function test_workspace_ai_record_tags_wired()
 		pg_assert_contains('ws_ai_rt_run(', pg_test_function_source($function), $function);
 	}
 
-	foreach (array('ws_ai_tool_run' => 2, 'ws_assist_reading_run' => 2) as $function => $count) {
+	foreach (array('ws_ai_tool_run' => 4, 'ws_assist_reading_run' => 2) as $function => $count) {
 		pg_assert_same($count, substr_count(pg_test_function_source($function), 'ws_ai_rt_seen('), $function);
 	}
 }
@@ -225,4 +225,12 @@ function test_workspace_ai_record_tags_order_an_invoice_waits_for()
 	$state = array();
 	ws_ai_rt_seen($state, array('kind' => 'invoices', 'read' => array('tag' => '<#invoice:4>', 'order_waiting' => true)));
 	pg_assert_same(array('invoice:4'), $state['seen'], 'no order for who may not change one');
+
+	// read_record's answer, and that of a job, which comes back whole.
+	$state = array();
+	ws_ai_rt_seen($state, array('tag' => '<#invoice:4>', 'name' => 'ABC7', 'fields' => array('notes' => ''), 'order_waiting' => '<#order:12>', 'order_waiting_note' => 'x'));
+	pg_assert_same(array('invoice:4', 'order:12'), $state['seen']);
+	$run = pg_test_function_source('ws_ai_tool_run');
+	pg_assert_contains("return (\$name === 'read_record') ? ws_ai_rt_seen(\$state, \$done) : \$done;", $run);
+	pg_assert_contains('ws_ai_rt_seen($state, $present);', $run);
 }

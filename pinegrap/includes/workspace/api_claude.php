@@ -553,7 +553,7 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceRecord',
             'summary'     => 'A record as a change is laid against it',
-            'description' => 'One record, read with the rights of the person who asked: its tag, name and state, every field a change may set with what the record holds in it now (money in minor units, the names the changes of the answer use), and an order\'s lines, its number (order_number, what people know it by; the id is for calls) and the amounts of its Payment card, written with their currency. note says that this is not all the record keeps. A change whose from differs from this at the moment it is applied is not applied. The key must also hold the scope the kind is read with elsewhere in the API (orders:read for an order, products:read for a product or its stock, calendars:read for a calendar event...), or the answer is 403 insufficient_scope. 404 for a record the person may not see.',
+            'description' => 'One record, read with the rights of the person who asked: its tag, name and state, every field a change may set with what the record holds in it now (money in minor units, the names the changes of the answer use), and an order\'s lines, its number (order_number, what people know it by; the id is for calls) and the amounts of its Payment card, written with their currency. Of an invoice whose order waits for its payment, order_waiting is that order\'s tag (true where the person or the key may not read orders) and order_waiting_note says where the payment is recorded. note says that this is not all the record keeps. A change whose from differs from this at the moment it is applied is not applied. The key must also hold the scope the kind is read with elsewhere in the API (orders:read for an order, products:read for a product or its stock, calendars:read for a calendar event...), or the answer is 403 insufficient_scope. 404 for a record the person may not see.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'type', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true, 'description' => 'A kind from GET /workspace/claude/requests/{id}/change-types.'),
@@ -1739,6 +1739,9 @@ function ws_api_claude_record_present($read)
 {
     return array(
         'tag'    => (string) ($read['tag'] ?? ''),
+        // The order's tag, or true for one the asker may not change.
+        'order_waiting' => isset($read['order_waiting']) ? (is_string($read['order_waiting']) ? $read['order_waiting'] : 'true') : null,
+        'order_waiting_note' => isset($read['order_waiting_note']) ? (string) $read['order_waiting_note'] : null,
         'name'   => (string) ($read['name'] ?? ''),
         'about'  => (string) ($read['about'] ?? ''),
         'status' => (string) ($read['status'] ?? ''),
@@ -1760,6 +1763,9 @@ function ws_api_claude_record_schema()
 {
     return array(
         'tag'    => 'string',
+        // Of an invoice alone, whose order waits for its payment.
+        'order_waiting' => 'string?',
+        'order_waiting_note' => 'string?',
         'name'   => 'string',
         'about'  => 'string',
         'status' => 'string',
@@ -1876,7 +1882,7 @@ function ws_api_claude_record($params)
         api_fail_not_found(lang('Record'));
     }
 
-    $read = ws_ai_record_present($asker, $type, $record_id);
+    $read = ws_ai_record_present($asker, $type, $record_id, api_current_scopes());
 
     if (isset($read['error'])) {
         api_fail_not_found(lang('Record'));
