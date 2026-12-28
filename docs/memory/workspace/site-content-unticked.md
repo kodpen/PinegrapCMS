@@ -15,7 +15,7 @@ module: site_content
 ## Which pages and records are read?
 - Pages of the types the index takes (`pg_render_pass_scope('index')`), without record pages, baskets and the like (`pg_search_index_skipped_widget_types()`).
 - Records of the visual editor's lists: `pg_search_open_lists(false)`, the same reading without the tick.
-- Records of a classic list by its own filters, handed to the designed lists' reading. A list that shows each viewer his own records is passed over, and one with a filter on a field that is gone or named as a standard field.
+- Records of a classic list by its own filters, handed to the designed lists' reading. A list that shows each viewer his own records is passed over, and one with a filter on a field named as a standard field. One that a filter closes (a field that is gone, an unknown operator) shows visitors nothing: the shared rule `pg_form_list_view_filters_closed()` is asked, as `tests/form_list_view_filter_closed_test.php` wants of every reader.
 
 ## What is told of such a record?
 - Title, description, day and category only. What its record page shows is not known without drawing it, so the other fields (`fields` in the row, none for office use only) serve to compare subjects and to tell the language, and are never given out.

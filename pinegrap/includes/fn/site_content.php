@@ -563,9 +563,9 @@ function pg_site_content_classic_lists($pages)
             continue;
         }
 
-        $filters = pg_site_content_classic_filters((array) db_items("SELECT filter.standard_field, filter.form_field_id, filter.operator, filter.value, filter.dynamic_value, filter.dynamic_value_attribute, form_fields.name
-            FROM form_list_view_filters AS filter LEFT JOIN form_fields ON form_fields.id = filter.form_field_id AND form_fields.page_id = '" . (int) $view['custom_form_page_id'] . "'
-            WHERE filter.page_id = '" . (int) $view['page_id'] . "'"));
+        $filters = pg_site_content_classic_filters((array) db_items("SELECT standard_field, form_field_id, operator, value, dynamic_value, dynamic_value_attribute
+            FROM form_list_view_filters WHERE page_id = '" . (int) $view['page_id'] . "'"),
+            (array) db_items("SELECT id, name FROM form_fields WHERE page_id = '" . (int) $view['custom_form_page_id'] . "'"), get_standard_fields_for_view());
 
         if ($filters !== null) {
             $lists[] = array('page' => array('page_id' => (int) $item['page_id'], 'page_name' => (string) $item['page_name']), 'form' => (int) $view['custom_form_page_id'],
@@ -580,22 +580,28 @@ function pg_site_content_classic_lists($pages)
  * The filters of a classic list as a designed list keeps them. Pure but for
  * the names of the standard fields.
  *
- * @param array[] $rows form_list_view_filters rows with the field's name
- * @return array[]|null null for a list that is not one for everyone
+ * @param array[] $filters         form_list_view_filters rows
+ * @param array[] $custom_fields   the form's fields: id, name
+ * @param array[] $standard_fields get_standard_fields_for_view()
+ * @return array[]|null null for a list that is not one for everyone, or that
+ *                      a filter it cannot apply closes
  */
-function pg_site_content_classic_filters($rows)
+function pg_site_content_classic_filters($filters, $custom_fields, $standard_fields)
 {
-    $filters = array();
+    $said = array();
+    $names = array_column($custom_fields, 'name', 'id');
+    // A filter that cannot be applied closes the list for every visitor.
+    $filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
 
-    if (pg_sitemap_legacy_filters_compare_viewer($rows)) {
+    if ($filters_closed || pg_sitemap_legacy_filters_compare_viewer($filters)) {
         return null;
     }
 
-    foreach ($rows as $row) {
-        $standard = (string) $row['standard_field'];
-        $name = ($standard !== '') ? $standard : (string) $row['name'];
+    foreach ($filters_closed ? array() : $filters as $filter) {
+        $standard = (string) $filter['standard_field'];
+        $name = ($standard !== '') ? $standard : (string) ($names[(int) $filter['form_field_id']] ?? '');
 
-        if (($standard === '') && ((int) $row['form_field_id'] === 0)) {
+        if (($standard === '') && ((int) $filter['form_field_id'] === 0)) {
             continue;
         }
 
@@ -604,10 +610,10 @@ function pg_site_content_classic_filters($rows)
             return null;
         }
 
-        $filters[] = array('field' => $name) + $row;
+        $said[] = array('field' => $name) + $filter;
     }
 
-    return $filters;
+    return $said;
 }
 
 /**

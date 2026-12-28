@@ -94,6 +94,13 @@ function pg_tr_source_language() { return "en"; }
 preg_match_all("/^function (?:pg_folder_access_resolve|pg_folder_in_bin_chain)\(.*?^}/ms", str_replace("\r", "", file_get_contents($pg_dir . "/includes/authentication.php")), $found);
 eval(implode("\n", $found[0]));
 function get_access_control_type($id) { return pg_folder_access_resolve(array_column(db_items("SELECT * FROM folder"), null, "folder_id"), $id, 7); }
+// The rule that closes a classic list, and what it asks, as they stand.
+foreach (array("form_list_filters.php" => "pg_form_list_view_(?:filter_operators|filter_problem|filters_closed)", "widgets.php" => "pg_sw_filter_sql_closed", "forms.php" => "pg_form_list_view_field_values") as $file => $names) {
+	preg_match_all("/^function " . $names . "\(.*?^}/ms", str_replace("\r", "", file_get_contents($pg_dir . "/includes/fn/" . $file)), $found);
+	eval(implode("\n", $found[0]));
+}
+
+function get_standard_fields_for_view() { return array_map(function ($name) { return array("value" => $name); }, pg_form_list_view_field_values()); }
 function pg_form_list_view_search_fields($rows, $all) { return array_values(array_filter($rows, function ($row) { return !$row["office_use_only"]; })); }
 function pg_sw_search_index_record_texts($view, $rows, $code) {
 	$titles = array_filter($rows, function ($row) { return $row["rss_field"] === "title"; });
@@ -280,6 +287,8 @@ function test_site_content_a_classic_list_not_ticked()
 		'a filter for all' => array("30; INSERT INTO form_list_view_filters (page_id, standard_field, value) VALUES (30, 'complete', 'Complete')", $both),
 		'each viewer his own' => array('30; UPDATE form_list_view_pages SET viewer_filter = 1', $none),
 		'a filter on the viewer' => array("30; INSERT INTO form_list_view_filters (page_id, standard_field, dynamic_value) VALUES (30, 'submitter', 'viewer')", $none),
+		'a filter with an operator nobody knows' => array("30; INSERT INTO form_list_view_filters (page_id, standard_field, operator, value) VALUES (30, 'complete', 'resembles', 'Complete')", $none),
+		'a filter on a standard field nobody knows' => array("30; INSERT INTO form_list_view_filters (page_id, standard_field, value) VALUES (30, 'colour', 'Complete')", $none),
 		'a filter on a field that is gone' => array('30; INSERT INTO form_list_view_filters (page_id, form_field_id) VALUES (30, 99)', $none),
 		'a filter on a field named as a standard one' => array("30; INSERT INTO form_fields VALUES (60, 'complete', '', 0, 0, 7); INSERT INTO form_list_view_filters (page_id, form_field_id) VALUES (30, 60)", $none),
 		'a second collection on a closed page' => array("30; INSERT INTO form_list_view_pages VALUES (30, 7, 99, 0, 'b')", $none),
