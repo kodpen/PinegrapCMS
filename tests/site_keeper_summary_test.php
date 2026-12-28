@@ -120,6 +120,25 @@ function test_site_keeper_summary_counts_the_sites_own_rows()
 	pg_assert_same(array('time' => 1, 'tokens' => 1), $out['b']['reasons']);
 }
 
+// The notebook: what was cleaned, a full page by its duty's name, a changed
+// way of working and the changes paused after two Undos.
+function test_site_keeper_summary_says_the_notebook()
+{
+	$out = site_keeper_summary_test_run('
+		$book = array("cleaned" => 12, "percent" => 97, "ways" => array("b" => true), "paused" => array("a" => array("Page · Update"), "b" => array()), "full" => array("a" => true, "" => true));
+		foreach (ws_keeper_summary_parts(array(), array("a" => "Watch", "b" => "Write"), array("used" => 1, "expected" => 0), array(), array(), $book) as $part) { $out[$part["title"]] = $part["lines"]; }
+		$out["none"] = count(ws_keeper_summary_parts(array(), array(), array("used" => 1, "expected" => 0))[0]["lines"]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Did not run', 'Paused, as it was undone twice: Page · Update', 'Its notebook is full: it keeps nothing new until lines are taken out'), $out['Watch']);
+	pg_assert_same(array('Did not run', 'It changed its way of working'), $out['Write']);
+	pg_assert_same(array('Notebook: 12 lines cleaned, its fullest page at 97 %', 'The common page of the notebook is full: nothing new is kept there until lines are taken out'), array_slice($out['In all'], 2));
+	pg_assert_same(2, $out['none']);
+}
+
 // The month from its first second by the site's clock, against the plan's
 // tokens a day since it was allowed.
 function test_site_keeper_summary_lays_the_month_against_the_estimate()
@@ -234,23 +253,4 @@ function test_site_keeper_summary_tells_the_end_of_the_trial_week_once()
 	pg_assert_same(array('not_due', '', 'not_due', 'not_due', 'not_due', ''), $out['why']);
 	pg_assert_true($out['trial']);
 	pg_assert_contains('It ends on 2026-03-12 12:00.', $out['said']);
-}
-
-// The notebook: what was cleaned, a full page by its duty's name, a changed
-// way of working and the changes paused after two Undos.
-function test_site_keeper_summary_says_the_notebook()
-{
-	$out = site_keeper_summary_test_run('
-		$book = array("cleaned" => 12, "percent" => 97, "ways" => array("b" => true), "paused" => array("a" => array("Page · Update"), "b" => array()), "full" => array("a" => true, "" => true));
-		foreach (ws_keeper_summary_parts(array(), array("a" => "Watch", "b" => "Write"), array("used" => 1, "expected" => 0), array(), array(), $book) as $part) { $out[$part["title"]] = $part["lines"]; }
-		$out["none"] = count(ws_keeper_summary_parts(array(), array(), array("used" => 1, "expected" => 0))[0]["lines"]);');
-
-	if ($out === null) {
-		return;
-	}
-
-	pg_assert_same(array('Did not run', 'Paused, as it was undone twice: Page · Update', 'Its notebook is full: it keeps nothing new until lines are taken out'), $out['Watch']);
-	pg_assert_same(array('Did not run', 'It changed its way of working'), $out['Write']);
-	pg_assert_same(array('Notebook: 12 lines cleaned, its fullest page at 97 %', 'The common page of the notebook is full: nothing new is kept there until lines are taken out'), array_slice($out['In all'], 2));
-	pg_assert_same(2, $out['none']);
 }
