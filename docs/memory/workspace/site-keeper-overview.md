@@ -32,8 +32,8 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The mail at once: `site-keeper-report.md`; the summary: `site-keeper-summary.md`.
 - The duty "Daily digest": `keeper-digest-duty.md`; "Watch security": `keeper-security-duty.md`.
 - What a run reads: `site-keeper-reads.md`; its ceilings, a cut run: `site-keeper-ceilings.md`.
-- What a run may claim, and what not: `site-keeper-checks.md`; how it writes articles: `site-keeper-articles.md`.
-- The wakes a run sets itself: `site-keeper-single-wakes.md`; tried with nobody signed in: `site-keeper-proofs.md`.
+- What a run may claim, and what not: `site-keeper-checks.md`; how it writes: `site-keeper-articles.md`, `site-keeper-posts.md`.
+- Wakes a run sets: `site-keeper-single-wakes.md`; tried with nobody signed in: `site-keeper-proofs.md`.
 
 ## How is a new part added?
 - A new right goes into the plan (`ws_keeper_plan()`), the cut (`site_keeper_plan.php`), the difference (`site_keeper_plan_difference.php`), narrowing (`ws_keeper_plan_narrow()`) and the gate in one PR; one the gate does not ask is no right.
