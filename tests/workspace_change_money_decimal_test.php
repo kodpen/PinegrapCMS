@@ -5,7 +5,8 @@
  * Tests for an amount with a decimal mark in a proposed or applied change
  * (ws_change_value(), ws_change_value_refusal(), ws_change_currency_walk(),
  * ws_pr_prices_value(), ws_bulk_input()): "31.00" is refused with the form
- * wanted, never taken as 31 hundredths.
+ * wanted, never taken as 31 hundredths; and what a job's propose_change says
+ * of an amount (ws_assist_tools()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
@@ -126,4 +128,23 @@ function test_change_money_decimal_bulk_add()
 	pg_assert_same(-3100.0, $read('add', 'money', '-3100')['value'] ?? null);
 	pg_assert_same(7.5, $read('percent', 'money', '7,5')['value'] ?? null, 'a percentage');
 	pg_assert_same(0.5, $read('add', 'decimal', '0.5')['value'] ?? null, 'a rate');
+}
+
+// A job is told how an amount is sent before it sends one, where one of its
+// kinds holds an amount.
+function test_change_money_decimal_a_job_is_told()
+{
+	$value = function ($changes) {
+		foreach (ws_assist_tools(array('product'), $changes) as $tool) {
+			if ($tool['function']['name'] === 'propose_change') {
+				return ((array) $tool['function']['parameters']['properties'])['value']['description'];
+			}
+		}
+
+		return '';
+	};
+
+	pg_assert_contains('31.00 is sent as 3100', $value(array('product' => array('update'), 'file' => array('update'))));
+	pg_assert_contains('new value as text', $value(array('file' => array('update'))));
+	pg_assert_true(strpos($value(array('file' => array('update'))), '3100') === false, 'a file holds no amount');
 }

@@ -11,6 +11,7 @@ module: order_currency
 
 ## What was wrong before?
 - "31.00" passed as 31 hundredths, because its value is whole; "32.50" was refused. A flow's assistant box asked for 31,00 dollars sent "31.00" after "31,00" was refused without a word on the form, and at "apply" the product stood at $0.31 (#22350).
+- A job reads the form before it sends one too: `value` of its `propose_change` (`ws_assist_tools()`) says it where one of the job's kinds holds an amount. A talk reads it beside each field (`ws_ai_changes_guide()`).
 
 ## Which doors does it hold for?
 - Every one that reads a value through `ws_change_value()`: an assistant's and an application's proposal, a job, a chain, the Change a record box, a scheduled action, a bulk change (set, values, rows).
