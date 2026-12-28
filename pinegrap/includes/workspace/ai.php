@@ -2092,6 +2092,18 @@ function ws_ai_step($row)
         $text = ws_ai_text_answer($content);
 
         if ($text === '') {
+            $closed = function_exists('ws_model_nothing_said') ? ws_model_nothing_said($state, (string) ($response['json']['choices'][0]['finish_reason'] ?? '')) : '';
+
+            // What it had prepared goes out with the last answer.
+            if (($closed !== '') && !empty(array_filter((array) ($state['proposals'] ?? array())))) {
+                return ws_ai_final($row, $state, $model);
+            }
+
+            if ($closed !== '') {
+                ws_ai_finish_fail($row, ws_ai_loop_sentence($closed));
+                return 'done';
+            }
+
             ws_ai_save($row, $state, $steps + 1);
             return 'step';
         }
@@ -2847,7 +2859,7 @@ function ws_ai_final($row, $state, $model)
         'messages'    => $messages,
         'temperature' => 0.3,
         'reasoning_effort' => 'low',
-        'max_tokens'  => 3000,
+        'max_tokens'  => 3000 + (int) ($state['more_room'] ?? 0),
         'stream'      => false,
     ), ws_ai_call_timeout());
 
@@ -7406,17 +7418,20 @@ function ws_ai_tools_offered($row, $state, $tools = null)
  */
 function ws_ai_step_room($state, $tools)
 {
+    // A model whose thinking used up an answer is given more (ws_model_nothing_said()).
+    $more = (int) ($state['more_room'] ?? 0);
+
     if (!empty($state['design']) || !empty($state['design_tools']) || !empty($state['live_page_tools'])) {
-        return 8000;
+        return 8000 + $more;
     }
 
     foreach ((array) $tools as $tool) {
         if (in_array($tool['function']['name'] ?? '', array('draw_canvas', 'change_canvas', 'draw_3d', 'page_rewrite', 'make_live_page'), true)) {
-            return 8000;
+            return 8000 + $more;
         }
     }
 
-    return 3000;
+    return 3000 + $more;
 }
 
 /**

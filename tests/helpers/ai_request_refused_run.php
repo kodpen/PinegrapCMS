@@ -35,6 +35,7 @@ class refused_stand
 {
 	public static $in;
 	public static $calls = array();
+	public static $rooms = array();
 	public static $log = array();
 	public static $ended = array();
 	public static $state = null;
@@ -48,8 +49,11 @@ db::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 db::$pdo->exec("CREATE TABLE config (ws_ai_enabled INT, ws_ai_app_id INT, subscription_key TEXT, ws_ai_license_state TEXT, ws_ai_license_checked INT,
 		ws_ai_license_expires INT, ws_ai_model TEXT, ws_ai_error TEXT, ws_ai_hold_until INT, hostname TEXT);
 	INSERT INTO config VALUES (1, 0, 'INVENTED-LICENCE-KEY-0001', 'valid', 0, 0, 'invented-model', '', 0, 'example.test');
-	CREATE TABLE ws_agents (id INTEGER PRIMARY KEY, name TEXT, door_failures INT, door_error TEXT, door_last_knock INT);
-	INSERT INTO ws_agents VALUES (4, 'Mira', 0, '', 0);
+	CREATE TABLE ws_agents (id INTEGER PRIMARY KEY, name TEXT, door_failures INT, door_error TEXT, door_last_knock INT,
+		kind TEXT DEFAULT 'model', status TEXT DEFAULT 'active', provider TEXT DEFAULT 'openai', model TEXT DEFAULT 'test', door_url TEXT DEFAULT '', app_id INT DEFAULT 3, key_plain TEXT DEFAULT 'sk-invented-0000000001');
+	INSERT INTO ws_agents (id, name, door_failures, door_error, door_last_knock) VALUES (4, 'Mira', 0, '', 0);
+	CREATE TABLE api_apps (id INTEGER PRIMARY KEY, status TEXT);
+	INSERT INTO api_apps VALUES (3, 'active');
 	CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, message_id INT, agent TEXT, status TEXT, ai_attempts INT, sent_at INT, claimed_at INT);
 	INSERT INTO ws_ai_requests VALUES (0, 0, 'ai', 'running', 0, 0, 0)");
 
@@ -71,6 +75,7 @@ function lang($text)
 
 	return $text['string'];
 }
+function pg_schema_has($table, $column = '') { return true; }
 function waf_table_has_column($table, $column) { return true; }
 function ws_claude_schema_ready() { return true; }
 function pg_config_text($name) { return ''; }
@@ -94,6 +99,8 @@ function pg_curl_run($method, $url, $options = array())
 	$answers = refused_stand::$in['answers'];
 	$answer = $answers[min(count(refused_stand::$calls), count($answers) - 1)];
 	refused_stand::$calls[] = strlen((string) ($options['body'] ?? ''));
+	$asked = json_decode((string) ($options['body'] ?? ''), true);
+	refused_stand::$rooms[] = $asked['max_completion_tokens'] ?? ($asked['max_tokens'] ?? 0);
 
 	return array('status' => $answer['http'], 'errno' => ($answer['http'] === 0) ? 28 : 0, 'error' => '', 'headers' => '',
 		'body' => isset($answer['json']) ? json_encode($answer['json']) : (string) ($answer['body'] ?? ''));
@@ -154,6 +161,7 @@ $config = ws_ai_config(true);
 echo "\n@@RESULT@@" . json_encode(array(
 	'steps' => $steps,
 	'calls' => refused_stand::$calls,
+	'rooms' => refused_stand::$rooms,
 	'ended' => refused_stand::$ended,
 	'log'   => refused_stand::$log,
 	'held'  => $config['hold_until'] > time(),

@@ -1354,6 +1354,42 @@ function ws_model_key_hidden($text, $key)
 }
 
 /**
+ * What follows an answer of a model assistant without a word or a call.
+ * Every further call is paid for: thinking that used up the length is asked
+ * once more with more room, an answer the provider withheld is not asked
+ * again, and one empty for no reason told is asked twice more. Pinegrap AI's
+ * own request goes on as it did.
+ *
+ * @param array  $state  the conversation; the counts are kept in it
+ * @param string $finish the answer's finish_reason
+ * @return string '' to ask again, else the ws_ai_loop_sentence() it ends with
+ */
+function ws_model_nothing_said(&$state, $finish)
+{
+    if (!ws_model_running()) {
+        return '';
+    }
+
+    if ($finish === 'content_filter') {
+        return 'withheld';
+    }
+
+    if ($finish === 'length') {
+        if (!empty($state['more_room'])) {
+            return 'no_room';
+        }
+
+        $state['more_room'] = WS_MODEL_THINK_ROOM;
+
+        return '';
+    }
+
+    $state['nothing_said'] = (int) ($state['nothing_said'] ?? 0) + 1;
+
+    return ($state['nothing_said'] > 2) ? 'unfinished' : '';
+}
+
+/**
  * A failure sentence of the loop the assistant shares with Pinegrap AI
  * (ws_ai_loop_sentence()), naming the assistant.
  *
@@ -1377,6 +1413,12 @@ function ws_model_loop_sentence($agent, $which)
 
         case 'unfinished':
             return lang(array('string' => '{var:1} could not finish the answer.', 'vars' => $name));
+
+        case 'no_room':
+            return lang(array('string' => '{var:1} used up the length of its answer before it wrote anything. Ask for less at once, or choose another model for it.', 'vars' => $name));
+
+        case 'withheld':
+            return lang(array('string' => 'The model provider of {var:1} withheld the answer to this request.', 'vars' => $name));
 
         case 'channel':
             return lang(array('string' => '{var:1} may not be asked in this channel.', 'vars' => $name));
