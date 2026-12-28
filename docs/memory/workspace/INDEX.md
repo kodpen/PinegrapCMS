@@ -309,6 +309,7 @@
 - assistant-post-dates.md: Which blog post is the last one for an assistant (#21874): read_posts orders by the date the site's own list is ordered by, not by the record's id; live, scheduled and draft marks, the query's cost
 - assistant-posts-campaigns-hunt.md: Bug hunt of Pinegrap AI's post, campaign, contact group, task and note writes (PR #17551): what was fixed, what read clean, what is left for changes.php (#17558, #17559)
 - assistant-product-guide.md: What Pinegrap AI and Claude are told of a product change: Product Name and Product ID / SKU, where pictures come from, the choice offered when none is named, the shapes of its fields (AP1)
+- assistant-profit-which-report.md: Which read answers "how much did we earn" in the assistant (read_report profit, not read_module profitability): the words that offer it, what each description and the note say (#22918)
 - assistant-prompt-cache-hunt.md: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17, #15922: what was fixed and what read clean
 - assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site [decision: decisions-made-schema-70.md]
 - assistant-public-channel-told.md: What a request tells an assistant "public" means (the team, and whether a guest reads it), and what to do there when asked for a contact's telephone or address (#22359, #22427)
@@ -713,6 +714,7 @@
 - keeper-security-duty.md: The Site keeper's ready duty "Watch security": the read_watch kinds sign_in_counts, file_integrity and update_state, what each tells and counts, what is never told, which scope it asks
 - keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties [decision: here]
 - keeper-test-pinegrap-ai.md: The security test with Pinegrap AI as the model, once at the Site keeper's set-up: how it goes through the model assistants' test, what is kept without a version, the allowance, what a failure means
+- keeper-week-screen.md: "This week" on the Site keeper's screen (site_keeper_week_screen.php): the starts of seven days with "Skip", what a duty takes in a month; "What it takes" in the permission
 - kind-tags.md: A tag of a change's kind (<#product_attribute:5>) said in words, and an assistant's tag written with &lt; or without its brackets read as a tag: where, whose names, what a new kind needs
 - law-office-hours-hunt.md: Bug hunt of a law office's quarter (2026-12-25, #20680): private matter, name check, deadlines, billed hours, a returned invoice, erasure
 - law-office-hunt.md: Bug hunt of a law office at the end of the year (2026-12-28), from the consultation to a client's erasure: no fault found, what read clean, what was not tried
@@ -1036,6 +1038,7 @@
 - site-keeper-report.md: The Site keeper's report by e-mail (site_keeper_report.php): the mail at once and what it may say, once a day a matter, who gets it, in which language, quiet hours, the trial week [decision: decisions-made-product-421.md, decisions-made-product-436.md]
 - site-keeper-restore.md: The way back of a large change of the Site keeper (site_keeper_restore.php): past 50 records in a run only what "Undo this run" can put back is written, and why a page design needs no rule here
 - site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper [decision: here]
+- site-keeper-run-card.md: When a run of the Site keeper posts its work card (site_keeper_run_card.php): late, once there is something on it; none for a run that changed, proposed and found nothing
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
 - site-keeper-shown.md: The Site keeper is given a form record visitors read (an article, a post) whole, and cannot change a field it is not given; what the second check is not shown (site_keeper_shown.php)
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
