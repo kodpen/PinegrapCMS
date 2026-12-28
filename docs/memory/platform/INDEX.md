@@ -413,6 +413,7 @@
 - new-site-census-starts.md: Census ND1 (sandbox): where a new site's sign-in, account, cart, search and e-mail pages come from per design start, and what a site with none of them answers
 - new-site-closed-to-search.md: A new site starts open to visitors and closed to search engines (robots.txt "Disallow: /") until "Go live"; the installer's last step search_closed, which starts get it, who never does [decision: decisions-made-product-324.md]
 - new-site-design-choice-hunt.md: The bug hunt of the new site's design choice and install steps (ND2-ND10), 2026-12-03, #13101: one fault fixed in the run's percentage; what read clean and what was left
+- new-version-new-year-hunt.md: Bug hunt of 2026.11.0 over New Year (2026-12-28): what landed since 22 December, played from 29 December to 5 January on a moved clock; fixed, read clean, left [decision: decisions-made-product-433.md]
 - not-found-log-hunt.md: Bug hunt of the 404 log (2026-12-17, #16144): a one-time link's token kept out of the log, the dashboard card's Recycle Bin state; what read clean, what is left
 - not-found-log-screen.md: The 404 log screen (view_not_found_log.php): rows and their state, the search in the stored form with the Turkish rule, wrapping cells, Create redirect
 - not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094) [decision: decisions-made-product-260.md]
@@ -688,6 +689,7 @@
 - short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md. [decision: decisions-made-product-299.md]
 - sign-in-cookie-per-install.md: An install in a subfolder keeps a sign-in of its own: the name and path of its sign-in cookie, the one reader and writer, and how a sign-in from before the update is taken over
 - signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may [decision: here]
+- signed-update-hunt.md: Bug hunt of an honest site taking a release with two signatures (#22707), panel and Download Assistant: what was run on a made-up release, the faults fixed, what is left
 - site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there.
 - site-icon-hunt.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.

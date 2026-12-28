@@ -14,7 +14,7 @@ description: "Latest runs" on the Site keeper's screen (site_keeper_runs.php): w
 - It is read as its fold opens first (`ws_site_keeper_run`): why it was cut (`ws_keeper_cut_said()`), what it wrote at its end as plain text, and the job record of the flows' run view (`ws_assist_record_data()`, `ws_assist_record_html()`), with what woke it. A new kind of log line needs nothing here.
 - `site_keeper.php?run=<job>` opens the page with that run open (the card's "Run record").
 - Who is told its words: `keeper-run-words.md`. Records are named by the reader's own right. Where one of them may not be opened, the assistant's words are left out and the fold says so.
-- A run that was refused something outside its permission leads to "Change the duties".
+- A run that was refused something outside its permission leads to "Change the duties"; words taken out of its report and a change that rested on nothing read do not (`ws_keeper_run_wanted_more()`, PR 22711).
 
 ## What does "Undo this run" do here?
 - `ws_assist_undo_run()`, after a question. Then "Why did you undo it?" stands in the fold: the reason goes to the lesson of each kind of change this person undid (`ws_keeper_lesson_why()`), which the duty's next runs read. Saved with nothing written it asks for the reason.

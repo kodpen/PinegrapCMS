@@ -43,7 +43,7 @@ function ws_keeper_ready_duties()
         'comments' => array(
             'icon'  => 'bi-chat-left-text',
             'label' => lang('Answer the comments'),
-            'text'  => lang('When a new comment comes, read it and propose an answer in the site\'s voice. A person decides whether it is published.'),
+            'text'  => lang('Every day at 09:00, read the comments that came since the day before and propose an answer to each in the site\'s voice. A person decides whether it is published.'),
         ),
         'forms' => array(
             'icon'  => 'bi-ui-checks',

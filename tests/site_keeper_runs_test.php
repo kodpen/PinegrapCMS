@@ -127,3 +127,18 @@ PHP
 		'That line is no longer in the notebook.', 'Write the reason first.', 'Nothing'), $ran[0] ?? $ran);
 	pg_assert_same(array(array('undo', 1), array('why', 32, 'Too dear'), array('undo', 1)), $ran[1] ?? null, 'one lesson a kind of change, of this run alone');
 }
+
+// Words taken out of a report, or a change that rested on nothing read, are
+// no wish for a wider permission.
+function test_site_keeper_runs_says_more_was_wanted_only_when_it_was()
+{
+	$line = function ($why, $kind = 'refused') {
+		return array('kind' => $kind, 'values' => ($why === null) ? array() : array('why' => $why));
+	};
+
+	pg_assert_same(false, ws_keeper_run_wanted_more(array($line('unsaid'), $line('unread'), $line('ceiling', 'stopped'))));
+	pg_assert_same(true, ws_keeper_run_wanted_more(array($line('unsaid'), $line(null))));
+	pg_assert_same(true, ws_keeper_run_wanted_more(array($line('keeper_lists'))));
+	pg_assert_same(false, ws_keeper_run_wanted_more(array()));
+	pg_assert_contains('ws_keeper_run_wanted_more(', pg_test_function_source('ws_keeper_run_html'));
+}

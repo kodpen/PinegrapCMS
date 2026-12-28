@@ -225,6 +225,25 @@ function ws_keeper_run_undone($viewer, $keeper, $job_id)
 }
 
 /**
+ * Did the run ask for something its permission does not hold? Words taken
+ * out of its report and a change that rested on nothing it read are refused
+ * too, and a wider permission would not help them. Pure.
+ *
+ * @param array $lines ws_assist_log_lines()
+ * @return bool
+ */
+function ws_keeper_run_wanted_more($lines)
+{
+    foreach ($lines as $line) {
+        if (((string) $line['kind'] === 'refused') && !in_array((string) ($line['values']['why'] ?? ''), array('unsaid', 'unread'), true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * A run as it opens.
  *
  * @param array $viewer
@@ -241,7 +260,7 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
     $summary = $shown['told'] ? trim((string) $job['summary']) : '';
     $id = 'ws-keeper-why-' . (int) $job['id'];
     $kicker = implode(' · ', array_filter(array(ws_keeper_run_woke((string) ($config['keeper_run']['wake'] ?? '')), lang(array('string' => 'Run number {var:1}', 'vars' => (int) $job['run_id']))), 'strlen'));
-    $refused = in_array('refused', array_column($shown['record']['lines'], 'kind'), true);
+    $refused = ws_keeper_run_wanted_more(ws_assist_log_lines((string) $job['log']));
 
     return (isset($cut['looked']) ? '<div class="alert theme-warning small py-3 mb-0">' . h($shown['told'] ? ws_keeper_cut_said($cut) : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut)))) . '</div>' : '')
         . (($summary !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('What it wrote at its end')) . '</div><div class="ws-keeper-run-words">' . nl2br(h($summary)) . '</div>'

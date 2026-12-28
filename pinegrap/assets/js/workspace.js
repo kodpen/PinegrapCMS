@@ -24598,6 +24598,12 @@
                         } else if (field.steps) {
                             value.appendChild(self.changeSteps(change, field));
                         } else if (field.html) {
+                            // The page or folder it pointed at before.
+                            if (field.was && field.from) {
+                                value.appendChild(el('span', 'ws-change-from', field.from));
+                                value.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                            }
+
                             // Records the change names: products, a parent group.
                             var chips = el('span', 'ws-change-to');
                             setHtml(chips, field.html);
