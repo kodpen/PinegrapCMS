@@ -4852,6 +4852,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     $likes = array('count' => 0, 'liked' => false, 'ok' => false);
     if ($like_mode !== '' && $found_and_allowed && !$staff_preview && pg_record_like_drawn($loop_template . $static_html)) {
         $likes = pg_record_like_state($form_row);
+        // The end of the voting is told to the record's sender too.
+        $likes['ok'] = $likes['ok'] || ($like_mode === 'ended');
     }
     if ($like_mode !== '') {
         $extra['pg_record_like_action']  = $likes['liked'] ? 'unlike' : 'like';

@@ -1388,6 +1388,7 @@
 - legacy-to-designer-run.md: The run of the bulk move to the visual designer (LD2b, #6421): Convert under a dry run, the steps per style, cursor, lock, screen requests, job tick, kept reports, what a resume skips
 - legacy-types-measured.md: Which page types the bulk move converts (none in 2026.11.0): the architect's rule, the list of measured kinds, what the dry run says, and the figures measured on the home-1 set [decision: here]
 - legacy-types-step.md: The move run's types step (LE5b): it converts no page type in 2026.11.0, the list of kinds measured to look the same is empty; the dry run row that says so; how the step works for a listed kind
+- likes-contest-hunt.md: Bug hunt of a photo contest and a suggestion board decided by likes (2026-12-28): one vote each, an entry given to its voter, deleted accounts, the end of the voting; fixed, clean, left
 - link-button-inline-children.md: Spans and icons inside a link or button: two ways to hold them, why an inline edit keeps a link's markup, which drops a button accepts, where the label prints beside children.
 - link-target-in-attrs.md: A link's window and rel: props first, _attrs when the prop is empty (link and button link, server and canvas alike), the selection-time fold, starter trees and templates, page bodies drawn before
 - list-editor-twin-values.md: How the editor's _swListOffset() and _swUrlParamName() read a stored value that is not a plain number or name, alike with pg_sw_list_offset() and pg_sw_url_param_name() on the page
@@ -1608,7 +1609,7 @@
 - record-files-designed-hunt.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
 - record-likes-lists.md: The likes of records in lists: record_like_count on a Form List View's cards, the order "Number of likes" of the designed and the classic list, like_count in the API, what the order costs
 - record-likes-page.md: The like on a record page: the Form Item View's Likes switch, the action record_like, the token record_like_count, the two conditions, the script, the "Like Button" part
-- record-likes-rules.md: A signed-in member's like of a record on the server: the record_likes table, who may like, the record_like.php door, the widget's switch, what removes likes, export, erasure
+- record-likes-rules.md: A signed-in member's like of a record on the server: the record_likes table, who may like, the last day (likes_until), the record_like.php door, what removes likes, export, erasure [decision: here]
 - record-list-order-by-stars.md: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, the classic list [decision: decisions-made-product-415.md, decisions-made-schema-137.md]
 - record-media-field-share-image.md: A form's RSS media upload opens with the record; og:image comes from the form's share image field, then the media field, and skips an upload an anonymous visitor cannot open (#2191, #2174, #2891)
 - record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358) [decision: here]
@@ -1809,6 +1810,7 @@
 - theme-picker.md: Theme picker overview: ready themes (look + colour palette) in the installer, the New design window and the designer's "Theme" drawer; decisions, files [decision: decisions-made-product-177.md]
 - token-dictionary.md: System widget token namespaces (bare vs __ prefix), shared cart vocabulary, where token names may appear, old names kept as aliases, raw-HTML key escaping, row id uniquify, check_bindings.php.
 - town-hall-winter-hunt.md: Bug hunt of a small town hall's winter on the City Hall template in Spanish and Catalan (2026-12-25, #20476): reports, permits with a fee, dated notices, the year's figures; fixed, clean, left
+- town-job-board-hunt.md: Bug hunt (2026-12-28, #22879) of a town's job board: adverts, approval, end, renewal, applications with a CV, erasure; no fault found, what was tried and left
 - town-library-hunt.md: A town library's autumn walked step by step (catalogue, search, reservations, loans in a Data table, reminders, a withdrawn title): what was fixed, read clean, not walked
 - translate-section-without-codes.md: The Translate section of Options for a content editor: source and translation as people read them, typed words stored as text, formatting kept (_sdTrWords() over _sdWordsOpen(), #21711)
 - tree-list-records-found.md: Records only a tree list ("Records that point at the record") leads to: how sitemap.xml and the site search find them, what is left out, the quick index update, what it costs (#18970)

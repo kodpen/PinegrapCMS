@@ -22,7 +22,7 @@ description: A return's return invoice (return_inv) and its refund given as stor
 - `return_inv`: a return not refunded, an unclear refund, no issued invoice, nothing left on it, a locked period, lines that cannot be matched for certain.
 
 ## How does a return get no second return invoice?
-- The register keeps no link from a return invoice to a return. `ws_return_invoice_found()` tells it by the lines of the return invoices written since the return was opened; what stays unclear is sent to the invoice's own screen.
+- The register keeps no link from a return invoice to a return. `pg_return_invoice_found()` (`fn/return_invoice_found.php`, which the return's refund and its Exchange card ask too) tells it by the lines of the return invoices written since the return was opened; what stays unclear is sent to the invoice's own screen.
 - It is asked again at the press, under the return's refund lock. In a chain a return that has its own counts as done (`already`); two such steps for one return are refused.
 
 ## Which place does it take in a chain?

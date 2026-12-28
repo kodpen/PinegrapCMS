@@ -81,6 +81,41 @@
         return g;
     };
 
+    // The shadows drawn in node n, moved into a space turned by deg (a
+    // layer's motion), falling the way they do at rest: each offset turned
+    // back, the filter's area grown to hold it on any side. deg 0 puts them
+    // back as they were. A shadow seen through glass is not the layer's.
+    Editor.prototype.shadowsTurned = function (n, deg) {
+        Array.prototype.forEach.call(n.querySelectorAll('feDropShadow'), function (d) {
+            var f = d.parentNode, own = d.pgOwn, s, r;
+
+            if (d.closest('mask') || d.closest('.pgie-glass')) {
+                return;
+            }
+
+            if (!own) {
+                own = d.pgOwn = { dx: Number(d.getAttribute('dx')) || 0, dy: Number(d.getAttribute('dy')) || 0 };
+
+                // A text's area is a share of its box, wide on every side.
+                if (f.getAttribute('filterUnits') === 'userSpaceOnUse') {
+                    own.area = ['x', 'y', 'width', 'height'].map(function (k) { return Number(f.getAttribute(k)) || 0; });
+                }
+            }
+
+            s = M.shadowTurned(own, deg);
+            d.setAttribute('dx', s.dx);
+            d.setAttribute('dy', s.dy);
+
+            if (own.area) {
+                r = deg ? Math.hypot(own.dx, own.dy) : 0;
+                f.setAttribute('x', own.area[0] - r);
+                f.setAttribute('y', own.area[1] - r);
+                f.setAttribute('width', own.area[2] + 2 * r);
+                f.setAttribute('height', own.area[3] + 2 * r);
+            }
+        });
+    };
+
     // ---- the save's canvas ----
 
     // A shadowed layer onto g (paintLayers()): draw(c) paints it, with g's

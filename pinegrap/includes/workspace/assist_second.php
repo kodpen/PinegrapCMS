@@ -873,6 +873,17 @@ function ws_assist_second_keep_own($row, $verdicts, $gone)
     $actor = $gone ? null : ws_ai_viewer((int) $job['actor_id']);
 
     foreach ($verdicts as $id => $verdict) {
+        // A page's design of the Site keeper's is no change of a record.
+        if (pg_user_id_is_keeper($job['actor_id'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+
+            if (ws_keeper_design_of($id) > 0) {
+                ws_assist_log((int) $job['id'], 'second', array('design' => ws_keeper_design_of($id), 'ok' => $verdict['ok'] ? 1 : 0, 'reason' => (string) $verdict['reason'], 'name' => $name));
+                ws_keeper_design_checked($job, $id, $verdict, time());
+                continue;
+            }
+        }
+
         $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $id . "' AND assist_job_id = '" . (int) $job['id'] . "'");
 
         if (!is_array($change)) {

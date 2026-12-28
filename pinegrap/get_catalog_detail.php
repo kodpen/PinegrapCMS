@@ -198,7 +198,8 @@ function get_catalog_detail($properties) {
         $item['full_description'] = add_edit_button_for_images(str_replace(' ' , '_', $item['type']), $item['id'], $item['full_description'], 'full_description');
     }
 
-    $catalog_page = db_item(
+    // A detail page that no catalog page names has none: every key is empty.
+    $catalog_page = pg_catalog_detail_shop_page(db_item(
         "SELECT
             page.page_id AS id,
             page.page_name AS name,
@@ -206,7 +207,7 @@ function get_catalog_detail($properties) {
         FROM catalog_pages
         LEFT JOIN page ON catalog_pages.page_id = page.page_id
         WHERE catalog_pages.catalog_detail_page_id = '" . e($page_id) . "'
-        LIMIT 1");
+        LIMIT 1"));
 
     // If there is no product group selected for the catalog page,
     // then get top-level product group.
@@ -645,15 +646,9 @@ function get_catalog_detail($properties) {
                                 continue;
                             }
 
-                            // If there is a sort order for this attribute, then set it.
-                            if ($product_group_attributes[$attribute['id']]) {
-                                $sort_order = $product_group_attributes[$attribute['id']]['sort_order'];
-
-                            // Otherwise just set the sort order to a really high number
-                            // so attributes appears at the bottom.
-                            } else {
-                                $sort_order = 9999999;
-                            }
+                            // Its place and default option in the group's list. One the
+                            // group does not list comes last, with nothing picked.
+                            $group_attribute = pg_catalog_group_attribute($product_group_attributes, $attribute['id']);
 
                             // Get all the options for this attribute, so we can include them in array.
                             $options = db_items(
@@ -726,11 +721,11 @@ function get_catalog_detail($properties) {
                             // We use array_values() below so that options is treated
                             // as an array instead of an object in js.
                             $attribute = array(
-                                'sort_order' => $sort_order,
+                                'sort_order' => $group_attribute['sort_order'],
                                 'id' => $attribute['id'],
                                 'label' => pg_product_attribute_title($attribute['label'], $attribute['name']),
                                 'enabled' => true,
-                                'default_option_id' => $product_group_attributes[$attribute['id']]['default_option_id'],
+                                'default_option_id' => $group_attribute['default_option_id'],
                                 'unselected' => $unselected,
                                 'options' => array_values($options));
 
@@ -1232,15 +1227,9 @@ function get_catalog_detail($properties) {
                                 continue;
                             }
 
-                            // If there is a sort order for this attribute, then set it.
-                            if ($product_group_attributes[$attribute['id']]) {
-                                $sort_order = $product_group_attributes[$attribute['id']]['sort_order'];
-
-                            // Otherwise just set the sort order to a really high number
-                            // so attributes appears at the bottom.
-                            } else {
-                                $sort_order = 9999999;
-                            }
+                            // Its place and default option in the group's list. One the
+                            // group does not list comes last, with nothing picked.
+                            $group_attribute = pg_catalog_group_attribute($product_group_attributes, $attribute['id']);
 
                             // Get all the options for this attribute, so we can include them in array.
                             $options = db_items(
@@ -1313,11 +1302,11 @@ function get_catalog_detail($properties) {
                             // We use array_values() below so that options is treated
                             // as an array instead of an object in js.
                             $attribute = array(
-                                'sort_order' => $sort_order,
+                                'sort_order' => $group_attribute['sort_order'],
                                 'id' => $attribute['id'],
                                 'label' => pg_product_attribute_title($attribute['label'], $attribute['name']),
                                 'enabled' => true,
-                                'default_option_id' => $product_group_attributes[$attribute['id']]['default_option_id'],
+                                'default_option_id' => $group_attribute['default_option_id'],
                                 'unselected' => $unselected,
                                 'options' => array_values($options));
 
@@ -1695,6 +1684,11 @@ function get_catalog_detail($properties) {
         if (pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
             $content = pg_product_view_page($content, array_column($products, 'id'), $item_is_product ? $item['id'] : 0, PATH, PG_PRODUCT_VIEW_CLASSIC);
+        }
+
+        // Without a catalog page the layout's search box has nothing to search.
+        if (!$catalog_page['id']) {
+            $content = pg_catalog_detail_without_search($content);
         }
 
         return

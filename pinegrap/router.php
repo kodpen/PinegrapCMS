@@ -28,6 +28,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     define('PG_FUNCTIONS_DIR', dirname(__FILE__));
 }
 
+// The site opens a page of its own to see what a visitor meets: signed first,
+// so that whatever answers after this line carries it.
+if (isset($_SERVER['HTTP_X_PINEGRAP_LOOK'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/own_look.php');
+    pg_own_look_answer();
+}
+
 // A host may have disabled ini_set().
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
 

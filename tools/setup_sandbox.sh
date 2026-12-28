@@ -197,10 +197,12 @@ say "Running the installer"
 # install has to name the starter site folder it is built from.
 COOKIES="$(mktemp)"
 
+# A pipeline that finds no token fails, and would end the script here before
+# the message below.
 TOKEN="$(curl -fsS -c "$COOKIES" "$BASE_URL/pinegrap/install/" \
 	| grep -oE "name=\"token\" value=\"[^\"]+\"" \
 	| head -1 \
-	| sed -E 's/.*value="([^"]+)".*/\1/')"
+	| sed -E 's/.*value="([^"]+)".*/\1/' || true)"
 
 if [ -z "$TOKEN" ]; then
 	echo "Could not read the installer's CSRF token - the install page may have changed." >&2

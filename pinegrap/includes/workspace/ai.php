@@ -5331,6 +5331,12 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     $per = max(100, (int) $per);
     $budget = max(0, (int) $budget);
     $rows = ws_messages_page($channel['id'], 0, $limit);
+    // Messages of this conversation before the ones read, for the line that
+    // says so: without it the newest are taken for all there are.
+    $older = $rows && (bool) db_value("SELECT id FROM ws_messages
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND id < '" . (int) min(array_column($rows, 'id')) . "'
+            AND id > '" . (int) ws_channel_floor($channel['id']) . "' AND deleted_at = 0
+        LIMIT 1");
     $decided_limit = ($budget > 0) ? 5 : 10;
     $decided = (array) db_items("SELECT * FROM ws_messages
         WHERE channel_id = '" . (int) $channel['id'] . "' AND kind IN ('decision', 'note') AND deleted_at = 0
@@ -5351,6 +5357,13 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     if (in_array('app', array_column($rows, 'sender_kind'), true)) {
         ws_ai_cards_load();
         $made = ws_ai_answers_made_told($viewer, $rows, $per, $rest !== null);
+        $answers = array_filter($rows, function ($row) {
+            return ((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0);
+        });
+
+        foreach (ws_ai_answers_cards_told('message_id', array_column($answers, 'id')) as $answer => $line) {
+            $made[$answer] = isset($made[$answer]) ? $made[$answer] . "\n" . $line : $line;
+        }
     }
 
     $refs = ws_refs_resolve($viewer, array_merge($tokens, ws_tokens(implode("\n", $made))));
@@ -5368,6 +5381,11 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     $out = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
     $out[] = 'Channel: #' . $channel['name'] . ' (' . ws_ai_public_told($channel) . ', <#channel:' . (int) $channel['id'] . '>)';
+    $people = ws_ai_channel_people_told($viewer, $channel);
+
+    if ($people !== '') {
+        $out[] = $people;
+    }
 
     if (trim((string) ($channel['topic'] ?? '')) !== '') {
         $out[] = 'Topic: ' . ws_ai_text($viewer, (string) $channel['topic'], $refs, 300);
@@ -5439,14 +5457,19 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     }
 
     // Tasks need tasks:read, as in every other read of an application.
+    // One more than are told says whether there are others; only a task the
+    // reader sees counts.
+    $most = ($budget > 0) ? 15 : 30;
     $tasks = (isset($viewer['record_scopes']) && !ws_change_kind_read('task', $viewer['record_scopes']))
         ? array()
-        : ws_tasks_list($viewer, array('scope' => 'channel', 'channel_id' => (int) $channel['id'], 'status' => 'open', 'limit' => ($budget > 0) ? 15 : 30));
+        : ws_tasks_list($viewer, array('scope' => 'channel', 'channel_id' => (int) $channel['id'], 'status' => 'open', 'limit' => $most + 1));
+    $more_tasks = count($tasks) > $most;
+    $tasks = array_slice($tasks, 0, $most);
 
     $open = array();
 
     if (!empty($tasks)) {
-        $open[] = 'Open tasks of the channel:';
+        $open[] = $more_tasks ? 'Open tasks of the channel, the first ' . $most . ' by due date (there are more, so this is not their number):' : 'Open tasks of the channel:';
 
         foreach ($tasks as $brief) {
             $people = array();
@@ -5466,13 +5489,13 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     if ($rest !== null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
 
-        return ws_ai_answer_channel($out, $lines, $open, $rest);
+        return ws_ai_answer_channel($out, $lines, $open, $rest, WS_AI_ANSWER_ROOM, $older);
     }
 
     $out[] = 'Latest messages (oldest first):';
 
-    if ($left_out > 0) {
-        $out[] = '(' . $left_out . ' earlier messages are left out; ' . $more . '.)';
+    if (($left_out > 0) || $older) {
+        $out[] = '(' . ($older ? 'Earlier messages' : $left_out . ' earlier messages') . ' are left out; ' . $more . '.)';
     }
 
     return implode("\n", array_merge($out, $lines, $open));
@@ -6291,10 +6314,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         if (!empty($context['earlier'])) {
             $parts[] = 'What the assistants were asked on this task before, and what they answered:';
             $earlier = array();
+            $proposed = ws_ai_answers_cards_told('request_id', array_column($context['earlier'], 'request_id'));
 
             foreach ($context['earlier'] as $item) {
-                $earlier[] = '- ' . $item['asked_by'] . ' asked ' . $item['agent'] . ': ' . (($item['instruction'] !== '') ? mb_substr($item['instruction'], 0, 600) : '(the task itself)')
-                    . (($item['answer'] !== '') ? "\n  Answer: " . mb_substr($item['answer'], 0, 1200) : "\n  Not done: " . $item['error']);
+                $earlier[] = '- ' . $item['asked_by'] . ' asked ' . $item['agent'] . ': ' . (($item['instruction'] !== '') ? ws_talk_cut($item['instruction'], 600) : '(the task itself)')
+                    . (($item['answer'] !== '') ? "\n  Answer: " . ws_talk_cut($item['answer'], 1200) : "\n  Not done: " . $item['error'])
+                    . (isset($proposed[(int) ($item['request_id'] ?? 0)]) ? "\n  " . $proposed[(int) $item['request_id']] : '');
             }
 
             $parts[] = pg_ai_data_block('earlier answers', implode("\n", $earlier));
@@ -8165,8 +8190,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     return array('error' => 'There is no tool named ' . $name . '.');
 }
 
+// How many of a task's latest notes a model is told with the task.
+define('WS_AI_TASK_NOTES', 10);
+
 /**
- * The read of a task's latest notes, the latest first.
+ * The read of a task's latest notes, the latest first, and one more, which
+ * tells whether there are earlier ones.
  *
  * @param int $task_id
  * @return string
@@ -8176,7 +8205,7 @@ function ws_ai_task_notes_sql($task_id)
     return "SELECT id, body, sender_kind, sender_id, created_at FROM ws_task_notes
         WHERE task_id = '" . (int) $task_id . "' AND deleted_at = 0
         ORDER BY created_at DESC, id DESC
-        LIMIT 10";
+        LIMIT " . (WS_AI_TASK_NOTES + 1);
 }
 
 /**
@@ -8211,6 +8240,7 @@ function ws_ai_task_words($asker, $task, $refs = null)
     }
 
     $notes = array();
+    $more_notes = false;
 
     if (function_exists('ws_task_work_ready') && ws_task_work_ready()) {
         $rows = ws_row_ahead('task_notes', $task['id']);
@@ -8219,7 +8249,9 @@ function ws_ai_task_words($asker, $task, $refs = null)
             $rows = (array) db_items(ws_ai_task_notes_sql($task['id']));
         }
 
-        foreach (array_reverse($rows) as $note) {
+        $more_notes = count($rows) > WS_AI_TASK_NOTES;
+
+        foreach (array_reverse(array_slice($rows, 0, WS_AI_TASK_NOTES)) as $note) {
             $notes[] = date('Y-m-d H:i', (int) $note['created_at']) . ' · ' . ws_ai_author($note) . ': ' . ws_ai_text($asker, (string) $note['body'], $refs, 600);
         }
     }
@@ -8236,7 +8268,7 @@ function ws_ai_task_words($asker, $task, $refs = null)
         'assignees'   => $people,
         'channel'     => ((int) $task['channel_id'] > 0) ? '<#channel:' . (int) $task['channel_id'] . '>' : null,
         'notes'       => $notes,
-    );
+    ) + ($more_notes ? array('notes_left_out' => 'Only the latest ' . WS_AI_TASK_NOTES . ' notes are here; there are earlier ones.') : array());
 }
 
 /**
