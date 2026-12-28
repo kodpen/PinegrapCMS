@@ -351,6 +351,7 @@
 - assistant-search-hit-dates.md: The date and the order search_records tells of what it finds (files, orders, invoices, quotes), so an assistant does not open each record to learn when it is from
 - assistant-setting-proposed.md: How Pinegrap AI proposes a site setting: the one record without an id to read first, the values and the screen it is told, "it is already so" (#21868)
 - assistant-setup-card.md: A named assistant that is not set up: its "Not set up" row in every @ list, the setup card above the field, who gets "Set it up", where it is not offered
+- assistant-side-read-judged-by.md: read_aside takes the one yes-or-no question a record is judged by apart from the rest of the question (judged_by), and what the site does with a rest that contradicts the reader's own yes notes
 - assistant-side-read-lists.md: How an assistant's side read goes through a long list so that every record is seen once a pass: chosen fields, rows handed out by the site, notes kept outside the model's memory
 - assistant-side-read-notes.md: How a side read's notes reach the answer: the conversation begins again after each part, yes or no on each note, the site counts, the reader's remarks on its own reading stay behind
 - assistant-side-read-record-fields.md: Where a side read finds a field its list does not show: more_fields come when named, an order's delivery address too, only_in_the_single_record by the ids; the words a side read is not given

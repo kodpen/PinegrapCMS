@@ -464,7 +464,9 @@
 - decisions-made-product-436.md: Decisions made, product part 436 (2026-12-28): the Site keeper's right to publish after reading the web and the site's switch; how it knows other articles; a published title in its mail
 - decisions-made-product-437.md: Decisions made, product part 437 (2026-12-28): what reprices when a customer changes a subscription; the Site keeper's emergency step that turns the maintenance page on at a file integrity alert
 - decisions-made-product-438.md: Decisions made, product part 438 (2026-12-28): a new variant set that no list shows; a new product that takes over a page's one buy button; prices and pictures the ready designs write into a page
+- decisions-made-product-439.md: Decisions made, product part 439 (2026-12-28): delivery note and cancel around a proof; a repeating task's changed visit; a contact with an uninvoiced order; the purchase quantity offered
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
+- decisions-made-product-440.md: Decisions made, product part 440 (2026-12-28): a consent tick box an assistant never ticks; the day a vote of likes ends; what the file check may trust on a git checkout
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
