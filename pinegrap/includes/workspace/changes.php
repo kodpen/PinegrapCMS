@@ -4357,7 +4357,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
             // Claude's draft must be one the person can publish: what stops
             // it goes back with the answer refused, to be fixed or left out.
-            $unpublishable = $drafts ? ws_flow_draft_answer_refusal($drafted['row']['snapshot']['data']['graph'] ?? array()) : '';
+            // An application's may be unfinished, but not start on an event
+            // this site does not offer.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft_start.php');
+            $drawn = $drafted['row']['snapshot']['data']['graph'] ?? array();
+            $unpublishable = $drafts ? ws_flow_draft_answer_refusal($drawn, null, null, $asker) : ws_flow_draft_start_refusal($drawn, $asker);
 
             if ($unpublishable !== '') {
                 return $refuse($unpublishable);
