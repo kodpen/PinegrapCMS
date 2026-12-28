@@ -599,8 +599,12 @@ function pg_record_import_check($form, $fields, $record, $new, $required)
             continue;
         }
 
+        // What is typed beside the field's "Other" is an answer it takes.
+        $others = array_filter($values, function ($answer) use ($field) {
+            return pg_cf_other_text($field, $answer) !== null;
+        });
         $error = $field['options']
-            ? pg_cf_option_value_error($field, $value($field, $values), array_merge($field['options'], array_column($record['values'][$id] ?? array(), 0)))
+            ? pg_cf_option_value_error($field, $value($field, $values), array_merge($field['options'], $others, array_column($record['values'][$id] ?? array(), 0)))
             : null;
 
         if ($error !== null) {
