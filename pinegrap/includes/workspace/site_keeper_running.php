@@ -68,7 +68,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
         . ws_keeper_band_html(array(
             'on'        => $on,
             'name'      => ws_assistant_name($keeper['assistant']),
-            'trial'     => ($permission['trial_until'] > (int) $now) ? pg_date_day_month($permission['trial_until']) : '',
+            'trial'     => ($permission['trial_until'] > (int) $now) ? pg_date_day_month($permission['trial_until'], date('Y', $permission['trial_until']) !== date('Y', (int) $now)) : '',
             // One whose ground moved since cannot be allowed any more.
             'waits'     => $permission['proposed'] && (ws_keeper_proposal($keeper, $permission['proposed']['mark'], $now) !== null),
             'offered'   => $offered,
@@ -169,16 +169,16 @@ function ws_keeper_running_lack($key)
 /**
  * The newest run of each duty, one that is at work included.
  *
- * @return array duty key => status, outcome, applied, at (unix)
+ * @return array duty key => status, outcome, applied, undone, at (unix)
  */
 function ws_keeper_last_runs()
 {
     $out = array();
 
-    foreach ((array) db_items("SELECT j.node_id, j.status, j.outcome, j.applied, j.started_at, j.finished_at FROM ws_assist_jobs j
+    foreach ((array) db_items("SELECT j.node_id, j.status, j.outcome, j.applied, j.started_at, j.finished_at, (SELECT COUNT(*) FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'undone') AS undone FROM ws_assist_jobs j
         INNER JOIN (SELECT MAX(id) AS id FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND trial = 0 GROUP BY node_id) n ON n.id = j.id") as $row) {
         $out[preg_replace('/^d_/', '', (string) $row['node_id'])] = array('status' => (string) $row['status'], 'outcome' => (string) $row['outcome'],
-            'applied' => (int) $row['applied'], 'at' => (int) $row['finished_at'] ?: (int) $row['started_at']);
+            'applied' => (int) $row['applied'], 'undone' => (int) $row['undone'], 'at' => (int) $row['finished_at'] ?: (int) $row['started_at']);
     }
 
     return $out;
@@ -278,7 +278,8 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
     }
 
     if ($last) {
-        $pill = ws_assist_card_pill(ws_assist_card_state($last, 1), $last['outcome'], array('pending' => max(1, (int) ($week['waits'] ?? 0)), 'questions' => 0, 'applied' => $last['applied']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_runs.php');
+        $pill = ws_assist_card_pill(ws_assist_card_state($last, 1), $last['outcome'], array('pending' => max(1, (int) ($week['waits'] ?? 0)), 'questions' => 0) + ws_keeper_run_stands($last));
         $lines[] = lang(array('string' => 'Last run: {var:1}', 'vars' => ws_seen_ago_words($last['at'], $now)));
     }
 

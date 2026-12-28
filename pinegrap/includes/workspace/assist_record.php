@@ -443,7 +443,7 @@ function ws_assist_record_sentence($line, $context)
             $detail[] = lang(array('string' => '{var:1} proposal{suffix:1}', 'vars' => $pending, 'suffix' => $plural($pending)));
 
             if ((int) ($values['until'] ?? 0) > 0) {
-                $detail[] = lang(array('string' => 'decide by {var:1}', 'vars' => pg_short_time_text((int) $values['until'], 'day_and_time')));
+                $detail[] = lang(array('string' => 'decide by {var:1}', 'vars' => pg_short_time_text((int) $values['until'], (date('Y', (int) $values['until']) === date('Y')) ? 'day_and_time' : 'date_and_time')));
             }
 
             return array('text' => lang('Waiting for a decision'), 'detail' => $detail);

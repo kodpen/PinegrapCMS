@@ -962,7 +962,7 @@ function ws_change_unnamed_text($types, $change, $undone, $told = '')
     }
 
     $way = ($action === 'create') ? 'delete' : 'update';
-    $vars = array(ws_change_undo_name($types[$type], $type, $way, $values, null, $record_id, '', false), ws_change_proposer($change));
+    $vars = array(ws_change_undo_name($types[$type], $type, $way, $values, null, $record_id, '', false), ws_change_maker($change));
 
     return ($way === 'delete')
         ? lang(array('string' => 'Undone: {var:1}, which {var:2} added, was taken away.', 'vars' => $vars))

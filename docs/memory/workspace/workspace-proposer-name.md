@@ -16,6 +16,7 @@ description: Who a proposal is named after: proposerText() heads the cards in wo
 
 ## What do the server's sentences say?
 - `ws_change_proposer()` gives an application's or a model assistant's name, '' for Claude, Pinegrap AI and an MCP agent. The decision, the Site Log, the refusals, a bulk change's decision and the timeline read it.
+- An Undo's sentence ("… back as it was before … changed it") asks `ws_change_maker()`, which always has a name: the Site keeper, else the proposer, else Pinegrap AI, "MCP server" or Claude. Before, the place was empty for all but an application and a model assistant (#22744).
 - `ws_change_model_name()` cleans the name (`ws_proposal_name_clean()`): it goes into a decision's words, where `<@user:1>` would mention a person. So "Trial <b>" reads "Trial b" there.
 - A sentence that leaves the site (an order's cancellation reason) names the person who applied it, as for an application (`ws_change_sentence()`).
 - A task note a model assistant proposed is written through its own application, of a deleted one as the person who applies it.
