@@ -71,12 +71,144 @@ function pg_abandoned_order_lines_sql($active_sql, $has_type = null)
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE
                     (order_items.order_id = orders.id)
-                    AND (products.enabled = '1')
-                    AND ((products.inventory <> '1')
-                        OR (products.backorder = '1')
-                        OR (" . pg_stock_web_sql('products', 'public') . " >= GREATEST(1, products.minimum_quantity)))" . ($has_type ? "
+                    AND " . pg_abandoned_order_product_sql() . ($has_type ? "
                     AND (orders.type <> 'local')" : '') . (string) $active_sql . "
                 LIMIT 1)";
+}
+
+/**
+ * The condition of a cart line's product, see pg_abandoned_order_lines_sql(). Pure.
+ *
+ * @return string SQL over `products`
+ */
+function pg_abandoned_order_product_sql()
+{
+    return "(products.enabled = '1')
+                    AND ((products.inventory <> '1')
+                        OR (products.backorder = '1')
+                        OR (" . pg_stock_web_sql('products', 'public') . " >= GREATEST(1, products.minimum_quantity)))";
+}
+
+/**
+ * Whether all a left cart still holds is places the cart takes out as it
+ * opens (check_reservations()): on a date that was called off or has ended,
+ * of an event no longer published or reserved, a kind no longer sold, a sale
+ * that has closed, a date that is full. The mail's link would open an empty
+ * cart. Asked beside pg_abandoned_order_lines_sql(), since the dates of a
+ * repeating event are not known to SQL.
+ *
+ * @param int $order_id
+ * @return bool false for a cart that holds anything else, or nothing
+ */
+function pg_abandoned_order_places_lapsed($order_id)
+{
+    // The cart checks no place while calendars are off.
+    if (!defined('CALENDARS') || (CALENDARS != true)) {
+        return false;
+    }
+
+    $lines = (array) db_items(
+        "SELECT order_items.id, order_items.product_id, order_items.quantity, order_items.calendar_event_id, order_items.recurrence_number
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND " . pg_abandoned_order_product_sql() . pg_order_item_active_sql() . "
+        ORDER BY order_items.id");
+
+    if (!$lines || in_array(0, array_map('intval', array_column($lines, 'calendar_event_id')), true)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
+    $standing = array();
+
+    foreach ($lines as $line) {
+        $places = pg_abandoned_order_line_places($line, time());
+
+        if ($places !== null) {
+            $standing[(int) $line['id']] = array((int) $line['calendar_event_id'] . ':' . (int) $line['recurrence_number'], $places, (int) $line['quantity']);
+        }
+    }
+
+    // A piece that takes no place goes with the last one that does.
+    return count(pg_event_kind_lines_alone($standing)) === count($standing);
+}
+
+/**
+ * The places one piece of a cart line takes, null for a line the cart takes
+ * out as it opens. The conditions are those of check_reservations().
+ *
+ * @param array $line order_items: product_id, calendar_event_id, recurrence_number
+ * @param int   $now
+ * @return int|null
+ */
+function pg_abandoned_order_line_places(array $line, $now)
+{
+    $event_id = (int) $line['calendar_event_id'];
+    $event = get_calendar_event($event_id, (int) $line['recurrence_number']);
+
+    if (!$event || ($event['published'] == 0) || ($event['reservations'] == 0)) {
+        return null;
+    }
+
+    $removed = array_column((array) db_items("SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = '" . $event_id . "'"), 'recurrence_number');
+
+    if (pg_calendar_reserved_date_gone($event, $line['recurrence_number'], $removed)) {
+        return null;
+    }
+
+    // Dates that share their places are reserved while one of them is left.
+    $shared = ($event['total_recurrence_number'] > 0) && ($event['separate_reservations'] == 0);
+
+    if ((strtotime($event['end_date_and_time']) < $now) && (!$shared || !check_for_recurring_instance_in_the_future($event_id))) {
+        return null;
+    }
+
+    $kind = pg_event_ticket_kind(pg_event_ticket_kinds($event_id, $line['product_id']), $line['product_id']);
+
+    if (!$kind || pg_event_sale_closed_for_line($event, $removed, $now)) {
+        return null;
+    }
+
+    if (($event['limit_reservations'] == 1) && ((int) $event['number_of_remaining_spots'] < $kind['places'])) {
+        return null;
+    }
+
+    $left = pg_event_kind_left($kind, $event_id, pg_stock_notify_event_date($event, $line['recurrence_number']));
+
+    return ($left === 0) ? null : (int) $kind['places'];
+}
+
+/**
+ * Cancels the abandoned-order mails due now whose cart holds only places it
+ * would take out (pg_abandoned_order_places_lapsed()).
+ *
+ * @return void
+ */
+function pg_abandoned_order_mails_close_lapsed()
+{
+    foreach ((array) db_items(
+        "SELECT id, order_id
+        FROM email_campaigns
+        WHERE
+            (action = 'order_abandoned')
+            AND (status = 'ready')
+            AND (start_time <= NOW())
+            AND (order_id > 0)") as $campaign) {
+        if (pg_abandoned_order_places_lapsed((int) $campaign['order_id'])) {
+            db(
+                "UPDATE email_campaigns
+                SET
+                    status = 'cancelled',
+                    last_modified_user_id = 0,
+                    last_modified_timestamp = UNIX_TIMESTAMP()
+                WHERE
+                    (id = '" . (int) $campaign['id'] . "')
+                    AND (status = 'ready')");
+        }
+    }
 }
 
 /**

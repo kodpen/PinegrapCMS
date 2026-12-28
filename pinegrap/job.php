@@ -635,6 +635,12 @@ if (
             continue;
         }
 
+        // Only places the cart would take out as it opens: a trip called off,
+        // over or sold out. Asked again next time, as a date can come back.
+        if (pg_abandoned_order_places_lapsed((int) $order['id'])) {
+            continue;
+        }
+
         create_auto_email_campaigns(array(
             'action' => 'order_abandoned',
             'order_id' => $order['id'],
