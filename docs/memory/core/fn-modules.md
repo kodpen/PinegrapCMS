@@ -424,6 +424,8 @@ description: Generated from the module field of the memory files: each includes/
 - `erp_accountant_access`: [[erp-accountant-access-row]]
 - `erp_notice_texts`: [[erp-mail-failed-bell]], [[erp-notice-texts]]
 - `erp_opening_change`: [[erp-opening-balance-correction]]
+- `erp_opening_lines`: [[erp-opening-balance-lines]]
+- `erp_opening_lines_form`: [[erp-opening-balance-lines]]
 - `erp_openings`: [[erp-start-mid-year-hunt]], [[typed-whole-amounts]]
 - `erp_settled`: [[erp-settlement-change-day]]
 - `erp_stock_list`: [[erp-stock-list-paging]]
