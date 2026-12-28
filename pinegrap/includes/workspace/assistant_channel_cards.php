@@ -348,7 +348,8 @@ function ws_ai_made_of($viewer, $row)
         $card = isset($files[$id]) ? ws_talk_picture_card($picture, $files[$id]['name'], $base, PATH) : null;
 
         if ($card) {
-            $card['size'] = !empty($picture['failed']) ? ws_talk_work_label((string) $picture['failed'])
+            $card['failed'] = !empty($picture['failed']);
+            $card['size'] = $card['failed'] ? ws_talk_work_label((string) $picture['failed'])
                 : $card['width'] . ' × ' . $card['height'] . $lies($id);
             $card['said'] = $said[$id] ?? '';
             $pictures[] = ws_ai_made_card_for($card, $files[$id]['edits'], $member);
@@ -564,6 +565,13 @@ function ws_ai_made_guest_map($message_ids, $endpoint)
         $one = array('files' => array(), 'documents' => array(), 'lines' => $made['lines']);
 
         foreach (array_merge($made['pictures'], $made['videos']) as $card) {
+            // A picture nobody drew is a blank: the guest reads that.
+            if (!empty($card['failed'])) {
+                $one['lines'][] = $card['name'] . ' · ' . $card['size'];
+
+                continue;
+            }
+
             $one['files'][] = array(
                 'name'    => (string) $card['name'],
                 'url'     => $endpoint . '?file=' . (int) $id . '&made=' . (int) $card['file_id'] . (empty($card['pending']) ? '&v=1' : ''),
@@ -598,7 +606,7 @@ function ws_ai_made_guest_file($message_id, $file_id)
     $made = ws_ai_made_map(array('id' => 0, 'role' => 3, 'member' => false), array($message_id))[(int) $message_id] ?? null;
 
     foreach ($made ? array_merge($made['pictures'], $made['videos']) : array() as $card) {
-        if (((int) $card['file_id'] === (int) $file_id) && empty($card['pending'])) {
+        if (((int) $card['file_id'] === (int) $file_id) && empty($card['pending']) && empty($card['failed'])) {
             return (string) $card['name'];
         }
     }

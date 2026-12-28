@@ -212,3 +212,32 @@ function test_assistant_channel_cards_script_for_every_reader()
 	pg_assert_same(2, substr_count($screen, 'ws_ai_made_script()'));
 	pg_assert_contains("pg_js_bundle_tags_once('assets/js/pg_assistant.min.js')", pg_test_function_source('ws_ai_made_script'));
 }
+
+// A picture nobody drew leaves a blank file: a guest reads that it was not
+// drawn and is sent no file, and the API marks it.
+function test_assistant_channel_cards_never_drawn()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
+	if (!function_exists('Pgacn\\ws_ai_made_guest_map')) {
+		eval('namespace Pgacn; const URL_SCHEME = "https://"; const HOSTNAME_SETTING = "example.com";
+			function ws_ai_cards_load() {}
+			function ws_file_kind($name) { return "image"; }
+			function ws_ai_made_map($viewer, $ids) { return array(20 => $GLOBALS["acn"]); } '
+			. pg_test_function_source('ws_ai_made_guest_map') . "\n" . pg_test_function_source('ws_ai_made_guest_file') . "\n" . pg_test_function_source('ws_api_message_made'));
+	}
+
+	$card = array('file_id' => 4, 'name' => 'sun.png', 'url' => '/sun.png', 'pending' => false, 'failed' => false, 'size' => '200 × 200');
+	$blank = array('file_id' => 5, 'name' => 'moon.png', 'url' => '/moon.png', 'failed' => true, 'size' => 'Not drawn: no panel tab was open.') + $card;
+	$GLOBALS['acn'] = array('pictures' => array($card, $blank), 'videos' => array(), 'documents' => array(), 'lines' => array('A line.'));
+
+	$guest = \Pgacn\ws_ai_made_guest_map(array(20), '/guest')[20];
+	pg_assert_same(array('sun.png'), array_column($guest['files'], 'name'));
+	pg_assert_same(array('A line.', 'moon.png · Not drawn: no panel tab was open.'), $guest['lines']);
+	pg_assert_same('sun.png', \Pgacn\ws_ai_made_guest_file(20, 4));
+	pg_assert_same('', \Pgacn\ws_ai_made_guest_file(20, 5), 'no blank is sent');
+
+	$told = \Pgacn\ws_api_message_made(array('id' => 3), array('id' => 20, 'sender_kind' => 'app', 'deleted_at' => 0));
+	pg_assert_same(array(false, true), array_column($told, 'failed'));
+	pg_assert_same(array_keys(ws_api_message_made_schema()), array_keys($told[0]), 'as the description says');
+}
