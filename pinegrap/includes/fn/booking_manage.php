@@ -549,8 +549,43 @@ function pg_booking_customer_rows($user_id)
 }
 
 /**
+ * Whom each of a member's bookings is for, where the member booked for more
+ * than one person: id => name, none when all are in one name. Pure.
+ *
+ * @param array $rows pg_booking_customer_rows()
+ * @return string[]
+ */
+function pg_booking_customer_persons($rows)
+{
+    $names = array_values(array_unique(array_map('strval', array_column($rows, 'name'))));
+    $told = array();
+
+    foreach ($names as $name) {
+        foreach ($names as $other) {
+            if (($name !== $other) && pg_booking_names_differ($name, $other)) {
+                $told[$name] = pg_booking_person_text($name);
+                break;
+            }
+        }
+    }
+
+    $persons = array();
+
+    foreach ($rows as $row) {
+        $person = $told[(string) ($row['name'] ?? '')] ?? '';
+
+        if ($person !== '') {
+            $persons[(int) $row['id']] = $person;
+        }
+    }
+
+    return $persons;
+}
+
+/**
  * The member's bookings as the my_account widget shows them, split into
- * upcoming and past: each with its service, status (its words and its
+ * upcoming and past: each with its service (and whom it is for, when the
+ * member books for several), status (its words and its
  * badge's tone: warning, success or secondary), when it is, its staff, room
  * and deposit in one line, and for an upcoming one with a manage token the
  * manage page's address, its button words and the .ics address. What the
@@ -572,6 +607,7 @@ function pg_booking_customer_view_rows($rows, $now)
     $context = pg_booking_message_context(array('id' => 0, 'end_at' => 0, 'status' => 'cancelled'));
     $policy = pg_booking_policy();
     $tones = array('requested' => 'warning', 'confirmed' => 'success');
+    $persons = pg_booking_customer_persons(array_merge($split['upcoming'], $split['past']));
 
     foreach (array('upcoming', 'past') as $part) {
         foreach ($split[$part] as $row) {
@@ -580,7 +616,8 @@ function pg_booking_customer_view_rows($rows, $now)
             $deposit = pg_booking_deposit_words(pg_booking_deposit_view($row));
             $resources = pg_booking_resources_told($row);
             $view = array(
-                'id' => (int) $row['id'], 'service' => (string) $row['service_name'], 'status' => $status,
+                'id' => (int) $row['id'], 'status' => $status,
+                'service' => pg_booking_service_for(pg_tr_data_text((string) $row['service_name']), $persons[(int) $row['id']] ?? ''),
                 'status_label' => pg_booking_customer_status_label($status),
                 'tone' => isset($tones[$status]) ? $tones[$status] : 'secondary',
                 'details' => $times['date'] . ' ' . $times['time']

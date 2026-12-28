@@ -160,7 +160,7 @@ if ($bm_error !== '') {
 }
 
 $bm_facts = array(
-    (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')) => pg_tr_data_text((string) $bm_row['service_name']),
+    (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')) => pg_booking_service_for(pg_tr_data_text((string) $bm_row['service_name']), pg_booking_message_person($bm_row)),
     lang('Staff member') => (string) $bm_row['staff_name'],
     lang('Room or device') => pg_booking_resources_told($bm_row),
     lang('Date')    => lang((new DateTime('@' . (int) $bm_row['start_at']))->setTimezone(new DateTimeZone($bm_policy['zone']))->format('l')) . ' ' . $bm_times['date'],

@@ -134,3 +134,25 @@ function test_booking_message_person_calendar_title()
 	pg_assert_contains("SUMMARY:Checkup - Clinic\r\n", $plain);
 	pg_assert_same(str_replace('Checkup - Clinic', 'Checkup (Ali Veli) - Clinic', $plain), $named);
 }
+
+// My Account lists a parent's bookings for two children: each names whose it
+// is, and so does the page a booking is changed on.
+function test_booking_message_person_in_the_members_list()
+{
+	$now = time();
+	$row = function ($id, $name, $start) {
+		return array('id' => $id, 'name' => $name, 'service_name' => 'Maths', 'staff_name' => 'Mert', 'start_at' => $start, 'end_at' => $start + 3600,
+			'status' => 'confirmed', 'manage_token' => '', 'order_id' => 0, 'paid_at' => 0, 'hold_until' => 0, 'deposit' => 0);
+	};
+	$services = function ($rows) use ($now) {
+		$view = pg_booking_customer_view_rows($rows, $now);
+
+		return array_column(array_merge($view['upcoming'], $view['past']), 'service', 'id');
+	};
+
+	pg_assert_same(array(1 => 'Maths (Deniz Aksoy)', 2 => 'Maths (Ece Aksoy)', 3 => 'Maths (Deniz Aksoy)', 4 => 'Maths'),
+		$services(array($row(1, 'Deniz Aksoy', $now + 86400), $row(2, 'Ece Aksoy', $now + 90000), $row(3, 'Deniz Aksoy', $now - 86400), $row(4, '', $now - 90000))), 'two children, the lessons past too');
+	pg_assert_same(array(1 => 'Maths', 2 => 'Maths'), $services(array($row(1, 'Deniz Aksoy', $now + 86400), $row(2, 'deniz  aksoy', $now + 90000))), 'one person: as before');
+
+	pg_assert_contains('pg_booking_message_person($bm_row)),', file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php'), 'the page that changes one');
+}
