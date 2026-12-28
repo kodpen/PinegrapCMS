@@ -142,3 +142,24 @@ function test_site_keeper_runs_says_more_was_wanted_only_when_it_was()
 	pg_assert_same(false, ws_keeper_run_wanted_more(array()));
 	pg_assert_contains('ws_keeper_run_wanted_more(', pg_test_function_source('ws_keeper_run_html'));
 }
+
+// The closing words name a record as their reader may read it.
+function test_site_keeper_runs_words_name_their_records()
+{
+	require_once(__DIR__ . '/helpers/function_text.php');
+
+	if (!function_exists('PgKeeperRunsTest\\ws_keeper_run_words')) {
+		eval('namespace PgKeeperRunsTest; ' . pg_test_function_text('includes/workspace/site_keeper_runs.php', 'ws_keeper_run_words') . '
+			function ws_refs_resolve($viewer, $tokens) { return array("form:727" => array("type" => "form", "id" => 727, "label" => "Spring <opening>", "known" => true),
+				"page:5" => array("type" => "page", "id" => 5, "label" => "Page", "known" => false)); }');
+	}
+
+	$read = function ($words) {
+		return \PgKeeperRunsTest\ws_keeper_run_words(array('id' => 1), $words);
+	};
+
+	pg_assert_same("Published, but not looked at: Spring <opening>; no answer.\n\nSeen: Page.", $read("Published, but not looked at: <#form:727>; no answer.\n\nSeen: <#page:5>."));
+	pg_assert_same('Spring <opening> is up.', $read('Spring <opening> <#form:727> is up.'), 'a tag beside the title goes');
+	pg_assert_same("No tag here.\n1 < 2", $read("No tag here.\n1 < 2"));
+	pg_assert_contains('nl2br(h($summary))', pg_test_function_source('ws_keeper_run_html'), 'a title is text, never markup');
+}

@@ -244,6 +244,36 @@ function ws_keeper_run_wanted_more($lines)
 }
 
 /**
+ * A run's closing words with each tagged record as its reader may read it:
+ * its title, the name of its kind where they may not open it. A tag beside
+ * the title it stands for goes, the lines stay as written.
+ *
+ * @param array  $viewer
+ * @param string $words
+ * @return string plain text
+ */
+function ws_keeper_run_words($viewer, $words)
+{
+    $words = ws_loose_tags_read($words);
+    $tokens = ws_tokens($words);
+
+    if (!$tokens) {
+        return $words;
+    }
+
+    $refs = ws_refs_resolve($viewer, $tokens);
+    $words = ws_loose_tags_read($words, function () use ($refs) {
+        return ws_loose_tag_labels($refs);
+    }, true);
+
+    return (string) preg_replace_callback('/<[@#](' . ws_token_types_pattern() . '):([0-9]{1,10})>/', function ($found) use ($refs) {
+        $ref = $refs[$found[1] . ':' . (int) $found[2]] ?? array();
+
+        return (string) ($ref['plain'] ?? ($ref['label'] ?? $found[0]));
+    }, $words);
+}
+
+/**
  * A run as it opens.
  *
  * @param array $viewer
@@ -257,7 +287,7 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
     $shown = ws_keeper_run_record($viewer, $job);
     $config = json_decode((string) $job['config'], true);
     $cut = ws_keeper_job_cut($job['id']);
-    $summary = $shown['told'] ? trim((string) $job['summary']) : '';
+    $summary = $shown['told'] ? ws_keeper_run_words($viewer, trim((string) $job['summary'])) : '';
     $id = 'ws-keeper-why-' . (int) $job['id'];
     $kicker = implode(' · ', array_filter(array(ws_keeper_run_woke((string) ($config['keeper_run']['wake'] ?? '')), lang(array('string' => 'Run number {var:1}', 'vars' => (int) $job['run_id']))), 'strlen'));
     $refused = ws_keeper_run_wanted_more(ws_assist_log_lines((string) $job['log']));

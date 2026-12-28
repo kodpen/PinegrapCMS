@@ -12,6 +12,7 @@ description: "Latest runs" on the Site keeper's screen (site_keeper_runs.php): w
 
 ## What does a run show?
 - It is read as its fold opens first (`ws_site_keeper_run`): why it was cut (`ws_keeper_cut_said()`), what it wrote at its end as plain text, and the job record of the flows' run view (`ws_assist_record_data()`, `ws_assist_record_html()`), with what woke it. A new kind of log line needs nothing here.
+- A record's tag in its closing words reads as the title, or as the name of its kind for a reader who may not open it (`ws_keeper_run_words()`). Before, `<#form:727>` stood there (#22913).
 - `site_keeper.php?run=<job>` opens the page with that run open (the card's "Run record").
 - Who is told its words: `keeper-run-words.md`. Records are named by the reader's own right. Where one of them may not be opened, the assistant's words are left out and the fold says so.
 - A run that was refused something outside its permission leads to "Change the duties"; words taken out of its report and a change that rested on nothing read do not (`ws_keeper_run_wanted_more()`, PR 22711).
