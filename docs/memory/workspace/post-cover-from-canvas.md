@@ -15,7 +15,8 @@ description: A canvas set as a post's cover in one card ("canvas:<message id>" i
 - A write that fails takes the new file away again.
 
 ## In which folder, and who presses?
-- The folder of `POST /files/drawings` (`api_upload_folder_id`, else the top folder) or the form's own: the first one visitors may open and the person may add files to (`ws_change_cover_folder()`); with neither it is refused. The card names the folder.
+- The folder of `POST /files/drawings` (`api_upload_folder_id`, else the top folder) or the form's own: the first one visitors may open and the person may add files to (`ws_change_cover_folder()`); with neither it is refused, at the proposal as at the save. The card's row "Saved in" names the folder.
+- A new record's form is the change's `form_id` (kind `form`) or `form` (kind `record_new`). The save and that row read `form_id` alone before #22459: where only the form's folder was open, a proposed canvas was refused at the press.
 - A person, every time (`ws_change_takes_canvas()`): no tier, leave, job or end of time applies it.
 - Its name and small picture stand only on a card of the canvas's own channel; elsewhere "A canvas".
 
