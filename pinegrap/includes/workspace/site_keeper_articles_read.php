@@ -130,7 +130,7 @@ function ws_keeper_articles_parts($rows)
         $text = ws_keeper_articles_shown($data[$fields[$home]['title']] ?? '', array_intersect_key($data, array_flip($fields[$home]['texts'])), $listing['title'] . ' ' . ($listing['content'] ?? ''));
 
         if ($text !== '') {
-            $parts[count($parts) + 1] = array('text' => $text, 'url' => (string) pg_site_content_present($listing)['url'], 'at' => (int) $row['submitted_timestamp']);
+            $parts[count($parts) + 1] = array('id' => (int) $row['id'], 'text' => $text, 'url' => (string) pg_site_content_present($listing)['url'], 'at' => (int) $row['submitted_timestamp']);
         }
     }
 
@@ -170,6 +170,13 @@ function ws_keeper_articles_read($job, $rows, $chat = null)
     $reply = $chat(ws_keeper_source_messages($source));
     $items = empty($reply['ok']) ? null : ws_keeper_source_items((string) ($reply['text'] ?? ''));
     $checked = ($items === null) ? array() : ws_keeper_source_checked($items, $source)['items'];
+
+    if ($checked) {
+        // What stands behind them stands behind what this run writes.
+        ws_assist_config_change((int) $job['id'], function ($config) use ($parts) {
+            return array('articles_from' => array_values(array_column($parts, 'id'))) + $config;
+        });
+    }
 
     return $checked ? array(
         'facts'       => pg_ai_data_block('facts of other articles', ws_keeper_source_text($checked)),

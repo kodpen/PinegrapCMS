@@ -458,6 +458,7 @@ function test_site_keeper_after_web_a_draft_that_stays_says_why()
 	pg_assert_same(lang(array('string' => 'It stays a draft and is not on the site: {var:1}', 'vars' => 'My statement is required.')), ws_keeper_after_web_stays_said('changes[0]: My statement is required.'));
 	pg_assert_same(lang('It stays a draft and is not on the site.'), ws_keeper_after_web_stays_said(''));
 	pg_assert_contains('ws_keeper_after_web_stays(', pg_test_function_source('ws_keeper_after_web_follow'));
+	pg_assert_contains('$config[\'second_given\'][(int) $row[\'id\']] = ', pg_test_function_source('ws_keeper_after_web_follow'), 'the yes for the draft goes on with what the check was given');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_card.php');
 	$row = function ($error, $sees) {
