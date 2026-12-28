@@ -32,7 +32,6 @@ description: A job (the Site keeper's too) makes a post with its cover in one ch
 - The record, and the public copy of its cover to the Recycle Bin when it still holds what was put and nothing on the site shows it (`ws_assist_picture_on_site()`: by id, and by name in the texts "Where used" reads). The made file under the job's card stays.
 
 ## What was tried?
-- On a sandbox with the model's stand-in: a person's job and the Site keeper's, a cover drawn first and after, a broken one, two posts, one good and one bad file, the ceiling between text and cover, a 3D cover with `tools/drawing_3d_stand_in.php`, Undo. Tests: `tests/job_post_with_cover_test.php`.
-- Not tried: `draw_canvas` with drawn SVG art (this server's Imagick reads no SVG), a real model.
+- On a sandbox, a person's job and the Site keeper's; tests: `tests/job_post_with_cover_test.php`. Not tried: `draw_canvas` with drawn SVG art (that server's Imagick reads no SVG), a real model.
 
 Related: docs/memory/workspace/workspace-flows-assist-picture-fields.md, docs/memory/workspace/workspace-flows-assist-record-new.md, docs/memory/workspace/post-cover-from-canvas.md, docs/memory/workspace/site-keeper-overview.md
