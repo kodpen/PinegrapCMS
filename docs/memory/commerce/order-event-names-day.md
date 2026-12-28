@@ -24,4 +24,4 @@ module: widgets_starters
 ## Why?
 - Two dates of one class read the same on the order page and in the mail; without event tickets nothing the customer keeps said which one was bought (#19348).
 
-Related: docs/memory/designer/widget-entity-fields-order.md, docs/memory/commerce/booking-deposit-order-names-day.md
+Related: docs/memory/designer/widget-entity-fields-order.md, docs/memory/commerce/booking-deposit-order-names-day.md, docs/memory/erp/erp-order-line-event-date.md

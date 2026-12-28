@@ -746,7 +746,7 @@ function erp_edoc_isbasi_send_invoice($invoice, $lines, $options = array())
         $invoice['order_number'] = trim((string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' LIMIT 1"));
     }
 
-    $payload = erp_edoc_isbasi_invoice_payload($invoice, $lines, $options);
+    $payload = erp_edoc_isbasi_invoice_payload($invoice, $lines, array('card_names' => erp_edoc_isbasi_card_names($invoice)) + $options);
 
     if (isset($payload['error'])) {
         return $fail($payload['error']);
@@ -1105,9 +1105,11 @@ function erp_edoc_isbasi_item_code($product_id, $withholding_code = '', $withhol
  *
  * @param array  $line  An erp_invoice_items row
  * @param string $sku   The product's SKU (products.name), '' when there is none
+ * @param string $card  The name of the product card it may open, '' for the line's own
+ *                      (erp_edoc_isbasi_card_names())
  * @return array
  */
-function erp_edoc_isbasi_line_detail($line, $sku = '')
+function erp_edoc_isbasi_line_detail($line, $sku = '', $card = '')
 {
     // İşbaşı multiplies the quantity and the price.
     $line = erp_line_at_its_price($line);
@@ -1127,7 +1129,7 @@ function erp_edoc_isbasi_line_detail($line, $sku = '')
             'itemCode' => erp_edoc_isbasi_item_code($product_id,
                 $has_withholding ? (string) $line['withholding_code'] : '', $has_withholding ? (float) $line['withholding_rate'] : 0, isset($line['one_piece'])),
             'itemType' => ($product_id > 0) ? 1 : 2,
-            'name' => (string) $line['description'],
+            'name' => ((string) $card !== '') ? (string) $card : (string) $line['description'],
             'vat' => (int) round((float) $line['tax_rate']),
             'unit' => erp_edoc_isbasi_unit_name((string) $line['unit_code']),
         ),
@@ -1147,6 +1149,36 @@ function erp_edoc_isbasi_line_detail($line, $sku = '')
     }
 
     return $detail;
+}
+
+/**
+ * The names of the products an order's lines reserved an event's date with.
+ * Such a line's description ends in its date (erp_order_line_description()),
+ * and the card İşbaşı opens with the first of them stands for every later
+ * date, so the card is named by the product alone.
+ *
+ * @param array $invoice  An erp_invoices row
+ * @return array  product id => the name on the order
+ */
+function erp_edoc_isbasi_card_names($invoice)
+{
+    $order_id = (int) ($invoice['order_id'] ?? 0);
+
+    if ($order_id <= 0) {
+        return array();
+    }
+
+    $names = array();
+
+    foreach ((array) db_items("SELECT order_items.product_id, " . pg_order_line_name_sql() . " AS name
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . $order_id . "' AND order_items.calendar_event_id > 0 AND order_items.product_id > 0
+        ORDER BY order_items.id DESC") as $row) {
+        $names[(int) $row['product_id']] = trim((string) $row['name']);
+    }
+
+    return $names;
 }
 
 /**
@@ -1223,6 +1255,12 @@ function erp_edoc_isbasi_send_note($invoice)
         return '';
     }
 
+    $cards = erp_edoc_isbasi_card_names($invoice);
+
+    foreach ($lines as $index => $line) {
+        $lines[$index]['description'] = ($cards[(int) $line['product_id']] ?? '') ?: $line['description'];
+    }
+
     $ids = implode(',', array_unique(array_map('intval', array_column($lines, 'product_id'))));
     $sent = (array) db_items("SELECT l.product_id, l.withholding_code, l.withholding_rate,
             MIN(i.edoc_sent_at) AS first_sent, MAX(i.edoc_sent_at) AS last_sent
@@ -1257,7 +1295,7 @@ function erp_edoc_isbasi_send_note($invoice)
  * @param array $invoice  An erp_invoices row; an order's invoice also carries
  *                        order_number (orders.order_number)
  * @param array $lines
- * @param array $options
+ * @param array $options  party; card_names (erp_edoc_isbasi_card_names())
  * @return array  The payload, or ['error' => string]
  */
 function erp_edoc_isbasi_invoice_payload($invoice, $lines, $options = array())
@@ -1323,9 +1361,11 @@ function erp_edoc_isbasi_invoice_payload($invoice, $lines, $options = array())
 
     $details = array();
     $skus = erp_line_product_codes($lines);
+    $cards = (array) ($options['card_names'] ?? array());
 
     foreach ($lines as $line) {
-        $details[] = erp_edoc_isbasi_line_detail($line, $skus[(int) ($line['product_id'] ?? 0)] ?? '');
+        $product_id = (int) ($line['product_id'] ?? 0);
+        $details[] = erp_edoc_isbasi_line_detail($line, $skus[$product_id] ?? '', $cards[$product_id] ?? '');
     }
 
     // Shipping, surcharges and gift cards are lines of their own on the
