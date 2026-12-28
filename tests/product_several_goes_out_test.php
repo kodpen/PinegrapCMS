@@ -49,6 +49,27 @@ function test_product_several_goes_out_feed_and_papers()
 	pg_assert_same(array('Color: Red', 'Fits: A, B, C'), $seen['facts']);
 }
 
+// A feed names a value by the attribute's title: what makes the gasket a
+// variant (Color: Red) stands however many other attributes are called Color.
+function test_product_several_goes_out_feed_keeps_the_choice_beside_a_quality_of_its_title()
+{
+	$seen = product_several_goes_out_test_shop(array(9), array('shop' => array("UPDATE product_attributes SET label = 'Color' WHERE id = 9")));
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array('Color' => 'Red', 'Fits' => 'A, B, C'), $seen['feed'][7], 'the quality goes by its own name');
+
+	$second = product_several_goes_out_test_shop(array(9, 8), array('shop' => array(
+		"INSERT INTO product_attributes (id, name, label, several) VALUES (8, 'Fits also', 'Fits:', 1)",
+		"INSERT INTO product_attribute_options (id, product_attribute_id, label, no_value, sort_order) VALUES (81, 8, 'D', 0, 1)",
+		'INSERT INTO products_attributes_xref (product_id, attribute_id, option_id, sort_order) VALUES (7, 8, 81, 6)',
+	)));
+	pg_assert_same(3, count($second['feed'][7]), 'two qualities of one title: neither is lost');
+	pg_assert_same('Red', $second['feed'][7]['Color']);
+}
+
 function test_product_several_goes_out_unmarked_as_before()
 {
 	$seen = product_several_goes_out_test_shop(array());
@@ -93,6 +114,25 @@ function test_product_several_goes_out_listing_sends_no_marked_attribute()
 	pg_assert_same(array('301=v-C', '302=v-C', '303=v-Red'), $ids(product_several_goes_out_test_shop(array(), $definitions)), 'unmarked, as before');
 }
 
+// Color holds its "No Thanks" option on this product: it has no color, so
+// and a marketplace is not told that its color is called No Thanks.
+function test_product_several_goes_out_no_thanks_is_no_value()
+{
+	$shop = array("UPDATE product_attribute_options SET no_value = 1, label = 'No Thanks' WHERE id = 10");
+	$color = array('attribute_id' => '303', 'name' => 'color-code', 'is_variant' => '1', 'mandatory' => '1', 'custom_allowed' => '1', 'values' => array(array('id' => 'v-Red', 'value' => 'Red')));
+	$optional = array('mandatory' => '0') + $color;
+	$seen = product_several_goes_out_test_shop(array(9), array('shop' => $shop, 'definitions' => array($color)));
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(null, $seen['listing'], 'a category that needs the color does not take the product');
+	pg_assert_same(array(), product_several_goes_out_test_shop(array(9), array('shop' => $shop, 'definitions' => array($optional)))['listing'], 'one that does not is sent none');
+	$chosen = product_several_goes_out_test_shop(array(9), array('shop' => $shop, 'definitions' => array($color), 'chosen' => array('303' => 'v-Red')))['listing'];
+	pg_assert_same(array('v-Red'), array_column($chosen, 'value_id'), 'the answer chosen for the article goes');
+}
+
 function test_product_several_goes_out_lists_sent_by_api_and_workspace()
 {
 	$lists = array('sent' => array(
@@ -130,6 +170,35 @@ function test_product_several_goes_out_lists_sent_by_api_and_workspace()
 
 	$gone = product_several_goes_out_test_shop(array(9), array('mark_gone' => true));
 	pg_assert_same(array('93', '10'), array_map('strval', $gone['written']), 'the mark taken off meanwhile leaves one option');
+}
+
+// Products 7 and 8 are both red in the variant set 5, a clash older than the
+// hold: the change that adds a machine to product 7 is no choice of its set.
+function test_product_several_goes_out_workspace_change_of_a_quality_beside_an_old_clash()
+{
+	$shop = array(
+		'CREATE TABLE product_groups_attributes_xref (product_group_id INT, attribute_id INT)',
+		"INSERT INTO product_groups (id, name, display_type) VALUES (5, 'Gaskets', 'select')",
+		'INSERT INTO product_groups_attributes_xref VALUES (5, 1)',
+		'INSERT INTO products_groups_xref VALUES (7, 5, 1), (8, 5, 2)',
+		"INSERT INTO product_attribute_options (id, product_attribute_id, label, no_value, sort_order) VALUES (11, 1, 'Blue', 0, 2)",
+	);
+	$read = function ($color) {
+		return array(array('attribute_id' => 1, 'option_id' => $color), array('attribute_id' => 9, 'option_id' => 91));
+	};
+	$ask = function ($color) use ($shop, $read) {
+		$seen = product_several_goes_out_test_shop(array(9), array('shop' => $shop, 'record' => array('id' => 7, '__options' => $read($color)),
+			'sent' => array('machine' => array(array(1, 10), array(9, 91), array(9, 92)))));
+
+		return ($seen === null) ? null : $seen['sent']['machine']['refused'];
+	};
+
+	if ($ask(10) === null) {
+		return;
+	}
+
+	pg_assert_same('', $ask(10), 'the color stays, as Edit Product and the API take it');
+	pg_assert_same('does not fit set 5', $ask(11), 'a color changed to one the set has is refused');
 }
 
 function test_product_several_goes_out_workspace_object_of_options()
