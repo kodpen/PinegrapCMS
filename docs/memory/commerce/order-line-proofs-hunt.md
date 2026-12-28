@@ -17,6 +17,12 @@ module: order_proofs, order_proofs_buyer, order_proofs_mail, order_proofs_remind
 ## What does a cancelled order say of its proofs?
 - A line that was to get a proof or waited for the answer reads "Closed" (`pg_order_proof_state_shown()`) on View Order, both order pages and the storefront API's `state_label`; `state` stays. The link is "See the proof", and `proof.php` promises no piece, version or mail. Before, the buyer was asked to "Look at the proof and answer" on a page that took none.
 
+## What does a line refunded or returned in full say?
+- The same, with "This item was refunded in full, so its proofs are closed." (`commerce/order-line-proofs-refunded-line.md`, #22452). Before, the buyer could approve what had been paid back.
+
+## Who hears of an answer?
+- The bell too, once an answer (`commerce/order-line-proofs-bell.md`, #22453). Before, only a mail went, and none where no Commerce e-mail address was set.
+
 ## Who answered, once the person is erased?
 - View Order says "Buyer", or the member of staff's name, where the erasure emptied the name. Before, the line began with a blank.
 
@@ -26,7 +32,6 @@ module: order_proofs, order_proofs_buyer, order_proofs_mail, order_proofs_remind
 - Read, not run: both APIs, the designed order page's card, labels, waves, Pack, ShipWorks, erasure.
 
 ## What was left?
-- #22452: a line refunded in full still asks for the approval. #22453: without a commerce e-mail address nobody is told of an answer.
 - Two lines of one product read the same in the mail and on the page: only the file tells them apart. The buyer reads the stored file name (`card[1].pdf`), staff the name it was sent with.
 - "Approve" is taken with words in "What should be changed?"; the shop reads them in its mail.
 - German, French and Spanish lack 91 of the proof's 117 texts (2026-12-28), so that page and those mails read English there until the packs' top-up (`release/version-cut-language-packs.md`).
