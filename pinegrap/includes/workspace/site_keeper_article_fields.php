@@ -149,7 +149,9 @@ function ws_keeper_article_unfilled($fields, $of, $starts, $filters)
         $name = (string) $field['name'];
 
         if (!empty($field['required']) && !isset($of['writes'][$name]) && ($name !== $of['byline']) && ((string) ($starts[$name] ?? '') === '') && !isset($asks['live'][$name]) && !isset($asks['dates'][$name])) {
-            $out[] = (trim((string) ($field['label'] ?? '')) !== '') ? rtrim(trim((string) $field['label']), ':') : $name;
+            // A box to tick has a whole sentence for its label.
+            $label = rtrim(trim(strip_tags((string) ($field['label'] ?? ''))), ':');
+            $out[] = '“' . (($label === '') ? $name : ((mb_strlen($label) > 60) ? rtrim(mb_substr($label, 0, 60)) . '…' : $label)) . '”';
         }
     }
 
@@ -260,13 +262,12 @@ function ws_keeper_article_known($form, $name)
  *
  * @param array      $values field name => answer
  * @param array      $of     ws_keeper_article_form()
- * @param array|null $starts field name => starting value of a new article; null for a changed one
- * @param string     $by     the name under a new article
+ * @param array|null $own    ws_keeper_article_own() for a new article; null for a changed one
  * @param callable   $known  given a category field's name, what exists of it
  * @param array      $stored a changed article's answers
  * @return array values, left (names the writer gave another value for)
  */
-function ws_keeper_article_laid($values, $of, $starts, $by, $known, $stored = array())
+function ws_keeper_article_laid($values, $of, $own, $known, $stored = array())
 {
     $left = array();
     $out = array();
@@ -281,7 +282,15 @@ function ws_keeper_article_laid($values, $of, $starts, $by, $known, $stored = ar
             continue;
         }
 
+        // What stands in a changed article already is not the run's.
+        $same = is_scalar($given) && (trim((string) $given) === trim((string) (($own === null) ? ($stored[$name] ?? '') : ($own[$name] ?? ''))));
+
         if ($kind === 'category') {
+            if ($same && ($own === null)) {
+                $out[$name] = $given;
+                continue;
+            }
+
             $read = ws_keeper_article_categories(is_scalar($given) ? $given : '', $known($name));
 
             if (!$read['left']) {
@@ -298,18 +307,14 @@ function ws_keeper_article_laid($values, $of, $starts, $by, $known, $stored = ar
             continue;
         }
 
-        $own = ($starts === null) ? ($stored[$name] ?? '') : ((($name === $of['byline']) && (($starts[$name] ?? '') === '')) ? $by : ($starts[$name] ?? ''));
-
-        if (!in_array($given, array(null, '', array()), true) && !(is_scalar($given) && is_scalar($own) && (trim((string) $given) === trim((string) $own)))) {
+        if (!$same && !in_array($given, array(null, '', array()), true)) {
             $left[] = $name;
         }
     }
 
-    foreach (($starts === null) ? array() : $of['names'] as $name) {
-        $own = (($name === $of['byline']) && (($starts[$name] ?? '') === '')) ? (string) $by : (string) ($starts[$name] ?? '');
-
-        if (!isset($of['writes'][$name]) && array_key_exists($name, $starts) && ($own !== '')) {
-            $out[$name] = $own;
+    foreach ((array) $own as $name => $value) {
+        if ($value !== '') {
+            $out[$name] = $value;
         }
     }
 
@@ -351,6 +356,41 @@ function ws_keeper_article_starts($form)
 }
 
 /**
+ * What the site itself puts in the fields of a new article its writer does
+ * not fill: the starting value, and the site's name under it where there is
+ * none. Pure.
+ *
+ * @param array    $of     ws_keeper_article_form()
+ * @param string[] $starts ws_keeper_article_starts()
+ * @param string   $by     ws_keeper_article_by()
+ * @return string[] field name => value, '' for one that stays empty
+ */
+function ws_keeper_article_own_of($of, $starts, $by)
+{
+    $own = array_diff_key(array_intersect_key($starts, array_flip($of['names'])), $of['writes']);
+
+    if (($own[$of['byline']] ?? null) === '') {
+        $own[$of['byline']] = (string) $by;
+    }
+
+    return $own;
+}
+
+/**
+ * ws_keeper_article_own_of() of a form.
+ *
+ * @param int  $form
+ * @param bool $closed ws_keeper_article_closed()
+ * @return string[]|null null for one that is no collection of articles
+ */
+function ws_keeper_article_own($form, $closed)
+{
+    $of = ws_keeper_article_form($form, $closed);
+
+    return $of ? ws_keeper_article_own_of($of, ws_keeper_article_starts($form), ws_keeper_article_by()) : null;
+}
+
+/**
  * A new article's answers and files without what is the site's.
  *
  * @param int   $form
@@ -368,7 +408,7 @@ function ws_keeper_article_new_laid($form, $answers, $files, $closed)
         return array('answers' => $answers, 'files' => $files, 'left' => array());
     }
 
-    $laid = ws_keeper_article_laid((array) $answers, $of, ws_keeper_article_starts($form), ws_keeper_article_by(), function ($name) use ($form) {
+    $laid = ws_keeper_article_laid((array) $answers, $of, ws_keeper_article_own($form, $closed), function ($name) use ($form) {
         return ws_keeper_article_known($form, $name);
     });
     $sorted = is_array($files) ? ws_keeper_article_files($files, $of) : array('files' => $files, 'left' => array());
@@ -410,20 +450,13 @@ function ws_keeper_article_left_log($job, $left)
  */
 function ws_keeper_article_call($job, $name, $args)
 {
-    $none = array('args' => $args, 'left' => array());
-
-    if (($name === 'propose_record') && ((string) ($args['type'] ?? '') === 'record_new') && is_array($args['answers'] ?? null) && $args['answers']) {
-        $laid = ws_keeper_article_new_laid((int) ($args['form'] ?? 0), $args['answers'], $args['files'] ?? array(), ws_keeper_article_closed($job));
-        $args['answers'] = $laid['answers'];
-        $args = $laid['files'] ? array('files' => $laid['files']) + $args : array_diff_key($args, array('files' => 1));
-    } elseif (($name === 'draft_post') && is_array($args['values'] ?? null)) {
-        $laid = ws_keeper_article_new_laid((int) (is_scalar($args['home'] ?? null) ? $args['home'] : 0), $args['values'], array(), ws_keeper_article_closed($job));
-        $args['values'] = $laid['answers'];
-    } else {
-        return $none;
+    if (($name !== 'propose_record') || ((string) ($args['type'] ?? '') !== 'record_new') || !is_array($args['answers'] ?? null) || !$args['answers']) {
+        return array('args' => $args, 'left' => array());
     }
 
-    ws_keeper_article_left_log($job, $laid['left']);
+    $laid = ws_keeper_article_new_laid((int) ($args['form'] ?? 0), $args['answers'], $args['files'] ?? array(), ws_keeper_article_closed($job));
+    $args['answers'] = $laid['answers'];
+    $args = $laid['files'] ? array('files' => $laid['files']) + $args : array_diff_key($args, array('files' => 1));
 
     return array('args' => $args, 'left' => $laid['left']);
 }
@@ -556,7 +589,7 @@ function ws_keeper_article_row($job, $row, $made = 0)
         return $row;
     }
 
-    $starts = $new ? ws_keeper_article_starts($form) : null;
+    $own = $new ? ws_keeper_article_own($form, ws_keeper_article_closed($job)) : null;
     $texts = ($type === 'record_translation') ? ws_keeper_article_texts((int) $row['record_id'], $form, array_diff($of['names'], array_keys($of['writes']))) : array();
     $left = array();
     $fields = array();
@@ -569,11 +602,13 @@ function ws_keeper_article_row($job, $row, $made = 0)
             $left = array_merge($left, array_values(array_intersect_key($texts, $field['to'])));
             $field['to'] = array_diff_key($field['to'], $texts);
         } elseif ($had && ($name === 'answers')) {
-            $laid = ws_keeper_article_laid($field['to'], $of, $starts, ws_keeper_article_by(), function ($name) use ($form) {
+            $laid = ws_keeper_article_laid($field['to'], $of, $own, function ($name) use ($form) {
                 return ws_keeper_article_known($form, $name);
             }, (array) ($field['from'] ?? array()));
             $left = array_merge($left, $laid['left']);
-            $field['to'] = $laid['values'];
+            // An update carries the whole record: with the site's fields
+            // gone, one that changes nothing else is none.
+            $field['to'] = (!$new && $laid['left'] && ($laid['values'] == array_intersect_key((array) ($field['from'] ?? array()), $laid['values']))) ? array() : $laid['values'];
         } elseif ($had && ($name === 'files')) {
             $sorted = ws_keeper_article_files($field['to'], $of);
             $left = array_merge($left, $sorted['left']);

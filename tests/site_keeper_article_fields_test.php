@@ -72,7 +72,7 @@ function test_site_keeper_article_fields_a_new_article_takes_the_sites_values()
 {
 	$starts = array('headline' => '', 'body' => '', 'signed' => '', 'goes_live' => '', 'spot' => 'Standard', 'correction' => '');
 	$laid = function ($values) use ($starts) {
-		return ws_keeper_article_laid($values, site_keeper_article_fields_test_of(), $starts, 'The site', site_keeper_article_fields_test_known());
+		return ws_keeper_article_laid($values, site_keeper_article_fields_test_of(), ws_keeper_article_own_of(site_keeper_article_fields_test_of(), $starts, 'The site'), site_keeper_article_fields_test_known());
 	};
 
 	pg_assert_same(array('values' => array('headline' => 'A', 'signed' => 'The site', 'spot' => 'Standard'), 'left' => array('signed', 'goes_live', 'spot', 'correction', 'address')),
@@ -85,8 +85,21 @@ function test_site_keeper_article_fields_a_new_article_takes_the_sites_values()
 function test_site_keeper_article_fields_a_changed_article_keeps_what_it_has()
 {
 	pg_assert_same(array('values' => array('headline' => 'B'), 'left' => array('spot')),
-		ws_keeper_article_laid(array('headline' => 'B', 'signed' => 'Ann', 'spot' => 'Top'), site_keeper_article_fields_test_of(), null, 'The site', site_keeper_article_fields_test_known(),
+		ws_keeper_article_laid(array('headline' => 'B', 'signed' => 'Ann', 'spot' => 'Top'), site_keeper_article_fields_test_of(), null, site_keeper_article_fields_test_known(),
 			array('headline' => 'A', 'signed' => 'Ann', 'spot' => 'Standard')));
+}
+
+function test_site_keeper_article_fields_a_category_nobody_changed_stays()
+{
+	pg_assert_same(array('values' => array('section' => 'Old section', 'headline' => 'B'), 'left' => array()),
+		ws_keeper_article_laid(array('section' => 'Old section', 'headline' => 'B'), site_keeper_article_fields_test_of(), null, site_keeper_article_fields_test_known(), array('section' => 'Old section', 'headline' => 'A')),
+		'one the form no longer offers is not the run\'s');
+}
+
+function test_site_keeper_article_fields_the_sites_own_values()
+{
+	pg_assert_same(array('signed' => 'The site', 'spot' => 'Standard', 'goes_live' => ''), ws_keeper_article_own_of(site_keeper_article_fields_test_of(), array('headline' => 'x', 'signed' => '', 'spot' => 'Standard', 'goes_live' => ''), 'The site'));
+	pg_assert_same(array('signed' => 'The desk'), ws_keeper_article_own_of(site_keeper_article_fields_test_of(), array('signed' => 'The desk'), 'The site'), 'the form\'s own name goes first');
 }
 
 function test_site_keeper_article_fields_categories_that_exist()
@@ -94,7 +107,7 @@ function test_site_keeper_article_fields_categories_that_exist()
 	pg_assert_same(array('kept' => 'Harbour, Ferry', 'left' => array('Lottery')), ws_keeper_article_categories('harbour, Lottery,FERRY , Harbour', array('Ferry, Harbour', 'harbour')));
 	pg_assert_same(array('kept' => '', 'left' => array('New')), ws_keeper_article_categories('New', array()), 'a site that has none gets none');
 
-	$laid = ws_keeper_article_laid(array('section' => 'Offers', 'tags' => 'Ferry, New'), site_keeper_article_fields_test_of(), null, '', site_keeper_article_fields_test_known());
+	$laid = ws_keeper_article_laid(array('section' => 'Offers', 'tags' => 'Ferry, New'), site_keeper_article_fields_test_of(), null, site_keeper_article_fields_test_known());
 	pg_assert_same(array('values' => array('tags' => 'Ferry'), 'left' => array('section', 'tags')), $laid);
 }
 
@@ -107,11 +120,11 @@ function test_site_keeper_article_fields_files_that_are_its_picture()
 function test_site_keeper_article_fields_required_that_nobody_fills()
 {
 	$fields = array_map(function ($field) {
-		return $field + array('required' => 1, 'label' => ($field['name'] === 'correction') ? 'Correction:' : '');
+		return $field + array('required' => 1, 'label' => array('correction' => 'Correction:', 'paper' => str_repeat('a', 70))[$field['name']] ?? '');
 	}, site_keeper_article_fields_test_form());
 	$filters = array(array('field' => 'state', 'operator' => 'is equal to', 'value' => 'Live'), array('field' => 'goes_live', 'operator' => 'is less than or equal to', 'value' => '', 'dynamic_value' => 'current date and time'));
 
-	pg_assert_same(array('signed_photo', 'Correction', 'address', 'paper'), ws_keeper_article_unfilled($fields, site_keeper_article_fields_test_of(), array('spot' => 'Standard'), $filters),
+	pg_assert_same(array('“signed_photo”', '“Correction”', '“address”', '“' . str_repeat('a', 60) . '…”'), ws_keeper_article_unfilled($fields, site_keeper_article_fields_test_of(), array('spot' => 'Standard'), $filters),
 		'not the writer\'s, no starting value, not the name under it, and not what the publication sets');
 	pg_assert_same(array(), ws_keeper_article_unfilled(site_keeper_article_fields_test_form(), site_keeper_article_fields_test_of(), array(), array()), 'nothing is required');
 }
@@ -123,7 +136,7 @@ function test_site_keeper_article_fields_every_way_an_article_is_written()
 	};
 
 	pg_assert_true(strpos($read('site_keeper_waiting.php'), '$rows = ws_keeper_article_rows($job, $rows);') !== false, 'the last look before a change is kept');
-	pg_assert_true(strpos($read('assist_jobs.php'), 'ws_keeper_article_call($job, (string) $name, (array) $args)') !== false, 'the calls of the site\'s own assistant, a draft post among them');
+	pg_assert_true(strpos($read('assist_jobs.php'), 'ws_keeper_article_call($job, (string) $name, (array) $args)') !== false, 'the calls of the site\'s own assistant');
 	pg_assert_true(strpos($read('api_assist_jobs.php'), '$sent = ws_keeper_article_sent($job, $sent);') !== false, 'an outside agent\'s changes');
 	pg_assert_true(substr_count($read('api_assist_jobs.php') . $read('assist_jobs.php'), 'ws_keeper_rows_kept($job, ') === 2, 'both ways end at that look');
 }

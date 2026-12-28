@@ -18,13 +18,15 @@ description: The closed list of what the Site keeper's assistant fills in an art
 - The name under it is the field the form's author is read from (`schema_author`), or `byline`, `author`; fields named after it (`byline_photo`) go with it.
 - A category is one of the field's choices, else a value a published record of the form holds. Where none exists yet, none is set.
 
+- `ws_keeper_article_own()` gives the site's own values of a form's fields, for whoever has to tell them from the writer's.
+
 ## Which collections?
 - Those with a title and a text. For a duty that may publish after reading the web, any collection: the list is closed there whatever its fields.
 - A page a duty makes has none of these fields but its address, which is written from the title.
 
 ## Where is it asked?
 - At the last look before any change of a run is kept (`ws_keeper_rows_kept()`), which the site's own assistant and an outside agent both pass; a record's translation too.
-- Before that for a new article (`ws_keeper_article_call()`, `ws_keeper_article_sent()`), as the form may ask for the name; `draft_post` is laid there alone.
+- Before that for a new article (`ws_keeper_article_call()`, `ws_keeper_article_sent()`), as the form may ask for the name. The record's line is written once the article is proposed. A keeper is not given `draft_post`.
 
 Tests: `tests/site_keeper_article_fields_test.php`.
 

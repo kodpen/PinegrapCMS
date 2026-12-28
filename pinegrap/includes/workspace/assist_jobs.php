@@ -2342,14 +2342,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
 
-    if (ws_keeper_job_is($job)) {
+    if (((string) $name === 'propose_record') && ws_keeper_job_is($job)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
         $laid = ws_keeper_article_call($job, (string) $name, (array) $args);
         $args = $laid['args'];
-
-        if ($laid['left']) {
-            $state['site_fields'] = $laid['left'];
-        }
+        // Told once the record is proposed; a refused call leaves none behind.
+        $state['site_fields'] = $laid['left'];
     }
 
     $keeper_refusal = ws_keeper_job_is($job) ? ws_keeper_call_refused($job, $state, $name, $args) : '';
