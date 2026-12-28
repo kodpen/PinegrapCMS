@@ -1,6 +1,6 @@
 ---
 name: interior-designer-other-half-hunt
-description: "Bug hunt (#23087, 2026-12-28) of the other half of an interior designer's flat: the enquiry with phone photos, a mood board on the canvas, two people's hours billed, later invoices, the finished flat's page"
+description: "Bug hunt (#23087) of an interior designer's flat: enquiry with phone photos, mood board on the canvas, two people's hours billed, later invoices, the finished flat's page"
 ---
 
 ## What was walked?
@@ -16,7 +16,7 @@ description: "Bug hunt (#23087, 2026-12-28) of the other half of an interior des
 - Import and Data were bare icons in the "…" menu of the canvas on a phone: `ui/document-head-slot-in-menu.md`.
 
 ## What read clean?
-- The enquiry form (HEIC and a too large file refused with a reason, the other fields kept), its mail, the panel's entry, its Workspace drawer, the share into a channel, the site's list of requests.
+- The enquiry form (HEIC and a too large file refused with a reason, the other fields kept), the panel's entry, its Workspace drawer, the share into a channel, the site's list of requests.
 - The board's second version: the owner's edit replaces the file and keeps the earlier one, a colleague's edit is sent as a copy that names its source.
 - An hour corrected or added after the draft; the second invoice; the account page and the customer's balance.
 - The project page at 1440 and 390: photos in the order given, turned photos upright, small copies by width, no sideways scroll. "Delete File" takes the photo and its small copies off at once (404); restoring the earlier version says that its file is gone; a project without its first photo shows the placeholder.
