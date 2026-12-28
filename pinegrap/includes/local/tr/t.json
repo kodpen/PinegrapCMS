@@ -9220,6 +9220,8 @@
     "The proof could not be saved. Try again.": "Prova kaydedilemedi. Yeniden deneyin.",
     "The proof keeps a copy of its own, so changing the file later does not change what was approved.": "Prova dosyanın kendi kopyasını saklar; dosya sonradan değişse de onaylanan değişmez.",
     "The proof of {var:1}": "{var:1}: prova",
+    "The proof the customer approved was made with the earlier answers: send a new version.": "Müşterinin onayladığı prova eski yanıtlarla hazırlanmıştı: yeni bir sürüm gönderin.",
+    "The proof the customer has was made with the earlier answers: send a new version.": "Müşterideki prova eski yanıtlarla hazırlanmıştı: yeni bir sürüm gönderin.",
     "The property": "Mülk",
     "The proposal cannot be applied to the page as it is.": "Öneri, sayfanın şimdiki hâline uygulanamıyor.",
     "The proposal changes nothing on this page.": "Öneri bu sayfada hiçbir şeyi değiştirmiyor.",
