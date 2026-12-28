@@ -643,7 +643,8 @@ function ws_content_rules_job_unseen($assistant)
 /**
  * Whether a job's words for visitors wait because it knows words from outside
  * (outside_words.php): not where its box's own switch lets them, which reaches
- * no assistant whose reads are not seen here.
+ * no assistant whose reads are not seen here, and not while a run of the Site
+ * keeper mends what it has just published, the only record it may write then.
  *
  * @param array  $job       ws_assist_jobs
  * @param string $assistant
@@ -655,9 +656,10 @@ function ws_content_rules_job_outside($job, $assistant)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
-    return ws_outside_words_read($job);
+    return !ws_keeper_look_mending(json_decode((string) ($job['config'] ?? ''), true) ?: array()) && ws_outside_words_read($job);
 }
 
 /**
@@ -776,8 +778,10 @@ function ws_content_rules_stamp($request, $row)
     // Words from outside hold it on every site, rules or not.
     if ($job && pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+        $asked = array('record_type' => $row['type'], 'action' => $row['action'], 'record_id' => (int) ($row['record_id'] ?? 0), 'fields' => json_encode($row['fields']));
+        $duty = ws_keeper_job_duty($job);
         // The list of single changes its duty makes after them too.
-        $listed = ws_keeper_alone_holds(ws_keeper_job_duty($job), array('record_type' => $row['type'], 'action' => $row['action'], 'record_id' => (int) ($row['record_id'] ?? 0), 'fields' => json_encode($row['fields'])));
+        $listed = ws_keeper_alone_holds($duty, $asked) || ws_keeper_after_web_lists($duty, $job, $asked);
     }
 
     $from_outside = (empty($listed) && $job && ws_outside_texts_waits($row) && ws_content_rules_job_outside($job, $agent)) ? array('rules_wait' => 3) + (array) $snapshot : $snapshot;

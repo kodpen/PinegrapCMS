@@ -60,6 +60,11 @@ function ws_keeper_ready_duties()
             'label' => lang('Mend the pages'),
             'text'  => lang('Every Monday at 08:00, look at the counts of where visitors get stuck on the pages. Take one page where an element stands out and look at it as a visitor meets it. Where a cause can be seen, change the page\'s design so that it no longer stops them. Tell me what was changed, and what had no cause to be seen. Never change a text\'s meaning.'),
         ),
+        'news' => array(
+            'icon'  => 'bi-newspaper',
+            'label' => lang('Follow the news'),
+            'text'  => lang('Every 30 minutes, look for what is new at the addresses below. One matter is one article, also when two sources tell it. Write it in your own words, each fact with its source; a quotation is short and marked, and what only one source says stands as "according to" it. Never copy a source\'s text. Propose each article to me; I read it and publish it myself.'),
+        ),
         'catalogue' => array(
             'icon'  => 'bi-box-seam',
             'label' => lang('Keep the catalogue right'),

@@ -204,7 +204,7 @@ function api_webhook_event_payloads() {
 		'product_id'      => array('integer', 'The product subscribed to.'),
 		'status'          => array('string', 'The status after the event: active, past_due (a charge was refused or waits for the customer to confirm it), paused, cancelled or ended (the last retry failed or no outcome came; on subscription.renewed, the last of a fixed number of payments was made).'),
 		'previous_status' => array('string', 'The status before the event: active, past_due or paused.'),
-		'kind'            => array('string', 'What was written: renewed, renewal_failed, confirm_needed, status_paused, status_active or status_cancelled.'),
+		'kind'            => array('string', 'What was written: renewed, renewal_failed, confirm_needed, status_paused, status_active, status_cancelled, skipped or skip_taken_back.'),
 		'order_id'        => array('integer?', 'The renewal order, null for none.'),
 		'amount'          => array('integer', 'The amount of one period, in minor units (cents).'),
 		'currency'        => array('string', 'The currency code of the amount.'),
@@ -216,6 +216,10 @@ function api_webhook_event_payloads() {
 		'new_amount'      => array('integer?', 'A price change the customer was told of and that is not charged yet: the amount of one period from new_amount_date on, in minor units (cents); null for none.'),
 		'new_amount_date' => array('string?', 'The day (YYYY-MM-DD) from which new_amount is charged, null for none.'),
 		'new_amount_reason' => array('string?', 'Why the amount changes when the buyer\'s VAT id or tax exemption is the cause: vat_id_not_confirmed or tax_exemption_ended (tax is charged), vat_id_confirmed or tax_exemption_valid (no tax any more); null for a changed price or tax rate.')
+	);
+
+	$subscription_skip = $subscription + array(
+		'skipped_date' => array('string', 'The day (YYYY-MM-DD, in the site\'s time zone) of the charge and delivery left out, or left out until now.')
 	);
 
 	$subscription_sample = function ($status, $before, $kind, $order_id, $order_number, $next, $retries) {
@@ -436,6 +440,8 @@ function api_webhook_event_payloads() {
 		'subscription.cancelled' => array('fields' => $subscription, 'sample' => $subscription_sample('cancelled', 'active', 'status_cancelled', null, '', '2026-12-17T08:00:00Z', 0)),
 		'subscription.paused'    => array('fields' => $subscription, 'sample' => $subscription_sample('paused', 'active', 'status_paused', null, '', '2026-12-17T08:00:00Z', 0)),
 		'subscription.resumed'   => array('fields' => $subscription, 'sample' => $subscription_sample('active', 'paused', 'status_active', null, '', '2026-12-17T08:00:00Z', 0)),
+		'subscription.skipped'   => array('fields' => $subscription_skip, 'sample' => $subscription_sample('active', 'active', 'skipped', null, '', '2027-01-17T08:00:00Z', 0) + array('skipped_date' => '2026-12-17')),
+		'subscription.skip_taken_back' => array('fields' => $subscription_skip, 'sample' => $subscription_sample('active', 'active', 'skip_taken_back', null, '', '2026-12-17T08:00:00Z', 0) + array('skipped_date' => '2026-12-17')),
 
 		'credit.issued' => array('fields' => $credit, 'sample' => $credit_sample(25000)),
 

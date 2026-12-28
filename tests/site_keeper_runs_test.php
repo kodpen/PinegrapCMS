@@ -62,7 +62,7 @@ function test_site_keeper_runs_open_the_one_a_link_leads_to()
 
 function test_site_keeper_runs_say_what_woke_them()
 {
-	pg_assert_same(array(lang('Woken at its time'), lang('Woken by an event on the site'), '', ''), array_map('ws_keeper_run_woke', array('at:5:1798470000', 'event:order:12', 'person', '')));
+	pg_assert_same(array(lang('Woken at its time'), lang('Woken by an event on the site'), lang('Woken by a wake it had set itself'), '', ''), array_map('ws_keeper_run_woke', array('at:5:1798470000', 'event:order:12', 'wake:8', 'person', '')));
 }
 
 // A run's number comes from the browser: one of a person's flow, a trial and

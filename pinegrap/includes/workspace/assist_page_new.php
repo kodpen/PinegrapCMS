@@ -249,8 +249,15 @@ function ws_assist_pn_held_why($job, $change)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
 
-    return !ws_assist_pn_own_draft($job, (int) $change['record_id']) ? 'not_own' : (ws_outside_words_read($job) ? 'outside_words' : '');
+    if (ws_keeper_after_web_lets($job, $change)) {
+        return '';
+    }
+
+    $own = ws_assist_pn_own_draft($job, (int) $change['record_id']) || (pg_user_id_is_keeper($job['actor_id'] ?? 0) && ws_keeper_after_web_draft($job, (int) $change['record_id']));
+
+    return !$own ? 'not_own' : (ws_outside_words_read($job) ? 'outside_words' : '');
 }
 
 /**
@@ -749,7 +756,9 @@ function ws_assist_pn_publish_after($page_id)
     $job = function_exists('ws_assist_job') ? ws_assist_job((int) ($request['assist_job_id'] ?? 0)) : null;
     $row = $job ? db_item("SELECT * FROM ws_ai_changes WHERE request_id = '" . (int) $request['id'] . "' AND record_type = 'page_publish' AND record_id = '" . (int) $page_id . "' AND status = 'pending' ORDER BY id DESC LIMIT 1") : null;
 
-    if (is_array($row)) {
+    // The Site keeper's follows once the draft itself is written
+    // (ws_keeper_after_web_follow()).
+    if (is_array($row) && !pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
         $was = ws_assist_applying();
         ws_assist_apply_at_once(array('made_page' => (int) $page_id) + $job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
         ws_assist_applying($was);

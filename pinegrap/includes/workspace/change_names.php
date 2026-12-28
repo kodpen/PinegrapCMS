@@ -1012,7 +1012,7 @@ function ws_change_decision_kinds()
         'open'   => array(
             // The shop.
             'product', 'product_new', 'product_group', 'product_attribute', 'variant_set', 'stock', 'offer', 'order', 'return',
-            'gift_card', 'commission', 'cart_quote', 'referral_source', 'currency', 'exchange_rates', 'tax_zone', 'country', 'state',
+            'gift_card', 'commission', 'cart_quote', 'subscription', 'referral_source', 'currency', 'exchange_rates', 'tax_zone', 'country', 'state',
             'shipping_method', 'shipping_zone', 'arrival_date', 'ship_date_adjustment', 'verified_address',
             // People, customers and accounts.
             'contact', 'contact_group', 'group_members', 'campaign', 'user', 'erp_account', 'erp_quote', 'erp_invoice',

@@ -170,9 +170,49 @@ function test_site_keeper_news_what_is_kept_is_bounded()
 	}
 
 	$found = site_keeper_news_test_look(site_keeper_news_test_look(array(), $pages, 1000)['kept'], $more, 2000)['kept'];
+
+	foreach (array_keys($found['sources']) as $url) {
+		for ($n = 0; $n < WS_KEEPER_FEED_ENTRIES; $n++) {
+			$found['sources'][$url]['named'][] = ws_keeper_news_address_mark($url . $n);
+		}
+	}
+
 	pg_assert_true(strlen(ws_keeper_news_pack($found)) <= 65535, 'ten full sources fit the row: ' . strlen(ws_keeper_news_pack($found)));
 	pg_assert_same($found, ws_keeper_news_kept(ws_keeper_news_pack($found)), 'and are read back as they were');
 	pg_assert_same(array(), site_keeper_news_test_look($found, $more, 3000, 'well')['new']);
+}
+
+// The addresses a feed names: on its own host they open, elsewhere the duty's row says where they lie.
+function test_site_keeper_news_the_articles_a_feed_names()
+{
+	$ran = site_keeper_news_test_run(<<<'PHP'
+$items = function ($links) { return array('body' => '<rss><channel>' . implode('', array_map(function ($link) { return '<item><title>T</title><link>' . $link . '</link></item>'; }, $links)) . '</channel></rss>', 'headers' => array('content-type' => 'application/rss+xml')); };
+$old = 'http://c.example/feed.xml'; $duty['web'] = array($a, $b, $old);
+$web[$b] = $items(array('https://b.example/2026/storm?id=1&amp;x=2', 'https://b.example/x/../admin', 'https://cdn.example/9', 'http://b.example/plain', 'https://b.example:8443/port'));
+$web[$old] = $items(array('http://c.example/1'));
+$out['before a look'] = ws_keeper_news_named_by($duty, 'https://b.example/2026/storm?id=1&x=2');
+$start(1000);
+foreach (array('named' => 'https://b.example/2026/storm?id=1&x=2', 'not named' => 'https://b.example/2026/other', 'another query' => 'https://b.example/2026/storm?id=2', 'under it' => 'https://b.example/2026/storm/more', 'climbs' => 'https://b.example/x/../admin',
+	'another host' => 'https://cdn.example/9', 'http of a listed https' => 'http://b.example/plain', 'another port' => 'https://b.example:8443/port', 'http as listed' => 'http://c.example/1', 'its https' => 'https://c.example/1') as $what => $url) { $out[$what] = ws_keeper_news_named_by($duty, $url); }
+$out['another duty'] = ws_keeper_news_named_by(array('ready' => 'blog') + $duty, 'https://c.example/1');
+$out['taken off the list'] = ws_keeper_news_named_by(array('web' => array($a)) + $duty, 'https://c.example/1');
+$web[$b] = $items(array('https://b.example/2026/next')); $start(3000);
+$out['no longer in the feed'] = ws_keeper_news_named_by($duty, 'https://b.example/2026/storm?id=1&x=2');
+$web[$b] = $items(array('https://cdn.example/9', 'https://cdn.example/10')); $pdo->exec("DELETE FROM ws_flow_runs"); $start(5000);
+$away = function () use ($b) { return ws_keeper_news_kept($GLOBALS['rows']['ws_site_keeper_news_a'])['sources'][$b]['away']; };
+$out['away'] = $away();
+$duty['web'][] = 'https://cdn.example/'; $start(7000); $out['listed since'] = $away();
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	$b = 'https://b.example/feed';
+	pg_assert_same(array('before a look' => '', 'named' => $b, 'not named' => '', 'another query' => '', 'under it' => '', 'climbs' => '', 'another host' => '', 'http of a listed https' => '', 'another port' => '',
+		'http as listed' => 'http://c.example/feed.xml', 'its https' => 'http://c.example/feed.xml', 'another duty' => '', 'taken off the list' => '', 'no longer in the feed' => '', 'away' => 'cdn.example', 'listed since' => ''), $ran);
+	pg_assert_contains('cdn.example', ws_keeper_news_said(array('looked' => 10, 'found' => 5, 'sources' => array($b => array('bad' => '', 'away' => 'cdn.example'))) + ws_keeper_news_kept(''), array($b), 20)[1]);
 }
 
 function test_site_keeper_news_a_source_taken_away_is_forgotten()

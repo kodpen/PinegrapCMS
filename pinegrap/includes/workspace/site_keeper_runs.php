@@ -128,7 +128,7 @@ function ws_keeper_runs_none_html()
  */
 function ws_keeper_run_woke($wake)
 {
-    $said = array('at' => lang('Woken at its time'), 'event' => lang('Woken by an event on the site'));
+    $said = array('at' => lang('Woken at its time'), 'event' => lang('Woken by an event on the site'), 'wake' => lang('Woken by a wake it had set itself'));
 
     return $said[explode(':', (string) $wake, 2)[0]] ?? '';
 }

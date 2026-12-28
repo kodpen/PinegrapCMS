@@ -947,16 +947,32 @@ function ws_agent_apply_within_tier($viewer, $request_id, $agent_key, $channel)
 }
 
 /**
+ * Whether the site itself may take a change back with a way back of its own:
+ * a page or a post that a run of the Site keeper put on the site, in the Site
+ * keeper's name. No right is asked, as the page only leaves the site. Pure.
+ *
+ * @param array $viewer
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_agent_undo_by_site($viewer, $change)
+{
+    return pg_user_id_is_keeper($viewer['id'] ?? 0) && pg_user_id_is_keeper($change['requested_by'] ?? 0) && ((string) ($change['applied_by_kind'] ?? '') === 'assist')
+        && ((int) ($change['assist_job_id'] ?? 0) > 0) && in_array((string) $change['record_type'], array('page_publish', 'form'), true);
+}
+
+/**
  * Whether the person may put back a change an agent or an assistant's job
  * applied at once: a member who may post in the channel and change that
  * kind of record, within 7 days, with a way back. Whether the record still
  * holds what was written is laid against it as the undo runs.
  *
- * @param array $viewer
- * @param int   $change_id
+ * @param array      $viewer
+ * @param int        $change_id
+ * @param array|null $reverse   the way back, where the caller knows it (ws_agent_change_undo())
  * @return array ok, error, status, change, channel, reverse
  */
-function ws_agent_change_undo_check($viewer, $change_id)
+function ws_agent_change_undo_check($viewer, $change_id, $reverse = null)
 {
     $refuse = function ($error, $status) {
         return array('ok' => false, 'error' => $error, 'status' => $status, 'change' => null, 'channel' => null, 'reverse' => null);
@@ -975,12 +991,18 @@ function ws_agent_change_undo_check($viewer, $change_id)
     $channel = ((int) $change['channel_id'] > 0) ? ws_channel($change['channel_id']) : null;
 
     // On a task, as its changes are applied: by whoever may see it, with no
-    // decision in a channel.
-    if (!ws_change_place_open($viewer, $change)) {
+    // decision in a channel. The site itself takes a publication of its
+    // keeper's run back wherever the card stands, a channel closed since too.
+    if (($reverse !== null) && !ws_agent_undo_by_site($viewer, $change)) {
+        return $refuse(lang('Invalid request.'), 403);
+    }
+
+    if (($reverse === null) && !ws_change_place_open($viewer, $change)) {
         return $refuse(($channel || ((int) ($change['task_id'] ?? 0) === 0)) ? lang('You cannot post in that channel.') : lang('That task could not be found.'), 403);
     }
 
-    $reverse = ws_agent_undo_reverse($change);
+    $by_site = ($reverse !== null);
+    $reverse = $by_site ? $reverse : ws_agent_undo_reverse($change);
 
     if (!ws_agent_undo_open($change, time()) || ($reverse === null)) {
         return $refuse(lang('This change can no longer be undone.'), 422);
@@ -997,8 +1019,8 @@ function ws_agent_change_undo_check($viewer, $change_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
-    $may = ((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change)
-        : (ws_bulk_work_row_is($change) ? ws_bulk_work_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id']));
+    $may = $by_site || (((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change)
+        : (ws_bulk_work_row_is($change) ? ws_bulk_work_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])));
 
     if (!$may) {
         return $refuse(lang('You may not change a record of this kind.'), 403);
@@ -1012,17 +1034,20 @@ function ws_agent_change_undo_check($viewer, $change_id)
  * job applied at once (ws_agent_change_undo_check()). A locked decision
  * under the change says who undid it; a job's log says so too.
  *
- * @param array $viewer
- * @param int   $change_id
+ * @param array      $viewer
+ * @param int        $change_id
+ * @param array|null $reverse   action and fields of the way back, given by the site alone
+ *                              where it takes back what a run of the Site keeper published
+ *                              (site_keeper_look_after.php); never by a person's request
  * @return array ok, error, decision_id
  */
-function ws_agent_change_undo($viewer, $change_id)
+function ws_agent_change_undo($viewer, $change_id, $reverse = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'decision_id' => 0);
     };
 
-    $checked = ws_agent_change_undo_check($viewer, $change_id);
+    $checked = ws_agent_change_undo_check($viewer, $change_id, $reverse);
 
     if (!$checked['ok']) {
         return $fail($checked['error']);
