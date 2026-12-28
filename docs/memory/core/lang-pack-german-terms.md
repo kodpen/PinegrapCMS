@@ -31,5 +31,9 @@ description: The German word for each of the panel's 150 most used terms, so eve
 - Order=Bestellung; Product=Produkt; Price=Preis; Cart=Warenkorb; Checkout=Kasse; Payment=Zahlung; Invoice=Rechnung; Quote=Angebot; Offer=Aktion (never Angebot, which is a quote or a carrier's price); Discount=Rabatt; Gift card=Geschenkkarte; Card=Karte
 - Shipping=Versand; Delivery=Lieferung; Stock=Lagerbestand; Tax=Steuer; VAT=MwSt.; Total=Gesamt; Subtotal=Zwischensumme; Refund=Erstattung; Return=Rücksendung; Return invoice=Retourenrechnung; Purchase order=Lieferantenbestellung; Currency=Währung; Free=Kostenlos
 
+## Which words for the Site keeper, a withdrawal, a proof?
+- Site keeper=Website-Betreuer; its duty=Zuständigkeit (a task stays Aufgabe); its notebook=Notizbuch; allowance=Kontingent; who decides a proposal=Entscheider.
+- Withdrawal (consumer law)=Widerruf, the button "Vertrag widerrufen"; a return=Rücksendung. A deposit to be given back=Kaution, one that counts towards the price=Anzahlung. A print proof=Korrekturabzug.
+
 ## Which words for states?
 - Active=Aktiv; Draft=Entwurf; Published=Veröffentlicht; Waiting=Ausstehend; Cancelled=Storniert (an event: Abgesagt); Saved=Gespeichert; Deleted=Gelöscht; Required=Erforderlich; Yes=Ja; No=Nein; All=Alle; None=Keine; Error=Fehler; Warning=Warnung
