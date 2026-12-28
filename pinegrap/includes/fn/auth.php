@@ -3979,6 +3979,69 @@ function pg_page_folder_left_out($folder_id, $rows, $workspace)
 }
 
 /**
+ * pg_page_folder_left_out() over the site's folders, for every write that
+ * files a page somewhere. A folder made after the request read the tree (a
+ * folder's copy) is not in it, so its parents are asked for up to one that is.
+ *
+ * @param int $folder_id
+ * @return bool
+ */
+function pg_page_folder_in_workspace($folder_id)
+{
+    $workspace = (int) pg_workspace_folder_id();
+
+    if ($workspace <= 0) {
+        return false;
+    }
+
+    $rows = pg_folder_access_tree()['rows'];
+    $current = (int) $folder_id;
+
+    while (($current > 0) && !isset($rows[$current])) {
+        $rows[$current] = array('folder_parent' => (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . $current . "'"));
+        $current = $rows[$current]['folder_parent'];
+    }
+
+    return pg_page_folder_left_out($folder_id, $rows, $workspace);
+}
+
+/**
+ * Whether moving a folder would put a page into the Workspace's folder: it
+ * comes from outside and it, or a folder below it, holds one.
+ *
+ * @param int $folder_id the folder that moves
+ * @param int $target_id its new parent
+ * @return bool
+ */
+function pg_folder_brings_pages($folder_id, $target_id)
+{
+    if (!pg_page_folder_in_workspace($target_id) || pg_page_folder_in_workspace($folder_id)) {
+        return false;
+    }
+
+    $rows = pg_folder_access_tree()['rows'];
+    $ids = array((int) $folder_id);
+
+    foreach (array_keys($rows) as $id) {
+        if (pg_folder_in_bin_chain($rows, $id, (int) $folder_id)) {
+            $ids[] = (int) $id;
+        }
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM page WHERE page_folder IN (" . implode(',', array_unique($ids)) . ")") > 0;
+}
+
+/**
+ * What every refusal of a page in the Workspace's folder says.
+ *
+ * @return string
+ */
+function pg_page_workspace_text()
+{
+    return lang('A page cannot be placed in the Workspace folder. Please select another folder.');
+}
+
+/**
  * A folder picker's options with the stored folder kept when it is in the
  * Recycle Bin. select_folder() leaves the bin and every folder in it out, so
  * the browser would select the first folder and a Save that changed only
