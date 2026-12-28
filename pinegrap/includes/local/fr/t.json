@@ -9682,7 +9682,6 @@
     "The site has no collection yet.": "Le site n’a pas encore de collection.",
     "The site has no design to place the page in.": "Le site n’a pas de design où placer la page.",
     "The site has no e-mail address to send from, so the buyer cannot be told by e-mail.": "Le site n’a pas d’adresse e-mail d’expédition : l’acheteur ne peut pas être prévenu par e-mail.",
-    "The site has no encryption key yet. Site health says what to do.": "Le site n’a pas encore de clé de chiffrement. L’état du site indique quoi faire.",
     "The site has no encryption key yet. System Status says what to do.": "Le site n’a pas encore de clé de chiffrement. L’état du système indique quoi faire.",
     "The site has no encryption key, so a flow cannot have a web address.": "Le site n’a pas de clé de chiffrement, un scénario ne peut donc pas avoir d’adresse web.",
     "The site has no encryption key, so the webhook's secret cannot be kept.": "Le site n’a pas de clé de chiffrement, le secret du webhook ne peut donc pas être conservé.",
