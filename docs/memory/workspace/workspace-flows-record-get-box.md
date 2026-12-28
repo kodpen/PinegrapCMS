@@ -18,7 +18,7 @@ description: The Read a record box of flows (record_get): kinds and fields, the 
 - `record_id`, `found` (1 or 0), then the kind's fields (`ws_flow_record_get_outputs()`): money, numbers and yes/no typed number, the rest text.
 - `ws_step_record_get_data()` (pure): money as units with two decimals (`ws_flow_record_get_money()`, "12.50"), a unix time as `Y-m-d H:i`, a DATE's zero date as '', yes as '1'.
 - A form's answers: one "name: answer" a line (choices, boxes and dates too, `ws_flow_form_answers_named()`; no file or signature); one that points at a record has its title beside it (`ui/form-mail-reference-titles.md`).
-- `status` is the record's own, not the box's (`ws_step_box_values()`, #22572).
+- `status` is the record's, not the box's (`ws_step_box_values()`).
 - `ws_step_result_data()` keeps every field as text (decimals survive), `record_id`/`found` as numbers.
 - Never a field: card digits, cardholder, a booking's manage token, an IP address.
 
