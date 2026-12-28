@@ -479,6 +479,9 @@ $output_signature_icon = '';
 
 if ($signature !== null) {
     $record_intact = erp_signature_verify($signature) && erp_signature_image_matches($signature);
+    // Sealed before the site was set up without its key: no sign of a change.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+    $seal_unknown = !$record_intact && erp_signature_image_matches($signature) && pg_site_key_seal_unknown((int) $signature['signed_at']);
     $document_matches = erp_signature_document_matches($signature, $quote);
     $check = function ($ok, $good, $bad) {
         return '<div class="small ' . ($ok ? 'fg-success' : 'fg-danger') . '"><i class="bi ' . ($ok ? 'bi-check-circle' : 'bi-exclamation-triangle') . ' me-1" aria-hidden="true"></i>' . ($ok ? $good : $bad) . '</div>';
@@ -501,7 +504,7 @@ if ($signature !== null) {
                             <div class="small fg-secondary mb-3">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $signature['signed_at']), 'date and time'))
                                 . (((string) ($signature['username'] ?? '') !== '') ? ' · ' . h(lang(array('string' => 'on the screen of {var:1}', 'vars' => (string) $signature['username']))) : (((int) $signature['user_id'] === 0) ? ' · ' . h(lang('through the guest link')) : ''))
                                 . (((string) $signature['ip_address'] !== '') ? ' · ' . h((string) $signature['ip_address']) : '') . '</div>
-                            ' . $check($record_intact, lang('The signature record is intact.'), lang('The signature record or its drawing was changed after it was written.')) . '
+                            ' . $check($record_intact, lang('The signature record is intact.'), $seal_unknown ? lang('This record was sealed before the site moved to this server without its encryption key, so it cannot be checked here whether it was edited since.') : lang('The signature record or its drawing was changed after it was written.')) . '
                             ' . $check($document_matches !== false, lang('The quote is unchanged since it was signed.'), lang('The quote was changed after it was signed; the signature is no longer printed on it.')) . '
                             <div class="form-text">' . lang('An ordinary electronic signature drawn on the screen; it is not a qualified electronic signature.') . '</div>
                         </div>

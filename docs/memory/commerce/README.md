@@ -28,11 +28,11 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `carrier-label-*`: 21 files; start at `carrier-label-overview.md`.
 - `carrier-webhook-*`: 6 files; start at `carrier-webhook.md`.
 - `cart-recovery-*`: 6 files.
-- `counter-sale-*`: 22 files; start at `counter-sale-overview.md`.
+- `counter-sale-*`: 23 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 11 files; start at `customer-rhythm.md`.
 - `customer-value-*`: 7 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
-- `event-tickets-*`: 20 files; start at `event-tickets.md`.
+- `event-tickets-*`: 21 files; start at `event-tickets.md`.
 - `express-order-*`: 22 files; start at `express-order-overview.md`.
 - `gift-card-*`: 18 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.

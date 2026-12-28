@@ -407,6 +407,7 @@
 - messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow [decision: here]
 - messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it [decision: here]
 - messages-sends-hunt.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
+- mysql-updated-site-trial.md: "A site updated from an older release read side by side on MySQL 8.0, MySQL 8.4 and MariaDB (2026-12-28): the update, API, panel, website, assistant's tools and an order; no difference but ties"
 - new-site-campaign-job.md: A new installation has the e-mail campaign job on and in the general job's list, so campaigns and Order Shipped go out from the first day; an unattended install, a restore, a running site
 - new-site-census-deletes.md: Census ND1, fixed by ND2 (#12621): pages with submitted forms, their folder and page styles that cannot be deleted; the Empty Recycle Bin and Edit Page Style refusals now
 - new-site-census-leftovers.md: What a template at installation leaves of the starter site since ND10 (menu items, regions, folders taken; products, contacts, calendars, files kept) and a second template of the first
@@ -637,6 +638,7 @@
 - restore-keeps-site-state.md: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline [decision: decisions-made-product-289.md]
 - restore-newer-version-refused.md: The install-screen restore refuses a backup taken with a newer software version, after loading and before the swap, so the site is never changed (pg_restore_version_newer())
 - restore-site-key.md: A backup restored on another server can be given the encryption key of the site it was taken from: the installer's field, the check row site_key_check, the refusal, the result screen
+- restore-without-key-mends.md: A backup restored without its ENCRYPTION_KEY: what the site makes again by itself (link hashes, the tickets key), what the last screen counts as lost, how a seal of before is worded
 - return-address-send-to.md: send_to of the Sign in, Forgot password, Sign up and Log out links: one return address, never a nested one (pg_visitor_return_url()); the 301 of old nested addresses of membership pages [decision: here]
 - router-no-functions-php.md: What runs before functions.php is loaded (router.php, the firewall's router phase, get_file.php), why lang() is unavailable there, and the waf_text() / get_file_text() wrappers.
 - scheduled-comment-claim.md: How job.php publishes scheduled comments: a conditional claim (pg_comment_schedule_claim_sql) so overlapping job runs never send the comment e-mails twice
@@ -691,7 +693,7 @@
 - sign-in-cookie-per-install.md: An install in a subfolder keeps a sign-in of its own: the name and path of its sign-in cookie, the one reader and writer, and how a sign-in from before the update is taken over
 - signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may [decision: here]
 - signed-update-hunt.md: Bug hunt of an honest site taking a release with two signatures (#22707), panel and Download Assistant: what was run on a made-up release, the faults fixed, what is left
-- site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there.
+- site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there. [decision: here]
 - site-icon-hunt.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.
 - site-in-subfolder-hunt.md: Bug hunt of a site installed in a subfolder of its domain (2026-12-22, #17943): the rule for a path an owner types, five fixes, what read clean, what is left
@@ -699,6 +701,7 @@
 - site-key-at-the-update.md: Every site has its own ENCRYPTION_KEY: the update sets one where none is, a new installation never ends without one, and an existing key is never changed by either
 - site-key-own-marks.md: Which signed marks need an encryption key of the site's own (pg_encryption_key_own), which take the key as it is (pg_encryption_key_now), and how stored link hashes follow a first key
 - site-left-alone-hunt.md: Bug hunt of the owner's return after half a year (#19088): links that show less than the figure counts, daily figures that stopped, what read clean, what was left
+- site-move-server-hunt.md: Bug hunt of a whole site moved to another server, path and address (2026-12-28): how it is tried on one machine, what was fixed, what read clean, what was left and not tried
 - site-moved-address-hunt.md: What follows a site to a new Hostname (or a backup restored on another address), what the save and the restore say still holds the old one, and what is left as it is.
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name

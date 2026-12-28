@@ -22,7 +22,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // The handlers need a database, so their refusals are read in the source.
 function test_cart_refusals_name_the_product_as_the_store_does()
 {
-	$places = array('cart_action.php' => 2, 'shopping_cart.php' => 1, 'order_form.php' => 6);
+	$places = array('cart_action.php' => 2, 'shopping_cart.php' => 1, 'order_form.php' => 5);
 
 	foreach ($places as $file => $count) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);

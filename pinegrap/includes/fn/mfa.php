@@ -1156,6 +1156,26 @@ function pg_mfa_verify_code($user_id, $code)
 }
 
 /**
+ * What the sign-in says to a code it refused. On a server without the key the
+ * app's secret was sealed with (a site moved without its encryption key) every
+ * code of the app is refused, the right ones too, and waiting for the next one
+ * never helps: the recovery codes, stored as hashes, still work there. Pure
+ * but for lang().
+ *
+ * @param string $code   the code typed
+ * @param string $secret pg_mfa_secret_decode() of the account, '' unreadable
+ * @return string
+ */
+function pg_mfa_code_refused_text($code, $secret)
+{
+    if ((pg_mfa_code_kind((string) $code) === 'totp') && ((string) $secret === '')) {
+        return lang('This server cannot read the key of your authenticator app, so its codes cannot be checked here: the site was moved without its encryption key. Sign in with one of your recovery codes, or ask an administrator to reset two-step verification for your account.');
+    }
+
+    return lang('That code was not accepted. Each code works once: wait for the next one, and check the time on your phone.');
+}
+
+/**
  * Check a code where only the authenticator app's code is a proof (new
  * recovery codes while TOTP is on). Anything that is not six digits is
  * refused before pg_mfa_verify_code() sees it, which would spend a recovery
