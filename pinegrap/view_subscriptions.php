@@ -290,6 +290,10 @@ if ($subscription_id > 0) {
                             </tr>';
     }
 
+    // The renewal waits for a card the customer saves again.
+    $output_card_unknown = (in_array($status, array('active', 'past_due', 'paused'), true) && (pg_subscriptions_card_unknown(array((int) $row['id'])) !== array())) ? '
+            <div class="alert theme-warning" role="status">' . h(pg_subscription_card_unknown_note((string) $row['driver'])) . '</div>' : '';
+
     // A refused payment number opens its dialog again, with what was typed.
     $output_held = pg_subscription_settle_html($user, $row['id'], $liveform->check_field_error('payment_number') ? (string) $liveform->get_field_value('payment_number') : null);
 
@@ -300,7 +304,7 @@ if ($subscription_id > 0) {
     $cancel_title = lang('Subscriptions');
 
     $output_content = '
-            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . $output_held . '
+            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . $output_card_unknown . $output_held . '
             <div class="card pg-card my-7">
                 <div class="card-body">
                     <dl class="row mb-0">' . $output_facts . '
@@ -368,6 +372,7 @@ if ($subscription_id > 0) {
     }
 
     $unmailed = false;
+    $card_unknown = pg_subscriptions_card_unknown(array_column($rows, 'id'));
 
     foreach (pg_subscription_rows_price_pending($rows) as $row) {
         $id = (int) $row['id'];
@@ -389,7 +394,9 @@ if ($subscription_id > 0) {
                 'period' => pg_list_cell(h(pg_subscription_operator_period_label((string) $row['period']))),
                 // A running row without a next charge waits for a renewal's outcome.
                 'status' => pg_list_cell($output_status($status) . (pg_subscription_renewal_is_held($row, (string) $row['driver'])
-                    ? '<div class="small fg-secondary">' . h(lang('Renewal payment not settled')) . '</div>' : '')),
+                    ? '<div class="small fg-secondary">' . h(lang('Renewal payment not settled')) . '</div>' : '')
+                    . ((isset($card_unknown[$id]) && in_array($status, array('active', 'past_due', 'paused'), true))
+                    ? '<div class="small fg-secondary">' . h(lang('Card has to be saved again')) . '</div>' : '')),
                 // The day of the next charge, as the screen shows it.
                 'next_charge' => pg_list_cell_export(pg_list_cell($output_date($next), 'align-middle', array('data-pg-sort-value' => $next)), 'date', $next ?: null),
                 'card' => pg_list_cell(h((string) $row['card_last4'])),

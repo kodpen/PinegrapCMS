@@ -499,7 +499,8 @@ function test_renewal_ask_stripe_says_what_became_of_the_charge()
 		'too many requests'   => array($error(429, array('type' => 'invalid_request_error', 'code' => 'rate_limit')), 'unsent'),
 		'a wrong parameter'   => array($error(400, array('type' => 'invalid_request_error', 'param' => 'currency')), 'unsent'),
 		'declined'            => array($error(402, array('type' => 'card_error', 'code' => 'card_declined')), 'refused'),
-		'no such customer'    => array($error(400, array('type' => 'invalid_request_error', 'code' => 'resource_missing', 'param' => 'customer')), 'refused'),
+		'no such customer'    => array($error(400, array('type' => 'invalid_request_error', 'code' => 'resource_missing', 'param' => 'customer')), 'unsent'),
+		'no such card'        => array($error(400, array('type' => 'invalid_request_error', 'code' => 'resource_missing', 'param' => 'payment_method')), 'refused'),
 	);
 
 	foreach ($cases as $name => $case) {
@@ -523,12 +524,14 @@ function test_renewal_ask_stripe_answers_about_one_charge()
 	$settings = array('secret_key' => 'sk_test_1', 'publishable_key' => 'pk_test_1', 'currency' => 'try', 'link' => false, 'capture' => 'automatic', 'locale' => 'auto');
 	$row = renewal_ask_test_row(array('return_url' => 'https://shop.example/', 'order' => array('id' => '501')));
 	$sent = array('reference' => 'renewal-7-100-0-aaaaaaaaaaaa', 'at' => 1793000000, 'amount' => 17688);
-	$ask = function ($list, $with = null, $more = array()) use ($settings, $row, $sent, &$calls) {
-		$http = renewal_ask_test_stripe(array('GET /v1/payment_intents' => is_array($list) ? array('body' => array('object' => 'list', 'data' => $list) + $more) : array('status' => $list)), $calls);
+	$ask = function ($list, $with = null, $more = array()) use ($settings, $row, $sent, &$calls, &$wallet) {
+		$http = renewal_ask_test_stripe(array('GET /v1/payment_intents' => is_array($list) ? array('body' => array('object' => 'list', 'data' => $list) + $more) : array('status' => $list),
+			'GET /v1/customers/cus_Q1a/payment_methods' => $wallet), $calls);
 		$answer = pg_payment_answer('renewal_result', pg_payment_stripe_renewal_result_with($row, ($with === null) ? $sent : $with, $settings, $http));
 
 		return $answer['success'] ? $answer['status'] : $answer['charge'];
 	};
+	$wallet = array('body' => array('object' => 'list', 'data' => array()));
 	$other = renewal_ask_test_intent(array('id' => 'pi_9', 'metadata' => array('subscription_id' => '7', 'renewal' => 'renewal-7-50-0-aaaaaaaaaaaa')));
 
 	pg_assert_same('paid', $ask(array($other, renewal_ask_test_intent())));
@@ -536,6 +539,11 @@ function test_renewal_ask_stripe_answers_about_one_charge()
 	pg_assert_same('GET /v1/payment_intents', $calls[0]['path'], 'asked, never charged');
 	pg_assert_same(1, count($calls));
 	pg_assert_same('none', $ask(array($other)), 'another try of the same subscription is not this charge');
+	$wallet = array('status' => 404, 'body' => array('error' => array('type' => 'invalid_request_error', 'code' => 'resource_missing', 'param' => 'customer', 'message' => 'No such customer: \'cus_Q1a\'')));
+	pg_assert_same('unclear', $ask(array()), 'another account says nothing of a charge made at the earlier one');
+	$wallet = array('status' => 0);
+	pg_assert_same('unclear', $ask(array()), 'whether the customer is there was not answered');
+	$wallet = array('body' => array('object' => 'list', 'data' => array()));
 	pg_assert_same('unclear', $ask(array($other), null, array('has_more' => true)));
 	pg_assert_same('pending', $ask(array(renewal_ask_test_intent(array('status' => 'processing')))));
 	pg_assert_same('refused', $ask(array(renewal_ask_test_intent(array('status' => 'requires_payment_method', 'last_payment_error' => array('code' => 'card_declined', 'message' => 'No'))))));
@@ -631,7 +639,7 @@ function test_renewal_ask_iyzico_says_what_became_of_the_charge()
 		'the lookup gets a page'    => array(array(), 'unsent', 1),
 		'the lookup: 500'           => array(array('/cardstorage/cards' => $failure('1')), 'unsent', 1),
 		'the lookup: keys'          => array(array('/cardstorage/cards' => $failure('1001')), 'unsent', 1),
-		'the wallet is gone'        => array(array('/cardstorage/cards' => $failure('3005')), 'refused', 1),
+		'the wallet is gone'        => array(array('/cardstorage/cards' => $failure('3005')), 'unsent', 1),
 		'the card is gone'          => array(array('/cardstorage/cards' => array('status' => 'success', 'cardDetails' => array())), 'refused', 1),
 		'before it was sent'        => array(array('/cardstorage/cards' => $wallet, '/payment/auth' => $failure('curl_7')), 'unsent', 2),
 		'after it was sent'         => array(array('/cardstorage/cards' => $wallet, '/payment/auth' => $failure('curl_28')), 'unclear', 2),
@@ -658,8 +666,8 @@ function test_renewal_ask_iyzico_answers_about_one_charge()
 	$payment = array('status' => 'success', 'paymentId' => '99', 'paymentStatus' => 'SUCCESS', 'fraudStatus' => 1, 'basketId' => 'subscription-7', 'paidPrice' => 176.88, 'price' => 176.88, 'currency' => 'TRY', 'cardToken' => 'ctok', 'cardUserKey' => 'ukey');
 	$report = array('status' => 'success', 'payments' => array(array('paymentId' => '99', 'paymentStatus' => 1, 'paymentRefundStatus' => 'NOT_REFUNDED')));
 	$none = array('status' => 'failure', 'errorCode' => '5086', 'errorMessage' => 'x');
-	$ask = function ($detail, $report, $reference = 'renewal-7-100-0-aaaaaaaaaaaa') use ($row, &$http) {
-		$http = renewal_ask_test_iyzico(array('/payment/detail' => $detail, '/v2/reporting/payment/details' => $report));
+	$ask = function ($detail, $report, $reference = 'renewal-7-100-0-aaaaaaaaaaaa') use ($row, &$http, &$wallet) {
+		$http = renewal_ask_test_iyzico(array('/cardstorage/cards' => $wallet, '/payment/detail' => $detail, '/v2/reporting/payment/details' => $report));
 		$answer = pg_payment_answer('renewal_result', pg_payment_iyzico_renewal_result_with($row, array('reference' => $reference, 'at' => 100, 'amount' => 17688), renewal_ask_test_iyzico_settings()));
 
 		return $answer['success'] ? $answer['status'] : $answer['charge'];
@@ -668,7 +676,10 @@ function test_renewal_ask_iyzico_answers_about_one_charge()
 	pg_assert_same('paid', $ask($payment, $report));
 	pg_assert_same('renewal-7-100-0-aaaaaaaaaaaa', $http->posts[0][1]['paymentConversationId']);
 	pg_assert_same('refused', $ask(array('paymentStatus' => 'FAILURE') + $payment, $report));
+	$wallet = array('status' => 'success', 'cardDetails' => array());
 	pg_assert_same('none', $ask($none, array('status' => 'success', 'payments' => array())));
+	$wallet = array('status' => 'failure', 'errorCode' => '3005', 'errorMessage' => 'x');
+	pg_assert_same('unclear', $ask($none, array('status' => 'success', 'payments' => array())), 'another merchant account does not know the charge');
 	pg_assert_same('unclear', $ask('<html>', $report));
 	pg_assert_same('unclear', $ask(array('status' => 'failure', 'errorCode' => '1001'), $report));
 	pg_assert_same('unclear', $ask(array('basketId' => 'subscription-8') + $payment, $report), 'another subscription\'s');

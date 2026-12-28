@@ -90,7 +90,7 @@ function pg_subscription_renewal_shop_off_row($id, $now, array $io)
         $ask['charge'] = function () {
             return pg_payment_renewal_unsent('');
         };
-        unset($ask['shop_on'], $ask['unsent_since'], $ask['waited']);
+        unset($ask['shop_on'], $ask['unsent_since'], $ask['card_unknown_noted'], $ask['waited']);
         $outcome = pg_subscription_renewal_run_row($id, $now, $ask);
 
         if ($outcome !== 'waiting') {

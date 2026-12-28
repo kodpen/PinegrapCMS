@@ -2533,9 +2533,10 @@ function pg_payment_stripe_customer_with($order, $payment, $token, $settings, $h
  * @param string   $customer
  * @param array    $settings
  * @param callable $http
+ * @param array    $call     set to Stripe's answer, for why there is no list
  * @return array|null ids; null when Stripe did not give the list
  */
-function pg_payment_stripe_customer_cards_with($customer, $settings, $http)
+function pg_payment_stripe_customer_cards_with($customer, $settings, $http, &$call = null)
 {
     $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/customers/' . $customer . '/payment_methods', array('limit' => 100));
 
@@ -2595,16 +2596,21 @@ function pg_payment_stripe_renewal_unclear($id, $message, $code)
 
 /**
  * What a refusal of Stripe says of a renewal's charge. Only a refusal of the
- * card is the customer's: Stripe's card errors (402), and a Customer or a
- * payment method it does not have or cannot charge. Any other error is about
- * the request or the moment (a parameter, too many requests), and no card was
- * asked. Pure.
+ * card is the customer's: Stripe's card errors (402), and a payment method it
+ * does not have or cannot charge. A Customer the account does not have, and
+ * any other error, about the request or the moment (a parameter, too many
+ * requests), mean that no card was asked. Pure.
  *
  * @param array $call pg_payment_stripe_call(), a 4xx
  * @return string refused or unsent
  */
 function pg_payment_stripe_renewal_charge($call)
 {
+    // The customer's card was not asked: this account does not know them.
+    if (pg_payment_stripe_account_raw($call) !== array()) {
+        return 'unsent';
+    }
+
     $error = (isset($call['body']['error']) && is_array($call['body']['error'])) ? $call['body']['error'] : array();
     $param = (isset($error['param']) && is_string($error['param'])) ? $error['param'] : '';
 
@@ -2655,6 +2661,28 @@ function pg_payment_stripe_keys_raw($call)
     }
 
     return array();
+}
+
+/**
+ * Whether Stripe says that the account of the site's key does not have the
+ * Customer the card is kept for: another Stripe account's, one of the other
+ * mode, or one deleted there. Its cards cannot be charged with this key, and
+ * only a card entered again helps. A Customer that exists in live mode while
+ * the key is a test key is the key's fault (pg_payment_stripe_keys_raw()); a
+ * payment method alone that is missing is a card taken away. Pure.
+ *
+ * @param array $call pg_payment_stripe_call()
+ * @return array raw.account for the answer: 'other'; empty when not
+ */
+function pg_payment_stripe_account_raw($call)
+{
+    if (!empty($call['ok']) || (($call['code'] ?? '') !== 'resource_missing') || (pg_payment_stripe_keys_raw($call) !== array())) {
+        return array();
+    }
+
+    return ((($call['body']['error']['param'] ?? '') === 'customer') || (stripos((string) $call['message'], 'No such customer') === 0))
+        ? array('account' => 'other')
+        : array();
 }
 
 /**
@@ -2731,7 +2759,16 @@ function pg_payment_stripe_charge_renewal_steps($subscription, $settings, $http,
 
     // The wallet not read leaves the stored card to be charged.
     $payment_method = $card[1];
-    $cards = pg_payment_stripe_customer_cards_with($card[0], $settings, $http);
+    $listed = null;
+    $cards = pg_payment_stripe_customer_cards_with($card[0], $settings, $http, $listed);
+
+    if (pg_payment_stripe_account_raw($listed) !== array()) {
+        $refused = pg_payment_stripe_renewal_refused($id, $listed['message'], $listed['code']);
+        $refused['charge'] = 'unsent';
+        $refused['raw'] += pg_payment_stripe_account_raw($listed);
+
+        return $refused;
+    }
 
     // Stripe itself says there is no card: the customer took it away.
     if ($cards === array()) {
@@ -2792,7 +2829,7 @@ function pg_payment_stripe_charge_renewal_steps($subscription, $settings, $http,
 
         $refused = pg_payment_stripe_renewal_refused($id, $call['message'], $call['code']);
         $refused['charge'] = pg_payment_stripe_renewal_charge($call);
-        $refused['raw'] += pg_payment_stripe_keys_raw($call);
+        $refused['raw'] += pg_payment_stripe_keys_raw($call) + pg_payment_stripe_account_raw($call);
 
         return $refused;
     }
@@ -2902,6 +2939,7 @@ function pg_payment_stripe_renewal_result_with($subscription, $sent, $settings, 
     if (!$call['ok'] || !isset($call['body']['data']) || !is_array($call['body']['data'])) {
         $answer = pg_payment_stripe_renewal_unclear($id, $call['message'], $call['code']);
         $answer['raw']['unreached'] = (($call['status'] === 0) || ($call['status'] >= 500));
+        $answer['raw'] += pg_payment_stripe_account_raw($call);
 
         return $answer;
     }
@@ -2921,9 +2959,23 @@ function pg_payment_stripe_renewal_result_with($subscription, $sent, $settings, 
     }
 
     if ($found === array()) {
-        return empty($call['body']['has_more'])
-            ? array('success' => true, 'status' => 'none')
-            : pg_payment_stripe_renewal_unclear($id, 'Stripe lists more payments than were read', '');
+        if (!empty($call['body']['has_more'])) {
+            return pg_payment_stripe_renewal_unclear($id, 'Stripe lists more payments than were read', '');
+        }
+
+        // An account that does not have the Customer has none of their
+        // payments either: the charge may stand in the account it was sent to.
+        $listed = null;
+
+        if (pg_payment_stripe_customer_cards_with($card[0], $settings, $http, $listed) !== null) {
+            return array('success' => true, 'status' => 'none');
+        }
+
+        $answer = pg_payment_stripe_renewal_unclear($id, $listed['message'], $listed['code']);
+        $answer['raw']['unreached'] = (($listed['status'] === 0) || ($listed['status'] >= 500));
+        $answer['raw'] += pg_payment_stripe_account_raw($listed);
+
+        return $answer;
     }
 
     ksort($found);
@@ -3156,7 +3208,7 @@ function pg_payment_stripe_update_card_with($subscription, $settings, $http)
 
     // Asking for a page changes nothing at Stripe: never unclear.
     if (!$call['ok'] || (preg_match('#^https://[^\s/]+#i', $url) !== 1)) {
-        return pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment service could not be reached.'), array('message' => $call['message'], 'code' => $call['code']) + pg_payment_stripe_keys_raw($call));
+        return pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment service could not be reached.'), array('message' => $call['message'], 'code' => $call['code']) + pg_payment_stripe_keys_raw($call) + pg_payment_stripe_account_raw($call));
     }
 
     return array('success' => true, 'status' => 'redirect', 'redirect_url' => $url);

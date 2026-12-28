@@ -218,9 +218,11 @@ function test_subscription_mails_campaign_row_copies_the_profile_action()
 	}
 
 	pg_assert_same('', pg_email_campaign_profile_action_rows('order_shipped')['subscription_fields']);
-	pg_assert_same(array_keys(pg_email_campaign_profile_subscription_fields()), array_map(function ($field) {
-		return $field['name'];
-	}, array_merge(pg_subscription_mail_fields(array(), array()), pg_subscription_price_mail_fields(array(), null))), 'the form lists the fields the mails fill in');
+	$listed = array_keys(pg_email_campaign_profile_subscription_fields());
+	$filled = array_merge(array('subscription_card_reason'), array_column(array_merge(pg_subscription_mail_fields(array(), array()), pg_subscription_price_mail_fields(array(), null)), 'name'));
+	sort($listed);
+	sort($filled);
+	pg_assert_same($filled, $listed, 'the form lists the fields the mails fill in');
 }
 
 // The price change mail is sent only to a profile of its action, so the form
@@ -237,7 +239,7 @@ function test_subscription_mails_profile_form_offers_the_price_change_action()
 	pg_assert_true((bool) preg_match("~case 'subscription_price_changed':\\s*\\$\\('#subscription_fields_row'\\)\\.addClass\\('show'\\)~", $js), 'the fields open when it is picked');
 
 	$fields = array_keys(pg_email_campaign_profile_subscription_fields());
-	pg_assert_same(9, count($fields), 'nine fields listed');
+	pg_assert_same(10, count($fields), 'ten fields listed');
 	pg_assert_true(in_array('subscription_new_amount', $fields, true) && in_array('subscription_new_date', $fields, true), 'the two price fields listed');
 
 	$values = pg_email_campaign_profile_action_values($action, array('product_id' => '7'));

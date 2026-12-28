@@ -595,6 +595,7 @@ function pg_subscription_operator_event_label($kind)
     $labels = array(
         'card_moved'      => lang('Moved to another payment service'),
         'renewal_sent'    => lang('Payment asked for, no result yet'),
+        'card_unknown'    => lang('Card has to be saved again'),
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
         'renewal_shop_off' => lang('Not charged: Commerce was switched off'),
