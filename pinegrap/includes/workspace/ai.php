@@ -4258,6 +4258,13 @@ function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value
         }
     }
 
+    // An e-mail answer is new, the conversation it goes to is not (ai_mail_kinds.php).
+    if (ws_ai_mk_reply_guessed($type, $field, $value, $state)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+        return ws_ai_kind_guessed('mail_state', ws_ai_viewer((int) ($row['requested_by'] ?? 0)));
+    }
+
     // An item of a menu no page draws (ai_menu_use.php).
     if ($type === 'menu_item') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');

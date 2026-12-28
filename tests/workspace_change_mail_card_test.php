@@ -94,3 +94,19 @@ function test_ws_change_mail_reply_rows()
 	unset($fields[0]['seen']);
 	pg_assert_same($drawn, ws_change_mail_reply_rows($fields, $drawn));
 }
+
+// An answer is proposed only for a conversation the assistant listed or
+// read: a number made up would write to another customer.
+function test_ws_ai_mk_reply_guessed()
+{
+	$state = array('seen' => array('mail_state:78', 'product:79'));
+
+	pg_assert_false(ws_ai_mk_reply_guessed('mail_reply', 'conversation_id', 78, $state), 'one it read');
+	pg_assert_false(ws_ai_mk_reply_guessed('mail_reply', 'conversation_id', '78', $state));
+	pg_assert_true(ws_ai_mk_reply_guessed('mail_reply', 'conversation_id', 79, $state), 'another record of that number');
+	pg_assert_true(ws_ai_mk_reply_guessed('mail_reply', 'conversation_id', 0, $state));
+	pg_assert_true(ws_ai_mk_reply_guessed('mail_reply', 'conversation_id', array(78), array()));
+	pg_assert_false(ws_ai_mk_reply_guessed('mail_reply', 'text', 'Hello', $state), 'its other fields are not asked');
+	pg_assert_false(ws_ai_mk_reply_guessed('note', 'conversation_id', 79, $state), 'nor is another kind');
+	pg_assert_contains('ws_ai_mk_reply_guessed($type, $field, $value, $state)', pg_test_function_source('ws_ai_propose_refusal'));
+}

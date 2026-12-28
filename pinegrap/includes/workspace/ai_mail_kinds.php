@@ -437,6 +437,27 @@ function ws_ai_mk_bulk_refusal($bulk, $seen, $scopes)
 }
 
 /**
+ * Whether a proposed answer names a conversation nobody listed or read here:
+ * a number made up would write to another customer. Pure.
+ *
+ * @param string $type
+ * @param string $field the field as it was sent
+ * @param mixed  $value
+ * @param array  $state the conversation's state: seen (ws_ai_seen_record())
+ * @return bool
+ */
+function ws_ai_mk_reply_guessed($type, $field, $value, $state)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+
+    if (((string) $type !== 'mail_reply') || (ws_change_field_key('mail_reply', $field) !== 'conversation_id')) {
+        return false;
+    }
+
+    return !in_array('mail_state:' . (is_scalar($value) ? (int) $value : 0), (array) ($state['seen'] ?? array()), true);
+}
+
+/**
  * A list of conversations as sent: a list, or ids separated by commas. Pure.
  *
  * @param mixed $ids
