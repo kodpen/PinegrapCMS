@@ -68,7 +68,7 @@ function db_items($sql) { $GLOBALS['asked'][] = $sql; return $GLOBALS['rows']; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_claim($name, $was, $value) { if (($GLOBALS['config'][$name] ?? '') !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
 function pg_config_text_save($name, $value) { $GLOBALS['config'][$name] = $value; return true; }
-function email($mail) { if (($GLOBALS['mail_works'] !== true) && !in_array($GLOBALS['mail_works'], $mail['to'], true) && (($mail['keep_refused'] ?? true) !== 'handed')) { return false; } $GLOBALS['mails'][] = $mail; return true; }
+function email($mail) { if (($GLOBALS['mail_works'] !== true) && !in_array($GLOBALS['mail_works'], $mail['to'], true) && (($mail['keep_refused'] ?? true) !== 'handed')) { $GLOBALS['refused_last'] = $mail; return false; } $GLOBALS['mails'][] = $mail; return true; }
 function ws_scheduled_draft_line($value, $max) { return is_scalar($value) ? mb_substr(trim((string) $value), 0, $max) : ''; }
 function ws_scheduled_draft_int($value) { return is_numeric($value) ? (int) $value : 0; }
 function ws_scheduled_draft_addresses($list) { return array_values(array_unique(array_filter((array) $list, function ($a) { return is_string($a) && filter_var($a, FILTER_VALIDATE_EMAIL); }))); }
@@ -194,7 +194,7 @@ function test_site_keeper_report_tells_an_article_once_from_both_halves()
 		$out["broke"] = array($tell($seen("left", 2)), $tell($seen("left", 2)), $tell($seen("back", 3)), $tell($did(3)));
 		$out["other"] = $tell($did(1) + array("waits" => array(array("code" => "proposal", "type" => "form", "id" => 9))));
 		$mails = array(); $tell($seen("live", 759)); $out["approved"] = $mails[0]["body"];
-		$mail_works = false; $out["refused"] = array($tell($seen("live", 4)), $tell($seen("live", 4)));
+		$mail_works = false; $out["refused"] = array($tell($seen("live", 4)), $tell($seen("live", 4))); $out["kept"] = $refused_last["keep_refused"];
 		$out["later"] = ws_keeper_tell_now($keeper, $seen("live", 4), 0, $noon + 3700)["why"];');
 
 	if ($out === null) {
@@ -210,7 +210,7 @@ function test_site_keeper_report_tells_an_article_once_from_both_halves()
 	pg_assert_contains('Undo on its card', $out['mail']['body']);
 	pg_assert_same(false, strpos($out['mail']['body'], 'something unusual'));
 	pg_assert_same(false, strpos($out['approved'], 'The Site keeper published by itself'), 'a person approved it');
-	pg_assert_same(true, $out['mail']['keep_refused'], 'a refused one is kept with its Retry');
+	pg_assert_same(true, $out['kept'], 'a refused one is kept with its Retry');
 	pg_assert_same(array(array('failed', 'told'), 'told'), array($out['refused'], $out['later']), 'so it is not told again beside it');
 }
 
