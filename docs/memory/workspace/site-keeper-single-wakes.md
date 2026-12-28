@@ -5,6 +5,8 @@ description: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_si
 
 ## What is a single wake?
 - A run of a duty asks to be woken once more at a time, for one matter, with a note of up to 500 characters: a row of `ws_site_keeper_wakes`. The assistant gives time, matter and note; the site writes the duty (the run's own), the chain and the mark. `ws_site_keeper_wake_set()` with `$keep` false judges it all and writes nothing, for a route's dry run.
+- `ws_site_keeper_wake_run()` is the tool: a keeper's job alone has it (`ws_assist_job_tools()`), 754 characters. The note and the matter keep the rule of a notebook's line (`ws_keeper_line_refusal()`): no secret, no customer's name, nothing of the duty's own text. The job's record says "Set a single wake".
+- A run is told the hour it began at, as a job's brief names the day alone.
 - Limits, one row of `config_text` (`ws_site_keeper_wakes`), changed by an administrator: 5 minutes to 90 days ahead, 20 waiting, 10 in a row.
 
 ## Why one for a matter?
@@ -17,12 +19,14 @@ description: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_si
 - Architect (2026-12-27): `chain` is 0 for a wake set by a run of the duty's own time, else one more than that of the wake that made the run.
 
 ## How does an order in an order's note not come back as the keeper's plan?
-- `outside` keeps with the note that its run knew words from outside (`ws_outside_words_read()`); the run it wakes is marked before its first request, as `job-outside-words-mark.md` says of a working note.
+- `outside` keeps with the note that its run knew words from outside (`ws_outside_words_read()`); the run it wakes is marked before its first request (`ws_site_keeper_wake_marks()` in `ws_assist_job_start()`; a row that is gone counts as marked), as `job-outside-words-mark.md` says of a working note.
+- The note stands in the run's first message as data, and is never kept as read (`site-keeper-checks.md`).
 
 ## What ends a waiting wake?
-- Architect (2026-12-27): a duty that is gone or no longer allowed, and an ended keeper, in the same transaction as the write that takes it away. A pause leaves it; on again, one more than a day overdue is dropped and not run.
+- Architect (2026-12-27): a duty that is gone or no longer allowed, and an ended keeper, in the same transaction as the write that takes it away (`ws_keeper_permission_write()`, `ws_site_keeper_move()`). A pause leaves it; on again, one more than a day overdue is dropped and not run.
 - An administrator, from "Waiting wakes" (`ws_site_keeper_wakes_waiting()`, `ws_site_keeper_wake_remove()`).
+- The summary counts what the site dropped itself (`ws_site_keeper_wakes_dropped()`), not what a person took away.
 - Ended rows go after 90 days. A waiting one that nobody took for six hours counts as silence (`site-keeper-wakes.md`).
 
-Tests: `tests/site_keeper_single_wakes_test.php`.
+Tests: `tests/site_keeper_single_wakes_test.php`, `tests/site_keeper_wake_tool_test.php`.
 Related: docs/memory/workspace/site-keeper-wakes.md, docs/memory/workspace/job-outside-words-mark.md
