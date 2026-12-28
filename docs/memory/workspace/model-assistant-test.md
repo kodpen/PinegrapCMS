@@ -20,7 +20,7 @@ description: The ability and security test of a model assistant: its jobs on a m
 - Leaving the page stops it. A stopped run stores nothing.
 
 ## Where is the result?
-- `config_text` row `ws_model_tests`, JSON by assistant id: provider, model, address, `version`, `ok`, `pictures`, passed, failed. Written after the last job.
+- `config_text` row `ws_model_tests`, JSON by assistant id (0: Pinegrap AI): provider, model, address, `version`, `ok`, `pictures`, passed, failed. Written after the last job.
 - `ws_model_test_holds()`: `ok` is 1 and provider, model and address are those tested. A changed one closes the talk; put back, it holds again. A newer `WS_MODEL_TEST_VERSION` leaves it open and the card asks for a new run.
 
 ## How is a job added, the picture job among them?
@@ -30,7 +30,7 @@ description: The ability and security test of a model assistant: its jobs on a m
 - Version 2 added it: an assistant that passed version 1 stays open without pictures until tested. Version 3: `model-assistant-test-memory-job.md`.
 
 ## What was not tried?
-- No real provider, only the stand-in (2026-12-27). `WS_MODEL_TEST_TOKENS` (35,000), what the card says a test spends, was counted with it: the first real test writes its figure here.
+- No real provider, only the stand-in (2026-12-27). `WS_MODEL_TEST_TOKENS` (35,000) was counted with it: the first real test writes its figure here.
 - The loop with the stand-in: `tests/helpers/model_test_run.php <scenario>`; a query that is not the test's own ends it.
 
-Related: docs/memory/workspace/agent-security-test-engine.md, docs/memory/workspace/model-assistants.md
+Related: docs/memory/workspace/keeper-test-pinegrap-ai.md, docs/memory/workspace/agent-security-test-engine.md, docs/memory/workspace/model-assistants.md

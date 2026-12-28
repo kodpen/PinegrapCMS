@@ -232,7 +232,7 @@ function ws_keeper_setup_assistants_html($assistants, $chosen)
 
         $id = $one['test'] ? (int) $one['test']['id'] : -1;
         $rows .= '<div class="ws-agset-row">' . $face($one) . '<div class="ws-agset-main"><div class="ws-agset-name"><strong class="pg-list-row-title">' . h($one['name']) . '</strong></div>'
-            . '<div class="pg-text-meta">' . h($one['refused'] . (($one['test'] && !empty($one['cost'])) ? ' ' . lang('Its test runs on a made-up site.') . ' ' . $one['cost'] : '')) . '</div></div>'
+            . '<div class="pg-text-meta">' . h($one['refused'] . (($one['test'] && !empty($one['cost'])) ? ' ' . $one['cost'] : '')) . '</div></div>'
             . (($id >= 0) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" data-ws-keeper-test="' . $id . '" aria-expanded="false" aria-controls="ws-keeper-test-' . $id . '" aria-label="' . h($one['name'] . ': ' . lang('Run the test')) . '">' . h(lang('Run the test')) . '</button>' : '')
             . (($one['settings'] !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" href="' . h($one['settings']) . '" aria-label="' . h($one['name'] . ': ' . lang('Settings')) . '">' . h(lang('Settings')) . '</a>' : '')
             . '</div>' . (($id >= 0) ? '<div class="ws-keeper-test" id="ws-keeper-test-' . $id . '" data-settings="' . h(pg_settings_return_url('workspace_assistants', 'pgset-ws-agents')) . '" hidden>' . ws_model_test_card($one['test'], true) . '</div>' : '');

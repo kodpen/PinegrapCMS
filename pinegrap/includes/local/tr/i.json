@@ -2341,7 +2341,6 @@
     "Its tasks go to": "Görevlerinin geçeceği sütun",
     "Its tax class or tax code ({var:1}) is not carried over: check Tax Rate (%) on the product.": "Vergi sınıfı ya da vergi kodu ({var:1}) aktarılmadı: ürünün Vergi Oranı (%) alanını kontrol edin.",
     "Its tax is the customer's and is not taken back.": "Vergisi müşterinindir, indirilmez.",
-    "Its test runs on a made-up site.": "Testi uydurma bir sitede çalışır.",
     "Its text can be bound to the form tokens.": "Metin için form tokenlerine bağlanabilir.",
     "Its text can be bound to the form's fields.": "Metni formun alanlarına bağlanabilir.",
     "Its texts are in the language above; you choose its design in a later step.": "Metinleri yukarıdaki dilde olur; tasarımını sonraki bir adımda seçersiniz.",
