@@ -100,6 +100,22 @@ function test_withdrawal_cancellation_answers_it()
 	pg_assert_contains('pg_withdrawals_order_cancelled($order_id, $user_id);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), 'from every door of the cancellation');
 }
 
+function test_withdrawal_restore_lets_it_wait_again()
+{
+	$run = _withdrawal_staff_run()['restored'];
+
+	pg_assert_same(array(array(0, 'handled'), ''), array($run[1], $run[2]), 'answered before this cancellation: it stays');
+	pg_assert_same(array(1, 'received'), $run[3]);
+	pg_assert_same(array('0', '0', ''), array_map('strval', $run[4]));
+	pg_assert_same(array('audit: update order_withdrawal 1', 'log: Withdrawal 1 from order 1005 waits for an answer again: the order was restored.'), $run[5], 'no event: the buyer stated nothing new');
+	pg_assert_same(array($run[0], true, array(0, 'received')), $run[6], 'the money is due from the first statement');
+	pg_assert_same(array(0, 'handled'), $run[7], 'what a person answered stays');
+
+	foreach (array('includes/fn/ecommerce.php' => 'pg_withdrawals_order_restored($order_id, $cancelled_order[\'cancelled_at\'] ?? 0);', 'view_order.php' => 'pg_withdrawal_restored_text($order_id)', 'includes/workspace/changes.php' => 'pg_withdrawal_restored_text((int) $record[\'id\'])') as $file => $call) {
+		pg_assert_contains($call, (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
+	}
+}
+
 function test_withdrawal_refused()
 {
 	$run = _withdrawal_staff_run();

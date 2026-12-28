@@ -12,6 +12,7 @@ description: Bug hunt over the online withdrawal (2026-12-28, PR #22442), from t
 - An item whose last day is before the others' did not say so: the form showed the latest day alone ([[withdrawal-page]]).
 - After too many failed lookups the page sent the buyer to the parcel link, which leads to no withdrawal.
 - The receipt's Print button did nothing without scripts; it is hidden there.
+- Restore Order left a statement its cancellation answered as handled and its goods held; it waits again ([[withdrawal-panel]], issue #22455).
 
 ## What read clean?
 - The door: one answer for a wrong number, a wrong address and `?order=` of an order that is not there; ten failed lookups of an address, then 429 for a right pair too.
@@ -21,7 +22,6 @@ description: Bug hunt over the online withdrawal (2026-12-28, PR #22442), from t
 - The shop switched off; 390 px in German, French and Turkish without scripts, light and dark; the list and the statement's screen at 1440 and 390.
 
 ## What was left?
-- Issue #22455: Restore Order leaves a statement its cancellation answered as handled, so the goods stay held.
 - A donation and an account payment can be named as goods can: no rule in memory says whether they should, a question for the architect.
 - Not tried: bundles and tickets on a sandbox, a refund with real money, the API over HTTP, a screen reader.
 

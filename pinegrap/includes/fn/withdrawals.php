@@ -1207,6 +1207,22 @@ function pg_withdrawal_settle($id, $status, $user_id, $note, $now)
 }
 
 /**
+ * Takes an answer back, while it is still the one that was read.
+ *
+ * @param int    $id
+ * @param string $note the note of that answer
+ * @param int    $now
+ * @return bool false when the statement was changed in the meantime
+ */
+function pg_withdrawal_wait_again($id, $note, $now)
+{
+    return (bool) db_q(
+        "UPDATE order_withdrawals SET status = 'received', handled_at = 0, handled_by = 0, staff_note = '', updated_at = ? WHERE (id = ?) AND (status = 'handled') AND (staff_note = ?)",
+        array((int) $now, (int) $id, (string) $note))
+        && ((int) mysqli_affected_rows(db::$con) === 1);
+}
+
+/**
  * Removes the statements of an order that is deleted, with their lines: they
  * hold the buyer's name and address and name its order lines by id.
  *
