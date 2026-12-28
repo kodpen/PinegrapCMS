@@ -21,7 +21,7 @@ module: preorder
 - A bundle takes the latest date still to come among its products: [[product-bundle-parts-told]].
 
 ## Where is the note shown?
-- Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), next to the `__out_of_stock` family; the product starter places `__preorder_label`.
+- Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), beside `__out_of_stock`; the product starter places the label.
 - Cart line: `__item_preorder_label` (cart starter places it), live from today's product: nothing is sold yet.
 - Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()`, not today's product (#13255); the receipt e-mail, drawn before the line is stored, reads the product. The note stays after the date passes.
 - Classic shop pages; order form, express order, order preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. Not in the panel's orders.
@@ -31,7 +31,7 @@ module: preorder
 - The classic checkout's Shipping Address and Arrival step (`shipping_address_and_arrival.php`, classic page and widget) refuses the same day where it is chosen (`pg_sa_preorder_arrival_message()`).
 
 ## When is an advance order sent?
-- An address with only running pre-orders is in no pick wave and gets no automatic label until the pre-order ends (#19349: `pick-pack-waves.md`, `shipment-label-auto.md`). One line that ships now frees all. Files: `preorder-file-opens-on-its-day.md`. Dates: [[preorder-ship-dates]].
+- An address with only running pre-orders is in no pick wave and gets no automatic label until the pre-order ends (#19349: `pick-pack-waves.md`, `shipment-label-auto.md`). A line that ships now frees all until it is sent or refunded. Files: `preorder-file-opens-on-its-day.md`. Dates: [[preorder-ship-dates]].
 
 ## What does the API carry?
 - `products.preorder_date`: the running pre-order's day or null; a write with a date after today starts it (back order on), null or '' ends it, 422 otherwise, 503 before the step.
