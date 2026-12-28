@@ -257,6 +257,7 @@ if ($subscription_id > 0) {
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
     $changed = pg_subscription_line_ready() ? call_user_func(pg_subscription_change_io()['read'], (int) $row['id']) : null;
 
     if (is_array($changed) && (pg_subscription_change_refusal($changed) === '')) {

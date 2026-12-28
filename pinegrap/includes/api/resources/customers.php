@@ -1230,6 +1230,8 @@ function api_subscription_address_refuse($code) {
 // What a subscription can be changed to: the products the customer is offered
 // in My Account, each with its quantities and the fields of its form.
 function api_customers_subscriptions_choices($params) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
 
 	$row = api_customer_subscription_row_or_fail($params);
 
@@ -1252,6 +1254,8 @@ function api_customers_subscriptions_choices($params) {
 }
 
 function api_subscription_choice_present($product, $current) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
 
 	list($least, $most) = pg_subscription_change_quantity_range($product);
 
