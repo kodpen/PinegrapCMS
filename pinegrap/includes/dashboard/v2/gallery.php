@@ -179,6 +179,8 @@ function pg_dashboard_v2_gallery_strings()
         'add'          => lang('Add'),
         'add_named'    => lang('Add the {var:1} card'),
         'on_board'     => lang('On the dashboard · Remove'),
+        'on_board_title' => lang('On the dashboard'),
+        'none_left'    => lang('Every card here is on the dashboard.'),
         'remove_named' => lang('Remove the {var:1} card'),
         'added'        => lang('{var:1} added'),
         'no_match'     => lang('No card matches this search.'),
