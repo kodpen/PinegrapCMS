@@ -6680,6 +6680,8 @@
     "The items of the list take more than {var:1} KB; they cannot be kept for the loop.": "Listenin öğeleri {var:1} KB'tan fazla yer tutuyor; döngü için saklanamazlar.",
     "The items that you requested have been migrated ({var:1}).": "İstediğiniz öğeler taşındı ({var:1}).",
     "The items to rent are listed on this page.": "Kiralananlar bu sayfada listelenir.",
+    "The items under it are deleted too: {var:1} and {var:2} more.": "Altındaki öğeler de silinir: {var:1} ve {var:2} öğe daha.",
+    "The items under it are deleted too: {var:1}.": "Altındaki öğeler de silinir: {var:1}.",
     "The items you picked are still in your cart. Finish your order before they sell out.": "Seçtiğiniz ürünler hâlâ sepetinizde. Tükenmeden siparişinizi tamamlayın.",
     "The job": "İş",
     "The job and the bike": "İş ve bisiklet",

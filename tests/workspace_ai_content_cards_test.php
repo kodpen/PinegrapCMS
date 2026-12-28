@@ -164,3 +164,27 @@ function test_workspace_ai_content_cards_an_address_too_long_is_refused_not_cut(
 		}
 	}
 }
+
+function test_workspace_ai_content_cards_a_deleted_menu_item_names_the_items_that_go_with_it()
+{
+	$out = _workspace_ai_content_cards_run('
+		$warning = function ($id) { return cards()[$id]["warning"]; };
+		$all = $propose("menu_item", "delete", 20, array());
+		$one = $propose("menu_item", "delete", 22, array());
+		$out = array($warning($all), $warning($one));
+		press($all);
+		return array_merge($out, array((int) t_value("SELECT COUNT(*) FROM menu_items")));');
+
+	if ($out !== null) {
+		pg_assert_contains('Team, Founders', $out[0], 'the items under it, the deeper ones too');
+		pg_assert_false(strpos($out[1], lang(array('string' => 'The items under it are deleted too: {var:1}.', 'vars' => ''))) !== false);
+		pg_assert_false(strpos($out[1], 'Founders') !== false, 'nothing under it, nothing said');
+		pg_assert_same(1, $out[2]);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+	$many = ws_ai_menu_use_under_said(array_map('strval', range(1, 14)));
+	pg_assert_contains('1, 2, 3, 4, 5, 6, 7, 8, 9, 10', $many);
+	pg_assert_contains('4', substr($many, -20), 'the rest by their number');
+	pg_assert_same('', ws_ai_menu_use_under_said(array()));
+}
