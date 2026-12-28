@@ -290,7 +290,7 @@ function test_site_content_rules_not_kept_is_said()
 function test_site_content_rules_private_reads()
 {
 	foreach (array(array('search_messages', array()), array('read_talk', array()), array('list_mail', array()), array('read_my_plans', array()), array('read_record', array('type' => 'Note', 'id' => 3)),
-		array('search_records', array('type' => 'note')), array('read_module', array('kind' => 'memory'))) as $call) {
+		array('search_records', array('type' => 'note')), array('read_module', array('kind' => 'memory')), array('read_record', array('type' => 'plan', 'id' => 3)), array('search_records', array('type' => 'plan'))) as $call) {
 		pg_assert_true(ws_content_rules_private_call($call[0], $call[1]), 'private: ' . $call[0] . ' ' . json_encode($call[1]));
 	}
 
@@ -450,6 +450,7 @@ function test_site_content_rules_what_marks_a_job()
 	}
 
 	pg_assert_true(ws_content_rules_job_read_is('search_records', array('type' => 'all'), array('results' => array(array('tag' => '<#note:4>')))), 'a search that found a note');
+	pg_assert_true(ws_content_rules_job_read_is('search_records', array('type' => 'all'), array('results' => array(array('tag' => '<#plan:4>')))), 'a search that found a plan item');
 	pg_assert_false(ws_content_rules_job_read_is('search_records', array('type' => 'all'), array('results' => array(array('tag' => '<#product:4>')))));
 	pg_assert_false(ws_content_rules_job_read_is('read_record', array('type' => 'product'), array('name' => 'Mug')));
 	pg_assert_true(ws_content_rules_job_private(array('config' => '{"read_private":1}')));

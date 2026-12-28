@@ -427,7 +427,7 @@ function ws_content_rules_private_call($name, $args)
     $of = $args[((string) $name === 'read_module') ? 'kind' : 'type'] ?? '';
     $of = is_scalar($of) ? strtolower(trim((string) $of)) : '';
 
-    return (in_array((string) $name, array('read_record', 'search_records'), true) && in_array($of, array('note', 'mail', 'message', 'channel'), true))
+    return (in_array((string) $name, array('read_record', 'search_records'), true) && in_array($of, array('note', 'plan', 'mail', 'message', 'channel'), true))
         || (((string) $name === 'read_module') && in_array($of, array('plan_items', 'plan_board', 'my_day', 'memory', 'decisions'), true));
 }
 
@@ -486,13 +486,25 @@ function ws_content_rules_answer_read($row, &$state, $name, $args, $result)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
     ws_memory_outside_seen((int) $row['id'], $name, $args, $result);
 
-    // A search of every kind may answer with a note.
-    if (((string) $name === 'search_records') && (strpos((string) json_encode($result), '#note:') !== false)) {
+    if (ws_content_rules_private_found($name, $result)) {
         $state['read_private'] = 1;
         ws_content_rules_private_read((int) $row['id'], true);
     }
 
     ws_content_rules_job_read($row, $state, $name, $args, $result);
+}
+
+/**
+ * Whether a search answered with a note or a plan item, which a search of
+ * every kind may. Pure.
+ *
+ * @param string $name
+ * @param mixed  $result
+ * @return bool
+ */
+function ws_content_rules_private_found($name, $result)
+{
+    return ((string) $name === 'search_records') && (preg_match('/#(?:note|plan):[0-9]/', (string) json_encode($result)) === 1);
 }
 
 /**
@@ -519,7 +531,7 @@ function ws_content_rules_job_read($row, &$state, $name, $args, $result)
 
 /**
  * Whether a tool of a job gave private material: a private call that was
- * answered, a file (a message's), a search that found a note. Pure.
+ * answered, a file (a message's), a search that found a note or a plan. Pure.
  *
  * @param string $name
  * @param array  $args
@@ -533,7 +545,7 @@ function ws_content_rules_job_read_is($name, $args, $result)
     }
 
     return ws_content_rules_private_call($name, (array) $args) || in_array((string) $name, array('read_file', 'view_image'), true)
-        || (((string) $name === 'search_records') && (strpos((string) json_encode($result), '#note:') !== false));
+        || ws_content_rules_private_found($name, $result);
 }
 
 /**
