@@ -194,8 +194,10 @@ function pg_style_holders($style_id)
  */
 function pg_style_holder_name($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
+
     $name = (string)$row['name'];
-    $original = function_exists('pg_recycle_parked_original') ? pg_recycle_parked_original($name, $row['id']) : '';
+    $original = pg_recycle_parked_original($name, $row['id']);
 
     return ($original !== '') ? $original : $name;
 }

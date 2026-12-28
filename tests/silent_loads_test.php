@@ -69,3 +69,10 @@ function test_silent_loads_dismissed_changes_offer_a_rule()
 
 	pg_assert_same(array(array('rule_offered', array('rule' => 'Leave the prices alone.'))), $written);
 }
+
+// Where a page style is used: a folder in the Recycle Bin is named as the
+// person knows it, not by the name it is parked under.
+function test_silent_loads_style_holder_in_the_bin()
+{
+	pg_assert_same(array('Summer', 'Winter'), silent_loads_test_run('holder'));
+}
