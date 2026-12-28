@@ -727,6 +727,12 @@ function api_page_move_target($page, $folder_id) {
 
 	$folder_id = api_folder_destination_or_fail($folder_id, 'folder_id');
 
+	if (pg_page_folder_in_workspace($folder_id)) {
+
+		api_fail_validation(pg_page_workspace_text(), 'folder_id');
+
+	}
+
 	$before = api_folder_effective_access($page['page_folder']);
 
 	$after = api_folder_effective_access($folder_id);

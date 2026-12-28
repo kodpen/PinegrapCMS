@@ -1,6 +1,6 @@
 ---
 name: erasure-open-books
-description: What the erasure screen says before it runs of the books left open: orders with no invoice yet, which nobody can invoice afterwards, and deposits still held for the person
+description: What the erasure screen says before it runs of the books left open: orders with no invoice yet, which hold the erasure, and deposits still held for the person, which do not
 module: privacy_open_books
 ---
 
@@ -8,7 +8,7 @@ module: privacy_open_books
 - With accounting on, "Where the name may still stand" (Erase a Person's Data, and the Answer tab of an erasure request) first names what should be settled while the person is still known, each with links:
   - the orders that wait for an invoice: "after the erasure no invoice can be issued for these orders, and they leave the list of orders without an invoice";
   - each deposit still held, per ERP account and currency, with its receipts: "the account no longer says whose deposit it is".
-- It is a warning. The erasure runs as before and nothing is refused.
+- The deposits are a warning: the erasure runs. An order that waits for its invoice holds it: `pg_privacy_erase()` answers `invoice` and writes nothing (`contact-delete-refusals.md`).
 
 ## Why?
 - An order's buyer is its contact. The erasure sets `orders.contact_id` to 0; without an account on the order, `erp_order_has_buyer_sql()` drops it from "Orders without an Invoice" and "Invoice an Order", and `erp_invoice_from_order()` answers `no_contact`. Profit and loss, "Count orders without an invoice", still counts it.
@@ -20,8 +20,8 @@ module: privacy_open_books
 - The orders: `erp_order_to_invoice_sql('waiting')`, so not one from before the books start, one marked "Invoiced outside Pinegrap" or a cancelled one. One with an account of its own on it (a counter sale) keeps its buyer and is not named.
 
 ## What about a contact deleted by hand?
-- The same order is lost when the contact is deleted on the Contacts screens; that is an open issue (#22804), as a refusal needs a decision.
+- It is refused for the same orders (`contact-delete-refusals.md`).
 
 Tests: `tests/privacy_open_books_test.php`.
 
-Related: docs/memory/core/personal-data-erasure.md, docs/memory/erp/erp-books-start-date.md, docs/memory/erp/erp-held-deposit.md
+Related: docs/memory/core/contact-delete-refusals.md, docs/memory/core/personal-data-erasure.md, docs/memory/erp/erp-books-start-date.md, docs/memory/erp/erp-held-deposit.md

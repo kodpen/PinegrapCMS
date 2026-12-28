@@ -3609,6 +3609,8 @@ function ws_api_claude_answer($params)
     // A link to a screen the asker may not open, or a made-up panel
     // address, stays text (assistant_talk_screens.php).
     $text = ws_talk_screen_links_keep((int) $row['requested_by'], ws_answer_tags_said(trim((string) $params['text']), (int) $row['requested_by'], (int) $row['channel_id']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asked.php');
+    $text = $summary ? $text : ws_keeper_asked_answer($row, $text);
     // A talk's answer is its next line, for its person alone: no mention
     // (ws_talk_answer_send()).
     $talk = ws_channel_is_assistant_talk($channel);

@@ -1076,6 +1076,13 @@ function api_folders_update($params) {
 
 		}
 
+		// Its pages would go into the Workspace's folder with it.
+		if (pg_folder_brings_pages($id, $new_parent)) {
+
+			api_fail_validation(pg_page_workspace_text(), 'parent_id');
+
+		}
+
 	}
 
 	// Renamed, moved or both, the folder may not end up beside a sibling of

@@ -1122,13 +1122,29 @@ function pg_stock_move_refs(array $refs, $user)
     }
 
     if ($ids['moves']) {
-        foreach ((array) db_items("SELECT m.id, m.kind, m.invoice_id, i.full_number FROM erp_stock_moves m
+        $rows = (array) db_items("SELECT m.id, m.kind, m.line_id, m.invoice_id, i.full_number FROM erp_stock_moves m
             LEFT JOIN erp_invoices i ON i.id = m.invoice_id
-            WHERE m.id IN (" . implode(',', $ids['moves']) . ") AND (i.id IS NOT NULL OR m.invoice_id = 0)") as $row) {
-            // A make's move names no invoice; its kind says what it was.
+            WHERE m.id IN (" . implode(',', $ids['moves']) . ") AND (i.id IS NOT NULL OR m.invoice_id = 0)");
+        $items = array();
+
+        foreach ($rows as $row) {
             if ((int) $row['invoice_id'] === 0) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-                $out['erp:' . (int) $row['id']] = array('text' => erp_stock_kinds()[(string) $row['kind']] ?? (string) $row['kind'], 'url' => '');
+                $items[] = (int) $row['line_id'];
+            }
+        }
+
+        $makes = ($items && $may) ? erp_makes_of_items($items) : array();
+
+        foreach ($rows as $row) {
+            // A make's move names no invoice; its kind says what it was, and
+            // who may open the ERP reads which make.
+            if ((int) $row['invoice_id'] === 0) {
+                $kind = erp_stock_kinds()[(string) $row['kind']] ?? (string) $row['kind'];
+                $make = $makes[(int) $row['line_id']] ?? null;
+                $out['erp:' . (int) $row['id']] = ($make !== null)
+                    ? array('text' => $kind . ': ' . $make['number'], 'url' => 'erp_make.php?id=' . $make['id'])
+                    : array('text' => $kind, 'url' => '');
                 continue;
             }
 

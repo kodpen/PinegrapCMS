@@ -91,8 +91,8 @@ function test_garden_centre_advance_line_waits_from_its_own_day()
 {
 	$now = mktime(12, 0, 0, 4, 20, 2027);
 	$line = array('id' => 1, 'quantity' => 2, 'shipped_quantity' => 0);
-	$state = function ($order_date, $day) use ($line, $now) {
-		return pg_units_to_send(array('type' => 'online', 'order_date' => $order_date), array($line + array('preorder_date' => $day)), $now, 90)[1];
+	$state = function ($order_date, $day, $moved = 0) use ($line, $now) {
+		return pg_units_to_send(array('type' => 'online', 'order_date' => $order_date), array($line + array('preorder_date' => $day, 'moved' => $moved)), $now, 90)[1];
 	};
 	$january = mktime(12, 0, 0, 1, 5, 2027);
 
@@ -101,7 +101,10 @@ function test_garden_centre_advance_line_waits_from_its_own_day()
 	pg_assert_same(0, $state($january, null)['to_send'], 'bought from stock');
 	pg_assert_same(0, $state($january, '2027-01-10')['to_send'], 'out a hundred days ago');
 	pg_assert_same(0, $state(mktime(12, 0, 0, 1, 5, 2026), '2027-04-10')['to_send'], 'placed more than a year ago');
+	pg_assert_same(array(2, true), array($state($january, '2027-01-10', 1)['to_send'], $state($january, '2027-01-10', 1)['known']), 'put off since the sale: it still waits');
+	pg_assert_same(0, $state(mktime(12, 0, 0, 1, 5, 2026), '2026-04-10', 1)['to_send'], 'put off, but placed more than a year ago');
 	pg_assert_contains('order_items.preorder_date', pg_test_function_source('pg_orders_units_to_send'), 'the read brings the day');
+	pg_assert_contains('pg_preorder_line_moved_sql(', pg_test_function_source('pg_orders_units_to_send'), 'and whether it was moved');
 }
 
 // Which lines the stock that comes in is given to, a shelf count's held units
@@ -111,9 +114,15 @@ function test_garden_centre_old_advance_lines_are_read()
 	$now = mktime(12, 0, 0, 4, 20, 2027);
 	$db = garden_centre_db(array(
 		'CREATE TABLE orders (id INT, order_date INT)',
-		'CREATE TABLE order_items (order_id INT, preorder_date TEXT)',
-		'INSERT INTO orders VALUES (1, ' . mktime(12, 0, 0, 1, 5, 2027) . '), (2, ' . mktime(12, 0, 0, 1, 5, 2027) . '), (3, ' . mktime(12, 0, 0, 3, 5, 2027) . '), (4, ' . mktime(12, 0, 0, 1, 5, 2026) . ')',
-		"INSERT INTO order_items VALUES (1, '2027-04-10'), (2, NULL), (3, NULL), (4, '2027-04-10')",
+		'CREATE TABLE order_items (id INT, order_id INT, product_id INT, preorder_date TEXT)',
+		'CREATE TABLE order_item_components (order_item_id INT, product_id INT)',
+		'CREATE TABLE products (id INT, preorder_date TEXT)',
+		'INSERT INTO orders VALUES (1, ' . mktime(12, 0, 0, 1, 5, 2027) . '), (2, ' . mktime(12, 0, 0, 1, 5, 2027) . '), (3, ' . mktime(12, 0, 0, 3, 5, 2027) . '), (4, ' . mktime(12, 0, 0, 1, 5, 2026) . '),
+			(5, ' . mktime(12, 0, 0, 1, 5, 2027) . '), (6, ' . mktime(12, 0, 0, 1, 5, 2027) . '), (7, ' . mktime(12, 0, 0, 1, 5, 2027) . ')',
+		"INSERT INTO products VALUES (1, '2027-04-10'), (2, NULL), (3, '2027-01-10')",
+		// 5 and 6 (a set) were sold for 10 January and put off to April; 7 was not.
+		"INSERT INTO order_items VALUES (1, 1, 1, '2027-04-10'), (2, 2, 1, NULL), (3, 3, 2, NULL), (4, 4, 1, '2027-04-10'), (5, 5, 1, '2027-01-10'), (6, 6, 2, '2027-01-10'), (7, 7, 3, '2027-01-10')",
+		'INSERT INTO order_item_components VALUES (6, 1), (6, 2)',
 	));
 
 	foreach (array('pg_stock_waiting_lines', 'pg_stock_count_held_read') as $name) {
@@ -124,12 +133,13 @@ function test_garden_centre_old_advance_lines_are_read()
 		return;
 	}
 
-	$ids = function ($ready) use ($db, $now) {
+	$ids = function ($ready, $parts = true) use ($db, $now) {
 		return array_map('intval', $db->query('SELECT o.id FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE '
-			. pg_preorder_line_recent_sql(90, $now, 'o', 'oi', $ready) . ' ORDER BY o.id')->fetchAll(PDO::FETCH_COLUMN));
+			. pg_preorder_line_recent_sql(90, $now, 'o', 'oi', $ready, $parts) . ' ORDER BY o.id')->fetchAll(PDO::FETCH_COLUMN));
 	};
 
-	pg_assert_same(array(1, 3), $ids(true), 'the advance order of January and the recent one');
+	pg_assert_same(array(1, 3, 5, 6), $ids(true), 'the advance orders of January, two of them put off since, and the recent one');
+	pg_assert_same(array(1, 3, 5), $ids(true, false), 'a store without sets');
 	pg_assert_same(array(3), $ids(false), 'before the upgrade the order date alone');
 }
 

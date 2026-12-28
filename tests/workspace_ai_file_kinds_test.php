@@ -106,6 +106,33 @@ function test_ws_ai_wf_channel_source()
 	pg_assert_same('', ws_ai_wf_channel_source(array('channel_id' => 4, 'content' => 'x'))['from'], 'a text without a name');
 }
 
+// The name on the card is the name the message carries: the one given, for a
+// file of the file manager and a new workbook too, or a refusal.
+function test_ws_ai_wf_channel_name()
+{
+	pg_assert_same(array('name' => 'price-list.pdf', 'error' => ''), ws_ai_wf_channel_name('price-list.pdf', ''), 'its own name when none is given');
+	pg_assert_same(array('name' => 'spring-prices.pdf', 'error' => ''), ws_ai_wf_channel_name('price-list.pdf', 'spring-prices.pdf'), 'the name given');
+	pg_assert_same('Spring.PDF', ws_ai_wf_channel_name('price-list.pdf', 'Spring.PDF')['name'], 'the extension in any case');
+	pg_assert_same('Budget 2027.xlsx', ws_ai_wf_channel_name(pg_office_new_name('xlsx'), 'Budget 2027.xlsx')['name'], 'a new workbook');
+
+	foreach (array('spring-prices', 'spring-prices.docx', 'notes.pdf.txt') as $name) {
+		$refused = ws_ai_wf_channel_name('price-list.pdf', $name);
+		pg_assert_same('', $refused['name'], $name);
+		pg_assert_contains('.pdf', $refused['error'], $name . ': the extension it needs');
+	}
+
+	foreach (array('2027/prices.pdf', '2027\\prices.pdf') as $name) {
+		pg_assert_contains('/', ws_ai_wf_channel_name('price-list.pdf', $name)['error'], $name . ' would be posted as another name');
+	}
+
+	pg_assert_same('README', ws_ai_wf_channel_name('LICENSE', 'README')['name'], 'a file without an extension');
+
+	$plan = pg_test_function_source('ws_ai_wf_channel_plan');
+	pg_assert_contains('ws_ai_wf_channel_name(', $plan, 'asked when it is proposed and when it is applied');
+	pg_assert_true(strpos($plan, 'ws_ai_wf_channel_name(') < strpos($plan, 'ws_ai_wf_post_check('), 'the name used is the one the upload check reads');
+	pg_assert_contains('name is optional', ws_ai_wf_kinds()['channel_file']['guide'], 'the assistant is told');
+}
+
 // Both kinds post or change what the channel reads: asked one by one.
 function test_ws_ai_wf_kinds_always_ask()
 {

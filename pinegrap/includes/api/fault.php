@@ -127,6 +127,19 @@ function api_fault_guard($run) {
 
 }
 
+// Takes back a transaction the fault left open, as the end of the request
+// would: the log row and the released Idempotency-Key written after it would
+// go with it, and the key would answer "in progress" until it turns stale.
+function api_fault_roll_back() {
+
+	if (class_exists('db', false) && !empty(db::$con)) {
+
+		@mysqli_rollback(db::$con);
+
+	}
+
+}
+
 // An uncaught Throwable: recorded as pg_error_uncaught() records it, then
 // answered through the usual exit, so the log row, the idempotency record and
 // the MCP hook all see a 500 like any other. Should that exit itself throw,
@@ -134,6 +147,8 @@ function api_fault_guard($run) {
 function api_fault_throwable($thrown) {
 
 	api_fault_record($thrown);
+
+	api_fault_roll_back();
 
 	if (!api_fault_answering(true)) {
 

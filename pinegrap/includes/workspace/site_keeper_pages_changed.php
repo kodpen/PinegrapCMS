@@ -105,6 +105,19 @@ function ws_keeper_pages_changed($job_id, $from = 0, $to = 0)
 }
 
 /**
+ * Which of the pages told of a run still hold a change of it: one whose
+ * changes were all taken back drops out.
+ *
+ * @param int[] $pages
+ * @param int   $run its job
+ * @return int[]
+ */
+function ws_keeper_pages_standing($pages, $run)
+{
+    return ((int) $run > 0) ? array_values(array_intersect(array_map('intval', $pages), array_column(ws_keeper_pages_changed((int) $run), 'page_id'))) : array_values($pages);
+}
+
+/**
  * A run has come to rest: the pages it changed by itself are told in one mail,
  * by the rule of a publication. Each change is told once, by mail or with the
  * summary; one that is written later, as the quiet hours held it, is told

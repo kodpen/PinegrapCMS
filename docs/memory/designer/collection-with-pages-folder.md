@@ -9,7 +9,8 @@ description: Where "New collection with pages" (DO23) puts what it makes: the co
 - Found first by the pages, not the name (`pg_coll_pages_folder_by_pages()`): the private folder directly under the top folder, outside the recycle bin, holding the most collection pages (a tie goes to the older one). So a site whose folder is "Tahsilatlar", in another language or renamed by hand keeps one folder.
 - Else the private "Content collections" folder directly under the top folder, named so in any offered language (`pg_lang_wordings()`); else one is made by that name, the way `pg_page_draft_folder_id()` makes the Drafts folder.
 - The code renames no folder: a site keeps "Tahsilatlar" until a person renames it. No config column and no schema change.
-- A folder that is not private is not taken; one in the recycle bin is not taken.
+- A folder that is not private is not taken, nor one in the recycle bin, nor the Drafts folder; the last two by their ids (`pg_page_off_site_folder_ids()`), whatever their names.
+- After the save the make reads the page's folder again (`pg_coll_pages_folder_kept()`): where it is not private, by its own setting or its nearest parent's, the page and its widget are deleted and the window says the collection was not made.
 
 ## Is the collection's page a draft?
 - No. It is saved into the collections' folder at once: it is never on the site, so a draft would only ask for a Publish that publishes nothing, and staff add items straight away.

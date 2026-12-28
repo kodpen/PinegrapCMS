@@ -18,6 +18,7 @@ description: A page the Site keeper changed by itself (site_keeper_pages_changed
 - Told once: the numbers of the changes are kept in the job's config (`keeper_pages_told`), for the summary too, so a later change of the choice mails nothing old. No claim of the operations alerts is taken, as that would silence the second run of a day.
 - The run's own mail (`tell`) leaves these pages out.
 - A refused mail is kept on Communication > Sends.
+- One nobody has seen goes on to the next address (`ws_keeper_seen_look()`): the pages travel in `$lines['pages']`, a page whose changes were taken back drops out (`ws_keeper_pages_standing()`), and with the last of them the mail.
 
 ## What does it say?
 - "about-us, Page 14", with a link to the run: a page visitors may open by its address, any other by its number. A page the keeper made or whose address it wrote keeps its number too (`ws_keeper_pages_called()`): no title and no word of the assistant is mailed.

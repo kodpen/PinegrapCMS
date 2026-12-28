@@ -87,7 +87,7 @@ function ws_ai_module_reads_catalogue()
         'stock_counts'          => $kind('erp', 'erp.stock_counts.list', 'erp.stock_counts.get', 'erp:read', array('status' => 'status'), 'stock counts'),
         'order_profit'          => $kind('erp', '', 'erp.orders.profit', 'erp:read', array(), 'one order\'s profit (id: the order)'),
         'quote_templates'       => $kind('erp', 'erp.quote_templates.list', 'erp.quote_templates.get', 'erp:read', array(), 'the quote templates of the person who asked'),
-        'profitability'         => $kind('erp', 'erp.profitability', '', 'erp:read', $dated('product_id', 'from', 'to'), 'report: profit by channel and product (of_id: a product)'),
+        'profitability'         => $kind('erp', 'erp.profitability', '', 'erp:read', $dated('product_id', 'from', 'to'), 'the orders\' own profit by channel and product, the period\'s expenses left out (of_id: a product); a month\'s or year\'s profit is read_report profit'),
         'receipts'              => $kind('erp_cash', 'erp.receipts.list', 'erp.receipts.get', 'erp_cash:read', $dated('account_id', 'from', 'to'), 'cash receipts and payments (of_id: an account)'),
         'cash_accounts'         => $kind('erp_cash', 'erp.cash_accounts.list', '', 'erp_cash:read', array(), 'tills and bank accounts, with balances'),
         'cheques'               => $kind('erp_cash', 'erp.cheques.list', 'erp.cheques.get', 'erp_cash:read', $dated('account_id', 'due_from', 'due_to', array('status' => 'status')), 'cheques and notes (of_id: an account; from/to: the due date)'),
@@ -738,8 +738,26 @@ function ws_ai_module_reads_read($row, $asker, $args)
     $body = in_array($key, array('booking_times', 'booking_room_day'), true) ? ws_booking_move_times_told((array) $done['body']) : (array) $done['body'];
 
     return array('kind' => $key, 'read' => ws_ai_module_reads_answer($body))
+        + ws_ai_module_reads_note($key)
         + (isset($done['total']) ? array('total' => $done['total']) : array())
         + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));
+}
+
+/**
+ * What the answer of a kind says beside its figures: an order's profit knows
+ * the order's own costs, so a cost of 0 there says nothing of the books. Pure.
+ *
+ * @param string $key a key of ws_ai_module_reads_catalogue()
+ * @return array note, or empty
+ */
+function ws_ai_module_reads_note($key)
+{
+    if (!in_array((string) $key, array('profitability', 'order_profit'), true)) {
+        return array();
+    }
+
+    return array('note' => 'This is the profit of the orders alone: the expenses were not read, and a cost of 0 here does not mean that there are none. Never say that no expenses are recorded. '
+        . 'For what the business earned or lost in a period call read_report profit (with load_tools first where it is not offered) and answer from that. If you do answer from these figures, say that they are the orders\' own profit, before the expenses.');
 }
 
 /**

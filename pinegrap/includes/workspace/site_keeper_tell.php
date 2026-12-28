@@ -57,7 +57,7 @@ function ws_keeper_tell_tools($tools, $duty)
         $fields = array(
             'tell' => array('type' => 'boolean', 'description' => 'true when what you found is what the duty wants told at once: people get an e-mail. false for an ordinary run.'),
             'saw'  => array('type' => 'array', 'description' => 'With tell true, what you saw, a line a record you opened. Leave out what no code names.', 'items' => array('type' => 'object', 'properties' => (object) array(
-                'code'  => array('type' => 'string', 'enum' => array_values(array_diff(array_keys(ws_keeper_report_codes()['saw']), ws_keeper_report_own()))),
+                'code'  => array('type' => 'string', 'description' => 'pages_missing, backup_none, backup_old, sign_ins_refused and firewall_blocked only after read_watch gave them; the site puts the figure.', 'enum' => array_values(array_diff(array_keys(ws_keeper_report_codes()['saw']), ws_keeper_report_own()))),
                 'type'  => array('type' => 'string', 'description' => 'The record\'s kind.'),
                 'id'    => array('type' => 'integer'),
                 'count' => array('type' => 'integer'),

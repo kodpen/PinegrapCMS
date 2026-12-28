@@ -321,6 +321,8 @@ function ws_keeper_answer($row, $name, $args, $result)
  */
 function ws_keeper_answer_of($name, $args, $result, $duty = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+    $result = ws_keeper_photo_reads_files($name, (array) $args) ? ws_keeper_photo_unnamed($result) : $result;
     $kinds = ws_keeper_customer_kinds();
     $type = is_scalar($args['type'] ?? null) ? strtolower(trim((string) $args['type'])) : '';
 
@@ -346,8 +348,8 @@ function ws_keeper_answer_of($name, $args, $result, $duty = '')
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
-    // Its own tools and what the team wrote pass whole.
-    if (!ws_outside_words_tool($name, (array) $args) || isset($result['error'])) {
+    // Its own tools, what the team wrote and a photo's number pass whole.
+    if (!ws_outside_words_tool($name, (array) $args) || ($name === 'find_photos') || isset($result['error'])) {
         return $result;
     }
 

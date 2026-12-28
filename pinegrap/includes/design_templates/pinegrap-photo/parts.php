@@ -326,7 +326,7 @@ $gift_vouchers = array(
 $figures = array(
     array('value' => '600+', 'label' => lang('Sessions photographed')),
     array('value' => '120', 'label' => lang('Weddings told as a story')),
-    array('value' => '4.9', 'label' => lang('Average client rating')),
+    array('value' => lang('4.9'), 'label' => lang('Average client rating')),
     array('value' => '12', 'label' => lang('Years behind the camera')),
 );
 

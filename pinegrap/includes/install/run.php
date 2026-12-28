@@ -90,14 +90,14 @@ function pg_install_ui_result($title, $line, $person, $actions, $notes, $copy = 
         . '</div>';
 }
 
-// What a backup set up at another address than its own sends out ($list,
+// What a backup set up at another address or on another server sends out ($list,
 // pg_site_copy_list()), with the screens that switch it off; the same warning
 // stays in Site Settings > General until it is answered there.
-function pg_install_ui_copy($from, $list, $base)
+function pg_install_ui_copy($sentence, $list, $base)
 {
     return '<div class="alert theme-warning d-flex gap-3 align-items-start mb-0 small" id="pg_install_copy">'
         . '<i class="bi bi-copy" aria-hidden="true"></i>'
-        . '<div class="flex-grow-1 text-break">' . h(pg_site_copy_sentence($from, count($list) === 0)) . '</div>'
+        . '<div class="flex-grow-1 text-break">' . h($sentence) . '</div>'
         . '</div>'
         . pg_site_copy_rows_html($list, $base);
 }

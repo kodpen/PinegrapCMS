@@ -25,6 +25,7 @@ module: stock_web
 ## What was left?
 - Not in the product: numbered seats, a block of tickets a member sells on trust, one address for a whole calendar, an invoice run for a group, one answer a member on a form, a report for a funder.
 - A guest's receipt and order page name the concert's day, not its place; the tickets page names it.
-- Not walked: a campaign's sending (the sandbox has no mail program for it), auditions as bookings, the four payments of the tour, the dues, the Workspace's tasks and polls, the meeting's papers, a change of conductor.
+- Not walked: auditions as bookings, the four payments of the tour, the dues, the Workspace's tasks and polls, the meeting's papers, a change of conductor.
+- Walked since: Campaigns sent into a mail sink: `core/site-walks-left-untried-hunt.md`.
 
 Related: docs/memory/designer/sports-club-season-hunt.md, docs/memory/commerce/association-dues-hunt.md, docs/memory/commerce/order-access-sale.md, docs/memory/commerce/stock-web-order-figure.md

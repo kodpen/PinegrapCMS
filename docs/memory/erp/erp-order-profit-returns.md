@@ -6,14 +6,14 @@ description: A return invoice lowers the revenue and product cost of the order's
 ## What does a return invoice take off an order's profit?
 - `includes/erp/order_profit_returns.php`. Architect (2026-12-25, message 8766): it lowers the revenue without its tax on the Profit card and in Profitability; a cancelled one stops counting (a draft never counts, as in Profit and loss).
 - Its units' cost comes off too, on rows below zero `returned:<order_item_id>`: on an order costed by its invoice at the cost of the return's stock moves (`erp_profit_move_costs()`, the reader of Profit and loss), else the returned part of the line's `item:` row. One unit sold and returned in full reads revenue 0, cost 0, the fees kept.
-- A returned set with a kept part: on the `item:` row what came off is the cost of the parts that came back (`erp_order_profit_returned_by_cost()`, the kept parts from `order_return_item_parts`), by the parts' own cost; the units still fall by the share of the price. Until #22670 the cost fell by the price too: a 300.00 machine back with its free installation kept left 29.32 of it on the order.
+- A returned set with a kept part: on the `item:` row what came off is the cost of the parts that came back (`erp_order_profit_returned_by_cost()`, the kept parts from `order_return_item_parts`), by the parts' own cost; the units still fall by the share of the price (#22670).
 - The cost comes off whether or not the goods went back on the shelf: the return's move is written either way, and goods that are lost are a line of their own in Profit and loss.
 - A unit refunded before it was sent (`unsent:`) and then put on a return invoice loses its cost once (`erp_order_profit_returned_units()`).
 
 ## How do a refund and a return invoice of the same money count once?
 - `erp_order_profit_given_back()` (pure). A refund that names its lines (`lines:` notes, `erp-order-refund-lines-noted.md`, or "Return request #<id>") is tied to the return invoice by them: units both name count as the return says, the rest of the refund beside them.
 - What nothing ties: the larger of the two sums. They are compared with their tax, as paid, and only the refund's excess loses the order's share of tax. Compared without tax, a refund and a return of the same 5,500.00 differed by 18.43 where shipping has no tax.
-- Every invoice line returned in full: revenue 0, whatever was refunded.
+- Every invoice line returned in full: revenue 0, whatever was refunded. So is every cent paid given back (#22906).
 - The Profit card says in a sentence which was used (`erp_order_profit_given_back_text()`), worked out as the card is drawn; when the order changed since the last pass it says so instead.
 
 ## What does a refund take off when a gift card was sold beside goods?

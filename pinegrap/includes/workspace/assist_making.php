@@ -402,6 +402,13 @@ function ws_assist_making_tools($job)
     $picture = ws_talk_picture_tool($tool, 'job');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
     $photos = ws_canvas_ai_photo_tool($tool);
+
+    // The Site keeper knows a photo by its number alone.
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+        $photos = ws_keeper_photo_tool($photos);
+    }
+
     $photos['function']['description'] .= ws_assist_picture_words();
     $document = ws_talk_document_tool($plain);
     $document['function']['description'] = 'Write a document the job asks for (a report, a letter, a list, a plan) as a file kept under this job\'s card, not posted. Markdown is kept. Do not repeat its text in the answer. At most ' . WS_TALK_DOCUMENT_MAX . ' characters.';
@@ -517,6 +524,12 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
 
     ws_assist_making_load();
     $args = (array) $args;
+
+    if (($name === 'find_photos') && pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+
+        return ws_keeper_photo_search($job, $args);
+    }
 
     if ($name === 'find_photos') {
         $found = ws_canvas_ai_photo_search($args);
@@ -790,7 +803,8 @@ function ws_assist_made_answer($one, $note)
  * Whether a file a job made is closed to who the flow runs for. The Site
  * keeper reads no channel, the one it reports to included, and what its job
  * makes lies in that channel's folder: a file it made itself stays open to it
- * there, and there alone. Asked only of the files in the job's own list.
+ * there, and there alone. Asked only of the files in the job's own list and of
+ * the pictures its designs hold, which lie beside them.
  *
  * @param int   $file_id
  * @param array $person id
@@ -901,7 +915,9 @@ function ws_assist_making_files($job, $config, $actor)
                 $name = ws_canvas_split_file_name($src, defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '', PATH);
                 $id = ($name !== '') ? $by_name($name) : 0;
 
-                if (($id <= 0) || (!$open && !in_array($id, $made, true) && !in_array((string) $src, $known, true)) || pg_file_refused($id, $actor)) {
+                $own = in_array($id, $made, true) || in_array((string) $src, $known, true);
+
+                if (($id <= 0) || (!$open && !$own) || ($own ? ws_assist_made_closed($id, $actor) : pg_file_refused($id, $actor))) {
                     return '';
                 }
 

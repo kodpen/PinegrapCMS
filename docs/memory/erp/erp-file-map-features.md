@@ -26,6 +26,7 @@ description: Where ERP work lives, part 2: stock, accountant pack, period lock, 
 | Account prices | `price_lists.php`, `erp_account_prices.php`; in the shop (setting `erp_storefront_account_prices`) the rule `erp_storefront_price()` (`storefront.php`), applied by `pg_erp_member_prices()` (`includes/fn/ecommerce.php`) |
 | Pay on account at checkout | setting `erp_open_account_payment`; rule `erp_storefront_on_account()` (`storefront.php`); eligibility and reason `pg_erp_open_account()`, `pg_erp_open_account_refusal()`, `pg_erp_open_account_option()` (`includes/fn/ecommerce.php`); checked and written in `submit_order.php` (`orders.erp_on_account`) |
 | Stock count | `stock_counts.php`, `erp_stock_counts.php`, `erp_stock_count.php` |
+| Make (goods used, goods made) | `makes.php`, `make_screen.php`, `includes/fn/erp_make_list.php`, `erp_makes.php`, `add_erp_make.php`, `erp_make.php`, `assets/js/erp_make.js` |
 | Cheques and notes | `cheques.php`, `erp_cheques.php`, `erp_cheque.php` |
 | Bank statement | `bank_import.php`, `bank_guess.php` (the column screen's guess), `bank_side.php` (which way the money went), `bank_letters.php` (a letter beside an amount), `bank_dates.php`, `erp_bank_statements.php`, `erp_bank_statement.php` |
 | Late payment fee | `late_fee.php`, `add_erp_late_fee_invoice.php`; settings card `erp_settings.php`; shown on `edit_erp_account.php`, `erp_reconciliation.php` |

@@ -104,6 +104,12 @@ function get_order_form($properties) {
     // No picture whose file was deleted, asked once for the form.
     $products = pg_shop_rows_pictures($products);
 
+    // The drop-down layout's amount box, for the donations whose amount the
+    // visitor types (the list layout has one in each row): read before the
+    // page's messages are drawn and prices turn into amounts.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
+    $amount = pg_product_donation_list_box(($product_layout == 'drop-down selection') ? $products : array(), 'order_form', 'donation_amount_' . $page_id);
+
     if ($layout_type == 'system') {
         
         // set $shippable_products to false until we determine that there is at least one shippable product
@@ -475,7 +481,7 @@ function get_order_form($properties) {
                     }
                     
                     // set label for option for product in pick list
-                    $label = h($product['short_description']) . ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')';
+                    $label = h($product['short_description']) . (in_array((int) $product['id'], $amount['ids'], true) ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')');
                     
                     // if inventory is enabled for the product,
                     // and the product is out of stock,
@@ -563,6 +569,17 @@ function get_order_form($properties) {
                         </tr>';
                 }
 
+                // The amount of a donation without a price.
+                $output_amount_row = '';
+
+                if ($amount['html'] !== '') {
+                    $output_amount_row =
+                        '<tr id="amount_row">
+                            <td><strong><label for="donation_amount_' . $page_id . '">' . h(pg_sw_amount_label($amount['for'])) . ':</label></strong></td>
+                            <td>' . VISITOR_CURRENCY_SYMBOL . ' ' . $form->output_field(array('type'=>'text', 'inputmode'=>'decimal', 'autocomplete'=>'off', 'name'=>'donation_amount', 'id'=>'donation_amount_' . $page_id, 'size'=>'8', 'class'=>'software_input_text', 'style'=>'display: inline-block; width: auto; text-align: right')) . ' ' . h(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '</td>
+                        </tr>';
+                }
+
                 $output_product_table =
                     '<table style="margin-bottom: 1em">
                         <tr id="product_row">
@@ -571,6 +588,7 @@ function get_order_form($properties) {
                         </tr>
                         ' . $output_recipient_rows . '
                         ' . $output_quantity_row . '
+                        ' . $output_amount_row . '
                     </table>';
                 
                 break;
@@ -928,7 +946,7 @@ function get_order_form($properties) {
                 }
                 
                 // set label for option for product in pick list
-                $label = h($product['short_description']) . ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')';
+                $label = h($product['short_description']) . (in_array((int) $product['id'], $amount['ids'], true) ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')');
                 
                 // if inventory is enabled for the product,
                 // and the product is out of stock,
@@ -1129,6 +1147,11 @@ function get_order_form($properties) {
             'currency_system' => $currency_system));
 
         $content = $form->prepare($content);
+
+        // The amount box, whatever the site's own layout file is.
+        if (($amount['html'] !== '') && preg_match('~<form\b[^>]*/order_form\.php"~', $content, $found, PREG_OFFSET_CAPTURE)) {
+            $content = pg_product_donation_place($content, $amount['html'], '/<(?:button|input)\b[^>]*\stype=["\']?submit\b/i', $found[0][1]);
+        }
 
         $form->remove();
 

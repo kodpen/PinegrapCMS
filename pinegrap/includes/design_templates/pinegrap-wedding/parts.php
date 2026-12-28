@@ -355,7 +355,7 @@ $figures = array(
     array('value' => '400+', 'label' => lang('Weddings planned')),
     array('value' => '4', 'label' => lang('Spaces on one estate')),
     array('value' => '300', 'label' => lang('Guests at most in one space')),
-    array('value' => '4.9', 'label' => lang('Average couple rating')),
+    array('value' => lang('4.9'), 'label' => lang('Average couple rating')),
 );
 
 // What couples say, each about one of the sample weddings.

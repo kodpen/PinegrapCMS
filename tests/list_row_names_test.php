@@ -151,7 +151,10 @@ function test_list_row_names_folder_access_mark()
 
 	pg_assert_same('', pg_folder_access_mark('nonsense'));
 
-	foreach (array('includes/fn/page_list.php' => '$page') as $path => $var) {
-		pg_assert_contains('pg_folder_list_name(' . $var . '[\'folder_name\'], ' . $var . '[\'folder_access_control_type\'])', list_row_names_source($path), $path);
-	}
+	pg_assert_same('', pg_folder_access_mark(null), 'a folder with no type of its own');
+
+	// The mark is of the access that holds, not of the column, which is
+	// empty for a folder that takes it from the one above.
+	pg_assert_contains('$access = pg_page_list_folder_access($page);', list_row_names_source('includes/fn/page_list.php'));
+	pg_assert_contains('pg_folder_list_name($page[\'folder_name\'], $access)', list_row_names_source('includes/fn/page_list.php'));
 }

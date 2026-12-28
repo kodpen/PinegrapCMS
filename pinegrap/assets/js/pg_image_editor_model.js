@@ -12146,22 +12146,32 @@
     // 0, 0 its corner, y down) from font f, on the text tool's layout lay
     // (textLayout()): each line's baseline, its spaced characters' x as
     // laid out, else the font's advances and pair kerning from the aligned
-    // side. missing lists the characters the font does not have.
+    // side, a stretch read from the right turned as the layout turns it
+    // (textTurned()). A bracket in such a stretch takes the glyph of the one
+    // it faces. missing lists the characters the font does not have.
     function outlineText(f, l, lay) {
+        var facing = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '\u00ab': '\u00bb', '\u00bb': '\u00ab', '\u2039': '\u203a', '\u203a': '\u2039' };
         var k = lay.size / f.upm, contours = [], missing = [], inner = lay.w - 2 * lay.pad;
 
         lay.lines.forEach(function (line) {
-            var chars = Array.from(line.text || ''), gids = chars.map(function (ch) { return fontGlyph(f, ch.codePointAt(0)); });
-            var xs = [], at = 0, free;
+            var chars = Array.from(line.text || ''), runs = textRtlRuns(chars), gids, xs = [], at = 0, free;
 
+            gids = chars.map(function (ch, i) {
+                var turned = facing.hasOwnProperty(ch) && runs.some(function (run) { return (i >= run[0]) && (i < run[1]); });
+
+                return fontGlyph(f, (turned ? facing[ch] : ch).codePointAt(0));
+            });
             gids.forEach(function (g, i) {
-                xs.push(at);
-                at += fontAdvance(f, g) * k + ((i + 1 < gids.length) ? fontKerning(f, g, gids[i + 1]) * k : 0);
+                var w = fontAdvance(f, g) * k;
+
+                xs.push({ c: chars[i], x: at, w: w });
+                at += w + ((i + 1 < gids.length) ? fontKerning(f, g, gids[i + 1]) * k : 0);
             });
             free = inner - at;
+            textTurned(xs, line.text || '');
 
             gids.forEach(function (g, i) {
-                var x0 = line.chars ? line.x + line.chars[i][1] : lay.pad + ((l.align === 'center') ? free / 2 : ((l.align === 'right') ? free : 0)) + xs[i];
+                var x0 = line.chars ? line.x + line.chars[i][1] : lay.pad + ((l.align === 'center') ? free / 2 : ((l.align === 'right') ? free : 0)) + xs[i].x;
 
                 if (!g && /\S/.test(chars[i])) {
                     missing.push(chars[i]);
@@ -20249,7 +20259,8 @@
     // One operation of the assistant run on the document as it stands now
     // (changes doc): ok, reason when refused (unknown, gone, outside,
     // locked, nottext, empty, nofit, noboard, full), did (what the row
-    // says) and the layer's name. request: the scope the line went with
+    // says) and the layer's name; a look also says how many locked layers
+    // it left (kept). request: the scope the line went with
     // (assistAllowed()). make: text(x, y) and shape(kind), the editor's own
     // new layers, and name(l), the layers list's name.
     function assistApply(doc, op, request, make) {
@@ -20384,7 +20395,7 @@
                 doc[k] = l[k];
             });
 
-            return res(true, '', op.op, op.look);
+            return Object.assign(res(true, '', op.op, op.look), { kept: lookLeft(doc) });
         }
 
         if ((op.op === 'background') || (op.op === 'scene') || (op.op === 'size')) {
@@ -21904,6 +21915,21 @@
         return list.length ? list.reduce(function (sum, s) { return sum + gradPart(s && s.alpha, 1); }, 0) / list.length : 1;
     }
 
+    // Whether a look changes a layer: a text or a drawn kind that is not
+    // locked. Pictures and stickers keep their own colours, a locked layer
+    // its colours and its font.
+    function lookTakes(l) {
+        return !l.locked && ((l.type === 'text') || (DRAW_KINDS.indexOf(l.type) >= 0));
+    }
+
+    // How many layers a look leaves as they are only because they are
+    // locked.
+    function lookLeft(doc) {
+        return ((doc && doc.layers) || []).filter(function (l) {
+            return l.locked && lookTakes(Object.assign({}, l, { locked: false }));
+        }).length;
+    }
+
     // A layer's own opacity, 0 to 1.
     function lookOpacity(l) {
         return gradPart(l.opacity, 1);
@@ -21958,7 +21984,8 @@
     // a filled shape over half the board a ground, a smaller one an accent
     // (an open line a tenth of its box); a text's colour text, its
     // background and the colours of its effects (lookTextColors()) accents.
-    // Pictures and stickers keep theirs.
+    // Pictures, stickers and locked layers keep theirs and are not ranked;
+    // a locked ground shape still covers the board.
     function lookColors(doc) {
         var size = docSize(doc), board = Math.max(1, (Number(size.w) || 0) * (Number(size.h) || 0)), seen = {}, order = [], covered = 0;
         var add = function (color, role, area) {
@@ -21986,11 +22013,13 @@
         (doc.layers || []).forEach(function (l) {
             var area = lookArea(l), role;
 
-            if (l.type === 'text') {
+            if (!lookTakes(l)) {
+                covered += (lookFilled(l) && (area >= LOOK_GROUND_SHARE * board)) ? area : 0;
+            } else if (l.type === 'text') {
                 add(l.color, 'text', area);
                 add(l.bg, 'accent', area);
                 lookTextColors(l).forEach(function (o) { add(o.color, 'accent', area / 10); });
-            } else if (DRAW_KINDS.indexOf(l.type) >= 0) {
+            } else {
                 role = (lookFilled(l) && (area >= LOOK_GROUND_SHARE * board)) ? 'ground' : 'accent';
 
                 // An open line or an unfilled outline: about its stroke.
@@ -22161,7 +22190,8 @@
     // falls under 4.5:1 against its ground takes the palette's darkest or
     // lightest colour, whichever stands out more, and its effects follow
     // (lookEffects()); the texts of the largest
-    // size take the pair's heading font, the others its body font.
+    // size take the pair's heading font, the others its body font. A locked
+    // layer stays as it is (lookTakes()).
     function lookApply(doc, look) {
         var out = clone(doc), map, swap, swapStops, pal, darkest, lightest, top = 0;
 
@@ -22203,7 +22233,7 @@
         }
 
         out.layers = out.layers || [];
-        out.layers.forEach(function (l) {
+        out.layers.filter(lookTakes).forEach(function (l) {
             if (l.type === 'text') {
                 top = Math.max(top, Number(l.size) || 0);
                 l.color = swap(l.color);
@@ -22213,7 +22243,7 @@
                 }
 
                 lookTextColors(l).forEach(function (o) { o.color = swap(o.color); });
-            } else if (DRAW_KINDS.indexOf(l.type) >= 0) {
+            } else {
                 l.color = swap(l.color);
                 swapStops(l.grad);
             }
@@ -22222,7 +22252,7 @@
         out.layers.forEach(function (l, i) {
             var ground, font;
 
-            if (l.type !== 'text') {
+            if ((l.type !== 'text') || !lookTakes(l)) {
                 return;
             }
 
@@ -22243,7 +22273,7 @@
 
     var LOOKS = {
         LOOKS_READY: LOOKS_READY, LOOK_CONTRAST: LOOK_CONTRAST, lookLum: lookLum, lookContrast: lookContrast, lookNorm: lookNorm,
-        lookFromSite: lookFromSite, lookColors: lookColors, lookShine: lookShine, lookMap: lookMap, lookApply: lookApply
+        lookFromSite: lookFromSite, lookColors: lookColors, lookShine: lookShine, lookMap: lookMap, lookLeft: lookLeft, lookApply: lookApply
     };
 
     // ---- style: copy and paste a layer's look (pg_image_editor_style.js) ----

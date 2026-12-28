@@ -28,6 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
 
 /**
  * The step's body.
@@ -154,8 +155,8 @@ function ws_keeper_allow_changes_html($duty)
 
 /**
  * What stands under the switches of a duty that writes: how many it publishes
- * by itself in a day and, on a site where an application or an assistant can
- * write posts, why some of them wait for a person.
+ * by itself in a day, and after which posts what it publishes waits for a
+ * person.
  *
  * @param array $duty ws_keeper_duty()
  * @return string HTML
@@ -172,8 +173,8 @@ function ws_keeper_allow_publishing_html($duty)
             . '<p class="pg-field-help mb-0" id="' . h($id) . '-line">' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
     }
 
-    if (in_array($duty['areas']['records'] ?? 'off', array('propose', 'apply'), true) && ((int) db_value('SELECT COUNT(*) FROM api_apps') > 0)) {
-        $html .= '<p class="pg-text-meta mb-0">' . h(lang('Applications and assistants can write posts on this site. After I read a post that one of them may have written, what I publish waits for you, unless I have the right to publish after reading the web.')) . '</p>';
+    if (in_array($duty['areas']['records'] ?? 'off', array('propose', 'apply'), true)) {
+        $html .= '<p class="pg-text-meta mb-0">' . h(lang('If I read a post by a visitor, an application, an import or a design template, or one whose author is not known, what I publish waits for you, unless I may publish after reading the web. Have your team write such a post anew, and it counts as the site\'s own.')) . '</p>';
     }
 
     return $html;
@@ -293,6 +294,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
             return !$line['off'];
         }), 'label'))))
         . $row(lang('How I tell you'), h(ws_keeper_report_said($duty)))
+        . $row(lang('What it takes'), h(ws_keeper_cost_said(ws_keeper_cost_expected($duty))))
         . '</dl>';
 }
 

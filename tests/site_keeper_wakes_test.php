@@ -67,8 +67,11 @@ function pg_extract_archive_claim($parent) { return $GLOBALS['updating'] ?? null
 function pg_extract_archive_claimed($claim, $key, $now) { return (bool) $claim; }
 function ws_keeper_start_waits($graph, $now) { return ($GLOBALS['spent'] === '') ? '' : 'It is spent.'; }
 function ws_keeper_allowance($keeper, $now) { return array('spent' => $GLOBALS['spent'] === 'share', 'ends_at' => strtotime('tomorrow', $now)); }
-function db_item($sql) { return strpos($sql, 'ws_site_keepers') ? null : (db_items($sql)[0] ?? null); }
-eval(str_replace(array('<?php', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');"), '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_wakes.php')));
+function db_item($sql) { return strpos($sql, 'ws_site_keepers') ? (isset($GLOBALS['skips']) ? array_fill_keys(array('share', 'allowed_by', 'allowed_at', 'created_by', 'created_at', 'updated_by', 'updated_at', 'ended_at', 'permission', 'report'), 0) + array('id' => 4, 'living' => 1, 'state' => 'set_up', 'assistant' => 'ai') : null) : (db_items($sql)[0] ?? null); }
+eval(str_replace(array('<?php', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');"), '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_wakes.php')));
+// What is skipped has its own tests (site_keeper_week_screen_test.php).
+function ws_keeper_skips($id) { return array('skips' => $GLOBALS['skips'] ?? array()); }
+function ws_keeper_wake_unskipped($rows, $skips) { return array_sum($skips) + count($rows); }
 eval(str_replace(array('<?php', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');"), '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_silence.php')));
 $keeper_id = PG_SITE_KEEPER_ID;
 $pdo->exec("INSERT INTO ws_flows VALUES (8, 'Watch the orders', $keeper_id, 'live', 'd_a', 1)");
@@ -106,6 +109,10 @@ $now += 86400;
 ws_site_keeper_wakes_sync($viewer, $plan, $now);
 $out['again'] = $rows() === $out['rows'];
 $out['next'] = ws_site_keeper_next_wakes() === array('a' => mktime(8, 30, 0, 3, 13, 2026));
+$skips = array('a' => array(mktime(8, 30, 0, 3, 13, 2026)), 'gone' => array(5));
+$out['skipped'] = ws_site_keeper_next_wakes() === array('a' => mktime(8, 30, 0, 3, 13, 2026) + 1);
+$skips = array('a' => array(5));
+$out['other'] = ws_site_keeper_next_wakes() === array('a' => mktime(8, 30, 0, 3, 13, 2026));
 $out['rules'] = array_map(function ($wakes) { return array_map(function ($wake) { return array($wake['row'], $wake['rule']['repeat'], $wake['rule']['date'], $wake['next_at'] === ws_scheduled_next_run($wake['rule'], $GLOBALS['now'])); }, $wakes); }, ws_site_keeper_wake_rules());
 // Paused with the flow, and on again.
 db("UPDATE ws_scheduled_actions SET status = 'paused'"); db("UPDATE ws_scheduled_actions SET status = 'active' WHERE id = 1");
@@ -135,6 +142,8 @@ PHP
 	pg_assert_true($out['again'], 'an unchanged duty writes nothing');
 	pg_assert_same(array('a' => array(array(3, 'weekly', '2026-03-11', true))), $out['rules'], 'the rule gives its next time');
 	pg_assert_true($out['next'], 'the soonest time of a duty; an event has none');
+	pg_assert_true($out['skipped'], 'a skipped start is none');
+	pg_assert_true($out['other'], 'another skipped time changes nothing');
 	pg_assert_same(array('active', 'active', 'active'), $out['resumed']);
 	pg_assert_same(array('active', 'active', 'cancelled'), $out['less']);
 	pg_assert_same(array(array('daily', 'active'), array('order.created', 'active'), array('hourly', 'active')), $out['more'], 'the ended row is used again');
@@ -333,6 +342,8 @@ function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !
 $look = str_replace(array('<?php', 'require_once(PG_FUNCTIONS_DIR'), array('', '(string) (PG_FUNCTIONS_DIR'), (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_look.php'));
 function ws_keeper_permission($keeper) { return array('trial_until' => 77); }
 function ws_keeper_tools_look($keeper, $now) {}
+function ws_keeper_seen_look($keeper, $now) {}
+function pg_keeper_beat($now) {}
 function ws_keeper_trial_mail($keeper, $actor, $until, $now) { $GLOBALS['sent'][] = array('trial', $actor === PG_SITE_KEEPER_ID, $until); }
 function ws_keeper_summary_send($keeper, $actor, $until, $now) { $GLOBALS['sent'][] = array('summary', $actor === PG_SITE_KEEPER_ID, $until); }
 function ws_keeper_watch_mail($keeper, $now) { }

@@ -433,8 +433,9 @@ function ws_flow_draft_change_entry($viewer, $row, $people, $can_post, $proposer
         $graph = ws_flow_graph_normalize($data['graph'] ?? array());
         $converted = (string) ($draft['converted'] ?? '');
         $outline = ws_flow_draft_outline($viewer, $graph, isset($draft['base']) ? (array) ($draft['patch'] ?? array()) : null);
-        // The amounts come first: the card in the panel folds its later rows.
-        $items = ws_flow_draft_amount_rows($graph, isset($draft['base']) ? (array) ($draft['touched'] ?? array()) : null, $converted);
+        $touched = isset($draft['base']) ? (array) ($draft['touched'] ?? array()) : null;
+        // These come first: the card in the panel folds its later rows.
+        $items = array_merge(ws_flow_draft_opt_in_rows($graph, $touched), ws_flow_draft_amount_rows($graph, $touched, $converted));
         $beside = ws_flow_draft_notes_beside($notes, $converted);
 
         foreach ($outline['lines'] as $line) {
