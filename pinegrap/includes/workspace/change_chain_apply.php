@@ -203,19 +203,29 @@ function ws_change_chain_already($row)
  * try again. A value that cannot be read alone keeps the old one, so the
  * step stays stopped.
  *
- * @param array $row ws_ai_changes
+ * @param array  $row ws_ai_changes
+ * @param string $why what the refusal said
+ * @return string what the card says of it
  */
-function ws_change_chain_relay($row)
+function ws_change_chain_relay($row, $why = '')
 {
     $kind = ws_change_types()[(string) $row['record_type']] ?? null;
     $record = $kind ? ws_change_record((string) $row['record_type'], (int) $row['record_id']) : null;
     $fields = json_decode((string) $row['fields'], true);
 
-    if (!is_array($record) || !is_array($fields) || ((string) $row['action'] !== 'update')) {
-        return;
+    $says = lang('The record changed after this was proposed. Look at the values as they are now and try again.');
+
+    // An invoice's refusal names what changed, and what to check first.
+    if (is_array($record) && is_array($fields) && ((string) $row['record_type'] === 'erp_invoice') && in_array((string) $row['action'], array('payment'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+        $laid = ws_erp_invoice_relaid((string) $row['action'], $record, $fields);
+        $fields = $laid['fields'];
+        $says = ($laid['error'] !== '') ? $laid['error'] : $why;
+    } elseif (!is_array($record) || !is_array($fields) || ((string) $row['action'] !== 'update')) {
+        return $says;
     }
 
-    foreach ($fields as $index => $item) {
+    foreach (((string) $row['action'] === 'update') ? $fields : array() as $index => $item) {
         $field = ws_change_field($kind, (string) $item['name']);
 
         if ($field && ($field[3] !== '') && !in_array($field[0], array('words', 'task_fields'), true)) {
@@ -224,6 +234,8 @@ function ws_change_chain_relay($row)
     }
 
     db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array(json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $row['id']));
+
+    return $says;
 }
 
 /**
@@ -423,9 +435,8 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
         }
     } elseif (!empty($done['stale'])) {
         // The card says why and shows the record as it is now.
-        db_q("UPDATE ws_ai_changes SET error = ? WHERE id = ? AND status = 'stale'", array(mb_substr(lang('The record changed after this was proposed. Look at the values as they are now and try again.'), 0, 250), (int) $step['id']));
-        ws_change_chain_relay($step);
-        $done['error'] = lang('The record changed after this was proposed. Look at the values as they are now and try again.');
+        $done['error'] = ws_change_chain_relay($step, (string) $done['error']);
+        db_q("UPDATE ws_ai_changes SET error = ? WHERE id = ? AND status = 'stale'", array(mb_substr($done['error'], 0, 250), (int) $step['id']));
     }
 
     ws_change_chain_meta_keep((int) $step['id'], $meta);
