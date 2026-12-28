@@ -233,6 +233,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'shipping.php' => 1,
 		'includes/fn/data_site.php' => 1,
 		'includes/workspace/actions.php' => 2,
+		'includes/workspace/answer_fields.php' => 2,
 		'includes/workspace/calendar.php' => 3,
 		'includes/workspace/calendar_feed.php' => 2,
 		'includes/workspace/calendar_sync.php' => 2,

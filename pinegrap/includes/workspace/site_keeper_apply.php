@@ -564,7 +564,9 @@ function ws_keeper_apply($job, $actor, $change, $item)
         }
 
         if ($done['ok']) {
-            ws_keeper_written($job, $change);
+            // With the fields as they were written: a publication may have
+            // got its Status and its date (ws_publish_change()).
+            ws_keeper_written($job, array('fields' => (string) db_value("SELECT fields FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'")) + $change);
             ws_keeper_after_web_follow($job, $actor, $change, $item);
 
             return true;

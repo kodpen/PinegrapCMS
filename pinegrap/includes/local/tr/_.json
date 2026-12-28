@@ -1987,6 +1987,7 @@
     "{var:1} is muted": "{var:1}: mikrofon kapalı",
     "{var:1} is new": "{var:1} yeni",
     "{var:1} is no field of a layer. A layer takes: {var:2}.": "{var:1} bir katmanın alanı değil. Bir katmanın aldığı alanlar: {var:2}.",
+    "{var:1} is no field of this form that is filled here. Fill it on the submitted form's screen.": "{var:1} bu formun burada doldurulan bir alanı değil. Gönderilen formun ekranında doldurun.",
     "{var:1} is no longer allowed to send e-mail by itself": "{var:1} uygulamasının artık kendi başına e-posta gönderme izni yok",
     "{var:1} is no longer in the team. The talk can still be read.": "{var:1} artık ekipte değil. Konuşma okunabilir.",
     "{var:1} is no longer on the staff": "{var:1} artık ekipte değil",

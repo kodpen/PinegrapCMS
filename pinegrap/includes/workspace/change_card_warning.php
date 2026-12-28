@@ -130,7 +130,8 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
         $warning = ws_quote_warning($action, (int) $row['record_id']);
     } elseif ($sees && $pending && ($type === 'form') && (($action === 'create') || (($action === 'update') && array_key_exists('complete', $values)))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
-        $warning = ws_change_form_complete_warning($action, ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']), $values);
+        $asked = ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']);
+        $warning = ws_change_form_complete_warning($action, is_array($asked) ? array('by_assistant' => true) + $asked : null, $values);
     } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
         $warning = ws_ai_tw_warning($type);
     } elseif ($sees && $pending && (ws_ai_nk_message_warning($type, $values) !== '')) {

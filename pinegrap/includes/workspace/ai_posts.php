@@ -954,6 +954,28 @@ function ws_ai_posts_check($viewer, $caller, $home, $values)
 }
 
 /**
+ * Why an assistant may not write these values: it ticks a check box with one
+ * option, which is a person's own statement or consent. Left out, the box
+ * stays empty in the draft. Pure.
+ *
+ * @param array[] $fields api_form_fields_present()
+ * @param mixed   $values name => value
+ * @return string why not, or ''
+ */
+function ws_ai_posts_box_refusal($fields, $values)
+{
+    foreach ((array) $fields as $field) {
+        $given = is_array($values) ? ($values[(string) ($field['name'] ?? '')] ?? '') : '';
+
+        if ((($field['type'] ?? '') === 'check box') && (count((array) ($field['options'] ?? array())) === 1) && (trim(implode('', array_filter((array) $given, 'is_scalar'))) !== '')) {
+            return 'values: "' . $field['name'] . '" is a statement only a person ticks for themselves. Leave it out: the draft is written with it empty. Say in your answer that it is left empty.';
+        }
+    }
+
+    return '';
+}
+
+/**
  * Writes a new post in a home of any kind, as the viewer: the one writer
  * of draft_post, of a document card's "Save as a draft post" and of a
  * flow's "Write a post" box, which alone may pass $live.
@@ -1111,7 +1133,8 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         $values = $apart['values'];
     }
 
-    $written = ws_ai_posts_save($asker, $caller, $home, $values);
+    $refusal = ws_ai_posts_box_refusal($home['__fields'] ?? array(), $values);
+    $written = ($refusal !== '') ? array('error' => $refusal) : ws_ai_posts_save($asker, $caller, $home, $values);
 
     if (!empty($written['error'])) {
         return array('error' => $written['error']);

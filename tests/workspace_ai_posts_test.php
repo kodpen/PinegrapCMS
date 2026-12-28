@@ -434,3 +434,19 @@ function test_ws_ai_posts_document_offer()
 		pg_assert_true(isset($offer['words'][$key]) && ($offer['words'][$key] !== ''), $key . ' is said');
 	}
 }
+
+function test_ws_ai_posts_box_is_never_ticked_by_an_assistant()
+{
+	$box = function ($options) { return array(array('name' => 'rights', 'type' => 'check box', 'options' => array_fill(0, $options, array('value' => 'yes')))); };
+
+	pg_assert_contains('"rights" is a statement only a person ticks', ws_ai_posts_box_refusal($box(1), array('rights' => array('yes'))));
+	pg_assert_contains('Leave it out', ws_ai_posts_box_refusal($box(1), array('rights' => 'yes')));
+	pg_assert_same('', ws_ai_posts_box_refusal($box(1), array('title' => 'A', 'rights' => '')));
+	pg_assert_same('', ws_ai_posts_box_refusal($box(1), array('rights' => array())));
+	pg_assert_same('', ws_ai_posts_box_refusal($box(4), array('rights' => array('yes'))), 'one of several choices is an answer');
+	pg_assert_same('', ws_ai_posts_box_refusal(array(), 'text'));
+
+	// Both ways an assistant writes a post; a person's flow box ticks what they set.
+	pg_assert_contains('ws_ai_posts_box_refusal(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_assistant_tools.php'));
+	pg_assert_same(2, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php'), 'ws_ai_posts_box_refusal('));
+}
