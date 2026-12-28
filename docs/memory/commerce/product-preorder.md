@@ -23,7 +23,7 @@ module: preorder
 ## Where is the note shown?
 - Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), next to the `__out_of_stock` family; the product starter places `__preorder_label`.
 - Cart line: `__item_preorder_label` (cart starter places it), live from today's product: nothing is sold yet.
-- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()`, not today's product (#13255); the receipt e-mail, drawn before the line is stored, reads the product. The note stays after the date passes.
+- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()` (#13255), or the product's new day while the line waits (`preorder-ship-dates.md`); the receipt e-mail reads the product. The note stays after the date.
 - Classic shop pages; order form, express order, order preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. Not in the panel's orders.
 
 ## How is the arrival date bound?
