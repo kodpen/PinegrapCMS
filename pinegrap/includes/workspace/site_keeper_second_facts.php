@@ -241,6 +241,14 @@ function ws_keeper_facts_shown($name, $args, $result)
     $way = is_array($way) ? ($way[$word(($name === 'read_report') ? 'report' : 'kind')] ?? 'closed') : $way;
     $none = array('shown' => array(), 'named' => array());
 
+    // Titles alone, though these two give whole texts otherwise; the articles
+    // behind the facts are kept as articles_from. No other tool's answer says so.
+    if (isset($result['titles_of']) && in_array($name, array('read_posts', 'search_records'), true)) {
+        return array('named' => array_map(function ($id) {
+            return 'form:' . (int) $id;
+        }, array_values((array) $result['titles_of']))) + $none;
+    }
+
     // The homes themselves are the site's; a page not drawn has no text.
     unset($result['homes']);
 
