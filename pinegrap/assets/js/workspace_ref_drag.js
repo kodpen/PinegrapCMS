@@ -254,6 +254,22 @@
         }
     });
 
+    // Whether a link or a picture dragged inside a row stands for the row's
+    // record: the link that opens it (its name), any other to the same
+    // address, and a picture in no link. The browser drags those on their
+    // own, and a drop gave the address of the record's screen. A link
+    // elsewhere, a field's words and what a message's words hold do not.
+    function standsForRow(node, row) {
+        if (node.closest('button, input, textarea, [contenteditable="true"], ' + WORDS)) {
+            return false;
+        }
+
+        var link = node.closest('a');
+        var opens = link ? row.querySelector('a[data-pg-open]') : null;
+
+        return !link || (!!opens && (opens.href === link.href));
+    }
+
     document.addEventListener('dragstart', function (event) {
         var row = (event.target && event.target.closest) ? event.target.closest('[data-pg-ref]') : null;
 
@@ -261,8 +277,8 @@
             return;
         }
 
-        // A link, a picture or a button inside the row drags itself.
-        if ((event.target !== row) && event.target.closest('a, img, button, input, textarea, [contenteditable="true"]')) {
+        // Something inside the row that drags itself, and is not the record.
+        if ((event.target !== row) && !standsForRow(event.target, row)) {
             return;
         }
 
@@ -272,7 +288,8 @@
             icon: row.getAttribute('data-pg-ref-icon') || ''
         }));
 
-        if (event.dataTransfer.effectAllowed === 'uninitialized') {
+        // A link's own drag keeps every effect, for a tab or a bookmark.
+        if ((event.target === row) && (event.dataTransfer.effectAllowed === 'uninitialized')) {
             event.dataTransfer.effectAllowed = 'copy';
         }
     });

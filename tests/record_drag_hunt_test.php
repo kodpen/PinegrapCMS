@@ -202,3 +202,46 @@ function test_record_drag_hunt_channel_box_keeps_typed_words()
 
 	pg_assert_same(array('record', 'chip', 'chip'), $answer['steps'] ?? null, 'the typed words first, once');
 }
+
+// A list's row is grabbed by its name or picture more than anywhere: the
+// link that opens the record carries its tag too, beside the link's own
+// drag, and any other link stays only itself.
+function test_record_drag_hunt_the_name_carries_the_record()
+{
+	$answer = record_drag_hunt_run("
+		function drag(target) {
+			var set = {};
+			var data = { effectAllowed: 'uninitialized', setData: function (type, text) { set[type] = text; } };
+			fire('dragstart', { target: target, dataTransfer: data });
+			return [set['application/x-pg-ref'] ? JSON.parse(set['application/x-pg-ref']).token : '', data.effectAllowed];
+		}
+		var row = node(['[data-pg-ref]'], null, { 'data-pg-ref': '<#contact:5>', 'data-pg-ref-label': 'Ada' });
+		var name = node(['a', 'a[data-pg-open]'], row, { 'data-pg-open': '' });
+		var again = node(['a'], row);
+		var mail = node(['a'], row);
+		name.href = again.href = 'https://example.test/edit_contact.php?id=5';
+		mail.href = 'mailto:ada@example.test';
+		row.opens = name;
+		out.row = drag(row);
+		out.name = drag(name);
+		out.picture = drag(node(['img'], name));
+		out.again = drag(again);
+		out.face = drag(node(['img'], row));
+		out.mail = drag(mail);
+		out.field = drag(node(['input'], row));
+		out.words = drag(node(['img'], node(['.ws-msg-body'], row)));
+	");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('<#contact:5>', 'copy'), $answer['row'] ?? null, 'the row');
+	pg_assert_same(array('<#contact:5>', 'uninitialized'), $answer['name'] ?? null, 'its name, whose link still drags as one');
+	pg_assert_same('<#contact:5>', $answer['picture'][0] ?? null, 'the picture in that link');
+	pg_assert_same('<#contact:5>', $answer['again'][0] ?? null, 'another link to the same record');
+	pg_assert_same('<#contact:5>', $answer['face'][0] ?? null, 'a picture that opens nothing');
+	pg_assert_same('', $answer['mail'][0] ?? null, 'a link elsewhere');
+	pg_assert_same('', $answer['field'][0] ?? null, 'a field\'s words');
+	pg_assert_same('', $answer['words'][0] ?? null, 'a picture among a message\'s words');
+}
