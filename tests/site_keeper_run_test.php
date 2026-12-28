@@ -159,6 +159,52 @@ function test_site_keeper_run_adds_no_second_proposal_and_stops_at_its_most()
 	pg_assert_same(array(20, 20, 1, 200, 7), array_map('ws_keeper_waiting_max', array('', 'many', '0', '9999', '7')));
 }
 
+// What a run that read from outside does not even propose.
+function test_site_keeper_run_what_takes_something_away()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+
+	foreach (array(array('form', 'delete', array()), array('page', 'delete', array('x' => 1)), array('product_group', 'remove', array()), array('form', 'update', array('complete' => false)), array('page_publish', 'update', array('published' => '0')),
+		array('product', 'update', array('title' => 'x', 'enabled' => 0)), array('page', 'update', array('noindex' => true)), array('page', 'update', array('sitemap' => false)), array('page', 'update', array('folder_id' => 4)), array('file', 'update', array('folder_id' => 4)),
+		array('page_times', 'update', array('unpublish_at' => '2026-01-01 10:00')), array('offer', 'update', array('status' => 'disabled')), array('menu_item', 'delete', array())) as $case) {
+		pg_assert_true(ws_keeper_takes_away($case[0], $case[1], $case[2]), json_encode($case));
+	}
+
+	foreach (array(array('form', 'update', array('complete' => true)), array('page', 'update', array('title' => 'x', 'noindex' => false)), array('record_new', 'create', array('complete' => false)), array('product', 'update', array('price' => 0)),
+		array('page_times', 'update', array('unpublish_at' => '')), array('offer', 'update', array('status' => 'enabled')), array('comment', 'update', array('reply' => ''))) as $case) {
+		pg_assert_false(ws_keeper_takes_away($case[0], $case[1], $case[2]), json_encode($case));
+	}
+}
+
+function test_site_keeper_run_takes_nothing_away_after_a_reading()
+{
+	eval('namespace PgKeeperAwayTest; class S { public static $w; } ' . pg_test_function_source('ws_keeper_away_refused') . '
+		function ws_outside_words_read($job) { return S::$w["read"]; }
+		function ws_keeper_after_web_done($id) { return S::$w["made"]; }
+		function ws_keeper_job_duty($job) { return array("key" => "a"); }
+		function ws_assist_job_settings($job) { return array(); }
+		function ws_content_rules_job_unseen($assistant) { return false; }
+		function ws_change_types() { return array("form" => array("tag" => "form")); }
+		function ws_keeper_outside_waits($duty, $change, $outside, $switch, $unseen, $types) { return S::$w["waits"]; }');
+	$asks = function ($world, $values = array('complete' => false)) {
+		\PgKeeperAwayTest\S::$w = $world + array('read' => true, 'made' => array(), 'waits' => true);
+
+		return \PgKeeperAwayTest\ws_keeper_away_refused(array('id' => 1, 'assistant' => 'ai'), 'form', 'update', 5, $values);
+	};
+
+	pg_assert_true($asks(array()));
+	pg_assert_true($asks(array('made' => array('form:6' => true))), 'another record of its own');
+	pg_assert_true($asks(array('made' => array('form:5' => false))), 'one it published and did not make');
+	pg_assert_false($asks(array('made' => array('form:5' => true))), 'what it made itself');
+	pg_assert_false($asks(array('read' => false)), 'nothing read from outside');
+	pg_assert_false($asks(array('waits' => false)), 'the permission names it');
+	pg_assert_false($asks(array(), array('answers' => array())), 'any other proposal stays');
+
+	pg_assert_contains('ws_keeper_away_refused($job', pg_test_function_source('ws_keeper_rows_kept'), 'asked as an answer is kept');
+	pg_assert_contains('ws_keeper_away_refused($job', pg_test_function_source('ws_assist_tool_run'), 'and said to the run');
+	pg_assert_contains("=== 'away'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php'));
+}
+
 function test_site_keeper_run_is_told_what_waits_by_names_alone()
 {
 	pg_assert_same('', ws_keeper_waiting_brief(array(), 'd_care', 20));

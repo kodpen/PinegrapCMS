@@ -2345,6 +2345,18 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return array('error' => 'fields is a JSON object of field => value.');
             }
 
+            // A Site keeper's run that knows words from outside takes nothing
+            // away from visitors; ws_keeper_rows_kept() asks once more.
+            if (pg_user_id_is_keeper($job['actor_id'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+
+                if (ws_keeper_away_refused($job, $type, $action, $id, $fields)) {
+                    ws_assist_log((int) $job['id'], 'not_done', array('why' => 'away', 'names' => array()));
+
+                    return array('error' => 'Refused: this run read words from outside the team, so it does not propose to delete, unpublish, switch off or move away what visitors see. Name it in your answer instead, and go on.');
+                }
+            }
+
             // Every field of the call is held to the job's permission.
             $fields = array_values(array_filter(array_map('strval', array_keys($fields)), 'strlen'));
             $may = function ($fields) use ($job, $type, $action, $id) {

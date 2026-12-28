@@ -89,9 +89,94 @@ function ws_keeper_overlap($change, $other)
 }
 
 /**
+ * Does a change take something away from visitors: a deletion, something
+ * unpublished, switched off or left out of a list, or a page or file moved to
+ * another folder? What only the team meets does not count. Pure.
+ *
+ * @param string $type
+ * @param string $action
+ * @param array  $values field => value
+ * @return bool
+ */
+function ws_keeper_takes_away($type, $action, $values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_texts.php');
+    $kinds = ws_outside_texts_kinds();
+
+    if (in_array((string) $type, array_merge($kinds['team'], $kinds['room']), true)) {
+        return false;
+    }
+
+    if (in_array((string) $action, array('delete', 'remove'), true)) {
+        return true;
+    }
+
+    if ((string) $action !== 'update') {
+        return false;
+    }
+
+    $off = function ($value) {
+        return in_array($value, array(false, 0, '0', '', 'false', null), true);
+    };
+
+    foreach ((array) $values as $name => $value) {
+        if ((in_array($name, array('complete', 'published', 'enabled', 'sitemap', 'search'), true) && $off($value))
+            || (in_array($name, array('noindex', 'unpublish_at'), true) && !$off($value))
+            || (($name === 'status') && ($value === 'disabled'))
+            || (($name === 'folder_id') && in_array((string) $type, array('page', 'file'), true))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Is a change one that a run which knows words from outside does not even
+ * propose: it takes something away from visitors, and the permission does not
+ * let the run make it after such words? What the same run made itself it may
+ * take back.
+ *
+ * @param array  $job    ws_assist_jobs row
+ * @param string $type
+ * @param string $action
+ * @param int    $id
+ * @param array  $values field => value
+ * @return bool
+ */
+function ws_keeper_away_refused($job, $type, $action, $id, $values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    if (!ws_keeper_takes_away($type, $action, $values) || !ws_outside_words_read($job)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $types = ws_change_types();
+    $tag = (string) ($types[(string) $type]['tag'] ?? '');
+
+    if (($tag !== '') && !empty(ws_keeper_after_web_done((int) $job['id'])[$tag . ':' . (int) $id])) {
+        return false;
+    }
+
+    $fields = array();
+
+    foreach ((array) $values as $name => $to) {
+        $fields[] = array('name' => (string) $name, 'to' => $to);
+    }
+
+    return ws_keeper_outside_waits(ws_keeper_job_duty($job), array('record_type' => (string) $type, 'action' => (string) $action, 'record_id' => (int) $id, 'fields' => (string) json_encode($fields, JSON_PARTIAL_OUTPUT_ON_ERROR)),
+        true, !empty(ws_assist_job_settings($job)['outside_texts']), ws_content_rules_job_unseen((string) $job['assistant']), $types);
+}
+
+/**
  * The changes of an answer of a keeper's job that are kept: one that would
  * only wait is left out where the same one waits already, or where its duty
- * has as many waiting as it may. What may be written at once always stays.
+ * has as many waiting as it may; after words from outside also one that takes
+ * something away. What may be written at once always stays.
  *
  * @param array   $job
  * @param array[] $rows ws_changes_input()'s
@@ -106,6 +191,11 @@ function ws_keeper_rows_kept($job, $rows)
 
     foreach ($rows as $row) {
         $change = array('id' => 0, 'record_type' => (string) $row['type'], 'action' => (string) $row['action'], 'record_id' => (int) $row['record_id'], 'fields' => (string) json_encode($row['fields'], JSON_PARTIAL_OUTPUT_ON_ERROR));
+
+        if (ws_keeper_away_refused($job, $change['record_type'], $change['action'], $change['record_id'], array_column((array) $row['fields'], 'to', 'name'))) {
+            ws_assist_log((int) $job['id'], 'not_done', array('why' => 'away', 'names' => array()));
+            continue;
+        }
 
         if (ws_keeper_apply_why($job, $change, time()) !== '') {
             $same = false;
