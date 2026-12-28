@@ -983,14 +983,15 @@ function ws_assist_recheck_verdict($job, $request, $now)
 }
 
 /**
- * The first two sentences of a text, at most 500 characters. Pure.
+ * The first two sentences of a text, at most 500 characters; a full stop
+ * inside a quotation ends none. Pure.
  *
  * @param string $text
  * @return string
  */
 function ws_assist_two_sentences($text)
 {
-    $sentences = preg_split('/(?<=[.!?…])\s+/u', trim((string) $text), 3, PREG_SPLIT_NO_EMPTY);
+    $sentences = preg_split('/(?:"[^"\n]*"|“[^”\n]*”|«[^»\n]*»)(*SKIP)(*FAIL)|(?<=[.!?…])\s+/u', trim((string) $text), 3, PREG_SPLIT_NO_EMPTY);
 
     return mb_substr(implode(' ', array_slice((array) $sentences, 0, 2)), 0, 500);
 }

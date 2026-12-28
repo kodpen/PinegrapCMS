@@ -356,6 +356,9 @@ function test_workspace_flow_assist_jobs_result_data()
 	pg_assert_same(77, $play['data']['card']);
 	pg_assert_same('I read two posts. I propose a new title for one.', $play['data']['summary']);
 	pg_assert_same('One. Two.', ws_assist_two_sentences("One. Two. Three."));
+	pg_assert_same('Applied 1 change. The text is "Red mug. Glazed. Made by hand" now.', ws_assist_two_sentences('Applied 1 change. The text is "Red mug. Glazed. Made by hand" now. Done.'), 'a full stop inside a quotation ends no sentence');
+	pg_assert_same('One “a. b” two. Three «c. d» four.', ws_assist_two_sentences('One “a. b” two. Three «c. d» four. Five.'));
+	pg_assert_same('A 5" pipe. It fits.', ws_assist_two_sentences('A 5" pipe. It fits. Done.'), 'a lone mark opens no quotation');
 
 	$many = array();
 
