@@ -2111,12 +2111,15 @@
     // measure(font, string) is the width of a string, metrics(font, size)
     // the font's { ascent, descent } in px (else 0.8 and 0.2 of the size).
     // Lines break only at a new line. Letter spacing goes after each
-    // character but the last; with it every character gets its own x
-    // (textLetterX()), its pair's kerning kept.
+    // letter but the last; with it every letter gets its own x
+    // (textPlaces()), its pair's kerning kept.
     // Answers the box size (w, h), the padding and, per line, its text, x
     // from the box's left, baseline y and width, and chars [[c, x]] when
-    // spaced. A curved text (textArc()) gets chars [[c, x, w]] on every
-    // line, its letters bent by textCurve() as curve, and the curve's box.
+    // spaced: one a code point, the first of a letter made of several
+    // (an emoji of parts, a letter and its accent) holding the letter whole
+    // and the others ''. A curved text (textArc()) gets chars [[c, x, w]] on
+    // every line, its letters bent by textCurve() as curve, and the curve's
+    // box.
     function textLayout(l, measure, metrics) {
         var size = Math.max(0.5, Number(l.size) || 1), font = textFont(l);
         var lh = size * (Number(l.lineHeight) || 1.25), spacing = (Number(l.spacing) || 0) * size;
@@ -2125,23 +2128,20 @@
         var asc = (m && m.ascent > 0) ? m.ascent : size * 0.8, desc = (m && m.descent >= 0) ? m.descent : size * 0.2;
         var lines = String(l.text || '').split('\n'), widest = 0, arc = textArc(l.arc), start = 0;
         // A highlighted straight text, or one that appears by word or by
-        // letter, measures every character's edges.
+        // letter, measures every character's edges; a typing one the lines
+        // with letters written from right to left.
         var marked = !arc && ((Array.isArray(l.marks) && (l.marks.length > 0)) || !!motionSplit(l));
 
         var out = lines.map(function (text, i) {
             var chars = null, width, stops = null, from = start;
 
             if ((spacing || arc) && text.length) {
-                var list = Array.from(text), at = '';
+                var places = textTurned(textPlaces(text, font, measure, spacing), text);
 
-                chars = list.map(function (c, j) {
-                    var x = textLetterX(at, c, font, measure) + j * spacing;
-
-                    at += c;
-
-                    return arc ? [c, textRound(x), textRound(measure(font, c))] : [c, textRound(x)];
+                chars = places.map(function (p) {
+                    return arc ? [p.c, textRound(p.x), textRound(p.w)] : [p.c, textRound(p.x)];
                 });
-                width = measure(font, text) + (list.length - 1) * spacing;
+                width = measure(font, text) + places.filter(function (p) { return p.c; }).length * spacing - spacing;
             } else {
                 width = text.length ? measure(font, text) : 0;
             }
@@ -2150,7 +2150,7 @@
             widest = Math.max(widest, width);
             start += Array.from(text).length + 1;
 
-            if (marked) {
+            if (marked || (!arc && (typeof l.typed === 'number') && textRtlRuns(Array.from(text)).length)) {
                 stops = textStops(text, font, measure, spacing, width);
             }
 
@@ -2159,6 +2159,10 @@
             if (stops) {
                 line.stops = stops;
                 line.start = from;
+
+                if (spacing) {
+                    line.gap = spacing;
+                }
             }
 
             return line;
@@ -2224,7 +2228,8 @@
     // counts as one, as the motion counts them) drawn, each where the
     // whole text has it: one unit of a text that appears by word or by
     // letter (motionUnits()). The box (w, h) stays the whole one; back is
-    // the background's box round the cut.
+    // the background's box round the cut. A line with letters written from
+    // right to left keeps its own x and stops (textPart()).
     function textCut(lay, from, to) {
         var start = 0, x0 = Infinity, x1 = -Infinity, i0 = Infinity, i1 = -Infinity;
         var lines = lay.lines.map(function (line, i) {
@@ -2234,6 +2239,16 @@
 
             if (b <= a) {
                 return { text: '', width: 0, chars: null, base: line.base, x: line.x };
+            }
+
+            if (line.stops && textRtlRuns(list).length) {
+                cut = textPart(line, a, b);
+                x0 = Math.min(x0, cut.x + cut.edges[0]);
+                x1 = Math.max(x1, cut.x + cut.edges[1]);
+                i0 = Math.min(i0, i);
+                i1 = Math.max(i1, i);
+
+                return cut;
             }
 
             left = textStopAt(line, a);
@@ -2257,6 +2272,61 @@
         return Object.assign({}, lay, { lines: lines, back: back });
     }
 
+    // The characters a to b of a line with letters written from right to
+    // left, each where the whole line has it: text the characters, whole
+    // the line's own text (its stops are the whole line's), only [a, b],
+    // edges the x the part begins and ends at from the line's x, and pieces
+    // what is drawn: [{ text, x }], one for each stretch read one way, an
+    // Arabic letter at a piece's edge in the shape its neighbour gives it.
+    function textPart(line, a, b) {
+        var list = Array.from(line.text), spans = textSpans(line, a, b), at = a, pieces = [];
+        var piece = function (from, to, rtl) {
+            var text = list.slice(from, to).join(''), span = (to > from) ? textSpans(line, from, to) : [];
+
+            if (!span.length) {
+                return;
+            }
+
+            if (rtl) {
+                text = RTL_OPEN + (textJoins(list, from) ? ZWJ : '') + text + (textJoins(list, to) ? ZWJ_AFTER : '') + RTL_CLOSE;
+            }
+
+            pieces.push({ text: text, x: textRound(Math.min.apply(null, span.map(function (p) { return p[0]; }))) });
+        };
+
+        textRtlRuns(list).forEach(function (run) {
+            var end = Math.min(b, run[1]);
+
+            piece(at, Math.min(b, run[0]), false);
+            at = Math.max(at, run[0]);
+            run[2].forEach(function (n) {
+                piece(at, Math.min(end, n[0]), true);
+                at = Math.max(at, n[0]);
+                piece(at, Math.min(end, n[1]), false);
+                at = Math.max(at, n[1]);
+            });
+            piece(at, end, true);
+            at = Math.max(at, run[1]);
+        });
+        piece(at, b, false);
+
+        return {
+            text: list.slice(a, b).join(''), whole: line.text, only: [a, b], pieces: pieces, chars: line.chars ? line.chars.slice(a, b) : null,
+            stops: line.stops, start: line.start, gap: line.gap, base: line.base, x: line.x, width: line.width,
+            edges: [Math.min.apply(null, spans.map(function (p) { return p[0]; }).concat(line.width)), Math.max.apply(null, spans.map(function (p) { return p[1]; }).concat(0))]
+        };
+    }
+
+    // The strings a line of a straight layout draws, each with its x from
+    // the box's left: the line whole, or its pieces (textPart()).
+    function textStrings(line) {
+        if (line.pieces) {
+            return line.pieces.map(function (p) { return { text: p.text, x: textRound(line.x + p.x) }; });
+        }
+
+        return line.text ? [{ text: line.text, x: line.x }] : [];
+    }
+
     // Where character c begins after the text before it: the width up to
     // and with it, less its own, so a pair's kerning moves the pair's second
     // letter, as the browser draws the line whole.
@@ -2264,23 +2334,133 @@
         return before ? measure(font, before + c) - measure(font, c) : 0;
     }
 
-    // The x of each character's edge on a line of text, from the line's
-    // start: stops[j] is where character j begins (textLetterX()), the last
-    // one the line's width.
-    function textStops(text, font, measure, spacing, width) {
-        var list = Array.from(text), at = '', stops = [0];
+    // The letters of the Arabic script that join the letter before them
+    // alone, those that join none, and those that join both neighbours.
+    var JOINS_BACK = /^[\u0622-\u0625\u0627\u0629\u062f-\u0632\u0648\u0671-\u0673\u0675-\u0677\u0688-\u0699\u06c0\u06c3-\u06cb\u06cd\u06cf\u06d2\u06d3\u06d5\u06ee\u06ef]/;
+    var JOINS_BOTH = /^[\u0620\u0626\u0628\u062a-\u062e\u0633-\u063f\u0640-\u0647\u0649\u064a\u066e\u066f\u0678-\u0687\u069a-\u06bf\u06c1\u06c2\u06cc\u06ce\u06d0\u06d1\u06fa-\u06fc\u06ff]/;
+    // The sign that asks a letter for its joined shape without a neighbour
+    // (after a letter with a right-to-left mark: at the end of a string a
+    // canvas leaves the bare sign out), and the two that hold a piece written
+    // from right to left.
+    var ZWJ = '\u200d', ZWJ_AFTER = '\u200d\u200f', RTL_OPEN = '\u2067', RTL_CLOSE = '\u2069';
 
-        list.forEach(function (c, j) {
-            if (j) {
-                stops.push(textRound(textLetterX(at, c, font, measure) + j * spacing));
+    // Whether the letter at at in a text (list) joins the one before it,
+    // past the points written on that.
+    function textJoins(list, at) {
+        var before = at - 1, c = list[at] || '';
+
+        while ((before > 0) && /[\u064b-\u065f\u0670]/.test(list[before])) {
+            before--;
+        }
+
+        return JOINS_BOTH.test(list[before] || '') && (JOINS_BOTH.test(c) || JOINS_BACK.test(c));
+    }
+
+    // The code points of a text (list) at which a letter as a person sees
+    // it begins: the parts of an emoji, a flag's two signs and a letter with
+    // its accents are one letter, and so are an Arabic lam and the alef
+    // after it, which are written as one sign. Every code point where the
+    // browser cannot tell them (no Intl.Segmenter).
+    var letterSegmenter;
+
+    function textLetters(list) {
+        var out = [], at = 0, it, r;
+
+        if (letterSegmenter === undefined) {
+            letterSegmenter = ((typeof Intl === 'object') && Intl.Segmenter) ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
+        }
+
+        if (!letterSegmenter || !list.some(function (c) { return c > '\u02ff'; })) {
+            return list.map(function (c, i) { return i; });
+        }
+
+        for (it = letterSegmenter.segment(list.join(''))[Symbol.iterator](), r = it.next(); !r.done; r = it.next()) {
+            if (!at || (list[out[out.length - 1]] !== '\u0644') || !/^[\u0622\u0623\u0625\u0627]/.test(r.value.segment)) {
+                out.push(at);
             }
 
-            at += c;
+            at += Array.from(r.value.segment).length;
+        }
+
+        return out;
+    }
+
+    // Where each code point of a line of text stands, from the line's
+    // start: { c, x, w }, c its letter whole (textLetters()), x where that
+    // begins (textLetterX(), spacing after each letter) and w its width; a
+    // letter's further code points have '', its x's end and no width. An
+    // Arabic letter drawn alone keeps the shape it has beside its
+    // neighbours. A line is taken as read from its first letter on
+    // (textTurned() for where a letter written from right to left is seen).
+    function textPlaces(text, font, measure, spacing) {
+        var list = Array.from(text), heads = textLetters(list), before = '', out = [];
+
+        heads.forEach(function (from, k) {
+            var to = (k + 1 < heads.length) ? heads[k + 1] : list.length, c = list.slice(from, to).join('');
+            var joined = textJoins(list, to) ? ZWJ_AFTER : '', x, w;
+
+            c = (textJoins(list, from) ? ZWJ : '') + c + joined;
+            w = measure(font, c);
+            x = (before ? measure(font, before + list.slice(from, to).join('') + joined) - w : 0) + k * spacing;
+            before += list.slice(from, to).join('');
+            out.push({ c: c, x: x, w: w });
+
+            for (var i = from + 1; i < to; i++) {
+                out.push({ c: '', x: x + w, w: 0 });
+            }
         });
 
-        if (list.length) {
-            stops.push(textRound(width));
-        }
+        return out;
+    }
+
+    // A line's places (textPlaces()) as they are seen: the letters written
+    // from right to left (textRtlRuns()) turned end for end inside their
+    // stretch, a number in it read from the left as ever, and a bracket
+    // there facing the other way.
+    function textTurned(places, text) {
+        var list = Array.from(text), end = function (at) {
+            while (at && !places[at].c) {
+                at--;
+            }
+
+            return places[at].x + places[at].w;
+        };
+
+        textRtlRuns(list).forEach(function (run) {
+            var turn = places[run[0]].x + end(run[1] - 1), numbers = run[2].map(function (n) {
+                return { from: n[0], to: n[1], by: turn - end(n[1] - 1) - places[n[0]].x };
+            });
+
+            places.slice(run[0], run[1]).map(function (p, i) {
+                var n = numbers.filter(function (o) { return (run[0] + i >= o.from) && (run[0] + i < o.to); })[0];
+
+                return n ? p.x + n.by : turn - p.x - p.w;
+            }).forEach(function (x, i) {
+                var p = places[run[0] + i];
+
+                p.x = x;
+
+                if (/^[()[\]{}<>\u00ab\u00bb\u2039\u203a]$/.test(p.c)) {
+                    p.c = RTL_OPEN + p.c + RTL_CLOSE;
+                }
+            });
+        });
+
+        return places;
+    }
+
+    // The x of each character's edge on a line of text, from the line's
+    // start: stops[j] is where character j begins (textPlaces(); a letter's
+    // further code points where the letter does), the last one the line's
+    // width.
+    function textStops(text, font, measure, spacing, width) {
+        var at = 0, stops = textPlaces(text, font, measure, spacing).map(function (p) {
+            at = p.c ? textRound(p.x) : at;
+
+            return at;
+        });
+
+        stops.push(textRound(width));
 
         return stops;
     }
@@ -2324,6 +2504,13 @@
                 var x = cx + r * Math.sin(phi), y = up ? cy - r * Math.cos(phi) : cy + r * Math.cos(phi), a = up ? phi : -phi;
                 var cos = Math.cos(a), sin = Math.sin(a);
 
+                // A further code point of the letter before it.
+                if (!ch[0]) {
+                    n++;
+
+                    return;
+                }
+
                 [[-w / 2, top], [w / 2, top], [w / 2, bottom], [-w / 2, bottom]].forEach(function (p) {
                     var px = x + p[0] * cos - p[1] * sin, py = y + p[0] * sin + p[1] * cos;
 
@@ -2360,7 +2547,8 @@
     // line cut, so every letter sits where the finished, aligned line has
     // it. The box (w, h) stays the finished one, so textFit() places it as
     // the finished text; back is the background's box round the lines
-    // typed so far (nothing before the first letter). The stage and every
+    // typed so far (nothing before the first letter). A letter of several
+    // code points comes whole with its first one. The stage and every
     // painter draw a typing text from this one rule.
     function textTyped(lay, n, measure, spacing) {
         var left = Math.max(0, Math.floor(Number(n) || 0)), shown = [], x0 = Infinity, x1 = -Infinity;
@@ -2370,10 +2558,24 @@
                 return;
             }
 
-            var list = Array.from(line.text), k = Math.min(list.length, Math.max(0, left)), text = list.slice(0, k).join('');
-            var width = k ? measure(lay.font, text) + (spacing ? (k - 1) * spacing : 0) : 0;
+            var list = Array.from(line.text), k = Math.min(list.length, Math.max(0, left)), heads = textLetters(list), typed, text, width;
 
             left -= k;
+            typed = heads.filter(function (from) { return from < k; }).length;
+            k = k ? ((typed < heads.length) ? heads[typed] : list.length) : 0;
+            text = list.slice(0, k).join('');
+            width = k ? measure(lay.font, text) + (typed - 1) * (spacing || 0) : 0;
+
+            // The letters written from right to left come at the line's
+            // right first, each where the whole line has it.
+            if (k && line.stops && textRtlRuns(list).length) {
+                text = textPart(line, 0, k);
+                x0 = Math.min(x0, line.x + text.edges[0]);
+                x1 = Math.max(x1, line.x + text.edges[1]);
+                shown.push(text);
+
+                return;
+            }
 
             if (k) {
                 x0 = Math.min(x0, line.x);
@@ -2660,15 +2862,25 @@
     // each [from, to, numbers], numbers the stretches inside it that run
     // from left to right. A stretch starts at a letter of such a script and
     // goes on over the spaces, the signs and the digits up to its last
-    // letter or digit before a letter written from left to right; the line
-    // itself runs from left to right, as the stage and the typing box do.
+    // letter or digit before a letter written from left to right, with the
+    // points on that letter and the bracket that closes one opened in the
+    // stretch; the line itself runs from left to right, as the stage and the
+    // typing box do.
     function textRtlRuns(list) {
-        var runs = [], run = null;
+        var runs = [], run = null, open = [];
 
         list.forEach(function (c, i) {
             var last;
 
-            if (TEXT_DIGIT.test(c)) {
+            if (run && (run[1] === i) && /[\u0300-\u036f\u0591-\u05bd]/.test(c)) {
+                run[1] = i + 1;
+            } else if (run && /[([{]/.test(c)) {
+                open.push(i);
+            } else if (run && open.length && /[)\]}]/.test(c)) {
+                if (run[1] > open.pop()) {
+                    run[1] = i + 1;
+                }
+            } else if (TEXT_DIGIT.test(c)) {
                 if (!run) {
                     return;
                 }
@@ -2686,6 +2898,7 @@
             } else if (TEXT_RTL.test(c)) {
                 if (!run) {
                     run = [i, i, []];
+                    open = [];
                     runs.push(run);
                 }
 
@@ -2699,15 +2912,18 @@
     }
 
     // Where the characters a to b of a line are drawn: [[x0, x1]] from the
-    // line's left, one for each piece that stands apart. A spaced line puts
-    // every character at its own place from the left (line.chars).
+    // line's left, one for each piece that stands apart. In a stretch
+    // written from right to left the letters turn end for end
+    // (textTurned()), and a spaced line's gap after a letter is not its
+    // width.
     function textSpans(line, a, b) {
-        var stops = line.stops, runs = line.chars ? [] : textRtlRuns(Array.from(line.text || '')), out = [], at = a;
+        var stops = line.stops, gap = line.gap || 0, runs = textRtlRuns(Array.from(line.whole || line.text || '')), out = [], at = a;
         var put = function (x0, x1) { if (x1 > x0) { out.push([x0, x1]); } };
+        var ends = function (to) { return stops[to] - ((to < stops.length - 1) ? gap : 0); };
 
         runs.forEach(function (run) {
-            var end = Math.min(run[1], stops.length - 1), lo = Math.max(a, run[0]), hi = Math.min(b, end), turn = stops[run[0]] + stops[end];
-            var turned = function (from, to) { put(turn - stops[to], turn - stops[from]); };
+            var end = Math.min(run[1], stops.length - 1), lo = Math.max(a, run[0]), hi = Math.min(b, end), turn = stops[run[0]] + ends(end);
+            var turned = function (from, to) { if (to > from) { put(turn - ends(to), turn - stops[from]); } };
 
             if (hi <= lo) {
                 return;
@@ -2719,11 +2935,11 @@
 
             at = lo;
             run[2].forEach(function (n) {
-                var from = Math.max(lo, n[0]), to = Math.min(hi, n[1]), left = turn - stops[Math.min(n[1], end)];
+                var from = Math.max(lo, n[0]), to = Math.min(hi, n[1]), left = turn - ends(Math.min(n[1], end));
 
                 if (to > from) {
                     turned(at, from);
-                    put(left + stops[from] - stops[n[0]], left + stops[to] - stops[n[0]]);
+                    put(left + stops[from] - stops[n[0]], left + ends(to) - stops[n[0]]);
                     at = to;
                 }
             });
@@ -2739,7 +2955,7 @@
         return out.sort(function (p, q) { return p[0] - q[0]; }).reduce(function (list, p) {
             var last = list[list.length - 1];
 
-            if (last && (p[0] - last[1] < 0.01)) {
+            if (last && (p[0] - last[1] < gap + 0.01)) {
                 last[1] = Math.max(last[1], p[1]);
             } else {
                 list.push(p);
@@ -2772,6 +2988,12 @@
                 }
 
                 var count = line.stops.length - 1, a = Math.max(0, m.from - line.start), b = Math.min(count, m.to - line.start);
+
+                if (line.only) {
+                    a = Math.max(a, line.only[0]);
+                    b = Math.min(b, line.only[1]);
+                }
+
                 var size = lay.size, reach, top, h;
 
                 if (b <= a) {
@@ -2932,7 +3154,7 @@
     var TEXT = {
         TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textStackRange: textStackRange, textFaceRange: textFaceRange, textRangeFrom: textRangeFrom,
         textRange: textRange, textWeightDrawn: textWeightDrawn, textDefaults: textDefaults, textFamilyName: textFamilyName,
-        textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textTyped: textTyped, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
+        textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textStrings: textStrings, textTyped: textTyped, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
         textEffects: textEffects, textArc: textArc, textCurve: textCurve, textPic: textPic, textFill: textFill, textPicCover: textPicCover,
         TEXT_ECHO_MAX: TEXT_ECHO_MAX, TEXT_EFFECT_REACH: TEXT_EFFECT_REACH, TEXT_EFFECT_READY: TEXT_EFFECT_READY, textEcho: textEcho, textSplice: textSplice,
         textEchoCopies: textEchoCopies, textEffectKind: textEffectKind, textEffectReach: textEffectReach,
@@ -6667,20 +6889,19 @@
 
     // A text's units as [from, to) ranges of its characters (code points; a
     // new line counts as one, as typing and the marks count): a word is a
-    // run of characters between blanks, a letter one character not blank.
+    // run of characters between blanks, a letter one letter not blank, with
+    // every code point it is made of (textLetters()).
     function textUnitRanges(text, unit) {
         var list = Array.from(String(text || '')), out = [], from = -1;
 
+        if (unit === 'letter') {
+            return textLetters(list).map(function (at, k, heads) {
+                return [at, (k + 1 < heads.length) ? heads[k + 1] : list.length];
+            }).filter(function (r) { return !/\s/.test(list[r[0]]); });
+        }
+
         list.forEach(function (c, i) {
             var blank = /\s/.test(c);
-
-            if (unit === 'letter') {
-                if (!blank) {
-                    out.push([i, i + 1]);
-                }
-
-                return;
-            }
 
             if (!blank && (from < 0)) {
                 from = i;
@@ -6971,15 +7192,17 @@
                 box = (x1 >= x0) ? { x: textRound(x0), y: textRound(y0), w: textRound(x1 - x0), h: textRound(y1 - y0) } : null;
             } else {
                 lay.lines.forEach(function (line, k) {
-                    var n = Array.from(line.text).length, a = r[0] - starts[k], b = r[1] - starts[k], left;
+                    var list = Array.from(line.text), n = list.length, a = r[0] - starts[k], b = r[1] - starts[k], left, right, part;
 
                     if (box || (a < 0) || (a >= n)) {
                         return;
                     }
 
                     b = Math.min(b, n);
-                    left = textStopAt(line, a);
-                    box = { x: textRound(line.x + left), y: textRound(lay.pad + k * lay.lineHeight), w: textRound(textStopAt(line, b) - left), h: textRound(lay.lineHeight) };
+                    part = (line.stops && textRtlRuns(list).length) ? textPart(line, a, b).edges : null;
+                    left = part ? part[0] : textStopAt(line, a);
+                    right = part ? part[1] : textStopAt(line, b);
+                    box = { x: textRound(line.x + left), y: textRound(lay.pad + k * lay.lineHeight), w: textRound(right - left), h: textRound(lay.lineHeight) };
                 });
             }
 
@@ -18237,7 +18460,7 @@
 
     // Layer l of a unit whose box goes to place: its middle carried, its
     // box scaled on each axis; a text's letters, a stroke, a rectangle's
-    // corners by the smaller scale; motion keys' moves (its own and its
+    // corners, a shadow by the smaller scale; motion keys' moves (its own and its
     // groups') by the axes' scales.
     function resizeLayer(l, box, place) {
         var c = clone(l), s = Math.min(place.sx, place.sy);
@@ -18272,6 +18495,12 @@
 
         if ((l.type === 'rect') && (Number(l.radius) > 0)) {
             c.radius = textRound(Number(l.radius) * s);
+        }
+
+        // A text's shadow is a share of its letters; the others' is in
+        // document units.
+        if (l.shadow && (typeof l.shadow === 'object') && (l.type !== 'text')) {
+            c.shadow = Object.assign({}, l.shadow, shadowScale(l.shadow, s));
         }
 
         var moves = function (keys) {
@@ -21169,6 +21398,13 @@
         return s ? { color: s.color, blur: shadowRound((Number(s.blur) || 0) * k), dx: shadowRound((Number(s.dx) || 0) * k), dy: shadowRound((Number(s.dy) || 0) * k) } : null;
     }
 
+    // s for a space turned by deg: seen from outside it falls as s does.
+    function shadowTurned(s, deg) {
+        var a = (Number(deg) || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
+
+        return { color: s.color, blur: s.blur, dx: s.dx * c + s.dy * n, dy: s.dy * c - s.dx * n };
+    }
+
     // Its offset as the panel shows it: the distance and the angle in
     // whole degrees 0-359 (0 to the right, 90 down); SHADOW_ANGLE when
     // it falls nowhere.
@@ -21202,7 +21438,7 @@
     var SHADOW = {
         SHADOW_KINDS: SHADOW_KINDS, SHADOW_READY: SHADOW_READY, SHADOW_ANGLE: SHADOW_ANGLE, shadowHex: shadowHex, shadowColor: shadowColor,
         shadowNorm: shadowNorm, shadowKind: shadowKind, shadowReady: shadowReady, shadowUnit: shadowUnit, shadowScale: shadowScale,
-        shadowPolar: shadowPolar, shadowAt: shadowAt, shadowRegion: shadowRegion
+        shadowTurned: shadowTurned, shadowPolar: shadowPolar, shadowAt: shadowAt, shadowRegion: shadowRegion
     };
 
     // ---- LIGHT (pg_image_editor_light.js): soft edge and inner light ----
@@ -21704,13 +21940,25 @@
         return art.grad ? over : 0;
     }
 
+    // The objects of a text whose color is one of its effects': the stops of
+    // its gradient and of its background's, its outline, echo, splice and
+    // highlight marks (one without a colour of its own is left out).
+    function lookTextColors(l) {
+        var stops = function (g) { return (g && Array.isArray(g.stops)) ? g.stops : []; };
+
+        return stops(l.grad).concat(stops(l.bgGrad), [l.outline, l.echo, l.splice], Array.isArray(l.marks) ? l.marks : []).filter(function (o) {
+            return !!o && !!hexParse(o.color);
+        });
+    }
+
     // The document's colours ranked: { color, role, area } for each hex
     // colour once, its role (ground, text, accent) the one it covers most
     // area in, largest first. The board's fill is a ground by the area the
     // ground shapes over it leave shown;
     // a filled shape over half the board a ground, a smaller one an accent
     // (an open line a tenth of its box); a text's colour text, its
-    // background an accent. Pictures and stickers keep theirs.
+    // background and the colours of its effects (lookTextColors()) accents.
+    // Pictures and stickers keep theirs.
     function lookColors(doc) {
         var size = docSize(doc), board = Math.max(1, (Number(size.w) || 0) * (Number(size.h) || 0)), seen = {}, order = [], covered = 0;
         var add = function (color, role, area) {
@@ -21741,6 +21989,7 @@
             if (l.type === 'text') {
                 add(l.color, 'text', area);
                 add(l.bg, 'accent', area);
+                lookTextColors(l).forEach(function (o) { add(o.color, 'accent', area / 10); });
             } else if (DRAW_KINDS.indexOf(l.type) >= 0) {
                 role = (lookFilled(l) && (area >= LOOK_GROUND_SHARE * board)) ? 'ground' : 'accent';
 
@@ -21867,11 +22116,51 @@
         return board;
     }
 
+    // A colour moved towards ends' darkest or lightest, whichever stands
+    // out more against the colours of others, until it keeps LOOK_CONTRAST
+    // with each; at the end itself where none does.
+    function lookReadable(color, others, ends) {
+        var least = function (c) { return Math.min.apply(null, others.map(function (o) { return lookContrast(c, o); })); };
+        var end = (least(ends[0]) >= least(ends[1])) ? ends[0] : ends[1], out = color, k;
+
+        for (k = 1; (k <= 10) && (least(out) < LOOK_CONTRAST); k++) {
+            out = hexMix(color, end, k / 10);
+        }
+
+        return out;
+    }
+
+    // A text's effects made readable once its colour is: a gradient's stops
+    // and the outline of hollow letters against ground, then the highlight
+    // behind the letters and a gradient background against the letters.
+    function lookEffects(l, ground, ends) {
+        var fill = textFill(l), inks = [l.color], bg = gradNorm(l.bgGrad);
+
+        if (ground && (fill.kind === 'grad')) {
+            l.grad.stops.forEach(function (s) { s.color = lookReadable(s.color, [ground], ends); });
+            inks = l.grad.stops.map(function (s) { return s.color; });
+        } else if (ground && (fill.kind === 'hollow') && l.outline && hexParse(l.outline.color)) {
+            l.outline.color = lookReadable(l.outline.color, [ground], ends);
+            inks = [l.outline.color];
+        }
+
+        (Array.isArray(l.marks) ? l.marks : []).forEach(function (m) {
+            if (m && (m.kind !== 'underline') && hexParse(m.color)) {
+                m.color = lookReadable(m.color, inks, ends);
+            }
+        });
+
+        if (bg && hexParse(l.bg)) {
+            l.bgGrad.stops.forEach(function (s) { s.color = lookReadable(s.color, inks, ends); });
+        }
+    }
+
     // The document with a look applied (a new document; doc is not
     // changed): its colours mapped to the palette (lookMap()), the canvas's
     // own colour to the ground where it shows through; a text that
     // falls under 4.5:1 against its ground takes the palette's darkest or
-    // lightest colour, whichever stands out more; the texts of the largest
+    // lightest colour, whichever stands out more, and its effects follow
+    // (lookEffects()); the texts of the largest
     // size take the pair's heading font, the others its body font.
     function lookApply(doc, look) {
         var out = clone(doc), map, swap, swapStops, pal, darkest, lightest, top = 0;
@@ -21922,6 +22211,8 @@
                 if (hexParse(l.bg)) {
                     l.bg = swap(l.bg);
                 }
+
+                lookTextColors(l).forEach(function (o) { o.color = swap(o.color); });
             } else if (DRAW_KINDS.indexOf(l.type) >= 0) {
                 l.color = swap(l.color);
                 swapStops(l.grad);
@@ -21941,6 +22232,7 @@
                 l.color = (lookContrast(darkest, ground) >= lookContrast(lightest, ground)) ? darkest : lightest;
             }
 
+            lookEffects(l, ground, [darkest, lightest]);
             font = ((Number(l.size) || 0) === top) ? look.head : look.body;
             l.font = 'g:' + font.family;
             l.weight = font.weight;

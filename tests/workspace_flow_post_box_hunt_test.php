@@ -237,7 +237,7 @@ function test_workspace_flow_post_box_hunt_plain_title()
 	pg_assert_same('It’s the shop\'s', $title('It’s the shop&#39;s'));
 	pg_assert_same('Prices < 5 and > 3', $title('Prices < 5 and > 3'), 'a sign is no tag');
 	pg_assert_same('How to use <video> tags', $title('How to use <video> tags'), 'a tag that is written about stays');
-	pg_assert_same(null, ws_step_post_box_parse($fields, '{"values": {"title": "<b> </b>", "body": "<p>B</p>"}}'), 'tags alone are no title');
+	pg_assert_same('Title', ws_step_post_box_missing(wfpbh_home(), ws_step_post_box_parse($fields, '{"values": {"title": "<b> </b>", "body": "<p>B</p>"}}')), 'tags alone are no title');
 
 	$read = ws_step_post_box_parse($fields, '{"values": {"title": "T", "body": "<p>R&amp;D</p>", "lead": "a &amp; b"}}');
 	pg_assert_same(array('<p>R&amp;D</p>', 'a &amp; b'), array($read['body'], $read['lead']), 'long fields are left alone');

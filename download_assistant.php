@@ -290,6 +290,30 @@ function da_download_curl($url, $file, $max_bytes)
 }
 
 /**
+ * Whether a body read over the stream wrapper came whole: the wrapper ends
+ * it without an error when the line drops or its timeout passes. A body whose
+ * length the server did not tell counts as whole unless it timed out.
+ *
+ * @param array $meta     stream_get_meta_data(), after the last read
+ * @param int   $received bytes read
+ * @return bool
+ */
+function da_stream_whole(array $meta, $received)
+{
+    if (!empty($meta['timed_out'])) {
+        return false;
+    }
+
+    foreach (isset($meta['wrapper_data']) ? (array) $meta['wrapper_data'] : array() as $header) {
+        if (preg_match('/\AContent-Length:\s*([0-9]+)\s*\z/i', (string) $header, $match) && ((int) $match[1] !== (int) $received)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * The stream wrapper half of da_download(), for a server without cURL. It
  * verifies against the same certificate file cURL would use and follows no
  * redirect: only a 200 from the https address asked is taken.
@@ -364,6 +388,10 @@ function da_download_stream($url, $file, $max_bytes)
             $error = 'unreachable';
             break;
         }
+    }
+
+    if (($error === '') && !da_stream_whole(stream_get_meta_data($source), $received)) {
+        $error = 'unreachable';
     }
 
     fclose($source);
@@ -1181,6 +1209,42 @@ function da_signature_message($reason, $version, $installed)
 }
 
 /**
+ * Drops what the opcode cache holds of files that were just replaced: the
+ * upgrade screen opened next would otherwise run the previous version's code
+ * until the cache looks at the files again, or for good where
+ * opcache.validate_timestamps is off. The twin of pg_update_clear_opcache()
+ * (includes/fn/update.php).
+ *
+ * @param array $files absolute paths that were written
+ * @return array array('running' => bool|null (null: unknown), 'cleared' => bool)
+ */
+function da_clear_opcache(array $files)
+{
+    $status = function_exists('opcache_get_status') ? @opcache_get_status(false) : null;
+    $running = is_array($status) ? !empty($status['opcache_enabled']) : null;
+
+    if ($running === false) {
+        return array('running' => false, 'cleared' => false);
+    }
+
+    $cleared = false;
+
+    if (function_exists('opcache_reset')) {
+        $cleared = (bool) @opcache_reset();
+    }
+
+    if (!$cleared && function_exists('opcache_invalidate')) {
+        foreach ($files as $file) {
+            if ((substr((string) $file, -4) === '.php') && @opcache_invalidate($file, true)) {
+                $cleared = true;
+            }
+        }
+    }
+
+    return array('running' => $running, 'cleared' => $cleared);
+}
+
+/**
  * A small file from the software server, held in memory up to $max_bytes:
  * https only, redirects included, the same certificate rules as the package.
  * Only a 200 body is read and capped: the server's 404 is a whole HTML page,
@@ -1295,6 +1359,7 @@ function da_fetch_small($url, $max_bytes)
     }
 
     $body = stream_get_contents($source, $max_bytes + 1);
+    $meta = stream_get_meta_data($source);
     fclose($source);
 
     if (!is_string($body)) {
@@ -1303,6 +1368,10 @@ function da_fetch_small($url, $max_bytes)
 
     if (strlen($body) > $max_bytes) {
         return array('status' => $status, 'body' => '', 'error' => 'too_large');
+    }
+
+    if (!da_stream_whole($meta, strlen($body))) {
+        return $result;
     }
 
     return array('status' => $status, 'body' => $body, 'error' => '');
@@ -1794,6 +1863,11 @@ if (($action === 'install') || ($action === 'update')) {
         da_message(da_t('The web server cannot write to this folder: {var:1}. Give the web server\'s user write permission on it and run it again.', array($root)));
     }
 
+    // Asked here too, not once the package has arrived.
+    if (!class_exists('ZipArchive')) {
+        da_message(da_t('The ZipArchive extension is not available on this server.'));
+    }
+
     $software_file = ($action === 'install') ? 'pinegrap_software.zip' : 'pinegrap_software_update.zip';
 
     // Pressed again after a pause: it goes on where it stopped.
@@ -1897,10 +1971,6 @@ if (($action === 'install') || ($action === 'update')) {
         }
     }
 
-    if (!class_exists('ZipArchive')) {
-        da_message(da_t('The ZipArchive extension is not available on this server.'));
-    }
-
     $zip = new ZipArchive();
 
     // CHECKCONS rejects a damaged archive before a single file is touched,
@@ -1960,6 +2030,11 @@ if (($action === 'install') || ($action === 'update')) {
     $extracted = $zip->extractTo($root);
     $zip->close();
 
+    // Also after a part of the files: what was written is what has to run.
+    da_clear_opcache(array_map(function ($entry) use ($root) {
+        return $root . '/' . $entry;
+    }, $expected_files));
+
     $missing = array();
 
     if ($extracted) {
@@ -1998,6 +2073,17 @@ if (($action === 'install') || ($action === 'update')) {
 
     log_activity(lang('Software Updated Successfully'), $_SESSION['sessionusername']);
     $liveform_welcome->add_notice(lang('Software Updated Successfully'));
+
+    // As after an update from the panel: over a recorded beta build its
+    // version's upgrade steps run again, and the site no longer names it.
+    if (($signature['verdict'] === 'verified') && function_exists('pg_vendor_update_rerun_version')) {
+        $build_error = pg_vendor_update_record_build(
+            array('version' => $signature['version'], 'channel' => 'stable', 'build' => ''), pg_update_build_read()['build']);
+
+        if ($build_error !== '') {
+            da_message($build_error);
+        }
+    }
 
     db("UPDATE config SET software_update_available = 0");
 

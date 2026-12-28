@@ -169,6 +169,31 @@ function ws_ai_fill_words($value, $max)
 }
 
 /**
+ * A label with the row or part of the screen its field stands in, for one
+ * other fields have too: "Qty (Blue shirt)", "Qty (Summer, Row 2)". The
+ * browser reads the row from the screen (placesOf() in
+ * assets/js/pg_assistant_fill.js). Pure but for lang().
+ *
+ * @param string $label
+ * @param mixed  $row   names (text) and places (numbers), the outer one first
+ * @return string the label alone for no row
+ */
+function ws_ai_fill_label($label, $row)
+{
+    $said = array();
+
+    foreach (is_array($row) ? array_slice(array_values($row), 0, 3) : array() as $one) {
+        if (is_int($one) && ($one > 0) && ($one < 100000)) {
+            $said[] = lang(array('string' => 'Row {var:1}', 'vars' => $one));
+        } elseif (is_string($one) && (ws_ai_fill_words($one, 40) !== '')) {
+            $said[] = ws_ai_fill_words($one, 40);
+        }
+    }
+
+    return $said ? $label . ' (' . implode(', ', $said) . ')' : $label;
+}
+
+/**
  * A field's key as it was sent, or '' for one that is no key. Pure.
  *
  * @param mixed $key
@@ -182,7 +207,7 @@ function ws_ai_fill_key($key)
 /**
  * The screen's fields as the browser sent them (JSON), cleaned: what is no
  * field, holds no known type or stands on a security screen is left out.
- * Null when nothing may be filled. Pure.
+ * Null when nothing may be filled. Pure but for lang().
  *
  * @param mixed $raw
  * @return array|null look (the look's id), screen, title, fields: key =>
@@ -237,7 +262,7 @@ function ws_ai_fill_look_clean($raw)
         }
 
         $fields[$key] = array(
-            'label'   => ws_ai_fill_words($field['label'] ?? '', 120),
+            'label'   => ws_ai_fill_label(ws_ai_fill_words($field['label'] ?? '', 120), $field['row'] ?? null),
             'type'    => $type,
             'choices' => $choices,
             'more'    => max(0, (int) (is_scalar($field['more'] ?? null) ? $field['more'] : 0)) + max(0, count($sent) - WS_AI_FILL_CHOICES),
@@ -579,8 +604,15 @@ function ws_ai_fill_look_text($look)
  */
 function ws_ai_fill_called($look, $key)
 {
-    return (((string) $key === 'short_description') && !isset($look['fields']['product_name'])
-        && (ws_ai_fill_fold((string) ($look['fields'][$key]['label'] ?? '')) === ws_ai_fill_fold(lang('Product Name')))) ? 'product_name' : (string) $key;
+    if (((string) $key !== 'short_description') || isset($look['fields']['product_name'])) {
+        return (string) $key;
+    }
+
+    // The label may carry the part of the screen it stands in: "Product Name (Row 1)".
+    $label = ws_ai_fill_fold((string) ($look['fields'][$key]['label'] ?? ''));
+    $name = ws_ai_fill_fold(lang('Product Name'));
+
+    return (($label === $name) || (strpos($label, $name . ' (') === 0)) ? 'product_name' : (string) $key;
 }
 
 /**
@@ -1257,6 +1289,8 @@ function ws_ai_fill_card_words()
         'also'        => lang('Changed with them:'),
         'away'        => lang('Nothing was filled: the screen these values are for is not open, or it was loaded again.'),
         'closed'      => lang('Nothing was filled: an assistant fills nothing on this screen.'),
+        // A repeated field's row, as ws_ai_fill_label() says it.
+        'row'         => lang(array('string' => 'Row {var:1}', 'vars' => '{n}')),
         'empty'       => lang('Empty'),
         'on'          => lang('On'),
         'off'         => lang('Off'),

@@ -26,7 +26,7 @@ module: address_book, return_customer
 - `subscriptions` lists the names of those that use the entry. A change reaches them because they point at the entry; after a delete they go back to their first order's address, as on the website (`subscriptions-address-my-account.md`). The delete's answer and its dry run name them.
 
 ## How does a shopper know what can be returned?
-- The order answer has `return_options`: null while the switch `customer_returns` is off, else `open`, `reasons` (code, label, `note_required`) and `shipments` with `until`, who pays the way back and per line `quantity`, `returnable`, `sent` (null when not known) and `pieces`.
+- The order answer has `return_options`: null while the switch `customer_returns` is off, else `open`, `reasons` (code, label, `note_required`, `shop_fault`) and `shipments` with `until`, who pays the way back and per line `quantity`, `returnable`, `sent` (null when not known), `pieces` and `withdrawal_exempt` ([[order-returns-exempt-lines]]).
 - `returns` lists every request, also while the switch is off, with the status the customer reads, `can_withdraw`, `can_mark_sent` and `label_url` (opens only for the customer signed in on the website).
 - Both are built key by key from `pg_return_customer_view()`, so a staff note never reaches a shopper by itself.
 
@@ -37,4 +37,4 @@ module: address_book, return_customer
 ## Tests?
 - `tests/api_storefront_addresses_returns_test.php`, `tests/address_book_writer_test.php` (what the website's forms write).
 
-Related: docs/memory/api/api-storefront-customer-account.md, docs/memory/commerce/order-returns-customer.md, docs/memory/commerce/address-book-save.md
+Related: [[api-storefront-customer-account]], [[order-returns-customer]], [[address-book-save]]

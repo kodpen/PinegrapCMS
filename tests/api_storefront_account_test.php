@@ -139,7 +139,7 @@ function test_storefront_account_order_holds_nothing_of_the_staff()
 function test_storefront_account_order_says_what_is_due()
 {
 	$due = function ($awaits, $row) {
-		$payment = api_storefront_order_due(array('paid_at' => 'DAY', 'awaiting_payment' => $awaits), $row + array('status' => 'complete', 'total' => 1500, 'received' => 0, 'returned' => 0));
+		$payment = api_storefront_order_due(array('paid_at' => 'DAY', 'awaiting_payment' => $awaits), $row + array('status' => 'complete', 'payment_method' => 'Offline Payment', 'total' => 1500, 'received' => 0, 'returned' => 0));
 
 		return array($payment['amount_due'], $payment['paid_at']);
 	};

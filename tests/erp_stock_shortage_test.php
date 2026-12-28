@@ -122,6 +122,30 @@ function test_erp_stock_draft_short_adds_up_the_lines()
 	}
 }
 
+// A set is sold out of its parts: the draft counts what issuing it would move.
+function test_erp_stock_draft_short_counts_the_parts_of_a_set()
+{
+	$machine = array('product_id' => '5', 'product_name' => 'Washing machine', 'product_sku' => 'WM', 'inventory' => '1', 'inventory_quantity' => '1', 'backorder' => '0');
+	$single = $machine + array('quantity' => '1.0000', 'bundle' => '0');
+	$set = array('product_id' => '9', 'product_name' => 'Machine installed', 'product_sku' => 'SET', 'quantity' => '2.0000', 'inventory' => '1', 'inventory_quantity' => '0', 'backorder' => '0', 'bundle' => '1');
+	$contents = array(9 => array(
+		array('product_id' => '5', 'short_description' => 'Washing machine', 'name' => 'WM', 'quantity' => '1', 'inventory' => '1', 'inventory_quantity' => '1', 'backorder' => '0'),
+		array('product_id' => '6', 'short_description' => 'Installation', 'name' => 'INST', 'quantity' => '1', 'inventory' => '0', 'inventory_quantity' => '0', 'backorder' => '0'),
+	));
+
+	pg_assert_same(
+		array(5 => array('name' => 'Washing machine', 'asked' => 3, 'taken' => 1)),
+		erp_stock_draft_short_rows(erp_stock_draft_part_lines(array($single, $set), $contents)),
+		'one machine alone and two in sets, one in the stock; the installation is no stock'
+	);
+	pg_assert_same(
+		array(),
+		erp_stock_draft_short_rows(erp_stock_draft_part_lines(array(array('quantity' => '1.0000') + $set), $contents)),
+		'the one machine is there: the set\'s own figure is not asked'
+	);
+	pg_assert_same(array($single), erp_stock_draft_part_lines(array($single, $set), array(9 => array())), 'a set with no contents moves nothing');
+}
+
 function test_erp_stock_sale_short_texts()
 {
 	$rows = array(5 => array('name' => 'Camera <M6>', 'asked' => 1, 'taken' => 0));

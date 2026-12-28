@@ -59,13 +59,29 @@ function test_workspace_task_bin_delete_asks_and_undoes()
 {
 	$js = workspace_task_bin_screens_js();
 	$start = strpos($js, 'function deleteTask(task, onChange)');
-	$body = substr($js, $start, 2200);
+	$body = substr($js, $start, 3000);
 
-	pg_assert_contains("ask(t('task_delete_ask'), t('delete'), true, note)", $body, 'asked first');
+	pg_assert_contains("ask(t('task_delete_ask'), t('delete'), true, details)", $body, 'asked first');
+	pg_assert_contains("api('ws_task_delete', { task_id: task.id, ask: 1 })", $body, 'what goes with it is asked of the server before the question');
 	pg_assert_contains("api('ws_task_delete'", $body, 'to the bin');
 	pg_assert_contains('hideOffcanvas(taskDrawer.node)', $body, 'the drawer shuts');
 	pg_assert_contains("toast(t('task_deleted'), 'success', { label: t('task_undo')", $body, 'the toast with Undo');
 	pg_assert_contains("api('ws_task_restore'", $body, 'Undo brings it back');
+}
+
+function test_workspace_task_bin_delete_says_the_repeat_stops()
+{
+	$series = array('status' => 'active', 'last_task_id' => '9');
+
+	pg_assert_contains('This task repeats', ws_task_bin_repeat_line(9, $series), 'the newest copy of a running repeat');
+	pg_assert_same('', ws_task_bin_repeat_line(8, $series), 'an earlier copy stops nothing');
+	pg_assert_same('', ws_task_bin_repeat_line(9, array('status' => 'ended', 'last_task_id' => '9')), 'a repeat that is over');
+	pg_assert_same('', ws_task_bin_repeat_line(9, null), 'no repeat');
+
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$case = (string) substr($actions, (int) strpos($actions, "case 'ws_task_delete':"), 900);
+	$ask = strpos($case, "!empty(\$request['ask'])");
+	pg_assert_true(($ask !== false) && ($ask < strpos($case, 'ws_task_delete($viewer')), 'asked, nothing is deleted');
 }
 
 function test_workspace_task_bin_views()

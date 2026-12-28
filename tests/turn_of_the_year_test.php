@@ -123,3 +123,34 @@ function test_turn_of_the_year_expense_years()
 	pg_assert_same(ERP_PROFIT_FIRST_YEAR, min(erp_expense_period_years('1024-03-05', '2027-01-01')), 'no year the reports do not reach');
 	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_expenses.php'), 'erp_expense_period_years(') !== false, 'the screen offers them');
 }
+
+function test_turn_of_the_year_day_label_told()
+{
+	$now = strtotime('2027-01-02 10:00:00');
+	pg_assert_same(ws_day_label('2026-12-31', true), ws_day_label_told('2026-12-31', $now));
+	pg_assert_same(ws_day_label('2027-01-04'), ws_day_label_told('2027-01-04', $now), 'this year: no year');
+}
+
+function test_turn_of_the_year_range_of_days_says_another_year()
+{
+	$december = strtotime('2026-12-28 10:00:00');
+	pg_assert_same(ws_day_label('2026-12-30', true) . ' – ' . ws_day_label('2027-01-05', true), ws_day_range_label('2026-12-30', '2027-01-05', $december));
+	pg_assert_same(ws_day_label('2027-01-04', true), ws_day_range_label('2027-01-04', '2027-01-04', $december), 'a single day of next year');
+	pg_assert_same(ws_day_label('2027-01-04') . ' – ' . ws_day_label('2027-01-05'), ws_day_range_label('2027-01-04', '2027-01-05', strtotime('2027-01-02 10:00:00')), 'this year: no year');
+}
+
+function test_turn_of_the_year_away_days_say_another_year()
+{
+	pg_assert_contains('2019', ws_mail_away_days_text(array('start' => '2019-12-30', 'end' => '2019-12-31')));
+	pg_assert_contains('2019', ws_mail_away_days_text(array('start' => '2019-12-30', 'end' => '2019-12-30')), 'one day');
+	$year = date('Y');
+	pg_assert_same(ws_day_label($year . '-03-02'), ws_mail_away_days_text(array('start' => $year . '-03-02', 'end' => $year . '-03-02')), 'this year: no year');
+}
+
+// The lines of the inbox and of the panel that are read weeks later.
+function test_turn_of_the_year_notices_name_the_day_with_its_year()
+{
+	pg_assert_contains("ws_day_label_told(date('Y-m-d', (int) \$event['starts_at']))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php'), 'a meeting that is over');
+	pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plans.php'), "ws_day_label_told(date('Y-m-d', (int) \$plan['starts_at']))"), 'a plan\'s reminder');
+	pg_assert_contains('ws_day_label_told($last)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_29.php'), 'the card\'s last day');
+}

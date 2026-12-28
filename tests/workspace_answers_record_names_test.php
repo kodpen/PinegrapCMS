@@ -232,7 +232,7 @@ function workspace_answers_record_names_test_run($open, $more = 0, $gone = false
 			'ws_flow_run_steps' => array(array('id' => 1, 'run_id' => 1, 'node_id' => 'job', 'pass' => 0, 'status' => 'waiting', 'outcome' => '', 'result' => '', 'effect' => '', 'finished_at' => 0)),
 			'ws_task_assignees' => array(array('task_id' => 2, 'user_id' => 1, 'assigned_at' => 0)),
 			'ws_task_notes'  => array(array('id' => 1, 'task_id' => 2, 'body' => 'Notewords', 'sender_kind' => 'user', 'sender_id' => 1, 'created_at' => $at, 'deleted_at' => 0)),
-			'ws_ai_changes'  => array(array('id' => 1, 'task_id' => 0, 'assist_job_id' => 0, 'record_type' => 'page', 'record_id' => 4, 'status' => 'pending', 'error' => '', 'fields' => '')),
+			'ws_ai_changes'  => array(array('id' => 1, 'task_id' => 0, 'assist_job_id' => 0, 'record_type' => 'page', 'record_id' => 4, 'action' => 'update', 'status' => 'pending', 'error' => '', 'fields' => '')),
 			'ws_ai_requests' => array(
 				array('page_id' => 4, 'node_id' => 'n1', 'note_text' => 'change it') + $request,
 				array('id' => 2, 'channel_id' => 1, 'message_id' => 1) + $request,

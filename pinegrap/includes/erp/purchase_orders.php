@@ -926,7 +926,9 @@ function erp_purchase_order_waiting_count($account_id = 0)
 
 /**
  * How much the store asks a supplier for, for a product at or below its
- * minimum: back up to the minimum, and at least one.
+ * minimum: one more than what is missing, as a count at the minimum is still
+ * low (pg_product_stock_low()), and at least one. A product without a minimum
+ * is never low, so nothing is added.
  *
  * @param int|float $minimum
  * @param int|float $current  The count on hand; may be below zero
@@ -934,7 +936,9 @@ function erp_purchase_order_waiting_count($account_id = 0)
  */
 function erp_purchase_order_suggested_quantity($minimum, $current)
 {
-    return max(1, (int) ceil((float) $minimum - (float) $current));
+    $missing = (int) ceil((float) $minimum - (float) $current);
+
+    return max(1, ((float) $minimum > 0) ? $missing + 1 : $missing);
 }
 
 /**
@@ -975,7 +979,7 @@ function erp_purchase_order_plan_quantities($posted)
 
 /**
  * A product's quantity on a new order: the one Stock Planning sent, else
- * what it needs to get back to its minimum. Pure.
+ * what brings it above its minimum. Pure.
  *
  * @param array<int,int> $quantities erp_purchase_order_plan_quantities()
  * @param int $product_id
@@ -1040,7 +1044,7 @@ function erp_purchase_order_product_split(array $ids)
  *
  * @param array $product_ids
  * @param array<int,int> $quantities erp_purchase_order_plan_quantities(); a
- *                       product without one gets back to its minimum
+ *                       product without one is brought above its minimum
  * @param bool  $in_base the order is in the home currency
  * @return array  Rows shaped like erp_purchase_order_editor_rows()
  */

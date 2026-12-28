@@ -156,6 +156,26 @@ function pg_test_talk_bulk_change($over = array(), $bulk = array())
 	), $over));
 }
 
+// One place says what a press asks first, for each door; a row of a card of
+// work brings its own sentence to the column.
+function test_assistant_cards_one_place_says_what_a_press_asks()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+
+	pg_assert_same('', ws_change_press_asks(array('status' => 'pending')), 'a change with no warning');
+	pg_assert_same('It stays issued.', ws_change_press_asks(array('status' => 'pending', 'warning' => 'It stays issued.')));
+	pg_assert_same('', ws_change_press_asks(array('status' => 'applied', 'warning' => 'It stays issued.')), 'a decided one');
+	pg_assert_same('Gone for good. This changes 3 records at once. Go on?', ws_change_press_asks(array('status' => 'pending', 'action' => 'bulk', 'warning' => 'x', 'bulk' => array('total' => 3, 'empties' => 'Gone for good.'))));
+	pg_assert_same('2 steps. Go on?', ws_change_press_asks(array('status' => 'pending', 'action' => 'bulk', 'warning' => 'x', 'bulk' => array('total' => 2, 'work' => true, 'confirm' => '2 steps. Go on?'))));
+
+	$row = array('label' => '#1760', 'from' => '', 'to' => 'Invoice', 'html' => '', 'row' => 1, 'state' => '', 'mark' => '', 'why' => '');
+	$card = ws_talk_change_card(pg_test_talk_bulk_change(array('fields' => array($row + array('asks' => 'It stays issued.'), array('row' => 2) + $row)),
+		array('total' => 2, 'work' => true, 'each' => true, 'take_out' => true, 'said' => '', 'confirm' => '2 steps. Go on?')), '');
+	pg_assert_same('It stays issued.', $card['rows'][0]['asks'] ?? null, 'the row\'s own question');
+	pg_assert_true(!isset($card['rows'][1]['asks']), 'a row that asks nothing');
+	pg_assert_same('2 steps. Go on?', $card['confirm']);
+}
+
 function test_assistant_cards_bulk_change_card()
 {
 	// Decided on its own card: Apply asks first, naming the records.

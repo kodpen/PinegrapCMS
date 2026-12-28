@@ -79,7 +79,7 @@ function site_keeper_page_test_load()
 			function pg_checkout_page_off_site($id) { return in_array((int) db_value("SELECT page_folder FROM page WHERE page_id = " . (int) $id), array(90, 91), true); }
 			function _pg_cf_page_form_widgets($id) { return site()["own_form"] ?? array(); }
 			function ws_assist_pn_load() {}
-			function ws_assist_pn_made_now() { return 0; }
+			function ws_assist_pn_making() { return array("page" => 0); }
 			function ws_assist_pn_template($id) { $row = db_item("SELECT page_id, page_name, page_title, page_folder, tree AS tree_json, 1 AS style_id FROM page WHERE page_id = " . (int) $id . " AND tree <> \'\' AND page_folder <> 90"); return $row ? array("page_id" => (int) $row["page_id"]) + $row : "no template"; }
 			function ws_site_keeper() { return site()["keeper"]; }
 			function ws_ai_viewer($id) { return site()["people"][$id] ?? null; }

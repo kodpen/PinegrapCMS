@@ -45,6 +45,7 @@ function test_flow_ready_hunt_guest_is_told_of_a_confirmed_booking()
 	pg_assert_same(array('event:booking.confirmed'), $recipe['fits']);
 	pg_assert_contains('{{trigger.start_text}}', $recipe['steps'][0]['config']['body']);
 	pg_assert_contains('{{trigger.service_name}}', $recipe['steps'][0]['config']['body']);
+	pg_assert_contains('the guest gets two', $recipe['help'], 'the site may send its own e-mail for a confirmed booking');
 
 	$values = ws_step_trigger_values(array('trigger' => 'event', 'event' => 'booking.confirmed',
 		'event_payload' => array('id' => 3, 'service_name' => 'Massage', 'start_at' => '2026-12-30T11:00:00Z')), true);

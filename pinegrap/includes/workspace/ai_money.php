@@ -61,7 +61,7 @@ function ws_ai_money_names()
         // Reports.
         'base_total', 'net_sales', 'base_net_sales', 'gift_cards_sold', 'return_paid', 'returned_goods', 'order_total', 'revenue', 'first_value', 'returning_value',
         'cost', 'cost_product', 'cost_payment', 'cost_marketplace', 'cost_shipping', 'cost_other', 'net', 'profit', 'average_price',
-        'target_price', 'on_behalf_invoiced', 'in', 'out', 'cash', 'opening', 'closing', 'exchange_difference', 'today_in', 'today_out', 'today_net',
+        'target_price', 'on_behalf_invoiced', 'in', 'out', 'cash', 'opening', 'openings', 'closing', 'exchange_difference', 'today_in', 'today_out', 'today_net',
         'current', 'd1_30', 'd31_60', 'd61_90', 'd90p', 'overdue', 'due_soon', 'sales', 'order_sales', 'returns', 'cogs', 'cogs_estimated',
         'gross', 'expenses', 'goods_lost', 'goods_sent_again', 'given_up', 'purchase_costs', 'deductible_tax', 'unpaid', 'returns_in_cogs', 'without_goods',
         'without_goods_in_cogs', 'stock_counts', 'short_picks', 'invoiced', 'paid_on', 'still_to_pay_on', 'vat', 'calculated', 'deductible',
@@ -75,7 +75,7 @@ function ws_ai_money_names()
         'difference' => array('report:vat'),
         'amount'     => array(
             'orders', 'returns', 'return', 'offers', 'commissions', 'commission', 'recurring_commissions', 'gift_cards', 'gift_card', 'subscription',
-            'accounts', 'account_transactions', 'invoices', 'receipts', 'cheques', 'order_profit', 'report:vat', 'report:cash_forecast',
+            'accounts', 'account_transactions', 'invoices', 'receipts', 'cheques', 'order_profit', 'report:vat', 'report:aging', 'report:cash_forecast',
         ),
     );
 

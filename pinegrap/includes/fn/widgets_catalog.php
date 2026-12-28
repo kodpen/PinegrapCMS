@@ -5710,7 +5710,7 @@ function pg_civ_product_line_row($short_description, $price_html, $out_of_stock_
 // A line's markup from its pieces (pg_civ_product_line_row()).
 function pg_civ_product_line_markup(array $row)
 {
-    return h($row['__product_line_name']) . ' (' . $row['__product_line_price_html'] . ')'
+    return h($row['__product_line_name']) . (($row['__product_line_price_html'] !== '') ? ' (' . $row['__product_line_price_html'] . ')' : '')
         . ($row['__product_line_stock'] !== '' ? ' - ' . h($row['__product_line_stock']) : '')
         . h(pg_preorder_list_text($row['__product_line_preorder']));
 }
@@ -6734,10 +6734,13 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
     $product_group_id = (int)$product_group_id;  // 0 = no group filter
     $widget_id        = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
+    // An add sent back with a refusal: the Messages node empties it below.
+    $_civ_sent_back = $_SESSION['software']['liveforms']['catalog_detail'][0] ?? null;
 
     // ── Config resolution ─────────────────────────────────────────────────
     $not_found_message = (isset($cfg['not_found_message']) && is_string($cfg['not_found_message']) && $cfg['not_found_message'] !== '')
@@ -6924,7 +6927,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // before the product is read, so the elements are marked here and kept
     // or cut once the product is known (below). Another widget's flag stays
     // drawn.
-    _pg_sw_mark_visibility($tree_decoded, array('has_rating', 'no_rating', 'can_notify', 'is_bundle', 'has_bundle_saving'));
+    // quantity_asked: the quantity box, which gives way to an amount box for a
+    // donation without a price.
+    pg_product_quantity_condition($tree_decoded);
+    _pg_sw_mark_visibility($tree_decoded, array('has_rating', 'no_rating', 'can_notify', 'is_bundle', 'has_bundle_saving', 'quantity_asked'));
     // A classic layout's conditions (pg_civ_layout_flags()) likewise.
     _pg_sw_mark_visibility($tree_decoded, array_merge(array_keys(pg_civ_layout_flags(false, 0, 1, false, '')), array('has_keywords', 'has_currency_choice', 'no_currency_choice')));
     // The boxes the variant script redraws for the variant picked: the
@@ -7022,7 +7028,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.id, products.name, products.address_name,
                  products.short_description, products.full_description,
                  products.details, products.code,
-                 products.price, products.image_name, products.timestamp,
+                 products.price, products.selection_type, products.image_name, products.timestamp,
                  products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
@@ -7094,7 +7100,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                          products.id, products.name, products.address_name,
                          products.short_description, products.full_description,
                          products.details, products.code,
-                         products.price, products.image_name, products.timestamp,
+                         products.price, products.selection_type, products.image_name, products.timestamp,
                          products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                          products.out_of_stock_message,
                          products.mpn, products.gtin, products.brand, products.weight,
@@ -7119,7 +7125,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.id, products.name, products.address_name,
                  products.short_description, products.full_description,
                  products.details, products.code,
-                 products.price, products.image_name, products.timestamp,
+                 products.price, products.selection_type, products.image_name, products.timestamp,
                  products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
@@ -7227,6 +7233,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.full_description  AS product_full_desc,
                  products.details       AS product_details,
                  products.price         AS product_price_cents,
+                 products.selection_type AS product_selection_type,
                  products.image_name    AS product_image,
                  products.inventory     AS product_inv,
                  " . pg_stock_web_sql() . " AS product_inv_qty,
@@ -7407,7 +7414,13 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         // How often this variant is charged; empty for one
                         // sold once.
                         'renewal_words'      => pg_renewal_product_words(array('price' => $_vr['product_price_cents']) + $_vr),
+                        // '1' for a donation whose amount the visitor types.
+                        'amount_asked'       => pg_product_donation_asked(array('id' => $_pid, 'selection_type' => $_vr['product_selection_type'], 'price' => $_vr['product_price_cents'])) ? '1' : '0',
                     );
+                    // It has no price to show, only the notes under one.
+                    if ($vproducts[$_pid]['amount_asked'] === '1') {
+                        $vproducts[$_pid] = array_merge($vproducts[$_pid], array('price_formatted' => $_p_tax_note, 'price_range' => $_p_tax_note, 'price_block_html' => $_p_tax_note, 'price_text' => ''));
+                    }
                 }
                 $_aid = isset($_vr['attr_id']) ? (int)$_vr['attr_id'] : 0;
                 $_oid = isset($_vr['option_id']) ? (int)$_vr['option_id'] : 0;
@@ -7663,6 +7676,22 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     if ($_civ_variants_scripted && ($_civ_notify_form !== '') && _pg_catalog_stock_states_differ($variant_data['products'])) {
         $_civ_switched[] = 'can_notify';
     }
+    // Which products are given by an amount the visitor types: the one shown,
+    // or those the visitor can pick on the page.
+    $_civ_asks    = $p ? array((int)$p['id'] => pg_product_donation_asked($p)) : array();
+    $_civ_amount  = in_array(true, $_civ_asks, true);
+    $_civ_ask_names = array();
+    if ($_civ_variants_scripted || preg_match('/<select\b[^>]*\sname="product_id"/', $loop_template . $static_html) === 1) {
+        foreach ($_civ_products as $_civ_vp) {
+            $_civ_asks[(int)$_civ_vp['id']]      = ($_civ_vp['amount_asked'] === '1');
+            $_civ_ask_names[(int)$_civ_vp['id']] = array('name' => $_civ_vp['short_description'], 'asked' => $_civ_vp['amount_asked'] === '1');
+        }
+    }
+    $_civ_ask_any = in_array(true, $_civ_asks, true);
+    $_civ_ask_all = $_civ_ask_any && !in_array(false, $_civ_asks, true);
+    $_civ_ask_switched = $_civ_variants_scripted && $_civ_ask_any && !$_civ_ask_all;
+    $_civ_flags['quantity_asked'] = !($_civ_ask_switched ? $_civ_amount : $_civ_ask_all);
+    if ($_civ_ask_switched) $_civ_switched[] = 'quantity_asked';
     if ($_civ_switched) {
         $loop_template = _pg_catalog_variant_flags_keep($loop_template, $_civ_flags, $_civ_switched);
         $static_html   = _pg_catalog_variant_flags_keep($static_html, $_civ_flags, $_civ_switched);
@@ -7954,6 +7983,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // The lines and the keywords, as their sections print them and as
         // rows of their lists.
         $_civ_line_rows  = _civ_product_line_rows($p, $_civ_products, $currency_symbol);
+        // The line of a donation whose amount the visitor types, alone on its page.
+        if ($_civ_amount && !$_civ_products) $_civ_line_rows[0]['__product_line_price_html'] = $_civ_tax_note;
         $_civ_search_url = $_civ_catalog ? $_civ_catalog['url'] . '?' . $_civ_catalog['param'] . '=' : '';
         // The variant script asks the server to draw the cross-sell part
         // again with cards linking to the same page.
@@ -7984,10 +8015,11 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             //     still sees the discount visual without composing two
             //     spans.
             '__price'                => number_format($price_decimal, 2, '.', ''),
-            '__price_formatted'      => _civ_price_shown($original_price_cents, $price_cents, $currency_symbol) . $_civ_tax_note,
+            // No "0.00" for a donation whose amount the visitor types.
+            '__price_formatted'      => ($_civ_amount ? '' : _civ_price_shown($original_price_cents, $price_cents, $currency_symbol)) . $_civ_tax_note,
             '__price_min'            => number_format($price_decimal, 2, '.', ''),
             '__price_max'            => number_format($price_decimal, 2, '.', ''),
-            '__price_range'          => _civ_price_shown($original_price_cents, $price_cents, $currency_symbol) . $_civ_tax_note,
+            '__price_range'          => ($_civ_amount ? '' : _civ_price_shown($original_price_cents, $price_cents, $currency_symbol)) . $_civ_tax_note,
             // Price — sticker (pre-discount, for strike-through display).
             // EMPTY when no discount applies → the designer's bound
             // strike-through element auto-hides (via CSS :empty rule).
@@ -8008,7 +8040,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // across catalog/cart/cross-sell/upsell. Drop this single
             // token in place of __price_formatted to get the discount
             // strike-through "for free" (red strike + green discounted).
-            '__price_block_html'         => pg_shown_price_block($original_price_cents, $price_cents, $currency_symbol) . $_civ_tax_note,
+            '__price_block_html'         => ($_civ_amount ? '' : pg_shown_price_block($original_price_cents, $price_cents, $currency_symbol)) . $_civ_tax_note,
             '__has_variants'         => '0',
             '__variant_count'        => '0',
 
@@ -8332,6 +8364,19 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         }
     }
 
+    // The amount box of a donation without a price, above Add to Cart.
+    if ($_civ_ask_any) {
+        $_civ_typed = pg_product_donation_typed($_civ_sent_back, array_keys($_civ_asks));
+        $_civ_html  = pg_product_donation_place($_civ_html, pg_product_donation_box_html(array(
+            'id'       => 'pg-donation-amount-' . $widget_id,
+            'symbol'   => defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '',
+            'code'     => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
+            'for'      => $_civ_ask_switched ? '' : pg_product_donation_box_for($_civ_ask_names),
+            'switched' => $_civ_ask_switched,
+            'hidden'   => $_civ_ask_switched && !$_civ_amount,
+        ) + $_civ_typed), '/<button\b[^>]*\sdata-pg-civ-action="add_to_cart"/');
+    }
+
     // ── Auto-wrap in <form> targeting catalog_detail.php ──────────────────
     // Every catalog_item_view widget is wrapped — designer doesn't need to
     // place a form node. The wrapper carries the hidden fields catalog_detail
@@ -8399,7 +8444,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '24';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '25';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }
@@ -8434,13 +8479,19 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_once['attribute_options'] = true;
     }
 
-    // A set drawn at an address of its own or of one variant: stock_notify.php
-    // sends the visitor back to the variant asked for. Not where the widget's
+    // A set drawn at an address of its own or of one variant: stock_notify.php,
+    // and catalog_detail.php with an amount it refuses, send the visitor back
+    // to the variant asked for. Not where the widget's
     // group filter leaves a variant without a page of its own.
     $_civ_drawn_address = ($_civ_variants_scripted && ($product_address_name !== '')
             && (($product_group_id <= 0) || !array_diff(array_keys($vproducts), array_map('intval', db_values(
                 "SELECT product FROM products_groups_xref WHERE product_group = '" . $product_group_id . "'")))))
         ? $product_address_name : '';
+
+    // A refused amount comes back to the variant it was typed for.
+    if ($_civ_ask_any && ($_civ_drawn_address !== '')) {
+        $_civ_hidden .= '<input type="hidden" name="drawn_address" value="' . h($_civ_drawn_address) . '">';
+    }
 
     // The back-in-stock form, when a field or a button of it is drawn: the
     // controls sit in the add-to-cart form and name this one (form=""). On a

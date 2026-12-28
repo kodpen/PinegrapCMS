@@ -21,7 +21,14 @@ module: assistant_panel
 - Which screens and fields are closed, in the server and in the browser; the check of Claude's `fill` and its order of writing; the report.
 - Dates and `1.234` for a two-decimal money box: refused, not guessed, on purpose. The field's own AI mark, the variants, rich text and Undo of them.
 
-## What was left?
-- Open `bug` issues: #22616 (a cleared colour), #22617 (a radio group in two forms), #22618 (a second tab), #22619 (rows with one label).
+## What was left, and how was it closed (#22778)?
+- #22616: a cleared colour or slider wrote black or the middle; clearing one is refused. #22617: a radio group whose name another form uses was told as single fields; it is one a form.
+- #22618: a second tab kept "Nothing was filled"; the writing tab tells it. #22619: rows with one label read alike; the label carries its row (`assistant-screen-fill-rows.md`).
+
+## How is it tried on a sandbox with no licence?
+- A made-up key and a copy of `tools/pinegrap_ai_stand_in.php` that calls `fill_screen` with chosen values, then `answer`; set `WS_AI_ENDPOINT`, `PG_VENDOR_API_URL` and `CURL_CA_BUNDLE` in `data/config.php` to it, so nothing leaves the machine. The queue place screen has day rows and service rows.
+
+## What else is known?
+- The "Context" figure of the column does not count the list of fields.
 
 Related: assistant-screen-fill.md, assistant-screen-fill-writer.md, assistant-screen-fill-product.md

@@ -97,7 +97,7 @@ function _storefront_returns_view()
 		'enabled' => true, 'can_request' => true, 'has_returns' => true,
 		'deliveries' => array(array('ship_to_id' => 21, 'label' => 'myself', 'deadline' => '2026-12-30', 'shipping' => 'You pay.', 'lines' => array(
 			array('id' => 11, 'name' => 'CGB-076', 'quantity' => 3, 'returnable' => 2, 'gift_card' => false, 'forms' => 3, 'texts' => array(1 => 'Hi'), 'pieces_held' => array(2)),
-			array('id' => 12, 'name' => 'MUG', 'quantity' => 1, 'returnable' => 1, 'gift_card' => false, 'forms' => 0, 'texts' => array(), 'pieces_held' => array())))),
+			array('id' => 12, 'name' => 'MUG', 'quantity' => 1, 'returnable' => 1, 'gift_card' => false, 'forms' => 0, 'texts' => array(), 'pieces_held' => array(), 'exempt' => 'made_to_order')))),
 		'returns' => array(array('id' => 9) + $shown, array('id' => 8, 'status' => 'closed', 'refund_deadline' => '2027-01-02', 'label_url' => '') + $shown)
 	);
 }
@@ -131,6 +131,8 @@ function test_storefront_returns_say_what_can_still_be_asked_for()
 	pg_assert_same(array(array('Gift Basket', 2), array('MUG', 1)), array(array($shipment['items'][0]['name'], $shipment['items'][0]['returnable']), array($shipment['items'][1]['name'], $shipment['items'][1]['returnable'])));
 	pg_assert_same(array(1, 3), array_column($shipment['items'][0]['pieces'], 'number'), 'a piece already asked back is not offered');
 	pg_assert_same(array('other'), array_column(array_filter($got['return_options']['reasons'], function ($reason) { return $reason['note_required']; }), 'code'));
+	pg_assert_same(array('damaged', 'faulty', 'wrong_item', 'not_as_described'), array_column(array_filter($got['return_options']['reasons'], function ($reason) { return $reason['shop_fault']; }), 'code'));
+	pg_assert_same(array(array(null, null), array('made_to_order', 'Made to order or personalised')), array_map(function ($item) { return array($item['withdrawal_exempt'], $item['withdrawal_exempt_label']); }, $shipment['items']));
 
 	pg_assert_same('https://shop.example/pinegrap/order_return.php?action=label', $got['returns'][0]['label_url']);
 	pg_assert_same(array('closed', '2027-01-02', null), array($got['returns'][1]['status'], $got['returns'][1]['refund_deadline'], $got['returns'][1]['label_url']), 'the status the customer reads');
