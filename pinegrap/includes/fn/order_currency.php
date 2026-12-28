@@ -214,9 +214,40 @@ function pg_money_sign_pattern_of($pattern, $choice)
 }
 
 /**
+ * A language's pattern in a store's country. Spanish is one language with two
+ * ways: "129,00 €" in Spain, "$129.00" from Mexico to Chile, and with a space
+ * after the sign in Peru, Argentina, Colombia, Uruguay and Paraguay (Unicode
+ * CLDR 49.1, es-419 and the countries' own). Every other language keeps its
+ * pattern. Pure.
+ *
+ * @param string $language
+ * @param string $pattern pg_tr_known_languages()'s last column
+ * @param string $country two letters, '' when the store names none
+ * @return string
+ */
+function pg_money_sign_for_country($language, $pattern, $country)
+{
+    if ($language !== 'es') {
+        return $pattern;
+    }
+
+    $country = strtoupper((string) $country);
+
+    if (in_array($country, array('PE', 'AR', 'CO', 'UY', 'PY'), true)) {
+        return '-¤ 1';
+    }
+
+    $close = array('MX', 'GT', 'HN', 'SV', 'NI', 'CR', 'PA', 'CU', 'DO', 'PR', 'US', 'VE', 'EC', 'BO', 'CL');
+
+    return in_array($country, $close, true) ? '-¤1' : $pattern;
+}
+
+/**
  * Where the minus, the currency sign (¤) and the figure (1) stand in the
  * language being written (pg_page_language()): the page's, the e-mail's, else
- * the panel's. A language not on the list has the sign in front.
+ * the panel's. A language not on the list has the sign in front. The panel's
+ * own Spanish asks the store's country too, as its separators do
+ * (pg_number_separators()).
  *
  * @return string
  */
@@ -225,17 +256,26 @@ function pg_money_sign_pattern()
     static $kept = array();
 
     $language = function_exists('pg_page_language') ? pg_page_language() : 'en';
+    $own = ($language === 'es') && function_exists('pg_number_store_country')
+        && !(function_exists('pg_tr_active') && pg_tr_active()) && ($language === pg_software_language_spoken());
+    $key = $language . ($own ? '|own' : '');
 
-    if (!isset($kept[$language])) {
+    if (!isset($kept[$key])) {
         if (!function_exists('pg_tr_known_languages')) {
             require_once(dirname(__DIR__) . '/translate/store.php');
         }
 
         $known = pg_tr_known_languages();
-        $kept[$language] = pg_money_sign_pattern_of($known[$language][6] ?? '-¤1', pg_money_sign_choice());
+        $pattern = $known[$language][6] ?? '-¤1';
+
+        if ($own) {
+            $pattern = pg_money_sign_for_country($language, $pattern, pg_number_store_country());
+        }
+
+        $kept[$key] = pg_money_sign_pattern_of($pattern, pg_money_sign_choice());
     }
 
-    return $kept[$language];
+    return $kept[$key];
 }
 
 /**

@@ -34,7 +34,7 @@ require __DIR__ . '/sqlite.php';
 // An up-to-date database but for what these orders have none of.
 function pg_schema_has($table, $column = null)
 {
-	return !in_array($table, array('order_item_proofs', 'order_gift_cards'), true)
+	return !in_array($table, array('order_item_proofs', 'order_gift_cards', 'contact_tax_exemptions'), true)
 		&& !in_array($column, array('gift_card_short', 'refund_status', 'erp_on_account', 'charged_currency', 'saved_for_later', 'card_data_kept'), true);
 }
 

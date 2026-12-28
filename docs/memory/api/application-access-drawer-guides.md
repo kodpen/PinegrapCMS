@@ -9,7 +9,7 @@ description: What an application's window holds (head, tabs, General, Connect) a
 - Tabs (`pg-seg`): General, Permissions (its count beside it), Events, Connect, AI agent (`application-access-agent-tab.md`), Devices (Connections on OAuth), Logs.
 
 ## What is on General?
-- Four facts, the figure cards' compact form (`.pg-figures.pg-figures-sm`, Active `.is-good`, errors above 0 `.is-bad`): Status, Last used, Errors in 24 hours, Owner. Then Details, a card with the Active switch and the key, Summary (Permissions with Go to permissions; Advanced folded: IP list, end date, rate limit) and Danger at the foot: New secret (the old works a day) and Delete with its confirm.
+- Four facts, the figure cards' compact form (`.pg-figures.pg-figures-sm`, Active `.is-good`, errors above 0 `.is-bad`): Status, Last used, Errors in 24 hours, Owner ("Deleted account" when it is gone). Then Details, a card with the Active switch and the key, Summary (Permissions with Go to permissions; Advanced folded: IP list, end date, rate limit) and Danger at the foot: New secret (the old works a day) and Delete with its confirm.
 - Connect ends with the links "API Documentation" and "For the services the site reaches: Connections"; it saves nothing, so its foot has Close alone.
 - A locked row hides Save, New secret and Danger (`application-access-keys.md`).
 

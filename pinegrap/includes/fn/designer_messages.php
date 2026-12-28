@@ -73,7 +73,8 @@ function pg_messages_marker_settings($marker)
  *
  * @param string $kind        'error', 'notice' or 'warning'
  * @param string $lines_html  the message lines, already made safe
- * @param array  $settings    pg_messages_settings()
+ * @param array  $settings    pg_messages_settings(), and `style`: the node's
+ *                            own style (escaped here), after the look's
  * @param string $extra_class the node's CSS class (escaped here)
  * @param bool   $heading     false: an error box without its heading
  * @return string
@@ -98,12 +99,14 @@ function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_
         // hardly be read. Bootstrap's link colour is a custom property, so
         // it is set on the box and every link inside inherits it.
         $link_rgb   = ($colour === 'warning') ? '0,0,0' : '255,255,255';
-        $look_style = ' style="--bs-link-color-rgb:' . $link_rgb . ';--bs-link-hover-color-rgb:' . $link_rgb . ';"';
+        $look_style = '--bs-link-color-rgb:' . $link_rgb . ';--bs-link-hover-color-rgb:' . $link_rgb . ';';
         if ($colour !== 'warning') $close_class .= ' btn-close-white';
     } elseif ($look === 'compact') {
         $look_class = ' py-2 small';
     }
     $extra = ((string)$extra_class !== '') ? ' ' . h($extra_class) : '';
+    $look_style .= isset($settings['style']) ? (string)$settings['style'] : '';
+    if ($look_style !== '') $look_style = ' style="' . h($look_style) . '"';
 
     return '<div class="software_' . $kind . ' alert alert-' . $colour . ' alert-dismissible show' . $look_class . $extra . '"' . $look_style . ' role="alert">'
         . '<button type="button"' . ($dismiss ? '' : ' style="display:none;"') . ' class="' . $close_class . '" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'

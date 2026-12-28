@@ -195,7 +195,7 @@ function test_workspace_ai_request_refused_first_step_tells_less_of_the_talk()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_told.php');
 	$bound = strpos($source, "\$limit = min(\$limit, (int) \$row['talk_most']);");
-	pg_assert_true(($bound !== false) && ($bound < strpos($source, '$told = ws_talk_told_text(ws_talk_told_turns(')), 'the talk is told within it');
+	pg_assert_true(($bound !== false) && ($bound < strpos($source, '$told = ws_talk_told_text($turns, $limit, ')), 'the talk is told within it');
 	pg_assert_contains("'talk_most' => (int) ceil(ws_talk_tokens(\$sent) / 4)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php'));
 }
 

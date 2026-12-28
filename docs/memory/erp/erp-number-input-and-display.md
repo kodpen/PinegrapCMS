@@ -17,7 +17,7 @@ description: How the ERP reads typed quantities, amounts and rates and writes fi
 - Amount `erp_money_out_currency($kurus, $code)` (`erp_money_out()` for the home currency), rate `erp_fx_rate_text()`, quantity `erp_quantity_text()`, percentage `erp_percent_text()` (Turkish `%20`, other languages `20%`, up to three decimals).
 - Never `number_format(..., '.', ',')` for an amount and never `'%' . $rate`: both print one language's shape in every language.
 - A count (movements, documents, badges) is `pg_format_number($n, 0)`, never `number_format($n)`: its comma reads as a decimal in Turkish.
-- `erp_invoice_editor.js` writes a rate with `percentText()`: the `{var:1}%` template (`data-text-percent`) and the display decimal mark (`data-decimal-mark`, from `erp_number_separators()`) on `invoice_form.php`. `data-decimal-comma` is the input rule, not the display mark (#2874, pinned by `tests/erp_panel_language_test.php`).
+- `erp_invoice_editor.js` writes amounts with `figureText()` and a rate with `percentText()`, both by the marks on `invoice_form.php` (`data-decimal-mark`, `data-thousands-mark`), never `Intl`: that wrote 2901,16 in a Mexican shop (#22473). `data-decimal-comma` is the input rule, not the display mark (#2874, pinned by `tests/erp_panel_language_test.php`).
 
 ## What stays in machine format?
 - A rate put into a form field: `erp_fx_rate_out()` (point, at least four decimals). An amount box is not: `erp-amount-box-filled.md`; a line's price neither: `erp-price-box.md`.

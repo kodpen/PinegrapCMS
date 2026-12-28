@@ -416,8 +416,13 @@ if ($_POST) {
 				api_app_mail_send_write((int)$made['id'], $liveform->get_field_value('name'), array(), $mail_send, $_SESSION['sessionusername']);
 			}
 
+			// What was refused after the application was made: step 3 opens
+			// over the page's notice, so it says them too.
+			$made_problems = array();
+
 			if ($return_hosts && !api_return_hosts_write((int)$made['id'], $made['key'], $liveform->get_field_value('name'), array(), $return_hosts, $_SESSION['sessionusername'])) {
-				$liveform->add_error(lang('The return addresses could not be saved.'));
+				$made_problems[] = lang('The return addresses could not be saved.');
+				$liveform->add_error($made_problems[0]);
 			}
 
 			// The one and only time this pair is readable. It is handed to the
@@ -439,8 +444,10 @@ if ($_POST) {
 			// "Agent in a channel": the agent and its channel rows, each
 			// refused part named; the application stays either way.
 			if ($start === 'agent') {
-				api_app_agent_after_create($user, $made, $_POST, $liveform);
+				$made_problems = array_merge($made_problems, api_app_agent_after_create($user, $made, $_POST, $liveform));
 			}
+
+			$_SESSION['software']['api_new_credentials']['problems'] = $made_problems;
 
 			header('Location: ' . $screen_url);
 
@@ -1611,7 +1618,7 @@ foreach ($apps as $app) {
 		'description' => $app['description'],
 		'key'         => $app['api_key'],
 		'hint'        => $app['api_secret_hint'],
-		'owner'       => $app['owner_username'],
+		'owner'       => ($app['owner_username'] === null) ? lang('Deleted account') : $app['owner_username'],
 		'created'     => get_absolute_time(array('timestamp' => (int)$app['created_timestamp'], 'type' => 'date', 'format' => 'plain_text')),
 		'status'      => $app['status'],
 		'ip'          => $app['ip_allowlist'],
@@ -1720,6 +1727,11 @@ unset($_SESSION['software']['api_agent_back']);
 $agent_typed = isset($_SESSION['software']['api_agent_typed']) ? $_SESSION['software']['api_agent_typed'] : null;
 
 unset($_SESSION['software']['api_agent_typed']);
+
+// What the AI agent save answered, for the window that opens again over the page (read once).
+$agent_said = isset($_SESSION['software']['api_agent_said']) ? $_SESSION['software']['api_agent_said'] : null;
+
+unset($_SESSION['software']['api_agent_said']);
 
 // What a refused Save of the window typed (api_app_drawer_typed()), read once: the
 // window opens again on the tab of the fault with it.
@@ -2360,7 +2372,8 @@ echo pg_page_shell(array(
 body.api-window-open .pg-chat-launcher { display: none !important; }
 /* A refused copy says so on a line of its own under the value it left
    selected. */
-.pg-start-copy:has(> .api-copy-refused) { flex-wrap: wrap; }
+.pg-start-copy:has(> .api-copy-refused),
+.pg-card-inner-row:has(> .api-copy-refused) { flex-wrap: wrap; }
 .api-copy-refused { flex: 1 0 100%; font-size: var(--pg-text-meta); color: var(--pg-danger-fg-emphasis); }
 /* The key and the secret of step 3: the name column of each row. On a phone
    the name sits above its value, which then takes the full width of the row. */
@@ -2504,7 +2517,7 @@ echo '
 <script>
 (function () {
 
-	var APPS = ' . json_encode($app_data, JSON_UNESCAPED_UNICODE) . ';
+	var APPS = ' . json_encode($app_data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
 
 	var API_BASE = ' . json_encode($api_base_url, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ';
 	// The window\'s head for each kind of application.
@@ -2557,13 +2570,15 @@ echo '
 		var shown = rows.filter(function (r) { return !errorsOnly || r.status >= 400; });
 		if (!shown.length) {
 			box.innerHTML = "<p class=\'small fg-2 py-5 mb-0\'>" +
-				' . json_encode(lang('No request recorded yet.'), JSON_UNESCAPED_UNICODE) . ' + "</p>";
+				((errorsOnly && current && current.log.length)
+					? ' . json_encode(lang('No failed request recorded.'), JSON_UNESCAPED_UNICODE) . '
+					: ' . json_encode(lang('No request recorded yet.'), JSON_UNESCAPED_UNICODE) . ') + "</p>";
 			return;
 		}
 		box.innerHTML = shown.map(function (r) {
 			var ok = r.status < 400;
 			return "<div class=\'api-log\'>" +
-				"<span class=\'m\'>" + r.method + "</span>" +
+				"<span class=\'m\'>" + esc(r.method) + "</span>" +
 				"<code>" + r.path.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</code>" +
 				"<span class=\'s " + (ok ? "ok" : "bad") + "\'>" + r.status + "</span>" +
 				"<span class=\'d\'>" + r.duration + " ms</span>" +
@@ -3332,4 +3347,4 @@ echo '
 	window.pgApiOpenApp = openApp;
 
 })();
-</script>' . api_app_return_script() . api_app_mail_send_script($_SESSION['sessionusername']) . ($agent_ready ? api_app_agent_script(api_app_agent_tab_data($app_data, $user), $agent_back, $agent_typed) : '') . output_footer();
+</script>' . api_app_return_script() . api_app_mail_send_script($_SESSION['sessionusername']) . ($agent_ready ? api_app_agent_script(api_app_agent_tab_data($app_data, $user), $agent_back, $agent_typed, $agent_said) : '') . output_footer();

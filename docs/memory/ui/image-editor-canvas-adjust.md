@@ -7,7 +7,7 @@ module: image_editor
 ## What does a person see?
 - On a canvas (no opened photo) the Photo item's modes are Photos, 3D, Crop, Adjust and Frame (`image-editor-rail.md`).
 - Adjust with one picture layer or one filled frame selected: Adjust's own panel (`image-editor-adjust.md`), the tab line Adjustments | Filters, the sliders and Details, the filter tiles showing that picture; no vignette and no sharpening, as Adjust inside. Reset in the controls' head while anything is set. A slider drag, a typed value or a tile is one undo step.
-- With nothing to adjust (no layer, several, a text, a video, an svg drawing, an empty frame, a locked layer), one line: "Select a picture on the canvas to adjust it." A press on a layer in the mode selects it.
+- With nothing to adjust (no layer, several, a text, a video, an svg drawing, an empty frame), one line: "Select a picture on the canvas to adjust it." A press on a layer in the mode selects it. A locked picture shows the locked line and Unlock alone (`image-editor-locked-panel.md`).
 
 ## What does the document keep?
 - On the layer, as an Adjust inside layer keeps them: `adjust` (the slider values, -100 to 100, a value at 0 left out) and `filter` (a filter's name; its fixed values are added to the sliders', `colorValues()`); a duotone adds `duo` (`image-editor-duotone.md`). Reset or None leaves no field, so the layer saves as it was before. Absent is today's picture; a document saved before draws as before.

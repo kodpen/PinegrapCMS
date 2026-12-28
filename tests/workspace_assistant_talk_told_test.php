@@ -96,6 +96,28 @@ function test_workspace_assistant_talk_told_no_line_of_another_person()
 	pg_assert_same(array(13, 11, 10), array_column($read['lines'], 'id'), 'a read leaves another person\'s line out');
 }
 
+// The invoices the newest turns name, whose orders are looked at
+// (ws_erp_payment_talk_told()).
+function test_workspace_assistant_talk_told_the_invoices_named_last()
+{
+	$turn = function ($words, $answer = '', $asked_on = '') { return array('words' => $words, 'answer' => $answer, 'asked_on' => $asked_on); };
+
+	pg_assert_same(array(), ws_talk_told_invoices(array()));
+	pg_assert_same(array(), ws_talk_told_invoices(array($turn('Order <#order:12>', 'Invoice ABC7 [hidden]'))));
+	pg_assert_same(array(4), ws_talk_told_invoices(array($turn('Whose is ABC7?', 'Invoice ABC7 <#invoice:4> is of order 1042 <#order:12>, <#invoice:4>.'))));
+	pg_assert_same(array(6), ws_talk_told_invoices(array($turn('Whose is this?', 'The buyer\'s.', 'panel:edit_erp_invoice.php <#invoice:6>'))), 'asked on its screen');
+	pg_assert_same(array(3, 2, 1), ws_talk_told_invoices(array($turn('<#invoice:9>'), $turn('<#invoice:1>'), $turn('<#invoice:2>'), $turn('<#invoice:3>'))), 'the newest 3 turns, the last one first');
+	pg_assert_same(range(1, 5), ws_talk_told_invoices(array($turn('', '<#invoice:' . implode('> <#invoice:', range(1, 40)) . '>'))), 'at most 5');
+
+	// Behind the turns, so the start the provider has cached stands; nothing
+	// is loaded without the ERP module or a tag.
+	$source = pg_test_function_source('ws_talk_told_parts');
+	$told = strpos($source, 'ws_erp_payment_talk_told($invoices, $asker, ');
+	pg_assert_true(($told !== false) && ($told > strpos($source, 'pg_ai_data_block(WS_TALK_TOLD_BLOCK')));
+	pg_assert_contains("\$invoices = (defined('ERP_ENABLED') && ERP_ENABLED) ? ws_talk_told_invoices(\$turns) : array();", $source);
+	pg_assert_true((bool) preg_match('/if \(\$invoices\) \{\s+require_once\(PG_FUNCTIONS_DIR \. \'\/includes\/workspace\/change_erp_payment\.php\'\);/', $source));
+}
+
 function test_workspace_assistant_talk_told_whole_turns_and_lines()
 {
 	$turns = workspace_assistant_talk_told_test_talk(3);
