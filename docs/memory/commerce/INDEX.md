@@ -290,7 +290,7 @@
 - classic-order-page-kept-facts.md: What the classic receipt and My Account order pages say of a placed order later: its struck-through price, cancelled and refunded, no thanks for a cart, a receipt page with no order
 - classic-order-page-parcels.md: The buyer's classic order page (page type view order) lists each parcel with the carrier and tracking link saved on its row; what the other places a buyer meets a parcel number do
 - classic-order-pages-language.md: The classic order view, receipt and preview write every label through lang(): billing Phone/Fax/PO Number, shipping method and arrival date, the order view's headings and totals (PR #5202)
-- classic-product-page-set.md: Classic product page of a group, products told apart by SKU; a variant set with every variant off sale answers 410 and is in no shop list, Catalog widget, search or sitemap
+- classic-product-page-set.md: Classic product page of a group, products told apart by SKU; a variant set with every variant off sale answers 410 and is in no shop list, Catalog widget, search or sitemap [decision: decisions-made-product-438.md]
 - classic-screens-fixes-2026-11.md: Classic (system-layout) storefront screen fixes: shipping method warnings, cart edit buttons and payments asterisk, catalog RSS top group, comments switch links, receipt labels and currency
 - classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
 - clothing-shop-exchanges-hunt.md: Bug hunt of a clothing shop's exchanges (2026-12-24): returns in several parcels that add up to the cent, names on a translated page, how long an exchange takes today, what was left

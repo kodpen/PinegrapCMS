@@ -163,6 +163,7 @@
 - assistant-answer-counts.md: Pinegrap AI's answer held against the proposals that are kept (AA1): which new record a call goes on, one card for a repeated one, what is left out, told once, the server's line under it
 - assistant-answer-inner.md: What is taken out of an assistant's answer before it is read (AT5): a card's id (c33), a bare record id, a half sentence taken back, a UTC time; what stays; where the filter runs
 - assistant-answer-readers.md: The rule for what an assistant's answer may draw on where others read it: the place itself and the public channels; how the place is put on the asker, which gates ask it, what is told instead (#21725) [decision: here]
+- assistant-answers-true-hunt.md: Bug hunt over plans/assistant-answers-true.md (AT1-AT9): what an assistant's tools and cards say of amounts, names, dates, undoing and screens; what was fixed, what read clean
 - assistant-asked-together-one-chain.md: Changes asked for in one sentence on one record and what hangs on it go as one chain in the order asked; where Pinegrap AI is told so, and which single cards a chain takes the place of
 - assistant-asking-cards.md: The one builder of every card on which an assistant asks for a yes (pgAssistantAsk.card): the order of its parts, the button words and ranks, the decided line with its arrow, how a new card kind joins
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
@@ -376,6 +377,7 @@
 - assistant-talk-cards-read.md: An assistant reads back a card it made in a talk (PP15): the card handles in the told block, Pinegrap AI's read_card, Claude's talk/cards/{handle} route, the scope [decision: here]
 - assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads [decision: here]
 - assistant-talk-channel-hunt.md: Bug hunt of the "Remember" choice when Pinegrap AI or Claude is named in a channel: what was read, the fault fixed, what holds [decision: here]
+- assistant-talk-late-line-carries.md: What a line written while the assistant works keeps for the question it becomes when it came too late: the open canvas, "Think deeply", the screen's text; what it does not
 - assistant-talk-leave-hunt.md: Bug hunt of a talk's leave for one job (2026-12-19): leave taken back mid-run, card choice and "Go on" decided under the work file's lock; what read clean
 - assistant-talk-line-bar-show.md: When an Assistant column talk line's bar (reaction, Reply, Copy) shows and where: the room above the line, no click pinning, tap outside and Escape close it
 - assistant-talk-line-bar.md: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply's box hooked to the bubble, "Replying to" over the field, and what the assistant is told of a reply [decision: here]
