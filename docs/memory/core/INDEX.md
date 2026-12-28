@@ -237,7 +237,7 @@
 - erasure-order-texts.md: A personal data erasure and an order's cancellation reason, PO number, return and refund notes, EU VAT number (mark, readers, copies) and the watchers of order lines [decision] [decision: here]
 - erasure-own-notes-profile.md: What a personal data erasure does with the account's Workspace profile and own notes: which notes go, which stay, their files, groups and lock, the dry run and the export [decision: here]
 - erasure-retention-mysql8-trial.md: Trial of erasure, data export, nightly retention, the contacts rule and marketing answers after a key reset on MySQL 8.0 and MariaDB 10.11: what stood, speeds, how to seed, what is left
-- erasure-sent-copies.md: A personal data erasure takes the person's phone number out of the notes of key codes, and their address off the reconciliation letters sent; what stays [decision] [decision: here]
+- erasure-sent-copies.md: A personal data erasure takes the person's phone out of key codes' notes, their address off sent reconciliation letters, and the mails about them sent to others; what stays [decision] [decision: here]
 - erasure-waiting-imports.md: An import that waits or runs at a personal data erasure leaves the person's rows out: the mark beside its file, who reads it, the order of the erasure, what is said [decision] [decision: here]
 - erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records [decision: here]
 - erasure-workspace-names.md: What an erasure replaces, deletes and lists in the Workspace (channel names, guests, own lines, messages, tasks), why e-mail, SMS and WhatsApp conversations stay, and when guest sessions are deleted [decision: here]
@@ -584,6 +584,7 @@
 - site-log-client-address.md: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)
 - site-mails-as-read-hunt.md: The bug hunt of the site's e-mails as readers see them (2026-12-23): cookie notice in mails, phone width, empty form subject, missing sender name; what read clean
 - site-path-detection.md: How a request finds the site path (PATH) from SCRIPT_NAME and the software folder, in any case; when config.path is written and when it is not (cron reads it)
+- site-walks-left-untried-hunt.md: Bug hunt (2026-12-28, #22890) of what the last mail, form, contact and site walks named and did not walk: which line was run and how it came out, what was fixed, what stays untried
 - sms-consent-box.md: The SMS marketing box beside the e-mail box (PR #3660, #3694 checkout, #3715 custom forms): when it is drawn, how it starts, the consent_log sms rows it writes [decision: decisions-made-customers.md, decisions-made-product-8.md]
 - sms-consent-custom-form.md: The SMS marketing question on custom forms (PR #3715): the opt_in_sms binding, which is no contacts column, when it is drawn, how it starts, the sms:marketing row it writes
 - smtp-kept-password.md: E-mail sending: an empty password box keeps the saved SMTP password only for the same host and port; a new server drops it and a save that would sign in there is refused
