@@ -405,8 +405,10 @@
         // Does the talk stand at its end? Kept from its last scroll, so a
         // box over the field that takes room from it changes nothing.
         var atEnd = true;
-        // An assistant waits for the screen's text (opts.look).
+        // An assistant waits for the screen's text (opts.look), and the
+        // rounds a tab behind has let pass for it.
         var lookWanted = false;
+        var lookPassed = 0;
         var screen = opts.screen || "";
         // A list's or report's line: a text, or a function that reads it as
         // the screen stands now (the panel's column: the list's sort and
@@ -2449,6 +2451,21 @@
             return lines.length ? lines[lines.length - 1].id : 0;
         }
 
+        // Does this tab answer the look an assistant waits for? With the talk
+        // open in two tabs the one in front does: a tab behind lets two
+        // rounds pass first, or its own screen would be told as the one the
+        // person has before them.
+        function looksNow(asked) {
+            if (!asked || (typeof opts.look !== "function")) {
+                lookPassed = 0;
+
+                return false;
+            }
+            lookPassed += 1;
+
+            return !document.hidden || (lookPassed > 2);
+        }
+
         // The lines after the newest drawn; an answer is said once.
         function read() {
             // A line sent meanwhile reads at once: one reading is due.
@@ -2525,7 +2542,7 @@
                 }
                 waitsFor = got.waits || "";
                 held = got.held || "";
-                lookWanted = !!got.look && (typeof opts.look === "function");
+                lookWanted = looksNow(got.look);
                 if (context && got.context) {
                     context.set(got.context);
                 }
