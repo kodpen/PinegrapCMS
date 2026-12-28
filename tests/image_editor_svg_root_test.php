@@ -237,3 +237,17 @@ function test_image_editor_svg_root_nested_drawing_has_its_box()
 	pg_assert_same(array(200, 20, 50, 40), $box($got['layers'][0]), 'one with a place of its own');
 	pg_assert_same(array(20, 10, 80, 80), $box($got['layers'][1]), 'and one with a view box');
 }
+
+// Whether a colour chosen in the panel must go into the style attribute.
+function test_image_editor_svg_root_paint_goes_over_the_style()
+{
+	$cases = array(
+		array('fill:#0a0', '', 'fill'), array('', '.a{stroke:red;fill : #0a0}', 'fill'), array('', '.a{fill-opacity:1}', 'fill'),
+		array('fill-rule:evenodd', '', 'fill'), array(null, null, 'stroke'), array('', '.fill{stroke:red}', 'fill'),
+	);
+	$node = image_editor_svg_root_node('svgStyled', $cases);
+
+	if ($node !== null) {
+		pg_assert_same(array(true, true, false, false, false, false), $node, 'a property of the style attribute or of a rule goes over the attribute');
+	}
+}

@@ -5757,6 +5757,20 @@
         return m ? Math.min(1, Number(m[1]) / (m[2] ? 100 : 1)) : 1;
     }
 
+    // Whether a style attribute, or a rule of the style sheets, sets a
+    // property: it goes over the attribute of that name.
+    function svgStyled(style, css, name) {
+        var bodies = [String(style || '')], re = /\{([^{}]*)\}/g, m;
+
+        while ((m = re.exec(String(css || ''))) !== null) {
+            bodies.push(m[1]);
+        }
+
+        return bodies.some(function (body) {
+            return body.split(';').some(function (declaration) { return declaration.split(':')[0].trim().toLowerCase() === name; });
+        });
+    }
+
     // The opacity an element of these attributes gets with its layer's
     // (share) on it, and whether it must be written into the style
     // attribute: one there, or in a rule, goes over the attribute.
@@ -6491,7 +6505,7 @@
         svgPlace: svgPlace, svgMatrix: svgMatrix, svgMatrixText: svgMatrixText, svgEscape: svgEscape, svgFile: svgFile,
         svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit,
         svgReach: svgReach, svgFrame: svgFrame,
-        SVG_INHERITED: SVG_INHERITED, SVG_WHOLE: SVG_WHOLE, SVG_LENGTHS: SVG_LENGTHS, svgPlain: svgPlain, svgRootLook: svgRootLook, svgOpacity: svgOpacity, svgFade: svgFade,
+        SVG_INHERITED: SVG_INHERITED, SVG_WHOLE: SVG_WHOLE, SVG_LENGTHS: SVG_LENGTHS, svgPlain: svgPlain, svgRootLook: svgRootLook, svgOpacity: svgOpacity, svgFade: svgFade, svgStyled: svgStyled,
         svgWordFace: svgWordFace, svgFontFacts: svgFontFacts
     };
 

@@ -1191,12 +1191,26 @@
         return g;
     }
 
-    // An attribute of a layer's top element, read or written through its
-    // markup (one undo step per change).
-    function topAttribute(l, name) {
+    // The style sheets of a document.
+    function docSheets(doc) {
+        return doc.svgDefs ? sheetsOf(markupNode(doc.svgDefs)) : '';
+    }
+
+    // The paint of a layer's top element as it is drawn: a rule or its style
+    // over its attribute.
+    function topPaint(l, name, css) {
         var n = markupNode(l.markup);
 
-        return n ? (n.getAttribute(name) || '') : '';
+        return n ? (M.svgRootLook(attributesOf(n), css)[name] || '') : '';
+    }
+
+    // A paint given to an element where nothing goes over it.
+    function setPaint(n, name, value, css) {
+        n.setAttribute(name, value);
+
+        if (M.svgStyled(n.getAttribute('style'), css, name)) {
+            n.style.setProperty(name, value);
+        }
     }
 
     function withTop(l, fn) {
@@ -1273,15 +1287,30 @@
 
         var ids = painted.map(function (l) { return l.id; });
         var paint = function (attr, c, live) {
+            var value = (c === 'transparent') ? 'none' : c;
+
             self.change(function (doc) {
+                var sheets = docSheets(doc), ruled = M.svgStyled('', sheets, attr);
+
                 doc.layers.forEach(function (l) {
                     if (ids.indexOf(l.id) >= 0) {
                         withTop(l, function (n) {
-                            n.setAttribute(attr, (c === 'transparent') ? 'none' : c);
+                            setPaint(n, attr, value, sheets);
 
-                            // A painted group's children take its colour.
+                            // A painted group's children take its colour; one
+                            // that a rule may paint has it by itself.
                             if (l.kind === 'g') {
-                                Array.prototype.forEach.call(n.querySelectorAll('*'), function (k) { k.removeAttribute(attr); });
+                                Array.prototype.forEach.call(n.querySelectorAll('*'), function (k) {
+                                    k.removeAttribute(attr);
+
+                                    if (k.hasAttribute('style')) {
+                                        k.style.removeProperty(attr);
+                                    }
+
+                                    if (ruled && ((PAINTED.indexOf(k.localName) >= 0) || (k.localName === 'tspan') || (k.localName === 'use'))) {
+                                        k.style.setProperty(attr, value);
+                                    }
+                                });
                             }
                         });
                     }
@@ -1293,8 +1322,10 @@
             }
         };
 
-        body.appendChild(swatches(t('svgFill'), topAttribute(painted[0], 'fill'), function (c, live) { paint('fill', c, live); }, { transparent: true }));
-        body.appendChild(swatches(t('svgStroke'), topAttribute(painted[0], 'stroke'), function (c, live) { paint('stroke', c, live); }, { transparent: true }));
+        var css = docSheets(this.doc);
+
+        body.appendChild(swatches(t('svgFill'), topPaint(painted[0], 'fill', css), function (c, live) { paint('fill', c, live); }, { transparent: true }));
+        body.appendChild(swatches(t('svgStroke'), topPaint(painted[0], 'stroke', css), function (c, live) { paint('stroke', c, live); }, { transparent: true }));
 
         var text = (painted.length === 1) ? plainText(painted[0]) : null;
 
@@ -1485,7 +1516,7 @@
     // which the style the server writes from this.svgMotion (M.svgMotion())
     // animates.
     Editor.prototype.svgText = function () {
-        var self = this, a = this.doc.artboard, nodes = [], saved = [], apart = {}, masks = {}, css = sheetsOf(markupNode(this.doc.svgDefs || '<defs/>'));
+        var self = this, a = this.doc.artboard, nodes = [], saved = [], apart = {}, masks = {}, css = docSheets(this.doc);
 
         // A text layer then keeps its own weight in the file (textNode()).
         this.svgWriting = true;
