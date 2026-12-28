@@ -723,7 +723,7 @@
 
             box.addEventListener('change', function () {
                 box.disabled = true;
-                post('check', { message_id: message.id, item: parseInt(box.getAttribute('data-ws-check'), 10) || 0, checked: box.checked ? 1 : 0 }).then(function (data) {
+                post('check', { message_id: message.id, item: parseInt(box.getAttribute('data-ws-check'), 10) || 0, mark: box.getAttribute('data-ws-item-mark') || '', checked: box.checked ? 1 : 0 }).then(function (data) {
                     if (data && data.status === 'ok') {
                         state.signature = '';
                     }

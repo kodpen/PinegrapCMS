@@ -12063,10 +12063,11 @@
             Array.prototype.forEach.call(container.querySelectorAll('input[data-ws-check]'), function (input) {
                 input.addEventListener('change', function () {
                     var item = parseInt(input.getAttribute('data-ws-check'), 10);
+                    var mark = input.getAttribute('data-ws-item-mark') || '';
                     var checked = input.checked ? 1 : 0;
                     var request = (kind === 'task')
-                        ? api('ws_task_tick', { task_id: id, item: item, checked: checked })
-                        : api('ws_check', { message_id: id, item: item, checked: checked }).then(function () {
+                        ? api('ws_task_tick', { task_id: id, item: item, mark: mark, checked: checked })
+                        : api('ws_check', { message_id: id, item: item, mark: mark, checked: checked }).then(function () {
                             return api('ws_task_get', { task_id: self.task.id });
                         });
 
@@ -25312,8 +25313,11 @@
 
             button.disabled = true;
 
+            var box = button.closest('li') ? button.closest('li').querySelector('[data-ws-item-mark]') : null;
+
             api('ws_check_task', {
                 message_id: message.id,
+                mark: box ? box.getAttribute('data-ws-item-mark') : '',
                 item: parseInt(button.getAttribute('data-ws-item-task'), 10)
             }).then(function (result) {
                 self.replaceMessage(result.message);
@@ -25383,6 +25387,7 @@
                     api('ws_check', {
                         message_id: message.id,
                         item: parseInt(box.getAttribute('data-ws-check'), 10),
+                        mark: box.getAttribute('data-ws-item-mark') || '',
                         checked: box.checked ? 1 : 0
                     }).then(function (result) {
                         self.replaceMessage(result.message);

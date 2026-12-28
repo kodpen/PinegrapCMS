@@ -3702,7 +3702,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That message could not be found.'));
             }
 
-            $result = ws_check_set($viewer, $message, (int) ($request['item'] ?? -1), !empty($request['checked']));
+            $result = ws_check_set($viewer, $message, ws_checklist_item_now((string) $message['body'], (int) ($request['item'] ?? -1), (string) ($request['mark'] ?? '')), !empty($request['checked']));
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
@@ -3720,7 +3720,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That message could not be found.'));
             }
 
-            $result = ws_checklist_item_task($viewer, $message, (int) ($request['item'] ?? -1));
+            $result = ws_checklist_item_task($viewer, $message, ws_checklist_item_now((string) $message['body'], (int) ($request['item'] ?? -1), (string) ($request['mark'] ?? '')));
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
@@ -6546,7 +6546,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            $result = ws_task_check_set($viewer, $task, (int) ($request['item'] ?? -1), !empty($request['checked']));
+            $result = ws_task_check_set($viewer, $task, ws_checklist_item_now((string) $task['description'], (int) ($request['item'] ?? -1), (string) ($request['mark'] ?? '')), !empty($request['checked']));
 
             return $result['ok'] ? ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id'])))) : ws_action_error($result['error']);
 
@@ -6570,7 +6570,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            $result = ws_subtask_create($viewer, $task, (int) ($request['item'] ?? -1));
+            $result = ws_subtask_create($viewer, $task, ws_checklist_item_now((string) $task['description'], (int) ($request['item'] ?? -1), (string) ($request['mark'] ?? '')));
 
             return $result['ok'] ? ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id'])), 'task_id' => $result['task_id'])) : ws_action_error($result['error']);
 

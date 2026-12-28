@@ -2205,7 +2205,7 @@
                 input.disabled = true;
                 input.closest('li').classList.add('is-busy');
 
-                ctx.h.api('ws_task_tick', { task_id: ctx.task.id, item: item, checked: input.checked ? 1 : 0 }).then(function (data) {
+                ctx.h.api('ws_task_tick', { task_id: ctx.task.id, item: item, mark: input.getAttribute('data-ws-item-mark') || '', checked: input.checked ? 1 : 0 }).then(function (data) {
                     if (stillShown(ctx.drawer, ctx.task.id)) {
                         redraw(ctx, data.task, { focus: 'tick-' + item });
                     }
@@ -2226,6 +2226,7 @@
     function subTasks(ctx, container) {
         Array.prototype.forEach.call(container.querySelectorAll('[data-ws-item-task]'), function (button) {
             var item = parseInt(button.getAttribute('data-ws-item-task'), 10);
+            var box = button.closest('li') ? button.closest('li').querySelector('[data-ws-item-mark]') : null;
 
             button.setAttribute('data-ws-tr-key', 'item-task-' + item);
             button.addEventListener('click', function (event) {
@@ -2239,7 +2240,7 @@
                 button.disabled = true;
                 button.closest('li').classList.add('is-busy');
 
-                ctx.h.api('ws_task_item_task', { task_id: ctx.task.id, item: item }).then(function (data) {
+                ctx.h.api('ws_task_item_task', { task_id: ctx.task.id, item: item, mark: box ? box.getAttribute('data-ws-item-mark') : '' }).then(function (data) {
                     if (stillShown(ctx.drawer, ctx.task.id)) {
                         redraw(ctx, data.task, { focus: 'tick-' + item });
                     }
