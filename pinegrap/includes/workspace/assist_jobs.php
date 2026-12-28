@@ -478,6 +478,18 @@ function ws_assist_memory_entries($actor, $memory)
 }
 
 /**
+ * The prompt's line of the kinds a job looks up. Pure.
+ *
+ * @param array $readable type => label
+ * @return string
+ */
+function ws_assist_reads_line($readable)
+{
+    return empty($readable) ? '- No kind of record can be looked up in this job: read with the tools you were given.'
+        : '- Records of these kinds can be looked up with search_records and read with read_record: ' . implode(', ', array_keys($readable)) . '. Read a record before you propose a change to it; never guess an id.';
+}
+
+/**
  * The job's system prompt: who the assistant is, the job's rules and its
  * tools, then the rules every prompt ends with. Nothing in it changes from
  * one turn of a job to the next (no moment, no count of changes left: the
@@ -485,7 +497,7 @@ function ws_assist_memory_entries($actor, $memory)
  * starts with the same bytes and the provider reads them from its cache.
  *
  * @param array $asker    the run's actor
- * @param array $readable ws_ai_readable_types()
+ * @param array $readable the kinds the job may read (ws_assist_job_readable())
  * @param bool  $list     a turn of a list: one record, given in the brief
  * @return string
  */
@@ -495,7 +507,7 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
         '',
         'The job:',
         '- You are doing a job of an automated flow of this site, in its name. Nobody reads along while you work: the instruction in the first message says what to do with the site\'s records.',
-        '- Records of these kinds can be looked up with search_records and read with read_record: ' . (empty($readable) ? 'none' : implode(', ', array_keys($readable))) . '. Read a record before you propose a change to it; never guess an id.',
+        ws_assist_reads_line($readable),
         '- Calls for the same record make one change; the end of the first message says how many may still be proposed.',
         '- You only propose; the job\'s permissions decide what becomes of each change, and the site writes it beside your answer. Never write that something was changed, nor that it waits or needs a person\'s approval: say what you propose and why.',
         '- When a record needs a person\'s choice before it can be changed, call ask_question about it with up to ' . WS_ASSIST_CHOICES_MAX . ' short choices, and propose nothing for that record.',
@@ -636,11 +648,13 @@ function ws_assist_tools($types, $changes = null)
         $tool('fail', 'Give the job up, saying why.', array(
             'reason' => array('type' => 'string'),
         ), array('reason')),
-        $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names.', array(
+        // An enum with nothing in it is no valid schema: a job that reads no
+        // kind of record gets none of the tools that name one.
+        !$types ? null : $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names.', array(
             'type'  => array('type' => 'string', 'enum' => array_merge(array('all'), $types)),
             'query' => array('type' => 'string'),
         ), array('type', 'query')),
-        $tool('read_record', 'Read one record: its state and its fields as they are now.', array(
+        !$types ? null : $tool('read_record', 'Read one record: its state and its fields as they are now.', array(
             'type' => array('type' => 'string', 'enum' => $types),
             'id'   => array('type' => 'integer'),
         ), array('type', 'id')),
@@ -669,7 +683,7 @@ function ws_assist_tools($types, $changes = null)
             'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), array('page', 'words')) : null,
-        $tool('ask_question', 'Ask a person for their choice about one record.', array(
+        !$types ? null : $tool('ask_question', 'Ask a person for their choice about one record.', array(
             'type'     => array('type' => 'string', 'enum' => $types),
             'id'       => array('type' => 'integer'),
             'question' => array('type' => 'string'),
@@ -2095,7 +2109,7 @@ function ws_assist_start($row, $asker, $logs = true)
 
     $state = array(
         'messages'    => array(
-            array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), (bool) $item)),
+            array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_assist_job_readable($row, ws_ai_readable_types($asker)), (bool) $item)),
             array('role' => 'user', 'content' => ($rules ? implode("\n", $rules) . "\n" : '') . $brief . "\n\n" . ws_assist_cap_line($changes_max)),
         ),
         'proposals'   => array('changes' => array()),
