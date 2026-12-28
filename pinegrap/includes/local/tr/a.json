@@ -4149,6 +4149,7 @@
     "A short link has this name, but its page or file was deleted: give it a new destination.": "Bu ada sahip bir kısa bağlantı var, ancak sayfası ya da dosyası silindi: ona yeni bir hedef verin.",
     "A short link in the Recycle Bin has this name: restore it, or delete it for good, in the File Manager.": "Geri Dönüşüm Kutusu'ndaki bir kısa bağlantı bu adı taşıyor: Dosya Yöneticisi'nde geri yükleyin ya da kalıcı olarak silin.",
     "A short link to a page, product or file has this name; it is changed on its own screen.": "Bu ad bir sayfaya, ürüne ya da dosyaya giden bir kısa bağlantıda; o bağlantı kendi ekranında değiştirilir.",
+    "A short link whose destination type is {var:1} does not use {var:2}. Give destination_type with it, or leave it out.": "Hedef türü {var:1} olan bir kısa link {var:2} alanını kullanmaz. destination_type değerini de verin ya da bu alanı çıkarın.",
     "A short list is not a cold one. Many couples invite the rest to a relaxed party after the honeymoon.": "Kısa bir liste soğuk bir liste değildir. Pek çok çift diğerlerini balayından sonra rahat bir partiye davet eder.",
     "A short menu that changes with the market": "Pazarla birlikte değişen kısa bir menü",
     "A short menu that changes with the market: fish from the harbour, vegetables from the garden and wines from the hills behind the bay.": "Pazara göre değişen kısa bir menü: limandan balık, bahçeden sebze ve koyun ardındaki tepelerden şarap.",
