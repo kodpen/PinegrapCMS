@@ -410,6 +410,7 @@
     "Identity": "Identität",
     "If": "Wenn",
     "If Contact Group": "Wenn Kontaktgruppe",
+    "If I read a post by a visitor, an application, an import or a design template, or one whose author is not known, what I publish waits for you, unless I may publish after reading the web. Have your team write such a post anew, and it counts as the site's own.": "Wenn ich einen Beitrag lese, der von einem Besucher, einer Anwendung, einem Import oder einer Designvorlage stammt oder dessen Verfasser nicht bekannt ist, wartet auf Sie, was ich veröffentliche, es sei denn, ich darf nach dem Lesen im Web veröffentlichen. Lassen Sie Ihr Team einen solchen Beitrag neu schreiben, dann zählt er als eigener Text der Website.",
     "If Secure Mode is already enabled and the site is unreachable, you do not need to edit the database. Add the line below to your config file to release the redirect loop, then load this page again.": "Wenn der sichere Modus bereits aktiviert und die Website nicht erreichbar ist, müssen Sie die Datenbank nicht bearbeiten. Fügen Sie die folgende Zeile in Ihre Konfigurationsdatei ein, um die Weiterleitungsschleife zu lösen, und laden Sie diese Seite dann neu.",
     "If User has already submitted form in the past, then show": "Wenn der Benutzer das Formular bereits früher gesendet hat, dann anzeigen",
     "If a Fediverse account was given when the erasure began, erase it by its own address too.": "Wurde zu Beginn der Löschung ein Fediverse-Konto angegeben, löschen Sie es auch über seine eigene Adresse.",

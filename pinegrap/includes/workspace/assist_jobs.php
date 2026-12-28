@@ -2372,13 +2372,18 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         return $articles;
     }
 
+    $judged = false;
+
     if (ws_outside_words_tool($name, (array) $args)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
 
         // What the Site keeper itself wrote, or only staff did, is not from outside.
-        if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
+        // Which posts a home gives is known once they are read (below).
+        $judged = ws_keeper_posts_judged($job, $name);
+
+        if (!$judged && !ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
             $listed = ws_keeper_after_web_reads($job, $name, (array) $args);
             ws_outside_words_mark($job, !$listed, $listed && (($args['source'] ?? '') === 'list'));
         }
@@ -2727,6 +2732,13 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                     pg_site_content_narrow(null);
                 }
             }
+
+            // Before the assistant has them: one of another hand marks the run.
+            if ($judged && empty($read['error']) && !ws_keeper_posts_inside($state['posts_read'] ?? null)) {
+                ws_outside_words_mark($job);
+            }
+
+            unset($state['posts_read']);
 
             return ($narrowed && empty($read['error'])) ? array('listed' => WS_KEEPER_SITE_LISTED) + (array) $read : $read;
     }
