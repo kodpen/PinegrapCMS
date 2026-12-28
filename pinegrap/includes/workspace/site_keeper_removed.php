@@ -533,6 +533,13 @@ function ws_keeper_removed_sweep($now)
         ws_keeper_removed_flows_empty($keeper);
         ws_keeper_removed_notebook_delete($keeper);
 
+        // The mails that waited to be seen, with their duties' names.
+        $seen = json_decode((string) pg_config_text('ws_site_keeper_seen'), true);
+
+        if (is_array($seen) && ((int) ($seen['keeper'] ?? 0) === $keeper['id'])) {
+            pg_config_text_save('ws_site_keeper_seen', '');
+        }
+
         // What its runs noted for the single wakes they set.
         if (pg_schema_has('ws_site_keeper_wakes')) {
             db_q("UPDATE ws_site_keeper_wakes SET note = '' WHERE keeper_id = ?", array($keeper['id']));
@@ -600,6 +607,8 @@ function ws_keeper_removed_flows_empty($keeper)
             // One row a wake, each with a sentence on every start it made.
             db_q("UPDATE ws_scheduled_runs SET detail = '' WHERE action_id IN (SELECT id FROM ws_scheduled_actions WHERE flow_id IN (" . $of . "))", array());
             db_q("UPDATE ws_scheduled_actions SET name = '' WHERE flow_id IN (" . $of . ")", array());
+            // What a person told it stands in the run's context, the duty's name too.
+            db_q("UPDATE ws_flow_runs SET context = '{}' WHERE flow_id IN (" . $of . ")", array());
             db_q("UPDATE ws_flows SET name = '', draft = NULL WHERE id IN (" . $of . ")", array());
         }
     }

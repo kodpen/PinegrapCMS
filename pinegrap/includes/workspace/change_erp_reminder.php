@@ -122,6 +122,7 @@ function ws_erp_reminder_read($account_id, $names_orders = false)
  */
 function ws_erp_reminder_figures($documents, $mailed)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $sums = array();
     $named = array();
 
@@ -259,6 +260,8 @@ function ws_erp_reminder_send($account_id, $seen)
     if ($why !== '') {
         return $fail($why);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
     // The run's own lock, held for the one mail: its schedule is not moved.
     if (!pg_cron_claim('erp_overdue_job', 120)) {

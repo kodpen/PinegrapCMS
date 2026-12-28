@@ -221,3 +221,23 @@ function test_api_leads_customer_score_fields()
 	pg_assert_same('integer?', $schema['interest_score']);
 	pg_assert_same('string[]', $schema['topics']);
 }
+
+// A visit recorded between two pages stands above the cursor: no row comes
+// twice. Rows of one second are told apart by how many were given.
+function test_api_lead_journey_pages_hold_while_a_visit_is_added()
+{
+	$row = function ($id, $at) { return array('id' => $id, 'at' => $at); };
+	$rows = array($row(5, 500), $row(4, 400), $row(3, 400), $row(2, 400), $row(1, 100));
+
+	$first = api_lead_journey_page($rows, null, 2);
+	pg_assert_same(array(5, 4), array_column($first['page'], 'id'));
+
+	array_unshift($rows, $row(6, 600));
+	$second = api_lead_journey_page($rows, $first['next'], 2);
+	pg_assert_same(array(3, 2), array_column($second['page'], 'id'));
+
+	$third = api_lead_journey_page($rows, $second['next'], 2);
+	pg_assert_same(array(1), array_column($third['page'], 'id'));
+	pg_assert_same(null, $third['next']);
+	pg_assert_same(array('page' => array(), 'next' => null), api_lead_journey_page(array(), $first['next'], 2));
+}

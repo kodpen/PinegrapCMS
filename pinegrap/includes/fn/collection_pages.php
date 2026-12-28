@@ -248,16 +248,17 @@ function pg_coll_pages_page_fields($name, $title, $folder, $tree, $draft)
 /**
  * The folder collections' pages are kept in, from the folders directly
  * under the top folder: the first with one of the names $names and private
- * access that is not in the recycle bin, else 0. Pure.
+ * access that is neither in the recycle bin nor the Drafts folder, else 0.
+ * Pure.
  *
  * @param array  $rows   folder_id, folder_name, folder_parent, folder_access_control_type
  * @param string[]|string $names pg_lang_wordings('Content collections'): the
  *                       panel may have spoken another language when it was made
  * @param int    $root   the top folder's id
- * @param array  $binned folder ids in the recycle bin
+ * @param array  $off    pg_page_off_site_folder_ids()
  * @return int
  */
-function pg_coll_pages_folder_pick($rows, $names, $root, $binned)
+function pg_coll_pages_folder_pick($rows, $names, $root, $off)
 {
     $found = 0;
 
@@ -265,7 +266,7 @@ function pg_coll_pages_folder_pick($rows, $names, $root, $binned)
         $id = (int) $row['folder_id'];
 
         if ((int) $row['folder_parent'] !== (int) $root || !in_array((string) $row['folder_name'], (array) $names, true)
-            || (string) $row['folder_access_control_type'] !== 'private' || in_array($id, (array) $binned, true)) {
+            || (string) $row['folder_access_control_type'] !== 'private' || in_array($id, (array) $off, true)) {
             continue;
         }
 
@@ -292,17 +293,17 @@ function pg_coll_pages_folder_name_key()
 /**
  * The folder the site's collection pages already sit in, from the folders
  * directly under the top folder: the private one, not in the recycle bin,
- * holding the most collection pages (a tie goes to the older folder), else
- * 0. Its name does not count, so a site whose folder was made under an
+ * nor the Drafts folder, holding the most collection pages (a tie goes to
+ * the older folder), else 0. Its name does not count, so a site whose folder was made under an
  * older name, in another language or renamed by hand keeps one folder. Pure.
  *
  * @param array $rows   folder_id, folder_parent, folder_access_control_type,
  *                      collection_pages (how many collection pages it holds)
  * @param int   $root   the top folder's id
- * @param array $binned folder ids in the recycle bin
+ * @param array $off    pg_page_off_site_folder_ids()
  * @return int
  */
-function pg_coll_pages_folder_by_pages($rows, $root, $binned)
+function pg_coll_pages_folder_by_pages($rows, $root, $off)
 {
     $found = 0;
     $most = 0;
@@ -312,7 +313,7 @@ function pg_coll_pages_folder_by_pages($rows, $root, $binned)
         $count = (int) $row['collection_pages'];
 
         if ((int) $row['folder_parent'] !== (int) $root || (string) $row['folder_access_control_type'] !== 'private'
-            || $count <= 0 || in_array($id, (array) $binned, true)) {
+            || $count <= 0 || in_array($id, (array) $off, true)) {
             continue;
         }
 
@@ -343,7 +344,9 @@ function pg_coll_pages_folder_id()
         return 0;
     }
 
-    $binned = pg_recycle_bin_folder_ids();
+    // The Drafts folder keeps pages on their way to the site, whatever kind
+    // they are, and the bin the deleted ones: neither is the collections'.
+    $off = pg_page_off_site_folder_ids();
 
     if (pg_coll_ready()) {
         $rows = db_items("SELECT folder.folder_id, folder.folder_parent, folder.folder_access_control_type,
@@ -353,7 +356,7 @@ function pg_coll_pages_folder_id()
             INNER JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id AND custom_form_pages.collection = 1
             WHERE folder.folder_parent = '$root' AND folder.folder_access_control_type = 'private'
             GROUP BY folder.folder_id, folder.folder_parent, folder.folder_access_control_type");
-        $id = pg_coll_pages_folder_by_pages($rows, $root, $binned);
+        $id = pg_coll_pages_folder_by_pages($rows, $root, $off);
 
         if ($id > 0) {
             return $id;
@@ -364,7 +367,7 @@ function pg_coll_pages_folder_id()
     $names = pg_lang_wordings('Content collections');
     $rows = db_items("SELECT folder_id, folder_name, folder_parent, folder_access_control_type FROM folder
         WHERE folder_parent = '$root' AND folder_name IN ('" . implode("', '", array_map('e', $names)) . "') AND folder_access_control_type = 'private'");
-    $id = pg_coll_pages_folder_pick($rows, $names, $root, $binned);
+    $id = pg_coll_pages_folder_pick($rows, $names, $root, $off);
 
     if ($id > 0) {
         return $id;
@@ -381,6 +384,42 @@ function pg_coll_pages_folder_id()
     }
 
     return max(0, $id);
+}
+
+/**
+ * Whether a folder keeps a collection's page closed to visitors: private by
+ * its own setting or its nearest parent's, and neither in the recycle bin
+ * nor the Drafts folder. Pure.
+ *
+ * @param array $rows   folder_id => folder_id, folder_parent, folder_access_control_type
+ * @param int   $folder
+ * @param array $off    pg_page_off_site_folder_ids()
+ * @return bool
+ */
+function pg_coll_pages_folder_keeps($rows, $folder, $off)
+{
+    $folder = (int) $folder;
+
+    return ($folder > 0) && isset($rows[$folder]) && !in_array($folder, array_map('intval', (array) $off), true)
+        && (pg_folder_access_resolve($rows, $folder, 0) === 'private');
+}
+
+/**
+ * pg_coll_pages_folder_keeps() for a stored folder. The rows are read now:
+ * the request's own copy may be older than a folder made in it.
+ *
+ * @param int $folder
+ * @return bool
+ */
+function pg_coll_pages_folder_kept($folder)
+{
+    $rows = array();
+
+    foreach ((array) db_items("SELECT folder_id, folder_parent, folder_access_control_type FROM folder") as $row) {
+        $rows[(int) $row['folder_id']] = $row;
+    }
+
+    return pg_coll_pages_folder_keeps($rows, $folder, pg_page_off_site_folder_ids());
 }
 
 /**
@@ -606,6 +645,19 @@ function pg_coll_pages_make($req, $user)
     }
 
     $page_id = (int) $saved['page_id'];
+
+    // The collection's page is made only where visitors cannot open it: one
+    // the save put anywhere else is taken back, with its widget.
+    if ($what === 'collection' && !pg_coll_pages_folder_kept((int) db_value("SELECT page_folder FROM page WHERE page_id = '$page_id' LIMIT 1"))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_bin.php');
+        pg_delete_page_record($page_id, $user);
+        pg_page_revisions_forget($page_id);
+        log_activity(lang(array('string' => 'page ({var:1}) was deleted', 'vars' => array($name))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+        db("DELETE FROM shared_components WHERE id = '$sid' LIMIT 1");
+
+        return $fail(lang('The collection was not made: its page could not be put in a private folder.'), '');
+    }
+
     pg_audit_record('create', 'shared_components', $sid);
 
     if ($what === 'collection') {

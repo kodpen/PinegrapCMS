@@ -39,6 +39,12 @@ function ws_change_card_sees($viewer, $type, $right, $row)
         return false;
     }
 
+    if (($type === 'order') && ((string) $row['action'] === 'paid')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_part_paid.php');
+
+        return !ws_order_part_paid_hidden($viewer, $row);
+    }
+
     if (($type !== 'erp_invoice') || ((string) $row['action'] !== 'payment')) {
         return true;
     }

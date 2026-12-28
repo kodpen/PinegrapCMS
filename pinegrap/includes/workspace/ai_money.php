@@ -559,7 +559,7 @@ function ws_ai_money_rows($answer)
 function ws_ai_money_card($type, $fields, $types = null, $record_id = 0)
 {
     // A payment by the rows of its card (change_erp_payment.php).
-    if (($type === 'erp_invoice') && in_array('cash_account_id', array_column($fields, 'name'), true)) {
+    if (in_array($type, array('erp_invoice', 'order'), true) && in_array('cash_account_id', array_column($fields, 'name'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
 
         return ws_erp_payment_told($fields);

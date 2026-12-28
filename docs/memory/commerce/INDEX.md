@@ -160,6 +160,7 @@
 - calendar-close-a-day.md: "Close this day" on the Calendars screen: a day's dates removed in slices, one message a buyer for all their dates, what a half-finished closing keeps and how it goes on, the rights, the figures
 - calendar-close-day-proposed.md: Closing a calendar day as a change card (kind calendar_day) an assistant or an application proposes: who presses, what the card names, a long closing, the flows [decision: here]
 - calendar-event-ics.md: The .ics file a calendar event view page answers with ?icalendar=true: escaping, folding, all-day dates, the zone of the times, the UID and SEQUENCE a moved event keeps.
+- calendar-event-names.md: Two calendar events of one name (a film at 16:00 and at 20:30) told apart where one is chosen or reported by name: hour, first date, number; the screens that use it
 - calendar-reserve-occurrence.md: Which occurrence of a calendar event a visitor may reserve through reserve_calendar_event.php, why a posted number is checked, and when a series with shared places leaves the cart
 - calendar-separate-places-locked.md: Edit Event's "Manage Reservations Separately" switch cannot change while a placed order holds places of the event (#18560): what counts as sold, what the screen shows, what was left
 - campsite-summer-hunt.md: Bug hunt of a campsite's summer (2026-12-28, #22678): stays by the night, the levy and the meter on the bill, the kiosk, season guests; the ways the product has, fixed, read clean, left
@@ -754,7 +755,7 @@
 - order-currency-screens.md: How an order's screens, e-mails, list and API print the currency the order is kept in [decision: decisions-made-product-379.md]
 - order-delete.md: What deleting an order removes (delete_order.php, the only delete of a placed order), the stock it puts back and the question before it, the legal document copies, who calls it [decision: here]
 - order-discount-charged-today.md: Order discount vs recurring lines not charged today: the cap at today's subtotal (pg_order_charged_discount), which lines are charged, why the cap sits in apply_offers_to_cart()
-- order-discount-donation-callers.md: Every place that shares an order discount over the lines and how it leaves a donation out (invoice, legal documents, exports, returns, commission), and how a new place does it
+- order-discount-donation-callers.md: Every place that shares an order discount over the lines and how it leaves a donation out (invoice, legal documents, exports, returns, commission), and how a new place does it [decision: decisions-made-product-450.md]
 - order-discount-donation.md: An order discount is not taken off a donation: what it is worked out from, which lines share it for the tax, how an order placed before the rule is told apart, the functions to call (#18750) [decision: here]
 - order-documents-address.md: How the site's order documents (Order Summary widget, its e-mail, the recipients list, the legal documents) print the district and the country, and the starter's payment and arrival date labels
 - order-documents-given-by-staff.md: Contract, pre-information and KVKK consent accepted by staff in a "Log in as User" session (#20751): order_documents.source and consent_log say panel, no IP; who the staff was [decision: here]
@@ -1323,7 +1324,7 @@
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
 - shop-search-name-first.md: The order of the shop's own search (Catalog widget, classic catalog page): the typed text in the name comes before the text elsewhere; which name is read, what wins over it
 - shop-search-translated-page.md: Catalog widget search on a page served in another language: it finds the words the page shows, beside the source's words and codes; which texts, out of date translations, cost
-- shop-walks-left-untried-hunt.md: Hunt (2026-12-28, #22889) of the lines the shop walks of 25 to 28 December left untried or only read: which line of which file was run, how it came out, what was fixed, what is still untried
+- shop-walks-left-untried-hunt.md: Hunt (2026-12-28, #22889) of the lines the shop walks of 25 to 28 December left untried or only read: which line of which file was run, how it came out, what was fixed, what is still untried [decision: decisions-made-product-450.md]
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
 - short-link-designed-product-page.md: Which pages a short link to a product or product group may open (old catalog types, designed pages with the Catalog or Catalog Detail widget), the save check, the note when none fits
 - short-link-list-paging.md: The Short Links list is read by the server 100 rows at a time (list_table_rows): its source, what the search finds in SQL, how each column sorts, what still covers every link
@@ -1487,6 +1488,7 @@
 - timed-entry-hunt.md: Bug hunt of timed-entry tickets (2026-12-28, #22438), from the day and hour to the door: an oversold kind without a bell, a return that listed tickets a reservation had lost, what was read clean
 - timed-entry-tickets.md: Timed entry for a museum, a tour or a venue, start here: kinds of ticket sharing an event's places, a moved date, the door's day, a closed day; which file holds what, TT1 to TT9 with PRs, left out [decision: decisions-made-schema-112.md]
 - to-ship-count-speed.md: How the To ship count and the quick filter counts of All Orders are read over a million orders: which rows, in which order, the figures, why it still takes seconds and why no index helps
+- tool-library-hunt.md: Bug hunt of a tool and toy library that lends to its members (PR #22951): membership, bookings with a deposit, the ERP's held deposit, one member's file and erasure [decision: decisions-made-product-439.md, decisions-made-product-444.md]
 - town-cinema-hunt.md: Bug hunt of a town cinema's week (#22781): a school that came with fewer, two showings of one film, a showing cancelled, after midnight; fixed, clean, left
 - tr-district-carriers.md: What sends and writes ship_tos.district (#3654): the four Turkish carrier drivers (district first, city fallback), the needs-district hook, the n11 and Trendyol imports [decision: decisions-made-product-12.md]
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]

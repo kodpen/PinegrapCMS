@@ -19,9 +19,9 @@ description: Bug hunt over one year of a trade customer who buys on account and 
 - Reminders: each overdue invoice told once, a second run says nothing.
 
 ## What was left?
-- The credit a return leaves on a paid invoice stays in that invoice's allocation; a later invoice reads overdue at a balance of 0 until somebody frees it (`erp-free-over-allocated.md`, #19117).
-- The late fee's default start is the first day of the fiscal year, so the past year's days drop out (#19119); the panel names them (`erp-late-fee-left-out-days.md`).
-- My Invoices says "Paid" of an invoice returned in full and never paid (#19120).
+- The credit a return leaves on a paid invoice stays in that invoice's allocation; a later invoice reads overdue at a balance of 0 until somebody frees it: `erp-free-over-allocated.md` says how (#19117 is closed).
+- The late fee's default start is the first day of the fiscal year, so the past year's days drop out; the panel names them (`erp-late-fee-left-out-days.md`).
+- My Invoices said "Paid" of an invoice returned in full and never paid: fixed, `erp-storefront-hunt.md`.
 - Not tried: a real mail server, SMS, an e-document provider, orders typed on the counter sale screen.
 
 Tests: `tests/erp_storefront_balance_test.php`, `tests/erp_api_account_balance_test.php`, `tests/erp_reconciliation_fc_side_test.php`, `tests/erp_receipt_form_test.php`.

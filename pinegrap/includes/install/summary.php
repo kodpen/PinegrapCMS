@@ -5,8 +5,8 @@
  * The installer's Summary step: the choices as rows, each with Change that
  * returns to its step (a restored backup in place of the design and without
  * a country), the currency and the time zone the country brings, the
- * notice that the tables are reset, the question about an existing site,
- * and the foot that takes the primary Install. The run's progress and
+ * notice that the tables are reset, the problem report's question, the one
+ * about an existing site, and the foot that takes the primary Install. The run's progress and
  * result are put under it by the page (#pg_run_area).
  *
  * @author      Erdal Güral (Kodpen)
@@ -31,8 +31,9 @@ function pg_install_ui_summary_row($id, $step, $tone, $icon, $name, $hidden = fa
         . '</div>';
 }
 
-// $reinstall is the existing site's question, $run the progress area.
-function pg_install_ui_summary_step($reinstall, $run)
+// $reinstall is the existing site's question, $run the progress area, $report
+// the problem report's question (pg_install_problem_report_html()).
+function pg_install_ui_summary_step($reinstall, $run, $report = '')
 {
     $body = '<div class="pg-card-inner pg-install-review">'
         . pg_install_ui_summary_row('pg_review_language', 1, 'blue', 'bi-translate', lang('Language'))
@@ -46,6 +47,7 @@ function pg_install_ui_summary_step($reinstall, $run)
         . '</div>'
         . '<p class="pg-field-help d-none" id="pg_review_currency_note" data-codes="' . h(implode(' ', pg_currency_thousandths_codes())) . '">' . h(pg_currency_thousandths_note()) . '</p>'
         . '<p class="pg-field-help pg-install-reset-note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ' . h(lang('The installation resets the Pinegrap tables in the database that you entered. If you are restoring an existing site, it is recommended that you make a backup first.')) . '</p>'
+        . $report
         . $reinstall
         . '<div class="d-none" id="pg_design_prepare"></div>';
 
