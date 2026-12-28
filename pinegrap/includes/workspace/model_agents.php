@@ -1354,6 +1354,24 @@ function ws_model_key_hidden($text, $key)
 }
 
 /**
+ * The words of a model assistant's answer, with a line after them when they
+ * were cut off at the length an answer may have: half an answer otherwise
+ * reads as the whole one.
+ *
+ * @param string $text     the answer's words
+ * @param array  $response ws_ai_http()
+ * @return string
+ */
+function ws_model_cut_told($text, $response)
+{
+    if (!ws_model_running() || ((string) ($response['json']['choices'][0]['finish_reason'] ?? '') !== 'length')) {
+        return $text;
+    }
+
+    return rtrim((string) $text) . "\n\n" . lang('The answer was cut off here: it reached its length limit.');
+}
+
+/**
  * What follows an answer of a model assistant without a word or a call.
  * Every further call is paid for: thinking that used up the length is asked
  * once more with more room, an answer the provider withheld is not asked

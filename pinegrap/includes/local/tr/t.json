@@ -2917,6 +2917,7 @@
     "The answer to {var:1} is not the address of a video of these services: {var:2}.": "{var:1} alanının yanıtı şu hizmetlerden birindeki bir videonun adresi değil: {var:2}.",
     "The answer to {var:1} must be sent as {var:2}.": "{var:1} yanıtı {var:2} biçiminde gönderilmeli.",
     "The answer to “{var:1}” does not fit the column “{var:2}”: {var:3}": "“{var:1}” yanıtı “{var:2}” sütununa uymuyor: {var:3}",
+    "The answer was cut off here: it reached its length limit.": "Yanıt burada kesildi: uzunluk sınırına ulaştı.",
     "The answer was cut short: the plan came out too long for this many pages.": "Cevap yarıda kesildi: plan bu kadar sayfa için fazla uzun çıktı.",
     "The answer was cut short: the sketch came out too long. Try again with a shorter description.": "Cevap yarıda kesildi: taslak fazla uzun çıktı. Daha kısa bir açıklamayla yeniden deneyin.",
     "The answer was cut short: the texts came out too long. Try again with fewer boxes.": "Cevap yarıda kesildi: metinler fazla uzun çıktı. Daha az kutuyla yeniden deneyin.",

@@ -2108,6 +2108,8 @@ function ws_ai_step($row)
             return 'step';
         }
 
+        $text = function_exists('ws_model_cut_told') ? ws_model_cut_told($text, $response) : $text;
+
         // An answer in plain words says no more steps follow; a leave given
         // for its job applies its changes all the same.
         ws_talk_job_settle($row);
@@ -2905,6 +2907,8 @@ function ws_ai_final($row, $state, $model)
         ws_ai_finish_fail($row, ws_ai_loop_sentence('unfinished'));
         return 'done';
     }
+
+    $text = function_exists('ws_model_cut_told') ? ws_model_cut_told($text, $response) : $text;
 
     if (!empty($state['proposals']['pages']) && empty($state['design']) && ws_design_ai()) {
         $text = pg_design_ai_channel_words($text);

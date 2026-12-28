@@ -84,3 +84,19 @@ function test_workspace_model_nothing_said_with_no_reason_is_asked_twice_more()
 	pg_assert_same(array('step', 'step', 'done'), $left['steps'], 'three calls in all');
 	pg_assert_same(array('Mira could not finish the answer.'), $left['ended']);
 }
+
+// An answer cut at its length read as whole: it now says so itself.
+function test_workspace_model_nothing_said_cut_answer_says_so()
+{
+	$note = 'The answer was cut off here: it reached its length limit.';
+	$cut = workspace_model_nothing_said_run(array(workspace_model_nothing_said_answer('length', 'Order 12 is late, order 14 is')));
+
+	if ($cut === null) {
+		return;
+	}
+
+	pg_assert_same(array("Order 12 is late, order 14 is\n\n" . $note), $cut['ended'], 'the words, then the note');
+
+	$whole = workspace_model_nothing_said_run(array(workspace_model_nothing_said_answer('stop', 'Order 12 is late.')));
+	pg_assert_same(array('Order 12 is late.'), $whole['ended'], 'a whole answer has none');
+}

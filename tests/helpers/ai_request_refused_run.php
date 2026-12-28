@@ -141,6 +141,8 @@ require PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/message_refs.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/ai_product_pictures.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php';
+require PG_FUNCTIONS_DIR . '/includes/workspace/ai_files.php';
+require PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_leave.php';
 
 $agent = refused_stand::$in['agent'] ?? null;
 ws_model_running($agent);
