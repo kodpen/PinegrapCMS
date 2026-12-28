@@ -332,6 +332,7 @@ function pg_sw_list_order_sources()
                 array('__subscription_status', lang('Status (raw text)')),
                 array('__subscription_status_label', lang('Status')),
                 array('__subscription_tone', lang('Status colour (warning, success or secondary)')),
+                array('__subscription_quantity', lang('Quantity')),
                 array('__subscription_next', lang('Next charge or the last day')),
                 array('__subscription_price', lang('Price change notice')),
                 array('__subscription_card', lang('Card')),

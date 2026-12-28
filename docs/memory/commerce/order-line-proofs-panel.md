@@ -22,8 +22,8 @@ module: order_proof_panel, order_proof_ship
 - Labels: Create Label, bulk, automatic, API (409 `proof_not_approved`), a marketplace's label. The automatic label counts its days from the approval.
 - Pick waves and Pack leave the address out; one already in a wave is taken out ("Waits for its proof, taken out"); Pack says why.
 - ShipWorks: the order is not in the feed; `updateshipment` answers error 8. A version and an answer move `orders.last_modified_timestamp`, so the feed finds the order again.
-- No door: a delivery note, which leaves the line off (`erp/erp-waybill-in-parts.md`).
-- Nor a marketplace that reports the package shipped: it is recorded.
+- A delivery note: [[order-line-proofs-delivery-note]].
+- No door: a marketplace that reports the package shipped: it is recorded.
 
 ## How is it shipped all the same?
 - The shipment card's "Ship it all the same" takes a reason for Save, "Mark as shipped" and Create Label of that address, in that request only (`pg_order_proof_ship_release()`); the activity log gets it. With a reason the "pack is checked" switch does not hold the label, as Pack does not open the address.

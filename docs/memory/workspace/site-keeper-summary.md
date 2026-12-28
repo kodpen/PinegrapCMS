@@ -16,6 +16,7 @@ module: system_status
 ## Where do the figures come from?
 - From `ws_assist_jobs` of the keeper's number, by duty (`node_id` is `d_` and the plan's key), never from an assistant's text. "Try" jobs count nowhere.
 - Runs: jobs that began in the period (`runs`), so one whose changes wait for a person counts at once; counted at their end, three runs that each made a page read "1 run, 3 waiting", and a duty that only proposes "Did not run". Changes, tokens, the average and what was not done: jobs that ended in it (`ended`). "Waits for you": changes pending now, so one a person accepted is not in it.
+- A duty without a run gets its row from `ws_keeper_figures_none()`, never from a list of keys written by hand.
 - Refused: `refused` lines of the job's log and web addresses off the list. They are counted in the text of the log; a title that holds the same words has its quotes escaped and is not counted.
 - "Not done": the refusals, failures, "A person said no", and why a run stopped (its last `stopped` line, said by `ws_assist_card_stop_reason()`).
 - A duty whose runs spend more on average than the figure the person was shown (`tokens_run`) is named with both numbers.

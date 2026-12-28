@@ -983,6 +983,24 @@ function ws_memory_row($id)
 }
 
 /**
+ * Takes an entry in hand: whoever reads it to write it back (a person's save
+ * on the Memory screen, a job's working note, an application's correction)
+ * waits for the one before, or the later write would put back the text it
+ * had read. GET_LOCK names belong to the whole database server, hence the
+ * database. After five seconds it goes on without the lock.
+ *
+ * @param int  $id
+ * @param bool $held false gives it back
+ * @return void
+ */
+function ws_memory_in_hand($id, $held = true)
+{
+    $lock = "CONCAT('pg_ws_memory_', MD5(CONCAT(DATABASE(), ':', " . (int) $id . ")))";
+
+    db_value($held ? ("SELECT GET_LOCK(" . $lock . ", 5)") : ("SELECT RELEASE_LOCK(" . $lock . ")"));
+}
+
+/**
  * A memory's entries, pinned first and then the newest: a channel's, the
  * general memory's, or one person's own, which no other list holds.
  *

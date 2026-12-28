@@ -291,6 +291,11 @@ function ws_order_document_plan($action, $state, $facts, $values)
             return $no($now['reason'], $cancelled ? 'order_cancelled' : '');
         }
 
+        // Another address may be next, but this one waits for a proof.
+        if (!empty($rows[$address]['held'])) {
+            return $no(erp_waybill_units_held_text($rows[$address]['held']));
+        }
+
         return (($address > 0) && ((int) $turn > 0) && ((int) $turn !== $address)) ? $no($now['reason'], 'waybill_turn') : $yes((string) $now['action']);
     }
 

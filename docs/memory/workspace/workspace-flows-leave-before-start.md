@@ -8,7 +8,7 @@ description: A leave event that comes while a flow's start still waits in the qu
 
 ## What happens now?
 - `ws_flow_anchor_start()` asks `ws_flow_leave_before_start()` once the run is written and before a box of it is ready: an event taken from then on finds the run itself, and no box can be claimed meanwhile.
-- It reads `ws_events_in` rows with a higher id than the event that started the run (the number in `_event` of the start's payload), only of the events the version's rules name, taken or not, at most 1000 (`WS_FLOW_LEAVE_MISSED`), with the contacts of their orders and forms in one query a table.
+- It reads `ws_events_in` rows with a higher id than the event that started the run (the number in `_event` of the start's payload), only of the events the version's rules name, taken or not, at most 1000 (`WS_FLOW_LEAVE_MISSED`), with the contacts of their orders, forms and bookings read together.
 - The match is the ordinary one: `ws_flow_leave_rule()` and `ws_flow_leave_subjects()`. Another customer's or record's event, a box's own event (`_depth`) and the starting event itself end nothing.
 - The run ends through `ws_flow_run_leave()`; its first boxes are written as skipped with "The run left the flow: ...", so history, figures and the `workspace.flow.run.left` webhook are those of any left run.
 - A flow with no leave rule, or a run about nothing, reads nothing.

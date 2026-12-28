@@ -157,3 +157,22 @@ function test_privacy_coming_card()
 	pg_assert_contains('pg_privacy_coming_card(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/privacy_erase.php'), 'the erasure screen');
 	pg_assert_contains("\$gathered['coming']", pg_test_function_source('_pg_privacy_request_gather_notes'), 'and before "Erase and send"');
 }
+
+// An order whose goods have not left loses the address they go to: it is
+// named before the erasure, with the units still to send.
+function test_privacy_coming_orders()
+{
+	$units = array(
+		9 => array(1 => array('to_send' => 2), 2 => array('to_send' => 1)),
+		10 => array(3 => array('to_send' => 0)),
+		11 => array(4 => array('to_send' => 1), 5 => array('to_send' => 3)),
+	);
+	$rows = pg_privacy_coming_orders_of(array(9 => 1002, 10 => 1003, 11 => 1004), array(9 => array(1), 10 => array(3), 11 => array(4, 5)), $units);
+
+	pg_assert_same(array(
+		array('kind' => 'orders', 'text' => '#1002', 'count' => 2, 'url' => 'view_order.php?id=9'),
+		array('kind' => 'orders', 'text' => '#1004', 'count' => 4, 'url' => 'view_order.php?id=11'),
+	), $rows, 'a line without a delivery does not count, nor an order that was sent');
+	pg_assert_contains(h(lang('Order not sent yet: its name and delivery address go, so send it or refund it first')), pg_privacy_coming_card($rows, false), 'and what to do first');
+	pg_assert_contains('pg_privacy_coming_orders($scope, $now)', pg_test_function_source('pg_privacy_coming'), 'asked with the rest');
+}

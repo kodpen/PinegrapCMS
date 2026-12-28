@@ -4,11 +4,11 @@
  *
  * What the books still hold open with a person about to be erased, for
  * whoever runs the erasure to settle first. An order takes its buyer from
- * the contact on it, and the erasure takes the contact off: an order not
- * invoiced by then leaves the list "Orders without an Invoice" and no
- * invoice can be issued for it any more. A deposit still held stays on the
- * account, which then says "Deleted customer": it can be given back, but
- * nothing says to whom.
+ * the contact on it, and the erasure takes the contact off, so nobody could
+ * invoice it any more: while such an order waits for its invoice the erasure
+ * does not begin (pg_contact_orders_to_invoice()). A deposit still held stays
+ * on the account, which then says "Deleted customer": it can be given back,
+ * but nothing says to whom. It is named, and holds nothing.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *

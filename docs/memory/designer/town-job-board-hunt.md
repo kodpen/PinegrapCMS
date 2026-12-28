@@ -33,7 +33,8 @@ description: Bug hunt (2026-12-28, #22879) of a town's job board: adverts, appro
 - Paid adverts: an unpaid record is saved with a badge, payment gives, a refund takes nothing away by itself (`form-payments-hunt.md`, `custom-form-fee-ended.md`); mails and their Reply-To (`firm-that-hires-hunt.md`).
 
 ## What was left?
-- Not walked: prepaid adverts through a product, a real payment and refund, the flow that mails new adverts, two alerts on one address and leaving one (`core/newsletter-hunt.md` read the preferences page), the applicant's erasure applied (dry run only), the Summary tab's counts (`ui/form-summary-hunt.md`).
+- Not walked: prepaid adverts through a product, a real payment and refund, the flow that mails new adverts, the Summary tab's counts (`ui/form-summary-hunt.md`).
+- Walked since: two alerts on one address, the applicant's erasure applied (one fault fixed): `core/site-walks-left-untried-hunt.md`.
 - Known: one invoice for a month's orders is #20545.
 - Missing features, not faults: a bulk change of a form's own field, a JobPosting type in the structured data, an application form that closes at a record's date.
 

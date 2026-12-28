@@ -179,7 +179,7 @@ function pg_subscription_address_account_html($delivery, $id, $product, $action_
         . '<div class="d-flex flex-wrap gap-2">'
         . ($offered ? '<button type="submit" class="btn btn-sm btn-primary">' . h(lang('Save address')) . '</button>' : '')
         . '<a href="' . h($delivery['add_url']) . '" class="btn btn-sm btn-outline-secondary">' . h(lang('Add an address')) . '</a>'
-        . '<a href="' . h($send_to) . '" class="btn btn-sm btn-outline-secondary">' . h(lang('Cancel')) . '</a>'
+        . '<a href="' . h($send_to) . '" class="btn btn-sm btn-outline-secondary">' . h(lang('Close')) . '</a>'
         . '</div></form>';
 }
 
