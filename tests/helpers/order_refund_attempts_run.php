@@ -239,6 +239,7 @@ $out['back_again'] = came_back();
 $out['back_offered'] = (int) (pg_refund_attempt_to_send_again(the_order())['id'] ?? 0);
 // The return it was made for.
 db("UPDATE order_refund_attempts SET return_id = 7");
+db("INSERT INTO order_returns (id, order_id, refunded_at, refund_method, refund_reference) VALUES (7, 5, 1, 'driver', 're_failed')");
 $of_return = array('id' => 7, 'order_id' => 5, 'status' => 'refunded', 'refund_method' => 'driver');
 $out['back_return'] = array(
 	pg_refund_attempt_return_came_back($of_return),
@@ -248,6 +249,7 @@ $out['back_return'] = array(
 );
 $again = pg_refund_attempt_send_again(1, 9);
 $out['back_return'][] = pg_refund_attempt_return_came_back($of_return);
+$out['back_return_names'] = db_value("SELECT refund_reference FROM order_returns WHERE id = 7");
 $out['again'] = booked($again) + array('row' => last_attempt(), 'untouched' => ($held === held()), 'offered' => pg_refund_attempt_to_send_again(the_order()));
 $out['again_twice'] = pg_refund_attempt_send_again(1, 9)['code'];
 

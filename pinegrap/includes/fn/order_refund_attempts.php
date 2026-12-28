@@ -935,6 +935,13 @@ function pg_refund_attempt_book_again(array $attempt, array $order, array $how)
 
     if ($written) {
         pg_refund_attempt_order_paid_back((int) $order['id'], (string) $how['reference']);
+
+        // The return names the refund that reached the customer, not the one
+        // that failed.
+        if ((int) $attempt['return_id'] > 0) {
+            db("UPDATE order_returns SET refund_reference = '" . e($how['reference']) . "'" . pg_return_touch_sql() . "
+                WHERE (id = '" . (int) $attempt['return_id'] . "') AND (refund_method = 'driver') AND (refunded_at > 0)");
+        }
     }
 
     return $written;

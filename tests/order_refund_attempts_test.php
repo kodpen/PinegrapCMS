@@ -207,6 +207,7 @@ function test_refund_attempt_that_came_back()
 	pg_assert_same(array(true, 300, array(300), array('refused', 'done'), true, null), array($run['again']['ok'], $run['again']['refunded'], $run['again']['amounts'], $run['again']['attempts'], $run['again']['untouched'], $run['again']['offered']), 'sent again: the same row has its amount back');
 	pg_assert_same('not_again', $run['again_twice']);
 	pg_assert_same(array(true, false, false, false, false), $run['back_return'], 'the return of that refund alone, until it is sent again');
+	pg_assert_same('re', $run['back_return_names'], 'and it names the refund that arrived');
 	pg_assert_same(array('refused', 0, 1), array($run['again_refused']['code'], $run['again_refused']['refunded'], $run['again_refused']['offered']));
 	pg_assert_same(array('unclear', 'refund_unclear', 100, array(100)), array($run['again_unclear']['code'], $run['again_unclear_held'], $run['again_unclear_paid']['refunded'], $run['again_unclear_paid']['amounts']));
 
