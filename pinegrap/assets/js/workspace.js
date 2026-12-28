@@ -13104,6 +13104,26 @@
         return box;
     }
 
+    // What a settings window changed since it opened, so that its save leaves
+    // what somebody else changed meanwhile. The customer's type and number
+    // are one value.
+    function changedValues(opened, now) {
+        var out = {};
+
+        Object.keys(now).forEach(function (key) {
+            if (now[key] !== opened[key]) {
+                out[key] = now[key];
+            }
+        });
+
+        if (('customer_type' in out) || ('customer_id' in out)) {
+            out.customer_type = now.customer_type;
+            out.customer_id = now.customer_id;
+        }
+
+        return out;
+    }
+
     function channelForm(channel, defaults, onDone) {
         var node = offcanvas('ws-channel-form', '');
         var body = clear(node.querySelector('.drawer-body'));
@@ -13585,7 +13605,7 @@
         }
 
 
-        save.addEventListener('click', function () {
+        function formValues() {
             var data = {
                 name: name.value,
                 topic: topic.value,
@@ -13614,6 +13634,14 @@
             if (agentSwitch) {
                 data.agent_channel = agentSwitch.checked ? 1 : 0;
             }
+
+            return data;
+        }
+
+        var opened = channel ? formValues() : null;
+
+        save.addEventListener('click', function () {
+            var data = opened ? changedValues(opened, formValues()) : formValues();
 
             if (!channel && defaults.group_id) {
                 data.group_id = defaults.group_id;
