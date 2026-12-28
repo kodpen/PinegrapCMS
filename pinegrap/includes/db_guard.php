@@ -958,7 +958,17 @@ if (!defined('PG_DB_GUARD_LOADED')) {
 
         $accept = isset($server['HTTP_ACCEPT']) ? strtolower((string) $server['HTTP_ACCEPT']) : '';
 
-        if ((strpos($accept, 'application/json') !== false) && (strpos($accept, 'text/html') === false)) {
+        if (strpos($accept, 'text/html') !== false) {
+            return 'html';
+        }
+
+        if (strpos($accept, 'application/json') !== false) {
+            return 'json';
+        }
+
+        // A plain fetch() sends a wildcard Accept and no X-Requested-With;
+        // the browser itself names it as no page, picture or frame.
+        if (isset($server['HTTP_SEC_FETCH_DEST']) && strcasecmp(trim((string) $server['HTTP_SEC_FETCH_DEST']), 'empty') === 0) {
             return 'json';
         }
 
@@ -1025,7 +1035,8 @@ if (!defined('PG_DB_GUARD_LOADED')) {
 
             return json_encode(array(
                 'status' => 'error',
-                'error' => 'database_unavailable',
+                'code' => 'database_unavailable',
+                'error' => $message,
                 'message' => $message,
                 'retry_after' => (int) $retry_after,
                 'reference' => $reference,
@@ -1495,7 +1506,9 @@ if (!defined('PG_DB_GUARD_LOADED')) {
 
     /**
      * A firewall refusal for a caller that reads JSON: the Site API's error
-     * envelope ('api'), or the shape the panel's own calls read ('json').
+     * envelope ('api'), or the shape the panel's and the site's own scripts
+     * read ('json'). Those print either `error` or `message` to the person,
+     * so both hold the sentence and `code` names the refusal.
      * Shared by waf_deny() and the ban shield. A client that got the page
      * instead failed on parsing it and could name neither the reason nor the
      * reference.
@@ -1522,7 +1535,8 @@ if (!defined('PG_DB_GUARD_LOADED')) {
 
         return (string) json_encode(array(
             'status'    => 'error',
-            'error'     => $code,
+            'code'      => $code,
+            'error'     => (string) $message,
             'message'   => (string) $message,
             'reference' => (string) $reference,
         ));

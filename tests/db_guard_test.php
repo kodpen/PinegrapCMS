@@ -190,6 +190,20 @@ function test_db_guard_answer_kind()
 	pg_assert_same('html', pg_db_guard_answer_kind('apache2handler', array('SCRIPT_NAME' => '/pinegrap/api_docs.php')));
 }
 
+// A script's fetch() sends a wildcard Accept and no X-Requested-With; the
+// browser names it with Sec-Fetch-Dest. One that asks for a page gets a page.
+function test_db_guard_answer_kind_plain_fetch()
+{
+	$fetch = array('HTTP_ACCEPT' => '*/*', 'HTTP_SEC_FETCH_DEST' => 'empty');
+
+	pg_assert_same('json', pg_db_guard_answer_kind('fpm-fcgi', $fetch + array('SCRIPT_NAME' => '/pinegrap/my_reviews.php')));
+	pg_assert_same('json', pg_db_guard_answer_kind('fpm-fcgi', array('HTTP_SEC_FETCH_DEST' => 'empty')));
+	pg_assert_same('api', pg_db_guard_answer_kind('fpm-fcgi', $fetch + array('SCRIPT_NAME' => '/pinegrap/integration.php')));
+	pg_assert_same('html', pg_db_guard_answer_kind('fpm-fcgi', array('HTTP_ACCEPT' => 'text/html,*/*') + $fetch));
+	pg_assert_same('html', pg_db_guard_answer_kind('fpm-fcgi', array('HTTP_SEC_FETCH_DEST' => 'document', 'HTTP_ACCEPT' => '*/*')));
+	pg_assert_same('html', pg_db_guard_answer_kind('fpm-fcgi', array('HTTP_SEC_FETCH_DEST' => 'iframe', 'HTTP_ACCEPT' => '*/*')));
+}
+
 // The Site API and the MCP server answer their own envelope whatever the
 // caller accepts: curl, requests and generated SDKs send */* or nothing.
 function test_db_guard_answer_kind_api_entries()

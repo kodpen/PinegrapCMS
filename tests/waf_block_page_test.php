@@ -111,7 +111,9 @@ function test_waf_deny_uses_the_kind()
 }
 
 // A program is refused in the shape it reads: the Site API's error envelope,
-// or the panel's own, with the sentence and the reference in the message.
+// or the panel's own, with the sentence and the reference in the message. A
+// screen prints `error` as often as `message`: both hold the sentence, never
+// the code.
 function test_firewall_refusal_in_json()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/db_guard.php');
@@ -124,7 +126,8 @@ function test_firewall_refusal_in_json()
 	)), json_decode(pg_firewall_refusal_json('api', 429, 'Wait a minute. Reference: ABC123DEF456', 'ABC123DEF456', 'id'), true));
 	pg_assert_same(array(
 		'status'    => 'error',
-		'error'     => 'firewall_refused',
+		'code'      => 'firewall_refused',
+		'error'     => "Eri\u{15F}im",
 		'message'   => "Eri\u{15F}im",
 		'reference' => 'ABC123DEF456',
 	), json_decode(pg_firewall_refusal_json('json', 403, "Eri\u{15F}im", 'ABC123DEF456'), true));
