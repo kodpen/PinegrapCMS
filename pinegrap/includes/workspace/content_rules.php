@@ -778,8 +778,10 @@ function ws_content_rules_stamp($request, $row)
     // Words from outside hold it on every site, rules or not.
     if ($job && pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+        $asked = array('record_type' => $row['type'], 'action' => $row['action'], 'record_id' => (int) ($row['record_id'] ?? 0), 'fields' => json_encode($row['fields']));
+        $duty = ws_keeper_job_duty($job);
         // The list of single changes its duty makes after them too.
-        $listed = ws_keeper_alone_holds(ws_keeper_job_duty($job), array('record_type' => $row['type'], 'action' => $row['action'], 'record_id' => (int) ($row['record_id'] ?? 0), 'fields' => json_encode($row['fields'])));
+        $listed = ws_keeper_alone_holds($duty, $asked) || ws_keeper_after_web_lists($duty, $job, $asked);
     }
 
     $from_outside = (empty($listed) && $job && ws_outside_texts_waits($row) && ws_content_rules_job_outside($job, $agent)) ? array('rules_wait' => 3) + (array) $snapshot : $snapshot;
