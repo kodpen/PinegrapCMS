@@ -753,6 +753,13 @@ function ws_ai_tk_read($asker, $key, $args)
 
     $notes = array();
     $time = array();
+    $more = array();
+
+    foreach (ws_task_work_ready() ? (array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . $id . "' AND deleted_at = 0 ORDER BY id DESC LIMIT 21") : array() as $note) {
+        if (count($notes) >= 20) {
+            $more['notes_left_out'] = 'Only the latest 20 notes are here; there are earlier ones.';
+            break;
+        }
 
     foreach (ws_task_work_ready() ? (array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . $id . "' AND deleted_at = 0 ORDER BY id DESC LIMIT 20") : array() as $note) {
         $notes[] = array(
@@ -788,6 +795,7 @@ function ws_ai_tk_read($asker, $key, $args)
 }
 
 /**
+    ) + $more + array(
  * Marks what a read_module answer gave as known to propose_change
  * (ws_ai_seen_record()): a task's notes and time entries, the bin's tasks.
  *

@@ -8173,9 +8173,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 function ws_ai_task_notes_sql($task_id)
 {
     return "SELECT id, body, sender_kind, sender_id, created_at FROM ws_task_notes
+// How many of a task's latest notes a model is told with the task.
+define('WS_AI_TASK_NOTES', 10);
+
         WHERE task_id = '" . (int) $task_id . "' AND deleted_at = 0
         ORDER BY created_at DESC, id DESC
-        LIMIT 10";
+        LIMIT " . (WS_AI_TASK_NOTES + 1);
 }
 
 /**
@@ -8218,8 +8221,11 @@ function ws_ai_task_words($asker, $task, $refs = null)
             $rows = (array) db_items(ws_ai_task_notes_sql($task['id']));
         }
 
-        foreach (array_reverse($rows) as $note) {
+        $more_notes = count($rows) > WS_AI_TASK_NOTES;
+
+        foreach (array_reverse(array_slice($rows, 0, WS_AI_TASK_NOTES)) as $note) {
             $notes[] = date('Y-m-d H:i', (int) $note['created_at']) . ' · ' . ws_ai_author($note) . ': ' . ws_ai_text($asker, (string) $note['body'], $refs, 600);
+    $more_notes = false;
         }
     }
 
@@ -8235,7 +8241,7 @@ function ws_ai_task_words($asker, $task, $refs = null)
         'assignees'   => $people,
         'channel'     => ((int) $task['channel_id'] > 0) ? '<#channel:' . (int) $task['channel_id'] . '>' : null,
         'notes'       => $notes,
-    );
+    ) + ($more_notes ? array('notes_left_out' => 'Only the latest ' . WS_AI_TASK_NOTES . ' notes are here; there are earlier ones.') : array());
 }
 
 /**
