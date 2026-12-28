@@ -20,6 +20,7 @@ description: The Site keeper is given a form record visitors read (an article, a
 ## What of the second check?
 - It gets those fields as "changed" without their text, of a new contact too, and such a change waits for a person: `unseen`, before a verdict is looked at (`ws_keeper_held_why()`).
 - A change of a form record keeps every answer before and after. `ws_keeper_second_fields()` leaves those that differ, so an unchanged answer is neither shown nor taken for a change.
+- The duty of the job goes along, so it is shown the text of that duty's own draft. Such a change gets there only with the duty's switch for words from outside; without it `own` holds it before.
 
 ## What was tried?
 - Sandbox, stand-in provider, a magazine design (confirmed 2, 2026-12-28): a body of 2,837 bytes with a phone number read, renewed, applied by a person and read back the same byte for byte; a note to the editors, which the page does not draw, neither told nor changeable; with the page for members or private, the record not complete, dated 2099 or not live: nothing told, nothing changeable. HTML is cleaned on saving as ever: a bare `&` becomes `&amp;`.
