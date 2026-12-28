@@ -77,6 +77,7 @@ function pg_list_table_definitions()
         'erp_waybills' => array('file' => 'includes/fn/erp_waybill_list.php', 'source' => 'pg_erp_waybill_list_source'),
         'erp_orders_to_invoice' => array('file' => 'includes/fn/erp_order_invoice_list.php', 'source' => 'pg_erp_order_invoice_list_source'),
         'erp_stock' => array('file' => 'includes/fn/erp_stock_list.php', 'source' => 'pg_erp_stock_list_source'),
+        'erp_makes' => array('file' => 'includes/fn/erp_make_list.php', 'source' => 'pg_erp_make_list_source'),
         'customer_rhythm' => array('file' => 'includes/fn/customer_rhythm_report.php', 'source' => 'pg_customer_rhythm_list_source'),
     );
 }
