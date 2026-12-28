@@ -14621,6 +14621,7 @@
     "This request was not found.": "Bu talep bulunamadı.",
     "This request was sent already. You will get the answer by e-mail within 30 days.": "Bu istek zaten gönderildi. Yanıtı 30 gün içinde e-postayla alacaksınız.",
     "This request was sent from the site by an account that has not confirmed this address.": "Bu talep siteden, bu adresi doğrulamamış bir hesapla gönderildi.",
+    "This required box stays empty, as nobody ticks it for another person: {var:1}": "Bu zorunlu kutu boş kalır, çünkü kimse başkasının yerine işaretlemez: {var:1}",
     "This reservation could not be found, or it is not yours to see.": "Bu ayırtma bulunamadı ya da görme yetkiniz yok.",
     "This reservation has one ticket. To give it up, cancel the order.": "Bu rezervasyonda tek bilet var. Vazgeçmek için siparişi iptal edin.",
     "This reservation request could not be found, or it is not yours to see.": "Bu rezervasyon talebi bulunamadı ya da onu görme yetkiniz yok.",

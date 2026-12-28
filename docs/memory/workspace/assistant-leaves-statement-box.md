@@ -15,5 +15,9 @@ module: submitted_form_list_edit
 - The page, the panel's Convert Complete and Status, the API, a flow's change box, a scheduled action, what a person types, and a new submission an assistant makes complete: its refusal tells the way on, to add it with `complete: false` and complete it afterwards.
 - `by_assistant` on the record of a change lifts it; `ws_changes_input()` and `ws_change_apply_record_check()` set it, and a write without it asks.
 
+## A required file is left out: what is an assistant told?
+- The refusal names the way: `files: {"cv": {"id": FILE_ID}}`, one of the site's files (`ws_change_form_file_road()`). A file is no answer.
+
 ## Where is it said that the box stayed empty?
+- Before: the waiting card names it (`ws_change_form_complete_warning()`), beside the e-mails that go out. A flow's card does not, as a flow is asked for the box.
 - Once, by the box's label, when the record is completed: in the job's record (line `box_left`), for a change without a job in its decision. A box the person had ticked is not named.

@@ -337,6 +337,7 @@ function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events
 function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
     $text = array();
 
     foreach ((array) $fields as $field) {
@@ -366,7 +367,8 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files 
             // Completing a stored one leaves a person's statement empty
             // (ws_change_form_left()): the way on for whoever cannot tick it.
             return lang(array('string' => '{var:1} is required.', 'vars' => $caption)) . (((string) $field['type'] === 'check box')
-                ? ' ' . lang('Add the submission with complete: false first and complete it afterwards: a single box is then left empty.') : '');
+                ? ' ' . lang('Add the submission with complete: false first and complete it afterwards: a single box is then left empty.')
+                : (((string) $field['type'] === 'file upload') ? ' ' . ws_change_form_file_road($field['name']) : ''));
         }
     }
 
