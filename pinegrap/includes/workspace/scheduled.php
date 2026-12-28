@@ -5981,7 +5981,7 @@ function ws_scheduled_ssl_check($action)
         'verify_peer'       => false,
         'verify_peer_name'  => false,
         'SNI_enabled'       => true,
-        'peer_name'         => $host,
+        'peer_name'         => ws_scheduled_host($check['url']),
     )));
 
     $errno = 0;
