@@ -151,10 +151,17 @@ function test_erp_waybill_units_a_line_that_waits_for_its_proof()
 	$state = erp_waybill_units_state($items, $units(array(1, 3), array(1 => 1, 2 => 0, 3 => 0)), array());
 	pg_assert_same(array('Printed shirt 1'), _erp_waybill_units_next($state), 'what left is what the note says');
 
-	// Nothing else is left to go: the note is the person's to write.
+	// Nothing else is left to go: the address is held until the approval.
 	$state = erp_waybill_units_state($items, $units(array(1, 3)), array(_erp_waybill_units_note(1, array(array(6, 'Mug', 3)))));
-	pg_assert_same(array('Printed shirt 2', 'Printed shirt 1'), _erp_waybill_units_next($state));
-	pg_assert_same('', erp_waybill_units_waits_text($state));
+	pg_assert_same(array(), _erp_waybill_units_next($state));
+	pg_assert_same(array(true, 3.0, 0.0), array($state['held'], $state['left'], $state['offered']));
+	pg_assert_contains('Printed shirt', erp_waybill_units_waits_text($state));
+	pg_assert_same(false, erp_waybill_units_state($items, $units(array(1)), array())['held']);
+
+	// One unit of the waiting line left with a reason and is noted: its other
+	// unit waits, and the note of it takes nothing from the line beside it.
+	$state = erp_waybill_units_state($items, $units(array(1), array(1 => 1, 2 => 0, 3 => 0)), array(_erp_waybill_units_note(1, array(array(5, 'Printed shirt', 1)))));
+	pg_assert_same(array('Mug 3', 'Printed shirt 1'), _erp_waybill_units_next($state));
 
 	pg_assert_contains('pg_order_proof_line_waits_sql(', pg_test_function_source('erp_waybill_units_of_orders'));
 	pg_assert_contains('erp_waybill_units_waits_text(', pg_test_function_source('erp_waybill_form_source'));
@@ -232,7 +239,7 @@ function test_erp_waybill_units_not_known_and_one_product_twice()
 
 // The screens' reading of an order: its lines (line id => product id, name,
 // ordered, address), its notes, and what the reader says of each line.
-function _erp_waybill_units_addresses(array $lines, array $waybills, array $sent = array())
+function _erp_waybill_units_addresses(array $lines, array $waybills, array $sent = array(), array $waits = array(), $age = 0)
 {
 	$recipients = array();
 	$items = array();
@@ -248,7 +255,13 @@ function _erp_waybill_units_addresses(array $lines, array $waybills, array $sent
 		$read[] = array('id' => $id, 'quantity' => $line[2], 'shipped_quantity' => $sent[$id] ?? 0, 'show_shipped_quantity' => isset($sent[$id]) ? 1 : 0);
 	}
 
-	return erp_waybill_addresses($items, $recipients, $waybills, pg_units_to_send(array('type' => '', 'order_date' => 100000000), $read, 100000000, 90));
+	$units = pg_units_to_send(array('type' => '', 'order_date' => 100000000 - $age * 86400), $read, 100000000, 90);
+
+	foreach ($waits as $id) {
+		$units[$id]['proof_waits'] = true;
+	}
+
+	return erp_waybill_addresses($items, $recipients, $waybills, $units);
 }
 
 function _erp_waybill_units_step()
@@ -336,4 +349,101 @@ function test_erp_waybill_units_writer_and_api_ask()
 	$ask = strpos($source, 'erp_waybill_units_refusal(');
 	pg_assert_true(($ask !== false) && ($ask < strpos($source, "api_dry_run_stop('created', 'erp_waybill'")));
 	pg_assert_contains("=== 'nothing_left'", $source);
+	pg_assert_same(3, substr_count($source, "'proof_not_approved'"), 'the address, the lines in a rehearsal, and the writer');
+}
+
+// A note never lists goods whose proof is not approved, whoever types them.
+function test_erp_waybill_units_refusal_of_goods_that_wait()
+{
+	$items = _erp_waybill_units_items(array(1 => array(5, 'Printed shirt', 2), 2 => array(6, 'Mug', 3)));
+	$units = pg_units_to_send(array('type' => '', 'order_date' => 99900000), array(
+		array('id' => 1, 'quantity' => 2, 'shipped_quantity' => 0, 'show_shipped_quantity' => 0),
+		array('id' => 2, 'quantity' => 3, 'shipped_quantity' => 0, 'show_shipped_quantity' => 0),
+	), 100000000, 90);
+	$units[1]['proof_waits'] = true;
+	$line = function ($quantity, $product_id, $description, $unit = 'C62') {
+		return array('product_id' => $product_id, 'description' => $description, 'quantity' => (float) $quantity, 'unit_code' => $unit);
+	};
+
+	$state = erp_waybill_units_state($items, $units, array());
+	pg_assert_same('', erp_waybill_units_refusal($state, array($line(3, 6, 'Mug')))['code']);
+	pg_assert_same('too_many', erp_waybill_units_refusal($state, array($line(4, 6, 'Mug')))['code'], 'beyond the order is said as before');
+
+	$refusal = erp_waybill_units_refusal($state, array($line(3, 6, 'Mug'), $line(1, 5, 'Printed shirt')), array(0, 3));
+	pg_assert_same(array('proof_waits', 'lines[3][quantity]'), array($refusal['code'], $refusal['field']));
+	pg_assert_contains('Printed shirt', $refusal['error']);
+	pg_assert_same('proof_waits', erp_waybill_units_refusal($state, array($line(1, 0, 'printed shirt')))['code'], 'known by its words');
+	pg_assert_same('proof_waits', erp_waybill_units_refusal($state, array($line(0.5, 5, 'Printed shirt', 'KGM')))['code'], 'weighed');
+	pg_assert_same('proof_waits', erp_waybill_units_refusal($state, array($line(1, 0, 'Goods as ordered')))['code'], 'it would stand for all of them');
+
+	$held = erp_waybill_units_state($items, $units, array(_erp_waybill_units_note(1, array(array(6, 'Mug', 3)))));
+	pg_assert_same('proof_waits', erp_waybill_units_refusal($held, array($line(1, 0, 'Pallet')))['code']);
+
+	// One of the two was sent with a reason: that one goes on a note.
+	$units[1] = array('sent' => 1, 'to_send' => 1) + $units[1];
+	$state = erp_waybill_units_state($items, $units, array());
+	pg_assert_same('', erp_waybill_units_refusal($state, array($line(1, 5, 'Printed shirt')))['code']);
+	pg_assert_same('proof_waits', erp_waybill_units_refusal($state, array($line(2, 5, 'Printed shirt')))['code']);
+}
+
+// Units that are not known, or a counter sale's: one note lists every line,
+// so one waiting line holds it.
+function test_erp_waybill_units_held()
+{
+	$items = _erp_waybill_units_items(array(1 => array(5, 'Printed shirt', 2), 2 => array(6, 'Mug', 3)));
+
+	pg_assert_same(null, erp_waybill_units_held($items, array(), null));
+	pg_assert_same(null, erp_waybill_units_held($items, array(1 => array('known' => false), 2 => array('known' => false)), null));
+
+	$held = erp_waybill_units_held($items, array(1 => array('known' => false, 'proof_waits' => true)), null);
+	pg_assert_same(array('names' => array('Printed shirt'), 'ships' => true), $held);
+	pg_assert_contains('Ship it all the same', erp_waybill_units_held_text($held));
+
+	pg_assert_same(null, erp_waybill_units_held($items, array(1 => array('known' => true, 'sent' => 1, 'to_send' => 1, 'proof_waits' => true), 2 => array('known' => false)), null), 'sent all the same, with a reason');
+
+	$held = erp_waybill_units_held($items, array(1 => array('known' => false, 'proof_waits' => true, 'counter' => true)), null);
+	pg_assert_same(false, $held['ships'], 'a counter sale has no shipment to release');
+	pg_assert_true(strpos(erp_waybill_units_held_text($held), 'Ship it all the same') === false);
+
+	pg_assert_contains('erp_waybill_units_held(', pg_test_function_source('erp_waybill_order_address'));
+}
+
+// The step of an order in parts whose rest waits: no button, and why.
+function test_erp_waybill_units_card_of_a_held_address()
+{
+	$first = _erp_waybill_units_note(31, array(array(6, 'Mug', 3)));
+	$read = _erp_waybill_units_addresses(array(1 => array(5, 'Printed shirt', 2, 11), 2 => array(6, 'Mug', 3, 11)), array($first), array(), array(1));
+	pg_assert_same(array('Printed shirt'), $read['rows'][0]['held']['names']);
+
+	$step = erp_waybill_addresses_step(_erp_waybill_units_step(), $read, true);
+	pg_assert_same(array('blocked', '', 'waybill', array()), array($step['state'], $step['action'], $step['disabled_action'], $step['links']));
+	pg_assert_contains('Printed shirt', $step['reason']);
+	pg_assert_contains('3 of 5 on a note', $step['rows'][0]['missing']);
+
+	// Of two addresses the one that can go is next, whatever its place.
+	$lines = array(1 => array(5, 'Printed shirt', 2, 11), 2 => array(6, 'Mug', 3, 12));
+	$read = _erp_waybill_units_addresses($lines, array(), array(), array(1));
+	pg_assert_same(array(12, 11), $read['missing']);
+	$step = erp_waybill_addresses_step(_erp_waybill_units_step(), $read, true);
+	pg_assert_same(array('ready', 'waybill:12', '0 / 2'), array($step['state'], $step['action'], $step['title']));
+	pg_assert_same(array('Waiting for proof approval', 'No delivery note yet'), array_column($step['rows'], 'missing'));
+
+	$choices = erp_waybill_address_choices($read, 'add_erp_waybill.php?order_id=5');
+	pg_assert_contains('&amp;ship_to_id=12', $choices);
+	pg_assert_true(strpos($choices, 'ship_to_id=11') === false, 'a held address is no link');
+	pg_assert_contains('Waiting for proof approval', $choices);
+	pg_assert_same(1, substr_count($choices, 'Lines: '), 'nothing can go on the held one');
+
+	// Both wait: both are named.
+	$read = _erp_waybill_units_addresses($lines, array(), array(), array(1, 2));
+	$step = erp_waybill_addresses_step(_erp_waybill_units_step(), $read, true);
+	pg_assert_same('blocked', $step['state']);
+	pg_assert_contains('Printed shirt, Mug', $step['reason']);
+	$card = erp_waybill_addresses_invoice_card($read, 7, true, true);
+	pg_assert_contains('Printed shirt, Mug', $card);
+	pg_assert_true(strpos($card, 'add_erp_waybill.php') === false, 'no button that refuses');
+
+	// An order whose units are not known: the waiting line holds its address.
+	$read = _erp_waybill_units_addresses($lines, array(), array(), array(1), 200);
+	pg_assert_same(array(12, 11), $read['missing']);
 }

@@ -483,6 +483,10 @@ function erp_order_flow_state($order_id)
     } elseif (($delivery = erp_waybill_order_address($order_id))['code'] === 'no_goods') {
         $step['state'] = 'unavailable';
         $step['reason'] = $delivery['error'];
+    } elseif ($delivery['code'] === 'proof_waits') {
+        $step['state'] = 'blocked';
+        $step['disabled_action'] = 'waybill';
+        $step['reason'] = $delivery['error'];
     } else {
         $step['state'] = 'ready';
         $step['action'] = 'waybill';

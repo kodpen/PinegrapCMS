@@ -23,8 +23,8 @@
  * Site settings (data/config.php defines):
  *   ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED   — bool, default true. FALSE lets the
  *                                            CUSTOMER cancel goods that have
- *                                            left the shop; what else closes
- *                                            an order for them stands
+ *                                            left the shop or whose proof is
+ *                                            approved; what else closes an order for them stands
  *                                            (pg_customer_order_cancel_answer()).
  *                                            Operators are never blocked.
  *   ECOMMERCE_CANCEL_EMAIL_NOTIFICATION    — bool, default true. Sends a

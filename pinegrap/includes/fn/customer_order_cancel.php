@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Until when a customer may cancel their own order: while nothing of it has
- * been handed over, used or begun. The order page and the cancellation
+ * been handed over, used or begun, a proof they approved included. The order page and the cancellation
  * (process_order_cancellation()) both ask pg_customer_order_cancel_answer(),
  * and say its reason in the same words. What an answer could not read, since
  * it is deleted, never gives the money back by itself: staff refund it.
@@ -58,8 +58,40 @@ function pg_customer_order_cancel_answer($order_id, $now = null)
     $facts['form_fee'] = pg_customer_order_cancel_form_fee($order_id);
     $facts['unread'] = ($facts['booking'] === null) && !$facts['form_fee']
         && pg_customer_order_cancel_record_missing(array_column($lines, 'product_id'));
+    $facts['approved'] = $goods_close ? pg_customer_order_cancel_approved($order_id) : null;
 
     return pg_customer_order_cancel_decide($facts, $now);
+}
+
+/**
+ * The first line of the order whose proof is approved: goods made to order
+ * are in the making from then on, whoever approved it and whether or not the
+ * order is paid. A newer version that waits again changes nothing about it. A
+ * line given back whole is left out.
+ *
+ * @param int $order_id
+ * @return string|null the line's name; null when no proof is approved
+ */
+function pg_customer_order_cancel_approved($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    if (!pg_order_proofs_ready()) {
+        return null;
+    }
+
+    $line = db_item(
+        "SELECT order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql() . "
+            AND EXISTS (SELECT 1 FROM order_item_proofs AS proof_approved
+                WHERE (proof_approved.order_item_id = order_items.id) AND (proof_approved.status = 'approved'))
+            AND NOT " . pg_order_proof_line_given_back_sql('order_items') . "
+        ORDER BY order_items.id LIMIT 1");
+
+    return is_array($line) && isset($line['product_name'])
+        ? pg_product_store_name((string) $line['short_description'], (string) $line['product_name']) : null;
 }
 
 /**
@@ -71,12 +103,14 @@ function pg_customer_order_cancel_answer($order_id, $now = null)
  * (an event began), delivered (a file, a membership, a gift card or an
  * Email Page, given when the order was paid), label_ready (a bought label
  * whose parcel is still in the shop), shipped (a parcel that left),
- * handed_over (left the shop without a parcel).
+ * handed_over (left the shop without a parcel), proof_approved (it is being
+ * made as the buyer approved).
  *
  * @param array $facts pg_customer_order_cancel_facts(), with booking (null,
  *                     or its page's address, '' when it has none),
  *                     form_fee (bool), label (bool, a bought label waits:
- *                     pg_order_parcels_left()) and unread (bool, its record is
+ *                     pg_order_parcels_left()), approved (null, or the name
+ *                     of a line: pg_customer_order_cancel_approved()) and unread (bool, its record is
  *                     missing: pg_customer_order_cancel_record_missing())
  * @param int   $now   unix time
  * @return array pg_customer_order_cancel_answer()
@@ -124,6 +158,10 @@ function pg_customer_order_cancel_decide(array $facts, $now)
 
     if ($facts['goods_close'] && $facts['parcel']) {
         return $closed('shipped');
+    }
+
+    if ($facts['goods_close'] && (($facts['approved'] ?? null) !== null)) {
+        return $closed('proof_approved', (string) $facts['approved']);
     }
 
     $unread = !empty($facts['unread']) || !$facts['lines'] || in_array(true, array_column($facts['lines'], 'unread'), true);
@@ -397,6 +435,8 @@ function pg_customer_order_cancel_text(array $answer)
             return ($answer['line'] !== '')
                 ? $named('This order can no longer be cancelled: "{var:1}" has already shipped. Please contact the shop.')
                 : lang('This order can no longer be cancelled — it has already shipped.');
+        case 'proof_approved':
+            return $named('This order can no longer be cancelled: the proof of "{var:1}" was approved, so it is being made. Please contact the shop.');
     }
 
     return '';

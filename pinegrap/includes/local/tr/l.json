@@ -1343,6 +1343,7 @@
     "Line {var:1}: say whether the other product is a replacement or a wrong delivery.": "Satır {var:1}: farklı ürünün yerine gelen ürün mü, yanlış teslimat mı olduğunu seçin.",
     "Line {var:1}: the VAT rate must be between 0 and 100.": "{var:1}. satır: KDV oranı 0 ile 100 arasında olmalı.",
     "Line {var:1}: the amount is too large.": "{var:1}. satır: tutar çok büyük.",
+    "Line {var:1}: the buyer has not approved the proof of {var:2} yet. At most {var:3} can go on this note.": "{var:1}. satır: alıcı {var:2} için provayı henüz onaylamadı. Bu irsaliyeye en çok {var:3} yazılabilir.",
     "Line {var:1}: the campaign discount must be between 0 and 100.": "{var:1}. satır: kampanya iskontosu 0 ile 100 arasında olmalı.",
     "Line {var:1}: the discount must be between 0 and 100.": "{var:1}. satır: iskonto 0 ile 100 arasında olmalı.",
     "Line {var:1}: the quantity is too large.": "Satır {var:1}: miktar çok büyük.",
