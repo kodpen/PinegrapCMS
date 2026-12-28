@@ -2119,6 +2119,7 @@
     "What went in": "Üretime girenler",
     "What went in comes back into the stock at the cost it left with, and what came out leaves the stock, dated today. Goods sold since keep the cost they took, and their count does not go below 0.": "Üretime girenler çıktıkları maliyetle stoğa döner, üretimden çıkanlar bugünün tarihiyle stoktan çıkar. Bu arada satılanlar aldıkları maliyette kalır, sayıları 0'ın altına inmez.",
     "What went in cost {var:1} together.": "Üretime girenlerin toplam maliyeti {var:1}.",
+    "What went in leaves the stock and what came out enters it with its cost. A saved make is not changed: undo it, then enter it again.": "Üretime girenler stoktan çıkar, üretimden çıkanlar maliyetiyle stoğa girer. Kaydedilen üretim değiştirilmez: geri alın, sonra yeniden girin.",
     "What went wrong": "Ne ters gitti",
     "What will go": "Silinecekler",
     "What worked, what did not, what comes next": "Ne işe yaradı, ne yaramadı, sırada ne var",

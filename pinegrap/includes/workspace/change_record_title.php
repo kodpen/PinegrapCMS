@@ -325,6 +325,9 @@ function ws_change_stored_words($type)
         case 'subscription':
             return ws_subscription_moves();
 
+        case 'erp_make':
+            return array('done' => lang('Done'), 'cancelled' => lang('Undone'), 'weight' => lang('Weight'), 'quantity' => lang('Quantity'));
+
         case 'commission':
             return array('pending' => lang('Pending'), 'payable' => lang('Payable'), 'ineligible' => lang('Ineligible'), 'paid' => lang('Paid'));
 

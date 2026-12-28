@@ -1151,7 +1151,9 @@ function workspace_flows_parity_record_types()
 
 	// The function as this reader models it: one loop over the change
 	// catalogue that skips the kinds of one in_array() and drops the fields
-	// of one kind, then the task's own. A condition, a skip or a write added
+	// of one kind, then takes the make entry out (ws_erp_make_kinds() adds
+	// it, so the literal read here has none) and adds the task's own. A
+	// condition, a skip or a write added
 	// to it (any write to $out, a nested key or an unset too) changes this,
 	// and the reader has to learn it first.
 	$flow = workspace_flows_parity_control_flow($source);
@@ -1171,7 +1173,7 @@ function workspace_flows_parity_record_types()
 		return trim($column, " '");
 	}, explode(',', $list[1])) : array();
 
-	if (($flow !== 'foreach if continue return return') || ($writes !== array('$out =', '$out[$type] =', "\$out['task'] =")) || empty($dropped)) {
+	if (($flow !== 'foreach if continue return unset return') || ($writes !== array('$out =', '$out[$type] =', "\$out['erp_make'] unset", "\$out['task'] =")) || empty($dropped)) {
 		throw new RuntimeException('ws_scheduled_record_types() is no longer the loop workspace_flows_parity_record_types() models (control flow "' . $flow . '", writes ' . implode(', ', $writes) . '): teach the reader what it does now.');
 	}
 

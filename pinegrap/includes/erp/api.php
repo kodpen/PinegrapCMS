@@ -14,8 +14,8 @@
  *
  * The handlers and the presenters are in api_resources.php next to this file,
  * the ones that write invoices and quotes in api_documents.php, the ones that
- * write delivery notes, stock counts and minimums in api_stock.php, transfers
- * and cheques in api_cash.php, the profit, cash flow, cash forecast, late
+ * write delivery notes, stock counts and minimums in api_stock.php, the makes'
+ * in api_makes.php, transfers and cheques in api_cash.php, the profit, cash flow, cash forecast, late
  * payment fee and dashboard figures (and the fee's invoice draft) in
  * api_reports.php, the purchase orders' in api_purchase_orders.php and the
  * sales quote templates' in api_quote_templates.php; this one stays a table,
@@ -50,6 +50,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_account_prices.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_documents.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock_plan.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_makes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_cash.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_allocations.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
@@ -159,6 +160,8 @@ function erp_webhook_events()
         'erp.quote_template.saved' => 'An ERP sales quote template was saved, new or written over one of the same name. Carries id, name and scope (personal or site)',
         'erp.quote_template.deleted' => 'An ERP sales quote template was deleted. Carries id, name and scope (personal or site)',
         'erp.stock_count.applied' => 'An ERP stock count was applied: the store\'s stock of the products on it was set to what was counted, keeping what orders hold and what was sold or received after each product was counted. Carries line_count and changed (the products whose stock moved)',
+        'erp.make.created' => 'A make was saved in the ERP: goods used up and goods made from them, with the stock and the costs moved at once. Carries used and made, each product with quantity and cost_total',
+        'erp.make.cancelled' => 'A make was undone in the ERP: every movement was turned round at its own cost. Also carries cancel_reason and cancelled_at',
         'erp.purchase_order.created' => 'An ERP purchase order to a supplier was written and took its number',
         'erp.purchase_order.changed' => 'An ERP purchase order was changed: its supplier, dates, lines, prices or total, or the expected day alone once part of the goods has come in',
         'erp.purchase_order.sent' => 'An ERP purchase order went to the supplier (e-mailed, or marked sent by hand); only the first time',
@@ -207,6 +210,8 @@ function erp_webhook_event_scopes()
         'erp.quote_template.saved'       => 'erp:read',
         'erp.quote_template.deleted'     => 'erp:read',
         'erp.stock_count.applied'        => 'erp:read',
+        'erp.make.created'               => 'erp:read',
+        'erp.make.cancelled'             => 'erp:read',
         'erp.purchase_order.created'     => 'erp:read',
         'erp.purchase_order.changed'     => 'erp:read',
         'erp.purchase_order.sent'        => 'erp:read',
@@ -250,6 +255,8 @@ function erp_openapi_objects()
         'ErpStockMove' => 'erp_api_stock_move_schema',
         'ErpStockCount' => 'erp_api_stock_count_schema',
         'ErpStockCountItem' => 'erp_api_stock_count_item_schema',
+        'ErpMake' => 'erp_api_make_schema',
+        'ErpMakeProduct' => 'erp_api_make_product_schema',
         'ErpStockPlanRow' => 'erp_api_stock_plan_schema',
         'ErpAgingReport' => 'erp_api_aging_report_schema',
         'ErpVatReport' => 'erp_api_vat_report_schema',
@@ -1967,12 +1974,12 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_moves',
             'returns' => array('list' => 'ErpStockMove'),
             'summary' => 'Stock movements from documents',
-            'description' => 'What purchase invoices, typed sales invoices, their returns and their cancellations did to stock and cost: one row per document line. unit_cost, unit_cost_exact (the cost itself, as text) and cost_total are in the store currency; unit_cost_exact and cost_total both 0 on a sale or its return: no cost was known. A sales invoice written from an order carries a movement for its cost only, with stock_effect none: the order already took the goods out. Stock counts do not appear here; see /erp/stock-counts. Cursor paged by id, oldest first.',
-            'details' => 'unit_cost is rounded to whole minor units. A screw at 0.0085 has unit_cost 1 and unit_cost_exact 0.0085, one at 0.004 has unit_cost 0 and a cost that is known: work with unit_cost_exact. It has up to six decimals, since a cost can be a quotient. cost_total is an amount, in whole minor units.',
+            'description' => 'What purchase invoices, typed sales invoices, their returns and cancellations, and makes did to stock and cost: one row per document line. kind make_out is goods a make used, make_in goods it made, make_undo either turned back; make_id names the make. unit_cost, unit_cost_exact (the cost itself, as text) and cost_total are in the store currency. Stock counts do not appear here; see /erp/stock-counts. Cursor paged by id, oldest first.',
+            'details' => 'unit_cost_exact and cost_total both 0 on a sale or its return: no cost was known. A sales invoice written from an order carries a movement for its cost only, with stock_effect none: the order already took the goods out. unit_cost is rounded to whole minor units. A screw at 0.0085 has unit_cost 1 and unit_cost_exact 0.0085, one at 0.004 has unit_cost 0 and a cost that is known: work with unit_cost_exact. It has up to six decimals, since a cost can be a quotient. cost_total is an amount, in whole minor units.',
             'params' => array_merge(array(
                 array('name' => 'product_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
                 array('name' => 'invoice_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
-                array('name' => 'kind', 'in' => 'query', 'type' => 'enum', 'values' => array('purchase', 'sale', 'purchase_return', 'sales_return', 'cancel')),
+                array('name' => 'kind', 'in' => 'query', 'type' => 'enum', 'values' => array('purchase', 'sale', 'purchase_return', 'sales_return', 'cancel', 'make_out', 'make_in', 'make_undo')),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'Document date on or after this day.'),
                 array('name' => 'to', 'in' => 'query', 'type' => 'datetime', 'description' => 'Document date on or before this day.'),
             ), $paging),
@@ -2072,6 +2079,75 @@ function erp_api_routes()
             'description' => 'Leaves an open count without applying it: no stock changes, and the count can no longer change. A count already applied or cancelled answers 409 stock_count_not_open.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.makes.list',
+            'method' => 'GET',
+            'path' => '/erp/makes',
+            'scope' => 'erp:read',
+            'handler' => 'erp_api_makes_list',
+            'returns' => array('list' => 'ErpMake'),
+            'summary' => 'List makes',
+            'description' => 'The makes kept in the ERP: goods used up and the goods made from them, each with its products and costs in the store currency. status done, or cancelled once undone. Cursor paged by id.',
+            'params' => array_merge(array(
+                array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('done', 'cancelled')),
+                array('name' => 'product_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only makes that used or made this product.'),
+                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'Dated on or after this day.'),
+                array('name' => 'to', 'in' => 'query', 'type' => 'datetime', 'description' => 'Dated on or before this day.'),
+                array('name' => 'sort', 'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'By when they were written: the first (the default) or the last first.'),
+            ), $paging),
+        ),
+
+        array(
+            'id' => 'erp.makes.get',
+            'method' => 'GET',
+            'path' => '/erp/makes/{id}',
+            'scope' => 'erp:read',
+            'handler' => 'erp_api_makes_get',
+            'returns' => 'ErpMake',
+            'summary' => 'One make',
+            'description' => 'A make with what was used and what was made: quantity, unit_cost_exact (text) and cost_total of each product, in the store currency.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.makes.create',
+            'method' => 'POST',
+            'path' => '/erp/makes',
+            'scope' => 'erp:write',
+            'handler' => 'erp_api_makes_create',
+            'dry_run' => true,
+            'returns' => 'ErpMake',
+            'status' => 201,
+            'summary' => 'Save a make',
+            'description' => 'Takes the goods used out of stock and puts the goods made in, at once; what was used gives the made goods their cost. Rehearse with X-Dry-Run first: it tells cost_total, how it is shared and the products used that have no cost (uncosted). Refused with 422 validation_failed for more than is in stock, a bundle or a product named twice, 422 period_locked for a locked date, 409 make_busy while another make is being saved: try again.',
+            'details' => 'A product that tracks stock is used and made in whole units; others also in parts. Both sides together take up to 200 products. share_by weight needs a weight on every product made; left out, the cost is shared by quantity times weight when all of them have one, else by quantity. A product without a cost counts as 0. When the ERP is set not to change the stock from documents, the costs change and the counts do not. Announced as erp.make.created.',
+            'params' => array(
+                array('name' => 'used', 'in' => 'body', 'type' => 'list', 'max_items' => 200, 'required' => true, 'of' => array('product_id' => 'integer', 'quantity' => 'number'), 'description' => 'The goods used up: {product_id, quantity}, each product once.'),
+                array('name' => 'made', 'in' => 'body', 'type' => 'list', 'max_items' => 200, 'required' => true, 'of' => array('product_id' => 'integer', 'quantity' => 'number'), 'description' => 'The goods made: {product_id, quantity}, none of them also used.'),
+                array('name' => 'make_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The day it was made, not after today. Today when left out.'),
+                array('name' => 'share_by', 'in' => 'body', 'type' => 'enum', 'values' => array('weight', 'quantity'), 'description' => 'How the cost is shared among the goods made.'),
+                array('name' => 'note', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.makes.cancel',
+            'method' => 'POST',
+            'path' => '/erp/makes/{id}/cancel',
+            'scope' => 'erp:write',
+            'handler' => 'erp_api_makes_cancel',
+            'dry_run' => true,
+            'returns' => 'ErpMake',
+            'summary' => 'Undo a make',
+            'description' => 'Puts the goods used back and takes the goods made out again, each at its own cost, for good: a make is not edited, it is undone and saved anew. What was sold since keeps the cost it took, and a count stops at 0. Refused with 409 make_cancelled when it is already undone, 422 period_locked when its date is locked, 409 make_busy while another make is being saved: try again. Announced as erp.make.cancelled.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true, 'description' => 'Why it is undone; kept with the make.'),
             ),
         ),
 

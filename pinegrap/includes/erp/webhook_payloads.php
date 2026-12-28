@@ -149,6 +149,27 @@ function erp_webhook_event_payloads()
 		'scope' => array('string', 'personal or site.')
 	);
 
+	$make = array(
+		'id'            => array('integer', 'The make (GET /erp/makes/{id}).'),
+		'make_date'     => array('string?', 'The day it was made.'),
+		'status'        => array('string', 'done, or cancelled once undone.'),
+		'share_by'      => array('string', 'What the cost was shared among the goods made by: weight or quantity.'),
+		'note'          => array('string', 'The note written with it.'),
+		'cancel_reason' => array('string', 'Why it was undone, empty until then.'),
+		'currency'      => array('string', 'The store currency.'),
+		'cost_total'    => array('integer', 'What the goods made cost together.'),
+		'used'          => array('object[]', 'The goods used up: product_id, name, quantity and cost_total of each.'),
+		'made'          => array('object[]', 'The goods made, with the same four fields.'),
+		'created_at'    => array('string?', 'When it was saved.'),
+		'cancelled_at'  => array('string?', 'When it was undone, null until then.')
+	);
+
+	$make_sample = function ($status) {
+		$undone = ($status === 'cancelled');
+
+		return array('id' => 12, 'make_date' => '2026-11-17', 'status' => $status, 'share_by' => 'weight', 'note' => 'Batch 7', 'cancel_reason' => $undone ? 'Entered twice' : '', 'currency' => 'TRY', 'cost_total' => 24000, 'used' => array(array('product_id' => 88, 'name' => 'Green coffee, 1 kg', 'quantity' => 3, 'cost_total' => 24000)), 'made' => array(array('product_id' => 91, 'name' => 'Roasted coffee, 250 g', 'quantity' => 10, 'cost_total' => 24000)), 'created_at' => '2026-11-17T09:05:00Z', 'cancelled_at' => $undone ? '2026-11-17T09:20:00Z' : null);
+	};
+
 	$payloads = array(
 
 		'erp.account.created' => array(
@@ -253,6 +274,9 @@ function erp_webhook_event_payloads()
 			),
 			'sample' => array('id' => 6, 'title' => 'Year-end count', 'status' => 'applied', 'line_count' => 240, 'changed' => 17, 'applied_at' => '2026-11-17T18:30:00Z')
 		),
+
+		'erp.make.created'   => array('fields' => $make, 'sample' => $make_sample('done')),
+		'erp.make.cancelled' => array('fields' => $make, 'sample' => $make_sample('cancelled')),
 
 		'erp.purchase_order.created'   => array('fields' => $order, 'sample' => $order_sample('open', false)),
 		'erp.purchase_order.changed'   => array('fields' => $order, 'sample' => $order_sample('open', false)),
