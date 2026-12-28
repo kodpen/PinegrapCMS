@@ -270,6 +270,7 @@ function pg_email_campaign_profile_shipment_fields()
         'carrier_name' => lang('the name of the carrier'),
         'tracking_url' => lang('a link where the customer follows the parcel'),
         'recipient_names' => lang('the names of the people the parcels go to, when the order goes to more than one address; empty when it goes to one'),
+        'still_to_come' => lang('the pieces of the order that have not been sent yet, a pre-order with its day; empty when all of it was sent'),
         'pickup_place' => lang('where the customer collects the order (Order Shipped)'),
     );
 }

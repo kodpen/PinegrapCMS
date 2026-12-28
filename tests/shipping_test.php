@@ -393,6 +393,7 @@ function test_shipment_merge_fields()
 		array('name' => 'carrier_name', 'data' => 'Aras Kargo, Yurtiçi Kargo'),
 		array('name' => 'tracking_url', 'data' => 'https://example.com/ab123'),
 		array('name' => 'recipient_names', 'data' => ''),
+		array('name' => 'still_to_come', 'data' => ''),
 	), $fields);
 
 	// No parcel: the fields are still there, empty, so a [[...||...]]
@@ -402,6 +403,7 @@ function test_shipment_merge_fields()
 		array('name' => 'carrier_name', 'data' => ''),
 		array('name' => 'tracking_url', 'data' => ''),
 		array('name' => 'recipient_names', 'data' => ''),
+		array('name' => 'still_to_come', 'data' => ''),
 	), pg_shipment_merge_fields(array()));
 }
 

@@ -9,7 +9,7 @@ module: shipping, install_first_day
 - Before (#23108): one bottle of seven left and the customer read "Your order 1004 has been shipped." with nothing of the six that wait, while the order page said "Partially shipped".
 
 ## Which pieces does it name?
-- What `pg_orders_units_to_send()` still has to send (`units-to-send.md`), of the whole order and not only of the addresses the e-mail is about. Pieces refunded before sending are not named; an order too old to know names none.
+- What `pg_orders_units_to_send()` still has to send (`units-to-send.md`), of the whole order and not only of the addresses the e-mail is about. Pieces refunded before sending are not named; an order too old to know, a cancelled one and one not completed name none.
 - Lines on an address alone: a gift card, a download or a donation is never on its way.
 - An order that sends to several addresses says whose they are: "Ben Clark: 2 × Red wine; Ava Miller: 1 × Corkscrew". An address counts as in `shipment-mail-recipient-names.md`. A company that ships to thirty people address by address lists the others in each e-mail; the default text's line can be taken out.
 - The day stands on a line sold on pre-order that still waits: the product's day now, so a day moved after the sale is said right.

@@ -110,6 +110,8 @@ function pg_order_cancellation_mails_customer($order) { return $order['type'] !=
 function pg_person_name($first, $last) { return trim($first . ' ' . $last); }
 
 function pg_withdrawal_shipping_mail_ending($order_id) { return function () { return ''; }; }
+function pg_auto_campaign_lang($order_id, $build) { return $build(); }
+function pg_withdrawal_line_names($lines) { return array_fill_keys($lines, 'Mug'); }
 function pg_shipping_default_carrier() { return ''; }
 function pg_transliterate_to_ascii($text) { return (string) $text; }
 function get_shipping_tracking_url() { return ''; }

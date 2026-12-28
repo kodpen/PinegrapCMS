@@ -466,11 +466,13 @@ function ws_flow_event_outputs()
         $value('product_name', 'text', lang('The name of the product')), $value('order_number', 'text', lang('Order number')),
         $value('amount', 'number', lang('Amount in minor units')), $value('currency', 'text', lang('Currency')), $value('next_charge_at', 'text', lang('Next charge')));
     // The values a shipment mail fills: the tracking values
-    // (pg_shipment_event_values()) and whose parcel it is, empty for an order
-    // with one address (pg_event_workspace_payload()).
+    // (pg_shipment_event_values()), whose parcel it is, empty for an order
+    // with one address, and what has not left yet, empty when all of it has
+    // (pg_event_workspace_payload()).
     $tracking = array($value('tracking_numbers_text', 'text', lang('Tracking numbers')), $value('carrier_name', 'text', lang('Carrier')),
         $value('tracking_url', 'text', lang('Tracking link')),
-        $value('recipient_names', 'text', lang('Recipient names (order to several addresses)')));
+        $value('recipient_names', 'text', lang('Recipient names (order to several addresses)')),
+        $value('still_to_come', 'text', lang('Still to come (what has not been sent yet)')));
     // A delivery problem (pg_delivery_tower_event_payload()); usual_days may
     // be a fraction or empty, so it is offered as text.
     $problem = array($order, $coded('order_type', 'order_type', lang('Order type')), $value('number', 'text', lang('Tracking number')),

@@ -1577,15 +1577,17 @@ function pg_shipment_numbers_with_carrier($numbers, $carrier)
  * ^^tracking_numbers^^ (every number), ^^carrier_name^^ (each carrier once),
  * ^^tracking_url^^ (one link is what an href can hold: the first parcel that
  * has one, or, when the message is about new numbers, the first of those: the
- * others were told before) and ^^recipient_names^^. Always all four, empty when nothing
- * is known, so a [[...||...]] conditional falls to its else part.
+ * others were told before), ^^recipient_names^^ and ^^still_to_come^^. Always
+ * all five, empty when nothing is known, so a [[...||...]] conditional falls
+ * to its else part.
  *
  * @param  array  $views           rows of pg_shipment_view()
  * @param  string $recipient_names pg_shipment_recipient_names()
  * @param  array  $new_numbers     the numbers this message tells about, if any
+ * @param  string $still_to_come   pg_shipment_still_to_come()
  * @return array list of name, data
  */
-function pg_shipment_merge_fields($views, $recipient_names = '', $new_numbers = array())
+function pg_shipment_merge_fields($views, $recipient_names = '', $new_numbers = array(), $still_to_come = '')
 {
     $new_numbers = array_map(function ($number) {
         return strtolower(trim((string) $number));
@@ -1618,6 +1620,7 @@ function pg_shipment_merge_fields($views, $recipient_names = '', $new_numbers = 
         array('name' => 'carrier_name', 'data' => implode(', ', $carriers)),
         array('name' => 'tracking_url', 'data' => $url),
         array('name' => 'recipient_names', 'data' => (string) $recipient_names),
+        array('name' => 'still_to_come', 'data' => (string) $still_to_come),
     );
 }
 
@@ -1705,6 +1708,23 @@ function pg_shipment_recipient_names_text($addresses, $ship_to_ids, $sent_ids)
 }
 
 /**
+ * Every address of the order one of them belongs to, in the order of the
+ * order page, with the names pg_shipment_recipient_name() reads.
+ *
+ * @param  int $ship_to_id
+ * @return array list of ship_tos rows
+ */
+function pg_shipment_order_addresses($ship_to_id)
+{
+    return (array) db_items(
+        "SELECT ship_tos.id, ship_tos.order_id, ship_tos.ship_to_name, ship_tos.first_name, ship_tos.last_name, ship_tos.company
+        FROM ship_tos
+        INNER JOIN ship_tos AS sent ON sent.order_id = ship_tos.order_id
+        WHERE sent.id = '" . (int) $ship_to_id . "'
+        ORDER BY ship_tos.id");
+}
+
+/**
  * ^^recipient_names^^ of the given addresses of one order
  * (pg_shipment_recipient_names_text()).
  *
@@ -1719,12 +1739,7 @@ function pg_shipment_recipient_names($ship_to_ids)
         return '';
     }
 
-    $addresses = (array) db_items(
-        "SELECT ship_tos.id, ship_tos.order_id, ship_tos.ship_to_name, ship_tos.first_name, ship_tos.last_name, ship_tos.company
-        FROM ship_tos
-        INNER JOIN ship_tos AS sent ON sent.order_id = ship_tos.order_id
-        WHERE sent.id = '" . $ship_to_ids[0] . "'
-        ORDER BY ship_tos.id");
+    $addresses = pg_shipment_order_addresses($ship_to_ids[0]);
 
     if (count($addresses) < 2) {
         return '';
@@ -1748,9 +1763,134 @@ function pg_shipment_recipient_names($ship_to_ids)
 }
 
 /**
+ * The pieces of an order that have not left, on one line: "6 × Red wine
+ * (Pre-order, ships from May 1, 2027), 1 × Corkscrew". An order to several
+ * addresses says whose they are: "Ava Miller: 1 × Corkscrew; Ben Clark: 2 ×
+ * Red wine". Lines of one address that read the same are added up. Pure but
+ * for lang().
+ *
+ * @param  array $lines     rows of ship_to_id, units (still to send), name,
+ *                          day (Y-m-d a pre-order that waits can be sent
+ *                          from, '' for any other line)
+ * @param  array $addresses pg_shipment_order_addresses()
+ * @param  bool  $several   the order sends to more than one address
+ * @return string plain text, '' when nothing is left to send
+ */
+function pg_shipment_still_to_come_text($lines, $addresses, $several)
+{
+    $of_address = array();
+
+    foreach ((array) $lines as $line) {
+        if ((int) $line['units'] <= 0) {
+            continue;
+        }
+
+        $name = trim((string) preg_replace('/[\s\p{Cc}\p{Zl}\p{Zp}]+/u', ' ', (string) $line['name']));
+        $name .= ((string) $line['day'] !== '')
+            ? ' (' . lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($line['day'])))) . ')'
+            : '';
+        $units = &$of_address[(int) $line['ship_to_id']][$name];
+        $units = (int) $units + (int) $line['units'];
+        unset($units);
+    }
+
+    $texts = array();
+
+    foreach ((array) $addresses as $address) {
+        $pieces = array();
+
+        foreach ($of_address[(int) $address['id']] ?? array() as $name => $units) {
+            $pieces[] = $units . ' × ' . $name;
+        }
+
+        if ($pieces) {
+            $recipient = $several ? pg_shipment_recipient_name($address) : '';
+            $texts[] = (($recipient !== '') ? $recipient . ': ' : '') . implode(', ', $pieces);
+        }
+    }
+
+    return implode('; ', $texts);
+}
+
+/**
+ * ^^still_to_come^^ of an e-mail about the given addresses of one order: what
+ * of the whole order has not left yet (pg_shipment_still_to_come_text()), in
+ * the language the customer ordered in. A line on no address (a gift card, a
+ * download) is never on its way, and an order that was cancelled sends
+ * nothing more.
+ *
+ * @param  int[] $ship_to_ids
+ * @return string
+ */
+function pg_shipment_still_to_come($ship_to_ids)
+{
+    $ship_to_ids = array_values(array_unique(array_filter(array_map('intval', (array) $ship_to_ids))));
+
+    if (!$ship_to_ids) {
+        return '';
+    }
+
+    $order = db_item(
+        "SELECT orders.id, orders.status
+        FROM orders
+        INNER JOIN ship_tos ON ship_tos.order_id = orders.id
+        WHERE ship_tos.id = '" . $ship_to_ids[0] . "'");
+
+    if (!is_array($order) || !in_array((string) $order['status'], array('complete', 'exported'), true)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $order_id = (int) $order['id'];
+    $units = pg_orders_units_to_send(array($order_id))[$order_id] ?? array();
+
+    if (array_sum(array_column($units, 'to_send')) === 0) {
+        return '';
+    }
+
+    $day = pg_preorder_address_ready()
+        ? "IF(" . pg_preorder_line_waits_sql(pg_preorder_today()) . ", " . pg_preorder_line_day_sql() . ", '')"
+        : "''";
+    $lines = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, order_items.ship_to_id, " . $day . " AS day
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.ship_to_id > 0)
+        ORDER BY order_items.id") as $line) {
+        $line['units'] = (int) ($units[(int) $line['id']]['to_send'] ?? 0);
+        $lines[(int) $line['id']] = $line;
+    }
+
+    $several = count(array_unique(array_merge($ship_to_ids, pg_shipment_sent_addresses($lines, $units)))) > 1;
+    $lines = array_filter($lines, function ($line) {
+        return $line['units'] > 0;
+    });
+
+    if (!$lines) {
+        return '';
+    }
+
+    return (string) pg_auto_campaign_lang($order_id, function () use ($lines, $ship_to_ids, $several) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
+
+        $names = pg_withdrawal_line_names(array_keys($lines));
+
+        foreach ($lines as $id => $line) {
+            $lines[$id]['name'] = $names[$id] ?? '';
+        }
+
+        return pg_shipment_still_to_come_text($lines, pg_shipment_order_addresses($ship_to_ids[0]), $several);
+    });
+}
+
+/**
  * The mail-merge fields of the given addresses of one order: their parcels,
- * read from the rows the way the order screen shows them, and their names. A
- * parcel that came back is not named beside the one sent in its place.
+ * read from the rows the way the order screen shows them, their names and
+ * what of the order is still to come. A parcel that came back is not named
+ * beside the one sent in its place.
  *
  * @param  int[] $ship_to_ids
  * @return array list of name, data (pg_shipment_merge_fields())
@@ -1768,7 +1908,7 @@ function pg_shipment_mail_fields($ship_to_ids, $new_numbers = array())
         }
     }
 
-    return pg_shipment_merge_fields($views, pg_shipment_recipient_names($ship_to_ids), $new_numbers);
+    return pg_shipment_merge_fields($views, pg_shipment_recipient_names($ship_to_ids), $new_numbers, pg_shipment_still_to_come($ship_to_ids));
 }
 
 /**
