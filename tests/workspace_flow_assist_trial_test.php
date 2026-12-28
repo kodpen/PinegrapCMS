@@ -293,6 +293,15 @@ function test_workspace_flow_assist_trial_says_what_it_would_make()
 	pg_assert_contains('“Cover”', $rows[0]['text']);
 	pg_assert_same(1, count($rows), 'on the record it is for alone');
 
+	// The records a bulk change reaches are not called up to date.
+	$items[] = array('id' => 8, 'position' => 2, 'record_type' => 'page', 'record_id' => 6, 'title' => 'Tomatoes', 'status' => 'nothing', 'note' => 'Up to date.');
+	$rows = ws_assist_trial_rows($items, array(), array($line('propose_bulk_change', array('action' => 'update', 'records' => 2, 'type' => 'page', 'ids' => array(5, 9)))), 'strval');
+	pg_assert_same(array('ok', 'skip', 'ok'), array_column($rows, 'state'), 'the one it reaches, the one it does not, the change itself');
+	pg_assert_contains('1', $rows[0]['text']);
+	pg_assert_same(array(0, 0, 0), array_column($rows, 'change'));
+	array_pop($items);
+	pg_assert_contains("'ids' => array_column(\$rows, 'id')", workspace_flow_assist_trial_test_source('ws_assist_bulk_run'), 'which records the change reaches is told to the trial');
+
 	// Who is not told the job's words reads what it is, not its name.
 	foreach (array(array('told' => false, 'sees' => array('page' => true)), array('told' => true, 'sees' => array())) as $reader) {
 		$rows = ws_assist_trial_rows($items, array(), array($lines[0]), 'strval', $reader + array('closed' => array()));
