@@ -11,7 +11,8 @@
  * Usage: php product_several_goes_out_run.php <json: marked (attribute ids),
  *        definitions (a marketplace category's), chosen (the article's
  *        answers), sent (lists of [attribute id, option id], name => list),
- *        mark_gone (the marks go between the check and the write)>
+ *        mark_gone (the marks go between the check and the write), shop
+ *        (statements run on the shop first)>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -112,6 +113,10 @@ $input = json_decode((string) $argv[1], true);
 
 if ($input['marked']) {
 	$pg_shop->exec('UPDATE product_attributes SET several = 1 WHERE id IN (' . implode(',', array_map('intval', $input['marked'])) . ')');
+}
+
+foreach ($input['shop'] ?? array() as $statement) {
+	$pg_shop->exec($statement);
 }
 
 $rows = pg_product_several_rows(array(7, 8));

@@ -49,6 +49,27 @@ function test_product_several_goes_out_feed_and_papers()
 	pg_assert_same(array('Color: Red', 'Fits: A, B, C'), $seen['facts']);
 }
 
+// A feed names a value by the attribute's title: what makes the gasket a
+// variant (Color: Red) stands however many other attributes are called Color.
+function test_product_several_goes_out_feed_keeps_the_choice_beside_a_quality_of_its_title()
+{
+	$seen = product_several_goes_out_test_shop(array(9), array('shop' => array("UPDATE product_attributes SET label = 'Color' WHERE id = 9")));
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array('Color' => 'Red', 'Fits' => 'A, B, C'), $seen['feed'][7], 'the quality goes by its own name');
+
+	$second = product_several_goes_out_test_shop(array(9, 8), array('shop' => array(
+		"INSERT INTO product_attributes (id, name, label, several) VALUES (8, 'Fits also', 'Fits:', 1)",
+		"INSERT INTO product_attribute_options (id, product_attribute_id, label, no_value, sort_order) VALUES (81, 8, 'D', 0, 1)",
+		'INSERT INTO products_attributes_xref (product_id, attribute_id, option_id, sort_order) VALUES (7, 8, 81, 6)',
+	)));
+	pg_assert_same(3, count($second['feed'][7]), 'two qualities of one title: neither is lost');
+	pg_assert_same('Red', $second['feed'][7]['Color']);
+}
+
 function test_product_several_goes_out_unmarked_as_before()
 {
 	$seen = product_several_goes_out_test_shop(array());
