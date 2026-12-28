@@ -20,6 +20,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(__FILE__) . '/storefront_cart_shipping.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_gift_cards.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 
 /* ----- The answer --------------------------------------------------------- */
@@ -269,6 +270,12 @@ function api_storefront_checkout_state($order_id, $messages = array(), $credit =
 	$messages = array_merge($messages, api_storefront_cart_refresh($order_id));
 	pg_credit_checkout_choose($order_id, $credit);
 	$box = pg_credit_checkout_box($order_id, pg_credit_checkout_sync($order_id));
+
+	foreach (pg_order_gift_cards_refresh($order_id) as $notice) {
+
+		$messages[] = api_storefront_cart_message('warning', 'gift_card_removed', $notice);
+
+	}
 
 	$cart = api_storefront_cart_present($order_id, array_merge($messages, api_storefront_checkout_unsupported($order_id), api_storefront_checkout_minimum()));
 	$order = api_storefront_checkout_row($order_id);
