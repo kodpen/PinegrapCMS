@@ -417,6 +417,7 @@ function ws_keeper_after_web_lets($job, $change)
  */
 function ws_keeper_after_web_follow($job, $actor, $change, $item)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
     $kind = ((string) $change['action'] === 'create') ? (ws_keeper_after_web_kinds()[(string) $change['record_type']] ?? null) : null;
     $id = $kind ? (int) db_value("SELECT record_id FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'") : 0;
 
@@ -439,8 +440,25 @@ function ws_keeper_after_web_follow($job, $actor, $change, $item)
     }
 
     if (is_array($row)) {
-        // The run knows it as it wrote it a moment ago.
+        // The run knows it as it wrote it a moment ago, and the second check
+        // read what is published here as it let the draft through.
         ws_keeper_read_keep((int) $job['id'], array($kind['tag'] . ':' . $id));
-        ws_assist_apply_at_once($job, $actor, $row, $item);
+        ws_assist_config_change((int) $job['id'], function ($config) use ($change, $row) {
+            if (!empty($config['second_seen'][(int) $change['id']]['ok'])) {
+                $config['second_seen'][(int) $row['id']] = $config['second_seen'][(int) $change['id']];
+            }
+
+            return $config;
+        });
+
+        // A draft the quiet hours held is written by a tick, whose job waits.
+        $held = ws_keeper_held_now();
+        ws_keeper_held_now(($held === (int) $change['id']) ? (int) $row['id'] : $held);
+
+        try {
+            ws_assist_apply_at_once(ws_assist_job((int) $job['id']) ?: $job, $actor, $row, $item);
+        } finally {
+            ws_keeper_held_now($held);
+        }
     }
 }

@@ -236,6 +236,9 @@ function ws_assist_card_stop_reason($log, $name = '')
         case 'share':
             return lang('The Site keeper used its share of the day\'s tokens.');
 
+        case 'model':
+            return lang('The version of the Site keeper\'s assistant must not work unattended for now.');
+
         case 'paused':
             return lang('The Site keeper was paused.');
 

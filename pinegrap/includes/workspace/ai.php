@@ -673,6 +673,8 @@ function ws_ai_quota_keep($response, $now)
 
     if ($licence_answer) {
         pg_ai_quota_save(pg_ai_quota_from($json, $now));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_model.php');
+        ws_keeper_models_keep($json);
 
         // Whether the model reads pictures (ai_images.php).
         if (function_exists('ws_ai_vision_keep')) {
@@ -1996,6 +1998,8 @@ function ws_ai_step($row)
         'stream'      => false,
     ), ws_ai_call_timeout());
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_model.php');
+    ws_keeper_model_answered($row, $response['json'] ?? null, time());
     $problem = ws_ai_response_problem($response);
 
     if (!empty($state['looked']) && ($problem === '')) {

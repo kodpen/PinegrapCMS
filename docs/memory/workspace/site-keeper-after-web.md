@@ -18,11 +18,11 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 - Those of listed sources read apart (`read_apart` of the job's config). A source read whole and everything else that marks a job (a comment, an order, an MCP tool, a picture looked at, a form's record, a note) also sets `outside_else` of the job's config, and then the right holds nothing. Web search holds it off too: free search is a second right, not there yet.
 
 ## How is an article live in the run that wrote it?
-- A job's new record is always a draft. Once `ws_keeper_apply()` wrote it, `ws_keeper_after_web_follow()` stores its publication as a second change and applies it through the same guard. A page's publication is stored by its writer and applied there too.
+- A job's new record is always a draft. Once `ws_keeper_apply()` wrote it, `ws_keeper_after_web_follow()` stores its publication as a second change and applies it through the same guard. It takes over the second check's yes to the draft, whose text it publishes. A page's publication is stored by its writer and applied there too.
 - A page's draft of an earlier run counts as the run's one thing when the journal says that this duty made it and the page is as the keeper left it (`wrote.rows`, `ws_keeper_page_rows()`).
 
 ## And in the quiet hours?
-- `at_night` of a duty lets it publish in them (`ws_keeper_publish_why()`, `site-keeper-posts.md`). Else it waits; an article of a run that read the web stays on its card for a person, as a later run cannot take it for its own.
+- `at_night` of a duty lets it publish in them, never write to a customer (`ws_keeper_held_why()`, where the held time is decided, and `ws_keeper_publish_why()` for the day's count). Else the draft is held and a tick writes and publishes it when they end (`site-keeper-second.md`).
 
 ## What is left?
 - Known: a keeper makes no page yet; it is no full designer and its permission names no template.

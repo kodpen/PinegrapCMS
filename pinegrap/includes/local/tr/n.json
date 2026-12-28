@@ -2621,6 +2621,8 @@
     "No orders yet today, though people are on the site as we speak.": "Bugün henüz sipariş yok ama şu an sitede insanlar var.",
     "No orders yet.": "Henüz sipariş yok.",
     "No other articles yet.": "Henüz başka haber yok.",
+    "No other assistant can check its changes on this site, so these changes wait for you.": "Bu sitede değişikliklerini denetleyebilecek başka bir asistan yok; bu yüzden bu değişiklikler sizi bekler.",
+    "No other assistant on this site can check it, so it waits for a person.": "Bu sitede bunu denetleyebilecek başka bir asistan yok; bu yüzden bir kişiyi bekler.",
     "No other attributes.": "Başka özellik yok.",
     "No other currencies are set up.": "Başka para birimi tanımlı değil.",
     "No other device is signed in to your account.": "Hesabınızda oturum açmış başka cihaz yok.",

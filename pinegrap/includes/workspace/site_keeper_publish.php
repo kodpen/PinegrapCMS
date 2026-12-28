@@ -144,7 +144,8 @@ function ws_keeper_publish_refused($job, $name, $args, $now)
 
     $why = ws_keeper_publish_held((string) $job['node_id'], $duty, $now);
 
-    if ($why === '') {
+    // In the quiet hours it is kept and written when they end (ws_keeper_hold()).
+    if ($why !== 'day') {
         return '';
     }
 
