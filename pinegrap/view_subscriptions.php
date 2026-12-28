@@ -52,7 +52,7 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['action'] ?? '') === 'ad
     go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . ($exists ? '?id=' . $subscription_id : ''));
 }
 
-// Pause, resume or cancel at the end of the period, from the row page.
+// Pause, resume, skip, take a skip back or cancel at the end of the period, from the row page.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validate_token_field();
 
@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id);
     }
 
-    $result = pg_subscription_operator_action($user, $subscription_id, $action);
+    $result = pg_subscription_operator_action($user, $subscription_id, $action, null, $_POST['day'] ?? null);
 
     // A row that is gone has no page to show the error on: the list shows
     // it and clears it, so it never waits for a later visit.
@@ -87,6 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $notices = array(
             'pause'  => lang('The subscription was paused. Nothing is charged until it is resumed.'),
             'resume' => lang('The subscription was resumed. It is charged again from its next charge date.'),
+            'skip'   => lang('The next delivery is skipped. The subscription is charged again from its new next charge date.'),
+            'unskip' => lang('The skip is taken back. The subscription is charged again from its next charge date.'),
             'cancel' => lang('The subscription was cancelled. Nothing more is charged; it runs until the end of the period already paid.'),
         );
         $liveform->add_notice(h($notices[$action]));
@@ -221,9 +223,14 @@ if ($subscription_id > 0) {
     // Each move is its own small form beside the others, never in a table.
     // The first is the bar's primary action; the others stand in its tools,
     // which a phone scrolls sideways, as the head row holds one action.
+    $skip_date = function ($time) {
+        return get_absolute_time(array('timestamp' => $time, 'type' => 'date', 'format' => 'plain_text'));
+    };
     $buttons = array(
         'pause'  => array('label' => lang('Pause'), 'icon' => 'pause-circle', 'class' => 'pg-button-quiet', 'confirm' => lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.')),
         'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'pg-button-fill', 'confirm' => lang('The subscription is charged again from its next charge date.')),
+        'skip'   => array('label' => lang('Skip next delivery'), 'icon' => 'skip-end-circle', 'class' => 'pg-button-quiet', 'confirm' => !in_array('skip', $actions, true) ? '' : pg_subscription_skip_question($row, $skip_date) . ' ' . lang('It can be taken back until the day before.') . ' ' . lang('The customer is not e-mailed.')),
+        'unskip' => array('label' => lang('Take back the skip'), 'icon' => 'arrow-counterclockwise', 'class' => 'pg-button-quiet', 'confirm' => !in_array('unskip', $actions, true) ? '' : pg_subscription_skip_back_question($row, $skip_date) . ' ' . lang('The customer is not e-mailed.')),
         'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => ($status !== 'past_due')
             ? lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.')
             : lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.')),
@@ -237,7 +244,8 @@ if ($subscription_id > 0) {
                 <form action="view_subscriptions.php?id=' . (int) $row['id'] . '" method="post" class="d-inline-block disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . (int) $row['id'] . '">
-                    <input type="hidden" name="action" value="' . h($action) . '">
+                    <input type="hidden" name="action" value="' . h($action) . '">' . ((pg_subscription_skip_shown_day($row, $action) !== '') ? '
+                    <input type="hidden" name="day" value="' . h(pg_subscription_skip_shown_day($row, $action)) . '">' : '') . '
                     <button type="submit" class="pg-button ' . $button['class'] . '" data-confirm-content="' . h($button['confirm']) . '"' . (($action === 'cancel') ? ' data-confirm-cancels' : '') . '><i class="bi bi-' . $button['icon'] . '" aria-hidden="true"></i>' . h($button['label']) . '</button>
                 </form>';
 

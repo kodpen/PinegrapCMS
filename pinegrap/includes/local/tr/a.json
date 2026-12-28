@@ -2807,6 +2807,7 @@
     "A patch test at least 48 hours before a first colour": "İlk boyadan en az 48 saat önce alerji testi",
     "A path runs from one page to another: select a page, then Shift+click the page to go to.": "Yol bir sayfadan başka bir sayfaya gider: bir sayfa seçin, sonra gidilecek sayfaya Shift ile tıklayın.",
     "A patient guide and a help center that search the whole site, and a health letter for e-mail campaigns.": "Bütün sitede arama yapan bir hasta rehberi ve yardım merkezi, e-posta kampanyaları için bir sağlık bülteni.",
+    "A paused subscription has no delivery to skip.": "Duraklatılmış bir abonelikte atlanacak teslimat yoktur.",
     "A paused subscription was resumed and is charged again from next_charge_at": "Duraklatılmış bir abonelik devam ettirildi ve next_charge_at tarihinden itibaren yeniden ücretlendirilir",
     "A payment for this order is still open on iyzico's page until {var:1}, so nothing new was charged. Finish it there, or try again after that time.": "Bu sipariş için iyzico sayfasında {var:1} saatine kadar açık bir ödeme var, bu yüzden yeni bir tahsilat yapılmadı. Ödemeyi orada tamamlayabilir ya da bu saatten sonra yeniden deneyebilirsiniz.",
     "A payment gateway is chosen, so 1 order needs only its card's last four digits. Select it in the list and remove its card data.": "Bir ödeme sağlayıcısı seçili olduğundan 1 siparişte kartın yalnızca son dört hanesi yeterlidir. Siparişi listede seçin ve kart verisini kaldırın.",
