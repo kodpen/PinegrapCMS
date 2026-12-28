@@ -36,7 +36,12 @@ function _test_booking_calendar_options()
 var mount = doc.body.appendChild(new El(doc, "div"));
 var shown = win.pgDateTime.month(mount, { month: "2026-12", days: ["2026-12-24", "2026-12-31"], dateMin: "2026-12-24" });
 var o = shown.calendar.opts;
-console.log(JSON.stringify({ disabled: o.displayDisabledDates === true, all: o.disableAllDates, days: o.enableDates, min: o.dateMin, max: o.dateMax || "" }));';
+var given = [];
+shown.calendar.context = { selectedYear: 2026, selectedMonth: 11, selectedDates: ["2026-12-24"] };
+shown.calendar.set = function (set) { given.push(set.selectedDates); };
+shown.days(["2026-12-24", "2026-12-30"]);
+shown.days(["2026-12-30"]);
+console.log(JSON.stringify({ kept: given, disabled: o.displayDisabledDates === true, all: o.disableAllDates, days: o.enableDates, min: o.dateMin, max: o.dateMax || "" }));';
 	$file = tempnam(sys_get_temp_dir(), 'pgbkmonth');
 	file_put_contents($file, $script);
 	$out = array();
@@ -55,7 +60,8 @@ function test_booking_calendar_leaves_the_month_of_its_free_days()
 		return;
 	}
 
-	pg_assert_same(array('disabled' => true, 'all' => true, 'days' => array('2026-12-24', '2026-12-31'), 'min' => '2026-12-24', 'max' => ''), $options);
+	// A picked day stays picked while it is among the new free days.
+	pg_assert_same(array('kept' => array(array('2026-12-24'), array()), 'disabled' => true, 'all' => true, 'days' => array('2026-12-24', '2026-12-31'), 'min' => '2026-12-24', 'max' => ''), $options);
 }
 
 // The library's own rule behind the option: without it the first and last

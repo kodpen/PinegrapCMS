@@ -46,7 +46,8 @@ function ws_page_card_state($rows, $may_undo)
     // ends the mark, as a canvas's does.
     if ((count($rows) > 1) && ((string) $newest['source'] === 'agent')) {
         $by = ws_page_version_by($newest['doc_json'] ?? '');
-        $edited = $by ? $by['handle'] : '';
+        // A flow's job is named with its flow (assist_live.php).
+        $edited = $by ? $by['handle'] . (isset($by['flow']) ? ' · ' . $by['flow'] : '') : '';
     }
 
     return array(

@@ -269,3 +269,127 @@ function test_queue_add_place_says_what_a_service_is()
 		}
 	}
 }
+
+// Spaces pass the browser's own check, so the add is refused on the server.
+function test_queue_refused_add_keeps_what_was_typed()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_queue_place.php');
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_queue_places.php');
+
+	$refused = substr($save, (int) strpos($save, 'if ($qp_new_id === 0) {'));
+	$refused = substr($refused, 0, (int) strpos($refused, "go(\$qp_list . '?add=1');"));
+
+	foreach (array('name' => '$qp_new_name', 'service' => '$qp_new_service') as $field => $value) {
+		pg_assert_contains("\$qp_list_form->assign_field_value('" . $field . "', " . $value . ');', $refused);
+		pg_assert_same(1, preg_match('~id="queue_add_' . $field . '" name="' . $field . '" value="\' \. h\(\$places_add\[\'' . $field . '\'\]\) \. \'"~', $list), 'drawn escaped: ' . $field);
+	}
+
+	pg_assert_contains("\$places_add[\$field] = isset(\$_GET['add']) ? (string) \$liveform->get_field_value(\$field) : '';", $list, 'only on the screen the refused add opens');
+}
+
+// The desk's drawer and the number's: every refusal leaves its boxes in the
+// form before the redirect, and the screen it opens draws them escaped.
+function test_queue_refused_desk_and_number_keep_what_was_typed()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_queue_place.php');
+	$part = function ($from, $to) use ($screen) {
+		$start = strpos($screen, $from);
+		pg_assert_true($start !== false, $from);
+		$end = strpos($screen, $to, (int) $start);
+		pg_assert_true($end !== false, $to);
+
+		return substr($screen, (int) $start, (int) $end - (int) $start);
+	};
+
+	foreach (array(
+		$part("isset(\$_POST['submit_desk_add'])", "'&add=1');"),
+		$part("isset(\$_POST['submit_desk_save'])", "'&edit=' . \$qp_desk_id);"),
+	) as $refused) {
+		pg_assert_contains("\$liveform->assign_field_value('desk_name', \$qp_desk['name']);", $refused);
+		pg_assert_contains("\$liveform->assign_field_value('desk_services', \$qp_desk['services']);", $refused);
+	}
+
+	pg_assert_contains("name=\"desk_name\" maxlength=\"100\" required placeholder=\"' . h(lang('Desk 1')) . '\" value=\"' . h(\$qp_desk_shown['name']) . '\"", $screen);
+	pg_assert_contains("in_array(\$service['key'], \$qp_desk_shown['services'], true)", $screen);
+
+	$number = $part("isset(\$_POST['submit_number_add'])", "'&number=1');");
+	pg_assert_contains('foreach (pg_waiting_number_typed($_POST) as $field => $value) {', $number);
+	pg_assert_contains('$liveform->assign_field_value($field, $value);', $number);
+	pg_assert_contains("isset(\$_GET['number']) ? (string) \$liveform->get_field_value(\$field) : '';", $screen, 'only on the screen the refused number opens');
+	pg_assert_contains("value=\"' . h(\$qp_number_typed[\$name]) . '\"", $screen);
+}
+
+// What a refused desk shows: the typed name and choice over the stored desk,
+// none ticked included; without a refusal the desk, or every service.
+function test_queue_desk_drawer_shows_the_typed_over_the_stored()
+{
+	$services = array(array('key' => 's1'), array('key' => 's2'));
+	$desk = array('id' => 4, 'name' => 'Till', 'services' => array('s2'));
+
+	pg_assert_same(array('name' => '', 'services' => array('s1', 's2')), pg_waiting_desk_shown(null, null, $services, null));
+	pg_assert_same(array('name' => 'Till', 'services' => array('s2')), pg_waiting_desk_shown(null, null, $services, $desk));
+	pg_assert_same(array('name' => 'Desk "9"', 'services' => array()), pg_waiting_desk_shown('Desk "9"', array(), $services, null), 'none ticked stays none');
+	pg_assert_same(array('name' => '', 'services' => array('s1')), pg_waiting_desk_shown('', array('s1'), $services, $desk));
+}
+
+// The phone and the e-mail come back as typed: a cleaned one is empty when
+// it could not be read.
+function test_queue_number_typed_is_what_was_posted()
+{
+	$typed = pg_waiting_number_typed(array('service' => 's2', 'name' => ' Ada ', 'phone' => 'five five', 'email' => 'ada@', 'party_size' => '3', 'priority' => 'p1', 'booking' => '1', 'token' => 'x'));
+
+	pg_assert_same(array('service' => 's2', 'party_size' => '3', 'name' => 'Ada', 'phone' => 'five five', 'email' => 'ada@', 'priority' => 'p1', 'booking' => '1'), $typed);
+	pg_assert_same(array('service' => '', 'party_size' => '', 'name' => '', 'phone' => '', 'email' => '', 'priority' => '', 'booking' => ''), pg_waiting_number_typed(array('name' => array('a'))));
+}
+
+function test_queue_refused_set_up_draws_the_hours_as_posted()
+{
+	$typed = pg_waiting_place_typed_hours(array(
+		'hours'   => array('h1a' => '17:00', 'h1b' => '09:00', 'h3c' => '13:00', 'h3d' => array('x')),
+		'x_from'  => array('2027-02-10', '', '2027-03-01'),
+		'x_to'    => array('2027-02-01', '', ''),
+		'x_open'  => array('', '', '12:00'),
+		'x_close' => array('', '', '10:00'),
+	));
+
+	pg_assert_same(array('17:00', '09:00', '', ''), $typed['week'][1], 'the wrong range is the one to mend');
+	pg_assert_same(array('', '', '13:00', ''), $typed['week'][3]);
+	pg_assert_same(7, count($typed['week']));
+	pg_assert_same(array(
+		array('from' => '2027-02-10', 'to' => '2027-02-01', 'open' => '', 'close' => ''),
+		array('from' => '2027-03-01', 'to' => '', 'open' => '12:00', 'close' => '10:00'),
+	), $typed['rows'], 'an empty row goes, a wrong one stays');
+
+	$empty = pg_waiting_place_typed_hours(array('hours' => 'x', 'x_from' => 'x'));
+	pg_assert_same(array('', '', '', ''), $empty['week'][7]);
+	pg_assert_same(array(), $empty['rows']);
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_queue_place.php');
+	pg_assert_contains('$qp_typed_hours = ($qp_input !== null) ? pg_waiting_place_typed_hours($_POST) : null;', $screen);
+}
+
+// A drawer opened from its button is empty: what a refusal left goes with Cancel.
+function test_queue_drawers_open_empty_from_their_buttons()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/queue_place.js');
+
+	pg_assert_contains("target.hasAttribute('data-pg-queue-empty')", $script);
+	pg_assert_same(1, preg_match('~id="qp_number_add"[^>]* data-pg-queue-empty~', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_queue_place.php')));
+	pg_assert_same(1, preg_match('~id="queue_add"[^>]* data-pg-queue-empty~', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_queue_places.php')));
+}
+
+// After a refused save the row holding the wrong value is the open one.
+function test_queue_refused_set_up_opens_the_row_to_mend()
+{
+	$wrong = function ($post) {
+		return pg_waiting_place_input($post + array('name' => 'Shop'), array(), '2027-01-01')['wrong'];
+	};
+
+	pg_assert_same(array(), $wrong(array('name' => '')));
+	pg_assert_same(array('hours'), $wrong(array('hours' => array('h1a' => '17:00', 'h1b' => '09:00'), 'x_from' => array('2027-02-10'), 'x_to' => array('2027-02-01'))));
+	pg_assert_same(array('services', 'hours'), $wrong(array('service_name' => array('Till'), 'service_letter' => array('5'), 'x_from' => array('x'))));
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_queue_place.php');
+	pg_assert_contains('$qp_attention = empty($qp_input[\'wrong\']) ? $qp_missing : $qp_input[\'wrong\'];', $screen);
+	pg_assert_same(3, substr_count($screen, ", \$qp_attention, true), 'html' => "));
+}

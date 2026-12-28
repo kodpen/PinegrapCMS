@@ -4512,6 +4512,17 @@
     padding: .125rem .25rem .125rem 0;
   }
 
+  /* The label over the cards already on the dashboard, with their count. */
+  .pg-dash-gal-label {
+    grid-column: 1 / -1;
+    margin: .375rem 0 0;
+  }
+
+  .pg-dash-gal-count {
+    margin-inline-start: .375rem;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* A gallery entry: a 14 px tile, cyan framed while on the dashboard. */
   .pg-dash-gal-item {
     display: flex;

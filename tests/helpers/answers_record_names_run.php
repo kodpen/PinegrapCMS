@@ -471,6 +471,7 @@ function answers_record_names_run($ask)
 		$before = count(db::$asked);
 		$out[$name]['card'] = ws_assist_cards_map($viewer, array(1), array())[1]['html'];
 		$out[$name]['card_queries'] = count(db::$asked) - $before;
+		$out[$name]['card_words'] = ws_assist_words_named($viewer, array(array('line' => 'It read <#page:4>.', 'rows' => array(array('line' => 'As <#page:4>')), 'questions' => array(array('text' => 'Is <#page:4> right?')))))[0];
 		$out[$name]['looked'] = ws_assist_diff_looked(ws_assist_lines_as_read($viewer, ws_assist_log_lines((string) ws_assist_job(1)['log'])), 1, array());
 
 		$out[$name]['values'] = function_exists('ws_assist_steps_as_read') ? answers_record_names_values(ws_assist_steps_as_read($viewer, $steps, $boxes)) : $out['stored_values'];

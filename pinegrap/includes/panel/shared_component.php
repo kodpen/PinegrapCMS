@@ -1034,6 +1034,7 @@ function pg_panel_shared_component($request, $action)
             if (!$sc_tl_tpl) {
                 respond(array('status' => 'success', 'layouts' => array()));
             }
+            pg_widget_load('gallery');
             respond(array('status' => 'success', 'layouts' => pg_sw_template_layouts(
                 $sc_tl_tpl, $sc_tl_kind, pg_sw_template_page_map($sc_tl_tpl, $sc_tl_style))));
             break;
@@ -1043,6 +1044,7 @@ function pg_panel_shared_component($request, $action)
         // for a widget kind (pg_sw_starter_layouts()). Read only.
         case 'starter_layouts':
             $sc_st_kind = isset($request['kind']) && is_string($request['kind']) ? $request['kind'] : '';
+            pg_widget_load('gallery');
             respond(array('status' => 'success', 'layouts' => pg_sw_starter_layouts($sc_st_kind)));
             break;
 

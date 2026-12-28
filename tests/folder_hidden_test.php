@@ -84,7 +84,6 @@ function db_q($sql, $values) { return new ArrayIterator(db_items(str_replace('?'
 function mysqli_query_rows($con, $sql) { return new ArrayIterator(db_items($sql)); }
 function mysqli_row($rows) { $row = $rows->current(); $rows->next(); return $row; }
 function output_error($text) { exit($text); }
-function api_current_app() { return array('owner' => array('id' => $GLOBALS['owner'])); }
 function ws_note_lock_ready() { return true; }
 function ws_note_lock_row($id) { return db_item("SELECT * FROM ws_note_locks WHERE user_id = " . (int) $id); }
 function ws_note_lock_group_note_ids($id) { return array(); }
@@ -145,7 +144,7 @@ PHP;
 	}
 
 	$result = pg_test_php_run('error_reporting(E_ALL); $box = ' . var_export($box, true) . '; $person = ' . (int) $person . '; $more = ' . (int) $more . ";\n" . $world . "\n" . $doors . '
-		if (!function_exists("pg_load_user_row")) { function pg_load_user_row($id) { return array("id" => $id, "role" => $GLOBALS["roles"][$id], "member_id" => "", "manage_workspace" => ($GLOBALS["roles"][$id] > 2) ? 1 : 0); } }
+		if (!function_exists("pg_load_user_row")) { function pg_load_user_row($id) { return !isset($GLOBALS["roles"][$id]) ? null : array("id" => $id, "role" => $GLOBALS["roles"][$id], "member_id" => "", "manage_workspace" => ($GLOBALS["roles"][$id] > 2) ? 1 : 0); } }
 		' . $after . '
 		require_once(PG_FUNCTIONS_DIR . "/includes/fn/folder_hidden.php");
 		$queries = 0;
@@ -162,7 +161,7 @@ PHP;
 		echo json_encode(array("listed" => array_values(array_intersect($listed, array(1, 4, 5, 11, 12, 13, 14, 15, 16, 22, 31, 32, 33, 34, 35))),
 			"in_list" => array_values(array_filter($given, function ($id) use ($given) { return check_folder_access_in_array($id, $given); })),
 			"names" => array(pg_folder_shown_name(4), pg_folder_shown_name(12)),
-			"api" => array_map(function ($id) use ($person) { $GLOBALS["owner"] = $id; return strpos(api_folders_hidden_sql("folder.folder_id"), "12,") !== false; }, array(1, 6)),
+			"api" => array_map(function ($id) use ($person) { return strpos(api_folders_hidden_sql("folder.folder_id", array("id" => $id)), "12,") !== false; }, array(1, 6)),
 			"answers" => $answers ?? null, "hidden" => $hidden, "edit" => $edit, "queries" => $asked, "other" => pg_folder_hidden(12, array("id" => 6)), "sql" => $sql));');
 
 	foreach (array_merge(glob($box . '/includes/*/*'), glob($box . '/includes/*.php')) as $path) {
@@ -518,4 +517,69 @@ function test_site_search_asks_once_for_all_its_files()
 function test_site_search_counts_what_is_left()
 {
 	pg_assert_contains('return pg_search_items_open($items);', pg_test_function_source('pg_search_fulltext_items'), 'both search pages read through one place, before they count');
+}
+
+/**
+ * Which promoted results of the site search one person is shown: files of a
+ * public folder (62), of a private one (63), of the private channel 2's (12)
+ * and of one asking for a registration (64), a page of 62 and one of 63.
+ *
+ * @param int    $person 9 is a user of the site
+ * @param string $after
+ * @return array|null the addresses shown
+ */
+function folder_hidden_test_promoted($person, $after = '')
+{
+	$source = '';
+
+	foreach (array('pg_search_promoted_row', 'pg_search_promoted_file', 'encode_url_path', 'pg_short_link_without_language') as $name) {
+		$source .= function_exists($name) ? pg_test_function_source($name) . "\n" : '';
+	}
+
+	$run = folder_hidden_test_run($person, '
+		foreach (array(array(62, 1, "public"), array(63, 1, "private"), array(64, 1, "registration")) as $row) { $folder(...$row); }
+		$run("DELETE FROM aclfolder WHERE aclfolder_user = 9");
+		$run("ALTER TABLE folder ADD COLUMN folder_archived TEXT DEFAULT \'0\'");
+		$run("CREATE TABLE page (page_id INTEGER, page_name TEXT, page_title TEXT, page_meta_description TEXT, page_folder INTEGER, page_search TEXT)");
+		foreach (array(62, 63, 12, 64) as $id) { $run("INSERT INTO files (id, name, folder, attachment) VALUES (" . (900 + $id) . ", \'f$id.pdf\', $id, 0)"); }
+		foreach (array(62, 63) as $id) { $run("INSERT INTO page VALUES ($id, \'p$id\', \'P\', \'\', $id, \'1\')"); }
+		$run("INSERT INTO files (id, name, folder, attachment) VALUES (990, \'both\', 63, 0)");
+		$run("INSERT INTO page VALUES (90, \'both\', \'Both\', \'\', 62, \'1\')");
+		function pg_page_view_access($id, $folder, $always) { return check_view_access($folder, $always); }
+		' . $after . '
+		' . $source . '
+		$answers = array();
+		foreach (array("f62.pdf", "f63.pdf", "f12.pdf", "f64.pdf", "p62", "p63", "both", "shop/item", "gone.pdf",
+			"f62.pdf?v=2", "f63.pdf?v=2#page=3", "files/f62.pdf", "files/f63.pdf", "en/f63.pdf", "en/files/f63.pdf", "Files/en/f63.pdf") as $url) {
+			if (pg_search_promoted_row(array("url" => $url, "title" => "T")) !== null) { $answers[] = $url; }
+		}
+	');
+
+	return $run ? $run['answers'] : null;
+}
+
+function test_promoted_file_is_shown_to_who_may_open_it()
+{
+	$prefix = 'define("TRANSLATION_PREFIXES", "en=en"); function pg_short_link_language_prefixes() { return array("en" => "en"); } ';
+	$everybody = array('f62.pdf', 'p62', 'shop/item', 'gone.pdf', 'f62.pdf?v=2', 'files/f62.pdf');
+	$nobody = folder_hidden_test_promoted(9, $prefix . '$run("DELETE FROM user WHERE user_id = 9"); function pg_load_user_row($id) { return null; }');
+
+	if ($nobody === null) {
+		return;
+	}
+
+	pg_assert_same($everybody, $nobody, 'nobody signed in: neither a closed file nor a closed page');
+
+	$out = '$run("INSERT INTO ws_profiles VALUES (9, 1)"); ';
+	pg_assert_same(array('f62.pdf', 'f64.pdf', 'p62', 'shop/item', 'gone.pdf', 'f62.pdf?v=2', 'files/f62.pdf'),
+		folder_hidden_test_promoted(9, $prefix . $out), 'signed in, without a right on the private folder');
+
+	pg_assert_same(array('f62.pdf', 'f63.pdf', 'f64.pdf', 'p62', 'p63', 'both', 'shop/item', 'gone.pdf', 'f62.pdf?v=2', 'f63.pdf?v=2#page=3',
+		'files/f62.pdf', 'files/f63.pdf', 'en/f63.pdf', 'en/files/f63.pdf', 'Files/en/f63.pdf'),
+		folder_hidden_test_promoted(9, $prefix . $out . '$run("INSERT INTO aclfolder VALUES (9, 63, 1, \'0000-00-00\')");'), 'signed in, with a view right on it');
+
+	$staff = folder_hidden_test_promoted(1, $prefix);
+	pg_assert_true(in_array('f63.pdf', $staff, true), 'staff open every private folder');
+	pg_assert_true(!in_array('f12.pdf', $staff, true), 'but not a private channel\'s file');
+	pg_assert_true(in_array('f12.pdf', folder_hidden_test_promoted(6, $prefix), true), 'a member of the channel');
 }

@@ -50,7 +50,7 @@ $noon = mktime(12, 0, 0, 3, 10, 2026); $mails = array(); $config = array(); $quo
 $state_file = tempnam(sys_get_temp_dir(), 'pgkeep');
 register_shutdown_function(function () use ($state_file) { @unlink($state_file); });
 $pdo = pg_test_sqlite();
-$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER DEFAULT 0, node_id TEXT, actor_id INTEGER, assistant TEXT, mode TEXT, status TEXT, config TEXT, log TEXT, trial INTEGER, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
+$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER DEFAULT 0, flow_id INTEGER DEFAULT 1, node_id TEXT, actor_id INTEGER, assistant TEXT, mode TEXT, status TEXT, config TEXT, log TEXT, trial INTEGER, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, agent TEXT, status TEXT, requested_by INTEGER, message_id INTEGER, mcp_task_note TEXT, tokens_in INTEGER, tokens_out INTEGER, created_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_assist_items (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER, record_type TEXT, record_id INTEGER, title TEXT, position INTEGER)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER)");
@@ -198,6 +198,27 @@ function test_site_keeper_allowance_counts_its_own_requests_of_the_day()
 	pg_assert_same(array('base' => 1000, 'day' => 300, 'used' => 5000, 'left' => 0, 'spent' => true), $out['key']);
 }
 
+// What an application agent uses is not seen here: the setting is its day and
+// each of its runs counts as the duty's estimate.
+function test_site_keeper_allowance_counts_an_agents_runs_by_the_estimate()
+{
+	$out = site_keeper_allowance_test_run('
+		function ws_assist_agent_row($assistant) { return ($assistant === "agent:4") ? array("id" => 4) : null; }
+		$as = array("assistant" => "agent:4"); $night = mktime(0, 0, 0, 3, 10, 2026);
+		job($noon, 1, $as + array("config" => json_encode(array("token_budget" => 7000)))); job($noon, 1, $as); job($night - 1, 1, $as); job($noon, 1, $as + array("trial" => 1)); job($noon, 9, array("assistant" => "agent:5"));
+		keeper($as); $day = ws_keeper_allowance(ws_site_keeper(), $noon);
+		$out["day"] = array($day["from"], $day["day"], $day["used"]); $out["said"] = ws_keeper_day_said($day, "agent:4");
+		keeper(array("assistant" => "agent:9")); $out["gone"] = ws_keeper_allowance(ws_site_keeper(), $noon)["from"];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('setting', 300000, 27000), $out['day']);
+	pg_assert_contains('cannot count what the agent uses', $out['said']);
+	pg_assert_same('unread', $out['gone'], 'an agent that is gone starts nothing');
+}
+
 // No duty begins with less left than its own figure; a smaller one still
 // does. One mail a day says so, and the next day it goes on.
 function test_site_keeper_allowance_waits_until_the_day_turns()
@@ -270,7 +291,6 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 function test_site_keeper_allowance_only_its_own_ceiling_is_a_failure()
 {
 	pg_assert_same(true, ws_keeper_run_failed('failed', '', 9));
-	pg_assert_same(true, ws_keeper_run_failed('done', 'ceiling', 9));
 	pg_assert_same(false, ws_keeper_run_failed('done', '', 9));
 	pg_assert_same(true, ws_keeper_run_failed('failed', '', 0), 'it failed before it had a job');
 	pg_assert_same(null, ws_keeper_run_failed('done', '', 0), 'the job before still held the box');
@@ -289,7 +309,7 @@ function test_site_keeper_allowance_pauses_a_failing_duty()
 		$run = function ($key, $state, $why = "") use ($noon) { static $id = 0; $id++;
 			job($noon, 10, array("run_id" => $id, "log" => ($why === "") ? "" : json_encode(array("kind" => "stopped", "values" => array("why" => $why, "looked" => 0))) . "\n"));
 			ws_keeper_run_ended(array("id" => $id, "flow_id" => ($key === "a") ? 1 : 2, "key" => $key), $state, $noon); return count($GLOBALS["paused"]); };
-		$out["first"] = array($run("a", "failed"), $run("a", "failed"), $run("a", "done"), $run("a", "failed"), $run("b", "failed"), $run("a", "done", "ceiling"), $run("a", "done", "share"), $run("a", "failed", "tokens"));
+		$out["first"] = array($run("a", "failed"), $run("a", "failed"), $run("a", "done"), $run("b", "failed"), $run("a", "failed", "ceiling"), $run("a", "done", "ceiling"), $run("a", "done", "share"), $run("a", "failed", "tokens"));
 		keeper(array("state" => "paused")); $out["halted"] = $run("a", "failed"); keeper(array("state" => "set_up"));
 		$out["third"] = $run("a", "failed"); $out["again"] = $run("a", "failed");
 		$out["paused"] = $paused; $out["told"] = $told; $out["mails"] = $mails; $out["marks"] = ws_keeper_stops(3)["stops"]; $out["other"] = ws_keeper_stops(4)["stops"];');
@@ -306,6 +326,25 @@ function test_site_keeper_allowance_pauses_a_failing_duty()
 	pg_assert_same(1, $out['marks']['failed']['b']);
 	pg_assert_same(array('a'), array_keys($out['marks']['paused']));
 	pg_assert_same(array('failed' => array(), 'paused' => array()), $out['other']);
+}
+
+// A run cut by a ceiling, whichever of the three, failed only when it opened
+// no record the cut run before it had not opened.
+function test_site_keeper_allowance_a_cut_run_that_moved_on_is_no_failure()
+{
+	$out = site_keeper_allowance_test_run('
+		$cut = function ($of, $opened) use ($noon) { $id = job($noon, 10, array("config" => json_encode(array("keeper" => array("calls" => 9, "opened" => $opened))), "log" => json_encode(array("kind" => "stopped", "values" => array("why" => "ceiling", "looked" => 1) + $of)) . "\n"));
+			return ws_keeper_run_failed("done", "ceiling", $id); };
+		$out = array($cut(array(), array("order:1")), $cut(array("of" => "records"), array("order:1", "order:2")), $cut(array("of" => "calls"), array("order:2")), $cut(array(), array("order:1")));
+		$out[] = ws_keeper_cut_said(array("why" => "ceiling", "of" => "records", "ceiling" => 50)); $out[] = ws_keeper_cut_said(array("why" => "ceiling", "of" => "calls", "ceiling" => 80));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, false, true, false), array_slice($out, 0, 4), 'the first has nothing to compare with; the third opened nothing new');
+	pg_assert_same('It stopped at its ceiling of 50 opened records. It had opened no record yet.', $out[4]);
+	pg_assert_same('It stopped at its ceiling of 80 tool calls. It had opened no record yet.', $out[5]);
 }
 
 // A pause, or its ceiling, between two tool calls or two writes stops the

@@ -668,8 +668,6 @@ function ws_report_ai_plain_routes()
         'pages.list',
         'pages.get',
         'pages.content',
-        'folders.list',
-        'folders.get',
         'menus.list',
         'menus.get',
         'short_links.list',
@@ -729,6 +727,9 @@ function ws_report_ai_route_for($route, $owner, $asker)
 
         return $route;
     }
+
+    // With the place the answer is read in, for a row function that asks it.
+    $owner = array_intersect_key((array) $asker, array('answers_in' => 1, 'both' => 1)) + $owner;
 
     $route['handler'] = function ($params) use ($runner, $owner) {
         call_user_func($runner, $owner, $params);
@@ -896,7 +897,8 @@ function ws_report_ai_read($row, $asker, &$state, $args)
 
     ws_report_ai_api_load();
 
-    $owner = api_load_owner((int) $asker['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+    $owner = ws_ai_asker_owner($asker);
 
     if ($owner === null) {
         return array('error' => 'The person who asked is no longer an active user.');

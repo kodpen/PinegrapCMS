@@ -1423,6 +1423,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-132.md: Does the switch "Look in my past conversations" get a column? (owner, 2026-12-27, poll 605)
 - decisions-made-schema-133.md: Which tables does the Site keeper get? (owner, 2026-12-27, with the plan)
 - decisions-made-schema-134.md: Where do the keeper's three click counts live? (owner, 2026-12-27, poll, message 11252)
+- decisions-made-schema-135.md: Which address does a booking name as its place? (owner, 2026-12-28, agent channel poll 611, message 11377, #19134)
+- decisions-made-schema-135.md: How did the architect settle the rest? (architect, 2026-12-28)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2172,7 +2174,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/payment-no-payment-unheard.md: A second payment of an order (Stripe, PayTR, PayPal, iyzico) is told to the store: which driver says what, how another store on the same account is told apart, one alert a payment
 - commerce/payment-refunds.md: Money back through payment drivers (PRs #873, #903): the order's driver for the order screen's refund and the cancellation's void, log_name, the outcome lines
 - commerce/payment-return-keeps-customer.md: A payment return with nobody signed in completes the order for the account and contact it left with (submit_order.php), as the payment service's own message does
-- commerce/payment-step-payer-fields.md: The payment step of a deposit and a form's fee has its own list of ways and asks for what a way needs and the order lacks: iyzico's name and address, prefill, no scripts [decision]
+- commerce/payment-step-payer-fields.md: The payment step of a deposit and a form's fee has its own list of ways and asks for what a way needs and the order lacks: iyzico's and PayTR's payer fields, prefill, no scripts [decision]
 - commerce/payment-stripe-blik-deferred.md: BLIK on the Stripe checkout: not in the deferred Payment Element, so the checkout draws its own code field, authorize() confirms with the code and a waiting page follows (PR #12123)
 - commerce/payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added
 - commerce/phone-number-that-can-exist.md: Which phone number the checkout, the address book, My Account's profile and the storefront API take (4 to 15 digits, the usual marks, an extension), who checks it, and what an old bad number does
@@ -2283,7 +2285,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/variant-set-member-api-hold.md: POST /products, PATCH /products/{id} and POST /product-groups/{id}/products hold a variant set member's options against the set (#15098, #15184): 422, module, what remains
 - commerce/walk-in-queue-day.md: Which day a walk-in queue number belongs to: the day its opening began, past midnight too (#19136); at a place open 24 hours the people waiting at 00:00 stay in the queue (#19443)
 - commerce/walk-in-queue-decisions.md: Walk-in queue decisions: owner polls 201 and 207, the architect's tables, place, roles and screen parts, the words on screen, what binds the code, what was left out
-- commerce/walk-in-queue-desk-services.md: Walk-in queue Desks tab: a desk's Edit (name and services, in any state), the "No desk calls" warning, the Set-up save's notice, and why a place with an uncovered service still opens (#14342)
+- commerce/walk-in-queue-desk-services.md: Walk-in queue Desks tab: a desk's Edit, the "No desk calls" warning, what a refused desk, number or Set-up save keeps in its boxes, why a place with an uncovered service opens (#14342)
 - commerce/walk-in-queue-notices.md: A walk-in queue number's notices (WQ3): taken and ahead once, one called message for each call; the bits, the reference, WhatsApp, then SMS, then e-mail; kind queue as a service message; the texts
 - commerce/walk-in-queue-store.md: Walk-in queue tables waiting_places, waiting_desks, waiting_tickets (11.0.266, WQ1b): what each holds, states, the keep-period clear, erase, export, inventory, contact merge
 - commerce/wholesale.md: Wholesale selling (J1 to J11, built 2026.11.0): offers for a contact group, quantity prices on a product page, an ERP account using another's prices, a minimum order; no table, no Wholesale switch
@@ -2839,6 +2841,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/database-answers-slowly.md: Every screen of a site takes many seconds while PHP, CPU and disk are free: the database server answers each query slowly; how it was told apart on one shared host (2026-12-21) and what follows
 - platform/deleted-place-keeps-file-rule.md: Who may open a file once its note, channel or other record is deleted: the note's author and an administrator; how the folder and the author are told, which doors ask
 - platform/development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit
+- platform/drawing-3d-overview.md: Start file of 3D drawings (plan canvas-3d-drawings, steps TH1-TH14, closed 2026-12-28): why, what holds everywhere, which file holds what, what is open, what is not in it
+- platform/drawing-3d-settled.md: 3D drawings: what the owner and the platform side settled on 2026-12-24 after the plan was written: names by language, long drawings, status, licence, site mark, a key's share, instructions
 - platform/feedback-answer-test.md: Test mode of the survey answer page (feedback.php?p=): the test e-mail's signed links, 7 days, survey and user named, the page drawn as the real one with a strip, nothing written
 - platform/feedback-loop.md: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235): what binds them, which file holds each part, what was left out; start here before a feedback_* change
 - platform/feedback-rules.md: Satisfaction surveys' pure rules (includes/fn/feedback.php): score bands per kind, NPS/CSAT/effort sums, 30-day fatigue, low score, owner chooser, signed answer token
@@ -3255,10 +3259,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - visitors/lead-journey-rules.md: The visitor journey's pure rules (lead_journey.php, LJ1a): browser key verdict, tie and move on a shared browser, tying back in the keep period, interest score half-life
 - visitors/lead-journey.md: Visitor journey start file (visits tied to a contact with the marketing yes, Journey card, Interest score, Hot contacts, Lead sources, API): what binds it, file map, J1-J15 with PRs, what is not built
 - visitors/lead-sources-customer-rule.md: Who the Lead sources report counts as a lead that became a customer, and what a cancelled or refunded first order does (architect, 2026-11-26, request 3081)
-- visitors/page-clicks-designer-layer.md: The designer's Clicks layer (part clicks #10056, wired #10715): View menu row, palette row and panel, the read page_clicks, sdDesign.clicks, badges, tenth lines, side list, empty state
 - visitors/page-clicks-scope.md: What the clicks and scroll depth counter is for and where it stops: the owner's and the architect's lines of 2026-11-16 (polls 67 and 75, messages 5763, 5774), the bounds, what is left out, whose look
 - visitors/page-clicks-switch.md: The Clicks and scrolling switch (CM3 #9913): the page_clicks settings text, its one reader and one saver in page_clicks.php, who may turn it on and from where
 - visitors/page-clicks.md: Clicks and scroll depth counter (page_click_daily, #9902): row kinds, the beacon in page_view.php and its gate, the fold, the 200-element bound, figures, 400-day sweep, the hunt of 10214
+- visitors/page-trouble-counts.md: Three counts beside Clicks and scrolling (SK18a): rage clicks, dead clicks, forms left; what counts, what cannot, whose words are kept, the bounds
 - visitors/record-pages-measured-today.md: How a record page (blog post, collection record) is measured as a page of its own: no reply wait, its own landing, ranked by title, its own SEO audit; the shared rules and where each part is
 - visitors/robots-txt-disallow-rules.md: robots.txt names no page: noindex pages get no Disallow line (#13079); which User-agent group the catch-all lines go into; the byte-identical guarantee.
 - visitors/search-console-screen-messages.md: Google Search Console screen and dashboard cards: when the tiles compare with the period before, the average position's change in places, and the messages its link, download and sitemap buttons leave
@@ -3326,9 +3330,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/git-branches-and-shared-files.md: Branch policy (development vs main), who does git, commit author, the PR footer (pointer), shared files without conflicts, generated files a PR leaves out, API vs ERP files
 - workflow/held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code
 - workflow/held-file-bundled-sources.md: A script or stylesheet under assets/ (backend.src.js, backend.src.css, style_designer.src.js, style_designer.css) is held by the functions and rule blocks a PR changes, not as a whole file
-- workflow/held-file-hunt-fixes.md: Several bug fixes of one hunt may be open at once in one PHP file beside a draft holder, each in the functions the architect named for it (includes/fn/content_proposals.php, #10188)
+- workflow/held-file-hunt-fixes.md: Several bug fixes of one hunt may be open at once in one PHP file beside a draft holder, each in functions of its own (includes/fn/content_proposals.php, #10188)
 - workflow/held-file-parked-draft.md: A draft that waits for an area's new shape holds nothing in that area: its lines leave the functions the redraw rewrites, so the redraw can start (#10188 PA3 beside DP18 on _pgTabsRender())
-- workflow/held-file-registry-rows.md: What a PR may change in a file a draft PR holds: its own registry rows, or a function the holder does not touch; the terms; the architect allows each holder (#3824, #10025, #10077)
+- workflow/held-file-registry-rows.md: What a PR may change in a file another PR holds: its own registry rows or a function no holder is in, on its own reading; what is asked of the architect (#3824, #10025, #10077)
+- workflow/held-file-same-function.md: A hunk inside a function another open PR is in (architect, 2026-12-28): when it goes without a word, what the body says, what is still asked, the cases of that night
 - workflow/held-file-schema-text-rows.md: A bug hunt's fix may change the text of its own route's row in includes/api/schema.php beside other open PRs without the architect's word; what still asks; what was allowed on 2026-12-22
 - workflow/human-tester-data-tables.md: Data tables worked out with the human tester before live sites (owner, 2026-12-17): where it runs, the odd Site access part, the schema still open, where her Data test stands, her calls findings
 - workflow/human-tester-task-cover.md: The human tester's sitting tasks wear a simple drawn cover picture of their area (owner, 2026-12-21): the style, how it is put on a task through the Site API, why it is not left in the channel
@@ -3454,7 +3459,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-own-memory-stays.md: A person's memory is never read for an answer in a channel: what of the asker's own talk a channel request is not given after "Remember", by a mark, a title or a kind
 - workspace/assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo
 - workspace/assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels
-- workspace/assistant-past-address-mask.md: The asker's own earlier talk read from a channel while a guest reads: the note to the assistant that is the real guard, and the postal address mask that goes by the look (ws_contact_values_address)
+- workspace/assistant-past-address-mask.md: Contact values in the asker's own talk read from a channel: with a guest the note and the postal address mask (ws_contact_values_address), without one the leave to write them
 - workspace/assistant-permission-card.md: The card "Permission needed" under an assistant's answer: when a tool's stop raises it, who sees "Give the permission", what the yes writes, the request asked again once, each stale press
 - workspace/assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply
 - workspace/assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site
@@ -3555,6 +3560,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/gone-person-flows.md: A deleted account's live flows are paused and its waiting scheduled messages and actions cancelled at the deletion; who is told, the sentence, the Flows list's "The owner's account was deleted"
 - workspace/hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with
 - workspace/job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not
+- workspace/keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it
 - workspace/keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties
 - workspace/leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
@@ -3629,8 +3635,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
 - workspace/site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate
 - workspace/site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it
+- workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
+- workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up link or amount, a web text without "Sources" are refused; "Not verified" in its report
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
 - workspace/site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal
+- workspace/site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it
 - workspace/site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week
 - workspace/site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate
 - workspace/site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper

@@ -5,7 +5,7 @@ description: A request for the whole site over the API and MCP (SW5): GET /desig
 
 ## What does an agent use in place of the site tools?
 - `GET /design/search?q=` (`design.search`, `design:read`, MCP `design_search`): `pg_design_ai_site_find()`, find_text's own search. `q` 2 to 100 characters; capitals do not matter.
-- Answer `DesignSearch`: `q`, `count`, `more` (past `PG_DESIGN_AI_SITE_MATCHES`, 200 places), `places` of `DesignSearchPlace`: `page_id` and `page_name`, or `component_id` and `component_name` (the other pair null), `node_id`, `text` (the sentence, 200 characters). Shaped by `api_design_search_out()`.
+- Answer `DesignSearch`: `q`, `count`, `more` (past `PG_DESIGN_AI_SITE_MATCHES`, 200 places), `places` of `DesignSearchPlace`: `page_id` and `page_name`, or `component_id` and `component_name` (the other pair null), `node_id`, `text` (the sentence, 200 characters), `designs` and `open_design` (`designer-assistant-open-design.md`). Shaped by `api_design_search_out()`.
 - `request` (Claude's application only, a request for the whole site): the page it was asked on is searched as the editor tab had it. A request about one page is 422 on `request`.
 - list_pages has no route of its own: `GET /design/pages` lists the pages.
 

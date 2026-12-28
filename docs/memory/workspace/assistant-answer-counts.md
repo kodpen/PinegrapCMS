@@ -16,7 +16,7 @@ description: Pinegrap AI's answer held against the proposals that are kept (AA1)
 - `answer` says in `proposals` how many proposals its words name. `ws_ai_new_settle()` checks every proposal on its own: one that cannot be kept is left out and never takes the others with it. When something is left out, more is said than kept, or all was refused, the model is told once (`cards_nudged`) and answers again.
 - What still differs the server writes under the words (`ws_ai_new_line()`): "Not proposed: …" with the reason, "No proposal stands under this answer.", and with no other reason "Not everything this answer names stands under it.". No line counts the cards: the person sees them.
 - Counts only, never words: an answer comes in any language. `ws_ai_asks_for_task()` reads words and stays a nudge; `ws_ai_claims_done()` reads what was asked too (assistant-done-claim.md).
-- The last turn and an answer closed for the allowance go the same way (`ws_ai_new_agreed()`), a long answer is cut before the line.
+- The last turn and an answer closed for the allowance go the same way (`ws_ai_new_agreed()`), a long answer is cut before the line. Words that count a proposal where none stands give way to the line, or follow it when long (assistant-refused-field-leaves.md).
 - A proposal refused or cut off (arguments that are no JSON) holds back an answer of the same turn (`ws_ai_holds_answer()`).
 - Claude's answer route refuses the whole answer with 422 naming changes[i] instead, so nothing is stored that differs.
 

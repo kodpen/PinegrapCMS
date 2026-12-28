@@ -1525,6 +1525,15 @@
         return node ? { id: node._id, label: b.label(node), tag: b.tag(node) } : null;
     }
 
+    // Why the selected element cannot be the target: it stands in a shared
+    // component or a widget. '' when that is not so.
+    function insideWhy() {
+        var b = bridge();
+        var inside = (b && typeof b.selectedInside === 'function') ? b.selectedInside() : null;
+
+        return inside ? t(inside.widget ? 'scope_in_widget' : 'scope_in_component', { name: inside.name }) : '';
+    }
+
     function send() {
         if (state.sending) {
             return;
@@ -2919,7 +2928,10 @@
         var tgt = target();
         var page = b ? b.page() : null;
         var pageName = page ? page.page_name : '';
-        var key = state.scope + '|' + (tgt ? tgt.id + '|' + tgt.label + '|' + tgt.tag : '') + '|' + pageName;
+        // Selection without a target, or left for Page by itself, says why.
+        var why = (state.scope === 'selection' && !tgt) ? (insideWhy() || t('scope_none'))
+            : ((state.scope === 'page' && state.scopeFell) ? insideWhy() + ' ' + t('scope_fell') : '');
+        var key = state.scope + '|' + (tgt ? tgt.id + '|' + tgt.label + '|' + tgt.tag : '') + '|' + pageName + '|' + why;
 
         if (key === state.lastTarget && el.target.innerHTML !== '') {
             return;
@@ -2927,19 +2939,20 @@
 
         state.lastTarget = key;
         el.target.classList.remove('sd-ai-target-ask');
+        el.target.classList.toggle('sd-ai-target-why', why !== '');
 
         var where = pageName ? '<span class="sd-ai-target-at">· ' + esc(pageName) + '</span>' : '';
 
-        if (state.scope === 'site') {
+        if (why) {
+            el.target.textContent = why.trim();
+        } else if (state.scope === 'site') {
             var design = b && typeof b.design === 'function' ? b.design() : '';
 
             el.target.innerHTML = (design ? '<b>' + esc(design) + '</b>' : '') + '<span class="sd-ai-target-at">' + (design ? '· ' : '') + esc(t('scope_site_line')) + '</span>';
         } else if (state.scope === 'page') {
             el.target.innerHTML = (pageName ? '<b>' + esc(pageName) + '</b>' : '') + '<span class="sd-ai-target-at">' + (pageName ? '· ' : '') + esc(t('scope_page_line')) + '</span>';
-        } else if (tgt) {
-            el.target.innerHTML = (tgt.tag ? '<code>' + esc(tgt.tag) + '</code>' : '') + '<b>' + esc(tgt.label) + '</b>' + where;
         } else {
-            el.target.innerHTML = '<span class="sd-ai-target-at">' + esc(t('scope_none')) + '</span>';
+            el.target.innerHTML = (tgt.tag ? '<code>' + esc(tgt.tag) + '</code>' : '') + '<b>' + esc(tgt.label) + '</b>' + where;
         }
     }
 
@@ -3777,6 +3790,10 @@
             facts.push(p.component_pages === 1 ? t('on_page_one') : t('on_pages', { n: p.component_pages || 0 }));
         }
 
+        if (p.designs_told) {
+            facts.push(p.designs_told);
+        }
+
         facts.push(n === 1 ? t('one_change') : t('changes', { n: n }));
 
         var html = '<div class="sd-ai-prop" data-proposal="' + p.id + '">' +
@@ -4146,7 +4163,10 @@
     }
 
     function setScope(scope) {
+        state.scopeFell = false;
+
         if (scope === state.scope) {
+            drawTarget();
             return;
         }
 
@@ -4285,7 +4305,7 @@
 
     // A new selection on the canvas is a new target: the scope goes to
     // Selection, unless Whole design was chosen; with the selection gone,
-    // Selection goes back to Page.
+    // Selection goes back to Page and the line says so.
     function watchSelection() {
         setInterval(function () {
             if (!state.open) {
@@ -4299,11 +4319,16 @@
 
             if (id && id !== last && state.scope === 'page') {
                 state.scope = 'selection';
+                state.scopeFell = false;
                 drawScope();
                 drawTarget();
             } else if (!id && last && state.scope === 'selection') {
                 state.scope = 'page';
+                state.scopeFell = true;
                 drawScope();
+                drawTarget();
+            } else if (!id) {
+                // Another element of a component may be outlined by now.
                 drawTarget();
             }
 

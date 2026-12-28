@@ -70,7 +70,7 @@ function test_order_page_original_price_follows_the_receipt()
 	$line['discounted_by_offer'] = 1;
 	pg_assert_same(null, pg_sw_order_item_was_minor($order, $line, 'KWD', 'EUR'), 'an order of a market in dinar');
 	// The base currency is a constant of the request: a process of its own.
-	$code = "define('BASE_CURRENCY_CODE', 'EUR'); require '" . PG_FUNCTIONS_DIR . "/functions.php';"
+	$code = "define('BASE_CURRENCY_CODE', 'EUR'); require '" . PG_FUNCTIONS_DIR . "/functions.php'; pg_widget_load('order_lists');"
 		. ' $cart = array("status" => "incomplete", "order_date" => 0);'
 		. ' $line = array("product_id" => 0, "product_price" => 5000, "price" => 4000, "discounted_by_offer" => 1);'
 		. ' echo json_encode(array(pg_sw_order_item_was_minor($cart, $line, "", "EUR"), pg_sw_order_item_was_minor($cart, $line, "EUR", "EUR"),'

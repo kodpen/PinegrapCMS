@@ -11,7 +11,7 @@
  * [name, arguments]), count of products, and asides (how many side reads the
  * turns are for, 1 when left out) and no_total (the list does not say how
  * many it has) and guest (somebody outside the team reads the answer). Prints as JSON what each turn was answered, what the request
- * was told, the conversation the last call of the model was sent, and the
+ * was told, the conversation each call of the model was sent (role, content), and the
  * reads the site was asked for.
  *
  * @author      Erdal Güral (Kodpen)
@@ -34,7 +34,7 @@ set_error_handler(function ($level, $text, $file, $line) {
 $run = json_decode((string) base64_decode($argv[1]), true);
 $told = $reads = array();
 $sent = 0;
-$seen = array();
+$seen = $turns_seen = array();
 $saved = array('messages' => array());
 
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -53,12 +53,16 @@ function ws_ai_clean($text) { return $text; }
 function ws_ai_text_calls($text) { return array(); }
 function ws_ai_text_answer($text) { return $text; }
 function ws_model_echo($kind, $from) { return array(); }
+function ws_ai_answer_length($data) { return mb_strlen((string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); }
 function ws_talk_work_tool($row, $name, $args, $result) { }
 function ws_ai_save($row, $state, $steps) { $GLOBALS['saved'] = json_decode(json_encode($state), true); }
 
 function ws_ai_tool_message($id, $result, $hint = '', $most = 12000)
 {
-	$GLOBALS['told'][] = $result;
+	// The conversation begun again writes the same answer once more, without a call's id.
+	if ($id !== '') {
+		$GLOBALS['told'][] = $result;
+	}
 
 	return array('role' => 'tool', 'tool_call_id' => $id, 'content' => json_encode($result, JSON_UNESCAPED_UNICODE));
 }
@@ -77,6 +81,9 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
 	$GLOBALS['sent'] += mb_strlen((string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
 	$GLOBALS['seen'] = array_column($payload['messages'], 'content');
+	$GLOBALS['turns_seen'][] = array_map(function ($message) {
+		return array($message['role'], (string) ($message['content'] ?? ''));
+	}, $payload['messages']);
 
 	if ($turn === null) {
 		throw new RuntimeException('The script has no turn left.');
@@ -147,4 +154,4 @@ for ($n = 0; $n < (int) ($run['asides'] ?? 1); $n++) {
 	}
 }
 
-echo json_encode(array('told' => $told, 'messages' => array_column($saved['messages'], 'content'), 'turns' => ws_side_read_turns($saved), 'reads' => array_count_values($reads), 'seen' => $seen, 'sent' => $sent, 'left' => count($run['turns'])), JSON_UNESCAPED_UNICODE);
+echo json_encode(array('told' => $told, 'messages' => array_column($saved['messages'], 'content'), 'turns' => ws_side_read_turns($saved), 'reads' => array_count_values($reads), 'seen' => $seen, 'turns_seen' => $turns_seen, 'sent' => $sent, 'left' => count($run['turns'])), JSON_UNESCAPED_UNICODE);

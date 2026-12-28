@@ -569,7 +569,7 @@ function ws_claude_api_routes()
             'handler'     => 'ws_api_channel_context',
             'returns'     => 'WorkspaceChannelContext',
             'summary'     => 'What a channel is about, in one call',
-            'description' => 'The channel\'s summary, its latest decisions and notes, its latest messages (oldest first, tags spelled out) and its open tasks: what to read before answering in the channel. The open tasks need tasks:read; without it open_tasks is empty and left_out names the scope. For a discussion, thread holds the channel it was started in and the message it talks over; it is null for a channel. The application chosen for Claude also reads a channel its owner is not in while a request to Claude asked there is open, as the asker reads it.',
+            'description' => 'The channel\'s summary, its latest decisions and notes, its latest messages (oldest first, tags spelled out) and its open tasks: what to read before answering in the channel. The open tasks need tasks:read; without it open_tasks is empty and left_out names the scope. For a discussion, thread holds the channel it was started in and the message it talks over; it is null for a channel. A channel of kind public is open to the team\'s members; a guest reads it only where it was shared with one.',
             'details'     => 'Each message names its files (message_id, file_id, name, kind, api_url, as a request\'s message.files; [] for none): a file shared before a request is part of what to read. thread.message is null when that message was deleted. The application chosen for Claude reads a channel or a discussion its owner is not in while a request to Claude asked there, or a run on one of its tasks, is open: as the person who asked reads it. A record a tag names is spelled out with the scope that reads such a record (customers:read for a contact, tasks:read for a task), else by kind and number (Contact #12). The decision of a record\'s change follows the same rule: the fields that changed, no value.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -1749,6 +1749,7 @@ function ws_api_claude_record_present($read)
         'can_now' => isset($read['can_now']) ? (object) $read['can_now'] : null,
         'order_number' => isset($read['order_number']) ? (string) $read['order_number'] : null,
         'amounts' => isset($read['amounts']) ? (object) $read['amounts'] : null,
+        'repeats' => isset($read['repeats']) ? (string) $read['repeats'] : null,
         'note'   => (string) ($read['note'] ?? ''),
     );
 }
@@ -1770,6 +1771,8 @@ function ws_api_claude_record_schema()
         // Of an order alone (ws_ai_record_order_told()); a cart has no number.
         'order_number' => 'string?',
         'amounts' => 'object?',
+        // Of a calendar event that repeats alone: its rule and its dates.
+        'repeats' => 'string?',
         'note'   => 'string',
     );
 }
@@ -3617,6 +3620,11 @@ function ws_api_claude_answer($params)
 
     $text = ws_api_claude_text_with_left_out($text, $drafts);
 
+    if ($summary) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest.php');
+        $text = ws_keeper_digest_missed_said($text, time());
+    }
+
     if ($summary && (!empty($params['tasks']) || !empty($params['changes']) || !empty($params['chain']))) {
         api_fail_validation(lang('The daily summary is answered with text only: no tasks, no changes.'), empty($params['tasks']) ? 'changes' : 'tasks');
     }
@@ -3740,7 +3748,8 @@ function ws_api_claude_answer($params)
     ws_claude_react((int) $row['message_id'], '👀', false);
     ws_claude_react((int) $row['message_id'], '✅', true);
 
-    ws_api_log(lang(array('string' => 'Claude answered a request in #{var:1}', 'vars' => $channel['name'])));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+    ws_api_log(ws_channel_log_answered('Claude', $channel, lang(array('string' => 'Claude answered a request in #{var:1}', 'vars' => $channel['name']))));
     ws_claude_added_settle($row);
 
     api_ok(array_merge(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])), $fill ? array('fill' => $fill) : array()));

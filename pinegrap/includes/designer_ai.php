@@ -4687,6 +4687,20 @@ function pg_design_ai_proposal_create($args)
         return $fail($details_refusal, -1, 'design_op_invalid');
     }
 
+    // "Whole design" stays in the design that is open, unless the person
+    // named the other one.
+    $open = null;
+
+    if ($request && pg_design_ai_is_site_request($request)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_design.php');
+        $open = pg_design_ai_open_design($request);
+        $outside = pg_design_ai_design_refusal($open, $page + array('component_id' => $component_id), (string) $request['note_text']);
+
+        if ($outside !== '') {
+            return $fail($outside, -1, 'design_op_invalid');
+        }
+    }
+
     // A component placed inside a shared component could place itself.
     if (($component_id > 0) && pg_design_ai_places_any($ops)) {
         return $fail('place_component belongs to a page, not to a shared component.', -1, 'design_op_invalid');
@@ -4758,6 +4772,11 @@ function pg_design_ai_proposal_create($args)
     // The findings it names, for the card's lines.
     if ($fix) {
         $steps['fixes'] = pg_design_ai_fix_steps($fix, $ops);
+    }
+
+    // The designs it shows in, for the card's line.
+    if ($open) {
+        $steps['design'] = pg_design_ai_design_step($open, (int) $page['style_id'], $component_id);
     }
 
     $node_id = mb_substr(trim((string) ($args['node_id'] ?? ($request ? $request['node_id'] : ''))), 0, 64);
@@ -4880,6 +4899,11 @@ function pg_design_ai_proposal_present($row, $with_ops = false, $page = null)
     if (!empty($steps['css'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
         $out['css'] = pg_design_ai_css_present($steps['css']);
+    }
+
+    if (!empty($steps['design'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_design.php');
+        $out['designs_told'] = pg_design_ai_design_told($steps['design']);
     }
 
     // A shared component: its name, the pages that show it, and the editor
@@ -5539,6 +5563,14 @@ function pg_design_ai_revert($user, $id)
     db("UPDATE design_proposals SET status = 'reverted', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "'");
 
+    // The sentence of a flow's job no longer says that it is applied.
+    $job = pg_design_ai_job_id($row);
+
+    if (($job > 0) && pg_design_ai_workspace()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+        ws_assist_words_renew($job);
+    }
+
     return array('ok' => true, 'error' => '', 'code' => 'reverted', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
 }
 
@@ -6030,9 +6062,11 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
 
         $item['asker'] = $name($row['requested_by']);
         $item['decider'] = $name($row['decided_by']);
-        // A page deleted or put in the Recycle Bin since: nothing to open,
-        // apply or take back; the card says so.
-        $item['gone'] = in_array($item['status'], array('pending', 'applied', 'stale'), true) && !pg_design_ai_page((int) $row['page_id']);
+        // A page deleted or put in the Recycle Bin since, or a shared
+        // component deleted: nothing to open, apply or take back; the card
+        // says so.
+        $item['gone'] = in_array($item['status'], array('pending', 'applied', 'stale'), true) && !pg_design_ai_proposal_target($row);
+        $item = array_merge($item, pg_design_ai_ws_component_told($item));
         $item['can_open'] = !$item['gone'] && $designer && ($item['style_id'] > 0) && in_array($item['status'], array('pending', 'applied'), true);
         $item['can_apply'] = !$item['gone'] && $designer && $asker && !$approved && ($item['status'] === 'pending');
         $item['can_dismiss'] = $designer && $asker && in_array($item['status'], array('pending', 'stale'), true);
@@ -6046,6 +6080,27 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
     }
 
     return $out;
+}
+
+/**
+ * What a channel's card says of a shared component in words of its own: on
+ * how many pages it shows, and that it is gone. Both empty for a page. Pure.
+ *
+ * @param array $item a proposal as pg_design_ai_proposal_present() gives it
+ * @return array pages_told, gone_told
+ */
+function pg_design_ai_ws_component_told($item)
+{
+    if ((int) ($item['component_id'] ?? 0) <= 0) {
+        return array('pages_told' => '', 'gone_told' => '');
+    }
+
+    $pages = (int) ($item['component_pages'] ?? 0);
+
+    return array(
+        'pages_told' => ($pages === 1) ? lang('on 1 page') : str_replace('{n}', (string) $pages, lang('on {n} pages')),
+        'gone_told'  => lang('The shared component was not found.'),
+    );
 }
 
 /**
@@ -6707,7 +6762,7 @@ function pg_design_ai_tools($row = null)
             'name'      => array('type' => 'string', 'description' => 'The design\'s name, up to 100 characters.'),
             'meta_tags' => $meta_tags,
         ), array('page_id')),
-        $tool('replace_text_many', 'Find and replace words on the page, several pairs at once, as the Find and Replace window does. The places each pair changes are shown before the person applies it.', array(
+        $tool('replace_text_many', 'Find and replace words on the page, several pairs at once, as the Find and Replace window does. The places each pair changes are shown with the proposal.', array(
             'page_id'    => $page,
             'pairs'      => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) array('find' => array('type' => 'string'), 'replace' => array('type' => 'string')), 'required' => array('find', 'replace'))),
             'node'       => array('type' => 'string', 'description' => 'Only inside this element; empty for the whole page.'),
@@ -6988,6 +7043,7 @@ function pg_design_ai_site_prompt_lines($page)
         'You are Pinegrap AI, working in the Visual Page Editor of the Pinegrap site ' . (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '') . '.',
         'A person asks you about the whole site, standing on a page; the first message names them and the page.',
         'The site is made of pages of visual designs and of shared components, each written once and shown on every page that places it.',
+        'A site may hold several designs, one live and others being worked on, each with its own header and footer. The request is about the design that is open: "the top menu", "the footer" are the ones its pages show. list_pages and find_text give the open design\'s places first and say of each whether it belongs there (open_design). What stands in another design is not changed unless the person named that design or component: name it in the answer instead.',
         '',
         'How to find the places:',
         '- Find first: find_text with the words the request is about (a name, a phone number, a heading) answers every page and shared component where they are written, with the element and the sentence around them. list_pages names every page and shared component.',
@@ -7081,11 +7137,13 @@ function pg_design_ai_start($row, $asker)
     // agent finds the places and reads only the pages that matter.
     if (pg_design_ai_is_site_request($row)) {
         $language = function_exists('ws_ai_request_language') ? ws_ai_request_language((string) $row['note_text']) : 'English';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_design.php');
+        $open = pg_design_ai_open_design($row);
 
         return array('ok' => true, 'error' => '', 'state' => $images + array(
             'messages'   => array(
                 array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
-                array('role' => 'user', 'content' => implode("\n", array_merge($before, array(pg_design_ai_site_brief($page, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
+                array('role' => 'user', 'content' => implode("\n", array_merge($before, array(pg_design_ai_site_brief($page, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing, $open))))),
             ),
             'proposals'  => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
             'seen'       => array(),
@@ -7199,15 +7257,17 @@ function pg_design_ai_brief($view, $node, $request, $language, $asked = '')
  * @param string $request  what the person asked
  * @param string $language the language of the answer
  * @param string $asked    pg_design_ai_asked_line(), '' for none
+ * @param array|null $open pg_design_ai_open_design()
  * @return string
  */
-function pg_design_ai_site_brief($page, $request, $language, $asked = '')
+function pg_design_ai_site_brief($page, $request, $language, $asked = '', $open = null)
 {
     return implode("\n", array_merge(((string) $asked !== '') ? array((string) $asked, '') : array(), array(
         'The page the person stands on:',
         pg_ai_data_block('page', 'page_id ' . (int) $page['page_id'] . ': ' . $page['page_name']),
         '',
-        'The request, for the whole site:',
+    ), $open ? pg_design_ai_open_design_lines($open) : array(), array(
+        $open ? 'The request, for the whole of the open design:' : 'The request, for the whole site:',
         pg_ai_data_block('request', $request),
         '',
         'Answer in ' . $language . '.',
@@ -7361,7 +7421,7 @@ function pg_design_ai_read_now($tree, $ops, $saved)
         return array('tree' => $tree, 'changed' => false, 'note' => 'This is the page without your ' . $n . ' change(s) of this request: they no longer fit it (' . $result['error'] . ').');
     }
 
-    return array('tree' => $result['tree'], 'changed' => true, 'note' => 'This is the page with your ' . $n . ' change(s) of this request in it. Nothing on the site changes until the person applies them; saved true reads the page without them.');
+    return array('tree' => $result['tree'], 'changed' => true, 'note' => 'This is the page with your ' . $n . ' change(s) of this request in it. They are not on the site yet; saved true reads the page without them.');
 }
 
 /**
@@ -7387,7 +7447,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => $name . ' belongs to a request for the whole site.');
         }
 
-        return ($name === 'list_pages') ? pg_design_ai_site_list() : pg_design_ai_site_find($row, $args);
+        return ($name === 'list_pages') ? pg_design_ai_site_list($row) : pg_design_ai_site_find($row, $args);
     }
 
     if (in_array($name, pg_design_ai_console_tool_names(), true)) {
@@ -7448,6 +7508,20 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     }
 
     $key = pg_design_ai_place_key($page['page_id'], $component_id);
+
+    // Asked once a place: "Whole design" stays in the design that is open,
+    // unless the person named the other one.
+    if ($site && ($name !== 'read_page') && empty($state['design_asked'][$key])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_design.php');
+        $outside = pg_design_ai_design_refusal(pg_design_ai_open_design($row), $page, (string) $row['note_text']);
+
+        if ($outside !== '') {
+            return array('error' => $outside, 'nothing_changed' => true);
+        }
+
+        $state['design_asked'][$key] = 1;
+    }
+
     $tree = pg_design_ai_base_tree($row, $page);
 
     if (!$tree) {
@@ -7785,12 +7859,12 @@ function pg_design_ai_site_tools()
     return array(
         array('type' => 'function', 'function' => array(
             'name'        => 'list_pages',
-            'description' => 'List the pages of the site\'s visual designs (page_id, name, address, title, whether somebody has it open in the editor) and the shared components with how many pages place each.',
+            'description' => 'List the pages of the site\'s visual designs (page_id, name, address, title, whether somebody has it open in the editor) and the shared components with how many pages place each. With several designs on the site each says its design, the open design\'s first.',
             'parameters'  => array('type' => 'object', 'properties' => (object) array(), 'required' => array()),
         )),
         array('type' => 'function', 'function' => array(
             'name'        => 'find_text',
-            'description' => 'Find where words are written on every page and shared component: each place with its page, its element\'s data-pg id and the sentence around the words. Letters as written; capitals do not matter.',
+            'description' => 'Find where words are written on every page and shared component: each place with its page, its element\'s data-pg id and the sentence around the words. With several designs on the site each says its design, the open design\'s first. Letters as written; capitals do not matter.',
             'parameters'  => array('type' => 'object', 'properties' => (object) array(
                 'words' => array('type' => 'string', 'description' => 'The words to find, at least two characters: a name, a phone number, a heading.'),
             ), 'required' => array('words')),
@@ -7984,7 +8058,7 @@ function pg_design_ai_find_answer($answer, $words, $limit = PG_DESIGN_AI_SITE_MA
 
 /**
  * The visual-design pages of the site that are not in the Recycle Bin, by
- * name: page_id, page_name, page_title (no tree).
+ * name: page_id, page_name, page_title, page_style, style_name (no tree).
  *
  * @param int $limit 0 for every page
  * @return array[]
@@ -7997,7 +8071,8 @@ function pg_design_ai_site_page_rows($limit = 0)
 
     $bin = function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', (array) pg_recycle_bin_folder_ids()) : array();
 
-    return (array) db_items("SELECT page_id, page_name, page_title FROM page
+    return (array) db_items("SELECT page_id, page_name, page_title, page_style, style_name FROM page
+        LEFT JOIN style ON page_style = style_id
         WHERE page_style > 0 AND page_tree_json IS NOT NULL AND page_tree_json <> '' AND " . pg_page_visual_design_sql('page.')
         . (!empty($bin) ? " AND page_folder NOT IN (" . implode(',', $bin) . ")" : '') . "
         ORDER BY page_name" . (((int) $limit > 0) ? " LIMIT " . (int) $limit : ''));
@@ -8226,9 +8301,10 @@ function pg_design_ai_open_pages()
  * @param array   $counts     component id => pages that place it
  * @param string  $base       the site's address, ending in /
  * @param int     $limit      the most pages named
+ * @param array|null $design  pg_design_ai_open_design()
  * @return array
  */
-function pg_design_ai_site_list_present($pages, $open, $components, $counts, $base, $limit = PG_DESIGN_AI_SITE_LIST)
+function pg_design_ai_site_list_present($pages, $open, $components, $counts, $base, $limit = PG_DESIGN_AI_SITE_LIST, $design = null)
 {
     $out = array('pages' => array(), 'components' => array());
 
@@ -8239,7 +8315,7 @@ function pg_design_ai_site_list_present($pages, $open, $components, $counts, $ba
             'address' => $base . (function_exists('encode_url_path') ? encode_url_path($page['page_name']) : rawurlencode((string) $page['page_name'])),
             'title'   => (string) $page['page_title'],
             'open'    => !empty($open[(int) $page['page_id']]),
-        );
+        ) + ($design ? pg_design_ai_design_facts($design, (int) $page['page_style']) : array());
     }
 
     foreach ((array) $components as $component) {
@@ -8247,11 +8323,11 @@ function pg_design_ai_site_list_present($pages, $open, $components, $counts, $ba
             'component_id' => (int) $component['id'],
             'name'         => (string) $component['name'],
             'pages'        => (int) ($counts[(int) $component['id']] ?? 0),
-        );
+        ) + ($design ? pg_design_ai_design_facts($design, 0, (int) $component['id']) : array());
     }
 
     if (count((array) $pages) > (int) $limit) {
-        $out['limit'] = 'Only the first ' . (int) $limit . ' pages by name are listed; the site has more. Find the others with find_text.';
+        $out['limit'] = 'Only the first ' . (int) $limit . ' pages are listed; the site has more. Find the others with find_text.';
     }
 
     $out['note'] = 'A page that is open may still be proposed a change; it can be applied once the page is free. A shared component is written once and shown on every page that places it.';
@@ -8260,29 +8336,35 @@ function pg_design_ai_site_list_present($pages, $open, $components, $counts, $ba
 }
 
 /**
- * list_pages: the site's pages and its shared components.
+ * list_pages: the site's pages and its shared components, the open design's
+ * first.
  *
+ * @param array|null $row
  * @return array
  */
-function pg_design_ai_site_list()
+function pg_design_ai_site_list($row = null)
 {
-    $pages = pg_design_ai_site_page_rows(PG_DESIGN_AI_SITE_LIST + 1);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_design.php');
+    $pages = pg_design_ai_site_page_rows();
     $components = pg_design_ai_site_components();
-    $counts = array();
+    $places = pg_design_ai_component_places();
+    $design = pg_design_ai_open_design($row, $pages, $components, $places);
+    $counts = array_map('array_sum', $places);
 
-    foreach ($components as $component) {
-        $counts[(int) $component['id']] = pg_design_ai_component_pages($component['id']);
+    if ($design) {
+        $pages = pg_design_ai_open_first($pages, $design);
+        $components = pg_design_ai_open_components_first($components, $design);
     }
 
     $base = (defined('URL_SCHEME') ? URL_SCHEME : '') . (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '') . (defined('PATH') ? PATH : '/');
 
-    return pg_design_ai_site_list_present($pages, pg_design_ai_open_pages(), $components, $counts, $base);
+    return pg_design_ai_site_list_present($pages, pg_design_ai_open_pages(), $components, $counts, $base, PG_DESIGN_AI_SITE_LIST, $design);
 }
 
 /**
  * find_text: where words are written, page by page (the tree the request
  * is answered on for the page the person stands on), then in the shared
- * components; at most PG_DESIGN_AI_SITE_MATCHES places.
+ * components, the open design's before the others'; at most PG_DESIGN_AI_SITE_MATCHES places.
  *
  * @param array $row
  * @param array $args words
@@ -8296,30 +8378,42 @@ function pg_design_ai_site_find($row, $args)
         return array('error' => 'Give words of at least two characters.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_design.php');
     $answer = array('places' => array(), 'more' => false);
-    $going = true;
+    $pages = pg_design_ai_site_page_rows();
+    $design = pg_design_ai_open_design($row, $pages);
+    $components = null;
 
-    foreach (pg_design_ai_site_page_rows() as $item) {
-        $page = pg_design_ai_page((int) $item['page_id']);
-        $tree = $page ? pg_design_ai_base_tree($row, $page) : null;
+    // The open design's pages and its components first, then the others.
+    foreach ($design ? array(true, false) : array(null) as $own) {
+        foreach ($design ? pg_design_ai_open_first($pages, $design) : $pages as $item) {
+            $facts = $design ? pg_design_ai_design_facts($design, (int) $item['page_style']) : array();
 
-        if (!$tree) {
-            continue;
+            if ($design && ($facts['open_design'] !== $own)) {
+                continue;
+            }
+
+            $page = pg_design_ai_page((int) $item['page_id']);
+            $tree = $page ? pg_design_ai_base_tree($row, $page) : null;
+
+            if ($tree && !pg_design_ai_find_add($answer, array('page_id' => (int) $page['page_id'], 'page' => $page['page_name']) + $facts, $tree, $words, PG_DESIGN_AI_SITE_MATCHES)) {
+                break 2;
+            }
         }
 
-        $going = pg_design_ai_find_add($answer, array('page_id' => (int) $page['page_id'], 'page' => $page['page_name']), $tree, $words, PG_DESIGN_AI_SITE_MATCHES);
+        $components = ($components === null) ? pg_design_ai_site_components(true) : $components;
 
-        if (!$going) {
-            break;
-        }
-    }
+        foreach ($design ? pg_design_ai_open_components_first($components, $design) : $components as $component) {
+            $facts = $design ? pg_design_ai_design_facts($design, 0, (int) $component['id']) : array();
 
-    if ($going) {
-        foreach (pg_design_ai_site_components(true) as $component) {
+            if ($design && ($facts['open_design'] !== $own)) {
+                continue;
+            }
+
             $tree = pg_design_ai_place_tree(array('component_id' => (int) $component['id'], 'tree_json' => (string) $component['tree_json']));
 
-            if ($tree && !pg_design_ai_find_add($answer, array('component_id' => (int) $component['id'], 'component' => (string) $component['name']), $tree, $words, PG_DESIGN_AI_SITE_MATCHES)) {
-                break;
+            if ($tree && !pg_design_ai_find_add($answer, array('component_id' => (int) $component['id'], 'component' => (string) $component['name']) + $facts, $tree, $words, PG_DESIGN_AI_SITE_MATCHES)) {
+                break 2;
             }
         }
     }
@@ -9173,6 +9267,9 @@ function pg_design_ai_editor_config($user)
             'scope_page_line'  => lang('every element of this page'),
             'scope_site_line'  => lang('every page of the design'),
             'scope_none'       => lang('Select an element on the canvas first.'),
+            'scope_in_component' => lang('This element is in the shared component “{name}”: choose Whole design to have it changed.'),
+            'scope_in_widget'  => lang('This element is in the widget “{name}”: the assistant cannot change it, edit it on the canvas.'),
+            'scope_fell'       => lang('The request now touches the whole page.'),
             // The start, while nothing was asked on the page.
             'start_title'         => lang('What shall we change?'),
             'start_help'          => lang('Write it, or start with one of these.'),

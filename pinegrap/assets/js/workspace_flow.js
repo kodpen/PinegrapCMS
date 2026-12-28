@@ -8740,6 +8740,7 @@
         instruction: { tab: 'settings', keys: ['assist-instruction-'] },
         memory: { tab: 'settings', keys: ['assist-memory-pick-', 'assist-memory-add-'] },
         channel: { tab: 'limits', keys: ['assist-report-'] },
+        deciders: { tab: 'limits', keys: ['assist-deciders-'] },
         records: { tab: 'settings', keys: ['assist-source-'] }
     };
 
@@ -14776,7 +14777,7 @@
         ['partial', 'amber', 'fl_assist_when_partial'], ['rejected', 'rose', 'fl_assist_when_rejected'], ['failed', 'rose', 'fl_assist_when_failed']];
 
     // An assistant's job box (flow_assist_box.php), its Job tab: who does
-    // it (with today's counter beside it), the instruction, which takes
+    // it (with today's counter under it), the instruction, which takes
     // values, the memory handed over whole and the channel the work card
     // goes to. Nothing is saved here but the box's settings.
     function assistFields(box, node) {
@@ -14830,20 +14831,24 @@
             whoField.appendChild(el('div', 'pg-field-help', t('fl_assist_none')));
         }
 
-        // An app agent that is asleep: why, and that the job waits for it.
-        if (who && who.why) {
-            whoField.appendChild(el('div', 'pg-field-help', who.why));
-        }
+        // What the assistant tells of itself, under the field: today's
+        // counter or an agent's tier and state, then why one is asleep and
+        // that the job waits for it. Beside the select it would take its
+        // room from the assistant's name.
+        var told = [];
 
-        // The counter at the right of the chosen assistant, as a select with
-        // its end text (.pg-input-end).
-        if (who && who.meta) {
-            var group = el('span', 'pg-input pg-input-sm');
+        ['meta', 'why'].forEach(function (key) {
+            if (who && who[key]) {
+                var line = el('div', 'pg-field-help', who[key]);
 
-            pick.parentNode.replaceChild(group, pick);
-            pick.className = '';
-            group.appendChild(pick);
-            group.appendChild(el('span', 'pg-input-end', who.meta));
+                line.id = pick.id + '-' + key;
+                told.push(line.id);
+                whoField.appendChild(line);
+            }
+        });
+
+        if (told.length) {
+            pick.setAttribute('aria-describedby', told.join(' '));
         }
 
         box.appendChild(whoField);

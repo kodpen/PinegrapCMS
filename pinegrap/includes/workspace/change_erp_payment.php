@@ -83,6 +83,55 @@ function ws_erp_payment_order_refusal($invoice, $names)
 }
 
 /**
+ * Invoices as an assistant reads them, with the order that waits for its
+ * payment told on each: that payment is the order's to record
+ * (ws_erp_payment_order_refusal()) and asks for no till. The note stands once
+ * beside the rows, for the model, so not translated.
+ *
+ * @param array $body  one invoice, or data with one or a list of them
+ * @param bool  $order the asker may propose a change of an order
+ * @return array
+ */
+function ws_erp_payment_orders_told($body, $order)
+{
+    $one = !isset($body['data']) || !is_array($body['data']);
+    $single = $one || isset($body['data']['id']);
+    $rows = $one ? array($body) : ($single ? array($body['data']) : $body['data']);
+    $ids = array();
+
+    foreach ($rows as $index => $row) {
+        if (((int) ($row['order_id'] ?? 0) > 0) && (($row['direction'] ?? '') === 'sales') && (($row['doc_type'] ?? '') !== 'return')
+            && in_array($row['status'] ?? '', array('draft', 'issued', 'partially_paid'), true)) {
+            $ids[$index] = (int) $row['order_id'];
+        }
+    }
+
+    if (!$ids) {
+        return $body;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+    $waiting = array_column(array_filter((array) db_items("SELECT * FROM orders WHERE id IN (" . implode(',', array_unique($ids)) . ")"), 'pg_order_payment_received_offered'), 'id', 'id');
+    $ids = array_filter($ids, function ($id) use ($waiting) {
+        return isset($waiting[$id]);
+    });
+
+    if (!$ids) {
+        return $body;
+    }
+
+    foreach ($ids as $index => $id) {
+        $rows[$index] = array('order_waiting' => $order ? '<#order:' . $id . '>' : true) + $rows[$index];
+    }
+
+    $body = $one ? $rows[0] : array('data' => $single ? $rows[0] : $rows) + $body;
+
+    return array('order_waiting_note' => 'The order of an invoice with order_waiting waits for its payment, which is recorded on the order and never on the invoice: do not ask which till or bank account it went to. '
+        . ($order ? 'Told that it was paid, propose it at once with propose_change: type order, the id in order_waiting, action paid, no field.'
+            : 'The person who asked may not change orders: say that somebody with the right to orders records it on the order\'s screen.')) + $body;
+}
+
+/**
  * Whether the answer to a proposal may name the order: nobody outside the
  * team reads the place it is written in.
  *

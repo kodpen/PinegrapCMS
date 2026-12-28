@@ -8,7 +8,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: the express order's lists (widgets_lists.php),
+// The express order's lists (widgets_lists.php),
 // so a designer draws what the checkout shows besides its controls from
 // elements of their own:
 //
@@ -38,150 +38,10 @@
 // _render_system_widget_order_preview() (pg_op_list_rows()), the
 // Shipping Method's by _render_system_widget_shipping_method().
 //
-// Loaded by functions.php through require_once, never on its own.
+// Loaded by pg_widget_load('checkout_lists') (includes/fn/widget_load.php).
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
-}
-
-// The checkout sources, in pg_sw_list_sources()'s shape.
-function pg_sw_list_checkout_sources()
-{
-    return array(
-        'checkout.offers' => array(
-            'family'       => 'checkout',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Offers applied to the order'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__offer_code', lang('Offer code')),
-                array('__offer_text', lang('Offer text')),
-            ),
-        ),
-        'checkout.suggestions' => array(
-            'family'       => 'checkout',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Offers to suggest'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__offer_text', lang('Offer text')),
-                array('__offer_action_url', lang('Offer page URL')),
-                array('__offer_action_label', lang('Offer button label')),
-            ),
-        ),
-        'checkout.gift_cards' => array(
-            'family'       => 'checkout',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Gift cards applied to the order'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__gift_card_code', lang('Gift card code (masked)')),
-                array('__gift_card_amount', lang('Amount taken from the card')),
-                array('__gift_card_balance', lang('Remaining Balance')),
-                array('__gift_card_remove_url', lang('Remove gift card URL')),
-            ),
-        ),
-        'checkout.recipients' => array(
-            'family'       => 'checkout',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Recipients in the cart'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__ship_to_key', lang('Recipient in the order')),
-                array('__recipient_index', lang('Recipient number')),
-                array('__recipient_name', lang('Recipient name')),
-                array('__recipient_address_first_name', lang('Recipient First Name')),
-                array('__recipient_address_last_name', lang('Recipient Last Name')),
-                array('__recipient_address_company', lang('Company')),
-                array('__recipient_address_address_1', lang('Address line 1')),
-                array('__recipient_address_address_2', lang('Address line 2')),
-                array('__recipient_address_city', lang('City')),
-                array('__recipient_address_state', lang('State / Province')),
-                array('__recipient_address_zip_code', lang('Zip Code')),
-                array('__recipient_address_country', lang('Country')),
-                array('__recipient_address_phone_number', lang('Phone')),
-                array('__ship_to_item_count', lang('Number of items')),
-            ),
-        ),
-        'checkout.periods' => array(
-            'family'       => 'checkout',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Recurring payments by period'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__period_name', lang('Payment Period')),
-                array('__period_subtotal', lang('Subtotal')),
-                array('__period_tax', lang('Tax')),
-                array('__period_total', lang('Total')),
-            ),
-        ),
-        // The order preview's recipients and their items (its only): the
-        // recipient's id is the key the lines read, a line's id the key its
-        // gift cards read (pg_op_list_rows()).
-        'checkout.ship_tos' => array(
-            'family'       => 'checkout',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Recipients to ship to'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__ship_to_key', lang('Recipient in the order')),
-                array('__ship_to_heading', lang('Shipped to an address (1 or empty)')),
-                array('__ship_to_name', lang('Ship to')),
-                array('__ship_to_person', lang('Recipient name')),
-                array('__ship_to_address', lang('Address')),
-                array('__ship_to_arrival', lang('Requested Arrival Date')),
-                array('__ship_to_method', lang('Shipping Method')),
-                array('__ship_to_cost_html', lang('Shipping cost (HTML)')),
-                array('__ship_to_has_cost', lang('Has a shipping cost (1 or empty)')),
-                array('__ship_to_update_url', lang('Change address URL')),
-                array('__ship_to_form_html', lang('Custom shipping form answers (HTML)')),
-                array('__ship_to_has_form', lang('Has custom shipping form answers (1 or empty)')),
-            ),
-        ),
-        'checkout.lines' => array(
-            'family'       => 'checkout',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Items of the recipient'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__line_key', lang('Item in the order')),
-                array('__line_title_html', lang('Product description (HTML)')),
-                array('__line_name', lang('Product')),
-                array('__line_qty', lang('Quantity')),
-                array('__line_price_html', lang('Price (HTML)')),
-                array('__line_has_price', lang('Has a price (1 or empty)')),
-                array('__line_amount_html', lang('Amount (HTML)')),
-                array('__line_stock_html', lang('Out of stock message (HTML)')),
-                array('__line_has_stock_note', lang('Out of stock (1 or empty)')),
-                array('__line_preorder_label', lang('Pre-order note')),
-                array('__line_customer_quantity_label', lang('Maximum for one customer')),
-                array('__line_event', lang('Event')),
-                array('__line_event_dates', lang('Event dates')),
-                array('__line_recurring', lang('Payment schedule')),
-                array('__line_forms_html', lang('Product form answers (HTML)')),
-                array('__line_has_forms', lang('Has product form answers (1 or empty)')),
-            ),
-        ),
-        'checkout.line_gift_cards' => array(
-            'family'       => 'checkout',
-            'key'          => '__line_key',
-            'label'        => lang('Gift cards of the item'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__line_card_number', lang('Gift card number')),
-                array('__line_card_email', lang('Recipient Email')),
-                array('__line_card_from', lang('From')),
-            ),
-        ),
-    );
 }
 
 // The offers applied to order $order_id, enabled ones only, each
@@ -276,6 +136,7 @@ function pg_sw_list_checkout_redeem($rows, $discount)
 // here; the entity escaped would show as "&#8378;30,00".
 function pg_sw_list_checkout_rows($data)
 {
+    pg_widget_load('cart_lists');
     $get = function ($k) use ($data) { return (isset($data[$k]) && is_array($data[$k])) ? $data[$k] : array(); };
     $format = (isset($data['fmt']) && is_callable($data['fmt'])) ? $data['fmt'] : function ($c) { return (string)$c; };
     $fmt = function ($cents) use ($format) {
@@ -385,33 +246,12 @@ function pg_sw_list_checkout_cart_items($items, $fmt, $remove_url, $detail = nul
     return $out;
 }
 
-// The Shipping Method widget's own source, in pg_sw_list_sources()'s shape. The list
-// reads ^^__ship_to_key^^, always 0 here: the page has one recipient.
-function pg_sw_list_shipping_sources()
-{
-    return array(
-        'shipping.items' => array(
-            'family'       => 'shipping',
-            'key'          => '__ship_to_key',
-            'label'        => lang('Items of the recipient'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__item_short_description', lang('Short description (display name)')),
-                array('__item_qty', lang('Quantity')),
-                array('__item_total', lang('Row total')),
-                array('__item_restriction', lang('Why the item cannot be sent to the address (empty when it can)')),
-                array('__item_remove_url', lang('Remove from cart URL')),
-            ),
-        ),
-    );
-}
-
 // The rows of the list, as pg_sw_list_publish('shipping') files them, from
 // pg_sm_items_shown(). Raw values; amounts as text. The link that removes
 // an item stands on a restricted one alone, as in the section.
 function pg_sm_list_rows($items)
 {
+    pg_widget_load('cart_lists');
     $rows = array();
     foreach ((array)$items as $item) {
         $rows[] = array(

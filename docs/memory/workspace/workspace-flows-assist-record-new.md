@@ -25,4 +25,5 @@ description: New records and products of the assistant box (AB27): kinds record_
 
 ## What does the drawer show?
 - `ws_assist_rn_diff()`, called from `ws_assist_diff()` after the new form's: the first value as title, "New record · <collection> · not made yet" ("New product · not on sale · …" or "on sale", then "made, not published"), pill "New"; "The record to make" / "The product to make" as Field, Value; "Why:", the drawer's `notes`, "Publishing:", where it looked, the rule; foot "Approve and make", "Dismiss", once applied the `open` link. No "Edit" yet.
+- Labels: `ws_change_answer_label()`, files too.
 - Undone, the meta line says "Undone" and the foot has no link: the record is deleted (#14514).

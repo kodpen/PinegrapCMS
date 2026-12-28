@@ -82,6 +82,51 @@ function ws_site_keeper_user_row()
 }
 
 /**
+ * Whether a tool of a keeper's run runs in this moment (ws_keeper_tool_run()).
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function ws_site_keeper_reading($set = null)
+{
+    static $on = false;
+    $on = ($set === null) ? $on : (bool) $set;
+
+    return $on;
+}
+
+/**
+ * Who asks, as the reading tools hand them to the Site API's own readers
+ * (api_load_owner()): a person by their account, the keeper by what it holds
+ * as a run's actor, and only while a tool of its run runs. An application, a
+ * key or a device is never the keeper's: those ask api_load_owner(), which
+ * finds no account.
+ *
+ * @param array $asker ws_viewer()
+ * @return array|null
+ */
+function ws_ai_asker_owner($asker)
+{
+    if (!pg_user_id_is_keeper($asker['id'] ?? 0)) {
+        return api_load_owner((int) $asker['id']);
+    }
+
+    $viewer = ws_site_keeper_reading() ? ws_site_keeper_viewer() : null;
+
+    if (!$viewer) {
+        return null;
+    }
+
+    $owner = array('id' => $viewer['id'], 'username' => lang('Site keeper'), 'role' => $viewer['role']);
+
+    foreach (array('ecommerce', 'contacts', 'forms', 'calendars', 'emails', 'erp', 'erp_cash') as $right) {
+        $owner['manage_' . $right] = !empty($viewer[$right]);
+    }
+
+    return $owner;
+}
+
+/**
  * Its brief where people are named (ws_people()): a name with nothing to
  * open behind it.
  *

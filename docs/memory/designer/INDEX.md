@@ -658,6 +658,7 @@
 - design-template-veterinary-shop.md: Veterinary shop: health plans that renew every month beside the year paid at once, where their cards stand, favourites, the parcel link, what a site without the shop shows.
 - design-template-veterinary-theme.md: Veterinary template 1.2.0 and 1.3.1: what was fixed so its pages follow the palette and the look (fonts only under playful, no pill corner), what keeps Bootstrap's red and yellow and why, the test
 - design-template-veterinary.md: Veterinary template (pinegrap-veterinary): services, pets, emergencies, vets as a collection, online booking, appointment and health plan requests, plans in the shop, pvt- look, tests.
+- design-template-way-back.md: "Back to my account" and "Back to the staff page" on the pages of a shipped design template: which pages get one, where it stands, who sees it, how it is put in
 - design-template-wedding-pages.md: Wedding template 2.0.0: home, timeline, packages and venue on the Wedding blocks: the builders, each page's composition, motion, what left, the test
 - design-template-wedding-reviews.md: Wedding template 2.1.0 (TR45): reviews with stars under every deposit and gift card, the footer's shop link with the shop on, its features
 - design-template-wedding-theme.md: Wedding template 2.1.1: fonts and corners from the look, the invitation card over the photo again, card edges, dark theme lines; what keeps a fixed colour; what was opened
@@ -724,6 +725,7 @@
 - designer-assistant-apply-preview.md: A proposal's After tree without writing (#15369): pg_design_ai_apply_plan() behind Apply, ai_preview / ai_preview_page and the API dry run; answer, refusal codes
 - designer-assistant-component-tree.md: Shared component trees in the assistant: read inside a root that is never stored, one element, byte for byte on Take back; "The page could not be read." for headers and footers
 - designer-assistant-context.md: The Studio Assistant tab's Context row (five kinds, Compress, the fold at 90 %) and the ring beside Send (Today, This month, Context), where each figure comes from (SA3) [decision: decisions-made-product-215.md]
+- designer-assistant-open-design.md: "Whole design" on a site with several designs: the open design told, places by design, a change outside it refused unless the person named the design or component, the card's line (#22227)
 - designer-assistant-overview.md: The Page Design Studio's Assistant as a whole (start file): the tab, the rules every part keeps, the owner's decisions, which file holds each part, what was left out [decision: decisions-made-product-204.md, decisions-made-product-225.md]
 - designer-assistant-site-api.md: A request for the whole site over the API and MCP (SW5): GET /design/search as find_text, set on the page proposal route, Claude's routine and design block, the guide's line, the limits
 - designer-assistant-site-component.md: A shared component as a place of its own in a site request to the designer Assistant (SW4): component_id, the proposal with node_id *component:ID, its card, apply and take back
@@ -890,6 +892,7 @@
 - designer-compare-live-list-drawing.md: The drawing of Compare's "What changed" list joined to the two pictures, the window's states and its narrow form: boards L4, L5 and L6 of the compare-live sheet
 - designer-compare-look-tab.md: Compare's Look tab (part compare, CL2): its sides, what Load this revision loads, the pictures drawn by compare_render, the slider, Side by side, the width, the states, History's choosers [decision: decisions-made-product-108.md, decisions-made-product-225.md]
 - designer-compare-overview.md: Start file for the designer-compare-* files: what the Compare window is, what opens it, its parts by their labels, which file holds what, how a part is added
+- designer-compare-placed-components.md: Compare reads the components a page places: stored tree against the editor's, rows under the component's name, both pictures, the Code tab, a page whose settings alone changed
 - designer-compare-reader-skips.md: What Compare's change reader (pg_compare_changes.js) does not count as a change, how it reads a text's words under Before and Now, and why the window says "Page header"
 - designer-compare-row-focus.md: Compare's "What changed" rows by keyboard and mouse: the focus after a row is chosen, the open row that closes, and the outline's tag at the picture's top
 - designer-compare-what-changed.md: Compare's "What changed" column joined to the pictures (CL3, #11707), and the three rows that open Compare with the live page: tab menu, command palette, Publish sheet icon

@@ -99,12 +99,14 @@ function ws_ai_change_areas_lines($areas)
 function ws_ai_change_kinds_words()
 {
     return array(
-        'stock'           => array('stok', 'stoğ', 'stock', 'adet'),
+        'stock'           => array('stok', 'stoğ', 'stock'),
         'product'         => array('ürün', 'fiyat', 'price', 'barkod', 'barcode'),
         'product_group'   => array('kategori', 'categor'),
         'variant_set'     => array('varyant', 'variant', 'beden seçen'),
         'offer'           => array('indirim', 'kupon', 'coupon', 'discount', 'teklif'),
-        'order'           => array('sipariş', 'order', 'kargola', 'irsaliye', 'waybill'),
+        'erp_quote'       => array('teklif hazırla', 'teklif ver', 'teklif çıkar', 'fiyat teklif', 'proforma', 'quote'),
+        'erp_invoice'     => array('fatura', 'invoice'),
+        'order'           => array('sipariş', 'order', 'kargola', 'irsaliye', 'waybill', 'gönderim tarih', 'ship date', 'fatura kes'),
         'contact'         => array('müşteri', 'kişi', 'customer', 'contact'),
         'form'            => array('form', 'gönderi', 'başvuru', 'submission', 'blog', 'yazı', 'article', 'post'),
         'calendar_event'  => array('etkinli', 'event'),
@@ -112,11 +114,16 @@ function ws_ai_change_kinds_words()
         'page'            => array('sayfa', 'page'),
         'comment'         => array('yorum', 'comment'),
         'campaign'        => array('kampanya', 'campaign', 'bülten', 'newsletter'),
-        'shipping_method' => array('kargo ücret', 'kargo bedel', 'kargo yöntem', 'shipping price', 'shipping cost', 'shipping fee'),
+        'shipping_method' => array('kargo ücret', 'kargo bedel', 'kargo yöntem', 'gönderim ücret', 'gönderim yöntem', 'shipping price', 'shipping cost', 'shipping fee'),
         'menu_item'       => array('menü', 'menu'),
         'plan_item'       => array('toplantı', 'izin', 'meeting', 'leave plan'),
         'note'            => array('not ', 'note'),
         'erp_account'     => array('cari hesa', 'cari kart', 'cariler', 'carisi', 'cariye', 'cariyi', 'carinin', 'bu cari', 'yeni cari', 'current account'),
+        'mail_state'      => array('yazışma', 'mesajlaşma', 'konuşmayı kapat', 'correspondence', 'conversation with'),
+        'mail_reply'      => array('posta yanıt', 'posta cevap', 'posta yaz', 'mail yanıt', 'mail cevap', 'mail yaz'),
+        'redirect'        => array('yönlendir', 'adresine gelen', 'adrese gelen', 'adresine giren', 'link tıklayan', 'eski adres', 'bulunamayan adres', 'visitor should go', 'old address', 'old link'),
+        'short_link'      => array('kısa link', 'kısa bağlantı', 'kısa adres', 'short url', 'short address'),
+        'ad'              => array('reklam', 'ads', 'advert'),
     );
 }
 
@@ -145,8 +152,10 @@ function ws_ai_change_kinds_reminds($words)
 
 /**
  * The kinds a request's words name, the one named by most letters first:
- * every word of a name is the beginning of a word of the request. A product
- * said only for its stock is the kind stock alone. Pure.
+ * every word of a name is the beginning of a word of the request, or the whole
+ * of it when it has one or two letters ("ad" is not in "adres"), and a word
+ * typed without its marks counts as with them. A product said only for its
+ * stock is the kind stock alone. Pure.
  *
  * @param string $words
  * @param array  $types kind => label, words (rows of ws_change_types())
@@ -154,8 +163,21 @@ function ws_ai_change_kinds_reminds($words)
  */
 function ws_ai_change_kinds_named($words, $types)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
     $said = function ($text) {
-        return preg_split('/[^\p{L}\p{N}]+/u', str_replace('ı', 'i', mb_strtolower(str_replace('İ', 'i', (string) $text), 'UTF-8')), -1, PREG_SPLIT_NO_EMPTY);
+        return preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower(str_replace('İ', 'i', (string) $text), 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY);
+    };
+    $marks = array('ı' => 'i', 'ş' => 's', 'ğ' => 'g', 'ç' => 'c', 'ö' => 'o', 'ü' => 'u');
+    $begins = function ($word, $part) use ($marks) {
+        // A capital I is read as i; a word with a mark is matched mark by mark.
+        $plain = (strtr($word, $marks) === $word);
+        $read = function ($text) use ($plain, $marks) {
+            return $plain ? strtr($text, $marks) : str_replace('ı', 'i', $text);
+        };
+        $word = $read($word);
+
+        return (mb_strlen($part) < 3) ? ($word === $read($part)) : (strpos($word, $read($part)) === 0);
     };
     $request = $said($words);
     $everyday = ws_ai_change_kinds_words();
@@ -166,8 +188,11 @@ function ws_ai_change_kinds_named($words, $types)
             $letters = 0;
 
             foreach ($parts = $said($name) as $part) {
-                $found = array_filter($request, function ($word) use ($part) {
-                    return mb_strpos($word, $part) === 0;
+                $others = ws_ai_other_words($part);
+                $found = array_filter($request, function ($word) use ($part, $others, $begins) {
+                    return $begins($word, $part) && !array_filter($others, function ($other) use ($word, $begins) {
+                        return $begins($word, $other);
+                    });
                 });
 
                 if (!$found) {
@@ -181,6 +206,13 @@ function ws_ai_change_kinds_named($words, $types)
                 $score[$kind] = max($score[$kind] ?? 0, $letters);
             }
         }
+    }
+
+    // "10 adet" is a count of the stock, but not in a quote, an invoice or an order.
+    if (isset($types['stock']) && !array_diff_key($score, array('product' => 1)) && array_filter($request, function ($word) {
+        return strpos($word, 'adet') === 0;
+    })) {
+        $score['stock'] = 4;
     }
 
     if (isset($score['stock'], $score['product'])) {
@@ -198,9 +230,13 @@ function ws_ai_change_kinds_named($words, $types)
         $score['erp_account'] = PHP_INT_MAX;
     }
 
-    arsort($score);
+    // Kinds of one score stay in the order of the list; PHP 7 would shuffle them.
+    $kinds = array_keys($score);
+    $points = array_values($score);
+    $places = array_keys($kinds);
+    array_multisort($points, SORT_DESC, SORT_NUMERIC, $places, SORT_ASC, SORT_NUMERIC, $kinds);
 
-    return array_keys($score);
+    return $kinds;
 }
 
 /**
@@ -262,7 +298,7 @@ function ws_ai_change_kinds_start($row, $asker, $request, $body, $place, $earlie
     $length = 0;
 
     foreach (array_intersect(array_unique($wanted), array_keys($types)) as $kind) {
-        $more = strlen(ws_ai_change_kinds_rules($asker, $channel_id, array($kind)));
+        $more = mb_strlen(ws_ai_change_kinds_rules($asker, $channel_id, array($kind), false, true));
 
         if ($length + $more <= WS_AI_CHANGE_KINDS_ROOM) {
             $kinds[] = $kind;
@@ -274,6 +310,22 @@ function ws_ai_change_kinds_start($row, $asker, $request, $body, $place, $earlie
 }
 
 /**
+ * The fields of a kind a request starts without: it is given their names, and
+ * the rest with the first call that names one. Pure.
+ *
+ * @param array $type row of ws_change_types(); 'later' begins their columns
+ * @return string[]
+ */
+function ws_ai_change_later($type)
+{
+    $begin = (string) ($type['later'] ?? '');
+
+    return ($begin === '') ? array() : array_keys(array_filter($type['fields'], function ($field) use ($begin) {
+        return strpos((string) $field[3], $begin) === 0;
+    }));
+}
+
+/**
  * The rules of the named kinds, as the whole guide would give them, with the
  * recipes and the bulk rules of those kinds.
  *
@@ -281,13 +333,14 @@ function ws_ai_change_kinds_start($row, $asker, $request, $body, $place, $earlie
  * @param int      $channel_id
  * @param string[] $kinds
  * @param bool     $bulk       with what a bulk change of them takes
+ * @param bool     $brief      as a request starts with them (ws_ai_change_later())
  * @return string
  */
-function ws_ai_change_kinds_rules($asker, $channel_id, $kinds, $bulk = false)
+function ws_ai_change_kinds_rules($asker, $channel_id, $kinds, $bulk = false, $brief = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_job_recipes.php');
 
-    $lines = array(ws_ai_changes_guide($asker, (int) $channel_id, $kinds, true));
+    $lines = array(ws_ai_changes_guide($asker, (int) $channel_id, $kinds, true, $brief));
 
     foreach (ws_ai_job_recipes() as $name => $recipe) {
         if (($recipe['tool'] === 'propose_change') && in_array($recipe['kind'], $kinds, true)) {
@@ -344,7 +397,7 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
     $told = (array) ($state['kinds_told'] ?? array());
 
     foreach ($bulk ? ws_ai_change_kinds_bulk($state['change_kinds']) : (array) $state['change_kinds'] as $kind) {
-        $told[$as . $kind] = -1;
+        $told += array($as . $kind => -1);
     }
 
     $asker = ws_ai_asker($row);
@@ -356,7 +409,12 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
     // A kind that is not the person's, or none at all, is refused by the
     // checks of the call.
     foreach (array_intersect(array_unique($kinds), array_keys($types)) as $kind) {
-        if (!isset($told[$as . $kind])) {
+        // A kind the request started with has not told the fields it tells later.
+        $later = (($told[$as . $kind] ?? 0) === -1) ? array_intersect(ws_ai_change_later($types[$kind]), array_map(function ($name) use ($kind) {
+            return ws_change_field_key($kind, $name);
+        }, array_keys((array) $given))) : array();
+
+        if (!isset($told[$as . $kind]) || $later) {
             $new[] = $kind;
         } elseif ((int) $told[$as . $kind] === $step) {
             $waits = true;
@@ -367,7 +425,8 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
         return null;
     }
 
-    if ($step >= ws_ai_request_turns($row, $state) - 2) {
+    // The turns added for one chain (ai_chain_apart.php) are not for the rules.
+    if ($step >= ws_ai_request_turns($row, $state) - (int) ($state['chain_turns'] ?? 0) - 2) {
         foreach ($new as $kind) {
             foreach (array_keys((array) $given) as $name) {
                 if ((ws_change_field($types[$kind], ws_change_field_key($kind, $name))[0] ?? '') === 'money') {

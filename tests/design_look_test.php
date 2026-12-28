@@ -172,6 +172,8 @@ function test_read_page_gives_the_page_with_the_requests_changes()
 	pg_assert_true($now['changed']);
 	pg_assert_contains('Hello there', pg_design_ai_view($now['tree'], '', array())['html']);
 	pg_assert_contains('with your 1 change(s)', $now['note']);
+	pg_assert_contains('not on the site yet', $now['note']);
+	pg_assert_same(false, strpos($now['note'], 'the person applies'), 'a flow\'s job may write it itself');
 
 	$saved = pg_design_ai_read_now($tree, $ops, true);
 	pg_assert_same($tree, $saved['tree']);

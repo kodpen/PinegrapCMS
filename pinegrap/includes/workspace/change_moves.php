@@ -77,7 +77,9 @@ function ws_change_does_something($type, $fields, $list)
 /**
  * What an update still needs beside the fields it holds, for the kinds
  * whose moves take two fields. A call may give one field alone, so the
- * first of a pair is kept until the second comes. Pure.
+ * first of a pair is kept until the second comes. Beside a field that rules
+ * the second out it waits for nothing: the kind's check refuses it at once.
+ * Pure.
  *
  * @param string   $type
  * @param string[] $names the fields given so far
@@ -118,9 +120,27 @@ function ws_change_waits_for($type, $names)
             'chosen' => array(array('contact')),
         ),
     );
+    // What a change holds instead of the field waited for, by kind and field.
+    $instead = array(
+        'note_keep'     => array_fill_keys(array('share_channel_id', 'can_edit'), array('group_id', 'channel_id')),
+        'message_file'  => array(
+            'version'    => array('copy'),
+            'replace'    => array('copy'),
+            'cells'      => array('paragraphs', 'content', 'copy'),
+            'paragraphs' => array('cells', 'content', 'copy'),
+        ),
+        'variant_set'   => array_fill_keys(array('weight', 'length', 'width', 'height'), array('remove')),
+        'group_members' => array('opt_in' => array('remove')),
+        'task_handover' => array('instruction' => array('stop')),
+        'booking'       => array('notify' => array('status', 'reason')),
+    );
     $waits = array();
 
     foreach ((array) $names as $name) {
+        if (array_intersect($instead[(string) $type][(string) $name] ?? array(), (array) $names)) {
+            continue;
+        }
+
         foreach ($pairs[(string) $type][(string) $name] ?? array() as $any) {
             if (!array_intersect($any, (array) $names)) {
                 $waits[] = implode(' or ', $any);

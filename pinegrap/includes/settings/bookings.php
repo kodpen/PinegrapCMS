@@ -366,6 +366,14 @@ $booking_service_fields = function ($key, $service) use ($booking_separators, $b
     $id = 'booking_service_' . $key;
     $f = $booking_joins;
 
+    // Drawn once the place column exists; a drawer without it posts no place.
+    $place = pg_booking_place_ready() ? '
+                                <div class="col-12">
+                                    <label for="' . $id . '_place" class="form-label">' . lang('Place') . '</label>
+                                    <input type="text" name="' . $name . '[place]"' . $f . ' id="' . $id . '_place" class="form-control" value="' . h((string) ($service['place'] ?? '')) . '" maxlength="255" aria-describedby="' . $id . '_place_help"/>
+                                    <div class="form-text" id="' . $id . '_place_help">' . lang('Where the customer comes to. E-mails, the booking page and the calendar file name it. When it is empty they name the organization address.') . '</div>
+                                </div>' : '';
+
     return '
                             <div class="row gy-5">
                                 <div class="col-12">
@@ -406,7 +414,7 @@ $booking_service_fields = function ($key, $service) use ($booking_separators, $b
                                 <div class="col-12">
                                     <label for="' . $id . '_description" class="form-label">' . lang('Description') . '</label>
                                     <input type="text" name="' . $name . '[description]"' . $f . ' id="' . $id . '_description" class="form-control" value="' . h($service['description']) . '" maxlength="255"/>
-                                </div>' . $booking_switch($name . '[enabled]', $id . '_enabled', lang('Can be booked'), !empty($service['enabled']), '', $booking_form) . '
+                                </div>' . $place . $booking_switch($name . '[enabled]', $id . '_enabled', lang('Can be booked'), !empty($service['enabled']), '', $booking_form) . '
                             </div>';
 };
 

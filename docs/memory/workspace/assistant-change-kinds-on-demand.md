@@ -10,7 +10,7 @@ description: propose_change names each kind by its key, an area a line, and tell
 
 ## Which kinds does a request start with?
 - `ws_ai_change_kinds_start()`, once, into the state's `change_kinds`: the records its line tags, the record its screen shows, a task's own two kinds on a task, the kinds its words name, else those of the earlier line it goes on with. Together at most 8,300 characters.
-- Words are matched as word beginnings against the kind's label, its key and `ws_ai_change_kinds_words()`. A product named for its stock starts with the kind stock alone.
+- Words are matched as word beginnings against the kind's label, its key and `ws_ai_change_kinds_words()`. A product named for its stock starts with the kind stock alone. The words that must not match, and the fields told later: `assistant-everyday-words.md`.
 
 ## What of any other kind?
 - The first propose_change, chain or propose_bulk_change call that names it is answered with its label, its actions and rules (`rules`, `note`) and makes no card, even when the call would fit: "price 50" fits and means 0.50. It is no failed try, and an answer of the same turn waits for it.
@@ -31,4 +31,5 @@ description: propose_change names each kind by its key, an area a line, and tell
 ## How big is a step?
 - `tests/workspace_ai_step_size_test.php` holds a step with the change group at 20,000 characters above one without, and on a site with every kind (`tests/helpers/change_kinds_all.php guides`) at 13,000 while no rules are told, the guide in propose_change at 5,000 of it.
 - One more kind costs its key, about 15 characters, 30 with a hint. Its rules (40 to 9,900 characters) count only in a request that starts with it, inside the 8,300.
-- Measured on 102 kinds: 12,602 with nothing told (14,511 with a line each), 20,665 for a made-up request that names every kind, held at 20,700 (2026-12-27).
+- Kinds of one score keep the list's order; PHP 7 shuffled them.
+- Measured on 104 kinds: 12,592 with nothing told, 20,670 for a made-up request naming every kind (2026-12-28). Its 20,700 is a watch figure: the PR that crosses it raises it to the next hundred, never above 21,300; no hint is cut.

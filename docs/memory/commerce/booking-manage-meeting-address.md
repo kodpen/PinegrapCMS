@@ -12,7 +12,7 @@ module: booking_links
 - `pg_booking_link_meeting_url_row($url)` (pure, `includes/fn/booking_links.php`): `<dt><dd>` HTML or `''`. Both `book_with.php`'s done card and `booking_manage.php` call it, so the two stay alike; the text key "Meeting address" is the done card's.
 
 ## What did it fix?
-- Issue #15172: the manage page listed Service, With, Date, Time, Time zone, Place, Status and Deposit only. A customer who lost the confirmation mail could not find the meeting address again, though the mails (`^^booking_meeting_url^^`) and the .ics carried it; an online meeting showed only the business address as Place.
+- Issue #15172: the manage page listed Service, With, Date, Time, Time zone, Place, Status and Deposit only. A customer who lost the confirmation mail could not find the meeting address again, though the mails (`^^booking_meeting_url^^`) and the .ics carried it; an online meeting showed only the business address as Place (now its service's Place, else that address: [[booking-service-place]]).
 
 Test: `tests/booking_manage_meeting_url_test.php`.
 

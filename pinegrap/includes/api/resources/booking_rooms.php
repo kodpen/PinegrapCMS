@@ -231,6 +231,7 @@ function api_booking_service_present($service, $needs, $resources) {
 		'name'           => (string)$service['name'],
 		'length_minutes' => (int)$service['length_minutes'],
 		'enabled'        => ((int)$service['enabled'] === 1),
+		'place'          => (string)($service['place'] ?? ''),
 		'needs'          => $list,
 	);
 
@@ -244,6 +245,7 @@ function api_booking_service_schema() {
 		'name'           => 'string',
 		'length_minutes' => 'integer',
 		'enabled'        => 'boolean',
+		'place'          => 'string',
 		'needs'          => 'BookingNeed[]',
 	);
 

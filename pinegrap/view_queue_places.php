@@ -84,9 +84,15 @@ $places_list = pg_list_table_printed(array(
 
 // The drawer that adds a place: its name and its first service only; it
 // starts closed. Opened by "Add place", and with the screen after a refused
-// add (?add=1).
+// add (?add=1), which left what was typed in the form.
+$places_add = array();
+
+foreach (array('name', 'service') as $field) {
+    $places_add[$field] = isset($_GET['add']) ? (string) $liveform->get_field_value($field) : '';
+}
+
 $places_drawer = '
-    <dialog class="drawer drawer-end" id="queue_add" aria-labelledby="queue_add_title" style="width:min(480px,100%);--pg-drawer-height:70vh"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
+    <dialog class="drawer drawer-end" id="queue_add" aria-labelledby="queue_add_title" style="width:min(480px,100%);--pg-drawer-height:70vh" data-pg-queue-empty' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
         <form method="post" action="edit_queue_place.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '
             <div class="drawer-header">
@@ -97,8 +103,8 @@ $places_drawer = '
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             <div class="drawer-body flex-grow-1 overflow-auto">
-                <div class="form-field mb-5"><label class="form-label pg-field-label" for="queue_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="queue_add_name" name="name" maxlength="150" placeholder="' . h(lang('For example: City centre shop')) . '" required></div>
-                <div class="form-field mb-5"><label class="form-label pg-field-label" for="queue_add_service">' . h(lang('First service')) . '</label><input type="text" class="pg-input" id="queue_add_service" name="service" maxlength="60" placeholder="' . h(lang('For example: Payments')) . '" required aria-describedby="queue_add_service_help"><div class="pg-field-help" id="queue_add_service_help">' . h(lang('What people take a number for, such as payments or returns. A place needs at least one to give numbers; you can add more later. Its numbers start with A: A-001, A-002.')) . '</div></div>
+                <div class="form-field mb-5"><label class="form-label pg-field-label" for="queue_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="queue_add_name" name="name" value="' . h($places_add['name']) . '" maxlength="150" placeholder="' . h(lang('For example: City centre shop')) . '" required></div>
+                <div class="form-field mb-5"><label class="form-label pg-field-label" for="queue_add_service">' . h(lang('First service')) . '</label><input type="text" class="pg-input" id="queue_add_service" name="service" value="' . h($places_add['service']) . '" maxlength="60" placeholder="' . h(lang('For example: Payments')) . '" required aria-describedby="queue_add_service_help"><div class="pg-field-help" id="queue_add_service_help">' . h(lang('What people take a number for, such as payments or returns. A place needs at least one to give numbers; you can add more later. Its numbers start with A: A-001, A-002.')) . '</div></div>
             </div>
             <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>

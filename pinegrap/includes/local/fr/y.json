@@ -629,7 +629,6 @@
     "You may not hand this task to an assistant.": "Vous n’avez pas le droit de confier cette tâche à un assistant.",
     "You may not publish calendar events.": "Vous n’avez pas le droit de publier des événements du calendrier.",
     "You may not publish pages there.": "Vous ne pouvez pas publier de pages là.",
-    "You may not read records of this kind, so the values are not shown.": "Vous n’avez pas le droit de lire les enregistrements de ce type ; les valeurs ne sont donc pas affichées.",
     "You may not read the general memory.": "Vous n’avez pas le droit de lire la mémoire générale.",
     "You may not remove yourself as a watcher because you are not currently a watcher. <a href=\"javascript:history.go(-1);\">Go back</a>.": "Vous ne pouvez pas vous retirer des observateurs, car vous n’en faites pas partie. <a href=\"javascript:history.go(-1);\">Retour</a>.",
     "You may not see records of this kind.": "Vous n’avez pas le droit de voir les enregistrements de ce type.",

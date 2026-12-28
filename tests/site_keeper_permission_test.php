@@ -390,6 +390,10 @@ function pg_site_keeper_number_taken() { return false; }
 function ws_site_keeper_duties_sync($now) { return array(); }
 function ws_ai_license_problem() { return $GLOBALS['offered'] ? '' : 'a reason'; }
 function ws_assistant($key) { return array('name' => $key); }
+$tested = true; $channel_lost = ''; $not_in = '';
+function ws_model_test_passed($key) { return $GLOBALS['tested']; }
+function ws_site_keeper_channel_refusal($viewer, $channel_id) { return ($channel_id > 0) ? $GLOBALS['channel_lost'] : 'no channel'; }
+function ws_site_keeper_channel_assistant_refusal($assistant, $channel_id) { return $GLOBALS['not_in']; }
 function ws_keeper_plan($plan) { return is_array($plan) && isset($plan['duties']) ? $plan + array('assistant' => 'ai', 'report_to' => array(), 'report_channel' => 0) : null; }
 function ws_keeper_plan_difference($old, $new) { return array(); }
 function ws_keeper_plan_duty($plan, $key) { return null; }
@@ -408,6 +412,32 @@ PHP
 	}
 
 	return $ran;
+}
+
+// Between the plan and the press a test may have ended and a guest come into
+// the channel: nothing is allowed then, and the proposal waits.
+function test_site_keeper_permission_asks_who_runs_and_where_it_reports_again()
+{
+	$out = site_keeper_permission_test_run('
+		$first = ws_keeper_propose($admin, plan("a", array("assistant" => "model:4")), 2000);
+		$tested = false; $out["untested"] = ws_keeper_allow($admin, $first["mark"], array(), array(), 2001);
+		$tested = true; $channel_lost = "a guest"; $out["guest"] = ws_keeper_allow($admin, $first["mark"], array(), array(), 2002);
+		$out["nothing"] = array(keys_allowed(), (int) ws_site_keeper()["allowed_at"]);
+		$channel_lost = ""; $not_in = "not in it"; $out["not_in"] = ws_keeper_allow($admin, $first["mark"], array(), array(), 2002);
+		$not_in = ""; $out["then"] = ws_keeper_allow($admin, $first["mark"], array(), array(), 2003)["ok"];
+		$second = ws_keeper_propose($admin, plan("b", array("report_channel" => 0)), 2100);
+		$out["none"] = ws_keeper_allow($admin, $second["mark"], array(), array(), 2101);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('ok' => false, 'error' => 'This assistant has not passed its test yet, so it cannot be the Site keeper.'), $out['untested']);
+	pg_assert_same(array('ok' => false, 'error' => 'a guest'), $out['guest']);
+	pg_assert_same(array('ok' => false, 'error' => 'not in it'), $out['not_in'], 'no duty would start');
+	pg_assert_same(array(null, 0), $out['nothing']);
+	pg_assert_same(true, $out['then']);
+	pg_assert_same(array('ok' => false, 'error' => 'no channel'), $out['none']);
 }
 
 function test_site_keeper_permission_is_written_once_and_whole()
@@ -437,7 +467,7 @@ function test_site_keeper_permission_is_written_once_and_whole()
 
 	pg_assert_same(array(true, null, 0), $out['proposed'], 'a proposal is kept and allows nothing');
 	pg_assert_same(false, $out['wrong']);
-	pg_assert_same(array('ok' => true, 'error' => ''), $out['allow']);
+	pg_assert_same(array('ok' => true, 'error' => '', 'stopped' => array()), $out['allow']);
 	pg_assert_same(array(array('a'), 'model:4', array('to' => array('o@example.com'), 'channel_id' => 5, 'weekly' => true), 1, 2001, 'set_up'), $out['row'], 'plan, assistant, report and who in one write; the report\'s own keys stay');
 	// The report reads the addresses from the decoded row itself.
 	pg_assert_same(array(array(), array()), $out['none'], 'a mere proposal gives no address');

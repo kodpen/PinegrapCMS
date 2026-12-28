@@ -36302,10 +36302,12 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     padding-bottom: .5rem;
     overflow-x: auto;
 }
+/* As tall as the tallest column beside it: it takes a drop all the way. */
 .ws-cb-col {
     display: flex;
     flex: 0 0 17rem;
     flex-direction: column;
+    align-self: stretch;
     min-width: 0;
     border: 2px solid transparent;
     border-radius: var(--ws-radius);
@@ -37376,6 +37378,9 @@ label.ws-cb-mi:hover {
    sideways. */
 .ws-mt-board .ws-cb-cols {
     scroll-snap-type: x mandatory;
+}
+.ws-mt-board .ws-cb-cols.ws-cb-held {
+    scroll-snap-type: none;
 }
 .ws-mt-board .ws-cb-col {
     scroll-snap-align: start;
@@ -40676,10 +40681,12 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
   }
 }
 /* A problem or warning in the right panel with nothing chosen (problemList()):
-   a row in its tone, its words, then "Go to the box". */
+   a row in its tone, its words over the full width, "Go to the box" under
+   them, so a long sentence is not squeezed beside the button. */
 .wsf-problem {
   --pg-tone: var(--pg-tone-rose);
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
   margin-bottom: 6px;
@@ -40697,12 +40704,13 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
   --pg-tone: var(--pg-tone-amber);
 }
 .wsf-problem-text {
-  flex: 1 1 auto;
+  flex: 1 1 calc(100% - 32px);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .wsf-problem-go {
   flex-shrink: 0;
+  margin-inline-start: 12px;
 }
 .wsf-side-facts {
   display: grid;
@@ -49000,6 +49008,78 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   grid-template-columns: repeat(2, minmax(0, 10rem));
   gap: 12px;
   margin-bottom: 8px;
+}
+/* The permission: a card a duty, its facts as a name over its words on a
+   phone and beside them from 576 px; what weighs more stands on a tint. */
+.ws-keeper-allow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.ws-keeper-may {
+  padding: 16px;
+}
+.ws-keeper-may-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ws-keeper-may-head > h3 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ws-keeper-may-head > .pg-switch {
+  flex: none;
+}
+.ws-keeper-may > [data-ws-keeper-may-body]:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.ws-keeper-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.ws-keeper-fact > dt {
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-medium);
+  color: var(--pg-fg-2);
+}
+.ws-keeper-fact > dd {
+  margin: 0;
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
+}
+@media (min-width: 576px) {
+  .ws-keeper-fact {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ws-keeper-never {
+    columns: 2;
+    column-gap: 0;
+  }
+  .ws-keeper-never > .pg-effect {
+    break-inside: avoid;
+    border-top: 0;
+  }
+  .ws-keeper-reports {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ws-keeper-may-label {
+  margin: 4px 0 0;
+}
+.ws-keeper-weighs {
+  background: color-mix(in srgb, var(--pg-tone-amber) 8%, transparent);
+}
+.ws-keeper-reports {
+  display: grid;
+  gap: 16px;
 }
 .ws-keeper-foot {
   display: flex;

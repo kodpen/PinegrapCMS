@@ -73,12 +73,28 @@
         });
     }
 
+    // A drawer opened from its button starts empty: what a refused add left
+    // in it, or was typed before Cancel, goes. A number starts at its least.
+    function emptyDrawer(drawer) {
+        drawer.querySelectorAll('input:not([type="hidden"]), select').forEach(function (field) {
+            if (field.tagName === 'SELECT') {
+                field.selectedIndex = 0;
+            } else if (field.type === 'checkbox') {
+                field.checked = false;
+            } else {
+                field.value = field.type === 'number' ? field.min : '';
+            }
+        });
+    }
+
     document.addEventListener('click', function (event) {
         var opener = event.target.closest('[data-pg-queue-drawer]');
         if (opener) {
             var target = document.getElementById(opener.getAttribute('data-pg-queue-drawer'));
             if (target && target.hasAttribute('data-pg-queue-desk-drawer')) {
                 fillDeskDrawer(target, null);
+            } else if (target && target.hasAttribute('data-pg-queue-empty')) {
+                emptyDrawer(target);
             }
             openDrawer(target);
             return;

@@ -256,8 +256,11 @@ function ws_digest_ai_wanted($digest, $now)
     $asked = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests
         WHERE message_id = 0 AND note_text = '" . e(WS_CLAUDE_SUMMARY_MARK) . "' AND created_at >= '" . (int) $midnight . "'" . ws_ai_agent_where((string) ($digest['writer'] ?? 'ai'))) > 0;
 
-    // A quiet day: the sheet was gathered and had nothing.
-    return ws_digest_ai_due($digest, (int) date('G', (int) $now), $asked) && !ws_digest_sheet_quiet($digest, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest.php');
+
+    // A quiet day: the sheet was gathered and had nothing. Nor while the
+    // Site keeper's duty writes today's.
+    return ws_digest_ai_due($digest, (int) date('G', (int) $now), $asked) && !ws_digest_sheet_quiet($digest, $now) && !ws_keeper_digest_holds($now);
 }
 
 /**
@@ -478,6 +481,9 @@ function ws_digest_ai_deliver($row, $text)
     if ($text === '') {
         return array('ok' => false, 'error' => 'text is empty: write the digest in text.');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest.php');
+    $text = ws_keeper_digest_missed_said($text, time());
 
     $channel = ws_channel($row['channel_id']);
     $app = ws_ai_app();

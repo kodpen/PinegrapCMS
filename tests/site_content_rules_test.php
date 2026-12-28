@@ -159,7 +159,7 @@ function test_site_content_rules_every_kind_placed()
 	pg_assert_true(is_array($all) && (count($all) > 80), 'the catalogue is read');
 
 	// Seen by the team, by one customer or in a mail; or no words of its own.
-	$other = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'offer', 'task', 'task_note', 'task_file', 'note',
+	$other = array('maintenance_page', 'stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'offer', 'task', 'task_note', 'task_file', 'note',
 		'review_date', 'record_review_date', 'redirect', 'form_new', 'page_publish', 'return', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
 		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency',
 		'exchange_rates', 'menu_item', 'short_link', 'folder', 'calendar', 'calendar_day', 'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'event_location',

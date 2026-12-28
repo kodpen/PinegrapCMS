@@ -2394,7 +2394,8 @@ function pg_ship_to_district_node_attrs(&$node, $attrs)
  * The script that follows each country control as the visitor changes it:
  * a district box shows only while its carrier asks and the country is not
  * Turkey; a stamped city or state label (pg_address_labels_tree_stamp())
- * takes its Turkish or other words. Once per page.
+ * takes its Turkish or other words and keeps the space before its required
+ * mark. Once per page.
  *
  * @return string
  */
@@ -2415,7 +2416,7 @@ function pg_ship_to_district_script()
         .   'var on=i.hasAttribute("data-pg-district-asks")&&!tr(c,i.getAttribute("data-pg-district-codes"));w.hidden=!on;}'
         . 'function lab(l){var f=l.closest("form"),c=f?f.elements[l.getAttribute("data-pg-addr-label")]:null;if(!c)return;'
         .   'var t=l.getAttribute(tr(c,l.getAttribute("data-pg-addr-codes"))?"data-pg-addr-tr":"data-pg-addr-other"),n=l.firstChild;'
-        .   'if(n&&n.nodeType===3)n.nodeValue=t;else l.insertBefore(document.createTextNode(t),n);}'
+        .   'if(n&&n.nodeType===3)n.nodeValue=t+(/\s$/.test(n.nodeValue)?" ":"");else l.insertBefore(document.createTextNode(t),n);}'
         . 'function all(){document.querySelectorAll("[data-pg-district]").forEach(sync);document.querySelectorAll("[data-pg-addr-label]").forEach(lab);}'
         . 'document.addEventListener("change",function(e){var t=e.target;if(!t||!t.name||!t.form)return;'
         .   't.form.querySelectorAll("[data-pg-district]").forEach(function(i){if(i.getAttribute("data-pg-district")===t.name)sync(i);});'

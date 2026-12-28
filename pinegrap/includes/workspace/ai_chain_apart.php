@@ -140,14 +140,17 @@ function ws_ai_apart_joined($cards, $steps, $holds)
 
 /**
  * What the model is told of the cards it left outside a chain, once in an
- * answer; '' when there are none, or they may stand apart.
+ * answer; '' when there are none, or they may stand apart. It needs two calls
+ * more, the chain and the answer: those the request no longer has are added to
+ * it, and no more, so that no other hint finds room in them.
  *
  * @param array      $row       ws_ai_requests
- * @param array      $state     by reference: request, proposals, chain_apart
+ * @param array      $state     by reference: request, proposals, chain_apart, chain_turns
  * @param array|null $proposals as they will be stored, those of $state when null
+ * @param int|null   $next      the step of the next call, the one after the request's own when null
  * @return string
  */
-function ws_ai_apart_told($row, &$state, $proposals = null)
+function ws_ai_apart_told($row, &$state, $proposals = null, $next = null)
 {
     $proposals = $proposals ?? (array) ($state['proposals'] ?? array());
 
@@ -197,11 +200,37 @@ function ws_ai_apart_told($row, &$state, $proposals = null)
 
     // What the next chain is laid against (ws_ai_apart_named()).
     $state['chain_apart'] = array('cards' => $named, 'steps' => $kept);
+    $short = ($next ?? (int) ($row['ai_steps'] ?? 0) + 1) + 2 - ws_ai_request_turns($row, $state);
+
+    if ($short > 0) {
+        $state['chain_turns'] = $short;
+    }
 
     return ($kept ? 'Asked for together with the chain and on the same record, but left outside it: ' : 'Asked for together and on one record, but proposed as cards of their own and not as one chain: ')
         . implode(', ', ws_ai_chain_cards($named)) . '. Call propose_change with action chain and ' . ($kept ? 'the whole chain again, with this in it' : 'all of them as its steps')
         . ', in the order asked for, each new record by the same name in new' . ($task ? '; a task is a step of type task, action create, with its title, description and the rest in fields, the record\'s tag in its description or refs' : '')
         . '. The cards go then. Or say in your answer why they stand apart. You are told this once, and what you proposed is kept as it is until then.';
+}
+
+/**
+ * Closes a request that can make no further call with the answer that was sent
+ * back for one chain, and the cards kept with it.
+ *
+ * @param array  $row    ws_ai_requests
+ * @param string $reason why no further call is made, told when the answer cannot be written
+ * @return bool false when no answer was sent back
+ */
+function ws_ai_apart_answered($row, $reason)
+{
+    $state = json_decode((string) ($row['ai_state'] ?? ''), true);
+
+    if ((string) ($state['chain_apart']['answer'] ?? '') === '') {
+        return false;
+    }
+
+    ws_ai_quota_close($row, $reason);
+
+    return true;
 }
 
 /**

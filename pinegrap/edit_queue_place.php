@@ -67,6 +67,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($qp_new_id === 0) {
             $qp_list_form->add_error(h(lang('Give the place a name and at least one service: what people take a number for.')));
+            $qp_list_form->assign_field_value('name', $qp_new_name);
+            $qp_list_form->assign_field_value('service', $qp_new_service);
             go($qp_list . '?add=1');
         }
 
@@ -115,6 +117,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($qp_desk['error'] !== '') {
             $liveform->add_error(h($qp_desk['error']));
+            $liveform->assign_field_value('desk_name', $qp_desk['name']);
+            $liveform->assign_field_value('desk_services', $qp_desk['services']);
             go($qp_back . '&add=1');
         }
 
@@ -135,6 +139,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($qp_desk['error'] !== '') {
             $liveform->add_error(h($qp_desk['error']));
+            $liveform->assign_field_value('desk_name', $qp_desk['name']);
+            $liveform->assign_field_value('desk_services', $qp_desk['services']);
             go($qp_back . '&edit=' . $qp_desk_id);
         }
 
@@ -155,6 +161,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform->add_error(h($qp_join['error']));
         } else {
             $liveform->add_error(h(($qp_taken['error'] === 'way') ? lang('Open the queue to add a number.') : pg_waiting_refusal_text($qp_taken['error'], $qp_place)));
+        }
+
+        if (!$qp_taken || !$qp_taken['ok']) {
+            foreach (pg_waiting_number_typed($_POST) as $field => $value) {
+                $liveform->assign_field_value($field, $value);
+            }
+
+            go($qp_back . '&number=1');
         }
 
         go($qp_back);
@@ -207,8 +221,12 @@ if ($qp_place === null) {
 // What the form shows: the posted values after a refused save, else the
 // stored place.
 $qp_values = ($qp_input !== null) ? ($qp_input['place'] + $qp_place) : $qp_place;
+$qp_typed_hours = ($qp_input !== null) ? pg_waiting_place_typed_hours($_POST) : null;
 $qp_settings = $qp_values['settings'];
 $qp_missing = pg_waiting_place_missing($qp_values, $qp_desks);
+// The Set-up row that opens: the one a refused save is about, else the first
+// that keeps the place closed.
+$qp_attention = empty($qp_input['wrong']) ? $qp_missing : $qp_input['wrong'];
 $qp_not_set = array(lang('Not set'), 'pg-tone-amber');
 // $help is HTML: a line under the label.
 $qp_switch = function ($name, $on, $label, $help = '') {
@@ -254,7 +272,7 @@ $qp_time = function ($name, $value, $label) {
     // parent: the span gives both their width.
     return '<span class="d-inline-block" style="width:7rem"><input type="time" data-pg-time="hh:mm" class="pg-input" name="' . $name . '" value="' . h($value) . '" aria-label="' . h($label) . '"></span>';
 };
-$qp_fields = pg_booking_settings_hours_fields($qp_values['hours']);
+$qp_fields = ($qp_typed_hours !== null) ? $qp_typed_hours['week'] : pg_booking_settings_hours_fields($qp_values['hours']);
 $qp_week = '';
 
 foreach (pg_booking_settings_week_days(pg_list_period_week_first_day()) as $day) {
@@ -275,7 +293,7 @@ $qp_exception_row = function (array $row) use ($qp_time, $qp_remove) {
 };
 $qp_exception_rows = '';
 
-foreach (pg_booking_settings_exception_rows($qp_values['exceptions'], $qp_today) as $row) {
+foreach ((($qp_typed_hours !== null) ? $qp_typed_hours['rows'] : pg_booking_settings_exception_rows($qp_values['exceptions'], $qp_today)) as $row) {
     $qp_exception_rows .= $qp_exception_row($row);
 }
 
@@ -374,9 +392,9 @@ $qp_setup_html = '<form id="qp_form" action="edit_queue_place.php" method="post"
             <div class="col-12 md:col-6"><label class="pg-field-label" for="qp_address">' . h(lang('Address')) . '</label><input type="text" class="pg-input" id="qp_address" name="address" maxlength="255" value="' . h($qp_values['address']) . '"></div>
         </div>
         ' . pg_settings_fold(array(
-            array('key' => 'services', 'name' => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), 'icon' => 'bi-ui-checks', 'tone' => '', 'line' => $qp_services_line, 'pill' => in_array('services', $qp_missing, true) ? $qp_not_set : null, 'attention' => in_array('services', $qp_missing, true), 'html' => $qp_services_html),
-            array('key' => 'hours', 'name' => lang('Hours'), 'icon' => 'bi-clock', 'tone' => '', 'line' => $qp_hours_line, 'pill' => in_array('hours', $qp_missing, true) ? $qp_not_set : null, 'attention' => in_array('hours', $qp_missing, true), 'html' => $qp_hours_html),
-            array('key' => 'taking', 'name' => lang('Taking a number'), 'icon' => 'bi-qr-code', 'tone' => '', 'line' => $qp_taking_line, 'pill' => in_array('ways', $qp_missing, true) ? $qp_not_set : null, 'attention' => in_array('ways', $qp_missing, true), 'html' => $qp_taking_html),
+            array('key' => 'services', 'name' => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), 'icon' => 'bi-ui-checks', 'tone' => '', 'line' => $qp_services_line, 'pill' => in_array('services', $qp_missing, true) ? $qp_not_set : null, 'attention' => in_array('services', $qp_attention, true), 'html' => $qp_services_html),
+            array('key' => 'hours', 'name' => lang('Hours'), 'icon' => 'bi-clock', 'tone' => '', 'line' => $qp_hours_line, 'pill' => in_array('hours', $qp_missing, true) ? $qp_not_set : null, 'attention' => in_array('hours', $qp_attention, true), 'html' => $qp_hours_html),
+            array('key' => 'taking', 'name' => lang('Taking a number'), 'icon' => 'bi-qr-code', 'tone' => '', 'line' => $qp_taking_line, 'pill' => in_array('ways', $qp_missing, true) ? $qp_not_set : null, 'attention' => in_array('ways', $qp_attention, true), 'html' => $qp_taking_html),
             array('key' => 'notices', 'name' => lang('Messages'), 'icon' => 'bi-chat-dots', 'tone' => '', 'line' => $qp_notices_line, 'pill' => null, 'attention' => false, 'html' => $qp_notices_html),
             array('key' => 'order', 'name' => lang('Calling order'), 'icon' => 'bi-sort-down', 'tone' => '', 'line' => $qp_order_line, 'pill' => null, 'attention' => false, 'html' => $qp_order_html),
             array('key' => 'keep', 'name' => lang('Keep personal data'), 'icon' => 'bi-shield-lock', 'tone' => '', 'line' => lang(array('string' => 'Cleared after {var:1} days.', 'vars' => array($qp_settings['keep_days']))), 'pill' => null, 'attention' => false, 'html' => $qp_keep_html),
@@ -418,11 +436,13 @@ $qp_uncovered_html = $qp_uncovered
     : '';
 
 // The drawer adds a desk with every service ticked, or, opened from a row's
-// Edit, shows that desk's name and services and saves them.
+// Edit, shows that desk's name and services and saves them. After a refusal
+// it shows what was typed and chosen, left in the form.
+$qp_desk_shown = pg_waiting_desk_shown($liveform->get_field_value('desk_name'), $liveform->get_field_value('desk_services'), $qp_place['services'], $qp_edit_desk);
 $qp_desk_boxes = '';
 
 foreach ($qp_place['services'] as $service) {
-    $qp_desk_boxes .= '<div class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="pg-checkbox" id="qp_desk_' . h($service['key']) . '" name="desk_services[]" value="' . h($service['key']) . '"' . ((($qp_edit_desk === null) || in_array($service['key'], $qp_edit_desk['services'], true)) ? ' checked' : '') . '><label class="pg-text-2" for="qp_desk_' . h($service['key']) . '">' . h($service['letter'] . ' ' . $service['name']) . '</label></div>';
+    $qp_desk_boxes .= '<div class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="pg-checkbox" id="qp_desk_' . h($service['key']) . '" name="desk_services[]" value="' . h($service['key']) . '"' . (in_array($service['key'], $qp_desk_shown['services'], true) ? ' checked' : '') . '><label class="pg-text-2" for="qp_desk_' . h($service['key']) . '">' . h($service['letter'] . ' ' . $service['name']) . '</label></div>';
 }
 
 // Staff: users with the User role who may open a desk here and call
@@ -487,7 +507,7 @@ $qp_desks_html = '<form id="qp_desks_form" action="edit_queue_place.php" method=
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             <div class="drawer-body flex-grow-1 overflow-auto">
-                <div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_desk_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="qp_desk_name" name="desk_name" maxlength="100" required placeholder="' . h(lang('Desk 1')) . '" value="' . h(($qp_edit_desk === null) ? '' : $qp_edit_desk['name']) . '"></div>
+                <div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_desk_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="qp_desk_name" name="desk_name" maxlength="100" required placeholder="' . h(lang('Desk 1')) . '" value="' . h($qp_desk_shown['name']) . '"></div>
                 <div class="pg-field-label">' . h(lang('Services it serves')) . '</div>' . $qp_desk_boxes . '
             </div>
             <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
@@ -497,28 +517,40 @@ $qp_desks_html = '<form id="qp_desks_form" action="edit_queue_place.php" method=
         </form>
     </dialog>';
 
-// Add a number: the service, then the person's details, all optional.
+// Add a number: the service, then the person's details, all optional. After
+// a refusal (?number=1) it opens with the boxes as typed, left in the form. On a
+// phone it is then lower, so the reason stands above it.
+$qp_number_typed = array();
+
+foreach (array_keys(pg_waiting_number_typed(array())) as $field) {
+    $qp_number_typed[$field] = isset($_GET['number']) ? (string) $liveform->get_field_value($field) : '';
+}
+
+if ($qp_number_typed['party_size'] === '') {
+    $qp_number_typed['party_size'] = '1';
+}
+
 $qp_number_boxes = '';
 
 foreach ($qp_place['services'] as $service) {
-    $qp_number_boxes .= '<option value="' . h($service['key']) . '">' . h($service['letter'] . ' ' . $service['name']) . '</option>';
+    $qp_number_boxes .= '<option value="' . h($service['key']) . '"' . (($qp_number_typed['service'] === $service['key']) ? ' selected' : '') . '>' . h($service['letter'] . ' ' . $service['name']) . '</option>';
 }
 
 $qp_number_priority = '<option value="">' . h(lang('No priority')) . '</option>';
 
 foreach ($qp_place['settings']['priority'] as $group) {
-    $qp_number_priority .= '<option value="' . h($group['key']) . '">' . h($group['name']) . '</option>';
+    $qp_number_priority .= '<option value="' . h($group['key']) . '"' . (($qp_number_typed['priority'] === $group['key']) ? ' selected' : '') . '>' . h($group['name']) . '</option>';
 }
 
-$qp_number_field = function ($name, $type, $label, $extra = '') {
-    return '<div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_number_' . $name . '">' . h($label) . '</label><input type="' . $type . '" class="pg-input" id="qp_number_' . $name . '" name="' . $name . '"' . $extra . '></div>';
+$qp_number_field = function ($name, $type, $label, $extra = '') use ($qp_number_typed) {
+    return '<div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_number_' . $name . '">' . h($label) . '</label><input type="' . $type . '" class="pg-input" id="qp_number_' . $name . '" name="' . $name . '" value="' . h($qp_number_typed[$name]) . '"' . $extra . '></div>';
 };
 $qp_number_lines = array(
     'phone' => lang('For a person at the counter. With a phone they get the messages.'),
     'email' => lang('For a person at the counter. With an e-mail address they get the messages.'),
 );
 $qp_number_line = $qp_number_lines[pg_waiting_notice_asks($qp_place['settings']['notices'], $qp_refusals)] ?? lang('For a person at the counter.');
-$qp_number_html = '<dialog class="drawer drawer-end" id="qp_number_add" aria-labelledby="qp_number_add_title" style="width:min(480px,100%);--pg-drawer-height:80vh">
+$qp_number_html = '<dialog class="drawer drawer-end" id="qp_number_add" aria-labelledby="qp_number_add_title" style="width:min(480px,100%);--pg-drawer-height:' . (isset($_GET['number']) ? '60vh' : '80vh') . '" data-pg-queue-empty' . (isset($_GET['number']) ? ' data-open="1"' : '') . '>
         <form method="post" action="edit_queue_place.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '<input type="hidden" name="id" value="' . $qp_id . '"><input type="hidden" name="view" value="' . $qp_view . '">
             <div class="drawer-header">
@@ -530,12 +562,12 @@ $qp_number_html = '<dialog class="drawer drawer-end" id="qp_number_add" aria-lab
             </div>
             <div class="drawer-body flex-grow-1 overflow-auto">
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_number_service">' . h((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))) . '</label><select class="pg-input" id="qp_number_service" name="service">' . $qp_number_boxes . '</select></div>'
-                . ($qp_place['settings']['party_size'] ? $qp_number_field('party_size', 'number', lang('How many people come'), ' min="1" max="' . PG_WAITING_PARTY_MAX . '" step="1" value="1"') : '')
+                . ($qp_place['settings']['party_size'] ? $qp_number_field('party_size', 'number', lang('How many people come'), ' min="1" max="' . PG_WAITING_PARTY_MAX . '" step="1"') : '')
                 . $qp_number_field('name', 'text', lang('Name (optional)'), ' maxlength="100"')
                 . $qp_number_field('phone', 'tel', lang('Phone (optional)'), ' maxlength="40"')
                 . $qp_number_field('email', 'email', lang('E-mail (optional)'), ' maxlength="190"')
                 . ($qp_place['settings']['priority'] ? '<div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_number_priority">' . h(lang('Priority')) . '</label><select class="pg-input" id="qp_number_priority" name="priority">' . $qp_number_priority . '</select></div>' : '')
-                . (pg_waiting_takes_bookings($qp_place) ? '<div class="d-flex align-items-start gap-3 mb-5"><input type="checkbox" class="pg-switch" id="qp_number_booking" name="booking" value="1" aria-describedby="qp_number_booking_help"><div><label class="pg-text-2" for="qp_number_booking">' . h(lang('Has a booking today')) . '</label><p class="pg-field-help mb-0" id="qp_number_booking_help">' . h(lang('Found by the phone or e-mail above, among the bookings of the staff this place folds in.')) . '</p></div></div>' : '') . '
+                . (pg_waiting_takes_bookings($qp_place) ? '<div class="d-flex align-items-start gap-3 mb-5"><input type="checkbox" class="pg-switch" id="qp_number_booking" name="booking" value="1"' . (($qp_number_typed['booking'] === '1') ? ' checked' : '') . ' aria-describedby="qp_number_booking_help"><div><label class="pg-text-2" for="qp_number_booking">' . h(lang('Has a booking today')) . '</label><p class="pg-field-help mb-0" id="qp_number_booking_help">' . h(lang('Found by the phone or e-mail above, among the bookings of the staff this place folds in.')) . '</p></div></div>' : '') . '
             </div>
             <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>

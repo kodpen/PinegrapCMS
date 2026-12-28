@@ -140,6 +140,8 @@ function ws_talk_leave_kinds()
         'page_new'       => 'may',
         'page_publish'   => 'asks',
         'setting'        => 'asks',
+        // Closes the site to its visitors (change_maintenance.php).
+        'maintenance_page' => 'asks',
         // A return's move mails the customer or sends money back; a gift
         // card is money (ai_store_kinds.php).
         'return'         => 'asks',
@@ -269,7 +271,7 @@ function ws_talk_leave_row_may($row, $types = null)
         return ws_bulk_work_leave_may($row, $types);
     }
 
-    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row) || ws_change_replaces($row, $types)) {
+    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row) || ws_change_replaces($row, $types) || (ws_flow_unread_turned_on($row) !== '')) {
         return false;
     }
 

@@ -186,8 +186,9 @@ function ws_change_currency_walk($type, $name, $field, $value, $each)
         return $value;
     }
 
+    // One with a decimal mark is no hundredths: left for the check to refuse.
     $one = function ($amount, $key = '') use ($each) {
-        return (is_numeric($amount) && ((float) $amount == round((float) $amount))) ? $each((int) round((float) $amount), (string) $key) : $amount;
+        return (is_numeric($amount) && !ws_change_money_decimal($amount) && ((float) $amount == round((float) $amount))) ? $each((int) round((float) $amount), (string) $key) : $amount;
     };
     $sort = (string) $field[0];
 
@@ -380,6 +381,28 @@ function ws_change_currency_in_base($minor, $code)
 }
 
 /**
+ * An amount in the shop's own currency, or why it cannot be converted: no
+ * rate, or so small that it would become free.
+ *
+ * @param int    $minor
+ * @param string $code
+ * @return array error, minor
+ */
+function ws_change_currency_to_base($minor, $code)
+{
+    $to = ws_change_currency_in_base($minor, $code);
+    $error = '';
+
+    if ($to === null) {
+        $error = lang(array('string' => 'The site has no exchange rate for {var:1}. Ask the person for the amount in {var:2}.', 'vars' => array($code, pg_shop_currency_code())));
+    } elseif (($to === 0) && ((int) $minor !== 0)) {
+        $error = lang(array('string' => '{var:1} is less than the smallest amount in {var:2}.', 'vars' => array(ws_change_currency_text($minor, $code), pg_shop_currency_code())));
+    }
+
+    return array('error' => $error, 'minor' => (int) $to);
+}
+
+/**
  * An amount as text in a currency of the shop.
  *
  * @param int    $minor
@@ -444,23 +467,16 @@ function ws_change_currency_apply($type, $action, $record, $fields, $sent)
                 return $minor;
             }
 
-            $to = ws_change_currency_in_base($minor, $code);
+            $made = ws_change_currency_to_base($minor, $code);
+            $error = $made['error'];
 
-            if ($to === null) {
-                $error = lang(array('string' => 'The site has no exchange rate for {var:1}. Ask the person for the amount in {var:2}.', 'vars' => array($code, $base)));
-
+            if ($error !== '') {
                 return $minor;
             }
 
-            if (($to === 0) && ($minor !== 0)) {
-                $error = lang(array('string' => '{var:1} is less than the smallest amount in {var:2}.', 'vars' => array(ws_change_currency_text($minor, $code), $base)));
+            $amounts[] = array($minor, $made['minor']);
 
-                return $minor;
-            }
-
-            $amounts[] = array($minor, $to);
-
-            return $to;
+            return $made['minor'];
         });
 
         if ($error !== '') {
@@ -788,6 +804,12 @@ function ws_change_currency_amounts($changes)
 
         $type = (string) ($change['type'] ?? '');
 
+        if ($type === 'flow') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+            $out = array_merge($out, ws_change_currency_boxes($change['data']['nodes'] ?? null, $change['currency'] ?? '')['amounts']);
+            continue;
+        }
+
         if (!isset($types[$type]) || !ws_change_currency_kind($type)) {
             continue;
         }
@@ -831,7 +853,8 @@ function ws_change_currency_amounts($changes)
  * an amount whose currency the call leaves out while they named one that is
  * not the record's. Pure.
  *
- * @param array[]  $amounts    ws_change_currency_amounts()
+ * @param array[]  $amounts    ws_change_currency_amounts(); mend: what to do
+ *                              instead, where the call is no change card's
  * @param string   $request    the person's line
  * @param callable $before     gives their earlier lines, the newest first:
  *                             asked only when the line names no currency
@@ -871,9 +894,9 @@ function ws_change_currency_unsaid($amounts, $request, $before, $currencies)
             continue;
         }
 
-        $mend = $amount['converts']
+        $mend = !empty($amount['mend']) ? $amount['mend'] : ($amount['converts']
             ? ' Give the figure as they wrote it, in its minor units, with currency: the code of the currency they named (an object of field => code where the fields differ). The site converts it and the card says both. Where it is not clear which currency they mean, ask them and propose nothing yet.'
-            : ' This amount is kept in ' . $amount['own'] . ' and is never converted: ask the person how much it is in ' . $amount['own'] . ' and propose nothing yet.';
+            : ' This amount is kept in ' . $amount['own'] . ' and is never converted: ask the person how much it is in ' . $amount['own'] . ' and propose nothing yet.');
 
         if ($wrote !== '') {
             return $amount['field'] . ': the person wrote "' . $wrote . '", and this call sets that figure in ' . $code . '.' . $mend;
@@ -900,13 +923,26 @@ function ws_change_currency_unsaid($amounts, $request, $before, $currencies)
  */
 function ws_change_currency_refusal($row, $request, $changes)
 {
-    if (!ws_change_currency_many()) {
+    return ws_change_currency_many() ? ws_change_currency_held($row, $request, ws_change_currency_amounts($changes)) : '';
+}
+
+/**
+ * Why amounts read already are refused, or ''.
+ *
+ * @param array   $row     ws_ai_requests
+ * @param string  $request the person's line, as the request keeps it
+ * @param array[] $amounts ws_change_currency_unsaid()
+ * @return string
+ */
+function ws_change_currency_held($row, $request, $amounts)
+{
+    if (!$amounts || !ws_change_currency_many()) {
         return '';
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');
 
-    return ws_change_currency_unsaid(ws_change_currency_amounts($changes), ws_talk_person_words($request), function () use ($row) {
+    return ws_change_currency_unsaid($amounts, ws_talk_person_words($request), function () use ($row) {
         $asker = ws_ai_viewer((int) ($row['requested_by'] ?? 0));
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
 

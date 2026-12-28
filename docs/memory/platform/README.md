@@ -33,6 +33,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `auto-dialog-*`: 6 files.
 - `content-review-*`: 6 files; start at `content-review.md`.
 - `cookie-consent-*`: 7 files.
+- `drawing-3d-*`: 9 files; start at `drawing-3d-overview.md`.
 - `encryption-key-*`: 6 files.
 - `file-manager-*`: 6 files.
 - `get-file-*`: 7 files.

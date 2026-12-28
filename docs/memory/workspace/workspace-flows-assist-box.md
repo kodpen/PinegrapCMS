@@ -24,7 +24,7 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 
 ## How does the canvas show it?
 - Meta "<assistant> · One job · Proposes" (a list: "· N records ·"). The side panel's tabs are Job, Permissions, Limits and approval, Outputs (`sideTabs(canTry, kind)`); the outline shows the parts one under the other.
-- Job: Who should do it (select; Pinegrap AI's "used / limit tokens today" as its end text), Instruction (value field), Memory (`pg-seg` None/General/Chosen/One/Tag, chosen entries as quiet chips with ×, the add row of the leave rules). Report to and a list's Most records are on the Limits and approval tab. Outputs: `pg-code-chip` rows, the arrows as toned `pg-pill`s.
+- Job: Who should do it (select; Pinegrap AI's "used / limit tokens today" in a line under it), Instruction (value field), Memory (`pg-seg` None/General/Chosen/One/Tag, chosen entries as quiet chips with ×, the add row of the leave rules). Report to and a list's Most records are on the Limits and approval tab. Outputs: `pg-code-chip` rows, the arrows as toned `pg-pill`s.
 
 ## Which tables hold it?
 - `ws_assist_jobs` (one row a run of a box: step, node, card, actor, assistant, mode, status, outcome, `config`, `log`, `summary`, counts, tokens, cursor, times; states queued, running, waiting, done, stopped, failed) and `ws_assist_items` (one a record: position, record, status, hash, request, note, question, answer; `idx_record` finds a record's last look). `assist_job_id` on `ws_ai_requests` and `ws_ai_changes` (0 none). VARCHAR states, never ENUM.
