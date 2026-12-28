@@ -3390,6 +3390,7 @@
     "The booking stays: {var:1}.": "Randevu duruyor: {var:1}.",
     "The booking stays: {var:1}. Its staff member is told.": "Randevu duruyor: {var:1}. İlgili personele haber verilir.",
     "The booking was cancelled too: {var:1}. Its time is free again.": "Randevu da iptal edildi: {var:1}. Saati yeniden boş.",
+    "The booking was cancelled, so nothing was sent.": "Randevu iptal edildiği için hiçbir şey gönderilmedi.",
     "The booking was changed meanwhile and was not moved. Read it again, then send the move again if it is still wanted.": "Randevu bu sırada değiştirildi ve taşınmadı. Randevuyu yeniden okuyun, hâlâ istiyorsanız taşımayı yeniden gönderin.",
     "The booking was changed meanwhile. Check it and save again.": "Randevu bu arada değiştirildi. Kontrol edip yeniden kaydedin.",
     "The booking was changed meanwhile. Please check it and try again.": "Randevu bu arada değiştirildi. Lütfen kontrol edip yeniden deneyin.",
