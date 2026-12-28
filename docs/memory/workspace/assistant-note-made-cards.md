@@ -20,6 +20,7 @@ description: What an assistant draws when asked in a note (picture, canvas, vide
 
 ## What may be read and changed from a note?
 - Only a canvas or a live page made from that note for the same person (`ws_ai_note_drawn()`; the brief lists them with file and message_id). Others read the note's answer, so nothing else of the private talk is opened.
+- The brief gives the newest two documents too (`ws_ai_earlier_documents()`): "make it shorter" had no text to work from.
 
 ## Who draws what the server cannot?
 - The asker's open tab, once the talk is open there: the notes screen itself draws nothing. It waits a day (`assistant-background-pieces.md`).
@@ -32,8 +33,5 @@ description: What an assistant draws when asked in a note (picture, canvas, vide
 - A live page made in a talk was shown nowhere: it has a card with "Open page" (`ws_talk_page_cards()`, `livePage()` in `pg_assistant_cards.js`), without the data bridge of the channel's card.
 
 Code: `includes/workspace/assistant_note_cards.php`, loaded by `ws_ai_cards_load()`. Tests: `tests/assistant_note_cards_test.php`.
-
-## Does the next request hear of a document written before?
-- Yes: the brief gives the newest two written from this note for the same person, with the same assistant (`ws_ai_earlier_documents()`), the newest up to 4,000 characters, the older by its start. A document stands on its card alone, so "make it shorter" had no text to work from.
 
 Related: assistant-task-note-proposals.md, assistant-task-made-cards.md, assistant-background-pieces.md, ../plans/assistant-windows-same-tools.md

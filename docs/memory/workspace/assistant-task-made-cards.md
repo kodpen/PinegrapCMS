@@ -7,6 +7,7 @@ description: What an assistant draws on a task (picture, canvas, free photos, vi
 - A picture, a canvas (with free photos), a video, a document and a live page, by Pinegrap AI and by Claude (Claude makes no video anywhere, `../api/api-makes-media.md`).
 - Architect (2026-12-25): a task's files go to the task's own attachments. Each joins as one a person adds (`ws_task_file_add()`, `workspace-task-files-adding.md`): posted in the task's channel as the assistant's with the task's tag, tagged at the end of the description, so "Files", the cover, the API, search and notices take it as any other.
 - A document is no file: it stays in the request's work file and stands as a card.
+- The next request hears the newest two documents written on the task (`ws_ai_earlier_documents()`): "make it shorter" had no text to work from.
 - What is asked for in a note stands in the asker's own talk: `assistant-note-made-cards.md`.
 
 ## Whose right is it?
@@ -33,8 +34,5 @@ description: What an assistant draws on a task (picture, canvas, free photos, vi
 - The part "Assistant" was hidden on a task nobody handed over: an answer asked for in a note, or after "Take back", now shows.
 
 Code: `includes/workspace/assistant_task_cards.php`; it and `assistant_channel_cards.php` do not come with `bootstrap.php`: a caller runs `ws_ai_cards_load()` first (`tests/assistant_cards_load_test.php` finds one that does not). Tests: `tests/assistant_task_cards_test.php`.
-
-## Does the next request hear of a document written before?
-- Yes: the brief gives the newest two written on the task (`ws_ai_earlier_documents()`), the newest up to 4,000 characters, the older by its start. A document stands on its card alone, so "make it shorter" had no text to work from.
 
 Related: assistant-channel-made-cards.md, assistant-task-note-proposals.md, agent-tasks.md, ../plans/assistant-windows-same-tools.md
