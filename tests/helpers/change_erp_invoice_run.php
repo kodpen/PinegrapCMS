@@ -117,6 +117,7 @@ function db_items($sql)
 
 	return (strpos($sql, 'FROM erp_invoice_items') !== false) ? $GLOBALS['lines'] : array();
 }
+function pg_order_short_asked($order) { return max(0, (int) ($order['gift_card_short'] ?? 0)); }
 function db_value($sql)
 {
 	if (strpos($sql, '_LOCK(') !== false) {
