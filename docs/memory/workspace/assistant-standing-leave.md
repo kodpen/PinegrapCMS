@@ -21,6 +21,7 @@ module: user_write, assistant_panel_context
 - `ws_standing_holds()` looks when it is used: the giver may still make the change, still manages the channel, still has role 0, 1 or 2 for the site's. The person the assistant works for must be able to make it too.
 - Nothing is kept (`ws_standing_requests()` keeps only what was asked, for drawing): `ws_change_apply()` reads it again where the change is written, so one taken back meanwhile stops a waiting change.
 - What cannot be read is no permission, and the change is asked.
+- While a line the person wrote waits unread by the assistant, `ws_standing_run()` applies nothing more: the changes stay on their cards, the permission itself stays.
 - It covers its own field only: a change with other fields is judged by those as well (`ws_talk_leave_standing()`).
 
 ## How is it given?

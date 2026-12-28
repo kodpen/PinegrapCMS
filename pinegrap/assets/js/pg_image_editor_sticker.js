@@ -258,24 +258,28 @@
         }
 
         if (picked.length) {
-            var free = picked.filter(function (l) { return !l.locked; });
-
-            var acts = [
-                { icon: 'duplicate', label: t('duplicate'), onClick: function () { self.addLayers(self.selected(), 10); } },
-                { icon: 'forward', label: t('bringForward'), onClick: function () { self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, 'up'); }); } },
-                { icon: 'backward', label: t('sendBackward'), onClick: function () { self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, 'down'); }); } }
-            ];
-
-            if (free.length) {
-                acts.push({ icon: 'trash', label: t('delete'), onClick: function () { self.removeLayers(); } });
-            }
-
-            body.appendChild(X.part(t('stickerDetails'), [X.iconRow(t('stickerDetails'), acts)]));
+            this.stickerActs(body, picked);
         }
 
         if (config().api && this.saveMode !== 'callback') {
             this.stickerFilesSection(body);
         }
+    };
+
+    // The Sticker tool's Duplicate, Forward, Backward and Delete; the order
+    // is changed of picked alone.
+    Editor.prototype.stickerActs = function (body, picked) {
+        var self = this, ids = picked.map(function (l) { return l.id; });
+        var arrange = function (how) {
+            self.change(function (doc) { doc.layers = M.reorder(doc.layers, ids, how); });
+        };
+
+        body.appendChild(X.part(t('stickerDetails'), [X.iconRow(t('stickerDetails'), [
+            { icon: 'duplicate', label: t('duplicate'), onClick: function () { self.addLayers(self.selected(), 10); } },
+            { icon: 'forward', label: t('bringForward'), onClick: function () { arrange('up'); } },
+            { icon: 'backward', label: t('sendBackward'), onClick: function () { arrange('down'); } },
+            { icon: 'trash', label: t('delete'), onClick: function () { self.removeLayers(); } }
+        ])]));
     };
 
     // "Picture from Files": opened on demand, the newest pictures, or those

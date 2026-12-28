@@ -1439,6 +1439,25 @@ function ws_step_starter_refusal($run, $kind, $config, $viewer_for = 'ws_change_
 }
 
 /**
+ * The values of one settled box: its sentence and outcome, its status
+ * unless it read one (a record's "status" is the record's, as the pickers
+ * offer it), and the values it kept. Pure.
+ *
+ * @param string   $text
+ * @param array    $step   outcome, status
+ * @param string[] $values what it kept, field => text
+ * @return array field => text
+ */
+function ws_step_box_values($text, $step, $values)
+{
+    return array(
+        'text'    => (string) $text,
+        'outcome' => (string) ($step['outcome'] ?? ''),
+        'status'  => (string) ($values['status'] ?? ($step['status'] ?? '')),
+    ) + $values;
+}
+
+/**
  * The values the boxes of a run so far give {{node.<id>.<field>}}: each
  * box's sentence, outcome and status, and the values it kept that are a
  * single number, text or yes/no. Pure.
@@ -1460,11 +1479,7 @@ function ws_step_node_values($rows)
             }
         }
 
-        $out[(string) $row['node_id']] = array(
-            'text'    => ws_flow_result_text($row['result'] ?? ''),
-            'outcome' => (string) ($row['outcome'] ?? ''),
-            'status'  => (string) ($row['status'] ?? ''),
-        ) + $values;
+        $out[(string) $row['node_id']] = ws_step_box_values(ws_flow_result_text($row['result'] ?? ''), $row, $values);
     }
 
     return $out;

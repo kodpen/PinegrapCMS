@@ -635,10 +635,11 @@ function mp_listing_images($product_id, $image_name) {
 
 	// A picture deleted from Files, or in a folder visitors cannot open, leaves
 	// its name on the product. The marketplace fetches the address, finds
-	// nothing there and rejects the listing.
-	require_once(dirname(__FILE__) . '/../../fn/product_pictures.php');
+	// nothing there and rejects the listing. A placeholder is no photo of the
+	// product, which marketplaces ask for.
+	require_once(dirname(__FILE__) . '/../../fn/product_own_picture.php');
 
-	$names = pg_product_pictures_keep_open($names, pg_product_pictures_open($names));
+	$names = pg_product_pictures_keep_open($names, pg_product_pictures_given($names));
 
 	return mp_listing_image_urls($names, (defined('URL_SCHEME') ? URL_SCHEME : 'https://')
 		. (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')
@@ -685,6 +686,8 @@ function mp_listing_image_urls($names, $base) {
 // else either, since the category cache does not know which attributes of a
 // marketplace take several values.
 //
+// The "No Thanks" option is no value: the product has none of that attribute.
+//
 // Answers null when a variant attribute has no answer on this product, because
 // that is not something to send half of - the marketplace would put every
 // variant on one page as the same thing.
@@ -701,7 +704,8 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 		FROM products_attributes_xref
 		INNER JOIN product_attributes ON product_attributes.id = products_attributes_xref.attribute_id
 		INNER JOIN product_attribute_options ON product_attribute_options.id = products_attributes_xref.option_id
-		WHERE products_attributes_xref.product_id = '" . e((int)$product_id) . "'"
+		WHERE (products_attributes_xref.product_id = '" . e((int)$product_id) . "')
+			AND (product_attribute_options.no_value = 0)"
 			. pg_product_attribute_several_sql('products_attributes_xref.attribute_id')) as $row) {
 
 		$own[] = array('name' => (string)$row['attribute_name'], 'value' => (string)$row['option_label'],

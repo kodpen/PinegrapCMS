@@ -6833,11 +6833,18 @@ function _pg_node_title_attrs($props)
 //   • $sizing                — the Display & Sizing props
 //                              (_build_node_sizing_attrs()'s style).
 //   • _attrs.style           — user-typed style="..." in the Attrs panel.
-// Returns ' style="..."' (leading space, ready to splice) or '' when nothing.
+// _compose_inline_css() returns the bare value; _compose_inline_style()
+// ' style="..."' (leading space, ready to splice) or '' when nothing.
 // The parts are not escaped by the caller: the attribute is escaped here,
 // once. The editor's HTML writes the same through _sdNodeStyle() in
 // assets/js/style_designer.js; the canvas applies the parts in this order.
 function _compose_inline_style($props, $extra = '', $sizing = '')
+{
+    $css = _compose_inline_css($props, $extra, $sizing);
+    return ($css === '') ? '' : ' style="' . h($css) . '"';
+}
+
+function _compose_inline_css($props, $extra = '', $sizing = '')
 {
     $parts = array();
     if (!empty($props['fontFamily'])) {
@@ -6858,8 +6865,7 @@ function _compose_inline_style($props, $extra = '', $sizing = '')
     }
     $u = _user_attr_value($props, 'style');
     if ($u !== '') $parts[] = trim($u, '; ');
-    if (!$parts) return '';
-    return ' style="' . h(implode(';', $parts)) . '"';
+    return implode(';', $parts);
 }
 
 function _render_component_html($props, $pad, $kids = '')
@@ -7567,9 +7573,10 @@ function _pg_svg_read_tag($s, $p)
 // The marker of a Variant Attribute element: its settings, which the product
 // page widget turns into one control for each attribute of the product group
 // (_civ_expand_variant_attr_markers()). An empty class field takes its
-// default. Twin of _sdVariantAttrCfg() and CONTENT.variant_attr.toHTML() in
-// the designer, byte for byte.
-function _pg_variant_attr_marker($props)
+// default. The node's own look goes along: its Display & Sizing classes after
+// its class, and `style` when it has one. Twin of _sdVariantAttrOwnCfg() and
+// CONTENT.variant_attr.toHTML() in the designer, byte for byte.
+function _pg_variant_attr_marker($props, $sizing = array('class' => '', 'style' => ''))
 {
     $cfg = array(
         'renderStyle'  => 'select',
@@ -7582,6 +7589,13 @@ function _pg_variant_attr_marker($props)
         if (isset($props[$name]) && is_scalar($props[$name]) && (string)$props[$name] !== '') {
             $cfg[$name] = (string)$props[$name];
         }
+    }
+    if ($sizing['class'] !== '') {
+        $cfg['cssClass'] = _pg_unique_classes($cfg['cssClass'] . ' ' . $sizing['class']);
+    }
+    $style = _compose_inline_css($props, '', $sizing['style']);
+    if ($style !== '') {
+        $cfg['style'] = $style;
     }
     return '<!--pg-variant-attr:'
         . base64_encode(json_encode($cfg, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS))
@@ -7903,14 +7917,24 @@ function _render_content_html($props, $pad, $kids = '')
 
         case 'variant_attr':
             // The product page widget puts the attributes' controls in the
-            // marker's place; anywhere else it prints nothing. It carries
-            // the element's own class alone, without the sizing classes, as
-            // the designer writes it.
+            // marker's place; anywhere else it prints nothing.
             $props['cssClass'] = $own_class;
-            $html .= $pad . _pg_variant_attr_marker($props) . "\n";
+            $html .= $pad . _pg_variant_attr_marker($props, $sz) . "\n";
             break;
 
         case 'messages':
+            // A page's own body is stored and served to everybody: it keeps
+            // a placeholder, which get_page_content.php fills with the
+            // visitor's messages. Drawn here, the messages pending in the
+            // session of whoever saves the design would be stored instead.
+            $page_body = &pg_img_page_state();
+            if (!empty($page_body['active'])) {
+                $body_set = pg_messages_settings($props);
+                $body_set['style'] = _compose_inline_css($props, '', $sz_style);
+                $html .= $pad . pg_messages_marker($body_set, isset($props['cssClass']) ? (string)$props['cssClass'] : '') . "\n";
+                break;
+            }
+
             // PHP session messages (errors + warnings + notices) from the liveform system.
             // formName filters to a specific liveform; widgets auto-fill this in their
             // pre-process pass so each widget instance only shows its own form's alerts
@@ -7938,6 +7962,7 @@ function _render_content_html($props, $pad, $kids = '')
             $msg_cls   = !empty($props['cssClass']) ? (string)$props['cssClass'] : '';
             // Alert look and dismiss button (pg_messages_settings()).
             $msg_set   = pg_messages_settings($props);
+            $msg_set['style'] = _compose_inline_css($props, '', $sz_style);
             $msg_parts = array();
             $msg_consume_targets = array();  // [[lf_name, lf_idx], …]
 

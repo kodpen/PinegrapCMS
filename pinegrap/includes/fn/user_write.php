@@ -758,9 +758,10 @@ function pg_user_delete($user_id, $editor_id = 0)
     }
 
     // So do its favourites and back-in-stock requests, and its likes of
-    // comments, each liked comment counting one fewer.
+    // comments, each liked comment counting one fewer, and of records.
     pg_wishlist_forget_user($user_id);
     pg_comment_likes_forget_user($user_id);
+    pg_record_likes_forget_user($user_id);
     pg_stock_notify_forget_user($user_id);
 
     // The site's notifications to its browsers, and what it watched: a

@@ -207,9 +207,9 @@ function pg_explorer_handle_file_get($type, $request, $user)
 
     pg_picture_load();
 
-    // An MP4 or WebM the image editor saved opens again as its project
-    // (pg_image_editor_animation_open()); any other video has nothing to edit.
-    $payload['editor_project'] = $payload['on_disk'] && in_array($extension, pg_image_editor_clip_types(), true)
+    // An MP4, WebM or PDF the image editor saved opens again as its project
+    // (pg_image_editor_animation_open()); any other has nothing to edit.
+    $payload['editor_project'] = $payload['on_disk'] && in_array($extension, array_merge(pg_image_editor_clip_types(), array('pdf')), true)
         && pg_file_versions_ready() && pg_image_editor_video_project(pg_file_versions_newest((int) $file['id']));
 
     if ($payload['viewable'] && $payload['on_disk']) {

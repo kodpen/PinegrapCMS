@@ -28,6 +28,7 @@ module: ship_to_choice
 ## What is not asked?
 - The address check of the US postal service and the page's custom shipping form.
 - Nothing is copied into the customer's address book.
+- The salutation, the district and the address type. What a recipient has of them from the website stays only for the same person and the same place (`api_storefront_cart_address_kept()`), else it would go on another address's label (#22535).
 
 ## Tests?
 - `tests/api_storefront_cart_test.php` (answers and routes), `tests/storefront_cart_totals_test.php` (two addresses), `tests/ship_to_choice_test.php` (the write).

@@ -478,6 +478,23 @@ function pg_tr_text_blank($text)
 }
 
 /**
+ * Whether a translation's length is out of proportion to its source: shorter
+ * than a fifth of it or longer than five times, tags left out. A source of
+ * three characters or fewer tells nothing. Pure.
+ *
+ * @param string $source
+ * @param string $translated
+ * @return bool
+ */
+function pg_tr_result_length_off($source, $translated)
+{
+    $source_length = max(1, mb_strlen(trim(strip_tags((string) $source))));
+    $ratio = mb_strlen(trim(strip_tags((string) $translated))) / $source_length;
+
+    return ($source_length > 3) && (($ratio < 0.2) || ($ratio > 5));
+}
+
+/**
  * Whether an engine's answer may be written: the tokens of the source are all
  * there, the same number of times, and nothing came back empty (or showing
  * nothing where the source shows words, pg_tr_text_blank()). Also whether
@@ -521,10 +538,7 @@ function pg_tr_result_check($source, $translated, $format = 'text', $keep_terms 
         }
     }
 
-    $source_length = max(1, mb_strlen(trim(strip_tags($source))));
-    $result_length = mb_strlen(trim(strip_tags($translated)));
-    $ratio = $result_length / $source_length;
-    $suspicious = (($source_length > 3) && (($ratio < 0.2) || ($ratio > 5)));
+    $suspicious = pg_tr_result_length_off($source, $translated);
 
     // An answer that is the source word for word is written - "Blog" is
     // "Blog" in most languages, and refusing it would send it again on every
@@ -535,6 +549,139 @@ function pg_tr_result_check($source, $translated, $format = 'text', $keep_terms 
     }
 
     return array('ok' => true, 'suspicious' => $suspicious, 'error' => '');
+}
+
+/**
+ * A text's words as they are compared: lower case, without tags and signs.
+ * A script written without spaces (Chinese, Japanese) gives its characters.
+ * Beside them two measures that hold across scripts: 'length' counts such a
+ * character for the two or three letters it stands for, 'words' two of them
+ * for a word, and ten letters at most (Thai writes its words together).
+ * Pure.
+ *
+ * @param string $text
+ * @return array('tokens' => string[], 'length' => int, 'words' => float)
+ */
+function pg_tr_text_measure($text)
+{
+    $shown = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $shown = trim((string) preg_replace('/\s+/u', ' ', $shown));
+    $han = (int) preg_match_all('/\p{Han}/u', $shown);
+    $kana = (int) preg_match_all('/[\p{Hiragana}\p{Katakana}]/u', $shown);
+    $hangul = (int) preg_match_all('/\p{Hangul}/u', $shown);
+
+    preg_match_all('/[\p{Han}\p{Hiragana}\p{Katakana}]|(?:(?![\p{Han}\p{Hiragana}\p{Katakana}])[\p{L}\p{M}\p{N}])+/u', mb_strtolower($shown, 'UTF-8'), $found);
+
+    $tokens = isset($found[0]) ? $found[0] : array();
+    $length = max(1, mb_strlen($shown) + (2 * $han) + $kana + $hangul);
+
+    return array(
+        'tokens' => $tokens,
+        'length' => $length,
+        'words'  => max(count($tokens) - (($han + $kana) / 2), $length / 10),
+    );
+}
+
+/**
+ * Whether two measured texts say the same in nearly the same words: four
+ * words in five are in both. Pure.
+ *
+ * @param array $a pg_tr_text_measure()
+ * @param array $b
+ * @return bool
+ */
+function pg_tr_texts_alike($a, $b)
+{
+    if (!$a['tokens'] || !$b['tokens']) {
+        return false;
+    }
+
+    $left = array_count_values($b['tokens']);
+    $common = 0;
+
+    foreach ($a['tokens'] as $token) {
+        if (!empty($left[$token])) {
+            $left[$token]--;
+            $common++;
+        }
+    }
+
+    return (2 * $common) >= (0.8 * (count($a['tokens']) + count($b['tokens'])));
+}
+
+/**
+ * Whether an answer is really the translation of the text before or after
+ * the one that was asked for. Two signs tell it:
+ *
+ * - it has the words of the neighbour's own translation, and it is out of
+ *   measure for its source or too long for two texts to share by chance. Two
+ *   short labels may share one ("Adınız" and "Gönderen adınız" are both
+ *   "Your name"), so few words are no sign;
+ * - it is twice as long as its source, or shorter than two fifths of it, and
+ *   has the length of the neighbour instead. The neighbour need not be
+ *   translated for this one.
+ *
+ * An abbreviation is written out in translation, so its length alone is no
+ * sign.
+ * Pure.
+ *
+ * @param array  $item    of pg_tr_package_items() (text, beside)
+ * @param string $answer
+ * @param array  $answers string_id => answers newer than the stored ones
+ * @return bool
+ */
+function pg_tr_answer_is_beside($item, $answer, $answers = array())
+{
+    $own = pg_tr_text_measure($item['text']);
+    $got = pg_tr_text_measure($answer);
+    $shown = trim(html_entity_decode(strip_tags((string) $item['text']), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+    if (!$own['tokens'] || !$got['tokens'] || pg_tr_texts_alike($own, $got)) {
+        return false;
+    }
+
+    $abbreviation = (bool) preg_match('/^(?=.*\p{Lu})[\p{Lu}\p{N}.&\/-]{1,6}$/u', $shown);
+
+    $ratio = $got['length'] / $own['length'];
+
+    foreach ((isset($item['beside']) ? (array) $item['beside'] : array()) as $near) {
+        $source = pg_tr_text_measure($near['text']);
+
+        // The same words stand twice on the page: one translation is right.
+        if (!$source['tokens'] || pg_tr_texts_alike($own, $source)) {
+            continue;
+        }
+
+        $near_ratio = $got['length'] / $source['length'];
+        $near_id = (string) $near['string_id'];
+        $translation = isset($answers[$near_id]) ? (string) $answers[$near_id] : (string) $near['translation'];
+
+        if (($translation !== '') && pg_tr_texts_alike($got, pg_tr_text_measure($translation))) {
+            $off = (max($ratio, 1 / $ratio) >= 1.8) || (($got['words'] / max(1, $own['words'])) >= 2);
+
+            if ($off && (max($got['words'], $own['words']) >= 4)) {
+                return true;
+            }
+
+            // Of about one length: the neighbour may hold this text's
+            // translation, which its own length then tells.
+            if (($got['words'] >= 6) && (max($near_ratio, 1 / $near_ratio) < 1.5 * max($ratio, 1 / $ratio))) {
+                return true;
+            }
+        }
+
+        $fits = !$abbreviation && ($near_ratio >= 0.6) && ($near_ratio <= 1.7);
+
+        if ($fits && ($ratio >= 2) && ($got['words'] >= 4) && ($source['length'] >= 2 * $own['length'])) {
+            return true;
+        }
+
+        if ($fits && ($ratio <= 0.4) && ($own['words'] >= 4) && ($own['length'] >= 2 * $source['length'])) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -567,9 +714,11 @@ function pg_tr_result_judge($string, $language, $translated)
  * @param string $translated raw answer (joined text, or the engine's HTML)
  * @param string $engine
  * @param int    $user_id
+ * @param bool   $doubtful   marked suspicious whatever its length says: the
+ *                           answer looks like the neighbour's (pg_tr_answer_is_beside())
  * @return array('ok' => bool, 'error' => string, 'suspicious' => bool)
  */
-function pg_tr_accept_result($string, $language, $translated, $engine, $user_id = 0)
+function pg_tr_accept_result($string, $language, $translated, $engine, $user_id = 0, $doubtful = false)
 {
     $judged = pg_tr_result_judge($string, $language, $translated);
 
@@ -577,7 +726,9 @@ function pg_tr_accept_result($string, $language, $translated, $engine, $user_id 
         return array('ok' => false, 'error' => $judged['error'], 'suspicious' => false);
     }
 
-    pg_tr_save_translation((int) $string['id'], $language, $judged['clean'], $engine, 'machine', $user_id, $judged['suspicious'] ? 1 : 0);
+    $suspicious = $judged['suspicious'] || $doubtful;
 
-    return array('ok' => true, 'error' => '', 'suspicious' => $judged['suspicious']);
+    pg_tr_save_translation((int) $string['id'], $language, $judged['clean'], $engine, 'machine', $user_id, $suspicious ? 1 : 0);
+
+    return array('ok' => true, 'error' => '', 'suspicious' => $suspicious);
 }

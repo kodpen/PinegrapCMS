@@ -14,7 +14,7 @@ description: A poll over the Workspace API: GET /workspace/polls/{id} (result, n
 ## Which field does a refusal name?
 - All poll refusals go through `ws_api_poll_refused($error, $field)`.
 - `message_id`: the poll's message is in an earlier version (`ws_api_poll_or_404()`, so vote, change and close alike).
-- `closes_at`: the poll is closed or its time ran out ("The poll is closed.", 422 `validation_failed`). The vote gets it from `ws_poll_vote_state()`; the change's `ws_poll_edit_check()` gives no field, so `ws_api_poll_refused()` fills `closes_at` for that text.
+- `closes_at`: the poll is closed or its time ran out ("The poll is closed.", an agent question "The question was already answered."; 422 `validation_failed`). The vote gets it from `ws_poll_vote_state()`; the change's `ws_poll_edit_check()` gives no field, so `ws_api_poll_refused()` fills `closes_at` for that text.
 - `option_ids`: an unknown option or several in a single-choice poll. "You cannot post in that channel." stays 403 `forbidden`.
 - An anonymous poll that takes no more votes reads as for somebody who did not vote: `voted` and `mine` false, `my_text` empty (`poll-anonymous-voters.md`).
 - A dry run calls the same checks before `api_dry_run_stop()`, so it answers the same status, code and field; only the closing of an expired poll is skipped.

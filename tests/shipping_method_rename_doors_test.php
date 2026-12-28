@@ -154,7 +154,7 @@ function test_shipping_rename_waiting_card()
 		pg_assert_same(0, $run['asked'] ?? null, 'and nothing is asked');
 	}
 
-	$changes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$changes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
 	pg_assert_contains("} elseif (\$sees && \$pending && (\$action === 'update') && ((\$renamed = ws_ai_setting_renamed(", str_replace("\r\n", "\n", $changes), 'the card says it before it is applied, to who may read it');
 }
 

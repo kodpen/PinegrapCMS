@@ -1680,17 +1680,25 @@ function pg_order_gift_card_short_amount($required, $redeemed): int
 }
 
 /**
- * Whether an order waits for the part its gift cards left unpaid:
- * orders.gift_card_short above 0 on a complete or exported order. paid_at is
- * not read: the payment's own money may have arrived. Pure.
+ * Whether an order waits for the part its gift cards or an exchange left
+ * unpaid: orders.gift_card_short above 0 on a complete or exported order
+ * whose goods did not all come back (pg_order_short_asked()). paid_at is not
+ * read: the payment's own money may have arrived.
  *
- * @param array $order Row carrying status and gift_card_short (absent: none)
+ * @param array $order Row carrying id, status and gift_card_short (absent:
+ *                     none)
  * @return bool
  */
 function pg_order_gift_card_short_waits(array $order): bool
 {
-    return ((int) ($order['gift_card_short'] ?? 0) > 0)
-        && in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true);
+    if (((int) ($order['gift_card_short'] ?? 0) <= 0)
+        || !in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return pg_order_short_asked($order) > 0;
 }
 
 /**
@@ -1712,7 +1720,13 @@ function pg_order_gift_card_short_ready(): bool
  */
 function pg_order_gift_card_short_waits_sql(string $table = 'orders'): string
 {
-    return "((" . $table . ".gift_card_short > 0) AND (" . $table . ".status IN ('complete', 'exported')))";
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    // The lines are asked last, of an order with a rest alone.
+    $asked = pg_order_short_asked_sql($table);
+
+    return "((" . $table . ".gift_card_short > 0) AND (" . $table . ".status IN ('complete', 'exported'))"
+        . (($asked === $table . '.gift_card_short') ? '' : " AND (" . $asked . " > 0)") . ")";
 }
 
 /**
@@ -1762,7 +1776,7 @@ function pg_order_gift_card_short_label(array $order): string
  * activity log line names the amount. An order with nothing else to pay then
  * runs what waited for it (pg_order_gift_card_short_paid_runs_steps(),
  * pg_order_paid_steps()). A no-op when the order waits for nothing of the
- * kind.
+ * kind, or asks for it no more (pg_order_short_asked()).
  *
  * @param int $order_id
  * @param int $user_id the operator recording the payment
@@ -1774,10 +1788,12 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
         return 0;
     }
 
-    $order = db_item("SELECT order_number, paid_at, total, gift_card_short" . (pg_schema_has('orders', 'follows_kind') ? ', follows_kind' : '') . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . $order_id . "'");
+    $order = db_item("SELECT id, order_number, paid_at, total, gift_card_short" . (pg_schema_has('orders', 'follows_kind') ? ', follows_kind' : '') . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . $order_id . "'");
     $amount = (int) ($order['gift_card_short'] ?? 0);
 
-    if ($amount <= 0) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    if (($amount <= 0) || (pg_order_short_asked($order) <= 0)) {
         return 0;
     }
 
@@ -1788,7 +1804,6 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
         return 0;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     log_activity(pg_order_short_text($order, 'log', $amount));
 
     if (pg_order_gift_card_short_paid_runs_steps($order)) {
@@ -1860,7 +1875,7 @@ function pg_order_record_payment(int $order_id, int $user_id = 0, string $only =
     }
 
     try {
-        $order = db_item("SELECT payment_method, transaction_id, paid_at, status, order_date, type"
+        $order = db_item("SELECT payment_method, transaction_id, paid_at, status, order_date, type, id"
             . (pg_order_gift_card_short_ready() ? ', gift_card_short' : '')
             . " FROM orders WHERE id = '" . $order_id . "'");
 
@@ -2306,7 +2321,8 @@ function pg_order_quick_edit_columns()
  *
  * @param array $order      status, payment_method, paid_at, parasut_exported
  *                          and parasut_invoice_id of an order, proof_waits
- *                          (pg_order_proofs_waiting())
+ *                          (pg_order_proofs_waiting()), no_certificate
+ *                          (pg_order_no_certificate_column())
  * @param bool  $paid_known whether orders.paid_at exists (the 2026.4.4
  *                          upgrade); without it nothing is known to be unpaid
  * @return string
@@ -2332,6 +2348,11 @@ function pg_order_list_status_html($order, $paid_known)
 
     if (!empty($order['proof_waits'])) {
         $html .= ' ' . pg_pill(lang('Waiting for proof approval'), 'amber');
+    }
+
+    // Sold tax-exempt with no certificate of the contact behind it.
+    if (!empty($order['no_certificate'])) {
+        $html .= ' ' . pg_pill(lang('No certificate on file'), 'amber');
     }
 
     // parasut_exported is set by two different things: the spreadsheet export
@@ -5462,6 +5483,40 @@ function pg_settings_surcharge_percentage($raw)
     $rate = parse_tax_rate($raw);
 
     return ($rate === NULL) ? '0' : $rate;
+}
+
+/**
+ * The figures of Site Settings > E-Commerce past their limit. Cut to it
+ * without a word, 300 days until an unpaid order is cancelled became 255 and
+ * a bonus of 1.500 percent became 100. A box left empty, or not posted, is
+ * fine.
+ *
+ * @param  array $post $_POST
+ * @return array field => refusal
+ */
+function pg_settings_commerce_figure_refusals($post)
+{
+    $refused = array();
+
+    foreach (array(
+        'ecommerce_offline_payment_cancel_days' => array(lang('Cancel unpaid bank transfer orders after'), 0, 255),
+        'ecommerce_gift_card_validity_days'     => array(lang('Validity length'), 0, 65535),
+    ) as $field => $rule) {
+        if (isset($post[$field]) && ($post[$field] !== '') && (pg_whole_number_in_range($post[$field], $rule[1], $rule[2]) === null)) {
+            $refused[$field] = lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => $rule));
+        }
+    }
+
+    foreach (array(
+        'ecommerce_surcharge_percentage' => array(lang('Surcharge'), 'pg_parse_commission_rate'),
+        'credit_refund_bonus'            => array(lang('Bonus on refunds given as store credit'), 'pg_parse_amount'),
+    ) as $field => $rule) {
+        if (isset($post[$field]) && is_scalar($post[$field]) && ((float) $rule[1]($post[$field]) > 100)) {
+            $refused[$field] = lang(array('string' => '{var:1} must be from 0 to 100 percent.', 'vars' => array($rule[0])));
+        }
+    }
+
+    return $refused;
 }
 
 
@@ -11778,7 +11833,7 @@ function pg_number_sample_for_country($language, $sample, $country)
  * The store's country as two letters, the one the country list opens with
  * (the ERP reads the same row, erp_default_country_code()).
  *
- * @return string '' when the list names none, or no database is open
+ * @return string '' when the list names none, no database is open or it has no such table yet
  */
 function pg_number_store_country()
 {
@@ -11787,7 +11842,12 @@ function pg_number_store_country()
         return '';
     }
 
-    return strtoupper(trim((string) db_value("SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1")));
+    // The installer writes figures while the tables are still being loaded:
+    // db_value() would end the request on the missing table, db_q() does not.
+    $result = db_q("SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1");
+    $row = $result ? mysqli_fetch_row($result) : null;
+
+    return $row ? strtoupper(trim((string) $row[0])) : '';
 }
 
 /**
@@ -13868,6 +13928,14 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
     if (array_key_exists('withdrawal_exempt', $row)) {
         $columns .= 'withdrawal_exempt,';
         $values .= "'" . e(substr((string) $row['withdrawal_exempt'], 0, 16)) . "',";
+    }
+
+    // A copy contains what its product does, the amount never without its unit.
+    if (array_key_exists('content_amount', $row) && array_key_exists('content_unit', $row)) {
+        $content = pg_product_content_parse($row['content_amount'], $row['content_unit']);
+
+        $columns .= 'content_amount, content_unit,';
+        $values .= $content ? "'" . $content['amount'] . "', '" . $content['unit'] . "'," : "NULL, '',";
     }
 
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {

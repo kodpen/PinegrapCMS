@@ -83,7 +83,12 @@ function escape($text)
 
 function lang($text)
 {
-	return is_array($text) ? (string) $text['string'] : (string) $text;
+	return is_array($text) ? (string) $text['string'] . ' [' . implode(', ', (array) $text['vars']) . ']' : (string) $text;
+}
+
+function pg_format_number($number, $decimals = 0)
+{
+	return (string) $number;
 }
 
 function pg_schema_has($table, $column = null)
@@ -150,6 +155,8 @@ function api_booking_rooms_doors_tables()
 		'log' => 'id INTEGER PRIMARY KEY, line NUMERIC',
 		'booking_resources' => 'id INTEGER PRIMARY KEY, name NUMERIC, enabled NUMERIC, customer_sees NUMERIC, sort_order NUMERIC, exceptions NUMERIC, created_at NUMERIC, updated_at NUMERIC',
 		'booking_service_resources' => 'service_id NUMERIC, resource_id NUMERIC, need_group NUMERIC, PRIMARY KEY (service_id, resource_id)',
+		'bookings' => 'id INTEGER PRIMARY KEY, status NUMERIC, start_at NUMERIC, end_at NUMERIC',
+		'booking_resource_uses' => 'booking_id NUMERIC, resource_id NUMERIC',
 	) as $table => $columns) {
 		db::$pdo->exec('DROP TABLE IF EXISTS ' . $table);
 		db::$pdo->exec('CREATE TABLE ' . $table . ' (' . $columns . ')');
@@ -159,6 +166,12 @@ function api_booking_rooms_doors_tables()
 	db::$pdo->exec("INSERT INTO user VALUES (7, 'staff', 0)");
 	db::$pdo->exec("INSERT INTO booking_staff VALUES (5, 7, '[3]', '{}', '{}', 1)");
 	db::$pdo->exec("INSERT INTO booking_resources VALUES (4, 'Room 1', 1, 1, 0, '{}', 1, 1)");
+
+	// Two ahead in it, a cancelled one, and one that is over.
+	foreach (array(1 => array('confirmed', 86400), 2 => array('requested', 172800), 3 => array('cancelled', 86400), 4 => array('confirmed', -86400)) as $id => $booking) {
+		db_q('INSERT INTO bookings VALUES (?, ?, ?, ?)', array($id, $booking[0], time() + $booking[1], time() + $booking[1] + 3600));
+		db_q('INSERT INTO booking_resource_uses VALUES (?, 4)', array($id));
+	}
 }
 
 // Every row a write of this resource could touch, the Site Log's too.
@@ -180,9 +193,10 @@ $calls = array(
 	'create' => array('POST', '/bookings/resources', 'bookings.resources.create', array('name' => 'Room 2')),
 	'update' => array('POST', '/bookings/resources/4', 'bookings.resources.update', array('enabled' => false)),
 	'patch'  => array('PATCH', '/bookings/resources/4', 'bookings.resources.update', array('enabled' => false)),
+	'rename' => array('POST', '/bookings/resources/4', 'bookings.resources.update', array('name' => 'Cabin')),
 	'needs'  => array('POST', '/bookings/services/3/needs', 'bookings.services.needs', array('needs' => array(array('resource_ids' => array(4))))),
 );
-$ids = array('update' => 4, 'needs' => 3);
+$ids = array('update' => 4, 'rename' => 4, 'needs' => 3);
 $out = array();
 
 foreach ($keys as $key => $has) {
@@ -227,6 +241,7 @@ foreach ($keys as $key => $has) {
 				'scopes'  => $scopes,
 				'status'  => $answer ? $answer->status : 0,
 				'code'    => $answer ? ($answer->body['error']['code'] ?? '') : 'none',
+				'warnings' => $answer ? ($answer->body['warnings'] ?? null) : null,
 				'written' => api_booking_rooms_doors_rows() !== $before,
 				'offered' => isset(pg_mcp_routes_for(array($route), $scopes)[pg_mcp_tool_name($route['id'])]),
 			);

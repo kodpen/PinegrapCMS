@@ -35,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_things.php');
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'assistlive', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'assistlive', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu', 'lock');
 }
 
 /**
@@ -6822,8 +6822,8 @@ function pg_image_editor_doc_media_fresh($doc, $user)
 /**
  * Whether a file's newest version is a video project the editor saved: a
  * row action animation wrote (its server-side source) whose document names
- * an MP4 or WebM. The File Manager offers Image Editor on such a video; the
- * open itself checks the bytes too (pg_image_editor_animation_file()). Pure.
+ * an MP4, a WebM or a PDF. The File Manager offers the canvas on such a file;
+ * the open itself checks the bytes too (pg_image_editor_animation_file()). Pure.
  *
  * @param array|null $newest pg_file_versions_newest()
  */
@@ -6835,7 +6835,7 @@ function pg_image_editor_video_project($newest)
 
     $animation = pg_image_editor_animation_of($newest['doc_json']);
 
-    return $animation && in_array($animation['format'], array('mp4', 'webm'), true);
+    return $animation && in_array($animation['format'], array('mp4', 'webm', 'pdf'), true);
 }
 
 /**
@@ -7826,6 +7826,23 @@ function pg_image_editor_strings_menu()
         'ctxPaste'      => lang('Paste'),
         'ctxExpandWarp' => lang('Expand warp'),
         'ctxImportFile' => lang('Import from this computer'),
+    );
+}
+
+// -- A locked layer in the panel (pg_image_editor_lock.js) --
+
+/**
+ * The line over the controls of a locked layer; its button is the layers
+ * list's Unlock.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_lock()
+{
+    return array(
+        'lockedOne'  => lang('This layer is locked.'),
+        'lockedAll'  => lang('The selected layers are locked.'),
+        'lockedSome' => lang('{n} of the {m} selected layers are locked and stay as they are.'),
     );
 }
 

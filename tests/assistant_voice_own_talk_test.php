@@ -111,6 +111,7 @@ function test_assistant_voice_asked_for()
 	foreach (array(
 		'Send me a voice message with today\'s orders.', 'Can you send me a voice message?', 'Could you please reply with a voice note', 'Summarise the week as a voice message',
 		'I do not have time to read so send me a voice message', 'Not now. Please make a short voice recording of this', 'I want a voice message about how to reset a password', 'Give me a "voice message" about sales',
+		'Can I get a voice message about today?', 'Can I have it as a voice message?', 'Could we hear that as a voice note',
 		'Bana sesli mesaj gönder', 'SESLİ MESAJ GÖNDER', 'Satışların nasıl gittiğini sesli mesaj olarak anlatır mısın?', 'sesli mesaj atabilir misin', 'Uzun yazma, sesli mesaj at', 'Sesli mesaj göndermeni istiyorum', 'Bana "günaydın" diyen bir sesli mesaj gönder',
 		'Schick mir bitte eine Sprachnachricht', 'Kannst du mir eine Sprachnachricht senden?', 'Mándame un mensaje de voz con el resumen', '¿Puedes enviarme un audio?', 'Envoie-moi un message vocal', 'Je voudrais un message vocal',
 	) as $text) {
@@ -123,7 +124,7 @@ function test_assistant_voice_asked_for()
 function test_assistant_voice_not_asked_for()
 {
 	foreach (array(
-		'', 'What are today\'s orders?', 'Read it aloud', 'Do not send me a voice message', 'No voice message please', 'How do I send a voice message?', 'What is a voice message?', 'I want to send a voice message to a customer',
+		'', 'What are today\'s orders?', 'Read it aloud', 'Do not send me a voice message', 'No voice message please', 'How do I send a voice message?', 'How can I get a voice message?', 'Can I send a voice message?', 'Can we record it as a voice message?', 'What is a voice message?', 'I want to send a voice message to a customer',
 		'Did you send the voice message?', 'Write the answer instead of a voice message', 'Delete the voice message',
 		'Bugün siparişler nasıl?', 'Sesli mesaj gönderme', 'Sesli mesaj istemiyorum', 'Sesli mesaj yerine yaz', 'Sesli mesaj nasıl gönderilir?', 'Sesli mesaj göndermek istiyorum', 'sesli mesaj gönderebilir miyim', 'sesli oku',
 		'Schick mir keine Sprachnachricht', 'Wie schicke ich eine Sprachnachricht?', 'No me mandes un mensaje de voz', 'Quiero enviar un mensaje de voz', 'N\'envoie pas de message vocal', 'Comment envoyer un message vocal ?',

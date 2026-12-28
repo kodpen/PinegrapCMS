@@ -10,8 +10,8 @@ description: The stack of open agent questions above the message box (AQS2): who
 
 ## How is it answered?
 - By the box's rules: one answer and no "Other" is the press itself; several answers or "Other" tick, then Send (architect, 2026-12-24). The foot says the box's sentence. After the answer the next question takes the front, the last one gives the focus to the message box.
-- One press answers once: the card is off while its answer is on its way, and for 400 ms after the front changed no press or figure key counts (the second press of a double click meets the next card).
-- A refusal, or a question that left while words were written, is said in an amber line; the words stand there with "Put my words in the message box".
+- One press answers once: the card is off while its answer is on its way, and for 400 ms after a card came or changed its words none counts.
+- A refusal, or a question that left while words were written, is said in an amber line; the words stand there, one question's after another's, until taken or closed (`agent-question-stack-hunt.md`).
 - Ticks and words not sent are kept by question (`questionDrafts`) over a look, a fold, another tab and another channel, until the page is left.
 
 ## How large is it, and when is it folded?

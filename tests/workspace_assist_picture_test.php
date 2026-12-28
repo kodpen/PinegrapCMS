@@ -34,11 +34,13 @@ function workspace_assist_picture_load()
 	}
 
 	$copied = array('ws_assist_picture_list', 'ws_assist_picture_known', 'ws_assist_picture_within', 'ws_assist_picture_fields', 'ws_assist_picture_choose', 'ws_assist_picture_args', 'ws_assist_pictures_lay', 'ws_assist_pictures_wait',
-		'ws_assist_picture_put', 'ws_assist_picture_laid', 'ws_assist_picture_photo', 'ws_assist_picture_fetched', 'ws_assist_picture_made', 'ws_assist_picture_put_before', 'ws_assist_picture_keep', 'ws_assist_picture_worded');
+		'ws_assist_picture_put', 'ws_assist_picture_laid', 'ws_assist_picture_photo', 'ws_assist_picture_fetched', 'ws_assist_picture_made', 'ws_assist_picture_put_before', 'ws_assist_picture_keep', 'ws_assist_picture_worded', 'ws_assist_made_closed');
 	$answers = array(
 		'ws_assist_config_change'  => '$GLOBALS["wapt"]["config"] = call_user_func(func_get_arg(1), $GLOBALS["wapt"]["config"]); return true;',
-		'ws_ai_viewer'             => 'return array("id" => 3, "role" => 3);',
+		'ws_ai_viewer'             => 'return array("id" => 3, "role" => 3) + (empty($GLOBALS["wapt"]["keeper"]) ? array() : array("report_channel" => 5));',
 		'pg_file_refused'          => 'return in_array(func_get_arg(0), $GLOBALS["wapt"]["closed"], true);',
+		'pg_user_id_is_keeper'     => 'return !empty($GLOBALS["wapt"]["keeper"]);',
+		'ws_assist_rn_left_keep'   => '$GLOBALS["wapt"]["left"] = func_get_args();',
 		'pg_folder_binned'         => 'return func_get_arg(0) === 99;',
 		'pg_file_local_copy'       => 'return $GLOBALS["wapt"]["path"];',
 		'ws_assist_actor_row'      => 'return array("id" => 3, "role" => 3);',
@@ -63,7 +65,7 @@ function workspace_assist_picture_load()
 		'ws_assist_deciding'       => 'return $GLOBALS["wapt"]["deciding"];',
 		'ws_assist_log'            => '$GLOBALS["wapt"]["log"][] = array(func_get_arg(1), func_get_arg(2));',
 		'db_item'                  => 'return $GLOBALS["wapt"]["file"];',
-		'db_value'                 => 'return (strpos(func_get_arg(0), "SELECT config") !== false) ? json_encode($GLOBALS["wapt"]["config"]) : ((strpos(func_get_arg(0), "SELECT id") !== false) ? "50" : "cover[1].png");',
+		'db_value'                 => 'if (strpos(func_get_arg(0), "ws_channels") !== false) { return strpos(func_get_arg(0), "f.id = \'" . ($GLOBALS["wapt"]["own"] ?? 0) . "\'") ? "1" : ""; } return (strpos(func_get_arg(0), "SELECT config") !== false) ? json_encode($GLOBALS["wapt"]["config"]) : ((strpos(func_get_arg(0), "SELECT id") !== false) ? "50" : "cover[1].png");',
 	);
 	$code = '';
 

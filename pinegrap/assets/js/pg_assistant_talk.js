@@ -141,6 +141,85 @@
         });
     }
 
+    // Whether a line may have been written although no usable answer came
+    // back: the connection broke, the answer was cut off, or a gateway gave
+    // up waiting (502, 504, a proxy's 52x). Pure.
+    function answerLost(xhr) {
+        var status = Number(xhr && xhr.status) || 0;
+
+        return (status < 300) || (status === 502) || (status === 504) || ((status >= 520) && (status < 530));
+    }
+
+    // Sends lines, each under a key of its own (workspace_send_key.js):
+    // without an answer a line goes once more by itself, and the same line
+    // sent again by hand goes under the same key, so the server answers with
+    // the line that is there and nothing is asked twice.
+    //
+    //   send(sign, request, go)  sign: what makes two lines the same one, as
+    //                            text; go(request) sends it as apiSend() does
+    //   forget()                 the next line is a new one, whatever it says
+    function lineKeys() {
+        var keeper = null;
+        var last = null;
+
+        return {
+            send: function (sign, request, go) {
+                if (!window.PGWsSendKey) {
+                    return go(request);
+                }
+
+                // Another line since: the words of the one before it, sent
+                // now, are written on purpose.
+                if (!keeper || (sign !== last)) {
+                    keeper = window.PGWsSendKey.keeper();
+                    last = sign;
+                }
+
+                var told = $.Deferred();
+
+                keeper.send(sign, function (key) {
+                    request.send_key = key;
+
+                    return new Promise(function (resolve, reject) {
+                        go(request).done(function (answer) {
+                            if (answer && (answer.status === "success")) {
+                                resolve(answer);
+                                return;
+                            }
+
+                            reject({lost: !!answer && (answer.code === "still_running"), answer: answer});
+                        }).fail(function (xhr) {
+                            reject({lost: answerLost(xhr), xhr: xhr});
+                        });
+                    });
+                }).then(function (answer) {
+                    told.resolve(answer);
+                }, function (error) {
+                    if (error && error.answer) {
+                        told.resolve(error.answer);
+                    } else {
+                        told.reject(error ? error.xhr : undefined);
+                    }
+                });
+
+                return told.promise();
+            },
+            forget: function () {
+                keeper = null;
+            }
+        };
+    }
+
+    // The words of the notes a canvas's line carries: they are part of what
+    // is asked, as its other fields are not. Pure.
+    function notesOf(request) {
+        try {
+            return JSON.parse(request.canvas || "{}").notes || [];
+        } catch (error) {
+            return [];
+        }
+    }
+
     // The talk's lines as rows, oldest first: a line, or a fold holding a
     // run of lines asked in another place than here. A line with no place
     // stays with the run before it. The Workspace is a screen of the panel:
@@ -320,6 +399,7 @@
         var sendFile = opts.send ? function (request) {
             return opts.send(request);
         } : apiSendFile;
+        var keys = opts.send ? null : lineKeys();
         var words = data.words || {};
         var aboutBox = holder.querySelector(".pg-assistant-about");
         var talkBox = holder.querySelector(".pg-assistant-talk");
@@ -405,8 +485,10 @@
         // Does the talk stand at its end? Kept from its last scroll, so a
         // box over the field that takes room from it changes nothing.
         var atEnd = true;
-        // An assistant waits for the screen's text (opts.look).
+        // An assistant waits for the screen's text (opts.look), and the
+        // rounds a tab behind has let pass for it.
         var lookWanted = false;
+        var lookPassed = 0;
         var screen = opts.screen || "";
         // A list's or report's line: a text, or a function that reads it as
         // the screen stands now (the panel's column: the list's sort and
@@ -2305,6 +2387,9 @@
                 work = got.work || [];
                 editing = null;
                 failed = false;
+                if (keys) {
+                    keys.forget();
+                }
                 replyTo = null;
                 drawReply();
                 notes = [];
@@ -2450,6 +2535,21 @@
             return lines.length ? lines[lines.length - 1].id : 0;
         }
 
+        // Does this tab answer the look an assistant waits for? With the talk
+        // open in two tabs the one in front does: a tab behind lets two
+        // rounds pass first, or its own screen would be told as the one the
+        // person has before them.
+        function looksNow(asked) {
+            if (!asked || (typeof opts.look !== "function")) {
+                lookPassed = 0;
+
+                return false;
+            }
+            lookPassed += 1;
+
+            return !document.hidden || (lookPassed > 2);
+        }
+
         // The lines after the newest drawn; an answer is said once.
         function read() {
             // A line sent meanwhile reads at once: one reading is due.
@@ -2526,7 +2626,7 @@
                 }
                 waitsFor = got.waits || "";
                 held = got.held || "";
-                lookWanted = !!got.look && (typeof opts.look === "function");
+                lookWanted = looksNow(got.look);
                 if (context && got.context) {
                     context.set(got.context);
                 }
@@ -2882,7 +2982,12 @@
             plus.disabled = true;
             draw(false);
 
-            ((file && !file.library) ? sendFile(request, file) : send(request)).done(function (answer) {
+            var way = (file && !file.library) ? function (asked) { return sendFile(asked, file); } : send;
+            // What the screen shows may differ by the time it is sent again.
+            var sign = JSON.stringify([assistant.key, text, continues || 0, replying ? replying.id : 0, notesOf(request),
+                file ? [file.library || 0, file.name, file.size, file.lastModified, file.type] : null]);
+
+            (keys ? keys.send(sign, request, way) : way(request)).done(function (answer) {
                 var sent = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 // Taken up already, by another press or tab: the talk is
@@ -3136,5 +3241,5 @@
         }
     }
 
-    window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows, escapeOpen: escapeOpen};
+    window.pgAssistantTalk = {mount: mount, send: apiSend, lineKeys: lineKeys, rows: rows, escapeOpen: escapeOpen};
 })();

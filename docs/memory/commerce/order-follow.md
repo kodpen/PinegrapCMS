@@ -13,6 +13,7 @@ module: order_follow
 ## Who decides its prices?
 - The caller. Nothing in the file applies an offer, a coupon, points or a gift card, and `pg_order_complete()` takes the sums as given: tried on 2026-12-26 with an automatic 10% offer and a free shipping offer switched on, the order kept its prices and total.
 - `pg_order_follow_rate()` is the tax rate of a product sold today at the first line's address, with the buyer's exemption or VAT id.
+- In an order sold partly without tax each line keeps its own answer (`pg_tax_exempt_line_order()`): the taxed one keeps its member state, else the EU VAT report left its tax out; an order of such lines alone is not tax-exempt.
 
 ## What does it take over beside the lines?
 - The answers of the lines' product forms. `pieces` on a line names whose answers go along (numbers of the first line's pieces), renumbered from 1; without it the first ones. A product with one form for the whole line keeps it.

@@ -168,6 +168,22 @@ function test_workspace_assist_design_told()
 	pg_assert_same('', ws_assist_design_told(array('status' => 'dismissed', 'decided_by' => 5) + $row, false), 'the screen names who set it aside');
 }
 
+// Words written before a design was decided say so once it is.
+function test_workspace_assist_design_summary()
+{
+	$row = array('status' => 'pending', 'summary' => 'The change waits as a proposal for the page.');
+
+	pg_assert_same($row['summary'], ws_assist_design_summary($row), 'true while it waits');
+
+	foreach (array('applied', 'reverted', 'dismissed', 'stale') as $status) {
+		pg_assert_same("Written when it was proposed:\n" . $row['summary'], ws_assist_design_summary(array('status' => $status) + $row), $status);
+		pg_assert_same('', ws_assist_design_summary(array('status' => $status, 'summary' => '')), 'no line over nothing');
+	}
+
+	$map = pg_test_function_source('pg_design_ai_proposals_map');
+	pg_assert_true(strpos($map, "\$item['summary'] = ws_assist_design_summary(\$row);") !== false, 'the workspace shows it under the card');
+}
+
 // A box may not wait for people none of whom designs pages, asked as it is
 // published and never as it runs.
 function test_workspace_assist_design_publish_refusal()

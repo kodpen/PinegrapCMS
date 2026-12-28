@@ -32,6 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * The state the card draws, from the job's status and outcome. Pure.
  *
@@ -235,6 +237,9 @@ function ws_assist_card_stop_reason($log, $name = '')
 
         case 'share':
             return lang('The Site keeper used its share of the day\'s tokens.');
+
+        case 'model':
+            return lang('The version of the Site keeper\'s assistant must not work unattended for now.');
 
         case 'paused':
             return lang('The Site keeper was paused.');
@@ -575,9 +580,12 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+
     if ($state === 'empty') {
         $summary = ($list || empty($reader['told']) || !ws_assist_records_open($reader, $items)) ? '' : ws_assist_words_short($job);
-        $card['line'] = ($summary !== '') ? $summary : (($unsaved !== '') ? '' : lang('There was nothing to look at in this run.'));
+        $held = !$list && ($summary === '') && (trim((string) ($job['summary'] ?? '')) !== '');
+        $card['line'] = ($summary !== '') ? $summary : ($held ? ws_assist_told_held($job, (string) ($reader['run_url'] ?? '') !== '') : (($unsaved !== '') ? '' : lang('There was nothing to look at in this run.')));
         $card['line'] = trim($unsaved . ' ' . $card['line']);
         $card['foot']['run_url'] = (string) ($reader['run_url'] ?? '');
 
@@ -585,12 +593,11 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     }
 
     if ($state === 'failed') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
-        $card['line'] = empty($reader['told']) ? ws_assist_told_reason($job) : (((string) ($job['error'] ?? '') !== '') ? (string) $job['error'] : lang('The assistant could not do the job.'));
+        $card['line'] = empty($reader['told']) ? ws_assist_told_reason($job) . (pg_user_id_is_keeper($job['actor_id'] ?? 0) ? ' ' . lang('The administrators read more on the Site keeper\'s screen.') : '') : (((string) ($job['error'] ?? '') !== '') ? (string) $job['error'] : lang('The assistant could not do the job.'));
     } elseif ($state === 'unfinished') {
         $card['line'] = ws_assist_card_stop_reason(ws_assist_log_lines((string) ($job['log'] ?? '')), (string) ($reader['stopped_by'] ?? ''));
     } elseif (!$list && (empty($reader['told']) || !ws_assist_records_open($reader, $items))) {
-        $card['line'] = ((string) ($job['summary'] ?? '') !== '') ? lang('It read records you may not open, so what it wrote is not shown.') : '';
+        $card['line'] = ((string) ($job['summary'] ?? '') !== '') ? ws_assist_told_held($job, (string) ($reader['run_url'] ?? '') !== '') : '';
     } elseif (!$list) {
         $card['line'] = ws_assist_words_short($job);
     }
@@ -1071,7 +1078,8 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     $pictures = array();
     $holders = array();
 
-    // The proposals of a kind that takes a picture (assist_picture_card.php).
+    // The proposals of a kind that takes a picture, a canvas alone in a
+    // record's upload field too (assist_picture_card.php).
     foreach ($proposed as $list) {
         foreach ($list as $change) {
             if (in_array((string) $change['record_type'], array('product', 'product_new', 'product_group', 'file', 'form', 'page', 'page_new', 'record_new'), true)) {
@@ -1083,7 +1091,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     if ($holders) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
         $pictures = array_map('ws_assist_picture_row_html', ws_assist_picture_sides($viewer, (array) db_items("SELECT id, assist_job_id, record_type, record_id, action, fields
-            FROM ws_ai_changes WHERE action <> 'bulk' AND id IN (" . implode(',', $holders) . ")")));
+            FROM ws_ai_changes WHERE action <> 'bulk' AND id IN (" . implode(',', $holders) . ")"), true));
     }
 
     foreach ($jobs as $job) {
@@ -1217,7 +1225,7 @@ function ws_assist_records_open($reader, $rows)
 function ws_assist_card_closed($viewer, $job, $items)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
-    $closed = ws_assist_records_closed($viewer, $items);
+    $closed = ws_assist_drafts_closed($viewer, $job, $items, ws_assist_records_closed($viewer, $items));
 
     if (((int) $job['actor_id'] === (int) $viewer['id']) || ((int) ($viewer['role'] ?? 9) < 3)) {
         return $closed;
@@ -1231,10 +1239,29 @@ function ws_assist_card_closed($viewer, $job, $items)
     }
 
     foreach ($ids as $type => $of_type) {
-        $closed[$type] = array_values(array_unique(array_merge($closed[$type] ?? array(), ws_change_closed($viewer, $type, $of_type))));
+        $closed[$type] = array_values(array_unique(array_merge($closed[$type] ?? array(), ws_change_closed($viewer, ($type === 'page_design') ? 'page' : $type, $of_type))));
     }
 
     return $closed;
+}
+
+/**
+ * Where an administrator opens a run of the Site keeper, whose flow is
+ * nobody's: on its own screen.
+ *
+ * @param array $viewer
+ * @param array $job
+ * @return string '' for another job or another reader
+ */
+function ws_assist_card_keeper_url($viewer, $job)
+{
+    if (!pg_user_id_is_keeper($job['actor_id'] ?? 0) || ((int) ($job['trial'] ?? 0) !== 0)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+
+    return ws_site_keeper_may($viewer) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/site_keeper.php?run=' . (int) $job['id'] . '#ws-keeper-runs' : '';
 }
 
 /**
@@ -1261,7 +1288,7 @@ function ws_assist_card_reader($viewer, $job)
 
     return array(
         'may_stop'   => ($access !== '') && ws_flow_run_cancel_allowed($access, (int) $run['started_by'] === (int) $viewer['id']),
-        'run_url'    => ($access !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_flows.php?flow=' . (int) $job['flow_id'] . '&run=' . (int) $job['run_id'] . '&box=' . rawurlencode((string) $job['node_id']) : '',
+        'run_url'    => ($access !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_flows.php?flow=' . (int) $job['flow_id'] . '&run=' . (int) $job['run_id'] . '&box=' . rawurlencode((string) $job['node_id']) : ws_assist_card_keeper_url($viewer, $job),
         'actor'      => ws_person_name((int) $job['actor_id']),
         'stopped_by' => ($stopped_by > 0) ? ws_person_name($stopped_by) : '',
     );

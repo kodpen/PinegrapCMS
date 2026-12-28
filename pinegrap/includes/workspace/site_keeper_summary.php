@@ -74,7 +74,7 @@ function ws_keeper_figures($actor, $from, $to)
     };
 
     foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS runs, SUM(j.applied) AS changes, SUM(j.tokens_in + j.tokens_out) AS tokens, MAX(j.flow_id) AS flow_id,
-            SUM(" . $times('"kind":"refused"') . " + " . $times('"refused":"not_listed"') . ") AS refused, SUM(" . $times('"why":"keeper_replaced"') . ") AS replaced, SUM(" . $times('"why":"unread"') . ") AS unread,
+            SUM(" . $times('"kind":"refused"') . " + " . $times('"refused":"not_listed"') . ") AS refused, SUM(" . $times('"why":"keeper_replaced"') . ") AS replaced, SUM(" . $times('"why":"unread"') . ") AS unread, SUM(" . $times('"why":"unsaid"') . ") AS unsaid, SUM(" . $times('"cause":"not_verified"') . ") AS not_verified,
             SUM(CASE WHEN j.outcome = 'failed' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
         FROM ws_assist_jobs j WHERE " . $ended . " GROUP BY j.node_id") as $row) {
         $key = $duty($row);
@@ -83,7 +83,8 @@ function ws_keeper_figures($actor, $from, $to)
             $out[$key][$name] = (int) round((float) $row[$name]);
         }
 
-        $out[$key]['reasons'] = array_filter(array('outside' => $out[$key]['refused'] - (int) round((float) $row['unread']), 'unread' => (int) round((float) $row['unread']), 'replaced' => (int) round((float) $row['replaced']), 'failed' => (int) $row['failed'], 'rejected' => (int) $row['rejected']));
+        $out[$key]['reasons'] = array_filter(array('outside' => $out[$key]['refused'] - (int) round((float) $row['unread']) - (int) round((float) $row['unsaid']),
+            'unread' => (int) round((float) $row['unread']), 'unsaid' => (int) round((float) $row['unsaid']), 'replaced' => (int) round((float) $row['replaced']), 'failed' => (int) $row['failed'], 'rejected' => (int) $row['rejected'], 'not_verified' => (int) round((float) $row['not_verified'])));
     }
 
     // Why a run ended before its work did stands in one of its last lines.
@@ -143,6 +144,8 @@ function ws_keeper_reason($code)
     $own = array(
         'outside'  => lang('Outside the permission'),
         'unread'   => lang('Not read in this run'),
+        'not_verified' => lang('No cause could be seen'),
+        'unsaid'   => lang('Sentences not verified'),
         'failed'   => lang('The duty could not finish'),
         'rejected' => lang('A person said no'),
         'replaced' => lang('A person changed it since, so it was only proposed'),
@@ -161,9 +164,10 @@ function ws_keeper_reason($code)
  * @param array $guesses duty key => the tokens a run the person was shown
  * @param array $cuts    ws_keeper_cut_often()
  * @param array $book    ws_keeper_notebook_figures(), none for no notebook
+ * @param int   $dropped ws_site_keeper_wakes_dropped()
  * @return array[] ws_keeper_report_html()'s parts
  */
-function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $cuts = array(), $book = array())
+function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $cuts = array(), $book = array(), $dropped = 0)
 {
     $parts = array();
     $figure = function ($label, $number) {
@@ -215,7 +219,19 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
             $lines[] = lang('It changed its way of working');
         }
 
-        $parts[] = array('title' => ($name !== '') ? $name : lang('A duty that is no longer there'), 'lines' => $lines);
+        $close = array();
+
+        if (isset($did['readings'])) {
+            $lines[] = $figure(lang('Readings of the records it made'), $did['readings']);
+        }
+
+        if (isset($did['nothing'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
+            $lines[] = ws_keeper_worth_said($did['nothing']);
+            $close = array('link' => array('url' => $did['close_url'], 'text' => lang('Close this duty?')));
+        }
+
+        $parts[] = array('title' => ($name !== '') ? $name : lang('A duty that is no longer there'), 'lines' => $lines) + $close;
     }
 
     $refused = array_sum(array_column($figures, 'refused'));
@@ -226,6 +242,10 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
 
     if (!empty($book['full'][''])) {
         $notebook[] = lang('The common page of the notebook is full: nothing new is kept there until lines are taken out');
+    }
+
+    if ((int) $dropped > 0) {
+        $notebook[] = $figure(lang('Single wakes that were overdue and dropped'), $dropped);
     }
 
     $parts[] = array('title' => lang('In all'), 'lines' => array_merge(array($figure(lang('Refused by the site'), $refused), $cost), $notebook));
@@ -311,20 +331,46 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
 
     $figures = ws_keeper_figures($actor, $from, $now);
     $names = ws_keeper_report_names($keeper, $figures);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
+    $figures = ws_keeper_worth_into($figures, ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now));
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);
     $guesses = ws_keeper_report_guesses($keeper);
     $cuts = ws_keeper_cut_often($actor, $now);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_upkeep.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
     $book = ws_keeper_notebook_figures($keeper, $from, $now);
+    $dropped = ws_site_keeper_wakes_dropped($keeper['id'], $from, $now);
     $trial = ((int) $trial_until > (int) $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $rules = ws_keeper_rules_changed_line(ws_content_rules_changed(pg_config_text(WS_CONTENT_RULES_CHANGED)), $from, $now);
 
-    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $trial, $report, $from, $now) {
+    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $dropped, $trial, $report, $from, $now, $rules) {
         $title = ($report['every'] === 'daily') ? lang('The Site keeper\'s day') : lang('The Site keeper\'s week');
-        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts, $book);
-        array_unshift($parts, array('title' => '', 'lines' => array(pg_ops_alert_moment($from) . ' – ' . pg_ops_alert_moment($now))));
+        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts, $book, $dropped);
+        array_unshift($parts, array('title' => '', 'lines' => array_values(array_filter(array(pg_ops_alert_moment($from) . ' – ' . pg_ops_alert_moment($now), $rules)))));
 
         return array(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $title))), ws_keeper_report_html($title, $parts, $trial));
     });
+}
+
+/**
+ * The line of a change of the site's Content rules, which every duty that
+ * writes reads, '' when they did not change since the last summary.
+ *
+ * @param array $changed ws_content_rules_changed()
+ * @param int   $from
+ * @param int   $now
+ * @return string
+ */
+function ws_keeper_rules_changed_line($changed, $from, $now)
+{
+    if (($changed['at'] < (int) $from) || ($changed['at'] >= (int) $now)) {
+        return '';
+    }
+
+    return ($changed['by'] !== '')
+        ? lang(array('string' => 'The Content rules it writes by were changed by {var:1} on {var:2}.', 'vars' => array($changed['by'], pg_ops_alert_moment($changed['at']))))
+        : lang(array('string' => 'The Content rules it writes by were changed on {var:1}.', 'vars' => pg_ops_alert_moment($changed['at'])));
 }
 
 /**

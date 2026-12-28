@@ -541,7 +541,9 @@ function ws_flow_templates_specs($fill)
     // the start it has then. They say "tomorrow", so they go only when the
     // booking is on the next day: a run whose wait ended while the scheduled
     // task stood still goes on days later, and a booking made for today does
-    // not wait at all. The box eve holds the booking's start less a day.
+    // not wait at all. The box eve holds the booking's start less a day. A
+    // booking moved to a later day during the wait is waited for again: the
+    // arrow from same leads back to the first read.
     $read = function () {
         return array('kind' => 'record_get', 'config' => array('record' => 'booking', 'id' => '{{trigger.record_id}}'));
     };
@@ -554,6 +556,8 @@ function ws_flow_templates_specs($fill)
             'wait'  => array('kind' => 'delay', 'config' => array('mode' => 'until', 'at' => '{{node.read.start}}', 'amount' => 1, 'unit' => 'days')),
             'again' => $read(),
             'still' => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.again.status}}', 'op' => 'eq', 'value' => 'confirmed'))),
+            'same'  => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.kept.value}}', 'op' => 'eq', 'value' => '1'))),
+            'kept'  => array('kind' => 'value', 'config' => array('rule' => 'compare', 'a' => '{{node.again.start}}', 'op' => 'eq', 'b' => '{{node.read.start}}')),
             'ahead' => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.today.value}}', 'op' => 'eq', 'value' => '1'))),
             'eve'   => array('kind' => 'value', 'config' => array('rule' => 'add_days', 'a' => '{{node.again.start}}', 'b' => '-1')),
             'today' => array('kind' => 'value', 'config' => array('rule' => 'compare', 'a' => '{{node.eve.value}}', 'op' => 'contains', 'b' => '{{date}}')),
@@ -564,7 +568,7 @@ function ws_flow_templates_specs($fill)
                 'body' => lang('Hello {{node.again.name}},') . "\n\n" . lang('This is a reminder of your booking for {{node.again.service}} on {{node.again.start}}. We look forward to seeing you.'))),
         ),
         'edges' => array(array('start', 'read', 'next'), array('read', 'wait', 'done'), array('wait', 'again', 'done'), array('again', 'still', 'done'),
-            array('still', 'ahead', 'yes'), array('ahead', 'host', 'yes'), array('ahead', 'guest', 'yes')));
+            array('still', 'same', 'yes'), array('same', 'read', 'no', 10), array('same', 'ahead', 'yes'), array('ahead', 'host', 'yes'), array('ahead', 'guest', 'yes')));
 
     // A failed run of a flow of the team's channel, said in that channel
     // with the flow, the box and what went wrong. The start is narrowed to

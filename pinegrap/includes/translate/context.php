@@ -150,7 +150,8 @@ function pg_tr_style_note()
  *
  * @param array  $string_ids
  * @param string $language
- * @return array string_id => array(owner, owner_type, field, before, after, previous_translation)
+ * @return array string_id => array(owner, owner_type, field, before, after, previous, beside);
+ *               beside: 'before' / 'after' => array(string_id, text, translation), only the ones there are
  */
 function pg_tr_context($string_ids, $language)
 {
@@ -259,14 +260,19 @@ function pg_tr_context($string_ids, $language)
     $neighbours = array();
 
     foreach (array_chunk($neighbour_where, 100) as $chunk) {
-        $rows = db_items("SELECT u.owner_type, u.owner_id, u.position, s.source_text
+        $rows = db_items("SELECT u.owner_type, u.owner_id, u.position, s.id, s.source_text, t.text
                           FROM translation_uses u
                           INNER JOIN translation_strings s ON s.id = u.string_id
+                          LEFT JOIN translations t ON t.string_id = s.id AND t.language = '" . e($language) . "'
                           WHERE " . implode(' OR ', $chunk));
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
-                $neighbours[$row['owner_type'] . '|' . $row['owner_id'] . '|' . $row['position']] = strip_tags((string) $row['source_text']);
+                $neighbours[$row['owner_type'] . '|' . $row['owner_id'] . '|' . $row['position']] = array(
+                    'string_id'   => (int) $row['id'],
+                    'text'        => strip_tags((string) $row['source_text']),
+                    'translation' => (string) $row['text'],
+                );
             }
         }
     }
@@ -297,21 +303,31 @@ function pg_tr_context($string_ids, $language)
 
     foreach ($string_ids as $sid) {
         if (!isset($first[$sid])) {
-            $out[$sid] = array('owner' => '', 'owner_type' => '', 'field' => '', 'before' => '', 'after' => '', 'previous' => null);
+            $out[$sid] = array('owner' => '', 'owner_type' => '', 'field' => '', 'before' => '', 'after' => '', 'previous' => null, 'beside' => array());
             continue;
         }
 
         $use = $first[$sid];
         $type = ($use['owner_type'] === 'page_seo') ? 'page' : $use['owner_type'];
         $key = $use['owner_type'] . '|' . $use['owner_id'] . '|';
+        $beside = array();
+
+        foreach (array('before' => -1, 'after' => 1) as $side => $step) {
+            $at = $key . ((int) $use['position'] + $step);
+
+            if (isset($neighbours[$at])) {
+                $beside[$side] = $neighbours[$at];
+            }
+        }
 
         $out[$sid] = array(
             'owner'      => isset($names[$type][(int) $use['owner_id']]) ? $names[$type][(int) $use['owner_id']] : '',
             'owner_type' => (string) $use['owner_type'],
             'field'      => (string) $use['field'],
-            'before'     => isset($neighbours[$key . ((int) $use['position'] - 1)]) ? $neighbours[$key . ((int) $use['position'] - 1)] : '',
-            'after'      => isset($neighbours[$key . ((int) $use['position'] + 1)]) ? $neighbours[$key . ((int) $use['position'] + 1)] : '',
+            'before'     => isset($beside['before']) ? $beside['before']['text'] : '',
+            'after'      => isset($beside['after']) ? $beside['after']['text'] : '',
             'previous'   => ((int) $use['prev_string_id'] > 0 && isset($previous[(int) $use['prev_string_id']])) ? $previous[(int) $use['prev_string_id']] : null,
+            'beside'     => $beside,
         );
     }
 
@@ -321,7 +337,8 @@ function pg_tr_context($string_ids, $language)
 /**
  * The items of a package for an engine that reads context: every string
  * with its text, format, hash and where it stands, plus the glossary lines
- * that touch it.
+ * that touch it. 'beside' (the neighbours with their translations) is for
+ * the check of the answer, pg_tr_answer_is_beside(), and is sent to no engine.
  *
  * @param array  $strings  translation_strings rows
  * @param string $language target
@@ -341,7 +358,7 @@ function pg_tr_package_items($strings, $language)
 
     foreach ($strings as $string) {
         $sid = (int) $string['id'];
-        $ctx = isset($context[$sid]) ? $context[$sid] : array('owner' => '', 'owner_type' => '', 'field' => '', 'before' => '', 'after' => '', 'previous' => null);
+        $ctx = isset($context[$sid]) ? $context[$sid] : array('owner' => '', 'owner_type' => '', 'field' => '', 'before' => '', 'after' => '', 'previous' => null, 'beside' => array());
 
         $items[] = array(
             'string_id' => $sid,
@@ -358,10 +375,66 @@ function pg_tr_package_items($strings, $language)
             ),
             'previous'  => $ctx['previous'],
             'glossary'  => pg_tr_glossary_lines(pg_tr_glossary_matches($string['source_text'], $glossary)),
+            'beside'    => $ctx['beside'],
         );
     }
 
     return $items;
+}
+
+/**
+ * Characters of a neighbour a model is shown: enough to tell what the text
+ * is, too few to be translated in its place.
+ */
+define('PG_TR_BESIDE_CHARS', 80);
+
+/**
+ * One package item as a model is sent it: where the text stands first, the
+ * neighbours named as such and cut short, the text to translate last. A small
+ * model translates what it read last, which was the text after it. Pure.
+ *
+ * @param array $item of pg_tr_package_items()
+ * @param bool  $bare the text alone, without its context
+ * @return array
+ */
+function pg_tr_ai_entry($item, $bare = false)
+{
+    $entry = array('id' => (string) $item['string_id']);
+
+    if (!$bare) {
+        $context = array();
+
+        if ($item['where']['owner'] !== '') {
+            foreach (array('owner' => 'page', 'owner_type' => 'kind', 'field' => 'field', 'before' => 'text_before', 'after' => 'text_after') as $from => $to) {
+                $value = trim((string) $item['where'][$from]);
+
+                if ((($from === 'before') || ($from === 'after')) && (mb_strlen($value) > PG_TR_BESIDE_CHARS)) {
+                    $value = rtrim(mb_substr($value, 0, PG_TR_BESIDE_CHARS)) . '…';
+                }
+
+                if ($value !== '') {
+                    $context[$to] = $value;
+                }
+            }
+        }
+
+        if ($context) {
+            $entry['context'] = $context;
+        }
+
+        if ($item['previous']) {
+            $entry['previous'] = $item['previous'];
+        }
+
+        if ($item['glossary']) {
+            $entry['glossary'] = $item['glossary'];
+        }
+    }
+
+    $entry['format'] = $item['format'];
+    $entry['text'] = $item['text'];
+
+    return $entry;
 }
 
 /**
@@ -386,8 +459,9 @@ function pg_tr_ai_instructions($source, $target, $shape = 'batch')
     $lines = array(
         'You translate the texts of a website from ' . $source_name . ' (' . $source . ') to ' . $target_name . ' (' . $target . ').',
         ($shape === 'item')
-            ? 'Each request is one item as JSON: the "text" to translate, its "format", and "where" it stands on the site: the page, the kind of field (a heading, a button label, a page title, a meta description, a menu item), and the texts before and after it. Use that only to choose the right wording; translate the text alone.'
-            : 'The texts come as a JSON list of items. Each item has an "id", the "text" to translate, and "where" it stands on the site: the page, the kind of field (a heading, a button label, a page title, a meta description, a menu item), and the texts before and after it. Use that only to choose the right wording; translate the text alone.',
+            ? 'Each request is one item as JSON: the "text" to translate, its "format", and "context": where the text stands on the site.'
+            : 'The texts come as a JSON list of items. Each item has an "id", the "text" to translate, and "context": where the text stands on the site.',
+        'Translate the value of "text" and nothing else. "context" names the page and the kind of field (a heading, a button label, a page title, a meta description, a menu item); its "text_before" and "text_after" are the beginnings of the other texts around it. Use them only to choose the right wording: never translate them, never answer with them, however short "text" is. A question is translated as the question, not answered; a name stays a name.',
         'An item may carry "previous": the wording the text replaced and how that wording was translated. Keep the terms and the tone of that translation where the text still says the same thing.',
         'An item may carry "glossary": terms with the translation to use, or terms to keep exactly as written.',
         'A text of format "inline" is HTML: keep every tag exactly as it is, with its attributes, in the right place around the translated words. Never add or remove a tag.',

@@ -6,8 +6,8 @@
  *
  * A connection that drops after the server has done the work leaves the
  * screen without an answer, and the person (or the screen itself, once)
- * sends the same thing again. The Workspace screens and the File Manager's
- * upload name each such write with a send_key
+ * sends the same thing again. The Workspace screens, the talks with an
+ * assistant and the File Manager's upload name each such write with a send_key
  * (assets/js/workspace_send_key.js); the first request's
  * answer is kept under that key, and the same key again is given that answer
  * instead of a second message, task, note or file.
@@ -47,6 +47,9 @@ define('PG_PANEL_SENT_ONCE_WAIT', 20);
 function pg_panel_sent_once_actions()
 {
     return array(
+        'ai_ask',
+        'assistant_talk_attach',
+        'assistant_talk_send',
         'explorer_upload',
         'ws_attach',
         'ws_event_save',

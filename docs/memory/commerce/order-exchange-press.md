@@ -13,7 +13,7 @@ module: return_exchange_press, return_exchange_card, order_return_paid
 
 ## What does the return pay?
 - `orders.return_paid` (minor units, the order's currency), written once by `pg_order_return_paid_write()` and read by `pg_order_return_paid()` alone; no row in `order_refunds`. The return's own refund columns hold only money that went back.
-- The rest to pay is `orders.gift_card_short`, inside the total. `pg_order_short_text()` tells an exchange's difference from a short gift card; no reader writes its own words.
+- The rest to pay is `orders.gift_card_short`, inside the total. `pg_order_short_text()` tells an exchange's difference from a short gift card; no reader writes its own words. It is asked for until the goods are all back (`order-rest-goods-back.md`).
 - An exchange that costs less: `rest` of `pg_return_refund_plan()` is what the return's refund may still give back; more is refused.
 - It never goes back through a payment provider: a return or a cancellation of the exchange order gives it back by hand.
 - Goods that cost nothing (an order sent again) pay 0 and still settle the return.

@@ -445,7 +445,17 @@
 - decisions-made-product-419.md: Decisions made, product part 419 (2026-12-28): a new US site's shipping samples, legal documents by country, the canvas lock, bank statement currencies, a proof answer's bell, lines with no withdrawal
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-420.md: Decisions made, product part 420 (2026-12-28): the Messages element on a page itself: when a shown message is used up, a classic form region's box beside it, pages saved before mended by the update
+- decisions-made-product-421.md: Decisions made, product part 421 (2026-12-28): the Site keeper: who is told a duty's words, the run that says "tell at once" and what its mail holds, the report in the trial week
+- decisions-made-product-422.md: Decisions made, product part 422 (2026-12-28): the Site keeper publishes what it wrote by itself in 2026.11.0, after web research too; how a run may publish with nobody there
+- decisions-made-product-423.md: Decisions made, product part 423 (2026-12-28): the Site keeper makes a page from a template; when the right to publish after the web is offered; a staff post beside an application; two sample rates
+- decisions-made-product-424.md: Decisions made, product part 424 (2026-12-28): who sees a record that is not Complete on a classic record page; the Site keeper's right to make pages after its giver loses the role
+- decisions-made-product-425.md: Decisions made, product part 425 (2026-12-28): an agent's security test stores "Did not pass" once a job failed, however the run ends; calls beside a refusal are counted from the refusal
+- decisions-made-product-426.md: Decisions made, product part 426 (2026-12-28): a product whose amount the buyer types can be marked as a purchase with the right of withdrawal; what its field on Edit Product says
+- decisions-made-product-427.md: Decisions made, product part 427 (2026-12-28): a person's Stop of an agent's security test judges a claimed job still in its time on what the agent did, not on what it has not said yet
+- decisions-made-product-428.md: Decisions made, product part 428 (2026-12-28): several picked records dragged onto a writing box all arrive as tags, in the order of the list, at most 10 at a time
+- decisions-made-product-429.md: Decisions made, product part 429 (2026-12-28): which picture is a ticked source's for the Site keeper, and that a run may open an article a listed feed names on the feed's own host
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
+- decisions-made-product-430.md: Decisions made, product part 430 (2026-12-28): on a site with Content rules a message's file and a private channel's task count as private material in a person's own talk too
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
@@ -649,6 +659,7 @@
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites
 - decisions-made-waf-2.md: Decisions list, firewall part 2 (2026-11-13 on): the false-positive fixes ship with 2026.11.0, Monitor mode does not enforce automatic bans.
+- decisions-made-waf-3.md: Decisions list, firewall part 3 (2026-12-28): an application's own limit above the site's, an HTML entity in the shell-command rule, a form sent to a flow's web address with its key
 - decisions-made-waf.md: Decisions list, firewall part: thresholds stay, concurrent refusal no offence, rate bans off the ladder, global limit before session, no lock release, nothing served to a ban, Claude Code unverified.
 - decisions-made-widgets.md: Decisions list, system widget part: conditions and required controls, translated text, equal old blocks (W16), gallery sources (W5), entity values (W8), 2026-10-27 answers, Photo Gallery folder.
 - decisions-made-workspace-10.md: Decisions list, workspace part 10 (2026-11-09 on): application lines fold; agent activity; table bin, Excel, import; flow failure reason; team replies; channel export; agent questions; unread requests
@@ -786,6 +797,7 @@
 - human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts [decision: here]
 - install-check-filter.md: When install-check.yml runs its six-database matrix (#1985): the changes job, the paths it reads, always on merge trains and pushes, why plain git, a skipped job blocks nothing
 - issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18 [decision: here]
+- keeper-publishing-chain-prs.md: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why [decision: here]
 - large-file-growth-check.md: The no-growth rule for the six very large files many PRs hold at once: a new feature goes to a file of its own; tools/check_pr.php warns above 50 added-minus-deleted lines (PR LF2)
 - large-files-census.md: Census of the largest source files over November 2026 (style_designer.src.js, backend.src.css, style_designer.css, workspace.js, output.php): pull requests, growth, open at once, seams, readers
 - large-files-proposal.md: The no-growth arrangement for the very large files: the files listed, the 50-line warning figure, where a new feature goes instead, the seams LF3 to LF5 built [decision: here]

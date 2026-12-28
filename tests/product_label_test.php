@@ -53,6 +53,7 @@ function product_label_test_data($ids)
 				if (strpos($sql, "FROM products_attributes_xref") !== false) {
 					\pg_assert_contains("sort_order", $sql);
 					\pg_assert_contains("products_attributes_xref.attribute_id NOT IN (9)", $sql, "no attribute a product can have several of");
+					\pg_assert_contains("product_attribute_options.no_value = 0", $sql, "no option that says there is none");
 					return array(array("product_id" => "3", "attribute_id" => "1", "label" => "Red"), array("product_id" => "3", "attribute_id" => "2", "label" => "12"));
 				}
 				return array(
