@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-416
-description: Decisions made, product part 416 (2026-12-28): five finds of the hunts ruled: a proof of a line given back, the bell of a proof answer, a withdrawal at a restore, an exchange difference, tax by state
+description: Decisions made, product part 416 (2026-12-28): five finds of the hunts ruled: a proof of a line given back, the bell of a proof answer, a withdrawal at a restore, an unpaid rest, tax by state
 ---
 
 ## Where are the rules and the other parts?
@@ -18,9 +18,10 @@ description: Decisions made, product part 416 (2026-12-28): five finds of the hu
 - The statements this cancellation answered wait for an answer again, inside the one restore path. The day the money is due runs from the first statement, as the law counts from the buyer's word.
 - The restore's notice tells the staff that a withdrawal waits again. No new column.
 
-## Does an exchange order still ask for its difference when its goods are back? (architect, 2026-12-28, #22457)
-- No. Once every line is back the open difference ends on the order and its timeline says so with the amount; revenue and the ERP balance follow.
-- With a part of the lines back the difference stays whole: a known gap.
+## Does an order still ask for its unpaid rest when its goods are back? (architect, 2026-12-28, #22457)
+- No. One rule, read at the time, as a function and its SQL twin: an order whose every line is back asks for no rest, an exchange's difference and a short gift card's alike. Asking stops wherever the rest is told or taken, and revenue takes the unpaid rest off there.
+- `orders.gift_card_short` is not set to 0 for it: 0 means paid, and `pg_order_money_asked()` would then count money that never came in (tried on a sandbox). The ERP never reads the rest.
+- With a part of the lines back the rest stays whole: a known gap. A share needs an amount of its own on the order, a schema question kept for after the launch.
 
 ## Which rate is a shop's own where tax zones go by state? (architect, 2026-12-28, #22456)
 - The one of the organization's state: the reader asks with country and state and takes the checkout's own answer, "no tax" too. Before, the oldest zone by state was taken, also in the released version.
