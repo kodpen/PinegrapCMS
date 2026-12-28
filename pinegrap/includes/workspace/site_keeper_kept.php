@@ -138,6 +138,10 @@ function ws_keeper_history_text($viewer, $item, $went)
             $text = ws_scheduled_channel_said($viewer, ws_channel((int) $item['about']));
             break;
 
+        case 'alone':
+            $text = ws_keeper_difference_text($viewer, $item);
+            break;
+
         case 'publish':
         case 'outside_texts':
         case 'web_search':

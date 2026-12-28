@@ -188,7 +188,7 @@
                     return;
                 }
 
-                off[key] = { areas: {}, tier3: [] };
+                off[key] = { areas: {}, tier3: [], alone: [] };
                 card.querySelectorAll('[data-off]:not(:checked)').forEach(function (box) {
                     var kind = box.getAttribute('data-off');
 
@@ -196,6 +196,8 @@
                         off[key].areas[box.getAttribute('data-name')] = 'propose';
                     } else if (kind === 'tier3') {
                         off[key].tier3.push(box.getAttribute('data-name'));
+                    } else if (kind === 'alone') {
+                        off[key].alone.push(box.getAttribute('data-name'));
                     } else {
                         off[key][kind] = true;
                     }
