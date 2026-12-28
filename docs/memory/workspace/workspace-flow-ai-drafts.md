@@ -1,6 +1,6 @@
 ---
 name: workspace-flow-ai-drafts
-description: Pinegrap AI drafts a flow (propose_flow, read_flow; D8a #2605): catalogue schema and hints, graph or patch, auto layout, the card's window (D8b), a patch opened onto its flow and marked (D8c)
+description: Pinegrap AI drafts a flow (propose_flow, read_flow; D8a #2605): catalogue schema and hints, graph or patch, auto layout, the card's window (D8b), a patch opened onto its flow, marked (D8c)
 ---
 
 ## When is the tool offered?
@@ -18,7 +18,8 @@ description: Pinegrap AI drafts a flow (propose_flow, read_flow; D8a #2605): cat
 - `ws_flow_auto_layout($graph, $placed)` (pure): never the model's places. Columns by the longest way in, 288 apart, rows 128 apart from 96; an added box a column after the one it follows, a row lower while the spot is taken; placed boxes stay.
 
 ## What is checked and kept?
-- `ws_flow_ai_propose()`: `ws_flow_problems()` texts go back to the model once (`flow_tries`, with the hints); a second time the draft is kept and the card names them. New flow: `ws_flow_draft_proposal_row()` (A8 check). Patch: `ws_flow_for(…, 'edit')`, not binned, `ws_flow_save_check()` with the flow; snapshot adds `base` (flow_id, draft_rev), `patch` (ops), `touched`. At most 2 per answer, in `$state['proposals']['flows']`, stored by `ws_ai_deliver()` with `ws_changes_store()`. Drafting saves and publishes nothing.
+- `ws_flow_ai_propose()`: the start as Publish checks it (`workspace-flow-draft-start-check.md`) and `ws_flow_problems()` go back once (`flow_tries`, with the hints); then it is kept and the card names them.
+- New flow: `ws_flow_draft_proposal_row()` (A8 check). Patch: `ws_flow_for(…, 'edit')`, not binned, `ws_flow_save_check()` with the flow; snapshot adds `base` (flow_id, draft_rev), `patch` (ops), `touched`. At most 2 per answer, in `$state['proposals']['flows']`, stored by `ws_ai_deliver()` with `ws_changes_store()`.
 - Only drafts: "I drafted the flow below. Nothing runs until you open it and publish it." From a sentence: `workspace-flow-ai-start.md`.
 
 ## How does the card open?

@@ -976,7 +976,12 @@
     // A style change: to the selected texts (or the one being typed) and to
     // the next new one.
     Editor.prototype.setTextStyle = function (patch, key, viewOnly) {
-        var self = this, ed = this.textEdit, ids = this.selectedTexts().filter(function (l) { return !l.locked; }).map(function (l) { return l.id; });
+        var self = this, ed = this.textEdit, texts = this.selectedTexts(), ids = texts.filter(function (l) { return !l.locked; }).map(function (l) { return l.id; });
+
+        // Refused by locked texts alone, it is not the next text's either.
+        if (texts.length && !ids.length) {
+            return;
+        }
 
         // A gradient background or a fill taken away leaves no field.
         var gone = function (k) { return (CLEARED.indexOf(k) >= 0) && !patch[k]; };

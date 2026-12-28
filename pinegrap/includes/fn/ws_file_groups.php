@@ -723,55 +723,63 @@ function ws_file_group_readable($files)
 }
 
 /**
- * The two marks of a request's files in its ai_state: read (the agent's key
- * fetched one of them while it held the request) and warned (its first
- * answer was refused for it). Pure.
+ * Was one of a request's files fetched by its agent's key? The mark is
+ * files_read in the request's ai_state. Pure.
  *
  * @param string|null $ai_state ws_ai_requests.ai_state
- * @return array read, warned
+ * @return bool
  */
-function ws_agent_files_marks($ai_state)
+function ws_agent_files_were_read($ai_state)
 {
     $state = json_decode((string) $ai_state, true);
-    $state = is_array($state) ? $state : array();
 
-    return array('read' => !empty($state['files_read']), 'warned' => !empty($state['files_warned']));
+    return is_array($state) && !empty($state['files_read']);
 }
 
 /**
- * The ai_state with one mark set (files_read or files_warned); the rest of
- * the state is kept. Pure.
+ * The ai_state with files_read set; the rest of the state is kept. Pure.
  *
  * @param string|null $ai_state
- * @param string      $mark read | warned
  * @return string
  */
-function ws_agent_files_state($ai_state, $mark)
+function ws_agent_files_state($ai_state)
 {
     $state = json_decode((string) $ai_state, true);
     $state = is_array($state) ? $state : array();
-    $state[($mark === 'warned') ? 'files_warned' : 'files_read'] = true;
+    $state['files_read'] = true;
 
     return json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
 /**
- * Why an agent's answer is refused because it never read the request's
- * files, '' when it passes. Only the first answer is refused: once warned,
- * an agent that cannot read a file says so in its answer. A request without
- * a file to read, or one whose file was fetched, passes. The same for an
- * answer with text and for no_answer. Pure.
+ * The files of a request its agent has not read: all of them until one was
+ * fetched, none after. Pure.
  *
  * @param array[]     $files    ws_file_group_readable() of the request's files
  * @param string|null $ai_state ws_ai_requests.ai_state
+ * @return array[]
+ */
+function ws_agent_files_unread($files, $ai_state)
+{
+    return ws_agent_files_were_read($ai_state) ? array() : (array) $files;
+}
+
+/**
+ * Why an agent's answer, message or question is refused because it never
+ * read the request's files, '' when it passes: a request without a file to
+ * read, one whose file was fetched, or an answer that says why the files
+ * could not be read. Refused every time, text and no_answer alike. Pure.
+ *
+ * @param array[]     $files    ws_file_group_readable() of the request's files
+ * @param string|null $ai_state ws_ai_requests.ai_state
+ * @param string      $why      the answer's files_unread field
  * @return string
  */
-function ws_agent_files_refusal($files, $ai_state)
+function ws_agent_files_refusal($files, $ai_state, $why = '')
 {
-    $files = (array) $files;
-    $marks = ws_agent_files_marks($ai_state);
+    $files = ws_agent_files_unread($files, $ai_state);
 
-    if (empty($files) || $marks['read'] || $marks['warned']) {
+    if (empty($files) || (trim((string) $why) !== '')) {
         return '';
     }
 
@@ -783,8 +791,30 @@ function ws_agent_files_refusal($files, $ai_state)
     }
 
     return lang(array(
-        'string' => 'You answered without reading the request\'s files. Read them before you answer: the request may be about what is in them, and the words alone do not say. Not read: {var:1}. Then answer again; when you cannot read a file, say so in your answer and name the file. This is said once.',
+        'string' => 'The files of the request you hold are not read. Read them before you answer: the request may be about what is in them, and the words alone do not say. Not read: {var:1}. Then send this again. When you cannot read them, answer the request with the field files_unread saying why: the person who asked is told.',
         'vars'   => implode('; ', $named),
+    ));
+}
+
+/**
+ * The line that tells the person who asked which files the agent answered
+ * without reading, and why. Its names and its reason are plain words on one
+ * line: no tag in them works. Pure but for lang().
+ *
+ * @param string  $handle the agent's
+ * @param array[] $files  ws_agent_files_unread()
+ * @param string  $why    the answer's files_unread field
+ * @return string
+ */
+function ws_agent_files_unread_line($handle, $files, $why)
+{
+    $names = array_map(function ($file) {
+        return ws_voice_transcript_clean((string) $file['name']);
+    }, (array) $files);
+
+    return lang(array(
+        'string' => '@{var:1} answered without reading the files of the request: {var:2}. Its reason: {var:3}',
+        'vars'   => array((string) $handle, implode(', ', $names), ws_voice_transcript_clean($why)),
     ));
 }
 

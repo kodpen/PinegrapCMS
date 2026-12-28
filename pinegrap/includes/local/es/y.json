@@ -229,7 +229,6 @@
     "You already have {var:1} messages waiting to be posted.": "Ya tiene {var:1} mensajes esperando a ser publicados.",
     "You already have {var:1} requests waiting. Please wait for those to be answered.": "Ya tiene {var:1} solicitudes en espera. Espere a que se respondan.",
     "You and the people you choose see this plan. Only you can change it.": "Usted y las personas que elija ven este plan. Solo usted puede cambiarlo.",
-    "You answered without reading the request's files. Read them before you answer: the request may be about what is in them, and the words alone do not say. Not read: {var:1}. Then answer again; when you cannot read a file, say so in your answer and name the file. This is said once.": "Respondió sin leer los archivos de la solicitud. Léalos antes de responder: la solicitud puede tratar de lo que contienen, y las palabras solas no lo dicen. Sin leer: {var:1}. Después responda de nuevo; cuando no pueda leer un archivo, dígalo en su respuesta y nombre el archivo. Esto se dice una sola vez.",
     "You approved the page {var:1} of {var:2} on {var:3}.": "Aprobó la página {var:1} de {var:2} el {var:3}.",
     "You approved this on {var:1}.": "Aprobó esto el {var:1}.",
     "You approved this page on {date}": "Aprobó esta página el {date}",

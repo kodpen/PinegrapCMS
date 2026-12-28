@@ -68,6 +68,7 @@ function page_cache_customer_posts_test_list()
 			'page_view.php'         => 'counts a visit',
 			'privacy_request.php'   => 'a request',
 			'proof.php'             => 'the own order\'s proof',
+			'record_like.php'       => 'the count of likes, after the lifetime',
 			'sms_code.php'          => 'a code',
 			'stock_notify.php'      => 'a request no page shows',
 			'track_shipment.php'    => 'reads',

@@ -278,6 +278,13 @@ function ws_api_asked_reader($owner, $asker)
  */
 function ws_assist_api_as_person($job, $route, $record)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+
+    // The Site keeper is no person: nobody's rights stand in for its own.
+    if (ws_keeper_outside_is($job)) {
+        return ws_keeper_outside_as_keeper($job, $route);
+    }
+
     $app = (array) api_current_app();
     $owner = (array) ($app['owner'] ?? array());
     $person = api_load_owner((int) $job['actor_id']);
@@ -533,6 +540,9 @@ function ws_assist_api_gate($job, $route, $params, $keeps = true)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+    $keeper = ws_keeper_outside_is($job);
+
     // The job reads itself (a question answered, its proposals decided);
     // any other job is a record of no kind and refused below.
     $path = isset($route['path_values']) ? (array) $route['path_values'] : (array) $params;
@@ -545,6 +555,13 @@ function ws_assist_api_gate($job, $route, $params, $keeps = true)
 
     if (((string) ($route['method'] ?? '') !== 'GET') || ($record === null)) {
         ws_assist_api_refuse($job, $route_id, $record ? $record[0] : '', ((string) ($route['method'] ?? '') === 'GET') ? 'read' : 'write', $record ? $record[1] : 0);
+    }
+
+    // The Site keeper's run: a call is what a tool of the site's own runner is.
+    $tool = $keeper ? (ws_keeper_outside_routes()[$route_id] ?? '') : '';
+
+    if ($tool !== '') {
+        ws_keeper_outside_call($job, $tool, array('type' => $record[0]) + (($tool === 'read_record') ? array('id' => $record[1]) : array()));
     }
 
     if ((ws_assist_gate($job, $record[0], 'read', $record[1]) === 'off') || !ws_assist_api_as_person($job, $route, $record)) {
@@ -647,7 +664,7 @@ function ws_assist_api_routes()
             'status'      => 201,
             'summary'     => 'Write record changes of an assistant job',
             'description' => 'For an assistant handed a flow job with its token (header X-Pinegrap-Job, MCP argument job): each change becomes a change of the job, applied at once or proposed on its card as the job\'s permission says; 403 outside_permission beyond it. Checked as a proposal is (422 naming changes[i]).',
-            'details'     => 'A flow box "Complete with an assistant" may hand its job to an outside assistant with a token made for the job and the application. Every call that carries the token is the job\'s: reads pass the job\'s permission for each record, and writes come here. A change names only a record the job may read, one both the person the flow runs for and the application\'s owner may open (403 outside_permission, as its reading). Each change is then checked as a proposal is (422 naming changes[i], nothing kept), and against the job\'s permission with the rights of the person the flow runs for: where the box applies a kind it is written at once in that person\'s name and may be undone for 7 days, where it proposes it waits on the job\'s card for a person, and anything beyond the permission answers 403 outside_permission with nothing kept. The job\'s limit of changes holds (422 limit_reached). The token ends with the job (403 job_ended). Beside the kinds below, a job writes the ones its areas name: ' . WS_ASSIST_API_JOB_TYPES . '. ' . ws_api_changes_details('a person deciding on the job\'s card'),
+            'details'     => 'A flow box "Complete with an assistant" may hand its job to an outside assistant with a token made for the job and the application. Every call that carries the token is the job\'s: reads pass the job\'s permission for each record, and writes come here. A change names only a record the job may read, one both the person the flow runs for and the application\'s owner may open (403 outside_permission, as its reading). Each change is then checked as a proposal is (422 naming changes[i], nothing kept), and against the job\'s permission with the rights of the person the flow runs for: where the box applies a kind it is written at once in that person\'s name and may be undone for 7 days, where it proposes it waits on the job\'s card for a person, and anything beyond the permission answers 403 outside_permission with nothing kept. The job\'s limit of changes holds (422 limit_reached). left_out counts the changes of a Site keeper\'s duty that were not kept, as the same one waits for a person already or too many of the duty wait. The token ends with the job (403 job_ended). Beside the kinds below, a job writes the ones its areas name: ' . WS_ASSIST_API_JOB_TYPES . '. ' . ws_api_changes_details('a person deciding on the job\'s card'),
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 ws_api_changes_param('a person deciding on the job\'s card', false, false, true),
@@ -978,8 +995,9 @@ function ws_assist_api_job_answer($viewer, $id)
 function ws_assist_api_changes_schema()
 {
     return array(
-        'job_id'  => 'integer',
-        'changes' => 'WorkspaceAssistJobChange[]',
+        'job_id'   => 'integer',
+        'changes'  => 'WorkspaceAssistJobChange[]',
+        'left_out' => 'integer',
     );
 }
 
@@ -1067,6 +1085,12 @@ function ws_assist_api_changes_propose($params)
     }
 
     $sent = ws_api_proposal_sent($params);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+
+    foreach (ws_keeper_outside_is($job) ? ws_proposal_changes_flat($sent) : array() as $change) {
+        ws_keeper_outside_call($job, 'propose_change', (array) $change);
+    }
+
     ws_api_proposal_scopes($sent);
     ws_assist_api_targets_stop($job, $sent);
 
@@ -1176,10 +1200,23 @@ function ws_assist_api_changes_propose($params)
             $out[] = ws_assist_api_change_present($change);
         }
 
-        api_ok(array('job_id' => (int) $job['id'], 'changes' => $out), 201);
+        api_ok(array('job_id' => (int) $job['id'], 'changes' => $out, 'left_out' => 0), 201);
     }
 
-    ws_changes_store($request, (int) $job['message_id'], $checked['rows']);
+    // The Site keeper adds no second proposal of what waits already.
+    $left_out = 0;
+
+    if (ws_keeper_job_is($job)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        $kept = ws_keeper_rows_kept($job, $checked['rows']);
+        $left_out = count($checked['rows']) - count($kept);
+        $checked['rows'] = $kept;
+    }
+
+    if ($checked['rows']) {
+        ws_changes_store($request, (int) $job['message_id'], $checked['rows']);
+    }
+
     db_value("SELECT RELEASE_LOCK(" . $lock . ")");
 
     $out = array();
@@ -1200,7 +1237,7 @@ function ws_assist_api_changes_propose($params)
 
     ws_message_touch((int) $job['message_id']);
 
-    api_ok(array('job_id' => (int) $job['id'], 'changes' => $out), 201);
+    api_ok(array('job_id' => (int) $job['id'], 'changes' => $out, 'left_out' => $left_out), 201);
 }
 
 /**
