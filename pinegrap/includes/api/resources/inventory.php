@@ -310,7 +310,27 @@ function api_inventory_bulk($params) {
 
 		}
 
-		$outcome = api_inventory_apply($id, $sku, $op, $quantity, false, $dry, $location);
+		// A failure in one item (a lock held too long, a deadlock) ends that item
+		// alone. Ending the call would give its Idempotency-Key back, and the
+		// retry would adjust the items before it a second time.
+		try {
+
+			$outcome = api_inventory_apply($id, $sku, $op, $quantity, false, $dry, $location);
+
+		} catch (Throwable $thrown) {
+
+			api_fault_record($thrown);
+
+			api_fault_roll_back();
+
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array(
+				'status'  => 'failed',
+				'message' => lang('This item could not be finished. Read the product\'s stock before you send it again.')
+			);
+
+			continue;
+
+		}
 
 		if ($outcome['status'] === 'ok') {
 
@@ -441,7 +461,9 @@ function api_inventory_level_answer($id, $location_id) {
 // application is named.
 function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry = false, $location = 0, $reason = 'api', $ref = null) {
 
-	$db = array('api' => defined('PG_API_ENTRY'));
+	// The call for one product answers a failed query itself; in a batch it is
+	// thrown, so the items before it keep their answer.
+	$db = array('api' => $write_log && defined('PG_API_ENTRY'));
 
 	$app = function_exists('api_current_app') ? api_current_app() : null;
 
