@@ -8,8 +8,9 @@ module: config_text
 - A free text of the site, up to 4,000 characters (a Turkish letter is one), in its own language; empty on a new site and nothing shipped in it. Row `ws_content_rules` of `config_text`, no schema.
 - Three buttons under the field add an example line a person may change (`ws_content_rules_examples()`; `data-pg-add-line` in `backend.src.js`).
 - Row "Content rules" of Site Settings › Assistants and agents, after "Daily digest": one field. An administrator writes it, others see it disabled. A longer text is refused with its length and stays in the field.
-- A save that differs writes a Site Log line ("the content rules of the site were changed" / "were emptied"). Like the settings beside it, it travels with a backup of the database; no export lists these rows.
-- No assistant and no API route writes it: it is not a field of the change kind `setting`.
+- A save that differs writes a Site Log line ("the content rules of the site were changed" / "were emptied"). A backup of the database holds it; no export does.
+- Every save of the screen posts it: as it was drawn (`ws_content_rules_was`) it changes nothing, and two people's changes are refused, not replaced (`ws_content_rules_posted()`).
+- No assistant and no API route writes it.
 - Code: `includes/workspace/content_rules.php`; tests: `tests/site_content_rules_test.php`.
 
 ## Which requests carry it?
@@ -33,6 +34,6 @@ module: config_text
 - No English sentence is quoted to it: a Turkish answer copies it (#22257).
 
 ## Why did typing in it not enable Save at first?
-- The settings dialog holds no text area that is shut when the pane is painted, and a folded row is. A person's edit there now marks the pane as touched (`beforeinput` in `backend.src.js`).
+- The settings dialog does not watch a text area shut when the pane is painted. A person's edit there marks the pane as touched (`beforeinput` in `backend.src.js`).
 
 Related: docs/memory/workspace/content-rules-waits.md, docs/memory/workspace/content-abilities-today.md, docs/memory/ui/settings-modal-dirty-tracking.md

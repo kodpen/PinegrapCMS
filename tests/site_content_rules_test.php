@@ -273,6 +273,28 @@ function test_site_content_rules_settings_row()
 
 // A rule that could not be kept is named in the answer; a step that writes
 // the text itself has no answer to name it in.
+// Two administrators with the screen open: neither undoes the other unseen.
+function test_site_content_rules_saved_by_two()
+{
+	$old = ws_content_rules_drawn('Old rule');
+	$leave = array('ok' => true, 'text' => null, 'error' => '');
+
+	pg_assert_same($leave, ws_content_rules_posted("Old rule\r\n", $old, 'New rule'), 'posted as it was drawn, the text written meanwhile stays');
+	pg_assert_same($leave, ws_content_rules_posted('', ws_content_rules_drawn(''), 'New rule'), 'a box drawn empty too');
+	pg_assert_same($leave, ws_content_rules_posted('New rule', $old, 'New rule'), 'the same text twice');
+	pg_assert_same('Mine', ws_content_rules_posted('Mine', $old, 'Old rule')['text'], 'nobody else wrote');
+	pg_assert_same('', ws_content_rules_posted(' ', $old, 'Old rule')['text'], 'emptied');
+	pg_assert_same('Mine', ws_content_rules_posted('Mine', null, 'Old rule')['text'], 'a form without it saves as before');
+
+	$both = ws_content_rules_posted('Mine', $old, 'New rule');
+	pg_assert_false($both['ok'], 'both changed it');
+	pg_assert_true($both['error'] !== '');
+	pg_assert_false(ws_content_rules_posted(str_repeat('a', WS_CONTENT_RULES_MAX + 1), $old, 'Old rule')['ok'], 'too long is refused');
+
+	pg_assert_contains('name="ws_content_rules_was" value="' . $old . '"', ws_content_rules_card_html('Old rule', true), 'the form keeps what it drew');
+	pg_assert_contains("ws_content_rules_posted(\$_POST['ws_content_rules'], post_value('ws_content_rules_was'), ws_content_rules())", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.save.php'));
+}
+
 function test_site_content_rules_not_kept_is_said()
 {
 	$told = ws_content_rules_lines('Rule one');

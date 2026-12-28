@@ -73,6 +73,44 @@ function ws_content_rules_check($text)
 }
 
 /**
+ * What a save of the settings does with the text it posts, which every save
+ * of that screen carries: a text posted as it was drawn changes nothing, so
+ * one written meanwhile on another screen stays, and two that were both
+ * changed do not replace each other unseen. Pure but for lang().
+ *
+ * @param mixed      $text   the posted text
+ * @param mixed|null $was    ws_content_rules_drawn() of the text as it was
+ *                           drawn, null from a form without it
+ * @param string     $stored ws_content_rules()
+ * @return array ok, text (null when nothing is to be written), error
+ */
+function ws_content_rules_posted($text, $was, $stored)
+{
+    $checked = ws_content_rules_check($text);
+    $drawn = ws_content_rules_drawn($checked['text']);
+    $now = ws_content_rules_drawn($stored);
+
+    if (($drawn === $now) || ($drawn === $was)) {
+        return array('ok' => true, 'text' => null, 'error' => '');
+    }
+
+    if ($checked['ok'] && is_string($was) && ($was !== $now)) {
+        return array('ok' => false, 'text' => null, 'error' => lang('Somebody else changed the content rules after this page was opened. Open the page again to read them, then add your change.'));
+    }
+
+    return $checked;
+}
+
+/**
+ * @param string $text
+ * @return string what the card's form keeps of the text it drew
+ */
+function ws_content_rules_drawn($text)
+{
+    return sha1((string) $text);
+}
+
+/**
  * @return string '' while the site has written none
  */
 function ws_content_rules()
@@ -855,7 +893,8 @@ function ws_content_rules_card_html($text, $admin)
             <div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Content rules')) . '</div>
             <div class="card-body">
                 <label class="pg-field-label" for="ws_content_rules">' . h(lang('What to keep in posts, pages and product texts')) . '</label>
-                <textarea class="pg-input" name="ws_content_rules" id="ws_content_rules" rows="8" aria-describedby="ws_content_rules-help"' . ($admin ? '' : ' disabled') . '>' . h($text) . '</textarea>
+                <textarea class="pg-input" name="ws_content_rules" id="ws_content_rules" rows="8" aria-describedby="ws_content_rules-help"' . ($admin ? '' : ' disabled') . '>' . h($text) . '</textarea>' . ($admin ? '
+                <input type="hidden" name="ws_content_rules_was" value="' . ws_content_rules_drawn($text) . '">' : '') . '
                 <div class="pg-field-help" id="ws_content_rules-help">' . h(lang(array('string' => 'Every assistant reads this before it writes what visitors read. It gives nobody a right. Up to {var:1} characters.', 'vars' => number_format(WS_CONTENT_RULES_MAX)))) . ' ' . h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')) . '</div>'
                 . (($chips !== '') ? '
                 <div class="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="' . h(lang('Example lines')) . '">' . $chips . '</div>' : '') . '
