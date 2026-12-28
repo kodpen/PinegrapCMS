@@ -16,6 +16,11 @@ description: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR 
 - Before every push of a train a check reads those lines and the commits themselves: a child whose parent's head is not already below it in the train, or that brings the commits of another open PR unasked, stops the push (merger, 2026-12-28).
 - A parent that leaves a train takes its children out with it: the merger names them in the agent channel and takes their label off. They go back to draft, and their coordinator gives each to a worker who merges the mended parent's head, never `development`.
 
+## How is a child made and pushed?
+- From the parent's head alone, never from a merge of the parent with `development`.
+- Before each push: `git fetch origin development && git merge-base --all origin/development HEAD`. One line: push. Two or more: merge `development` once, then push.
+- After its parent has landed GitHub may call a child "dirty" while `git merge` with `development` is clean; the merger goes by git.
+
 ## Why?
 - The rule against a branch on an open PR is there for quota: every merge made open PRs conflict and each session merged again (`working-mode.md`). The owner said on 2026-12-28 that quota does not hold this work back.
 - A link of the chain cost about an hour and a half, its own checks after the parent's train; with this its checks run beside the train.
