@@ -347,11 +347,66 @@
         return out;
     }
 
+    // The longest the page may stand still, in ms, while the text is parsed
+    // up to the cursor: for one step of a completion, which typing asks for
+    // as well, and for Emmet, one press of a key.
+    var PARSE_STEP = 20, PARSE_EMMET = 100;
+    // The pause between two steps of a completion, and when it gives up.
+    var PARSE_PAUSE = 30, PARSE_WAIT = 10000;
+
+    // How far the text has to be parsed for the place at `pos` to be known:
+    // to the end of its line (of the 500 characters after it in a long one),
+    // so the word, the tag or the declaration around the cursor is whole.
+    function _parseUpTo(state, pos) {
+        return Math.min(state.doc.lineAt(pos).to, pos + 500);
+    }
+
+    // The syntax tree with the place at `pos` in it, parsed for `limit` ms at
+    // most; null when that was too short. The state's own tree ends where the
+    // engine stood when the state was made: 20 ms or 3,000 characters after
+    // the editor opened, the rest follows in the background. Read there, a
+    // rule in a <style> further down is HTML text. What was parsed within the
+    // limit is kept, so the next call goes on from it.
+    function _treeAt(cm, state, pos, limit) {
+        var upTo = _parseUpTo(state, pos), tree = cm.language.syntaxTree(state);
+        return (tree.length >= upTo) ? tree : cm.language.ensureSyntaxTree(state, upTo, limit);
+    }
+
+    // The state a completion's sources are asked on: they all read the tree
+    // from the state (`syntaxTree()`, `languageDataAt()`), and only a new
+    // state takes over what was parsed since. null when the limit was passed.
+    function _parsedState(cm, state, pos) {
+        var tree = _treeAt(cm, state, pos, PARSE_STEP);
+        if (!tree) return null;
+        return (tree === cm.language.syntaxTree(state)) ? state : state.update({ filter: false }).state;
+    }
+
+    // The same, or a promise of it: past the limit the parse goes on in steps
+    // with pauses for typing between them, and the promise gives the state
+    // when the cursor is reached; null when the text changed meanwhile (the
+    // engine asks again then), the editor is gone or it took too long.
+    function _parsedStateSoon(cm, context) {
+        var state = context.state, pos = context.pos, view = context.view;
+        var ready = _parsedState(cm, state, pos);
+        if (ready || !view) return ready;
+        var until = Date.now() + PARSE_WAIT;
+        return new Promise(function (resolve) {
+            (function wait() {
+                setTimeout(function () {
+                    if (context.aborted || view.state.doc !== state.doc || !view.dom.isConnected || Date.now() > until) return resolve(null);
+                    var ready = _parsedState(cm, view.state, pos);
+                    if (ready) resolve(ready); else wait();
+                }, PARSE_PAUSE);
+            })();
+        });
+    }
+
     // The engine asks its completion sources through these slots: slot i
     // runs the i-th source of the language data at the cursor (the engine's
     // own and the registered ones, in the order the engine would ask them)
     // and hands its result through the rankers. 16 slots are far more than
-    // any region has (three to four).
+    // any region has (three to four). A slot asks nothing before the text is
+    // parsed as far as the cursor, or it would offer HTML inside CSS.
     //
     // Before each source the tree's lookup cache is reset to the top
     // (`resolveInner(0, 0)`). resolveInner() starts from the node it found
@@ -362,20 +417,41 @@
     var COMPLETION_SLOTS = 16;
 
     function _completionSlots(cm) {
+        // One parse for all the slots of an ask, which share its state.
+        var asked = null, parsed = null;
+        function ask(context, index) {
+            var list = context.state.languageDataAt('autocomplete', context.pos);
+            var source = list[index];
+            if (!source) return null;
+            if (typeof source !== 'function') source = cm.autocomplete.completeFromList(source);
+            cm.language.syntaxTree(context.state).resolveInner(0, 0);
+            var result = source(context);
+            if (result && typeof result.then === 'function') {
+                return result.then(function (r) { return _rankResult(cm, context, r); });
+            }
+            return _rankResult(cm, context, result);
+        }
         var slots = [];
         for (var i = 0; i < COMPLETION_SLOTS; i++) {
             slots.push((function (index) {
                 return function (context) {
-                    var list = context.state.languageDataAt('autocomplete', context.pos);
-                    var source = list[index];
-                    if (!source) return null;
-                    if (typeof source !== 'function') source = cm.autocomplete.completeFromList(source);
-                    cm.language.syntaxTree(context.state).resolveInner(0, 0);
-                    var result = source(context);
-                    if (result && typeof result.then === 'function') {
-                        return result.then(function (r) { return _rankResult(cm, context, r); });
+                    if (asked !== context.state) {
+                        asked = context.state;
+                        parsed = _parsedStateSoon(cm, context);
                     }
-                    return _rankResult(cm, context, result);
+                    if (!parsed) return null;
+                    if (typeof parsed.then !== 'function') {
+                        context.state = parsed;
+                        return ask(context, index);
+                    }
+                    // A key typed while the parse goes on makes this ask void,
+                    // so the engine starts one on the new text.
+                    context.addEventListener('abort', function () {}, { onDocChange: true });
+                    return parsed.then(function (state) {
+                        if (!state || context.aborted) return null;
+                        context.state = state;
+                        return ask(context, index);
+                    });
                 };
             })(i));
         }
@@ -1284,9 +1360,11 @@
     // HTML text (between tags, never inside a tag, a comment or a <script>),
     // with the enclosing element's name as context (`.item` inside <ul>
     // gives an <li>); stylesheet inside a CSS rule's block or a style=""
-    // attribute, in a CSS editor or inside an HTML one. null elsewhere.
+    // attribute, in a CSS editor or inside an HTML one. null elsewhere, and
+    // where the text could not be parsed as far as `pos` in time.
     function _emmetContext(cm, state, pos) {
-        var tree = cm.language.syntaxTree(state);
+        var tree = _treeAt(cm, state, pos, PARSE_EMMET);
+        if (!tree) return null;
         tree.resolveInner(0, 0);
         var node = tree.resolveInner(pos, -1);
         var lang = _regionLanguage(cm, node);

@@ -14,11 +14,12 @@ description: The code editor's Emmet: the MIT emmet core in the lazy bundle, ed.
 
 ## Which context does it use?
 - `_emmetContext(cm, state, pos)` reads the syntax tree (lookup cache reset first, as for completion): markup when the node at the cursor is HTML `Text`, `Element` or `Document` (never in a tag, comment, `<script>`), with the enclosing element's tag name as Emmet's context (`.item` in `<ul>` gives `<li>`); stylesheet inside a CSS `Block` or a `style=""` value (`Styles`), in a CSS editor or inside an HTML one. JavaScript and JSON editors never expand.
+- The text is parsed as far as the cursor first, 100 ms at most; past that nothing is expanded (`code-editor-parse-limit.md`).
 - `_emmetSnippet()` extracts the abbreviation on the cursor's line (look-ahead for an auto-closed `]`/`}`/`)` in markup only: in `style=""` it stopped at the quote) and expands it with a tab indent; CM6 `snippet()` turns each tab into the editor's indent unit after the line's own indent.
 - Emmet's fields become `${n:placeholder}` tab-stops through private markers; `${`/`#{` in the expanded text is escaped, so only Emmet's fields are fields. Tab / Shift+Tab walk them, Escape leaves them. One undo step.
 
 ## What refuses it?
-- `emmet` off, a language other than html/css, a read-only editor, a non-empty or multiple selection, no abbreviation, Emmet throwing, `canEdit()` false over the abbreviation.
+- `emmet` off, a language other than html/css, a read-only editor, a non-empty or multiple selection, no abbreviation, a cursor the parse did not reach in time, Emmet throwing, `canEdit()` false over the abbreviation.
 - Markup also inside a lock's island (`_insideLock`): an island of a half-locked element takes text, not new elements (owner rule 2026-10-19). CSS in a `style=""` island is only text, so it expands.
 
 ## How is it switched?
