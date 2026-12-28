@@ -1446,6 +1446,7 @@
     "Photo reviews": "Reseñas con foto",
     "Photo walk": "Paseo fotográfico",
     "Photo {var}": "Foto {var}",
+    "Photo “{var:1}”": "Foto “{var:1}”",
     "Photo:": "Foto:",
     "Photo: Behind the Shot": "Foto: Detrás de la toma",
     "Photo: Filmstrip Hero": "Foto: portada con tira de película",
@@ -1673,6 +1674,7 @@
     "Pictures": "Imágenes",
     "Pictures (JPG, PNG, GIF, WebP), PDF, office documents or ZIP.": "Imágenes (JPG, PNG, GIF, WebP), PDF, documentos de oficina o ZIP.",
     "Pictures Row": "Fila de imágenes",
+    "Pictures and designs": "Imágenes y diseños",
     "Pictures and logo": "Imágenes y logotipo",
     "Pictures and the shop": "Las imágenes y la tienda",
     "Pictures are not shrunk on upload.": "Las imágenes no se reducen al subirlas.",
@@ -1686,6 +1688,7 @@
     "Pictures in tiles of different sizes fitted into one grid, each with a short caption.": "Imágenes en teselas de distintos tamaños encajadas en una cuadrícula, cada una con un pie corto.",
     "Pictures larger than 2560 px are shrunk on upload": "Las imágenes de más de 2560 px se reducen al subirlas",
     "Pictures larger than {var:1} px are shrunk on upload.": "Las imágenes de más de {var:1} px se reducen al subirlas.",
+    "Pictures of options": "Imágenes de las opciones",
     "Pictures of the Olive Garden, the Grand Hall, the Sea Terrace and the Orangery dressed for weddings.": "Imágenes del Olive Garden, el Grand Hall, la Sea Terrace y la Orangery decorados para bodas.",
     "Pictures of the damage help your insurer, and help the technician bring the right parts.": "Las imágenes de los daños ayudan a su aseguradora y ayudan al técnico a traer las piezas correctas.",
     "Pictures of the first screen": "Imágenes de la primera pantalla",
@@ -4591,5 +4594,6 @@
     "purchase_order_line is only taken on a purchase invoice draft made from a purchase order.": "purchase_order_line solo se acepta en un borrador de factura de compra creado a partir de una orden de compra.",
     "purchase_order_replacement is only taken beside purchase_order_line.": "purchase_order_replacement solo se admite junto con purchase_order_line.",
     "put {var:1} on the site": "puso {var:1} en el sitio",
+    "puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search": "pone en el sitio el borrador que creó; no después de leer palabras de fuera, ni para un asistente externo ni con búsqueda web",
     "puts the draft on the site": "pone el borrador en el sitio"
 }
