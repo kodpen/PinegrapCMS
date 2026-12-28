@@ -262,7 +262,7 @@ function test_site_keeper_second_facts_every_tool_of_a_run_is_on_the_list()
 	}
 
 	array_walk_recursive($ways, function ($way) {
-		pg_assert_true(in_array($way, array('none', 'opened', 'rows', 'names', 'closed'), true));
+		pg_assert_true(in_array($way, array('none', 'opened', 'rows', 'names', 'typed', 'closed'), true));
 	});
 }
 
@@ -299,7 +299,7 @@ function test_site_keeper_second_facts_what_an_answer_showed()
 	pg_assert_same(array(array(), array()), $shown('search_records', array(), array('articles' => '', 'others' => array(3), 'note' => 'None.')));
 	pg_assert_same(array(array(), array()), $shown('find_post_homes', array('about' => 'x'), array('homes' => array(array('name' => 'News')))), 'the homes are the site\'s');
 	pg_assert_same(array(array(), array()), $shown('read_module', array('kind' => 'languages'), $rows));
-	pg_assert_same(array(array(), array()), $shown('read_report', array('report' => 'traffic'), $rows));
+	pg_assert_same(array(array(), array()), $shown('read_report', array('report' => 'products_sold'), $rows));
 }
 
 function test_site_keeper_second_facts_a_record_without_a_number_is_no_clean_one()
@@ -356,4 +356,32 @@ PHP
 	}
 
 	pg_assert_contains("unset(\$result['titles_of']);", pg_test_function_source('ws_keeper_tool_run'));
+}
+
+// Who can have typed what stands in an answer: a customer, a visitor's address
+// bar or search box, or staff and the software alone.
+function test_site_keeper_second_facts_what_a_stranger_can_type_counts_as_a_source()
+{
+	$shown = function ($name, $args) {
+		return ws_keeper_facts_shown($name, $args, array('data' => array(array('id' => 7, 'name' => 'Words'))))['shown'];
+	};
+	$typed = array(
+		'read_site'   => array('orders', 'returns', 'withdrawals', 'order_proofs', 'pick_waves', 'shipment_problems', 'cart_quotes', 'commissions', 'recurring_commissions', 'gift_cards', 'verified_addresses', 'supplier_feeds'),
+		'read_module' => array('accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'receipts', 'cheques', 'order_profit', 'profitability',
+			'event_reservations', 'bookings', 'volunteer_hours', 'campaign_recipients'),
+		'read_report' => array('visitors', 'traffic', 'search', 'page', 'not_found', 'cart_recovery', 'customer_value', 'lead_sources', 'aging', 'erp_dashboard'),
+	);
+
+	foreach ($typed as $name => $kinds) {
+		foreach ($kinds as $kind) {
+			pg_assert_same(array('unknown:1'), $shown($name, array(($name === 'read_report') ? 'report' : 'kind' => $kind)), $name . ' ' . $kind);
+		}
+	}
+
+	pg_assert_same(array('unknown:1'), $shown('read_report', array('report' => 'sales', 'by' => 'source')), 'a campaign\'s name stands in the address a visitor came by');
+	pg_assert_same(array(), $shown('read_report', array('report' => 'sales', 'by' => 'country')));
+	pg_assert_same(array(), $shown('read_report', array('report' => 'products_sold')));
+	pg_assert_same(array(), $shown('read_site', array('kind' => 'currencies')));
+	pg_assert_same(array(), $shown('read_watch', array('kind' => 'site_alerts')), 'counts');
+	pg_assert_same(array('unknown:1'), $shown('read_watch', array('kind' => 'site_alerts', 'id' => 3)), 'one opened may hold a visitor\'s text');
 }

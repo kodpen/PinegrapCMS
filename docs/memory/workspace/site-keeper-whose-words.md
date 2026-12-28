@@ -9,9 +9,10 @@ description: Which titles, names and descriptions of reports and lists a Site ke
 - A run that waits for a person anyway gets the answer as it is.
 
 ## Where does it stand?
-- `ws_keeper_words_given()`, called once in `ws_keeper_tool_run()`. `ws_keeper_words_looked()` lists the answers it looks through: `read_report` top_content, page_clicks, page, seo_issues; `read_site` pages, products, products_picture_no_text, product_groups, files, artifacts.
+- `ws_keeper_words_given()`, called once in `ws_keeper_tool_run()`. `ws_keeper_words_looked()` lists the answers it looks through: `read_report` top_content, page_clicks, page, vitals, seo_issues; `read_site` pages, products, products_picture_no_text, inventory, product_groups, files, artifacts.
 - A row that is not proved keeps numbers and the software's own codes and dates alone (`ws_keeper_words_bare()`), so a new text field is left out by itself.
 - `search` and `not_found` are words from outside as before (`job-outside-words-mark.md`).
+- What a customer, a visitor or another firm can type into (orders, bookings, invoices, search words, addresses, campaign names) is `typed` in `ws_keeper_facts_ways()`: an article written after such a reading waits for a person with "sources", also where words from outside were allowed.
 
 ## How is it proved?
 - A record of a form: `ws_keeper_site_texts()` (`site-keeper-site-text.md`).

@@ -165,6 +165,8 @@ function ws_keeper_facts_writers($records)
  * - rows:   whole texts: every record the answer names, and the one asked for
  * - names:  titles and short descriptions of the records it names
  * - closed: nobody can say whose texts stand in it, so the sources are missing
+ * - typed:  a customer, a visitor or another firm can have typed words in it;
+ *           counted as closed
  *
  * @return array tool => way, or kind => way
  */
@@ -202,22 +204,28 @@ function ws_keeper_facts_ways()
             'rows'   => array('form_submissions', 'submission_replies', 'submission_revisions', 'calendar_events'),
             // The texts of the whole site, or of the records a page shows.
             'closed' => array('translation_strings', 'application_entries', 'plan_items', 'task_parts', 'task_bin', 'board_parts', 'board_file', 'memory', 'my_day', 'decisions', 'plan_board', 'campaigns', 'sms_campaigns', 'translation_updates'),
+            // A customer, a guest or another firm typed names and notes into these.
+            'typed'  => array('accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'receipts',
+                'cheques', 'order_profit', 'profitability', 'event_reservations', 'bookings', 'volunteer_hours', 'campaign_recipients'),
             'none'   => array('languages', 'translation_progress', 'glossary', 'forms', 'form_fields', 'form_record_view', 'application_programmes', 'calendars', 'calendar_locations', 'time_entries', 'departments',
-                'commands', 'meeting_link', 'accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'expense_categories', 'stock_levels',
-                'stock_moves', 'stock_plan', 'stock_counts', 'order_profit', 'quote_templates', 'profitability', 'receipts', 'cash_accounts', 'cheques', 'event_reservations', 'bookings', 'booking_times',
-                'booking_rooms', 'booking_room_day', 'booking_services', 'volunteer_programmes', 'volunteer_shifts', 'volunteer_hours', 'campaign_recipients', 'campaign_profiles'),
+                'commands', 'meeting_link', 'expense_categories', 'stock_levels',
+                'stock_moves', 'stock_plan', 'stock_counts', 'quote_templates', 'cash_accounts', 'booking_times',
+                'booking_rooms', 'booking_room_day', 'booking_services', 'volunteer_programmes', 'volunteer_shifts', 'campaign_profiles'),
         )),
         'read_site'   => $of(array(
             'opened' => array('comments'),
             'names'  => array('pages', 'site_content', 'products', 'product_groups', 'files', 'artifacts', 'offers'),
-            'none'   => array('folders', 'menus', 'short_links', 'products_picture_no_text', 'product_attributes', 'inventory', 'inventory_moves', 'inventory_locations', 'supplier_feeds', 'orders', 'returns',
-                'withdrawals', 'order_proofs', 'pick_waves', 'shipment_problems', 'cart_quotes', 'commissions', 'recurring_commissions', 'gift_cards', 'shipping_methods', 'zones', 'tax_zones', 'countries',
-                'currencies', 'markets', 'arrival_dates', 'ship_date_adjustments', 'referral_sources', 'verified_addresses'),
+            'typed'  => array('orders', 'returns', 'withdrawals', 'order_proofs', 'pick_waves', 'shipment_problems', 'cart_quotes', 'commissions', 'recurring_commissions', 'gift_cards', 'verified_addresses', 'supplier_feeds'),
+            'none'   => array('folders', 'menus', 'short_links', 'products_picture_no_text', 'product_attributes', 'inventory', 'inventory_moves', 'inventory_locations',
+                'shipping_methods', 'zones', 'tax_zones', 'countries',
+                'currencies', 'markets', 'arrival_dates', 'ship_date_adjustments', 'referral_sources'),
         )),
         // Figures; the name of a page may stand beside one.
         'read_report' => $of(array(
-            'none' => array('visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'vitals', 'seo_issues', 'not_found', 'sales', 'products_sold', 'cart_recovery', 'customer_value', 'delivery',
-                'lead_sources', 'aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'),
+            // Search words, addresses and campaign names a visitor came with; customers by name.
+            'typed'  => array('visitors', 'traffic', 'search', 'page', 'not_found', 'cart_recovery', 'customer_value', 'lead_sources', 'aging', 'erp_dashboard'),
+            'none' => array('top_content', 'page_clicks', 'vitals', 'seo_issues', 'sales', 'products_sold', 'delivery',
+                'vat', 'profit', 'cash_flow', 'cash_forecast'),
         )),
         'read_watch'  => $of(array(
             'none' => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state', 'orders_waiting'),
@@ -250,6 +258,12 @@ function ws_keeper_facts_shown($name, $args, $result)
         }, array_values((array) $result['titles_of']))) + $none;
     }
 
+    // One of the watchers' records opened, or sales by the campaign a visitor
+    // came with, holds what a stranger typed; their figures do not.
+    if ((($name === 'read_watch') && ($word('id') !== '')) || (($way === 'none') && ($name === 'read_report') && ($word('by') === 'source'))) {
+        $way = 'typed';
+    }
+
     // The homes themselves are the site's; a page not drawn has no text.
     unset($result['homes']);
 
@@ -257,7 +271,7 @@ function ws_keeper_facts_shown($name, $args, $result)
         return $none;
     }
 
-    if ($way === 'closed') {
+    if (in_array($way, array('closed', 'typed'), true)) {
         return array('shown' => array('unknown:1')) + $none;
     }
 

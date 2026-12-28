@@ -62,6 +62,21 @@ function test_site_keeper_whose_words_of_clicks_and_findings()
 	pg_assert_same($path['figures']['days'], $cut['figures']['days'], 'figures by day stand');
 }
 
+function test_site_keeper_whose_words_of_speed_and_stock()
+{
+	$speed = array('figures' => array('order' => 'lcp', 'site' => array('views' => 4), 'pages' => array(array('page_id' => 4, 'page_name' => 'about', 'views' => 5, 'lcp' => array('p75' => 900)))));
+	pg_assert_same($speed, ws_keeper_words_clean($speed, '', array('page:4')));
+	pg_assert_same(array('page_id' => 4, 'views' => 5, 'lcp' => array('p75' => 900)), ws_keeper_words_clean($speed, '', array())['figures']['pages'][0]);
+
+	$stock = array('data' => array(array('id' => 90, 'product_id' => 3, 'name' => 'Lamp', 'quantity' => 2)));
+	pg_assert_same($stock, ws_keeper_words_clean($stock, 'product', array('product:3')));
+	pg_assert_same(array('id' => 90, 'product_id' => 3, 'quantity' => 2), ws_keeper_words_clean($stock, 'product', array('product:90'))['data'][0], 'the product\'s number counts, not the line\'s');
+
+	foreach (array('read_report' => 'vitals', 'read_site' => 'inventory') as $tool => $kind) {
+		pg_assert_true(isset(ws_keeper_words_looked()[$tool][$kind]), $kind);
+	}
+}
+
 function test_site_keeper_whose_words_of_files()
 {
 	$list = array('has_more' => false, 'data' => array(

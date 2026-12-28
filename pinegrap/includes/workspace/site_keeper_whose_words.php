@@ -32,8 +32,8 @@ define('WS_KEEPER_WORDS_LEFT_OUT', 'Titles, names and descriptions the site\'s o
 function ws_keeper_words_looked()
 {
     return array(
-        'read_report' => array('top_content' => '', 'page_clicks' => 'page', 'page' => '', 'seo_issues' => ''),
-        'read_site'   => array('pages' => 'page', 'products' => 'product', 'products_picture_no_text' => 'product', 'product_groups' => 'product_group', 'files' => 'file', 'artifacts' => 'file'),
+        'read_report' => array('top_content' => '', 'page_clicks' => 'page', 'page' => '', 'vitals' => '', 'seo_issues' => ''),
+        'read_site'   => array('pages' => 'page', 'products' => 'product', 'products_picture_no_text' => 'product', 'inventory' => 'product', 'product_groups' => 'product_group', 'files' => 'file', 'artifacts' => 'file'),
     );
 }
 
@@ -56,6 +56,11 @@ function ws_keeper_words_record($row, $kind)
 
     if (!empty($row['entity_type'])) {
         return $row['entity_type'] . ':' . (int) ($row['entity_id'] ?? 0);
+    }
+
+    // A stock line names its product and has a number of its own.
+    if (($kind === 'product') && ((int) ($row['product_id'] ?? 0) > 0)) {
+        return 'product:' . (int) $row['product_id'];
     }
 
     $id = (int) ($row['page_id'] ?? 0);
