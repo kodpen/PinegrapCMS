@@ -6360,13 +6360,19 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array('check' => ws_task_handover($viewer, $task, $fields['assignees'] ?? array())));
 
         case 'ws_task_save':
-            $fields = ws_action_task_fields($request);
             $task_id = (int) ($request['task_id'] ?? 0);
             $current = ($task_id > 0) ? ws_task($task_id) : null;
 
             if (($task_id > 0) && (!$current || !ws_can_see_task($viewer, $current))) {
                 return ws_action_error(lang('That task could not be found.'));
             }
+
+            // Only what the person changed on the form is written.
+            if ($current) {
+                $request = ws_task_form_request($request, ws_task_assignee_ids($task_id), ws_task_form_refs($task_id));
+            }
+
+            $fields = ws_action_task_fields($request);
 
             // Files just posted for the task: their tags go at the end of the
             // description as it is stored now, so words somebody changed

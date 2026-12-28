@@ -11707,6 +11707,10 @@
             footer.appendChild(cancel);
             footer.appendChild(save);
 
+            // The form as it opened: a save says it, and the server writes
+            // only what the person changed since (ws_task_form_request()).
+            self.valuesStart = task ? self.values() : null;
+
             if (editable) {
                 self.check();
             }
@@ -11833,6 +11837,10 @@
             }
 
             data.force = force ? 1 : 0;
+
+            if (self.valuesStart) {
+                data.was = self.valuesStart;
+            }
 
             api('ws_task_save', data).then(function (result) {
                 if (result.needs_confirm) {
@@ -12026,6 +12034,10 @@
                     if (field) {
                         field.set(data.task.description, data.task.description_labels);
                         self.fields.descriptionStart = data.task.description;
+
+                        if (self.valuesStart) {
+                            self.valuesStart.description = data.task.description;
+                        }
                     }
 
                     self.drawWork(data.task);

@@ -700,8 +700,16 @@
             return;
         }
 
-        data.description = withLateFiles(data.description, ctx.drawer.lateFiles);
-        data.files_out = filesOut(task.description, data.description);
+        // The form as it opened: the server writes only what was changed on it.
+        data.was = ctx.drawer.valuesStart || undefined;
+
+        // Words left as they were are not written: a file that came in
+        // meanwhile is in the stored ones already.
+        if (!data.was || (data.description !== data.was.description)) {
+            data.description = withLateFiles(data.description, ctx.drawer.lateFiles);
+            data.files_out = filesOut(task.description, data.description);
+        }
+
         data.force = force ? 1 : 0;
         busy(ctx, key, shown);
 

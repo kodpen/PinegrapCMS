@@ -1226,6 +1226,103 @@ function ws_task_update_check($viewer, $task, $data)
 }
 
 /**
+ * What a form changed since it was opened: the fields it sends that differ
+ * from the ones it was opened with. A form sent without its opening values
+ * is taken as it is. Pure.
+ *
+ * @param array      $sent the form's fields
+ * @param array|null $was  the same fields as the form opened with them
+ * @return array
+ */
+function ws_form_changes($sent, $was)
+{
+    $said = function ($value) {
+        return is_array($value) ? (string) json_encode($value) : (is_bool($value) ? (string) (int) $value : (string) $value);
+    };
+    $changed = array();
+
+    foreach ((array) $sent as $field => $value) {
+        if (!is_array($was) || !array_key_exists($field, $was) || ($said($value) !== $said($was[$field]))) {
+            $changed[$field] = $value;
+        }
+    }
+
+    return $changed;
+}
+
+/**
+ * A list a form changed, laid over the list as it is stored now: what the
+ * form added goes in, what it took out goes, and the rest stays as somebody
+ * else left it meanwhile. Pure.
+ *
+ * @param array $stored
+ * @param array $was  the list the form opened with
+ * @param array $sent the list the form sends
+ * @return array
+ */
+function ws_form_list($stored, $was, $sent)
+{
+    $kept = array_diff((array) $stored, array_diff((array) $was, (array) $sent));
+
+    return array_values(array_unique(array_merge($kept, array_diff((array) $sent, (array) $was))));
+}
+
+/**
+ * A task form's request as only what the person changed on it, so a save
+ * leaves alone what a colleague changed while the form was open. The form
+ * sends the values it opened with as 'was'; without them nothing changes
+ * here. The repeat goes along with a date: it moves the series with it.
+ *
+ * @param array    $request
+ * @param int[]    $people the people on the task now
+ * @param string[] $refs   the tags of the records on the task now
+ * @return array
+ */
+function ws_task_form_request($request, $people, $refs)
+{
+    if (!isset($request['was']) || !is_array($request['was'])) {
+        return $request;
+    }
+
+    $was = $request['was'];
+    $changed = ws_form_changes($request, $was);
+
+    if ((array_key_exists('due_date', $changed) || array_key_exists('start_date', $changed)) && array_key_exists('recurrence', $request)) {
+        $changed['recurrence'] = $request['recurrence'];
+    }
+
+    if (isset($changed['assignees'], $was['assignees'])) {
+        $changed['assignees'] = ws_form_list(array_map('intval', $people), array_map('intval', (array) $was['assignees']), array_map('intval', (array) $changed['assignees']));
+    }
+
+    if (isset($changed['refs'], $was['refs'])) {
+        $changed['refs'] = ws_form_list($refs, (array) $was['refs'], (array) $changed['refs']);
+    } elseif (!empty($changed['files_out'])) {
+        // The files taken out of the description leave this list.
+        $changed['refs'] = $refs;
+    }
+
+    // Always part of the request, also where the form opened with the same.
+    $changed['task_id'] = $request['task_id'] ?? 0;
+    unset($changed['was']);
+
+    return $changed;
+}
+
+/**
+ * The tags of the records on a task, as its form holds them: the people and
+ * the departments its words name are not among them.
+ *
+ * @param int $task_id
+ * @return string[]
+ */
+function ws_task_form_refs($task_id)
+{
+    return array_map('strval', (array) db_values("SELECT CONCAT('<#', ref_type, ':', ref_id, '>') FROM ws_refs
+        WHERE source_type = 'task' AND source_id = '" . (int) $task_id . "' AND ref_type NOT IN ('user', 'dept')"));
+}
+
+/**
  * Changes a task. Only the fields in $data are written.
  *
  * @param array $viewer
