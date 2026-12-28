@@ -157,3 +157,60 @@ PHP
 		'width' => null,
 	), $answers);
 }
+
+/**
+ * What the card of an earlier version or of a page's times says beside its
+ * fields, by a stand-in page and revision.
+ *
+ * @param array $row    the card
+ * @param bool  $draft  the page is a draft
+ * @param array $stored the page's own times
+ * @return string|null the note; null when PHP cannot be started here
+ */
+function _ws_file_design_card_note($row, $draft = false, $stored = array())
+{
+	$setup = '$row = ' . var_export($row, true) . '; $draft = ' . var_export($draft, true) . '; $stored = ' . var_export($stored + array('publish_at' => 0, 'unpublish_at' => 0), true) . ';';
+	$answers = pg_test_php_run($setup . <<<'PHP'
+
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_API_PANEL', true);
+function lang($text) {
+	if (!is_array($text)) { return $text; }
+	foreach (array_values((array) $text['vars']) as $at => $value) { $text['string'] = str_replace('{var:' . ($at + 1) . '}', $value, $text['string']); }
+	return str_replace('{var}', (string) ((array) $text['vars'])[0], $text['string']);
+}
+function db_value($sql) { return 3; }
+function db_item($sql) { return array('folder' => 3, 'page_folder' => 3) + $GLOBALS['stored']; }
+function pg_page_is_draft($folder) { return $GLOBALS['draft']; }
+function pg_page_revision_get($page, $no) { return ($no === 4) ? array('gone' => array('Yaz afişi', 'kapak.jpg')) : (($no === 5) ? array('gone' => array()) : null); }
+require_once $pg_dir . '/includes/fn/page_schedule.php';
+$source = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/workspace/ai_design_kinds.php'));
+foreach (array('ws_ai_dk_card', 'ws_ai_dk_times', 'ws_ai_dk_titles', 'ws_ai_dk_times_note') as $name) {
+	$start = strpos($source, 'function ' . $name . '(');
+	if ($start !== false) { eval(substr($source, $start, strpos($source, "\n}\n", $start) + 3 - $start)); }
+}
+echo json_encode(array('note' => ws_ai_dk_card($row)['note']));
+PHP
+	);
+
+	return ($answers === null) ? null : (string) $answers['note'];
+}
+
+// An earlier version whose shared component or picture was deleted since
+// comes back without it, and the card names what is missing.
+function test_ws_design_card_restore_names_what_is_gone()
+{
+	$card = function ($revision, $status = 'pending') {
+		return array('record_id' => 9, 'record_type' => 'page_restore', 'status' => $status, 'fields' => json_encode(array(array('name' => 'revision', 'from' => 6, 'to' => $revision))));
+	};
+	$note = _ws_file_design_card_note($card(4));
+
+	if ($note === null) {
+		return;
+	}
+
+	$history = 'What the page shows today stays in its History as a revision, so it can be put back.';
+	pg_assert_same($history . ' Deleted since, so they do not come back: Yaz afişi, kapak.jpg.', $note);
+	pg_assert_same($history, _ws_file_design_card_note($card(5)), 'nothing is missing');
+	pg_assert_same($history, _ws_file_design_card_note($card(4, 'applied')), 'already put back');
+}

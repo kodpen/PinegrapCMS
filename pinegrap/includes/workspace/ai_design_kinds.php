@@ -386,6 +386,17 @@ function ws_ai_dk_card($row)
         case 'page_restore':
             $out['action'] = lang('To be put back');
             $out['note'] = lang('What the page shows today stays in its History as a revision, so it can be put back.');
+
+            // What that version shows and the site no longer has, as the
+            // Studio's own question names it.
+            if ((string) $row['status'] === 'pending') {
+                $fields = array_column((array) json_decode((string) $row['fields'], true), 'to', 'name');
+                $revision = pg_page_revision_get($id, (int) ($fields['revision'] ?? 0));
+
+                if (!empty($revision['gone'])) {
+                    $out['note'] .= ' ' . lang(array('string' => 'Deleted since, so they do not come back: {var}.', 'vars' => array(ws_ai_dk_titles($revision['gone']))));
+                }
+            }
             break;
 
         case 'bundle_publish':
