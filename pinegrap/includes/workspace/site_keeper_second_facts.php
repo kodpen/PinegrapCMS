@@ -23,6 +23,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /** Characters of facts, quotes and addresses the check is given; more are not handed over in part, the publication waits. */
 define('WS_KEEPER_SECOND_FACTS', 40000);
 
+/** Jobs followed back from a change; behind a longer way its facts count as missing. */
+define('WS_KEEPER_FACTS_JOBS', 60);
+
 /**
  * The facts, one told twice standing once. Pure.
  *
@@ -116,29 +119,108 @@ function ws_keeper_facts_apart($facts)
 }
 
 /**
- * The jobs behind changes of a job: itself and those that wrote these records
- * before, as a run may publish an earlier run's draft. An article is made by a
- * row of its own kind (record_new), as a page is.
+ * The jobs whose applied changes stand in these records. An article is made by
+ * a row of its own kind (record_new), as a page is.
+ *
+ * @param string[] $records "kind:id"
+ * @return array[] id => assistant (null for one that is gone), config (array, null for none)
+ */
+function ws_keeper_facts_writers($records)
+{
+    $families = array(array('form', 'record_new', 'submission'), array('page', 'page_new', 'page_text', 'page_publish'));
+    $ids = array();
+
+    foreach ($records as $record) {
+        list($kind, $id) = explode(':', $record . ':');
+        $of = array_values(array_filter($families, function ($family) use ($kind) {
+            return in_array($kind, $family, true);
+        }))[0] ?? array($kind);
+
+        if (((int) $id > 0) && preg_match('/\A[a-z_]+\z/', $kind)) {
+            $ids[implode("','", $of)][(int) $id] = (int) $id;
+        }
+    }
+
+    $jobs = array();
+
+    foreach ($ids as $kinds => $of) {
+        foreach ((array) db_items("SELECT DISTINCT c.assist_job_id AS id, j.assistant, j.config FROM ws_ai_changes c LEFT JOIN ws_assist_jobs j ON j.id = c.assist_job_id
+            WHERE c.record_type IN ('" . $kinds . "') AND c.record_id IN (" . implode(',', $of) . ") AND c.status = 'applied' AND c.assist_job_id > 0") as $row) {
+            $jobs[(int) $row['id']] = array('assistant' => $row['assistant'] ?? null, 'config' => json_decode((string) $row['config'], true));
+        }
+    }
+
+    return $jobs;
+}
+
+/**
+ * The records a job opened. Pure.
+ *
+ * @param array|null $config
+ * @return string[] "kind:id"
+ */
+function ws_keeper_facts_opened($config)
+{
+    return array_merge(array_map('strval', (array) ($config['keeper']['opened'] ?? array())), array_map(function ($id) {
+        return 'form:' . (int) $id;
+    }, (array) ($config['own_web'] ?? array())));
+}
+
+/**
+ * Was all a job wrote checked with no facts behind it, or does it hold facts of
+ * its own? Then nothing it opened is asked: there was none, or the check asks a
+ * quote of every claim already. Pure.
+ *
+ * @param array|null $config
+ * @return bool
+ */
+function ws_keeper_facts_ends($config)
+{
+    $given = array_map(function ($mark) {
+        return explode(':', (string) $mark)[0];
+    }, (array) ($config['second_given'] ?? array()));
+
+    return !empty($config['read_facts']) || ($given && !array_diff($given, array(ws_keeper_facts_marked(array()))));
+}
+
+/**
+ * The jobs behind changes of a job: itself, those that wrote these records
+ * before, as a run may publish an earlier run's draft, and those that wrote
+ * what any of them opened: a text read here was a source of what is written,
+ * wherever its own words came from.
  *
  * @param array   $job     ws_assist_jobs row
  * @param array[] $changes ws_ai_changes rows
- * @return array[] id => assistant (null for one that is gone), config
+ * @return array[] ws_keeper_facts_writers(); one without a config for a way too long to follow
  */
 function ws_keeper_facts_jobs($job, $changes)
 {
-    $jobs = array((int) $job['id'] => array('assistant' => (string) $job['assistant'], 'config' => $job['config']));
+    $jobs = array((int) $job['id'] => array('assistant' => (string) $job['assistant'], 'config' => json_decode((string) $job['config'], true)));
+    $jobs += ws_keeper_facts_writers(array_map(function ($change) {
+        return $change['record_type'] . ':' . (int) $change['record_id'];
+    }, $changes));
+    $asked = array();
+    $next = $jobs;
 
-    foreach ($changes as $change) {
-        $types = ((string) $change['record_type'] === 'form') ? array('form', 'record_new') : array('page', 'page_new', 'page_text', 'page_publish');
+    while ($next) {
+        $opened = array();
 
-        if (((int) $change['record_id'] <= 0) || !in_array((string) $change['record_type'], $types, true)) {
-            continue;
+        foreach ($next as $one) {
+            $opened = array_merge($opened, ws_keeper_facts_opened($one['config']));
         }
 
-        foreach ((array) db_items("SELECT DISTINCT c.assist_job_id AS id, j.assistant, j.config FROM ws_ai_changes c LEFT JOIN ws_assist_jobs j ON j.id = c.assist_job_id
-            WHERE c.record_type IN ('" . implode("','", $types) . "') AND c.record_id = '" . (int) $change['record_id'] . "' AND c.status = 'applied' AND c.assist_job_id > 0") as $row) {
-            $jobs += array((int) $row['id'] => array('assistant' => $row['assistant'] ?? null, 'config' => $row['config']));
+        $opened = array_diff(array_unique($opened), $asked);
+        $asked = array_merge($asked, $opened);
+        $new = $opened ? array_diff_key(ws_keeper_facts_writers($opened), $jobs) : array();
+        $jobs += $new;
+
+        if (count($jobs) > WS_KEEPER_FACTS_JOBS) {
+            return $jobs + array(0 => array('assistant' => null, 'config' => null));
         }
+
+        $next = array_filter($new, function ($one) {
+            return !ws_keeper_facts_ends($one['config']);
+        });
     }
 
     return $jobs;
@@ -152,9 +234,7 @@ function ws_keeper_facts_jobs($job, $changes)
  */
 function ws_keeper_facts_behind($jobs)
 {
-    return ws_keeper_facts_of(array_map(function ($job) {
-        return json_decode((string) $job['config'], true);
-    }, $jobs));
+    return ws_keeper_facts_of(array_column($jobs, 'config'));
 }
 
 /**
@@ -177,17 +257,47 @@ function ws_keeper_facts_given($job, $changes)
 }
 
 /**
- * The mark of the facts behind one change, as they are now.
+ * The mark of what a yes for one change rests on, as it is now: the facts
+ * behind it and, of a publication, the text it puts on the site.
  *
  * @param array $job
  * @param array $change ws_ai_changes row
- * @return string '' where they are not there
+ * @return string '' where the facts are not there
  */
 function ws_keeper_facts_mark($job, $change)
 {
     $facts = ws_keeper_facts_behind(ws_keeper_facts_jobs($job, array($change)));
 
-    return ($facts === null) ? '' : ws_keeper_facts_marked($facts);
+    return ($facts === null) ? '' : ws_keeper_facts_marked($facts) . ':' . ((ws_keeper_held_act($change) === 'publish') ? ws_keeper_facts_text_mark((string) $change['record_type'], (int) $change['record_id']) : '');
+}
+
+/**
+ * The mark of a record's text as it is stored.
+ *
+ * @param string $type form | page_publish
+ * @param int    $id
+ * @return string
+ */
+function ws_keeper_facts_text_mark($type, $id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+
+    return (string) (($type === 'form') ? ws_keeper_own_rows($id)['rows'] : ws_keeper_page_rows($id));
+}
+
+/**
+ * The mark of a yes that goes on from a draft, just stored, to its publication.
+ *
+ * @param string $given the draft's
+ * @param array  $change the publication
+ * @return string
+ */
+function ws_keeper_facts_mark_on($given, $change)
+{
+    $facts = explode(':', (string) $given)[0];
+
+    return ($facts === '') ? '' : $facts . ':' . ws_keeper_facts_text_mark((string) $change['record_type'], (int) $change['record_id']);
 }
 
 /**
@@ -221,7 +331,7 @@ function ws_keeper_facts_given_keep($job, $changes, $given)
         $facts = ($given === null) ? null : ws_keeper_facts_behind(ws_keeper_facts_jobs($job, array($change)));
 
         if (($facts !== null) && !array_diff_key(array_flip(array_map('json_encode', $facts)), $has)) {
-            $marks[(int) $change['id']] = ws_keeper_facts_marked($facts);
+            $marks[(int) $change['id']] = ws_keeper_facts_marked($facts) . ':' . ((ws_keeper_held_act($change) === 'publish') ? ws_keeper_facts_text_mark((string) $change['record_type'], (int) $change['record_id']) : '');
         }
     }
 

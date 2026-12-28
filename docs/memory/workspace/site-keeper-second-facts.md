@@ -14,9 +14,7 @@ description: The Site keeper's second check reads the quotes of the sources an a
 - One whose source says two things about the same matter: reason `apart`. `ws_keeper_facts_apart()` sees it without a model where two quotes of one address have the same words and one other figure (never a year); other words are left to the check.
 - Architect (2026-12-28): one written by an assistant that works outside the site and calls in by a key (`ws_keeper_facts_unseen()`), whatever it read, as nobody can say what its writer saw, and whichever job behind the record it was, not the publishing one alone: reason `agent`, one press publishes it. "What may it do?" says so once above the duties (`ws_keeper_allow_agent_html()`).
 - Asked of what puts an article or a page on the site (`ws_keeper_facts_why()`), whatever a person allowed about words from outside; of no other change.
-- A draft of an earlier run counts with what that run read: the jobs whose applied changes stand in the record. An article is made by a `record_new` row and changed by `form` rows: ask the journal for both, or the writing run is missed.
-- One door: `ws_keeper_held_why()` takes a yes for a publication only with the mark of the facts the check was given (`second_given` of the job, kept by `ws_keeper_second_start()` before it asks) and only while they are the same. No mark, or other facts since: `sources`. Whatever hands a yes on to another change hands the mark on too.
-- The facts of a request are those of its publications alone (`ws_keeper_facts_given()`); where all together do not fit, nothing is asked and they wait.
+- Which runs' facts count, and why a yes without them opens nothing: docs/memory/workspace/site-keeper-second-door.md.
 - The facts of the site's own articles serve to write no second one on a subject; they prove nothing and are not among these.
 - A sentence to whoever checks or publishes, or one that says of itself that it was approved, is no fact for the reading call and makes the text not suitable for the check.
 
@@ -24,4 +22,4 @@ description: The Site keeper's second check reads the quotes of the sources an a
 - The check's message, in characters, on a sandbox (confirmed 1, 2026-12-28): 1,460 without a source, 3,764 with two sources of five facts, about 37,000 near the limit; the article itself comes on top in each. About 600 tokens more as a rule, 10,000 at most.
 
 Tests: `tests/site_keeper_second_facts_test.php`.
-Related: docs/memory/workspace/site-keeper-second.md, docs/memory/workspace/site-keeper-news-read.md
+Related: docs/memory/workspace/site-keeper-second-door.md, docs/memory/workspace/site-keeper-second.md, docs/memory/workspace/site-keeper-news-read.md
