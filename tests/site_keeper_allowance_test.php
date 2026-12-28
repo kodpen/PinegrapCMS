@@ -405,6 +405,7 @@ function test_site_keeper_allowance_keeps_a_paused_duty_paused()
 		function ws_flow_graph_of($row) { return array("nodes" => array(array("kind" => "assist", "id" => $row["node"]))); }
 		function ws_flow_bin_write($flow) { $GLOBALS["binned"][] = $flow["id"]; }
 		$pdo->exec("CREATE TABLE ws_flows (id INTEGER, owner_id INTEGER, status TEXT, node TEXT)");
+		$pdo->exec("CREATE TABLE ws_scheduled_actions (id INTEGER, flow_id INTEGER, rules TEXT, status TEXT)");
 		foreach (array("d_a", "d_b", "d_c") as $n => $node) { db_q("INSERT INTO ws_flows VALUES (?, ?, ?, ?)", array($n + 1, PG_SITE_KEEPER_ID, "live", $node)); }
 		require $pg_dir . "/includes/workspace/site_keeper_duties.php";
 		function ws_keeper_plan($plan) { return $plan; }

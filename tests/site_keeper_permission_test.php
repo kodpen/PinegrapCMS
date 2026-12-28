@@ -597,7 +597,8 @@ function site_keeper_permission_test_sync($keeper = null)
 			function ws_flow_graph_of($row) { return array("nodes" => array(array("id" => $row["node"], "kind" => "assist"))); }
 			function ws_flow_bin_write($flow, $by) { \site_keeper_permission_test_sync("binned " . $flow["id"]); }
 			function ws_flow_pause_write($flow, $by) { \site_keeper_permission_test_sync("paused " . $flow["id"]); }
-			function ws_site_keeper_duty_write($viewer, $duty, $flow, $now) { \site_keeper_permission_test_sync("wrote " . $duty["key"] . " over " . ($flow["id"] ?? "none")); return ""; }');
+			function ws_site_keeper_duty_write($viewer, $duty, $flow, $now) { \site_keeper_permission_test_sync("wrote " . $duty["key"] . " over " . ($flow["id"] ?? "none")); return ""; }
+			function ws_site_keeper_wakes_sync($viewer, $plan, $now) { \site_keeper_permission_test_sync("wakes of " . implode(" ", array_column($plan["duties"] ?? array(), "key"))); return array(); }');
 	}
 
 	$now = $keeper;
@@ -614,13 +615,13 @@ function test_site_keeper_permission_is_what_the_flows_follow()
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
 	$keeper = site_keeper_permission_test_allowed(array(site_keeper_permission_test_duty()));
 
-	pg_assert_same(array('wrote a over 7', 'binned 8'), site_keeper_permission_test_sync($keeper));
+	pg_assert_same(array('wrote a over 7', 'binned 8', 'wakes of a'), site_keeper_permission_test_sync($keeper));
 
 	$proposed = site_keeper_permission_test_keeper(ws_keeper_permission_propose($keeper, site_keeper_permission_test_plan(array(site_keeper_permission_test_duty(), site_keeper_permission_test_duty(array('key' => 'b')))), 1, 1002));
-	pg_assert_same(array('wrote a over 7', 'binned 8'), site_keeper_permission_test_sync($proposed), 'a mere proposal makes no flow');
+	pg_assert_same(array('wrote a over 7', 'binned 8', 'wakes of a'), site_keeper_permission_test_sync($proposed), 'a mere proposal makes no flow');
 
 	$later = array('permission' => array('v' => 2) + $keeper['permission']) + $keeper;
-	pg_assert_same(array('binned 8', 'binned 7'), site_keeper_permission_test_sync($later), 'a text of another version allows no duty');
+	pg_assert_same(array('binned 8', 'binned 7', 'wakes of '), site_keeper_permission_test_sync($later), 'a text of another version allows no duty');
 }
 
 // "May change the site after reading from outside": no plan brings it, a

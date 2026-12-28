@@ -2324,6 +2324,7 @@
     "The Site keeper could not finish: {var:1}.": "Site bekçisinin bitiremedikleri: {var:1}.",
     "The Site keeper did not write today's digest.": "Bugünün özetini Site bekçisi yazmadı.",
     "The Site keeper did: {var:1}.": "Site bekçisinin yaptıkları: {var:1}.",
+    "The Site keeper does not wake": "Site bekçisi uyanmıyor",
     "The Site keeper does the daily work you give it by itself and writes to you about what it did.": "Site bekçisi verdiğiniz günlük işleri kendi başına yapar ve ne yaptığını size yazar.",
     "The Site keeper has changed in the meantime. Look again.": "Site bekçisi bu arada değişti. Yeniden bakın.",
     "The Site keeper has no report address, so nobody gets its mails.": "Site bekçisinin rapor adresi yok; bu yüzden e-postaları kimseye gitmiyor.",
