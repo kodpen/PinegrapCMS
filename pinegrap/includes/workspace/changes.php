@@ -270,7 +270,7 @@ function ws_change_types()
                 'gives_tickets'           => array('bool', 0, lang('Gives tickets'), 'gives_tickets'),
                 'access_when_paid'        => array('bool', 0, lang('Open when the order is paid'), 'access_when_paid'),
                 'proof_required'          => array('bool', 0, lang('Needs a proof before it is made'), 'proof_required'),
-                'withdrawal_exempt'       => array('enum', array('', 'made_to_order', 'perishable', 'sealed_hygiene', 'sealed_media', 'mixed', 'dated', 'digital', 'service_done',
+                'withdrawal_exempt'       => array('enum', array('', 'purchase', 'made_to_order', 'perishable', 'sealed_hygiene', 'sealed_media', 'mixed', 'dated', 'digital', 'service_done',
                     'urgent_repair', 'periodical', 'market_price', 'later_drinks', 'auction'), lang('Right of withdrawal'), 'withdrawal_exempt'),
                 'primary_weight_points'   => array('int', array(0, 4294967295), lang('Primary Weight Points'), 'primary_weight_points'),
                 'secondary_weight_points' => array('int', array(0, 4294967295), lang('Secondary Weight Points'), 'secondary_weight_points'),
@@ -6426,6 +6426,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
         $out = ws_order_money_told($rows, $out);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+
+    $out = ws_change_gone_told(ws_change_gone_ids($rows, $types), $out);
 
     // The steps of a chain: no card of one change decides about them.
     if (array_filter(array_column($rows, 'chain_id'))) {

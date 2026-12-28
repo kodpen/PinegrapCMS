@@ -2652,7 +2652,9 @@ function waf_rules()
         // - id: the end of the command, an option or an account ("; id 99812"
         //   is an order number);
         // - rm, cp: anything but a number ("; cp 28013 madrid", "; rm 204").
-        array('id' => 'rce-shell',    'cat' => 'rce', 'score' => 10,
+        // - the semicolon that ends an HTML entity is no separator
+        //   (waf_entity_copies()).
+        array('id' => 'rce-shell',    'cat' => 'rce', 'score' => 10, 'entities' => true,
               're'  => '/(?:&&|\$\(|`|%0[aA])\s*(?:ls|id|pwd|whoami|uname|wget|curl|nc|netcat|bash|sh|python|perl|ruby|chmod|chown|rm|mv|cp|nslookup|dig)[\d.]*(?:\s|$|[;|&`)])'
                      . '|(?:;|\|)\s*(?:'
                      . '(?:ls|pwd|whoami|uname|wget|nc|netcat|sh|chmod|chown|mv|nslookup)(?:\s|$|[;|&`)])'
@@ -3291,12 +3293,63 @@ function waf_scan_request()
 }
 
 /**
+ * The forms of a value a rule with the key 'entities' reads. A rich text
+ * editor writes an ampersand as &amp; and may write a letter as an entity;
+ * the semicolon that ends it is no character of the text.
+ *
+ * A value holding a well-formed entity is replaced by two copies, each entity
+ * decoded once:
+ * - every entity stands as its character;
+ * - only a separator does (an ampersand, a semicolon, a bar, a backtick, a
+ *   dollar sign); any other entity keeps its ampersand and name and loses the
+ *   closing semicolon alone, so whatever else the value holds is read as it
+ *   was sent.
+ *
+ * An entity for a line feed, one that is not well formed and one that names
+ * no character keep their semicolon in both.
+ *
+ * @param array $values
+ * @return array
+ */
+function waf_entity_copies(array $values)
+{
+    $copies = array();
+
+    foreach ($values as $value) {
+        if (strpos($value, '&') === false) {
+            $copies[] = $value;
+            continue;
+        }
+
+        foreach (array(true, false) as $every) {
+            $copy = @preg_replace_callback('/&(?:#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[a-zA-Z][a-zA-Z0-9]{1,31});/', function ($match) use ($every) {
+                $character = html_entity_decode($match[0], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+                if (($character === $match[0]) || (strpbrk($character, "\r\n") !== false)) {
+                    return $match[0];
+                }
+
+                if ($every || (strpbrk($character, '&;|`$') !== false)) {
+                    return $character;
+                }
+
+                return substr($match[0], 0, -1) . "\x01";
+            }, $value);
+
+            $copies[] = is_string($copy) ? $copy : $value;
+        }
+    }
+
+    return array_values(array_unique($copies));
+}
+
+/**
  * Run the rule set over one value and add its hits to $result.
  *
  * $name is the target as waf_collect_targets() names it (BODY:message,
  * ARGS:q, REQUEST_URI); its prefix decides which scoped rules apply. A rule's
  * 'unless' pattern, when it matches the whole value, lets that rule pass the
- * value by. In a form field a rule reads past the honest mentions of
+ * value by; its 'entities' key has it read waf_entity_copies() of the value. In a form field a rule reads past the honest mentions of
  * waf_honest_mentions(), but only while nothing else in the value is refused
  * or suspected: beside another sign each mention counts in full.
  *
@@ -3339,7 +3392,14 @@ function waf_scan_value($name, $value, array &$result)
             continue;
         }
 
-        foreach ($variants as $variant) {
+        if (!empty($rule['entities'])) {
+            $entity_variants = isset($entity_variants) ? $entity_variants : waf_entity_copies($variants);
+            $read_variants = $entity_variants;
+        } else {
+            $read_variants = $variants;
+        }
+
+        foreach ($read_variants as $variant) {
             if (isset($rule['unless']) && (@preg_match($rule['unless'], $variant) === 1)) {
                 continue;
             }
@@ -3356,7 +3416,7 @@ function waf_scan_value($name, $value, array &$result)
 
             // Every form of the value has to read as honest, not only the
             // one that matched first.
-            foreach ($honest ? $variants : array() as $read) {
+            foreach ($honest ? $read_variants : array() as $read) {
                 $left = $form_text ? waf_read_past($rule['id'], $read, $decoded !== $value, $result['mentions_left']) : $read;
 
                 if (@preg_match($rule['re'], $left) !== 0) {

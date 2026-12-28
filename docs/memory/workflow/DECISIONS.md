@@ -1184,6 +1184,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-433.md: Does the update renew the year on pages already saved?
 - decisions-made-product-433.md: Do a kept page and an exported page follow the year?
 - decisions-made-product-433.md: What does a person's Dismiss of a Site keeper's change hold? (architect, 2026-12-28, #22743)
+- decisions-made-product-434.md: What becomes of an assistant's change whose record lies in the Recycle Bin? (architect, 2026-12-28)
+- decisions-made-product-434.md: What does the customer's list of orders say of an order that owes less than its total? (architect, 2026-12-28)
+- decisions-made-product-434.md: May a flow name what an order still owes? (architect, 2026-12-28)
+- decisions-made-product-434.md: What does the invoice's e-mail say of a paid order whose invoice waits for the receipt? (architect, 2026-12-28)
+- decisions-made-product-435.md: Which reads leave the Site keeper's right to publish after reading the web standing? (architect, 2026-12-28, #22748)
+- decisions-made-product-435.md: Does a receipt on an exchange order's invoice pay the order's difference? (architect, 2026-12-28)
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
@@ -3726,6 +3732,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
 - workspace/site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate
+- workspace/site-keeper-after-web.md: The Site keeper's right "Publishes after reading the web" (site_keeper_after_web.php): one new article or page a run, what else waits, how the draft is published in the same run, the quiet hours
 - workspace/site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it
 - workspace/site-keeper-alone-list.md: The single changes a Site keeper's duty makes by itself after words from outside (site_keeper_alone_list.php): kind, field, allowed values; how it is checked and asked again
 - workspace/site-keeper-alone.md: The Site keeper's run without a person: what it applies by itself, the guard right before the write, words from outside, the record lock, the name on every row it writes, what is not covered
@@ -3754,6 +3761,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail
 - workspace/site-keeper-tell.md: What a run of the Site keeper tells at once (site_keeper_tell.php): the closing answer's yes and its lines of codes, what the site adds itself, the wait for the second check, the mail of a failed run
 - workspace/site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos
+- workspace/site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, at most 20 a duty, what a run that read from outside does not propose
 - workspace/site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go
 - workspace/source-picture.md: "A job takes a picture from a page it read: the tick at a listed source, the guards, the source line written by code, what Undo takes"
 - workspace/support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box

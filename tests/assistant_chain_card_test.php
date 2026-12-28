@@ -445,3 +445,44 @@ JS
 	pg_assert_same(1, $out['later']);
 	pg_assert_same(1, $out['over']);
 }
+
+// A step whose record is gone is off and is left out by the press; the
+// others are still applied.
+function test_assistant_chain_card_a_step_whose_record_is_gone()
+{
+	$out = assistant_chain_card_test_page(array(pg_test_chain_card(array(), 'waiting', array(2 => array('gone' => true, 'warning' => 'The record is gone.')))), <<<'JS'
+var node = window.pgAssistantChain.card(cards[0], given);
+out.words = words(node);
+out.ticks = ticks(node).map(function (one) { return [!!one.checked, !!one.disabled]; });
+out.text = node.textContent;
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('Apply 1 step', 'Dismiss'), $out['words']);
+		pg_assert_same(array(array(true, false), array(false, true)), $out['ticks']);
+		pg_assert_contains('The record is gone.', $out['text']);
+	}
+}
+
+// The press starts at the first step that can still run; with none left only
+// Dismiss is offered.
+function test_assistant_chain_card_stands_at_the_first_step_that_can_run()
+{
+	$ran = assistant_chain_card_test_scene('
+propose(array(array("type" => "order", "id" => 7, "fields" => array("title" => "B")), array("type" => "visit", "action" => "create", "fields" => array("title" => "V", "order" => 7))));
+$cards = $GLOBALS["cards"];
+$told = function ($gone) use ($cards) {
+	return ws_change_chain_card($GLOBALS["reader"], 1, array_map(function ($entry) use ($gone) {
+		return in_array($entry["id"], $gone, true) ? array("record_gone" => true, "chain" => array_diff_key($entry["chain"], array("may" => 1))) + $entry : $entry;
+	}, $cards(array(9))[9]));
+};
+return array($told(array(1)), $told(array(1, 2)));');
+
+	if ($ran !== null) {
+		list($one, $both) = $ran['out'];
+		pg_assert_same(array(true, array(true, false)), array($one['can_apply'], array_column($one['steps'], 'gone')));
+		pg_assert_same('The record is gone.', $one['steps'][0]['warning']);
+		pg_assert_same(array(false, true), array($both['can_apply'], $both['can_leave']));
+	}
+}

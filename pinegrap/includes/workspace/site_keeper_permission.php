@@ -127,6 +127,12 @@ function ws_keeper_plan_over($allowed, $plan)
             $duty['notes'][] = array('code' => 'person', 'about' => 'outside_texts');
         }
 
+        // Who gives the right to publish hears of it at once; the summary is
+        // theirs to choose afterwards.
+        foreach (array('publish', 'after_web') as $key) {
+            $duty['report'] = ($duty[$key] && (!$was || !$was[$key])) ? 'at_once' : $duty['report'];
+        }
+
         // A person's figure too, never the plan's.
         $duty['publish_day'] = $was ? $was['publish_day'] : 1;
 
@@ -149,7 +155,7 @@ function ws_keeper_plan_over($allowed, $plan)
  *                    the level it goes down to), and lists of what goes:
  *                    tier3, reads, web, alone (names), mcp (server ids), wakes (positions);
  *                    touch (lines put back);
- *                    publish, outside_texts and web_search as true; report_to a list of
+ *                    publish, after_web, at_night, outside_texts and web_search as true; report_to a list of
  *                    addresses and report_channel true for the keeper's own
  * @return array ws_keeper_plan()
  */
@@ -189,7 +195,7 @@ function ws_keeper_plan_narrow($plan, $off)
             $duty['pictures'] = array_diff($duty['pictures'], ws_keeper_texts($less['pictures'] ?? null));
         }
 
-        foreach (array('publish', 'outside_texts', 'web_search') as $key) {
+        foreach (array('publish', 'after_web', 'at_night', 'outside_texts', 'web_search') as $key) {
             $duty[$key] = $duty[$key] && empty($less[$key]);
         }
 

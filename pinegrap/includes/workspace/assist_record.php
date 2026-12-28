@@ -279,6 +279,10 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'away') {
+                return array('text' => lang('Not done: after a reading from outside nothing is taken away from visitors'), 'detail' => array());
+            }
+
             if ((string) ($values['why'] ?? '') === 'full') {
                 return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
             }
@@ -304,6 +308,11 @@ function ws_assist_record_sentence($line, $context)
             // A second article on a subject (site_keeper_articles.php).
             if ((string) ($values['why'] ?? '') === 'twin') {
                 return array('text' => lang('Refused: the site has an article on this subject'), 'detail' => array((string) ($values['what'] ?? '')));
+            }
+
+            // On a subject it wrote on before (site_keeper_twins.php).
+            if ((string) ($values['why'] ?? '') === 'own_twin') {
+                return array('text' => lang('Refused: it wrote on this subject before, and that one waits'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
             }
 
             // A claim of the Site keeper that rests on nothing its run read.
