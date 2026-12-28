@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 
 // The kinds of the catalogue the tests need, whatever the test site has on.
 function site_keeper_plan_test_types()
@@ -410,8 +411,8 @@ function test_site_keeper_plan_estimate_counts_the_heaviest_day()
 
 	$guess = site_keeper_plan_test_one(array('areas' => array('records' => 'read')));
 	pg_assert_true($guess['guess'], 'no figure given is a guess');
-	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, $guess['tokens_run'], 'the site\'s');
-	pg_assert_false(site_keeper_plan_test_one(array('areas' => array('records' => 'read'), 'tokens' => 45000))['guess'], 'the assistant\'s own is not');
+	pg_assert_same(WS_KEEPER_DUTY_TOKENS, $guess['tokens_run'], 'the site\'s');
+	pg_assert_false(site_keeper_plan_test_one(array('areas' => array('records' => 'read'), 'tokens' => 60000))['guess'], 'the assistant\'s own is not');
 }
 
 // The assistant cannot know what the site sends with each turn: its own low
@@ -422,12 +423,12 @@ function test_site_keeper_plan_a_low_figure_of_the_assistant_is_raised()
 	$event = array(array('type' => 'event', 'event' => 'order.created'));
 	$counts = array('counts' => array('order' => 5000, 'comment' => 30, 'product' => 27, 'page' => 4, 'contact' => 3), 'run' => array('records' => 50, 'tokens' => 100000));
 	$cases = array(
-		'watch_security' => array(2000, array(), array(), $at, 20000),
-		'watch_site'     => array(2000, array(), array(), $at, 20000),
+		'watch_security' => array(2000, array(), array(), $at, 45000),
+		'watch_site'     => array(2000, array(), array(), $at, 45000),
 		'orders'         => array(6000, array(), array('order'), $at, 100000),
 		'comments'       => array(4000, array('comments' => 'propose'), array(), $at, 75000),
 		'catalogue'      => array(5000, array('products' => 'propose'), array(), $at, 67500),
-		''               => array(1, array(), array('contact'), $at, 20000),
+		''               => array(1, array(), array('contact'), $at, 45000),
 	);
 
 	foreach ($cases as $ready => $case) {
@@ -438,7 +439,7 @@ function test_site_keeper_plan_a_low_figure_of_the_assistant_is_raised()
 		pg_assert_true($duty['guess'], 'the figure is the site\'s');
 	}
 
-	pg_assert_same(20000, site_keeper_plan_test_one(array('reads' => array('order'), 'wakes' => $event, 'tokens' => 900), 'On a new order.', $counts)['tokens_run'], 'an event is about one record');
+	pg_assert_same(45000, site_keeper_plan_test_one(array('reads' => array('order'), 'wakes' => $event, 'tokens' => 900), 'On a new order.', $counts)['tokens_run'], 'an event is about one record');
 	pg_assert_same(90000, site_keeper_plan_test_one(array('areas' => array('products' => 'propose'), 'tokens' => 90000), 'Look.', $counts)['tokens_run'], 'a higher one of its own stands');
 }
 
@@ -533,7 +534,43 @@ function test_site_keeper_plan_guesses_a_run_by_the_records_it_opens()
 
 	pg_assert_same(100000, $guess('at', array('order'), array('order' => 5000)), 'never over what a run may take');
 	pg_assert_same(30 * WS_KEEPER_RECORD_TOKENS, $guess('at', array('order', 'comment'), array('order' => 30, 'comment' => 4, 'page' => 5000)), 'of what it reads');
-	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, $guess('at', array('order'), array('order' => 6)), 'a small site keeps the least');
-	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, $guess('event', array('order'), array('order' => 5000)), 'an event is about one record');
-	pg_assert_same(WS_KEEPER_RUN_TOKENS_GUESS, ws_keeper_tokens_guess(array(), array(), array(), array()));
+	pg_assert_same(WS_KEEPER_DUTY_TOKENS, $guess('at', array('order'), array('order' => 6)), 'a small site keeps the least');
+	pg_assert_same(WS_KEEPER_DUTY_TOKENS, $guess('event', array('order'), array('order' => 5000)), 'an event is about one record');
+	pg_assert_same(WS_KEEPER_DUTY_TOKENS, ws_keeper_tokens_guess(array(), array(), array(), array()));
+}
+
+// Each ready duty's own figure, and what of the shipped day the watch leaves.
+function test_site_keeper_plan_each_ready_duty_has_its_own_figure()
+{
+	$tokens = ws_keeper_ready_tokens();
+	pg_assert_same(array_keys(ws_keeper_ready_duties()), array_keys($tokens), 'one row each');
+	pg_assert_same(array(), array_filter($tokens, function ($one) { return !is_int($one) || ($one < WS_KEEPER_RUN_TOKENS_MIN); }));
+	pg_assert_same(array(45000, 45000), array(WS_KEEPER_DUTY_TOKENS, $tokens['watch_security']));
+
+	$order = array(array('type' => 'at'));
+	pg_assert_same(array(30000, 52000), array(ws_keeper_tokens_guess($order, array(), array(), array(), 30000), ws_keeper_tokens_guess($order, array(), array(), array(), 52000)), 'its own row, lower or higher than the least');
+	pg_assert_contains('ws_keeper_ready_tokens()[$ready]', pg_test_function_source('ws_keeper_duty_check'));
+}
+
+function test_site_keeper_plan_the_watch_fits_the_day_beside_a_writing_duty()
+{
+	$share = (int) (WS_KEEPER_DAY_TOKENS * 30 / 100);
+	$duty = function ($wake, $tokens) {
+		return array('key' => 'k' . $tokens . $wake['every'], 'can' => true, 'tokens_run' => $tokens, 'wakes' => array($wake + array('type' => 'at', 'days' => array(1), 'time' => '10:00')));
+	};
+	$fits = function ($duties) use ($share) {
+		return array_column(ws_keeper_plan_estimate(ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'duties' => $duties)), $share)['duties'], 'fits');
+	};
+	$watch = function ($every) use ($duty) {
+		return $duty(array('repeat' => 'hourly', 'every' => $every), 45000);
+	};
+	$blog = $duty(array('repeat' => 'weekly', 'every' => 1), 100000);
+
+	foreach (array('watch_site', 'watch_security') as $key) {
+		pg_assert_same(0, strpos(ws_keeper_ready_duties()[$key]['text'], 'Every six hours, '), $key);
+	}
+
+	pg_assert_same(300000, $share);
+	pg_assert_same(array(true, true), $fits(array($watch(6), $blog)), 'the watch as it ships, and a blog post at the most a run takes');
+	pg_assert_same(array(false, true), $fits(array($watch(1), $blog)), 'an hourly one is said not to fit');
 }

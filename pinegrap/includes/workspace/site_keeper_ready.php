@@ -17,6 +17,29 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/** Tokens a run is reckoned with at the least, and where nothing tells better: a whole run of "Watch security" took 41,350 (site-keeper-ceilings.md). */
+define('WS_KEEPER_DUTY_TOKENS', 45000);
+
+/**
+ * The least a run of each ready duty is reckoned with. The figure of a run
+ * that was measured with a real model goes here, in the duty's own row. Pure.
+ *
+ * @return int[] ready duty => tokens
+ */
+function ws_keeper_ready_tokens()
+{
+    return array(
+        'watch_site'     => WS_KEEPER_DUTY_TOKENS,
+        'watch_security' => WS_KEEPER_DUTY_TOKENS,
+        'orders'         => WS_KEEPER_DUTY_TOKENS,
+        'comments'       => WS_KEEPER_DUTY_TOKENS,
+        'forms'          => WS_KEEPER_DUTY_TOKENS,
+        'blog'           => WS_KEEPER_DUTY_TOKENS,
+        'news'           => WS_KEEPER_DUTY_TOKENS,
+        'catalogue'      => WS_KEEPER_DUTY_TOKENS,
+    );
+}
+
 /**
  * The ready duties, in the order they are offered. Pure but for lang().
  *
@@ -28,12 +51,12 @@ function ws_keeper_ready_duties()
         'watch_site' => array(
             'icon'  => 'bi-activity',
             'label' => lang('Watch the site'),
-            'text'  => lang('Every hour, look at the site\'s alerts, its backups, its scheduled jobs and the pages visitors asked for and did not find. Tell me at once when something is wrong. Change nothing.'),
+            'text'  => lang('Every six hours, look at the site\'s alerts, its backups, its scheduled jobs and the pages visitors asked for and did not find. Tell me at once when something is wrong. Change nothing.'),
         ),
         'watch_security' => array(
             'icon'  => 'bi-shield-check',
             'label' => lang('Watch security'),
-            'text'  => lang('Every hour, look at the site\'s security alerts, what the firewall counted, the sign-ins and the refused sign-ins, the last result of the file integrity check and whether a software update is waiting. Tell me at once when something is unusual. Change nothing.'),
+            'text'  => lang('Every six hours, look at the site\'s security alerts, what the firewall counted, the sign-ins and the refused sign-ins, the last result of the file integrity check and whether a software update is waiting. Tell me at once when something is unusual. Change nothing.'),
         ),
         'orders' => array(
             'icon'  => 'bi-bag-check',

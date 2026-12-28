@@ -432,7 +432,7 @@ function test_site_keeper_news_the_person_lists_the_addresses()
 	$tokens = function ($ready, $web) use ($entry, $lists) {
 		return ws_keeper_plan_check(array('duties' => array(array('duty' => 1, 'tokens' => 20000, 'web' => $web) + $entry)), array(array('key' => 'a', 'ready' => $ready, 'text' => 'Write from https://paper.example/ a post.', 'sources' => $web)), $lists, 'ai')['duties'][0]['tokens_run'];
 	};
-	pg_assert_same(array(26000, 26000, 20000, 20000), array($tokens('news', array('https://paper.example/')), $tokens('blog', array('https://paper.example/')), $tokens('blog', array()), $tokens('', array('https://paper.example/'))), 'a reading call for each address is in the estimate');
+	pg_assert_same(array(51000, 51000, 45000, 45000), array($tokens('news', array('https://paper.example/')), $tokens('blog', array('https://paper.example/')), $tokens('blog', array()), $tokens('', array('https://paper.example/'))), 'a reading call for each address is in the estimate');
 
 	$none = ws_keeper_plan_check(array('duties' => array(array('duty' => 1) + $entry)), array(array('sources' => array()) + $input[0]), $lists, 'ai')['duties'][0];
 	pg_assert_same(array(array(), false, array(lang('It has no address to follow.'))), array($none['web'], $none['can'], $none['cannot']));

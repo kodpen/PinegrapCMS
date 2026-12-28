@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_alone_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
 
 /** The shape of a plan; one of another version is no plan. */
 define('WS_KEEPER_PLAN_VERSION', 1);
@@ -47,9 +48,8 @@ define('WS_KEEPER_KEY_MAX', 30);
 define('WS_KEEPER_CANNOT_MAX', 5);
 define('WS_KEEPER_NOTES_MAX', 60);
 
-/** Tokens a run: the least counted, and the guess when the assistant gives none (the most is the box's). */
+/** Tokens a run: the least a plan may hold (the most is the box's); where the assistant gives none, WS_KEEPER_DUTY_TOKENS. */
 define('WS_KEEPER_RUN_TOKENS_MIN', 1000);
-define('WS_KEEPER_RUN_TOKENS_GUESS', 20000);
 
 /** Tokens a record opened in a run, for a duty over a list: how it was measured stands in site-keeper-ceilings.md. */
 define('WS_KEEPER_RECORD_TOKENS', 2500);
@@ -334,7 +334,7 @@ function ws_keeper_duty($duty)
         'web_search' => (($duty['web_search'] ?? null) === true),
         'mcp'     => array(),
         'report'  => (($duty['report'] ?? '') === 'at_once') ? 'at_once' : 'summary',
-        'tokens_run' => max(WS_KEEPER_RUN_TOKENS_MIN, min(WS_ASSIST_TOKENS_MAX, ws_scheduled_draft_int($duty['tokens_run'] ?? 0) ?: WS_KEEPER_RUN_TOKENS_GUESS)),
+        'tokens_run' => max(WS_KEEPER_RUN_TOKENS_MIN, min(WS_ASSIST_TOKENS_MAX, ws_scheduled_draft_int($duty['tokens_run'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS)),
         'guess'      => (($duty['guess'] ?? true) !== false),
         'events_day' => max(1, min(WS_KEEPER_EVENTS_DAY_MAX, ws_scheduled_draft_int($duty['events_day'] ?? 0) ?: WS_KEEPER_EVENTS_DAY_GUESS)),
         'runs_day'   => max(0, ws_scheduled_draft_int($duty['runs_day'] ?? 0)),
@@ -757,14 +757,15 @@ function ws_keeper_news_duty($checked, $sources, $pictures = array())
  * @param string[] $kinds  ws_keeper_news_of()
  * @param array    $counts kind => records on the site
  * @param array    $most   records and tokens a run may take
+ * @param int      $least  the figure of its row in ws_keeper_ready_tokens()
  * @return int
  */
-function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most)
+function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most, $least = WS_KEEPER_DUTY_TOKENS)
 {
     $timed = in_array('at', array_column($wakes, 'type'), true);
     $records = $timed ? min((int) ($most['records'] ?? 0), (int) max(array_merge(array(0), array_values(array_intersect_key($counts, array_flip($kinds)))))) : 0;
 
-    return max(WS_KEEPER_RUN_TOKENS_GUESS, min((int) ($most['tokens'] ?? 0), $records * WS_KEEPER_RECORD_TOKENS));
+    return max((int) $least, min((int) ($most['tokens'] ?? 0), $records * WS_KEEPER_RECORD_TOKENS));
 }
 
 /**
@@ -1007,7 +1008,7 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
 
     $tokens = ws_scheduled_draft_int($entry['tokens'] ?? 0);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
-    $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array());
+    $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array(), ws_keeper_ready_tokens()[$ready] ?? WS_KEEPER_DUTY_TOKENS);
     // The assistant cannot know what the site sends with every turn (its
     // instructions, the tools, the notebook): a figure under the guess is none.
     $tokens = ($tokens < $guess) ? 0 : $tokens;

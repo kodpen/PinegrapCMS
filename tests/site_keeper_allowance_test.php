@@ -171,12 +171,12 @@ function test_site_keeper_allowance_share_is_taken_from_a_number()
 
 function test_site_keeper_allowance_ceiling_is_tied_to_the_duty()
 {
-	pg_assert_same(60000, ws_keeper_run_ceiling(20000, 100000), 'three times the estimate');
+	pg_assert_same(150000, ws_keeper_run_ceiling(50000, 400000), 'three times the estimate');
 	pg_assert_same(100000, ws_keeper_run_ceiling(50000, 100000), 'at most the setting');
 	pg_assert_same(150000, ws_keeper_run_ceiling(150000, 100000), 'never below the estimate');
 	pg_assert_same(100000, ws_keeper_run_ceiling(0, 100000), 'no estimate');
-	pg_assert_same(60000, ws_keeper_run_ceiling(2000, 100000), 'a duty allowed with a low figure gets through as well');
-	pg_assert_same(30000, ws_keeper_run_ceiling(2000, 30000), 'and keeps to the setting');
+	pg_assert_same(array(135000, 135000), array(ws_keeper_run_ceiling(2000, 400000), ws_keeper_run_ceiling(20000, 400000)), 'a duty allowed with a low figure gets through as well');
+	pg_assert_same(60000, ws_keeper_run_ceiling(2000, 60000), 'and keeps to the setting');
 	pg_assert_same(array('day_tokens' => 1000000, 'run_tokens' => 100000), ws_keeper_allowance_settings(null));
 	pg_assert_same(array('day_tokens' => 10000, 'run_tokens' => 10000000), ws_keeper_allowance_settings(array('day_tokens' => 1, 'run_tokens' => '99999999999')));
 }
@@ -250,7 +250,7 @@ function test_site_keeper_allowance_counts_an_agents_runs_by_the_estimate()
 	}
 
 	pg_assert_same(500, $out['checked'], 'the second check of its changes runs on the site\'s own assistant and is counted');
-		pg_assert_same(array('setting', 300000, 27000), $out['day']);
+		pg_assert_same(array('setting', 300000, 52000), $out['day']);
 	pg_assert_contains('cannot count what the agent uses', $out['said']);
 	pg_assert_same('unread', $out['gone'], 'an agent that is gone starts nothing');
 }
@@ -303,8 +303,8 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 		$state = array("proposals" => array("changes" => array(1, 2)));
 		$ends = function ($id, $steps = 2) use ($state) { return ws_assist_turn_ends(array("assist_job_id" => $id, "message_id" => 0), $state, $steps, 12); };
 		$set = array("config" => json_encode(array("token_budget" => 20000)));
-		$out["under"] = $ends(job(time(), 59999, $set));
-		$id = job(time(), 60000, $set + array("finished_at" => 5));
+		$out["under"] = $ends(job(time(), 99999, $set));
+		$id = job(time(), 100000, $set + array("finished_at" => 5));
 		foreach (array(array("page", 4, "Home"), array("page", 9, "About")) as $n => $item) { db_q("INSERT INTO ws_assist_items (job_id, record_type, record_id, title, position) VALUES (?, ?, ?, ?, ?)", array_merge(array($id), $item, array($n))); }
 		$out["over"] = $ends($id); $out["said"] = $delivered; $out["stood"] = ws_keeper_stood_last("a");
 		$out["person"] = array($ends(job(time(), 60000, array("actor_id" => 7) + $set)), $ends(job(time(), 900000, array("actor_id" => 7))));
@@ -317,8 +317,8 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 	}
 
 	pg_assert_same(array(false, true), array($out['under'], $out['over']));
-	pg_assert_same(array(array('It stopped at its ceiling of 60.000 tokens; it had spent 60.000. Records it had opened: 2, the last one “About”. Changes it proposed: 2.', 2)), $out['said']);
-	pg_assert_same(array('ended_at' => 5, 'why' => 'ceiling', 'ceiling' => 60000, 'spent' => 60000, 'looked' => 2, 'changes' => 2, 'at' => 'page:9', 'title' => 'About'), $out['stood']);
+	pg_assert_same(array(array('It stopped at its ceiling of 100.000 tokens; it had spent 100.000. Records it had opened: 2, the last one “About”. Changes it proposed: 2.', 2)), $out['said']);
+	pg_assert_same(array('ended_at' => 5, 'why' => 'ceiling', 'ceiling' => 100000, 'spent' => 100000, 'looked' => 2, 'changes' => 2, 'at' => 'page:9', 'title' => 'About'), $out['stood']);
 	pg_assert_same(array(true, false), $out['person'], 'a person\'s box keeps its own budget, and none is none');
 	pg_assert_same(array(true, array(array('The Site keeper used its share of the day\'s tokens. It had opened no record yet.', 2)), 'share'), $out['share']);
 	pg_assert_same(null, $out['last']);
