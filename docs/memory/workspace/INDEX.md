@@ -248,6 +248,7 @@
 - assistant-give-up-explanation.md: An assistant's explanation of why it gave a request up (fail) reaches the person whole; only the column ws_ai_requests.error is cut, at a word's end (#21929)
 - assistant-hundredfold-refused.md: A flow's condition a hundred times the sum the person named ("40000" for "400 TL"), or a sum sent converted already, is refused; how a refusal names the unit of each setting
 - assistant-hundredth-refused.md: A proposed amount that is a hundredth of the sum the person wrote (400 for "400 TL", 31 for "fiyatı 31 yap") is refused: what counts as a sum, what passes, one currency, a job
+- assistant-hundredth-words.md: Which words and dates beside a sum count as a figure in the check for a hundredth ("on" as ten or as the English preposition, "bir güncelleme", "at 9", "5 January"), and what each lets pass
 - assistant-invoice-read-order-waits.md: An assistant reading a sales invoice, or told a talk that named one, learns that its order waits for the payment (order_waiting), so no till is asked for (#22300, #22406, #22498)
 - assistant-job-goes-on.md: A job that goes on by itself after "Apply all" or "For this job" under a leave: when, what stops it and the sentence it says, why two tabs start one round, "Go on" without a leave
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
@@ -398,6 +399,7 @@
 - assistant-use-what-counts.md: What "Use by person" counts as a person's request and what it leaves out: proposals, wakes no person caused, an agent woken by the answer to its question (#21041)
 - assistant-walk-2026-12-26.md: A walk of ten turns with Pinegrap AI in the panel's Ask the assistant on the trial site (2026-12-26): what it did right, the faults seen, and which plan holds each
 - assistant-watch-looks-back-hunt.md: Bug hunt (2026-12-28, #22541) of "Watch my screen", a page read as a visitor and an assistant's look at what it made: mended, read clean, left
+- assistant-weekdays-told.md: The day of the week beside each date Pinegrap AI reads of events, bookings, plan items and tasks (ai_times.php), so that the model does not work it out; what applications keep, how a new kind is added
 - assistant-whole-task.md: A task whole in one proposal (AA4): checklist, labels, column, due time, estimate, fields, refs, blocked_by of a new task; several items added or ticked in one change; which item a text names; Undo
 - assistant-windows-list.md: The one list of the windows a person asks an assistant in and the tool groups each offers, for Pinegrap AI and for Claude; a missing group is a row with its reason; what the test finds [decision: here]
 - assistant-work-list-true-rows.md: What a proposing call leaves on the work list of an assistant's answer: "Prepared a proposal" only where one was, "Proposal not made" for a refused one, no row for rules (#22588)
@@ -650,6 +652,7 @@
 - flow-web-address-after-takeover.md: A flow taken over asks once, before it goes live, whether the web address its owner before knew is renewed or kept; its outside address boxes carry a line: the mark, the window, the API [decision: here]
 - flow-web-start-hunt.md: Bug hunt of the flow start box "When a web address is called" (flow_start.php, includes/workspace/flow_web_start.php): what was fixed in #16838 and what was checked and holds
 - flow-whatsapp-box-hunt.md: Bug hunt of the flow Send a WhatsApp message box (2026-12-19): a run's reason that named SMS, the fallback e-mail blamed on a missing address; what read clean, what was left
+- flow-write-post-box-hunt.md: Bug hunt of the flow box "Write a post" (kind write_post, flow_post_box.php), 2026-12-28: what was looked at, what was fixed, what was left
 - flows-a-year-hunt.md: Bug hunt of automation flows after a year in use (2026-12-23): starts that were lost, people and records gone, failures by the hundred, what is kept; what was fixed, read clean, left
 - form-card-file-and-signature.md: The card of a tagged form submission and {{form_fields}}: when "(file attached)" and "(signed)" are written for a file upload or signature field, and when the field is left out
 - forward-quick-edit-hunt.md: Bug hunt (2026-12-22) of messages chosen together (forward.php) and the record drawer's quick edit (quick_edit.php): eight faults fixed, what read clean, what was left
@@ -968,6 +971,7 @@
 - site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it [decision: decisions-made-product-423.md, decisions-made-product-424.md]
 - site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant [decision: here]
 - site-keeper-page-mending-run.md: A run of the duty "Mend the pages": what read_stuck_pages tells, why only words of the page's own design, how a cause is named, where "Not verified" is kept
+- site-keeper-page-template.md: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo [decision: here]
 - site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week [decision: here]
 - site-keeper-plan-question.md: How the Site keeper's assistant is asked for its plan (site_keeper_plan_ask.php), who answers, what the question may hold, and what a changed plan asks a person again (site_keeper_plan_difference.php)
 - site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate [decision: here]
@@ -1674,8 +1678,9 @@
 - workspace-flows-whatsapp-box.md: Flows' Send a WhatsApp message box (kind whatsapp, WA7 #9372): an approved template, variables v1-v20 with values, the e-mail in its place; the event whatsapp.received [decision: decisions-made-product-48.md]
 - workspace-flows-window-bar.md: The flow window's top bar (drawBar(), flow-window FW1): the flow at the left, Canvas / List in the middle, the tools, Run and Publish at the right, Pause in ⋯; look A recipes, narrow widths [decision: decisions-made-workspace-20.md]
 - workspace-flows-words.md: Flows words (FF4): an e-mail box's line leads with its subject, Run names tasks only with a task box, a start card drops a line repeating its title
-- workspace-flows-write-post-box.md: The flow box "Write a post" (kind write_post, flow_post_box.php): settings, rights, what the model reads and answers, draft or live, one post a run
+- workspace-flows-write-post-box.md: The flow box "Write a post" (kind write_post, flow_post_box.php): settings, rights, draft or live, one post a run
 - workspace-flows-write-post-canvas.md: The flow box "Write a post" on the canvas (palette, form, problems, Try, catalogues) and its switch "Publish without asking", which no assistant or connection turns on or off
+- workspace-flows-write-post-model.md: What the flow box "Write a post" sends the model (fields, choices, formats, newest posts, values as data) and what of its answer is read
 - workspace-flows-write-post-no-place.md: What the flow box "Write a post" says when its "Where" list is empty or its place is gone: the reason, the way out, the first line of a draft's note
 - workspace-folders-kept-from-bin.md: The folders the Workspace keeps files in (Workspace, Notes, a channel's, a note's) are not binned or deleted; one already in the Recycle Bin is taken out when a file is written [decision: decisions-made-product-294.md]
 - workspace-followups-callers.md: Who opens a Workspace follow-up besides the customer card (ERP jobs, Content review, prototype comments, Hot Contacts, survey scores), as whom, where, with $once or not
