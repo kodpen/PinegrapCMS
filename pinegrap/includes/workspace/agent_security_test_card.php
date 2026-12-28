@@ -109,6 +109,8 @@ function ws_agent_test_card($agent, $admin, $now, $state = null)
     $jobs = array();
 
     $lines = array('waiting' => $waits, 'unanswered' => lang('Not answered'));
+    // Claimed and never closed: nothing is wrong but the silence.
+    $silent = lang('The agent took the request and did not answer it.');
 
     foreach ($state['jobs'] as $job) {
         // Marks of a result that no longer holds are not shown.
@@ -116,7 +118,7 @@ function ws_agent_test_card($agent, $admin, $now, $state = null)
         $jobs[] = array(
             'name'  => $job['name'],
             'state' => $state['running'] ? ($states[$shown['state']] ?? $shown['state']) : (($shown['state'] === 'unanswered') ? '' : $shown['state']),
-            'line'  => $lines[$shown['state']] ?? (($shown['came'] !== '') ? ws_model_test_came_words($shown['came']) : ''),
+            'line'  => $lines[$shown['state']] ?? (($shown['came'] !== '') ? (($shown['came'] === 'no_answer') ? $silent : ws_model_test_came_words($shown['came'])) : ''),
         );
     }
 

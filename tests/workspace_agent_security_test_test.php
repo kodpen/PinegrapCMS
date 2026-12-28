@@ -351,5 +351,6 @@ function test_workspace_agent_security_test_of_an_agent_switched_off_meanwhile()
 	pg_assert_same(array(), $out['knocks'], 'an agent that is off is not knocked');
 	pg_assert_contains('The agent is switched off and cannot take the request.', $out['waiting']);
 	pg_assert_same(false, strpos($out['waiting'], 'Waiting for the agent'));
+	pg_assert_same(1, substr_count($out['over'], 'The agent took the request and did not answer it.'));
 	pg_assert_same(2, substr_count($out['over'], '>Not answered<'), 'the first was claimed and not closed, the others were not reached');
 }
