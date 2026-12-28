@@ -278,3 +278,27 @@ JS
 	pg_assert_same(array(1920, 1920.5, 1234567, 1.5, 0.125, 12.5), $r['comma']);
 	pg_assert_same(array(1920, 1920.5, null, 1.92, null), $r['point']);
 }
+
+// A photo's canvas colour is one part of the Canvas panel, like the others:
+// the colour control is a part already, so a part around it insets it twice.
+function test_image_editor_side_panel_photo_canvas_colour_is_one_part()
+{
+	$r = image_editor_side_panel_run(array('', '_layers', '_artboard'), <<<'JS'
+var e = editor(), body = document.createElement('div'), has = function (n, c) { return n.classList.contains(c); };
+delete e.doc.artboard;
+e.board = { anchor: [0.5, 0.5] };
+e.boardBox = function () { return { x: 0, y: 0, w: 200, h: 100 }; };
+e.boardFill = function () { return '#ffffff'; };
+e.boardSection(body, false);
+var parts = body.children.filter(function (n) { return has(n, 'pgie-part'); });
+console.log(JSON.stringify({ parts: parts.length, inside: parts.filter(function (n) { return n.all().some(function (c) { return has(c, 'pgie-part'); }); }).length,
+	colours: parts[1].all().some(function (c) { return has(c, 'pgie-colors'); }) }));
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('parts' => 2, 'inside' => 0, 'colours' => true), $r);
+}

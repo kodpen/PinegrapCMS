@@ -277,7 +277,7 @@
         // A blank canvas's ground is the Fill part (pg_image_editor_fill.js);
         // a photo's canvas fill stays a colour, as the server paints it.
         if (!this.doc.artboard) {
-            body.appendChild(X.part(null, [X.swatches(t('boardBackground'), this.boardFill(), function (color, live) { self.setBoardBackground(color, live); }, { transparent: true })]));
+            body.appendChild(X.swatches(t('boardBackground'), this.boardFill(), function (color, live) { self.setBoardBackground(color, live); }, { transparent: true }));
             return;
         }
 
