@@ -104,6 +104,20 @@ function test_bulk_reach_refuses_to_empty()
 	pg_assert_same(array(array('id' => 4, 'fields' => array('due_date' => ''))), $ran['task'][1]['rows']);
 }
 
+function test_bulk_reach_named_records_are_never_all()
+{
+	$ran = pg_test_bulk_reach_ran();
+
+	foreach ($ran['scope'] as $name => $answers) {
+		foreach ($answers as $at => $answer) {
+			pg_assert_contains('names some records', (string) $answer, $name . ' (' . $at . '): refused, never every product');
+		}
+	}
+
+	pg_assert_contains('scope is one of all, group, search, ids', (string) $ran['scope kept'][0], 'a scope there is not');
+	pg_assert_same(array(1, 3, 3, 1), array_slice($ran['scope kept'], 1), 'a scope with its records, all with nothing named, none said, and values by id');
+}
+
 function test_bulk_reach_outcome_of_new_records()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');

@@ -7868,6 +7868,7 @@
     "science": "bilim",
     "scope group takes the id of a product group, for products.": "scope group, ürünler için bir ürün grubunun kimliğini alır.",
     "scope ids takes a list of record ids.": "scope ids bir kayıt kimlikleri listesi alır.",
+    "scope is one of {var:1}.": "scope şunlardan biridir: {var:1}.",
     "scope search takes a word of at least two letters.": "scope search en az iki harfli bir sözcük alır.",
     "screenshots, images, pictures": "ekran görüntüleri, görseller, resimler",
     "script, brief, references, mood board, file, upload": "senaryo, brif, referanslar, ilham panosu, dosya, yükleme",
