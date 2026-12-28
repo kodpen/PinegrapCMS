@@ -170,7 +170,7 @@ function ws_change_chain_marks($row, $types)
         $keys[] = 'mail';
     } elseif (($type === 'return') && (!empty($values['notify']) || in_array($values['status'] ?? '', array('approved', 'without_goods', 'rejected', 'refunded'), true))) {
         $keys[] = 'mail';
-    } elseif (($type === 'booking') && ($action === 'update') && ((int) $row['record_id'] > 0)) {
+    } elseif (($type === 'booking') && (($action === 'create') || (($action === 'update') && ((int) $row['record_id'] > 0)))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
 
         if (ws_booking_chain_mails($action, (int) $row['record_id'], $values)) {

@@ -73,11 +73,12 @@ function ws_booking_link_write($record)
    --------------------------------------------------------------------------- */
 
 /**
- * The line of a waiting card about the customer: what a cancellation sends,
- * and the mail that carries the link. '' for any other change.
+ * The line of a waiting card about the customer: what a booking made,
+ * confirmed or cancelled sends, and the mail that carries the link. '' for
+ * any other change.
  *
  * @param string $action
- * @param int    $booking_id
+ * @param int    $booking_id 0 for a booking the change makes
  * @param array  $values     the change's fields
  * @return string plain text
  */
@@ -87,19 +88,39 @@ function ws_booking_chain_warning($action, $booking_id, $values)
         return lang('The customer gets the confirmation e-mail with the link again.') . ' ' . lang('An e-mail that was sent is not taken back.');
     }
 
-    return ws_booking_cancels('booking', $action, $values) ? pg_booking_message_ahead_text(ws_booking_cancel_ways($booking_id)) : '';
+    $ways = ws_booking_told_ways($action, $booking_id, $values);
+
+    return ($ways !== null) ? pg_booking_message_ahead_text($ways) : '';
 }
 
 /**
- * How the customer hears of a booking's cancellation.
+ * How the customer hears of a booking that is made confirmed, confirmed or
+ * cancelled by a change.
  *
- * @param int $booking_id
- * @return string[] pg_booking_message_ways_now()
+ * @param string $action
+ * @param int    $booking_id
+ * @param array  $values
+ * @return string[]|null pg_booking_message_ways_now(); null for a change
+ *                       nobody is written to about
  */
-function ws_booking_cancel_ways($booking_id)
+function ws_booking_told_ways($action, $booking_id, $values)
 {
+    $status = is_scalar($values['status'] ?? null) ? (string) $values['status'] : '';
+
+    if ((string) $action === 'create') {
+        return ($status === 'confirmed') ? pg_booking_message_ways_now('confirmed', (array) $values) : null;
+    }
+
+    if (((string) $action !== 'update') || !in_array($status, array('confirmed', 'cancelled'), true)) {
+        return null;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
     $booking = db_item("SELECT * FROM bookings WHERE id = '" . (int) $booking_id . "'");
+
+    if ($status === 'confirmed') {
+        return (is_array($booking) && ((string) $booking['status'] !== 'confirmed')) ? pg_booking_message_ways_now('confirmed', $booking) : null;
+    }
 
     return (is_array($booking) && pg_booking_cancel_tells_customer($booking, time())) ? pg_booking_message_ways_now('cancelled', $booking) : array();
 }
@@ -115,7 +136,7 @@ function ws_booking_cancel_ways($booking_id)
 function ws_booking_chain_mails($action, $booking_id, $values)
 {
     return ((string) $action === 'email')
-        || (ws_booking_cancels('booking', $action, $values) && (array_intersect(array('mail', 'flow'), ws_booking_cancel_ways($booking_id)) !== array()));
+        || (array_intersect(array('mail', 'flow'), (array) ws_booking_told_ways($action, $booking_id, $values)) !== array());
 }
 
 /* ---------------------------------------------------------------------------

@@ -350,6 +350,7 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 		'note_for_next_time' => 'the box\'s notes, not given to a keeper',
 		'name_stuck_cause' => 'writes the run\'s own record and the notebook, which no visitor meets',
 		'keeper_note'   => 'writes the keeper\'s own notebook, which no visitor meets, and refuses by its own checks',
+		'set_wake'      => 'the note keeps the notebook\'s rule, and the run it wakes never takes it as read',
 	);
 	// A picture, a canvas or a document is a file under the work card: it comes to a page
 	// or a record by a change, which is judged.

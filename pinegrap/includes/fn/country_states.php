@@ -102,6 +102,26 @@ function pg_state_is($state, $text)
 }
 
 /**
+ * The code of the state a text names among a country's, as an address keeps
+ * it: taxes and shipping zones compare codes. Pure.
+ *
+ * @param array $states rows of states: code, name
+ * @param mixed $text
+ * @return string|null the text itself where the country has no states, null
+ *                     when it names none of them
+ */
+function pg_state_code_among(array $states, $text)
+{
+    foreach ($states as $state) {
+        if (pg_state_is($state, $text)) {
+            return (string) $state['code'];
+        }
+    }
+
+    return $states ? null : (string) $text;
+}
+
+/**
  * The state as an address in Latin letters writes it: the Latin name of a
  * state kept in the country's own letters ("Tokyo" for 東京都) when the street,
  * district and town hold none of those letters; else the state as given. Pure.

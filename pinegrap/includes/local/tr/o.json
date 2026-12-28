@@ -390,6 +390,7 @@
     "Older lines are shortened at the limit. Limit: /autocompact": "Sınıra gelince eski satırlar özetlenir. Sınır: /autocompact",
     "Older notes": "Daha eski notlar",
     "Older records are still left; the general job carries on with them.": "Daha eski kayıtlar hâlâ var; genel görev onlarla devam ediyor.",
+    "Older runs left out of this file: {var:1}": "Bu dosyaya alınmayan eski çalışma: {var:1}",
     "Older steps were summarised": "Eski adımlar özetlendi",
     "Older than 24 hours": "24 saatten eski",
     "Older than {var:1}: {var:2} records, about {var:3}.": "{var:1} tarihinden eski: {var:2} kayıt, yaklaşık {var:3}.",

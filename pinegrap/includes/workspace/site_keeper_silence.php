@@ -74,6 +74,20 @@ function ws_site_keeper_silent($now)
         }
     }
 
+    // A single wake that is held back gets a later time, so one far past its
+    // time was looked at by nobody.
+    $waiting = pg_schema_has('ws_site_keeper_wakes') ? (array) db_items("SELECT duty, MIN(due_at) AS due_at FROM ws_site_keeper_wakes
+        WHERE status = 'waiting' AND due_at < '" . ((int) $now - WS_SITE_KEEPER_SILENT_LEAST) . "' GROUP BY duty") : array();
+    $flows = $waiting ? ws_site_keeper_live_flows() : array();
+
+    foreach ($waiting as $wake) {
+        $flow = $flows[(string) $wake['duty']] ?? null;
+
+        if ($flow) {
+            $silent += array((int) $flow['id'] => array('name' => (string) $flow['name'], 'due_at' => (int) $wake['due_at']));
+        }
+    }
+
     return array_values($silent);
 }
 

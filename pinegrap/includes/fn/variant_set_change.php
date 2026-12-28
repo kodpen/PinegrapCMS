@@ -38,6 +38,7 @@ function pg_variant_change_columns()
     return array(
         array('label' => lang('Weight'), 'columns' => array('weight', 'primary_weight_points', 'secondary_weight_points')),
         array('label' => lang('Dimensions'), 'columns' => array('length', 'width', 'height', 'container_required')),
+        array('label' => lang('Content'), 'columns' => array('content_amount', 'content_unit')),
         array('label' => lang('Shipping'), 'columns' => array('shippable', 'free_shipping', 'extra_shipping_cost', 'preparation_time', 'hs_code', 'origin_country')),
         array('label' => lang('Tax Rate'), 'columns' => array('taxable', 'tax_rate', 'tax_class', 'vat_exemption_code')),
         array('label' => lang('Paid on the customer\'s behalf'), 'columns' => array('on_behalf')),

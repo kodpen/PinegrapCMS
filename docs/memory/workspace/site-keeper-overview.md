@@ -18,13 +18,13 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - Where it is offered is asked of `ws_site_keeper_offered()` alone (`site-keeper-row.md`).
 
 ## Which file holds what?
-- The record, its states and who may change it, the row in Site Settings › Assistants and agents: `site-keeper-row.md`.
+- The record, its states, who may change it, its row in Site Settings: `site-keeper-row.md`.
 - What it writes down for its next run: `site-keeper-notebook.md`; kept clean, and the lesson from an Undo: `site-keeper-upkeep.md`.
-- Who acts in its runs, whom a failure is told to: `site-keeper-actor.md`.
+- Who acts in its runs, who hears of a failure: `site-keeper-actor.md`.
 - What a plan holds, its check, the cut to a person's rights, the estimate: `site-keeper-plan.md`.
-- How the plan is asked, and what a changed one asks again: `site-keeper-plan-question.md`.
+- How the plan is asked for, and what a changed one asks again: `site-keeper-plan-question.md`.
 - Propose, Allow, taking away, the history, the trial week: `site-keeper-permission-kept.md`.
-- The permission in a job: reads, changes, tools, MCP servers, who decides on a proposal: `site-keeper-gate.md`.
+- The permission in a job: reads, changes, tools, who decides on a proposal: `site-keeper-gate.md`.
 - What a run applies by itself, the guard before it, the name on it: `site-keeper-alone.md`; after outside words: `site-keeper-alone-list.md`, `site-keeper-after-web.md`; proposals: `site-keeper-waiting.md`.
 - The duties as flows and the report channel: `site-keeper-duties.md`; their wakes, and the alert of a silent keeper: `site-keeper-wakes.md`.
 - The second check, quiet hours: `site-keeper-second.md`; a faulty model version: `site-keeper-licence-answer.md`.
@@ -32,7 +32,8 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The mail at once: `site-keeper-report.md`; the summary by mail: `site-keeper-summary.md`.
 - The duty "Daily digest": `keeper-digest-duty.md`; "Watch security": `keeper-security-duty.md`.
 - What a run reads: `site-keeper-reads.md`; its ceilings: `site-keeper-ceilings.md`.
-- What a run may claim: `site-keeper-checks.md`; how it writes: `site-keeper-articles.md`, `site-keeper-posts.md`; posts not from outside: `site-keeper-site-text.md`.
+- What a run may claim: `site-keeper-checks.md`; how it writes: `site-keeper-articles.md`, `site-keeper-posts.md`, `site-keeper-site-text.md`.
+- The wakes a run sets itself: `site-keeper-single-wakes.md`.
 - What was tried: `site-keeper-proofs.md`.
 
 ## How is a new part added?
