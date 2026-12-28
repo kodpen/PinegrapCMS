@@ -68,3 +68,30 @@ function test_a_second_line_for_the_invoice_keeps_the_account_it_names()
 		2 => array('account_id' => 1, 'invoice_id' => 0, 'why' => 'name'),
 	), erp_bank_statement_suggestions($lines, $suggest, $open, $none, $opened), 'the invoice goes to the first; one from before the opening balance gets no account alone');
 }
+
+function test_a_line_that_names_nobody_leaves_the_invoice_to_the_line_that_names_its_account()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php');
+
+	$suggest = function ($line) {
+		return array('account_id' => 1, 'invoice_id' => $line['invoice'], 'why' => 'invoice')
+			+ ($line['named'] ? array('alone' => array('account_id' => 1, 'invoice_id' => 0, 'why' => 'name')) : array());
+	};
+	$none = function () {
+		return array();
+	};
+	$locked = function ($day) {
+		return ($day < '2026-11-01') ? 'locked' : '';
+	};
+	$lines = array();
+
+	foreach (array(1 => array('2026-11-20', 9, false), 2 => array('2026-11-21', 9, true), 3 => array('2026-10-20', 8, true), 4 => array('2026-11-22', 8, false)) as $id => $line) {
+		$lines[] = array('id' => $id, 'status' => 'new', 'doc_date' => $line[0], 'amount' => 100, 'invoice' => $line[1], 'named' => $line[2]);
+	}
+
+	$suggestions = erp_bank_statement_suggestions($lines, $suggest, $locked, $none, $none);
+
+	pg_assert_same(array(2 => 9, 4 => 8), array_map(function ($suggestion) {
+		return $suggestion['invoice_id'];
+	}, $suggestions), 'the named line keeps its invoice; one the lock holds back claims none');
+}

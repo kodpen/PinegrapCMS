@@ -2297,7 +2297,10 @@ function erp_bank_line_suggestion($line, $open_invoices = null)
  * line is asked on its own, so two lines of one amount can both point at the
  * one open invoice of that amount; the invoice goes to the first of them,
  * since recording it closes the invoice, and a later one keeps the account it
- * names, or is left without a suggestion where it names none. A suggestion of an account alone can go to several lines.
+ * names, or is left without a suggestion where it names none. A line that
+ * names nobody leaves the invoice to one that names the invoice's account,
+ * wherever that stands: the money of a stranger would close it. A suggestion
+ * of an account alone can go to several lines.
  *
  * A line whose money the books already have (erp_bank_statement_pairs()) gets
  * none: recording it would count the money twice. Neither does a line for an
@@ -2315,6 +2318,8 @@ function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_sugges
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
     $openings = null;
+    $found = array();
+    $claimed = array();
     $suggestions = array();
     $taken = array();
     $in_books = call_user_func($pairs, $lines);
@@ -2333,11 +2338,21 @@ function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_sugges
             continue;
         }
 
-        if (isset($taken[(int) $suggestion['invoice_id']])) {
-            if (!isset($suggestion['alone'])) {
-                continue;
-            }
+        $found[] = array($line, $suggestion);
 
+        if (isset($suggestion['alone'])) {
+            $claimed[(int) $suggestion['invoice_id']] = true;
+        }
+    }
+
+    foreach ($found as list($line, $suggestion)) {
+        $invoice_id = (int) $suggestion['invoice_id'];
+
+        if (!isset($suggestion['alone']) && (isset($claimed[$invoice_id]) || isset($taken[$invoice_id]))) {
+            continue;
+        }
+
+        if (isset($taken[$invoice_id])) {
             $suggestion = $suggestion['alone'];
         }
 

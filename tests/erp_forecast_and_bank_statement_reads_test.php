@@ -150,13 +150,17 @@ foreach ($lines as $line) {
 	if ($who !== null) { $rows = array_values(array_filter($rows, function ($row) use ($who) { return isset($who[$row['account_id']]); })); }
 	if ((count($rows) === 1) && (($who === null) || $who[$rows[0]['account_id']])) { $alone[$line['id']] = $rows[0]['account_id'] . '/' . $rows[0]['id']; }
 }
-// The first line that points at an invoice takes it; a later one keeps the
-// account it names.
+// The first line that names the invoice's account takes it, before any that
+// names nobody; a later one keeps the account it names.
 $taken = array();
+$claimed = array();
+$names_one = function ($id) use ($lines, $words) { return is_int($words[$lines[$id - 1]['description']]); };
+foreach ($alone as $id => $pick) { if ($names_one($id)) { $claimed[explode('/', $pick)[1]] = true; } }
 foreach ($alone as $id => $pick) {
 	$invoice = explode('/', $pick)[1];
+	if (($invoice !== '0') && !$names_one($id) && isset($claimed[$invoice])) { unset($alone[$id]); continue; }
 	if (($invoice !== '0') && isset($taken[$invoice])) {
-		if (is_int($words[$lines[$id - 1]['description']])) { $alone[$id] = explode('/', $pick)[0] . '/0'; } else { unset($alone[$id]); }
+		if ($names_one($id)) { $alone[$id] = explode('/', $pick)[0] . '/0'; } else { unset($alone[$id]); }
 	}
 	$taken[$invoice] = true;
 }
