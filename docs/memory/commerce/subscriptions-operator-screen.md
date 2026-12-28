@@ -8,7 +8,7 @@ module: subscriptions_operator
 - `view_subscriptions.php`, gated as `view_orders.php` (`validate_user()` + `validate_ecommerce_access()`), in the Orders menu row (10) after Cart quotes; the row lights for it (`output_menu()`). Module `includes/fn/subscriptions_operator.php`.
 - The list: subscription, customer (first order's name, else the username; the account's e-mail), product (`subscriptions-product-name.md`), amount + currency, period, status, next charge (only for active/past_due/paused), card last 4. Running rows (active/past_due/paused with a next charge) first by that charge, then every other row, newest first within each (`pg_subscription_operator_order_sql()`); at most 500 (noted).
 - Rows of deleted accounts: `core/user-delete-question.md`.
-- A paused row whose charge time has passed, the same day included, shows a dash.
+- A paused row whose charge time has passed shows a dash.
 - Filters (GET, toolbar form): status, next-charge range (whole days, `next_to` inclusive, running rows with a next charge only; a held row, `next_charge_at` 0, is in no range, #14144), customer search on billing name/e-mail and account username/e-mail (`pg_subscription_operator_where()`; `pg_list_like_pattern()`, a typed `\` is plain, #5181).
 
 ## What does the row page show?

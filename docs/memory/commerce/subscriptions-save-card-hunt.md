@@ -1,6 +1,6 @@
 ---
 name: subscriptions-save-card-hunt
-description: Bug hunt of a subscription whose card is saved without a payment (2026-12-28, PR #22469): stale row in a move, Stripe's dead card page, erasure, the paused row's date; what read clean and what was left
+description: Bug hunt of a subscription whose card is saved without a payment (2026-12-28): a stale row in a move, a dead Stripe card page, the erasure, a paused row; what read clean and was left
 module: subscriptions, subscription_card_move, subscription_card_saved
 ---
 
