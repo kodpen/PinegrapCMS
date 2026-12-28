@@ -498,10 +498,10 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
             if (in_array((string) $change['status'], array('pending', 'applying'), true)) {
                 $entry = $entries[(int) $change['id']] ?? array();
-                // One asked every time is answered on its own row, never by
-                // "Approve all".
+                // One asked every time, or of a kind only a person presses, is
+                // answered on its own row, never by "Approve all".
                 // A drafted scheduled action is opened there (assist_work.php).
-                $asks = (!empty($entry['asks']) && !empty($entry['can_apply'])) || !empty($entry['draft']);
+                $asks = ((!empty($entry['asks']) || ws_change_person_only((string) $change['record_type'])) && !empty($entry['can_apply'])) || !empty($entry['draft']);
                 $approve += (!$asks && !empty($entry['can_apply'])) ? 1 : 0;
                 $asked += $asks ? 1 : 0;
                 $dismiss += !empty($entry['can_dismiss']) ? 1 : 0;
@@ -916,6 +916,14 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
     if ($pending && $sees) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
         $row['line'] = implode(' · ', array_filter(array_merge(array((string) $row['line']), ws_cp_told($entry)), 'strlen'));
+    }
+
+    // A duty's rhythm is short: the row itself says which gives way to which
+    // and what the new one costs, and that its run read words from outside.
+    if ($pending && $sees && ((string) ($change['record_type'] ?? '') === 'keeper_rhythm')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+        $row['title'] = (string) ($entry['record_label'] ?? '');
+        $row['line'] = implode(' · ', array_filter(array(ws_keeper_rhythm_told($entry), (string) $row['line'], (string) ($entry['warning'] ?? '')), 'strlen'));
     }
 
     // A step of a chain is applied with the others, never on its own; a
@@ -1711,7 +1719,8 @@ function ws_assist_decide_all($viewer, $job_id, $decision, $listed = null)
 
 /**
  * The pending changes Approve all takes: not one that is asked every time
- * (ws_change_row_asks_always()), which has its own answer on its row. Pure
+ * (ws_change_row_asks_always()) or of a kind only a person presses
+ * (ws_change_person_only()), which has its own answer on its row. Pure
  * but for the catalogue.
  *
  * @param array[]    $rows  ws_ai_changes
@@ -1723,7 +1732,7 @@ function ws_assist_decide_all_takes($rows, $types = null)
     $types = ($types === null) ? ws_change_types() : $types;
 
     return array_values(array_filter((array) $rows, function ($row) use ($types) {
-        return !ws_change_row_asks_always($row, $types);
+        return !ws_change_row_asks_always($row, $types) && !ws_change_person_only((string) ($row['record_type'] ?? ''), $types);
     }));
 }
 

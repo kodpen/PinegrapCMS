@@ -1226,6 +1226,10 @@ function ws_change_types()
         $types += ws_ai_wk_kinds();
     }
 
+    // Another rhythm for a duty of the Site keeper (site_keeper_rhythm.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+    $types += ws_keeper_rhythm_kinds();
+
     // Weights and sizes, which take and show their unit (change_measures.php).
     return $types = ws_change_measures_marked($types);
 }
@@ -1323,6 +1327,18 @@ function ws_change_field($type, $name)
 }
 
 /**
+ * Whether an update's old value of a field is one the record held: a field
+ * with a column, or what a duty's rhythm cost so far. Pure.
+ *
+ * @param array $field
+ * @return bool
+ */
+function ws_change_field_held($field)
+{
+    return ($field[3] !== '') || ($field[0] === 'keeper_cost');
+}
+
+/**
  * Whether an amount is written with a decimal mark ("31.00", "31,00", 31.0).
  * A change takes hundredths: read as a number, "31.00" is 31 of them, a
  * price a hundred times too low. A JSON number with a decimal point reaches
@@ -1346,6 +1362,14 @@ function ws_change_money_decimal($value)
 function ws_change_value($field, $value)
 {
     switch ($field[0]) {
+        case 'keeper_rhythm':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+
+            return ws_keeper_rhythm_value($value);
+
+        case 'keeper_cost':
+            return is_array($value) ? $value : null;
+
         case 'text':
         case 'email':
             if (is_array($value) || is_object($value)) {
@@ -2634,6 +2658,10 @@ function ws_change_variant_set_refusal($viewer, $values)
  */
 function ws_change_current_value($field, $row)
 {
+    if ($field[0] === 'keeper_rhythm') {
+        return $row[$field[3]] ?? null;
+    }
+
     if ($field[3] === '') {
         return ($field[0] === 'long' || $field[0] === 'text') ? '' : null;
     }
@@ -2961,6 +2989,10 @@ function ws_change_record($type, $id, $changed = false)
     // A table row's cells by column name, whether a flow is switched on.
     if (function_exists('ws_ai_wk_record_of')) {
         $row = ws_ai_wk_record_of($type, $row);
+    }
+
+    if ($type === 'keeper_rhythm') {
+        $row = ws_keeper_rhythm_record($row);
     }
 
     // A zone's countries, a shipping method's days, an arrival date's
@@ -3315,6 +3347,11 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
     // so no path offers or makes such a change for them.
     if (ws_change_erp_readonly_refusal($viewer, $type) !== '') {
         return false;
+    }
+
+    // A duty's rhythm: an administrator's, and proposed by the keeper itself.
+    if ($type === 'keeper_rhythm') {
+        return ws_keeper_rhythm_allowed($viewer);
     }
 
     // Translations: a manager's, on a record whose folder they may edit.
@@ -4000,6 +4037,8 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'mail_reply':
         case 'mail_state':
             return function_exists('ws_ai_wk_check') ? ws_ai_wk_check($viewer, $type, $action, $record, (array) $values) : '';
+        case 'keeper_rhythm':
+            return ws_keeper_rhythm_check($viewer, $record, (array) $values);
         // The rest of a task (ai_task_kinds.php).
         case 'task_note_edit':
         case 'task_restore':
@@ -4598,6 +4637,17 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields = $sent['fields'];
         }
 
+        // The times of a duty, laid over what else it wakes for.
+        if ($type === 'keeper_rhythm') {
+            $sent = ws_keeper_rhythm_sent($record, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
         // A new plan item and the person's status, as they will be written
         // (ai_plan_kinds.php).
         if (($type === 'plan_item') || ($type === 'own_status')) {
@@ -4990,6 +5040,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // The search switch a page's noindex takes with it is on the card.
         if (($type === 'page') && ($action === 'update') && function_exists('ws_page_reach_search_fill')) {
             $list = ws_page_reach_search_fill($list, $record, array_keys($types['page']['fields']));
+        }
+
+        // What the rhythm of now and the new one cost is on the card.
+        if ($type === 'keeper_rhythm') {
+            $list = ws_keeper_rhythm_filled($record, $list);
         }
 
         // Whether the customer is told of a booking's move is on the card.
@@ -5519,6 +5574,13 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
     if ($more !== null) {
         return $more;
+    }
+
+    // A duty's rhythm and what it costs (site_keeper_rhythm.php).
+    $rhythm = ws_keeper_rhythm_show($type, $name, $value);
+
+    if ($rhythm !== null) {
+        return $rhythm;
     }
 
     // What a service needs, by the rooms' names (ai_booking_room_kinds.php).
@@ -6248,7 +6310,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
             // A step on a record its chain has yet to make knows no old value.
             $entry = array('name' => $name, 'label' => $field[2], 'html' => '') + ws_change_pair_show($type, $field, $item, ($uncut > 0) ? 0 : 300, (int) $row['record_id'],
-                (($action === 'update') && ($field[3] !== '') && isset($item['from'])) || ($action === 'delete'), $action !== 'delete');
+                (($action === 'update') && ws_change_field_held($field) && isset($item['from'])) || ($action === 'delete'), $action !== 'delete');
 
             // Whom a new offer is for is said to whoever reaches the group.
             if (($type === 'offer') && ($field[0] === 'objects') && ($action !== 'delete')) {
@@ -7265,8 +7327,14 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
             }
         } elseif (ws_change_person_only($type, $types)) {
             // A hold ends (the page is closed in the editor, the draft is
-            // approved): nothing was written, so the card waits on.
+            // approved, the duty goes on): nothing was written, so the card
+            // waits on, and takes a second press of the same person.
             db("UPDATE ws_ai_changes SET status = 'pending', decided_by = 0, decided_at = 0 WHERE id = '" . (int) $change['id'] . "'");
+
+            if ((int) ($change['assist_job_id'] ?? 0) > 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+                ws_assist_pictures_wait($change, $laid['error']);
+            }
         } else {
             $release('failed', $laid['error']);
         }

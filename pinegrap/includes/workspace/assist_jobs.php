@@ -152,6 +152,11 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
+    // A duty's rhythm is an administrator's press under every permission.
+    if ($type === 'keeper_rhythm') {
+        return ws_keeper_rhythm_level($job, $action, $id);
+    }
+
     $config = ws_assist_job_settings($job);
     $site = ws_assist_site_settings();
     $change = ($action !== 'read');
@@ -386,12 +391,13 @@ function ws_assist_job_tools($row, $types)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_hand_over.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
     $wake = ws_site_keeper_wakes_ready() ? array(ws_site_keeper_wake_tool(ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW)))) : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
 
     // A rehearsal leaves no note for the next run and sets no wake.
-    $own = ws_keeper_job_is($job) ? array_merge(array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake) : array();
+    $own = ws_keeper_job_is($job) ? array_merge(array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake, array(ws_keeper_rhythm_tool())) : array();
 
     return array_merge(ws_keeper_found_tools(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job))), ws_keeper_tools_given($more), $own);
 }
@@ -2737,6 +2743,30 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
 
             return empty($job['trial']) ? ws_site_keeper_wake_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
+
+        case 'propose_rhythm':
+            $asked = ws_keeper_rhythm_args($job, $args);
+
+            if (isset($asked['error'])) {
+                return $asked;
+            }
+
+            // As propose_change of the run's own duty, whatever record of a
+            // list its turn is about.
+            $record = $state['record'] ?? null;
+
+            if ($record !== null) {
+                $state['record'] = 'keeper_rhythm:' . $asked['id'];
+            }
+
+            ws_ai_seen_record($state, 'keeper_rhythm', $asked['id']);
+            $proposed = ws_assist_tool_run($row, $state, 'propose_change', $asked);
+
+            if ($record !== null) {
+                $state['record'] = $record;
+            }
+
+            return $proposed;
 
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 

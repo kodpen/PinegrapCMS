@@ -425,6 +425,7 @@
     "Up to {var:1} tokens a day on your own key.": "Kendi anahtarınızla günde en çok {var:1} token.",
     "Up to {var:1} tokens a day, counted by the estimate of each duty. This site cannot count what the agent uses; its cost is on the agent's own account.": "Günde en çok {var:1} jeton; her görevin tahmini kadar sayılır. Bu site ajanın ne kadar kullandığını sayamaz; ücreti ajanın kendi hesabındadır.",
     "Up to {var:1} tokens a day.": "Günde en çok {var:1} token.",
+    "Up to {var:1} tokens on a day it wakes, about {var:2} a month": "Uyandığı günde en çok {var:1} token, ayda yaklaşık {var:2}",
     "Up to {var} guests": "En çok {var} misafir",
     "Up-sell Message": "Yukarı Satış Mesajı",
     "Up-sell message": "Yukarı satış mesajı",

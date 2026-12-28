@@ -74,6 +74,7 @@ function test_workspace_flow_assist_trial_one_guard_for_writing_tools()
 	$ends = array(
 		'write_translation' => workspace_flow_assist_trial_test_case('write_translation'),
 		'propose_page_text' => workspace_flow_assist_trial_test_case('propose_page_text'),
+		'propose_rhythm'    => workspace_flow_assist_trial_test_case('propose_rhythm'),
 		'propose_form'      => workspace_flow_assist_trial_test_source('ws_assist_fn_tool_run'),
 		'propose_record'    => workspace_flow_assist_trial_test_source('ws_assist_rn_tool_run'),
 		'mark_checks'       => workspace_flow_assist_trial_test_source('ws_assist_rn_tool_run'),

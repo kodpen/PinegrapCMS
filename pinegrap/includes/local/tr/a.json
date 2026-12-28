@@ -1147,6 +1147,7 @@
     "A duty of your own": "Kendi göreviniz",
     "A duty stays until you close it. Closing it asks for no new permission.": "Bir görev siz kapatana kadar kalır. Kapatmak yeni bir izin istemez.",
     "A duty that is no longer there": "Artık olmayan bir görev",
+    "A duty wakes at no more than {var:1} times and events.": "Bir görev en çok {var:1} saatte ve olayda uyanır.",
     "A duty was taken away": "Bir görev kaldırıldı",
     "A failed backup, a stopped scheduled task, low disk space, failing e-mail and similar trouble are now told on the bell and by e-mail. You choose which under Alerts in Site Settings.": "Başarısız yedek, duran zamanlanmış görev, azalan disk alanı, gitmeyen e-posta gibi sorunlar artık zilde ve e-postayla bildirilir. Hangilerinin bildirileceğini Site Ayarları'ndaki Uyarılar'dan seçersiniz.",
     "A failed check makes the run a failure: add a follow-up “If it failed” to be told. The channel hears about a repeating check only when its answer changes.": "Başarısız bir kontrol çalışmayı başarısız yapar: haber almak için “Başarısız olursa” sonraki adımını ekleyin. Tekrarlanan bir kontrol, kanala yalnız sonucu değiştiğinde yazılır.",
