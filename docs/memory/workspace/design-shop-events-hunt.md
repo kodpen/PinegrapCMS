@@ -9,7 +9,8 @@ description: Bug hunt of what an assistant adds to the ready designs' shops, cal
 ## Why did a new event stand on two days?
 - `ws_change_write_calendar_event()` (`includes/workspace/changes.php`) stored `recurrence_number` 1 with `recurrence` 0. The calendar counts `recurrence_number` alone (`pg_calendar_repeat_count()`), so an event with no repeat was drawn on the next day as well, on every list, feed and day view.
 - No repeat is stored as 0 repeats, as the event screen and the Site API do. Test: `tests/workspace_change_event_moved_test.php`.
-- An event made by the Workspace before this keeps its 1: open it on Edit Calendar Event and save it.
+- Released 2026.4.9 and 2026.4.10 store the 1, for every event made in the Workspace (a card, `/create event`, the drawer); a duplicate of one copies it. No update step mends them.
+- To find them: `calendar_events` rows with `recurrence` 0 and `recurrence_number` above 0. To mend one: open it on Edit Calendar Event and save it, which stores 0 repeats.
 
 ## What is an assistant told of a new event?
 - That it needs `start_time` and `calendar_ids`, that visitors see it only with `published` true (it says so when it leaves that out), and that repeats and reservations are set on the event's own screen (`guide` of `calendar_event`, `ws_change_types()`).
