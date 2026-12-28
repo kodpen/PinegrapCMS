@@ -9424,7 +9424,6 @@
     "The record to make": "Zu erstellender Datensatz",
     "The record was changed on the site after the preview, so it was left as it is.": "Der Datensatz wurde nach der Vorschau auf der Website geändert und blieb daher unverändert.",
     "The record was given to {var:1}.": "Der Datensatz wurde an {var:1} übergeben.",
-    "The record {var:1} could not be found.": "Der Datensatz {var:1} konnte nicht gefunden werden.",
     "The record's number, or one value, such as {{trigger.record_id}} for the record that started the run. It is checked with your rights as you publish and again each time the box runs.": "Die Nummer des Datensatzes oder ein Wert, etwa {{trigger.record_id}} für den Datensatz, der den Lauf gestartet hat. Sie wird beim Veröffentlichen und bei jedem Lauf des Bausteins mit Ihren Rechten geprüft.",
     "The record's number, or one value, such as {{trigger.record_id}}. A record that is not there, or one the owner may not read, gives found 0 and empty fields.": "Die Nummer des Datensatzes oder ein Wert, etwa {{trigger.record_id}}. Ein nicht vorhandener Datensatz oder einer, den der Besitzer nicht lesen darf, ergibt found 0 und leere Felder.",
     "The recording could not be converted to text.": "Die Aufnahme konnte nicht in Text umgewandelt werden.",

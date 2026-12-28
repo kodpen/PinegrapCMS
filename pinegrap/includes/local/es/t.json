@@ -9440,7 +9440,6 @@
     "The record to make": "El registro que se va a crear",
     "The record was changed on the site after the preview, so it was left as it is.": "El registro se cambió en el sitio después de la vista previa, así que se dejó como está.",
     "The record was given to {var:1}.": "Se asignó el registro a {var:1}.",
-    "The record {var:1} could not be found.": "No se pudo encontrar el registro {var:1}.",
     "The record's number, or one value, such as {{trigger.record_id}} for the record that started the run. It is checked with your rights as you publish and again each time the box runs.": "El número del registro, o un valor, como {{trigger.record_id}} para el registro que inició la ejecución. Se comprueba con sus permisos al publicar y de nuevo cada vez que se ejecuta el cuadro.",
     "The record's number, or one value, such as {{trigger.record_id}}. A record that is not there, or one the owner may not read, gives found 0 and empty fields.": "El número del registro, o un valor, como {{trigger.record_id}}. Un registro que no existe, o que el propietario no puede leer, da found 0 y campos vacíos.",
     "The recording could not be converted to text.": "No se pudo convertir la grabación en texto.",

@@ -9517,7 +9517,6 @@
     "The record to make": "Yapılacak kayıt",
     "The record was changed on the site after the preview, so it was left as it is.": "Kayıt önizlemeden sonra sitede değiştirildi, bu yüzden olduğu gibi bırakıldı.",
     "The record was given to {var:1}.": "Kayıt {var:1} hesabına verildi.",
-    "The record {var:1} could not be found.": "{var:1} kaydı bulunamadı.",
     "The record's number, or one value, such as {{trigger.record_id}} for the record that started the run. It is checked with your rights as you publish and again each time the box runs.": "Kaydın numarası ya da tek bir değer, örneğin akışı başlatan kayıt için {{trigger.record_id}}. Yayınlarken ve kutu her çalıştığında yetkilerinizle denetlenir.",
     "The record's number, or one value, such as {{trigger.record_id}}. A record that is not there, or one the owner may not read, gives found 0 and empty fields.": "Kaydın numarası ya da {{trigger.record_id}} gibi tek bir değer. Olmayan ya da sahibin okuyamadığı bir kayıt found 0 ve boş alanlar verir.",
     "The recording could not be converted to text.": "Kayıt metne dönüştürülemedi.",
