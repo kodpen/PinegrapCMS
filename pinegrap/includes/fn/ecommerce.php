@@ -11795,7 +11795,7 @@ function pg_number_sample_for_country($language, $sample, $country)
  * The store's country as two letters, the one the country list opens with
  * (the ERP reads the same row, erp_default_country_code()).
  *
- * @return string '' when the list names none, or no database is open
+ * @return string '' when the list names none, no database is open or it has no such table yet
  */
 function pg_number_store_country()
 {
@@ -11804,7 +11804,12 @@ function pg_number_store_country()
         return '';
     }
 
-    return strtoupper(trim((string) db_value("SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1")));
+    // The installer writes figures while the tables are still being loaded:
+    // db_value() would end the request on the missing table, db_q() does not.
+    $result = db_q("SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1");
+    $row = $result ? mysqli_fetch_row($result) : null;
+
+    return $row ? strtoupper(trim((string) $row[0])) : '';
 }
 
 /**
