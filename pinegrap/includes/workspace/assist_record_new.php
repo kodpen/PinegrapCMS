@@ -1073,6 +1073,13 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         ws_assist_rn_left_keep((int) $job['id'], ws_assist_rn_left_key($ready['calls'][1]['value'] ?? array()), array_keys($ready['left']));
     }
 
+    if (!empty($state['site_fields'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+        ws_keeper_article_left_log($job, $state['site_fields']);
+        $out['note'] = trim('The site sets these itself, so your values were left out: ' . implode(', ', $state['site_fields']) . '. Do not say that you set them. ' . (string) ($out['note'] ?? ''));
+        unset($state['site_fields']);
+    }
+
     if ($ready['left']) {
         $out['note'] = trim('Proposed WITHOUT ' . implode('; ', array_map(function ($name, $why) {
             return '"' . $name . '": ' . $why;

@@ -142,6 +142,7 @@ function ws_keeper_job_duty($job) { return array('key' => 'a', 'ready' => $GLOBA
 function ws_keeper_servers($servers, $duty) { return $servers; }
 function ws_assist_log($id, $kind, $values) { $GLOBALS['last'] = $values['refused'] ?? 'read'; }
 function ws_assist_config_change($id, $change) { $change(array()); }
+function db_value($sql) { return ''; }
 require $pg_dir . '/includes/fn/ai_prompts.php';
 $load = function ($file, $drop) use ($pg_dir) { eval(preg_replace('/^<\?php|^\s*require_once\([^;]*;$/m', '', preg_replace('/^function (?:' . $drop . ')\(.*?^}/ms', '', (string) file_get_contents($pg_dir . '/includes/workspace/' . $file)))); };
 $load('assist_outside.php', 'ws_assist_outside_job_servers'); $load('site_keeper_feed.php', 'none'); $load('site_keeper_news.php', 'none'); $load('site_keeper_news_read.php', 'ws_keeper_source_read'); $load('assist_source_picture.php', 'ws_source_picture_may|ws_source_pictures_told');

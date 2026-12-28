@@ -3072,6 +3072,7 @@
     "{var:1} request{suffix:1} · peak {var:2} ms": "{var:1} istek · tepe {var:2} ms",
     "{var:1} requires a product that is no longer in the catalog, so nothing was added for it.": "{var:1} artık katalogda olmayan bir ürünü gerektiriyor, bu yüzden onun için bir şey eklenmedi.",
     "{var:1} requires another product.": "{var:1} için başka bir ürün de gerekir.",
+    "{var:1} requires fields that I may not fill: {var:2}. I can add no new article there until each has a starting value or is no longer required.": "{var:1} benim dolduramadığım alanları zorunlu tutuyor: {var:2}. Her birinin bir başlangıç değeri olana ya da zorunluluğu kalkana kadar oraya yeni yazı ekleyemem.",
     "{var:1} requires {var:2}, so {var:2} has been added to your order.": "{var:2}, {var:1} için gereklidir. Bu nedenle {var:2} siparişinize eklendi.",
     "{var:1} requires {var:2}, so {var:2} was added too.": "{var:1} için {var:2} gerekiyor, bu yüzden {var:2} de eklendi.",
     "{var:1} requires {var:2}, which could not be added: {var:3}": "{var:1} için gereken {var:2} eklenemedi: {var:3}",

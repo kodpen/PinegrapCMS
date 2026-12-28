@@ -330,6 +330,8 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
     $changes = ws_keeper_allow_changes_html($duty);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
     $held = ws_keeper_allow_held($duty['notes']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+    $unfilled = ws_keeper_article_unfilled_lines($duty);
     $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', array_udiff($duty['notes'], $held, function ($a, $b) {
         return strcmp(serialize($a), serialize($b));
     }))), 'strlen');
@@ -347,6 +349,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map(function ($note) use ($viewer) {
             return h(ws_keeper_note_text($note)) . (($note['code'] === 'untranslated') ? ws_keeper_translated_link($viewer, preg_match('/^form:(\d+) /', (string) $note['about'], $form) ? (int) $form[1] : 0) : '');
         }, $held)) . '</div>' : '')
+        . ($unfilled ? '<div class="alert theme-warning small py-3 mb-0">' . implode('<br>', array_map('h', $unfilled)) . '</div>' : '')
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')
