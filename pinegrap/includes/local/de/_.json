@@ -3274,6 +3274,7 @@
     "{var:1} takes an e-mail address.": "{var:1} nimmt eine E-Mail-Adresse an.",
     "{var:1} takes at most {var:2} variants.": "{var:1} nimmt höchstens {var:2} Varianten an.",
     "{var:1} takes length, width and height, such as {var:2}.": "{var:1} nimmt Länge, Breite und Höhe an, etwa {var:2}.",
+    "{var:1} takes one of {var:2}, or nothing for a donation or a payment on an account, which is not withdrawn from.": "{var:1} nimmt einen Wert von {var:2} oder nichts für eine Spende oder eine Zahlung auf ein Konto, die nicht widerrufen wird.",
     "{var:1} takes one of {var:2}, or nothing for a product that has the right of withdrawal.": "{var:1} nimmt einen Wert von {var:2} oder nichts für ein Produkt mit Widerrufsrecht.",
     "{var:1} takes plain text, not HTML such as {var:2}: visitors would read the tags as code. Write it without tags; a link can only be its bare address.": "{var:1} nimmt reinen Text, kein HTML wie {var:2}: Besucher würden die Tags als Code lesen. Schreiben Sie es ohne Tags; ein Link kann nur seine reine Adresse sein.",
     "{var:1} takes the file name of each picture with its text, at most {var:2} characters.": "{var:1} nimmt den Dateinamen jedes Bildes mit seinem Text, höchstens {var:2} Zeichen.",

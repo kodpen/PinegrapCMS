@@ -659,6 +659,8 @@ function pg_audit_view_labels($kind)
             'shared_component' => lang('Shared component'),
             'audit'        => lang('Audit trail'),
             'submitted_form' => lang('Submitted form'),
+            // A list imported into them (includes/fn/form_app_saves.php).
+            'form_records' => lang('Records of a form'),
             'ticked_consent' => lang('Ticked consent box'),
         ),
         'action' => array(
@@ -684,6 +686,9 @@ function pg_audit_view_labels($kind)
             'mail_held' => lang('Automatic e-mails held back'),
             // A form saved for later (includes/fn/form_finish.php).
             'saved_for_later' => lang('Form saved for later'),
+            // Over the API or by an assistant (includes/fn/form_app_saves.php).
+            'import'    => lang('Imported'),
+            'saved_by_app' => lang('Saved by an application'),
             'finished'  => lang('Finished by its sender'),
             // A fee order that stayed (includes/fn/form_fee_delete.php).
             'record_deleted' => lang('Submitted form is gone'),

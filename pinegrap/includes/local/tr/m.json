@@ -2836,6 +2836,7 @@
     "minutes before": "dakika önce",
     "mirrors, manoeuvre, mock test, test centre, nervous": "aynalar, manevra, deneme sınavı, sınav merkezi, heyecan",
     "missing": "eksik",
+    "missing parts: {var:1}": "eksik parça sayısı: {var:1}",
     "mission, vision, who we are, charity, nonprofit": "misyon, vizyon, biz kimiz, dernek, vakıf, kâr amacı gütmeyen",
     "mixed": "karışık",
     "mobile page style set to {var:1}": "mobil sayfa stili {var:1} olarak ayarlandı",

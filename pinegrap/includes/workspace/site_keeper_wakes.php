@@ -242,7 +242,8 @@ function ws_site_keeper_works($flow_id, $now)
 
 /**
  * Until when a duty takes no start by event, 0 when it takes one now: while
- * a run of it works, as one more would only end on nothing, and while the keeper has spent what it may (which mails that once
+ * a run of it works, as one more would only end on nothing, or the site is
+ * being updated, and while the keeper has spent what it may (which mails that once
  * a day by itself). The share comes back as the day turns; what else is
  * spent is asked again every hour.
  *
@@ -252,7 +253,9 @@ function ws_site_keeper_works($flow_id, $now)
  */
 function ws_site_keeper_start_until($flow, $now)
 {
-    if (ws_site_keeper_works($flow['id'], $now)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+    if (ws_site_keeper_works($flow['id'], $now) || ws_keeper_updating($now)) {
         return (int) $now + WS_SITE_KEEPER_BUSY_LOOK;
     }
 

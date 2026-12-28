@@ -406,6 +406,7 @@ function pg_event_workspace_events()
         'subscription.failed',
         'subscription.renewed',
         'subscription.cancelled',
+        'subscription.skipped',
         'form.paid',
         'application.scored',
         'application.decided',

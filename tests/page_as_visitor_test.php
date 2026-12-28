@@ -296,6 +296,19 @@ function test_page_as_visitor_asks_the_askers_right()
 	pg_assert_same(array(), $people['binned']['drawn']);
 }
 
+function test_page_as_visitor_a_jobs_permission_opens_nothing_more()
+{
+	$people = page_as_visitor_people();
+	pg_assert_same('Words', $people['job_open']['answer']['text'] ?? null);
+
+	foreach (array('job_held', 'job_record_held') as $read) {
+		pg_assert_same(array('error' => 'held'), $people[$read]['answer'], $read);
+		pg_assert_same(array(), $people[$read]['drawn'], $read);
+	}
+
+	pg_assert_same(array('error' => $people['none']), $people['job_other']['answer'], 'the right is asked all the same');
+}
+
 // The answer is read by everybody who reads the place it was asked in.
 function test_page_as_visitor_asks_the_right_of_every_reader()
 {

@@ -14,7 +14,7 @@ module: subscription_skip
 - Active, no failed try, a next charge after today, no open `renewal_sent` event, and something is delivered (the first order's line has a recipient): `pg_subscription_skip_refusal()`.
 - Not before the first charge of a line that started later: its first box is already sent and not yet paid.
 - One at a time: refused while the last of the events `renewed`, `skipped` and `skip_taken_back` is `skipped`. Who wants a longer break pauses.
-- The rules read facts beside the row (`pg_subscription_skip_facts_sql()`). A row read without them is offered neither move; the API reads it so, and has neither.
+- The rules read facts beside the row (`pg_subscription_skip_facts_sql()`). A row read without them is offered neither move.
 
 ## How is it taken back?
 - "Take back the skip" (action `unskip`, event `skip_taken_back`), while the day left out is after today and nothing was charged since: the next charge returns to that day. It may then be skipped again.
@@ -22,7 +22,8 @@ module: subscription_skip
 - A subscription cancelled after a skip shows the moved date as "Runs until"; nothing is charged or sent.
 
 ## Who makes it?
-- My Account and the panel's Subscriptions screen, both through `pg_subscription_store_move()` under the renewal's lock; the row is read again inside it.
+- My Account, the panel's Subscriptions screen, the API (`api/api-customer-subscriptions.md`) and an assistant's proposal a person applies (`workspace/assistant-subscription-moves.md`), all through `pg_subscription_store_move()` under the renewal's lock; the row is read again inside it.
+- Each written skip is announced as `subscription.skipped`, its take back as `subscription.skip_taken_back`, so a listener is not left with the wrong date (#22575). A flow starts on the first alone.
 - The form sends the day it showed (`day`): another day than the row's is refused, so a press on an old page writes nothing.
 - The designer's sample of the section draws neither button.
 

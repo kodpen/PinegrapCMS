@@ -81,7 +81,7 @@ function test_site_keeper_plan_queue_what_an_agent_cannot_do()
 	$all = array_keys(ws_keeper_ready_duties());
 
 	pg_assert_same(array(), array_diff($all, ws_keeper_outside_ready_not(array())), 'a new ready duty is placed in ws_keeper_outside_ready_not()');
-	pg_assert_same(array('watch_site', 'watch_security', 'comments'), ws_keeper_outside_ready_not(array('order', 'form', 'page', 'product', 'task')));
+	pg_assert_same(array('watch_site', 'watch_security', 'comments', 'news'), ws_keeper_outside_ready_not(array('order', 'form', 'page', 'product', 'task')));
 	pg_assert_true(in_array('orders', ws_keeper_outside_ready_not(array('product')), true), 'its key reads no order');
 
 	$types = array('page' => array('tag' => 'page'), 'task' => array('tag' => 'task'), 'note' => array('tag' => ''), 'calendar_event' => array('tag' => 'calendar_event'), 'comment' => array('tag' => ''));
