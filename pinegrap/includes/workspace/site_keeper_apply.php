@@ -323,7 +323,7 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
 
     // Made or sent by this duty before: it waits for a person.
     if (ws_keeper_did_before($job, $change, $now)) {
-        return 'did_before';
+        return 'repeated';
     }
 
     return '';
@@ -420,7 +420,7 @@ function ws_keeper_why_said($why)
         'replaced'   => lang('A person changed what the Site keeper wrote here before, so it only proposes.'),
         'open'       => lang('Somebody has this page open in the editor.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
-        'did_before' => lang('This duty did the same before.'),
+        'repeated'   => lang('This duty did the same before.'),
     );
 
     return $said[(string) $why] ?? '';

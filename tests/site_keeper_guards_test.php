@@ -240,4 +240,6 @@ PHP
 	if ($out !== null) {
 		pg_assert_same(array('the run before' => true, 'its number was written since' => true, 'being written' => true, 'only proposed' => false, 'undone' => false, 'another duty' => false, 'another name' => false, 'long ago' => false, 'nothing before' => false), $out);
 	}
+
+	pg_assert_contains('ws_keeper_did_before($job, $change, $now)', pg_test_function_source('ws_keeper_held_more'), 'asked before each write');
 }
