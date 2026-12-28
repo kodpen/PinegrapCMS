@@ -291,7 +291,40 @@ function test_api_list_added_walks_the_id_with_its_own_cursor()
 	foreach (array('products' => 'api_products_list', 'product_groups' => 'api_product_groups_list', 'pages' => 'api_pages_list', 'offers' => 'api_offers_list') as $file => $name) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/' . $file . '.php');
 		$body = substr($source, (int) strpos($source, 'function ' . $name . '('), 6000);
-		pg_assert_same(2, substr_count($body, 'api_list_column($params, '), $name . ' walks and orders by it');
+		// The products list keeps the column for both: a search puts its rank there.
+		pg_assert_same(($file === 'products') ? 1 : 2, substr_count($body, 'api_list_column($params, '), $name . ' walks and orders by it');
 		pg_assert_contains('api_list_by_added($params)', $body, $name . ' marks its cursor');
 	}
+}
+
+// A search that names no sort lists the best match first; one that does, or a
+// cursor handed out by the oldest-first walk, keeps the walk it had.
+function test_api_list_search_without_a_sort_goes_by_match()
+{
+	$cursor = api_list_match_cursor_encode('2', 9);
+
+	pg_assert_true(api_list_by_match(array('search' => 'lamp')));
+	pg_assert_true(api_list_by_match(array('search' => 'lamp', 'cursor' => $cursor)));
+	pg_assert_false(api_list_by_match(array()));
+	pg_assert_false(api_list_by_match(array('search' => ' ')));
+	foreach (api_list_sort_values() as $sort) {
+		pg_assert_false(api_list_by_match(array('search' => 'lamp', 'sort' => $sort)), $sort);
+	}
+	pg_assert_false(api_list_by_match(array('search' => 'lamp', 'cursor' => api_list_cursor_encode(1700, 9, false))), 'an earlier cursor goes on');
+
+	pg_assert_same(array('v' => 2, 'i' => 9), api_list_match_cursor_decode($cursor));
+	pg_assert_same(null, api_list_match_cursor_decode(api_list_cursor_encode(2, 9, true)), 'no cursor of newest');
+	foreach (array(array(false, false), array(true, false), array(true, true)) as $walk) {
+		pg_assert_same(null, api_list_cursor_decode($cursor, $walk[0], $walk[1]), 'and none of it under another walk');
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
+	$body = substr($source, (int) strpos($source, 'function api_products_list('), 6000);
+	pg_assert_contains("pg_product_search_rank_sql(\$params['search'])", $body);
+	pg_assert_contains("api_list_keyset_sql(\$column, 'products.id', \$cursor, \$descending)", $body);
+	pg_assert_contains("api_list_order_sql(\$column, 'products.id', \$descending)", $body);
+
+	// Every other list says oldest is the default; this one depends on search.
+	$schema = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+	pg_assert_same(3, substr_count($schema, "'values' => array('oldest', 'newest', 'added'), 'default' => 'oldest'"));
 }

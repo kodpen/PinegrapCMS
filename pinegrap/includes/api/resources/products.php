@@ -496,11 +496,20 @@ function api_products_list($params) {
 	// others, which is how a sync quietly loses products.
 	//
 	// sort=newest walks the same pair the other way, the last changed first.
+	// A search without a sort walks how well a product matches, then the id:
+	// the product a code names, the text in the ID / SKU or name, the text in
+	// another code, its words alone.
 	$descending = api_list_descending($params);
 
-	$cursor = api_list_cursor($params, $descending);
+	$by_match = api_list_by_match($params);
 
-	$cursor_clause = ($cursor === null) ? '' : api_list_keyset_sql(api_list_column($params, 'products.timestamp'), 'products.id', $cursor, $descending);
+	$column = $by_match
+		? '(' . pg_product_search_rank_sql($params['search']) . ')'
+		: api_list_column($params, 'products.timestamp');
+
+	$cursor = $by_match ? api_list_match_cursor($params) : api_list_cursor($params, $descending);
+
+	$cursor_clause = ($cursor === null) ? '' : api_list_keyset_sql($column, 'products.id', $cursor, $descending);
 
 	$paged_where = $where;
 
@@ -517,7 +526,7 @@ function api_products_list($params) {
 	// One row more than asked for. Whether that extra row exists is what says
 	// there is another page, without a second COUNT query.
 	$rows = api_rows(api_product_select() . $where_sql . "
-		ORDER BY " . api_list_order_sql(api_list_column($params, 'products.timestamp'), 'products.id', $descending) . "
+		ORDER BY " . api_list_order_sql($column, 'products.id', $descending) . "
 		LIMIT " . ($limit + 1));
 
 	$has_more = (count($rows) > $limit);
@@ -534,7 +543,9 @@ function api_products_list($params) {
 
 		$last = $rows[count($rows) - 1];
 
-		$next_cursor = api_list_cursor_encode($last['timestamp'], $last['id'], $descending, api_list_by_added($params));
+		$next_cursor = $by_match
+			? api_list_match_cursor_encode(api_value("SELECT $column FROM products WHERE products.id = '" . (int)$last['id'] . "'"), $last['id'])
+			: api_list_cursor_encode($last['timestamp'], $last['id'], $descending, api_list_by_added($params));
 
 	}
 
