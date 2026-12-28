@@ -13,7 +13,7 @@ description: The Board tab's "Timeline" view (BD11): rows by column, bars, diamo
 - A card carries `start_date` (`ws_channel_board_task_card()`); "By status" also puts `blocked_by` on each card, the ids of the tasks on the board it waits for (`ws_channel_board_with_links()`, one `ws_task_links_map()` read). The API's card shape is unchanged.
 
 ## How is it drawn?
-- A day is 30 px on "Month", 75 px on "Week"; a week 80 px on "Quarter" (`SCALES`). A bar keeps 2 px free at both ends and is never under 8 px (`barBox()`). The title stands inside a bar of 150 px or wider (`.has-title`, the only bar with side padding, #14402), else after it.
+- A day is 30 px on "Month", 75 px on "Week"; a week 80 px on "Quarter" (`SCALES`). A bar keeps 2 px free at both ends, never under 8 px (`barBox()`). The title stands inside a bar of 150 px or wider (`.has-title`, the only bar with side padding, #14402), else after it.
 - Rows in a group stand in the Board's order (`rows()`), moved by hand as [[workspace-channel-board-timeline-rows]] says; an undated one is left out. One date is a diamond in the column's tone.
 - A bar's tone is its status's (todo gray, doing blue, waiting amber, done teal like the done dot); rose only when it starts on or before the due day of an open task it waits for (`tooEarly()`), with a triangle and rose arrow.
 - A late open task keeps its tone, "n days late" after it in rose. The grid is a week before the earliest task (or two weeks before today) to two weeks after the latest, at most two years either side (`range()`).
