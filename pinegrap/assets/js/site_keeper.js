@@ -542,6 +542,8 @@
         root.querySelectorAll('[data-ws-keeper-lacks]').forEach(function (one) {
             one.hidden = ready.indexOf(one.getAttribute('data-ws-keeper-lacks')) === -1;
         });
+
+        marked();
     }
 
     function add(ready, label, text) {
@@ -711,15 +713,12 @@
             }
         } else if (button.hasAttribute('data-ws-keeper-ready')) {
             pick(button);
-            marked();
         } else if (button.hasAttribute('data-ws-keeper-again')) {
             again(button);
-            marked();
         } else if (button.hasAttribute('data-ws-keeper-own')) {
             add('', '', '');
         } else if (button.hasAttribute('data-ws-keeper-remove')) {
             remove(button.closest('[data-ws-keeper-duty]'), true);
-            marked();
         } else if (button.hasAttribute('data-ws-keeper-ask')) {
             ask(button);
         } else if (button.hasAttribute('data-ws-keeper-test')) {
