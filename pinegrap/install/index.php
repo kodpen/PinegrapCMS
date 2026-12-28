@@ -5844,6 +5844,10 @@ else {
 
 			}
 
+			// A server without a key of its own is not the one the backup was taken on; kept, as a
+			// later request finds the key written.
+			$install_restore['new_server'] = !empty($install_restore['new_server']) || (pg_encryption_key_own() === '');
+
 			$install_restore['key_missing'] = pg_site_key_missing($install_site_key, pg_encryption_key_own(), $install_site_key_verdict);
 
 			if (($install_site_key !== '') && ($install_site_key_verdict === 'unknown') && ($install_restore['phase'] === 'loaded')) {
@@ -6055,22 +6059,38 @@ else {
 		$install_old_address = db_q("SELECT hostname, path FROM config");
 		$install_old_address = $install_old_address ? mysqli_fetch_assoc($install_old_address) : null;
 
+		// Whether the site is at another address than its backup's.
+		$install_address_moved = (pg_install_writes_new_site_state($install_new_site_language) == false)
+			&& is_array($install_old_address)
+			&& pg_address_move_moved($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'], $install_old_address['path'], (string) PATH);
+
+		// A backup of a Secure Mode site on a new server opened over http, as before the domain or
+		// its certificate is there: the site starts on http, else its panel leads to an https
+		// address nobody answers. The command line has no request to judge by.
+		$install_plain = ($install_cli == false)
+			&& (pg_install_writes_new_site_state($install_new_site_language) == false)
+			&& pg_install_restore_plain(
+				check_if_request_is_secure() || (pg_forwarded_https($_SERVER) && pg_https_peer_trusted((string) ($_SERVER['REMOTE_ADDR'] ?? ''), (string) db_value("SELECT waf_trusted_proxies FROM config"))),
+				$install_address_moved,
+				!empty($install_restore['new_server'])
+			);
+
+		$install_restore['secure_mode_off'] = !empty($install_restore['secure_mode_off']) || ($install_plain && (db_value("SELECT url_scheme FROM config") === 'https://'));
+
 		// The site's host name and path. The starter dump carries the path it was
 		// made on (/dev/); init.php corrects it on the first web request, but a job
 		// run from the command line reads PATH from this column, so an installation
 		// from the command line linked its e-mails to /dev/ until the site was opened. The
 		// baseline leaves the scheme empty, and every redirect then lost its "http://".
-		$result = db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config")), (string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
+		$result = db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config"), $install_plain), (string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
 
 		// A backup restored on another address: its campaigns waiting to be sent hold the
 		// address they were made on in their stored links.
-		$install_address_moved = (pg_install_writes_new_site_state($install_new_site_language) == false)
-			&& is_array($install_old_address)
-			&& pg_address_move_moved($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'], $install_old_address['path'], (string) PATH);
-
 		if ($install_address_moved == true) {
 
 			pg_address_move_campaigns($install_old_address['hostname'], $install_old_address['path'], db_value("SELECT url_scheme FROM config") . $_SERVER['HTTP_HOST'], (string) PATH);
+
+			pg_address_move_notes($install_old_address['hostname'], $install_old_address['path'], db_value("SELECT url_scheme FROM config") . $_SERVER['HTTP_HOST'], (string) PATH);
 
 			// What is kept outside the site stays the old address's until an administrator
 			// says that the site itself moved. A backup without the table for it is noted
@@ -7006,6 +7026,12 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			}
 
 			$install_result_moved = array_map('h', $install_result_moved);
+
+		}
+
+		if (!empty($install_restore['secure_mode_off'])) {
+
+			array_unshift($install_result_moved, h(pg_install_restore_plain_line()));
 
 		}
 

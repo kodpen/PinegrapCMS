@@ -98,9 +98,16 @@ function pg_install_encryption_key($new_site_language, $existing, $generated, $s
 // beside the host name: what the loaded site stores when it is one of the
 // two, else "http://", as the classic sample site ships. The baseline leaves
 // the column NULL, and a NULL scheme makes every redirect a relative address.
-// Secure Mode on the Firewall screen switches it to "https://". Pure.
-function pg_install_url_scheme($stored)
+// Secure Mode on the Firewall screen switches it to "https://". $plain: a
+// backup set up on a new server that was opened over plain http, where every
+// address of a Secure Mode site, the panel's too, would lead to an https
+// address nobody answers yet; the site starts on http there. Pure.
+function pg_install_url_scheme($stored, $plain = false)
 {
+    if ($plain) {
+        return 'http://';
+    }
+
     return in_array($stored, array('http://', 'https://'), true) ? $stored : 'http://';
 }
 
@@ -122,6 +129,22 @@ function pg_install_unfinished_restore_hint($baseline, $swapped = false, $closed
     return $baseline
         ? lang('The site still runs on its own tables. Install a new site again, with a design template or with the design chosen later, to continue where it stopped, or discard what was loaded.')
         : lang('The site still runs on its own tables. Choose the same backup and start the installation to continue where it stopped, or discard what was loaded.');
+}
+
+// Whether a restored site starts on http (pg_install_url_scheme()): the
+// request did not arrive over https, and this is not the server the backup
+// was taken on, seen by another address or by a server without a key of its
+// own. A restore in place keeps Secure Mode however the screen was opened.
+// Pure.
+function pg_install_restore_plain($secure, $moved, $new_server)
+{
+    return !$secure && ($moved || $new_server);
+}
+
+// What the result says when that switched Secure Mode off. Pure but for lang().
+function pg_install_restore_plain_line()
+{
+    return lang('The backup is of a site in Secure Mode (HTTPS), but this server was opened over http, so Secure Mode is off here: with it on, the control panel could not be opened. Once the address answers over https, sign in there and turn on Secure Mode in Site Settings > Firewall and HTTPS.');
 }
 
 // The installation screen asks the administrator's e-mail address and

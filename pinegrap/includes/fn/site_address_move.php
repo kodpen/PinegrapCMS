@@ -147,6 +147,86 @@ function pg_address_move_campaigns($old_host, $old_path, $new_site, $new_path)
 }
 
 /**
+ * A note's text with the addresses of the site's own files turned into the
+ * new ones. A picture or a file put into a Workspace note is stored with its
+ * full address, so after a move the note asked the old server for it. Only
+ * an address right behind the host that names a file of this site changes; a
+ * link somebody typed stays (pg_address_move_places()). Pure.
+ *
+ * @param string   $body
+ * @param string   $old_host
+ * @param string   $old_path
+ * @param string   $new_site scheme and host
+ * @param string   $new_path
+ * @param callable $is_file  function (string $name): bool
+ * @return string
+ */
+function pg_address_move_note($body, $old_host, $old_path, $new_site, $new_path, $is_file)
+{
+    if ((string) $old_host === '') {
+        return $body;
+    }
+
+    $changed = preg_replace_callback(
+        '~(?<=\]\()https?://' . preg_quote($old_host . pg_address_move_path($old_path), '~') . '([^\s/()?#]+)(?=\))~i',
+        function ($match) use ($new_site, $new_path, $is_file) {
+            return $is_file(rawurldecode($match[1])) ? $new_site . pg_address_move_path($new_path) . $match[1] : $match[0];
+        },
+        (string) $body
+    );
+
+    return ($changed === null) ? $body : $changed;
+}
+
+/**
+ * Turns the file addresses in every note, and in the earlier versions a note
+ * can be taken back to, into the new ones.
+ *
+ * @param string $old_host
+ * @param string $old_path
+ * @param string $new_site  scheme and host
+ * @param string $new_path
+ * @return int the notes changed
+ */
+function pg_address_move_notes($old_host, $old_path, $new_site, $new_path)
+{
+    $changed = 0;
+    $known = array();
+    $is_file = function ($name) use (&$known) {
+        if (!isset($known[$name])) {
+            $known[$name] = pg_address_move_count('SELECT COUNT(*) FROM files WHERE name = ?', array($name)) > 0;
+        }
+
+        return $known[$name];
+    };
+
+    foreach (array('ws_notes', 'ws_note_versions') as $table) {
+        $ids = db_q('SELECT id FROM ' . $table . ' WHERE body LIKE ?',
+            array('%](http%://' . addcslashes((string) $old_host, '\\%_') . '/%'));
+
+        // One body at a time, as with the campaigns.
+        while ($ids && ($row = mysqli_fetch_assoc($ids))) {
+            $found = db_q('SELECT body FROM ' . $table . ' WHERE id = ?', array((int) $row['id']));
+            $note = $found ? mysqli_fetch_assoc($found) : null;
+
+            if (!is_array($note)) {
+                continue;
+            }
+
+            $body = pg_address_move_note($note['body'], $old_host, $old_path, $new_site, $new_path, $is_file);
+
+            if (($body !== $note['body'])
+                && db_q('UPDATE ' . $table . ' SET body = ? WHERE id = ?', array($body, (int) $row['id']))
+                && ($table === 'ws_notes')) {
+                $changed++;
+            }
+        }
+    }
+
+    return $changed;
+}
+
+/**
  * Where people write addresses, and the label each place has in the panel.
  * 'replace' are places Find & Replace changes, read with its conditions, so
  * that both count the same rows; the others are opened one by one: it changes
@@ -159,6 +239,7 @@ function pg_address_move_places()
 {
     $page_live = '1' . pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false);
     $catalog = array('short_description', 'full_description', 'details');
+    $receipt = array('order_receipt_email_header', 'order_receipt_email_footer');
 
     return array(
         array('pregion INNER JOIN page ON pregion.pregion_page = page.page_id', $page_live . ' AND ' . pg_page_region_read_sql(), array('pregion_content'), lang('Page Regions'), 'replace'),
@@ -167,6 +248,8 @@ function pg_address_move_places()
         array('products', '1' . pg_catalog_bin_live_sql('products'), $catalog, lang('Products'), 'replace'),
         array('product_groups', '1' . pg_catalog_bin_live_sql('product_groups'), $catalog, lang('Product Groups'), 'replace'),
         array('ads', '1', array('content', 'caption'), lang('Ads'), 'replace'),
+        // Blog posts and collection records are submitted forms too.
+        array('form_data', '1', array('data'), lang('Submitted Forms'), 'replace'),
         array('page', $page_live, array('page_tree_json', 'canonical_url'), lang('Pages'), 'open'),
         array('style', pg_tree_search_design_where(pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false)), array('style_tree_json'), lang('Visual Designs'), 'open'),
         array('shared_components', '1', array('tree_json'), lang('Shared Components'), 'open'),
@@ -174,7 +257,17 @@ function pg_address_move_places()
         array('short_links', "recycled = '0'", array('url'), lang('Short Links'), 'open'),
         array('auto_dialogs', '1', array('url', 'content'), lang('Auto Dialogs'), 'open'),
         array('email_campaign_profiles', '1', array('body'), lang('Campaign Profiles'), 'open'),
-        array('config', '1', array('additional_sitemap_content', 'additional_robots_content', 'custom_jsonld'), lang('SEO settings'), 'open'),
+        array('calendar_events', '1', array('full_description', 'no_remaining_spots_message'), lang('Calendar Events'), 'open'),
+        array('custom_form_pages INNER JOIN page ON custom_form_pages.page_id = page.page_id', $page_live, array('confirmation_message', 'return_message', 'submitter_email_body', 'administrator_email_body'), lang('Custom Forms'), 'open'),
+        array('order_preview_pages INNER JOIN page ON order_preview_pages.page_id = page.page_id', $page_live, $receipt, lang('Order Preview'), 'open'),
+        array('express_order_pages INNER JOIN page ON express_order_pages.page_id = page.page_id', $page_live, $receipt, lang('Express Order'), 'open'),
+        array('products', '1' . pg_catalog_bin_live_sql('products'), array('order_receipt_message', 'out_of_stock_message', 'gift_card_email_body', 'code'), lang('Products'), 'open'),
+        array('product_groups', '1' . pg_catalog_bin_live_sql('product_groups'), array('code'), lang('Product Groups'), 'open'),
+        array('login_regions', '1', array('not_logged_in_header', 'not_logged_in_footer', 'logged_in_header', 'logged_in_footer'), lang('Login Regions'), 'open'),
+        // A visual design's code is drawn from its tree, which is counted above.
+        array('style', "((style.style_tree_json IS NULL) OR (style.style_tree_json = ''))", array('style_code'), lang('Page Styles'), 'open'),
+        array('config', '1', array('additional_sitemap_content', 'additional_robots_content', 'custom_jsonld', 'additional_llms_content'), lang('SEO settings'), 'open'),
+        array('config', '1', array('plain_text_email_campaign_footer', 'ecommerce_no_shipping_methods_message', 'ecommerce_product_restriction_message', 'chat_welcome_message'), lang('Site Settings'), 'open'),
     );
 }
 
@@ -246,14 +339,59 @@ function pg_address_move_property_covers($property, $host)
 }
 
 /**
- * What still holds the old address after a move.
+ * What the record of a move holds: the host name the site had, "www." and
+ * port as they were, and when it left it. Pure.
+ *
+ * @param string $host
+ * @param int    $time
+ * @return string
+ */
+function pg_address_move_record($host, $time)
+{
+    return strtolower((string) $host) . '|' . (int) $time;
+}
+
+/**
+ * When the site left the address it now comes back to: a site set up on a new
+ * server under a passing address takes its own again once the domain points
+ * there. What was made at that address before works again then. 0 for any
+ * other address. Pure.
+ *
+ * @param string $record pg_address_move_record() of the move before this one
+ * @param string $host   the host name moved to
+ * @return int
+ */
+function pg_address_move_home_since($record, $host)
+{
+    $parts = explode('|', (string) $record);
+
+    return ((count($parts) === 2) && ($parts[0] !== '') && ($parts[0] === strtolower((string) $host))) ? (int) $parts[1] : 0;
+}
+
+/**
+ * Keeps the host name the site leaves.
+ *
+ * @param string $old_host
+ * @return void
+ */
+function pg_address_move_keep($old_host)
+{
+    pg_config_text_save('site_address_before', pg_address_move_record($old_host, time()));
+}
+
+/**
+ * What still holds the old address after a move. Passkeys, subscribers and
+ * services belong to the address they were made at: on the way back to an
+ * address only those made since the site left it are counted.
  *
  * @param string $old_host
  * @param string $new_host
+ * @param int    $since pg_address_move_home_since()
  * @return array replace, open (label => rows), passkeys, push, followers,
- *               services (rows), search_console (bool)
+ *               services, apps, calendars, product_feeds (rows),
+ *               search_console (bool)
  */
-function pg_address_move_left($old_host, $new_host)
+function pg_address_move_left($old_host, $new_host, $since = 0)
 {
     $left = array('replace' => array(), 'open' => array());
 
@@ -272,15 +410,42 @@ function pg_address_move_left($old_host, $new_host)
 
     $left['search_console'] = is_array($console) && isset($console['property'])
         && !pg_address_move_property_covers($console['property'], $new_host);
-    $left['passkeys'] = pg_address_move_count('SELECT COUNT(*) FROM user_passkeys');
-    $left['push'] = pg_address_move_count('SELECT COUNT(*) FROM site_push_subscription')
-        + pg_address_move_count('SELECT COUNT(*) FROM push_subscriptions');
-    $left['followers'] = pg_address_move_count('SELECT COUNT(*) FROM ap_followers');
-    $left['services'] = pg_address_move_count('SELECT COUNT(*) FROM connect_apps')
-        + pg_address_move_count('SELECT COUNT(*) FROM connect_accounts')
-        + pg_address_move_count('SELECT COUNT(*) FROM marketplace_accounts');
+    $made = function ($table, $column, $where = '1') use ($since) {
+        return pg_address_move_count('SELECT COUNT(*) FROM ' . $table . ' WHERE ' . $where
+            . (($since > 0) ? ' AND (' . $column . ' >= ' . (int) $since . ')' : ''));
+    };
+
+    $left['passkeys'] = $made('user_passkeys', 'created_at');
+    $left['push'] = $made('site_push_subscription', 'created_at') + $made('push_subscriptions', 'created_timestamp');
+    $left['followers'] = $made('ap_followers', 'followed_at');
+    $left['services'] = $made('connect_apps', 'updated_timestamp') + $made('connect_accounts', 'created_timestamp')
+        + $made('marketplace_accounts', 'created_timestamp');
+    $left['apps'] = $made('api_apps', 'created_timestamp', "status = 'active'");
+    $left['calendars'] = $made('ws_calendar_feeds', 'updated_at');
+    $left['product_feeds'] = ($since > 0) ? 0 : pg_address_move_product_feeds();
 
     return $left;
+}
+
+/**
+ * The product feeds switched on: platforms fetch each by its address.
+ *
+ * @return int
+ */
+function pg_address_move_product_feeds()
+{
+    $row = db_q('SELECT product_feeds FROM config');
+    $row = $row ? mysqli_fetch_row($row) : null;
+
+    if (!is_array($row) || ((string) $row[0] === '')) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_feeds.php');
+
+    return count(array_filter(pg_product_feed_settings_parse($row[0])['formats'], function ($format) {
+        return !empty($format['enabled']);
+    }));
 }
 
 /**
@@ -338,6 +503,18 @@ function pg_address_move_lines($old_host, $left)
 
     if ($left['services'] > 0) {
         $lines[] = lang('Connected services keep calling the old address: give them the new webhook and return addresses shown on Connections and on the marketplace accounts.');
+    }
+
+    if ($left['apps'] > 0) {
+        $lines[] = lang(array('string' => '{var:1} application(s) with an API key or a sign-in of this site, such as a stock program, the phone app or Claude, still call the old address: enter the new one in each.', 'vars' => array(number_format($left['apps']))));
+    }
+
+    if ($left['calendars'] > 0) {
+        $lines[] = lang(array('string' => '{var:1} person(s) read their Workspace calendar in another calendar app from the old address: each adds the new subscription address there.', 'vars' => array(number_format($left['calendars']))));
+    }
+
+    if ($left['product_feeds'] > 0) {
+        $lines[] = lang(array('string' => '{var:1} product feed(s) are read from the old address: give the platforms the new addresses shown on Product feeds.', 'vars' => array(number_format($left['product_feeds']))));
     }
 
     return $lines;

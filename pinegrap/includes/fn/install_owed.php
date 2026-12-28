@@ -352,10 +352,12 @@ function pg_install_owed_step($key, array $owed)
         case 'old_address':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_outside.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_copy.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
             $here = db_item("SELECT hostname, path FROM config");
             if (is_array($here)) {
                 pg_outside_moved($owed['moved']['hostname'], $owed['moved']['path'], $here['hostname'], $here['path']);
                 pg_site_copy_note($owed['moved']['hostname'], $owed['moved']['path']);
+                pg_address_move_keep($owed['moved']['hostname']);
             }
             break;
 

@@ -183,6 +183,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             $liveform->add_notice(h(lang(array('string' => 'The links of {var:1} e-mail campaign(s) waiting to be sent were changed to the new address.', 'vars' => array(number_format($moved_campaigns))))));
         }
 
+        $moved_notes = pg_address_move_notes(HOSTNAME_SETTING, PATH, URL_SCHEME . $hostname, PATH);
+
+        if ($moved_notes > 0) {
+            $liveform->add_notice(h(lang(array('string' => 'The pictures and files in {var:1} Workspace note(s) are read from the new address.', 'vars' => array(number_format($moved_notes))))));
+        }
+
         // The store, the backup copies and people's calendars stay the old address's until an
         // administrator says the site itself moved.
         $outside_owner = pg_outside_moved(HOSTNAME_SETTING, PATH, $hostname, PATH);
@@ -191,9 +197,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             $liveform->add_warning(h(pg_outside_line($outside_owner)));
         }
 
-        foreach (pg_address_move_lines(HOSTNAME_SETTING, pg_address_move_left(HOSTNAME_SETTING, $hostname)) as $moved_line) {
+        // Back at the address the site was moved from, what was made there works again.
+        $moved_home_since = pg_address_move_home_since(pg_config_text('site_address_before'), $hostname);
+
+        foreach (pg_address_move_lines(HOSTNAME_SETTING, pg_address_move_left(HOSTNAME_SETTING, $hostname, $moved_home_since)) as $moved_line) {
             $liveform->add_warning(h($moved_line));
         }
+
+        pg_address_move_keep(HOSTNAME_SETTING);
     } elseif ((post_value('outside_site_take') === '1') && (pg_outside_other_site() !== '')) {
         pg_outside_take();
         pg_site_copy_seen();
