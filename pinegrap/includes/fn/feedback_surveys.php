@@ -671,6 +671,8 @@ function pg_feedback_survey_remove($id)
  */
 function pg_feedback_survey_choices()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_names.php');
+
     $pairs = function ($sql) {
         $out = array();
 
@@ -682,7 +684,7 @@ function pg_feedback_survey_choices()
     };
     $choices = array(
         'services' => pg_schema_has('booking_services') ? $pairs("SELECT id, name FROM booking_services ORDER BY sort_order, name") : array(),
-        'events'   => $pairs("SELECT id, name FROM calendar_events WHERE reservations = '1' ORDER BY name LIMIT 500"),
+        'events'   => pg_calendar_event_names_apart(array_column((array) db_items("SELECT id, name, start_time, all_day FROM calendar_events WHERE reservations = '1' ORDER BY name, start_time, id LIMIT 500"), null, 'id')),
         'courses'  => pg_schema_has('course') ? $pairs("SELECT id, name FROM course ORDER BY name") : array(),
         'forms'    => $pairs("SELECT page_id AS id, form_name AS name FROM custom_form_pages ORDER BY form_name"),
         'fields'   => array(),

@@ -1,6 +1,7 @@
 ---
 name: calendar-event-names
 description: Two calendar events of one name (a film at 16:00 and at 20:30) told apart where one is chosen or reported by name: hour, first date, number; the screens that use it
+module: calendar_event_names
 ---
 
 ## How are two events of one name told apart?
@@ -14,6 +15,7 @@ description: Two calendar events of one name (a film at 16:00 and at 20:30) told
 - Add and Edit survey, "Sent after", the Event choice of a survey after an event (#22801).
 - Survey results grouped by event: the table, its export and `name` of `GET /feedback/summary?group=event`, beside `key`, the event's id.
 - A campaign profile's Calendar Event (`get_calendar_event_options()`): there the name and the short description are compared as one label.
+- Campaign Profiles, the Action Item column and `action_item` of the export, which the import skips (`pg_calendar_event_names_of($ids)`).
 
 ## Which places need nothing?
 - Those that show a date or an hour already: the door's lists, moving a ticket, Workspace tags and search, the assistant's cards, order lines, the calendars, Studio's record search.
