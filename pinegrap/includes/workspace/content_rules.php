@@ -894,10 +894,10 @@ function ws_content_rules_card_html($text, $admin)
     <div id="pgset-ws-content-rules" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Content rules')) . '</div>
-            <div class="card-body">
-                <label class="pg-field-label" for="ws_content_rules">' . h(lang('What to keep in posts, pages and product texts')) . '</label>
-                <textarea class="pg-input" name="ws_content_rules" id="ws_content_rules" rows="8" aria-describedby="ws_content_rules-help"' . ($admin ? '' : ' disabled') . '>' . h($text) . '</textarea>' . ($admin ? '
+            <div class="card-body">' . ($admin ? '
                 <input type="hidden" name="ws_content_rules_was" value="' . ws_content_rules_drawn($text) . '">' : '') . '
+                <label class="pg-field-label" for="ws_content_rules">' . h(lang('What to keep in posts, pages and product texts')) . '</label>
+                <textarea class="pg-input" name="ws_content_rules" id="ws_content_rules" rows="8" aria-describedby="ws_content_rules-help"' . ($admin ? '' : ' disabled') . '>' . h($text) . '</textarea>
                 <div class="pg-field-help" id="ws_content_rules-help">' . h(lang(array('string' => 'Every assistant reads this before it writes what visitors read. It gives nobody a right. Up to {var:1} characters.', 'vars' => number_format(WS_CONTENT_RULES_MAX)))) . ' ' . h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')) . '</div>'
                 . (($chips !== '') ? '
                 <div class="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="' . h(lang('Example lines')) . '">' . $chips . '</div>' : '') . '
