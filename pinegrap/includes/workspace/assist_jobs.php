@@ -339,7 +339,10 @@ function ws_assist_job_tools($row, $types)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
-    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    $wake = ws_site_keeper_wakes_ready() ? array(ws_site_keeper_wake_tool(ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW)))) : array();
+
+    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()), $wake);
 }
 
 /**
@@ -1513,10 +1516,13 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $config['read'] = ws_assist_told_start($run, (string) ($node['config']['instruction'] ?? ''), (array) $config['memory'], (array) json_decode((string) $before['config'], true));
 
     // Words from outside in what started it, fills it or was read by the try
-    // before (outside_words.php).
+    // before (outside_words.php), or by the run that wrote the note of the
+    // single wake (site_keeper_single_wakes.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    $woken = (strpos((string) ($run['start_key'] ?? ''), 'wake:') === 0) && ws_site_keeper_wake_marks((int) $run['id']);
     $graph = ws_flow_run_graph($run);
-    $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words'])
+    $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words']) || $woken
         || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
 
     // The Site keeper's run: its duty, the permission it began under, its wake.
@@ -2447,6 +2453,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
             return empty($job['trial']) ? ws_keeper_note_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
+
+        case 'set_wake':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+
+            return empty($job['trial']) ? ws_site_keeper_wake_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 

@@ -387,6 +387,9 @@ function db_q($sql, $params = array()) {
 	$done = $GLOBALS['pdo']->prepare($sql); $done->execute(array_values($params)); db::$hit = $done->rowCount(); return true;
 }
 function pg_site_keeper_number_taken() { return false; }
+function db($sql) {}
+function ws_site_keeper_wakes_drop($id, $keys, $by, $now) {}
+function ws_site_keeper_wakes_resume($id, $now) {}
 function ws_site_keeper_duties_sync($now) { return array(); }
 function ws_ai_license_problem() { return $GLOBALS['offered'] ? '' : 'a reason'; }
 function ws_assistant($key) { return array('name' => $key); }

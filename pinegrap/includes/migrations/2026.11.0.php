@@ -436,6 +436,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
 	upgrade_2026_11_0_booking_service_place();  // 11.0.449
+	upgrade_2026_11_0_ws_site_keeper_wakes();   // 11.0.450
 
 }
 
@@ -16214,5 +16215,40 @@ function upgrade_2026_11_0_booking_service_place() {
 	install_add_column('booking_services', 'place', "VARCHAR(255) NOT NULL DEFAULT ''");
 
 	install_note(lang('Bookings: a service can be given its own place in Settings, Bookings. Its bookings name it in the e-mails, on the booking page and in the calendar file; a service without one names the organization address, as before.'));
+
+}
+
+// 11.0.450 - ws_site_keeper_wakes: the single wakes a run of the Site keeper
+// sets for its own duty (includes/workspace/site_keeper_single_wakes.php).
+// living is 1 while a wake waits and NULL after, so the unique key lets one
+// wait for a matter (the md5 of the duty and what it is about) and keeps the
+// ended ones. outside says that the note was written after words from outside
+// the team; chain counts the single wakes that led to it. status is waiting,
+// taken, ran, removed or dropped.
+function upgrade_2026_11_0_ws_site_keeper_wakes() {
+
+	install_create_table('ws_site_keeper_wakes', "CREATE TABLE ws_site_keeper_wakes (
+		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		keeper_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		duty        VARCHAR(30) NOT NULL DEFAULT '',
+		matter      CHAR(32) NOT NULL DEFAULT '',
+		living      TINYINT UNSIGNED NULL DEFAULT 1,
+		chain       TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		note        VARCHAR(500) NOT NULL DEFAULT '',
+		outside     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		due_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		status      VARCHAR(12) NOT NULL DEFAULT 'waiting',
+		job_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		run_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		taken_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		ended_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		ended_by    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uq_matter (keeper_id, matter, living),
+		KEY idx_due (status, due_at)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('The Site keeper can keep the times it asks to be woken at once more.'));
 
 }

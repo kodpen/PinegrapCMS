@@ -32,6 +32,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The ready duty "Daily digest" and whose the day's digest is: `keeper-digest-duty.md`; the ready duty "Watch security": `keeper-security-duty.md`.
 - What a run is given and reads: `site-keeper-reads.md`; its ceilings of records and calls, what a cut run counts as: `site-keeper-ceilings.md`.
 - What a run may claim, and what is refused: `site-keeper-checks.md`.
+- The wakes a run sets itself, and "Waiting wakes": `site-keeper-single-wakes.md`.
 - What was tried of the box "Complete with an assistant" with nobody signed in: `site-keeper-proofs.md`.
 
 ## How is a new part added?
