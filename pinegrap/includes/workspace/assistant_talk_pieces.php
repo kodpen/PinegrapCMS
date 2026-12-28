@@ -396,7 +396,7 @@ function ws_talk_piece_add($user_id, $piece)
  *
  * @param int    $user_id
  * @param array  $piece
- * @param string $tool  the work list's row: piece_drawn, piece_ended or piece_failed
+ * @param string $tool  the work list's row: piece_drawn, piece_ended, piece_refused, piece_shut or piece_failed
  * @param array  $extra what the request's work file keeps of it (videos)
  * @param string $said  a sentence kept for the run's cards on a task, in place
  *                      of the work list's row
@@ -778,7 +778,7 @@ function ws_talk_piece_video_keep($user_id, $piece, $path)
     // The channel was closed, the asker left it or the answer was deleted
     // meanwhile: the piece ends here, and no tab is left to draw it again.
     if (!$task && !ws_ai_made_may_keep($user_id, $piece)) {
-        ws_talk_piece_close($user_id, $piece, 'piece_ended');
+        ws_talk_piece_close($user_id, $piece, 'piece_shut');
 
         return true;
     }
@@ -1080,7 +1080,7 @@ function ws_talk_piece_picture_take($user, $id, $picture)
     $channel = ws_channel((int) $piece['channel']);
 
     if (!$task && !ws_ai_made_may_keep((int) $user['id'], $piece)) {
-        ws_talk_piece_close((int) $user['id'], $piece, 'piece_ended');
+        ws_talk_piece_close((int) $user['id'], $piece, 'piece_shut');
 
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'));
     }

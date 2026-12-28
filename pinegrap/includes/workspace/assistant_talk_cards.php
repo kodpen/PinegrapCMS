@@ -390,6 +390,12 @@ function ws_talk_work_label($tool, $of = '', $ok = true)
         return lang('Not kept: the request was stopped or the right to it was taken back.');
     }
 
+    // The channel was closed to its asker while a tab drew it
+    // (ws_ai_made_may_keep()).
+    if (in_array($tool, array('piece_shut_video', 'piece_shut_picture'), true)) {
+        return lang('Not kept: the channel was archived, or the person who asked can no longer write in it.');
+    }
+
     if (in_array($tool, array('piece_failed_video', 'piece_failed_picture'), true)) {
         return lang('Not drawn: the panel tab could not draw it.');
     }

@@ -101,3 +101,20 @@ function test_assistant_windows_same_note_line_grows()
 
 	pg_assert_contains("(int) \$request['note_id'] > 0) && in_array((string) \$request['status']", pg_test_function_text('includes/workspace/assistant_talk_cards.php', 'ws_talk_extras'));
 }
+
+// A tab was open and drew it: what an archived channel refuses says so, and
+// never that no tab was there.
+function test_assistant_windows_same_channel_closed_meanwhile()
+{
+	$label = ws_talk_work_label('piece_shut_video');
+
+	pg_assert_same(lang('Not kept: the channel was archived, or the person who asked can no longer write in it.'), $label);
+	pg_assert_same($label, ws_talk_work_label('piece_shut_picture'));
+	pg_assert_true(ws_ai_made_given_up(array('tool' => 'piece_shut_video')), 'the channel\'s card tells of the video');
+
+	foreach (array('ws_talk_piece_video_keep', 'ws_talk_piece_picture_take') as $name) {
+		$source = pg_test_function_source($name);
+		pg_assert_contains("'piece_shut'", $source, $name . ' says the channel was closed');
+		pg_assert_false(strpos($source, "'piece_ended'"), $name);
+	}
+}
