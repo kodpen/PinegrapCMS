@@ -208,6 +208,41 @@ function test_exempt_checkout_answer_of_the_customer_stands()
 	pg_assert_same(1, $ran[3]['flag']);
 }
 
+// The page was drawn before the address was known: a box nobody saw ticked is
+// no answer, and the address that is posted with it decides.
+function test_exempt_checkout_address_typed_after_the_box_was_drawn()
+{
+	$case = array('certificates' => array(array('US', 'TX', null)), 'lines' => array(11 => array(1, 10000)), 'ship_tos' => array(1 => array('US', 'CA')));
+	$goes = array('goes', 1, 'US', 'TX');
+
+	$ran = exempt_checkout_test_run($case + array('steps' => array(array('open'), array('post', ''), $goes, array('settle'), array('open'))));
+	pg_assert_same(array(true, '', false), $ran[0]['answer'], 'drawn for California');
+	pg_assert_same('Your order goes where your tax exemption certificate holds: no tax was taken there.', $ran[3]['answer']);
+	pg_assert_same(1, $ran[3]['flag']);
+	exempt_checkout_test_figures(array(10000, 0, 0), $ran[3]['lines'][11]);
+	pg_assert_same(array(true, '1', false), $ran[4]['answer'], 'the page comes back with the box ticked');
+
+	// A layout without the box has nobody to tell and no way to tick it.
+	$ran = exempt_checkout_test_run($case + array('steps' => array(array('open'), array('drawn', false), array('post', ''), $goes, array('settle'))));
+	pg_assert_same(array('', 1), array($ran[4]['answer'], $ran[4]['flag']));
+
+	// Taken off for an address that is then corrected.
+	$ran = exempt_checkout_test_run(array('ship_tos' => array(1 => array('US', 'TX'))) + $case + array(
+		'steps' => array(array('open'), array('post', '1'), array('goes', 1, 'US', 'CA'), array('settle'), array('open'), array('post', ''), $goes, array('settle')),
+	));
+	pg_assert_same(array(0, 1), array($ran[3]['flag'], $ran[7]['flag']));
+
+	// Unticked by the customer it stays so, wherever the order goes then.
+	$ran = exempt_checkout_test_run(array('ship_tos' => array(1 => array('US', 'TX'))) + $case + array(
+		'steps' => array(array('open'), array('post', ''), array('goes', 1, 'US', 'CA'), array('open'), array('post', ''), $goes, array('settle')),
+	));
+	pg_assert_same(array('', 0), array($ran[6]['answer'], $ran[6]['flag']));
+
+	// Nothing is given to an order that goes elsewhere, nor to one that is being paid.
+	$ran = exempt_checkout_test_run($case + array('steps' => array(array('open'), array('post', ''), array('settle'), $goes, array('returned'))));
+	pg_assert_same(array(0, 0), array($ran[2]['flag'], $ran[4]['flag']));
+}
+
 function test_exempt_checkout_addresses()
 {
 	$form = array('billing' => array('country' => 'US', 'state' => 'TX'), 'ship_tos' => array(1 => array('country' => 'DE', 'state' => ''), 2 => array('country' => 'US', 'state' => 'CA')));

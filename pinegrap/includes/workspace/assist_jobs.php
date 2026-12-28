@@ -169,6 +169,15 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         return 'off';
     }
 
+    // Another person's application runs the job's tools (assist_tools_api.php).
+    if (!empty(ws_ai_tool_caller()['apart'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+
+        if (ws_assist_tools_api_shut($type, $area)) {
+            return 'off';
+        }
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
 
     $facts = array(
@@ -308,7 +317,9 @@ function ws_assist_job_tools($row, $types)
 
     // The second pair of eyes reads only (assist_second.php).
     if (ws_assist_second_is($row)) {
-        return ws_assist_second_tools($tools);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+
+        return ws_keeper_job_is($job) ? ws_keeper_second_tools(ws_assist_second_tools($tools)) : ws_assist_second_tools($tools);
     }
 
     // What an assistant window reads besides records (assist_reading.php).
@@ -1964,7 +1975,7 @@ function ws_assist_item_present($asker, $type, $id)
  * @param array $asker the run's actor
  * @return array ok, error, state
  */
-function ws_assist_start($row, $asker)
+function ws_assist_start($row, $asker, $logs = true)
 {
     // A review of the second pair of eyes has its own (assist_second.php).
     if (ws_assist_second_is($row)) {
@@ -2035,7 +2046,7 @@ function ws_assist_start($row, $asker)
     }
 
     // Memory is read once a job, by its first request.
-    $first = ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")));
+    $first = $logs && ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")));
 
     if ($first && ($memory['ids'] || $memory['left'])) {
         ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left']));
@@ -2071,7 +2082,10 @@ function ws_assist_start($row, $asker)
         $brief .= "\n\n" . ws_assist_record_brief($keeper ? array('title' => (string) ($fields['name'] ?? '')) + $item : $item, ws_ai_record_text((string) $item['record_type'], $fields))
             . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
         $changes_max = max(0, $changes_max - $proposed);
-        ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
+
+        if ($logs) {
+            ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
+        }
     }
 
     // The site's own rules for what visitors read; apart from $brief, whose
@@ -2581,10 +2595,10 @@ function ws_assist_answer_words($text, $changes, $applied, $claims)
  *
  * @param array  $row    the request
  * @param string $text
- * @param bool   $logged its changes were logged as they were written (the
- *                       job's route, api_assist_jobs.php)
+ * @param int    $logged its changes up to this one were logged as they were
+ *                       written (the job's route, api_assist_jobs.php)
  */
-function ws_assist_answered($row, $text, $logged = false)
+function ws_assist_answered($row, $text, $logged = 0)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
 
@@ -2605,7 +2619,7 @@ function ws_assist_answered($row, $text, $logged = false)
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
-    foreach ($logged ? array() : (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' ORDER BY id") as $change) {
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' AND id > '" . (int) $logged . "' ORDER BY id") as $change) {
         // A translation is an item of its page or record.
         $item_type = ws_assist_item_type((string) $change['record_type']);
         $ref = $actor ? ws_assist_record_ref($actor, $item_type, (int) $change['record_id']) : null;
@@ -2631,6 +2645,12 @@ function ws_assist_answered($row, $text, $logged = false)
 
     if ($second) {
         ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);
+    }
+
+    // What the Site keeper may not write before the second check read it.
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+        ws_keeper_second_ask(ws_assist_job((int) $job['id']), $row);
     }
 
     if (ws_assist_followup_answered($row, $job, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text))) {

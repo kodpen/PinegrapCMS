@@ -104,6 +104,7 @@ function ws_assist_claude_kinds($readable, $areas, $settings, $assistant = 'clau
  * @param array $parts brief (ws_assist_brief()), record (ws_assist_record_brief(), '' for one job),
  *                     job_id, request_id, token, kinds (type => label),
  *                     changes (type => actions, ws_assist_proposable()), changes_max,
+ *                     tools (names, ws_assist_tools_api_list()),
  *                     requests (the request routes, /workspace/claude/requests when left out)
  * @return string
  */
@@ -132,6 +133,13 @@ function ws_assist_claude_handover_text($parts)
         $lines[] = 'Work only on the record above: the other records of the list come in requests of their own.';
     }
 
+    $tools_line = null;
+
+    if (!empty($parts['tools'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+        $tools_line = ws_assist_tools_api_line($job, $parts['tools']);
+    }
+
     $lines = array_merge($lines, array(
         '',
         'How to work on this job:',
@@ -143,13 +151,17 @@ function ws_assist_claude_handover_text($parts)
             ? '- No change may be written in this job.'
             : '- Write changes only with POST /workspace/assist-jobs/' . $job . '/changes and {"changes": [...]}, each change as the propose route takes it ({"type", "action", "id", "fields", "reason"}). These kinds and actions may be written: ' . implode(', ', $changes) . '. At most ' . (int) $parts['changes_max'] . ' changes in this job. Each is applied at once or waits for a person, as the job\'s permission says; the answer says which.',
         '- Send request=' . $request . ' with every call under /workspace too, reads and writes: it reaches what the readers of your answer may read.',
+        $tools_line,
         '- A call may answer 403 "Outside its permission": leave that record or change and go on with the rest. Never look for another endpoint to do it.',
         '- When you are done, POST ' . $requests . '/' . $request . '/answer with {"text": "..."} alone: two sentences on what you looked at and what you changed or proposed. It ends the job; it takes no tasks and no changes.',
         '- When the job cannot be done at all, POST ' . $requests . '/' . $request . '/fail with {"reason": "..."}.',
         '- An answer that does not come within the job\'s time leaves the job unfinished.',
     ));
 
-    return implode("\n", $lines);
+    // No tool, no line of them.
+    return implode("\n", array_diff_key($lines, array_filter($lines, function ($line) {
+        return $line === null;
+    })));
 }
 
 /**
@@ -158,9 +170,10 @@ function ws_assist_claude_handover_text($parts)
  * closing without an answer. Pure but for lang().
  *
  * @param array $params the answer route's body
+ * @param array $row    the request: what its tools proposed is checked again
  * @return array field ('' when it may be taken), error
  */
-function ws_assist_claude_answer_refusal($params)
+function ws_assist_claude_answer_refusal($params, $row = array())
 {
     if (!empty($params['no_answer'])) {
         return array('field' => 'no_answer', 'error' => lang('A flow job is ended with an answer or with fail.'));
@@ -176,6 +189,15 @@ function ws_assist_claude_answer_refusal($params)
 
     if (trim((string) ($params['text'] ?? '')) === '') {
         return array('field' => 'text', 'error' => lang('The message is empty.'));
+    }
+
+    if (!empty($row['ai_state'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+        $checked = ws_assist_tools_api_check($row);
+
+        if (!$checked['ok']) {
+            return array('field' => 'text', 'error' => $checked['error']);
+        }
     }
 
     return array('field' => '', 'error' => '');
@@ -250,7 +272,9 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
     $memory = ws_assist_memory_given($row, $job, $actor, $as ? 'app' : 'claude');
     $brief = ws_assist_brief(ws_person_name($actor['id']), (string) ($config['instruction'] ?? ''), $memory, date('Y-m-d'), ws_ai_language_name());
     $record = '';
-    $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
+    $proposed = ws_assist_proposed_count((int) $job['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+    $brief .= ws_assist_made_brief($config);
     $left = max(0, ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed) - $proposed);
 
     $brief .= ws_step_assist_values_brief($config);
@@ -322,6 +346,16 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
         };
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+    pg_api_panel_require('owner');
+    pg_api_panel_require('scopes');
+    $app = ($token !== '') ? ws_claude_app($app_id) : null;
+    $both = $app ? ws_assist_tools_api_both(api_load_owner((int) $app['owner_user_id']), $job) : null;
+    $app = $both ? array('scopes' => api_effective_scopes((array) $app['scopes'], $both['person'])) + $app : null;
+    $tools = $app ? ws_assist_tools_api_as($actor, $app, ws_assist_tools_api_by($assistant), function () use ($row, $job, $actor) {
+        return array_column(ws_assist_tools_api_list($row, $job, $actor), 'name');
+    }, $both['apart']) : array();
+
     return array('ok' => true, 'error' => '', 'text' => call_user_func($as['handover'] ?? 'ws_assist_claude_handover_text', array(
         'brief'       => $brief,
         'record'      => $record,
@@ -331,6 +365,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
         'kinds'       => $kinds,
         'changes'     => ws_assist_proposable($areas, (string) $site['ceiling'], !empty($site['tier3'])),
         'changes_max' => $left,
+        'tools'       => ($token !== '') ? $tools : array(),
         'requests'    => $as['requests'] ?? '/workspace/claude/requests',
     )));
 }
@@ -380,7 +415,9 @@ function ws_assist_claude_claimed($row)
  * @param array  $row    ws_ai_requests, with assist_job_id
  * @param string $text
  * @param bool   $logged its changes were logged as they were written; false
- *                       for changes kept with the answer (an MCP agent's)
+ *                       for changes kept with the answer (an MCP agent's).
+ *                       What its tools proposed (assist_tools_api.php) comes
+ *                       onto the card here and is logged now
  * @return bool this call closed it (false: it was closed already)
  */
 function ws_assist_claude_answer($row, $text, $logged = true)
@@ -397,7 +434,14 @@ function ws_assist_claude_answer($row, $text, $logged = true)
         return false;
     }
 
-    ws_assist_answered($row, (string) $text, $logged);
+    $last = $logged ? (int) db_value("SELECT MAX(id) FROM ws_ai_changes") : 0;
+
+    if ($logged && $job) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+        ws_assist_tools_api_keep($row, $job, ws_assist_tools_api_check($row), (string) $text);
+    }
+
+    ws_assist_answered($row, (string) $text, $last);
     ws_message_touch($card);
 
     return true;

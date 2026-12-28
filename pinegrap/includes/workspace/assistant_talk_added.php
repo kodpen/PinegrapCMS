@@ -514,6 +514,28 @@ function ws_talk_added_mark_taken($request_id, $told, $gone)
 }
 
 /**
+ * Whether a request's answer leaves a line of its asker unread: written
+ * since then, never told to a step, not deleted. It may take back what the
+ * answer proposes, so nothing of it is applied without asking.
+ *
+ * @param int $request_id
+ * @param int $since a time; 0 for any line
+ * @return bool
+ */
+function ws_talk_added_unread($request_id, $since = 0)
+{
+    foreach (ws_talk_added_of(ws_talk_work_file((int) $request_id)) as $id => $entry) {
+        $line = ($entry['taken'] || $entry['gone']) ? null : ws_message($id);
+
+        if (is_array($line) && ((int) $line['deleted_at'] === 0) && ((int) $line['created_at'] >= (int) $since)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * A request claimed again, by a run that knows nothing of the one before:
  * the lines that one took are told anew.
  *

@@ -207,16 +207,17 @@ function ws_keeper_outside_area($area, $row, $types, $readable)
  * What a person is told of an application agent before they choose it. Pure
  * but for lang().
  *
+ * @param bool $checked another assistant can check its changes (ws_keeper_second_assistant())
  * @return string[]
  */
-function ws_keeper_outside_notes()
+function ws_keeper_outside_notes($checked)
 {
-    return array(
+    return array_merge(array(
         lang('It cannot work on tasks and notes, answer comments, watch the site\'s own alerts or delete anything.'),
         lang('What visitors see waits for a person, as this site cannot see everything the agent reads.'),
         lang('It reports its own model, so this site cannot see when the model changes.'),
         lang('This site cannot count what it uses; the cost is on the agent\'s own account.'),
-    );
+    ), $checked ? array() : array(lang('No other assistant can check its changes on this site, so these changes wait for you.')));
 }
 
 /**
