@@ -4636,6 +4636,7 @@
     "whose name, company or e-mail address holds “{var:1}”": "adında, şirketinde veya e-posta adresinde “{var:1}” geçenler",
     "why choose us, values, quality": "neden biz, değerlerimiz, kalite",
     "why the amount changes, when the VAT id is the cause (price change); a text that leaves it out gets it at its end": "neden KDV numarası olduğunda tutarın niçin değiştiği (fiyat değişikliği); metninizde kullanmazsanız sonuna eklenir",
+    "why the amount or the next charge changes, when there is a reason to say; a text that leaves it out gets it at its end": "tutarın ya da sonraki tahsilatın neden değiştiği, söylenecek bir neden varsa; metinde yer almazsa sonuna eklenir",
     "width": "genişlik",
     "width and height are {var:1} to {var:2} pixels.": "width ve height {var:1} ile {var:2} piksel arasında olur.",
     "wifi, coffee, printing, phone booth, lockers, showers": "wifi, kahve, çıktı, telefon kabini, dolaplar, duşlar",

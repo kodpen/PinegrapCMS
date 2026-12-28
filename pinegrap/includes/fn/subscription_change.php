@@ -596,6 +596,17 @@ function pg_subscription_change_set($id, $user_id, array $asked, array $shown, $
 }
 
 /**
+ * Whether the shop sends a mail about a change.
+ *
+ * @return bool
+ */
+function pg_subscription_change_mails()
+{
+    return (int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
+        WHERE (enabled = 1) AND (action = 'subscription_updated') AND (action_item_id = 0)") > 0;
+}
+
+/**
  * What the next charge of a subscription takes: its amount, or the one a
  * price notice told for a day not after it.
  *

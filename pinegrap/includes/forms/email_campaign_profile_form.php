@@ -224,7 +224,7 @@ function pg_email_campaign_profile_subscription_fields()
         'order_number' => lang('the number of the renewal order (renewed)'),
         'subscription_new_amount' => lang('the new amount of each charge (price change)'),
         'subscription_new_date' => lang('the date the new amount takes effect (price change)'),
-        'subscription_change_reason' => lang('why the amount changes, when the VAT id is the cause (price change); a text that leaves it out gets it at its end'),
+        'subscription_change_reason' => lang('why the amount or the next charge changes, when there is a reason to say; a text that leaves it out gets it at its end'),
     );
 }
 

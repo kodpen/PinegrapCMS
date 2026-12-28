@@ -2311,6 +2311,7 @@ function pg_subscription_mail_action($event, $status_before, $status_after)
             return 'subscription_price_changed';
 
         case 'changed':
+        case 'charge_moved':
             return 'subscription_updated';
     }
 
@@ -2533,7 +2534,14 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             $unless_named = array('subscription_change_reason');
         }
 
-        $fields = function () use ($row, $context, $action, $notice) {
+        // The day told before, said in every text about it.
+        $moved = ((string) $event === 'charge_moved') ? (string) $detail : '';
+
+        if ($moved !== '') {
+            $unless_named = array('subscription_change_reason');
+        }
+
+        $fields = function () use ($row, $context, $action, $notice, $moved) {
             $context['product_name'] = (string) pg_tr_data_text($context['product_name']);
             $context['card_url'] = ($action === 'subscription_failed') ? pg_subscription_card_url((int) $row['id'], time()) : '';
 
@@ -2549,7 +2557,8 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
 
             return array_merge(
                 pg_subscription_mail_fields($shown, $context),
-                ($action === 'subscription_price_changed') ? pg_subscription_price_mail_fields($row, $notice) : array()
+                ($action === 'subscription_price_changed') ? pg_subscription_price_mail_fields($row, $notice) : array(),
+                ($moved !== '') ? array(array('name' => 'subscription_change_reason', 'data' => pg_subscription_skip_moved_text($row, $moved), 'type' => '')) : array()
             );
         };
 
