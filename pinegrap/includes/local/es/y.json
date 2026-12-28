@@ -629,7 +629,6 @@
     "You may not hand this task to an assistant.": "No puede pasar esta tarea a un asistente.",
     "You may not publish calendar events.": "No puede publicar eventos del calendario.",
     "You may not publish pages there.": "No puede publicar páginas allí.",
-    "You may not read records of this kind, so the values are not shown.": "No puede leer registros de este tipo, así que no se muestran los valores.",
     "You may not read the general memory.": "No puede leer la memoria general.",
     "You may not remove yourself as a watcher because you are not currently a watcher. <a href=\"javascript:history.go(-1);\">Go back</a>.": "No puede quitarse como seguidor porque actualmente no lo es. <a href=\"javascript:history.go(-1);\">Volver</a>.",
     "You may not see records of this kind.": "No puede ver registros de este tipo.",

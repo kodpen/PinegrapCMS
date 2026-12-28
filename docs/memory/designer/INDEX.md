@@ -892,6 +892,7 @@
 - designer-compare-live-list-drawing.md: The drawing of Compare's "What changed" list joined to the two pictures, the window's states and its narrow form: boards L4, L5 and L6 of the compare-live sheet
 - designer-compare-look-tab.md: Compare's Look tab (part compare, CL2): its sides, what Load this revision loads, the pictures drawn by compare_render, the slider, Side by side, the width, the states, History's choosers [decision: decisions-made-product-108.md, decisions-made-product-225.md]
 - designer-compare-overview.md: Start file for the designer-compare-* files: what the Compare window is, what opens it, its parts by their labels, which file holds what, how a part is added
+- designer-compare-placed-components.md: Compare reads the components a page places: stored tree against the editor's, rows under the component's name, both pictures, the Code tab, a page whose settings alone changed
 - designer-compare-reader-skips.md: What Compare's change reader (pg_compare_changes.js) does not count as a change, how it reads a text's words under Before and Now, and why the window says "Page header"
 - designer-compare-row-focus.md: Compare's "What changed" rows by keyboard and mouse: the focus after a row is chosen, the open row that closes, and the outline's tag at the picture's top
 - designer-compare-what-changed.md: Compare's "What changed" column joined to the pictures (CL3, #11707), and the three rows that open Compare with the live page: tab menu, command palette, Publish sheet icon
@@ -1505,7 +1506,7 @@
 - passkey-widget-list.md: Passkeys in the designed account_security widget (PR #1843, #2279): the list, row tokens, flags, rename/remove, the add form with the e-mailed code, device rows
 - petition-campaign-hunt.md: Bug hunt of one petition (2026-12-25, #20647): the designed form, the number, the bar and the names, the news question, 6,000 signatures in a day, paper signatures, the closing, the hand-over
 - phone-preview-hunt.md: Bug hunt of "Preview on a phone" (#16542, 2026-12-18): what was fixed, what read clean, what was left
-- photo-contest-hunt.md: Bug hunt of a museum's photo contest with public votes (2026-12-24, #19343): the entry form's pictures, approval, the public gallery, votes, the jury, export and the page after the end
+- photo-contest-hunt.md: Bug hunt of a museum's photo contest with public votes (2026-12-24, #19343): the entry form's pictures, approval, the public gallery, votes, the jury, export and the page after the end [decision: decisions-made-product-415.md, decisions-made-schema-137.md]
 - photo-gallery-classic-page.md: The classic photo gallery page (get_photo_gallery.php): which files are photos, how an album opens, the script list, the album frames, the lightbox's pictures, caption, count and fit to the window
 - photo-gallery-hunt.md: Bug hunt of the Photo Gallery widget, the classic photo gallery page and the gallery part of Where used (2026-12-19, #16716): what was fixed, what read clean, what was left
 - photo-gallery-widget.md: Photo Gallery widget and classic page: folder setting, ?folder_id= and the Recycle Bin, photos and alt, tokens, flags, Where used, what is left out. [decision: decisions-made-widgets.md]
@@ -1603,7 +1604,7 @@
 - record-edit-in-place-spots.md: Which bound elements of a page the Preview lets a person correct in place for one collection item, and with which control (RE2, #11583): PGRecordEditSpots, scopes, tokens, properties
 - record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names [decision: here]
 - record-files-designed-hunt.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
-- record-list-order-by-stars.md: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, the classic list
+- record-list-order-by-stars.md: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, the classic list [decision: decisions-made-product-415.md, decisions-made-schema-137.md]
 - record-media-field-share-image.md: A form's RSS media upload opens with the record; og:image comes from the form's share image field, then the media field, and skips an upload an anonymous visitor cannot open (#2191, #2174, #2891)
 - record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358) [decision: here]
 - record-page-lookup-cost.md: pg_ap_record_page() finds a record page without reading every page tree (record view ids, binary LIKE, decoded tree confirms); Submitted Form screen cost before and after

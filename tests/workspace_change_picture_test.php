@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 // A file is named by its number; an address and a file name are refused,
 // not read as nothing.
@@ -170,6 +171,81 @@ function test_ws_change_picture_card_row()
 	foreach (array('workspace.js' => 'field.pictures', 'pg_assistant_cards.js' => 'row.pictures') as $file => $needle) {
 		pg_assert_contains($needle, file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file), $file);
 	}
+}
+
+// A form record's file stands under the label of its field, as its answers
+// do: on a change, a new record of either kind and a deleted one, and in the
+// drawer that lays the two sides beside each other.
+function test_ws_change_picture_row_goes_by_the_fields_label()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$run = pg_test_php_run(<<<'PHP'
+require($pg_dir . '/../tests/helpers/sqlite.php');
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_API_PANEL', true);
+define('PATH', '/');
+$pdo = pg_test_sqlite();
+foreach (array(
+	"CREATE TABLE page (page_id INT, page_folder INT, page_name TEXT)",
+	"CREATE TABLE custom_form_pages (page_id INT, form_name TEXT)",
+	"CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, type TEXT, wysiwyg INT, contact_field TEXT, rss_field TEXT, office_use_only INT, sort_order INT)",
+	"CREATE TABLE forms (id INT, page_id INT)",
+	"INSERT INTO page VALUES (7, 1, 'blog-form')",
+	"INSERT INTO custom_form_pages VALUES (7, 'Blog')",
+	"INSERT INTO form_fields VALUES (1, 7, 'cover_image', '<b>Cover &amp; picture</b>:', 'file upload', 0, '', '', 0, 1), (2, 7, 'plan', '', 'file upload', 0, '', '', 0, 2)",
+	"INSERT INTO forms VALUES (12, 7)",
+) as $sql) { $pdo->exec($sql); }
+function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { return db_items($sql)[0] ?? null; }
+function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
+function e($text) { return str_replace("'", "''", (string) $text); }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function encode_url_path($path) { return $path; }
+function ws_file_thumb_url($url) { return $url; }
+function pg_form_page_sql() { return '1 = 1'; }
+function pg_row_own_name($name) { return $name; }
+function ws_change_name_text($text) { return (string) $text; }
+function ws_change_show($type, $name, $value) { return ws_cp_show(array('record_files'), $value); }
+require($pg_dir . '/includes/workspace/ai_agenda_kinds.php');
+require($pg_dir . '/includes/workspace/change_picture.php');
+require($pg_dir . '/includes/workspace/assist_diff.php');
+$field = array('record_files', array(20), 'Files', '__files');
+$old = array('cover_image' => array('id' => 4, 'name' => 'a.jpg'), 'plan' => array('id' => 5, 'name' => 'a.pdf'), 'lost' => array('id' => 6, 'name' => 'l.pdf'));
+$new = array('cover_image' => array('id' => 8, 'name' => 'b.jpg'), 'plan' => array('id' => 9, 'name' => 'b.pdf'), 'lost' => array('id' => 0, 'name' => ''));
+$rows = function ($action, $record_id, $item, $more = array(), $row = array()) use ($field) {
+	$item = array('name' => 'files') + $item;
+	$row += array('status' => 'applied', 'record_id' => $record_id, 'fields' => json_encode(array_merge($more, array($item))));
+	return array_column(ws_cp_rows($row, $field, $item, $action), 'label');
+};
+$out = array(
+	'changed' => $rows('update', 12, array('from' => $old, 'to' => $new)),
+	'new'     => $rows('create', 0, array('from' => null, 'to' => $new), array(array('name' => 'form_id', 'to' => 7))),
+	'job'     => $rows('create', 0, array('from' => null, 'to' => $new), array(array('name' => 'form', 'to' => 7))),
+	'deleted' => $rows('delete', 99, array('from' => $old, 'to' => null), array(), array('snapshot' => json_encode(array('page_id' => 7)))),
+	'no form' => $rows('update', 99, array('from' => $old, 'to' => $new)),
+	'drawer'  => ws_assist_diff_text('form', 'files', $field, $new, 12),
+	'unknown' => ws_assist_diff_text('form', 'files', $field, $new, 99),
+);
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$labels = array('Cover & picture', 'plan', 'lost');
+
+	foreach (array('changed', 'new', 'job', 'deleted') as $card) {
+		pg_assert_same($labels, $run[$card] ?? $run, $card . ': the label, the name where there is none');
+	}
+
+	pg_assert_same(array('cover_image', 'plan', 'lost'), $run['no form'] ?? $run, 'a form that is gone has only the names');
+	pg_assert_same('Cover & picture: b.jpg · plan: b.pdf · lost: —', $run['drawer'] ?? $run, 'See the difference');
+	pg_assert_same('cover_image: b.jpg · plan: b.pdf · lost: —', $run['unknown'] ?? $run, 'the drawer of a record that is gone');
 }
 
 // The assistant's cards draw the pictures it made with pictures(); a second

@@ -9,11 +9,21 @@ description: How a side read's notes reach the answer: the conversation begins a
 
 ## Who counts "how many"?
 - The site (`ws_side_read_counted()`): each note carries `yes` (one of those the question asks for) or no. The number of notes is not the number asked for: 101 notes were told as 101 products, 8 of them being the opposite.
-- `rest` of `note_found` says what every row not noted is. For "which never mention it" the reader notes the few exceptions, and the site counts and lists the others.
+- `rest` of `note_found` says what every row not noted is, in words: `in_the_answer` or `not_in_the_answer`. As true or false it was given the wrong way round in 2 of 6 questions over 125 products, 50 rows marked yes while the remark said that none is (#22413). For "which never mention it" the reader notes the few exceptions, and the site counts and lists the others.
+- A `rest` that a model wrote at the end of `remarks`, behind a closing tag of its own, counts (`ws_side_read_remark()`); the markup is taken off. In the middle of the remarks it is a quotation and says nothing.
+- A row marked by `rest` reads "looked at, no", and their number is told: a bare "no" was taken for a row never read.
+- Rows looked at and not noted are counted and named to the request, 1,500 characters at most: without that "87 were never read" was told of rows that had been.
 - A later pass's yes or no replaces the earlier one; the note stands behind the earlier note.
 
+## And a record opened whole after its row was noted?
+- The next call has `note_found` alone, and the new note takes the place of the earlier one ("to be read whole"); then the conversation begins again without the full texts. No record of a list is opened when fewer than two calls are left, one to note it and one to sum up.
+
+## How is a record named in the list?
+- An order, invoice, quote, waybill or receipt by its tag and its number, `- <#order:1055> number 1750, yes: …` (`ws_side_read_row_named()`). As `1055 (1750)` the number was put into the tag: 26 of 26 orders read "Deleted record" (#22412). A record with a name stays `41 (CGB-76)`, which is shorter; where the name is digits alone it has its tag too.
+- A tag with a number in it all the same: `assistant-numbers-read-and-named.md`.
+
 ## What reaches the request?
-- The site's counts, then the notes, those with yes first, then the reader's words. It is told to answer from the list and not from what the reader says of its own reading.
+- The site's counts, then the notes, those with yes first, then the reader's words. It is told to answer from the list and not from what the reader says of its own reading, and to give all those with yes, none left out by a rule of its own (it had said that no district is used abroad).
 - `remarks` stay with the reader once every row was looked at. Where a part is missing they go along. Findings the reader wrote as plain words instead of calling the tool (`words`) always do.
 
 Related: docs/memory/workspace/assistant-side-read-lists.md, docs/memory/workspace/assistant-side-read-second-pass.md

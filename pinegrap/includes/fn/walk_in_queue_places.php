@@ -269,7 +269,8 @@ function pg_waiting_place_settings($settings)
  * @param array  $post  the form's fields
  * @param array  $place the stored place (its staff list is kept)
  * @param string $today 'YYYY-MM-DD' in the site's zone
- * @return array place => array(name, address, services, hours, exceptions, settings), errors => list of texts
+ * @return array place => array(name, address, services, hours, exceptions, settings), errors => list of texts,
+ *               wrong => the Set-up rows they are about (services, hours)
  */
 function pg_waiting_place_input($post, $place, $today)
 {
@@ -302,6 +303,7 @@ function pg_waiting_place_input($post, $place, $today)
         $letters[$service['letter']] = true;
     }
 
+    $services_wrong = (bool) $errors;
     $hours = pg_booking_settings_hours_from_fields($post['hours'] ?? array());
     $exceptions = pg_booking_settings_exceptions_from_rows($post['x_from'] ?? array(), $post['x_to'] ?? array(), $post['x_open'] ?? array(), $post['x_close'] ?? array(), $today);
 
@@ -362,7 +364,44 @@ function pg_waiting_place_input($post, $place, $today)
             'settings'   => $settings,
         ),
         'errors' => $errors,
+        'wrong'  => array_keys(array_filter(array('services' => $services_wrong, 'hours' => $hours['bad'] || $exceptions['bad'] || $exceptions['long']))),
     );
+}
+
+/**
+ * The Set-up form's hours and days off as typed, for drawing them again after
+ * a refused save: the read values leave out the wrong ones the error is about.
+ *
+ * @param array $post
+ * @return array {week: day 1-7 => four boxes, rows: list of {from, to, open, close}}
+ */
+function pg_waiting_place_typed_hours($post)
+{
+    $box = function ($list, $key) {
+        return is_array($list) ? pg_waiting_text($list[$key] ?? '', 10) : '';
+    };
+    $week = array();
+    $rows = array();
+
+    for ($day = 1; $day <= 7; $day++) {
+        for ($position = 0; $position < 4; $position++) {
+            $week[$day][] = $box($post['hours'] ?? null, pg_booking_settings_box_key($day, $position));
+        }
+    }
+
+    foreach (array_keys(is_array($post['x_from'] ?? null) ? $post['x_from'] : array()) as $index) {
+        $row = array();
+
+        foreach (array('from', 'to', 'open', 'close') as $part) {
+            $row[$part] = $box($post['x_' . $part] ?? null, $index);
+        }
+
+        if (implode('', $row) !== '') {
+            $rows[] = $row;
+        }
+    }
+
+    return array('week' => $week, 'rows' => $rows);
 }
 
 /**
@@ -446,6 +485,45 @@ function pg_waiting_desk_input($post, $services)
     }
 
     return array('name' => $name, 'services' => $chosen, 'error' => $error);
+}
+
+/**
+ * What the desk's drawer shows: what a refused add or edit left in the form,
+ * else the desk edited, else an empty name and every service.
+ *
+ * @param string|null $name     the name left in the form, null without a refusal
+ * @param array|null  $chosen   the service keys left in the form
+ * @param array       $services the place's services
+ * @param array|null  $desk     the desk edited, null for a new one
+ * @return array {name, services}
+ */
+function pg_waiting_desk_shown($name, $chosen, $services, $desk)
+{
+    if ($name !== null) {
+        return array('name' => (string) $name, 'services' => (array) $chosen);
+    }
+
+    return ($desk === null)
+        ? array('name' => '', 'services' => array_column((array) $services, 'key'))
+        : array('name' => $desk['name'], 'services' => $desk['services']);
+}
+
+/**
+ * The "Add a number" drawer's boxes as typed, for drawing them again after a
+ * refusal: pg_waiting_join_input() empties a phone it cannot read.
+ *
+ * @param array $post
+ * @return array field name => text, '' when not posted
+ */
+function pg_waiting_number_typed($post)
+{
+    $typed = array();
+
+    foreach (array('service' => 10, 'party_size' => 5, 'name' => 100, 'phone' => 40, 'email' => 190, 'priority' => 10, 'booking' => 1) as $field => $length) {
+        $typed[$field] = pg_waiting_text($post[$field] ?? '', $length);
+    }
+
+    return $typed;
 }
 
 /**

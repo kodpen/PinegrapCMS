@@ -77,6 +77,63 @@ function pg_catalog_listing_search_sql($search_query, array $columns, $charset)
 }
 
 /**
+ * The products that hold one text of the listing's search: in the source's
+ * columns or, on a page in another language, in what the page shows. Pure
+ * apart from e().
+ *
+ * @param string $term
+ * @param array  $columns
+ * @param string $charset
+ * @param array  $shown   pg_tr_search_shop(), empty in the source language
+ * @return string '(… OR …)'
+ */
+function pg_catalog_search_term_sql($term, array $columns, $charset, array $shown)
+{
+    $sql = pg_catalog_listing_search_sql($term, $columns, $charset);
+    $term = pg_list_search_phrase($term);
+    $more = '';
+
+    if (!empty($shown[$term]['products'])) {
+        $more .= ' OR products.id IN (' . implode(',', $shown[$term]['products']) . ')';
+    }
+
+    if (!empty($shown[$term]['options'])) {
+        $more .= ' OR products.id IN (SELECT search_shown.product_id FROM products_attributes_xref AS search_shown'
+            . ' WHERE search_shown.option_id IN (' . implode(',', $shown[$term]['options']) . '))';
+    }
+
+    return ($more === '') ? $sql : '(' . $sql . $more . ')';
+}
+
+/**
+ * The products the listing's search finds: the whole text or, where several
+ * words are typed, every word (pg_product_search_where()), each of them in
+ * the source's columns or in what the page shows, so a brand and a
+ * translated word find a product together. Pure apart from e().
+ *
+ * @param string $search_query
+ * @param array  $columns
+ * @param string $charset
+ * @param array  $shown   pg_tr_search_shop(), empty in the source language
+ * @return string '(…)'
+ */
+function pg_catalog_product_search_sql($search_query, array $columns, $charset, array $shown)
+{
+    if (!$shown) {
+        return pg_list_search_filled(pg_product_search_where($search_query, $columns, $charset));
+    }
+
+    $sql = pg_catalog_search_term_sql($search_query, $columns, $charset, $shown);
+    $words = array();
+
+    foreach (pg_product_search_words($search_query) as $word) {
+        $words[] = pg_catalog_search_term_sql($word, $columns, $charset, $shown);
+    }
+
+    return $words ? '(' . $sql . ' OR (' . implode(' AND ', $words) . '))' : $sql;
+}
+
+/**
  * The query of the groups directly under a group that the Catalog widget
  * lists: switched on, in their own order. A variant set with every variant
  * off sale is left out, as its link answers 404. Pure.
@@ -2474,7 +2531,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             'products.name', 'products.short_description', 'products.full_description', 'products.details',
             'products.keywords', 'products.meta_keywords', 'products.meta_description', 'products.address_name',
         ), pg_product_search_columns('site'), pg_product_search_columns('options'));
-        $extra_conditions .= ' AND ' . pg_list_search_filled(pg_product_search_where($search_query, $_pg_search_columns, $_pg_search_charset)) . ' ';
+        // On a page in another language the words it shows are found too.
+        $_pg_search_shown = pg_tr_search_shop($search_query);
+        $extra_conditions .= ' AND ' . pg_catalog_product_search_sql($search_query, $_pg_search_columns, $_pg_search_charset, $_pg_search_shown) . ' ';
     }
     // The text searched is kept apart: from here on $extra_conditions holds
     // the filters alone, which the group cards ask too.
@@ -2654,7 +2713,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             // Every product found, by id and name alone; the page's own are
             // read whole below. The ids are the count too.
             $_pg_whole_sql = pg_product_search_words($search_query)
-                ? pg_catalog_listing_search_sql($search_query, $_pg_search_columns, $_pg_search_charset)
+                ? pg_catalog_search_term_sql($search_query, $_pg_search_columns, $_pg_search_charset, $_pg_search_shown)
                 : '1';
             $_pg_found = pg_db_run(
                 "SELECT products.id, products.name, products.short_description,
@@ -3536,6 +3595,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // matching items' — it read as a result that did not match.
         if ($search_active) {
             $_q_sql = pg_catalog_listing_search_sql($search_query, array('product_groups.name', 'product_groups.short_description', 'product_groups.address_name'), pg_list_search_connection_charset());
+            $_pg_shown_groups = $_pg_search_shown[pg_list_search_phrase($search_query)]['groups'] ?? array();
+            if ($_pg_shown_groups) $_q_sql = '(' . $_q_sql . ' OR product_groups.id IN (' . implode(',', $_pg_shown_groups) . '))';
             $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_q_sql . (($_pg_open_groups !== '') ? ' AND ' . $_pg_open_groups : '')));
             // The groups too: the name that carries the text first.
             if ($children && $_pg_best_first) {

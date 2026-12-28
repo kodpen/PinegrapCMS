@@ -33,7 +33,7 @@
 - assistant-column-behind-question.md: Below 1200 px the Assistant column waits behind a question window (pgConfirm, ws-ask): the data-pg-question sign, which windows carry it, what stays in place, focus and Escape (#22216)
 - assistant-column-escape.md: Escape in the assistant's windows (column, canvas, Studio) closes only the topmost dialog, menu or box (#21872); a class name of the assistant's CSS has one use (#21875)
 - assistant-column-floating-parts.md: Where a floating part of the Assistant column goes: floatHost() in pg_assistant_talk.js puts it above the canvas window, a dialog or a full screen; presses beside it and focus (#21283)
-- assistant-column-other-tab.md: A question asked in the Assistant column of one browser tab shows in the others: when a tab reads its talk once (entered again, column opened again, told of a sent line) and when it asks nothing
+- assistant-column-other-tab.md: The Assistant column between browser tabs: when a tab reads its talk once, when it asks nothing, and how the reactions under a line already drawn follow
 - assistant-column-place-kept.md: The Assistant column keeps its scroll places and caret when a window takes it in or gives it back, and reads once what another window wrote into the same talk (catchUp, leave)
 - assistant-conversations-list.md: The list Conversations in every place that shows a person's talk with an assistant: a clean New conversation, the rows, reading an earlier one, Rename, whose it is, keys and phone, what it costs [decision: here]
 - assistant-conversations-search.md: The list Conversations' search field, Pin and "Save as note": what a search reads and never finds, how a hit opens, what the note holds, why pressing twice makes one, times
@@ -319,6 +319,7 @@
 - dashboard-v2-engagement-users.md: The Users part of the new dashboard's Online Engagement card: who is listed, the one read once a minute, the rows and the count, the Start Chat button [decision: here]
 - dashboard-v2-flows-card.md: New dashboard Flows card (cards/flows.php, renderer in pg_dash_cards_work.js): tiles, the run going on now as a path of boxes, last runs with Approve and Try again through the Workspace actions
 - dashboard-v2-forms-card.md: New dashboard Form submissions card (DG7): the gate, a user's folders only, the count with its change, five forms by form name as bars (content forms last, tagged Content), the foot
+- dashboard-v2-gallery-order.md: The order of "Add card" in the new dashboard's side panel: cards to add first, those on the dashboard under a label with their count, set again only on opening, a search or a category
 - dashboard-v2-goal-bell.md: My goals' bell line "goal_reached": once a span, the told mark the server alone keeps, the second guard on the person's bell lines (#17211), what the line keeps, how a device banner names the site
 - dashboard-v2-goal-drawer.md: A My goals goal's drawer (#15692): opened by its ring, the figures as value rows, the last six spans counted on reading, Edit and Delete; the bell line is in dashboard-v2-goal-bell
 - dashboard-v2-goal-metrics.md: What a My goals goal may count (twelve metrics, each behind a figure gate), how the shop and member metrics are counted, and "Only for" one form, product group or page (#15663)
@@ -563,6 +564,7 @@
 - image-editor-access.md: The Artifact Canvas's access part: tool letters, the keyboard help sheet with its per-tool groups, shortcut names on the controls, Tab kept inside, reduced motion
 - image-editor-actions.md: The Artifact Canvas's selection bar, over the object on the desktop and at the stage's foot on a small screen: its commands (M.actionList()), labels, place and when it hides [decision: decisions-made-product-28.md, decisions-made-product-67.md]
 - image-editor-adjust.md: The Artifact Canvas's Adjust tool: eight adjustments, nine filters as fixed values of them, one colour matrix shared by the preview and the server, the vignette and sharpening, the GD colour layer
+- image-editor-animated-picture.md: An animated WebP, GIF or APNG on the Artifact Canvas is a clip: how a layer is made of such a file, what decodes it, a browser without ImageDecoder, open, import, upload
 - image-editor-animation-save.md: Saving an animation into Files (AN4): Save to Files, the upload limit, action animation (binary body, type by bytes), its version with the document, reopening, same-format replace
 - image-editor-animation.md: The Artifact Canvas's animation as a whole: what binds it (own code, no schema change, editor-only presentation), the AN step ids and their topic files, the timeline keys and the WCAG 2.2.2 note [decision: decisions-made-product-15.md, decisions-made-product-16.md, decisions-made-product-195.md]
 - image-editor-area-cut.md: The Artifact Canvas's Cut to a layer (owner, 2026-11-05), why Erase is named Erase inside, and why the hole an erase leaves is the picture's own, not a piece [decision: decisions-made-product-28.md, decisions-made-product-31.md]
@@ -618,7 +620,7 @@
 - image-editor-devices.md: Artifact Canvas device frames (ML14): the Devices chip, a photo frame whose shape names a device, M.devicePath(), tone and address, both renderers, opened SVG and the server's draw
 - image-editor-draw.md: The Artifact Canvas's Draw tool: nine kinds and the eraser's size, drawn layers as boxes with their drawing inside, line ends, corner radius, style fields, turns and flips
 - image-editor-drawing-3d-hand.md: A 3D drawing changed by hand on the Artifact Canvas: Thing, Colors, Turn, Room for words, Scene and Reset of its panel; the field change, when a draft is ordered, what a refusal does
-- image-editor-drawing-3d-loop.md: A 3D drawing that moves on the Artifact Canvas: the fold Movement, "Make the loop", a video layer over the still or a -loop file beside the canvas, what ends a loop, reduced motion on a page
+- image-editor-drawing-3d-loop.md: A 3D drawing that moves on the Artifact Canvas: the fold Movement, "Make the loop", the layer over the still, the -loop files beside the canvas, what ends a loop, reduced motion on a page
 - image-editor-drawing-3d-mode.md: The Artifact Canvas Photo item's 3D mode: "Search 3D things", the groups, tiles, what a press places and how it is taken back, "Ask the assistant for a scene", the action drawing3d_things
 - image-editor-drawing-3d-turning.md: The switch Turning object of a cut-out 3D drawing on the Artifact Canvas: 36 views of the chosen thing, when they are ordered, the field turn, the file on Save, the slider, the GLB file
 - image-editor-drawing-3d-words.md: Words and pictures laid on a thing of a 3D drawing: the field on, how a place is turned into the canvas, how a text is fitted into it, what a redraw does with it, its room in a translation

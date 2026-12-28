@@ -257,7 +257,7 @@ function test_form_field_product_group_schema_step_changes_the_column_through_th
 	pg_assert_contains("install_column_info('form_fields', 'form_type')", $step, 'the enum is read from the column');
 	pg_assert_contains("install_modify_column('form_fields', 'form_type', \$definition);", $step, 'and widened through the helper');
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
-	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 }
 
 // The fake stores the value as '' while the enum lacks it, so a backfill sent

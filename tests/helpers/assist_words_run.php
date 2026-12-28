@@ -34,7 +34,7 @@ class db
 
 require_once(__DIR__ . '/sqlite.php');
 db::$pdo = pg_test_sqlite();
-db::$pdo->exec("CREATE TABLE ws_assist_jobs (id INT, mode TEXT, summary TEXT DEFAULT '', config TEXT, log TEXT DEFAULT '')");
+db::$pdo->exec("CREATE TABLE ws_assist_jobs (id INT, mode TEXT, summary TEXT DEFAULT '', config TEXT, log TEXT DEFAULT '', actor_id INT DEFAULT 7)");
 db::$pdo->exec('CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT)');
 db::$pdo->exec('CREATE TABLE ws_ai_requests (id INT, assist_job_id INT)');
 db::$pdo->exec('CREATE TABLE design_proposals (id INTEGER PRIMARY KEY, request_id INT, page_id INT, status TEXT, decided_by INT DEFAULT 0)');
@@ -102,6 +102,27 @@ foreach (array('ws_assist_counts', 'ws_assist_log_lines', 'ws_assist_log_line', 
 	eval($code[0]);
 }
 
+// The reader of the assistant's tags, and one record its person may open.
+function ws_token_types_pattern()
+{
+	return 'user|product';
+}
+
+function ws_ai_viewer($id)
+{
+	return array('id' => $id);
+}
+
+function ws_refs_resolve($viewer, $tokens)
+{
+	return array(
+		'product:204' => array('type' => 'product', 'label' => 'Adult ticket', 'known' => $viewer['id'] === 7),
+		'product:205' => array('type' => 'product', 'label' => 'Product', 'known' => false),
+	);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_inner.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/kind_tags.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
 
 $out = array();
@@ -130,7 +151,7 @@ $job();
 ws_assist_words_kept($ask(1, ''), 'I proposed no change. Which price?');
 $look('asked');
 $change(1, 2, 'applied');
-ws_assist_words_kept($ask(2, 'answer'), 'I changed the price.');
+ws_assist_words_kept($ask(2, 'answer'), 'I propose the price; it waits for your approval.');
 $look('answered');
 ws_assist_words_renew(1);
 $look('same');
@@ -139,6 +160,20 @@ $look('replied');
 $status(1, 'undone');
 $look('undone');
 $out['config'] = json_decode(ws_assist_job(1)['config'], true);
+
+// An application that was told of each change before it answered.
+$job();
+$change(1, 1, 'applied');
+ws_assist_words_kept($ask(1, ''), 'I changed the price.', true);
+$look('told');
+
+// Told, but a person had to apply the second one.
+$job();
+$change(1, 1, 'applied');
+$change(2, 1, 'pending');
+ws_assist_words_kept($ask(1, ''), 'One waits for you.', true);
+$status(2, 'applied');
+$look('told_then_applied');
 
 // A page design a person applies, then takes back.
 $job();
@@ -197,5 +232,10 @@ db_q('UPDATE ws_assist_jobs SET summary = ?', array('As it was.'));
 $change(1, 1, 'applied');
 ws_assist_words_renew(1);
 $look('older');
+
+// Tags the assistant wrote in its own way.
+$job();
+ws_assist_words_kept($ask(1, ''), 'Read &lt;#product:203&gt;, Adult ticket (#product:204) and Product (#product:205). Then Adult ticket (<#product:204>).');
+$look('tags');
 
 echo '@@RESULT@@' . json_encode($out, JSON_UNESCAPED_UNICODE);

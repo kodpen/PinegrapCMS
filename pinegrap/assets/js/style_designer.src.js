@@ -100291,6 +100291,83 @@ const StyleDesigner = (function () {
         if (t) _sdCompareOpen(t);
     }
 
+    // A component whose tree the next save would change. The mark alone does
+    // not tell: a selection leaves one, and only the snapshot says whether
+    // anything was written.
+    function _sdCompareChanged(sid) {
+        var c = _sharedCache[sid];
+        if (!c || !c.tree) return false;
+        return _sharedSnapshots[sid] ? _sdSharedTreeJSON(c.tree) !== _sharedSnapshots[sid] : !!_sharedDirty[sid];
+    }
+
+    // The tree the site draws a component from: the cached one while it is
+    // unchanged, else the snapshot's; null when it is not known.
+    function _sdCompareStored(sid) {
+        var c = _sharedCache[sid];
+        if (!c || !c.tree) return null;
+        if (!_sdCompareChanged(sid)) return c.tree;
+        try { return _sharedSnapshots[sid] ? JSON.parse(_sharedSnapshots[sid]) : null; } catch (e) { return null; }
+    }
+
+    // The ids of the components a page tree draws, nested ones included, in
+    // the order they are met; `stored` walks them as the site has them.
+    function _sdCompareReach(t, stored) {
+        var ids = [];
+        (function walk(n) {
+            if (!n) return;
+            if (n.type !== 'shared_ref') { (n.children || []).forEach(walk); return; }
+            var sid = parseInt(n.props && n.props.sharedId, 10) || 0;
+            if (!(sid > 0) || ids.indexOf(sid) !== -1) return;
+            ids.push(sid);
+            walk(stored ? _sdCompareStored(sid) : (_sharedCache[sid] || {}).tree);
+        })(t);
+        return ids;
+    }
+
+    // The changed components both sides of Compare place: { id, name,
+    // before (the stored tree, null when not known), after (the editor's) }.
+    // One that a side alone places is the page's own added or removed row.
+    function _sdCompareParts(storedTree, draftTree) {
+        var there = _sdCompareReach(storedTree, true);
+        return _sdCompareReach(draftTree, false).filter(function (sid) {
+            return there.indexOf(sid) !== -1 && _sdCompareChanged(sid);
+        }).map(function (sid) {
+            return { id: sid, name: _sharedCache[sid].name || '', before: _sdCompareStored(sid), after: _sharedCache[sid].tree };
+        });
+    }
+
+    // The plain shared components a draft's picture is drawn with besides
+    // the stored ones: the changed ones and those holding a changed one, as
+    // rows of the request's widgets.
+    function _sdCompareSend(t) {
+        return _sdCompareReach(t, false).filter(function (sid) {
+            var c = _sharedCache[sid];
+            return !!c && !!c.tree && !c.system_region_config &&
+                (_sdCompareChanged(sid) || _sdCompareReach(c.tree, false).some(_sdCompareChanged));
+        }).map(function (sid) {
+            return { id: sid, tree_json: JSON.stringify(_sharedCache[sid].tree), system_region_config: '' };
+        });
+    }
+
+    // Runs `fn` with every changed component as the site has it, for the
+    // markup of a stored side; the editor's trees are back when it ends.
+    function _sdSharedAsStored(fn) {
+        var lent = [];
+        Object.keys(_sharedCache).forEach(function (k) {
+            if (!_sdCompareChanged(k)) return;
+            var t = _sdCompareStored(k);
+            if (t) lent.push([_sharedCache[k], _sharedCache[k].tree, t]);
+        });
+        lent.forEach(function (l) { l[0].tree = l[2]; });
+        try { return fn(); } finally { lent.forEach(function (l) { l[0].tree = l[1]; }); }
+    }
+
+    // Whether the Publish sheet says "Changed" of a page.
+    function _sdComparePageChanged(p) {
+        _sdSharedCatchEdits();
+        return !!p && !_pgPageUnchanged(p, _pgTreeOf(p) || createDefaultTree(), null);
+    }
+
     function _sdRevisionOpenCompare(pageId, no, done) {
         _sdCompareOpen({ pageId: pageId, left: 'rev:' + no, right: 'now', history: no, done: done });
     }
@@ -107525,6 +107602,8 @@ const StyleDesigner = (function () {
     // may change them.
     function _pgPublishRows() {
         _pgTabsPersistActive();
+        // Selecting inside a component marks it without changing it.
+        _sdSharedCatchEdits();
         return _pages.map(function (p) {
             // A new version's draft is no held row: it replaces its live
             // page when checked (its bundle publishes it after the save).
@@ -115330,6 +115409,9 @@ const StyleDesigner = (function () {
             _sdCodePhrases: _sdCodePhrases,
             _sdCodeTabFind: _sdCodeTabFind,
             _sdCodeTabsRender: _sdCodeTabsRender,
+            _sdComparePageChanged: _sdComparePageChanged,
+            _sdCompareParts: _sdCompareParts,
+            _sdCompareSend: _sdCompareSend,
             _sdContentSizingNode: _sdContentSizingNode,
             _sdCurveNums: _sdCurveNums,
             _sdCurveSign: _sdCurveSign,
@@ -115418,6 +115500,7 @@ const StyleDesigner = (function () {
             _sdSelectFound: _sdSelectFound,
             _sdSelectRender: _sdSelectRender,
             _sdSeoCheckBody: _sdSeoCheckBody,
+            _sdSharedAsStored: _sdSharedAsStored,
             _sdSmartActiveHost: _sdSmartActiveHost,
             _sdStateNode: _sdStateNode,
             _sdStateWrite: _sdStateWrite,

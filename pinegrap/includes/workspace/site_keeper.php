@@ -133,11 +133,42 @@ function ws_site_keeper_moves()
 }
 
 /**
+ * Why an application agent cannot be the keeper now, '' when it can: it is
+ * active, works only on what it is asked, so that every call names its job,
+ * passed its security test, and its key belongs to somebody of the staff.
+ *
+ * @param string $key agent:<id>
+ * @return string
+ */
+function ws_site_keeper_agent_refusal($key)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test.php');
+    $agent = ws_assist_agent_row($key);
+
+    if (!$agent) {
+        return lang('This agent is not active.');
+    }
+
+    if (!ws_agent_asked_only($agent['id'])) {
+        return lang('Turn on "Works only on what it is asked" for this agent first (Settings > Application, AI agent tab).');
+    }
+
+    $app = ws_claude_app((int) $agent['app_id']);
+    $owner = $app ? ws_change_viewer_for_id((int) $app['owner_user_id']) : null;
+
+    if (!$owner || ((int) $owner['role'] > 2) || pg_user_id_is_disabled((int) $owner['id'])) {
+        return lang('The owner of this agent\'s application is not on the staff, so the agent could read nothing for the site.');
+    }
+
+    return ws_agent_test_passed($agent) ? '' : lang('This agent has not passed its security test yet, so it cannot be the Site keeper.');
+}
+
+/**
  * Why an assistant cannot be the keeper now, '' when it can. An unattended
  * assistant is a tested one: a model assistant whose test (model_test.php)
  * holds for the model it runs on. The one exception is
- * WS_SITE_KEEPER_UNTESTED, and it ends once a keeper acts alone. An outside
- * agent answers over its queue and works out no plan here (ws_keeper_ask()).
+ * WS_SITE_KEEPER_UNTESTED, and it ends once a keeper acts alone.
  *
  * @param string $key a key of ws_assistants()
  * @return string
@@ -153,6 +184,14 @@ function ws_site_keeper_assistant_refusal($key)
 
     if ((WS_SITE_KEEPER_UNTESTED !== '') && ((string) $key === WS_SITE_KEEPER_UNTESTED) && !(defined('WS_SITE_KEEPER_ALONE') && WS_SITE_KEEPER_ALONE)) {
         return '';
+    }
+
+    if (strpos((string) $key, 'mcp:') === 0) {
+        return lang('An MCP server answers and makes no calls to this site, so the site could not hold it to the duties you allow.');
+    }
+
+    if (strpos((string) $key, 'agent:') === 0) {
+        return ws_site_keeper_agent_refusal((string) $key);
     }
 
     if (((string) $key !== 'ai') && !preg_match('/^model:[1-9][0-9]*$/D', (string) $key)) {

@@ -438,6 +438,10 @@
 - decisions-made-product-412.md: Decisions made, product part 412 (2026-12-27): the AI Chat is removed from the panel and the Workspace; the release does not wait for iyzico on a booking's deposit and a form's fee
 - decisions-made-product-413.md: Decisions made, product part 413 (2026-12-27): the site does not follow the model behind Pinegrap AI; its security test is run once, at set-up
 - decisions-made-product-414.md: Decisions made, product part 414 (2026-12-27): the Site keeper changes no order by itself; "Follow the orders" watches, tells and hands over
+- decisions-made-product-415.md: Decisions made, product part 415 (2026-12-28): a subscription skipped and changed, record likes now, a price per kilo and a Make entry start; one invoice for several orders after the cut
+- decisions-made-product-416.md: Decisions made, product part 416 (2026-12-28): five finds of the hunts ruled: a proof of a line given back, the bell of a proof answer, a withdrawal at a restore, an unpaid rest, tax by state
+- decisions-made-product-417.md: Decisions made, product part 417 (2026-12-28): the ERP's "Make" entry starts now and is in 2026.11.0 if it lands in time; no further cost, shares by weight or quantity, what it refuses
+- decisions-made-product-418.md: Decisions made, product part 418 (2026-12-28): the unit price's rules; an on-behalf line waits for its account in the accounting sync; a subscription paid after midnight; a monthly plan's day
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
@@ -542,6 +546,10 @@
 - decisions-made-schema-133.md: Decisions made, schema part 133 (2026-12-27): the Site keeper's tables, ws_site_keepers and ws_site_keeper_wakes, and what gets no table or column
 - decisions-made-schema-134.md: Decisions made, schema part 134 (2026-12-27): the Site keeper's three click counts are three new values of page_click_daily.kind, no table of their own
 - decisions-made-schema-135.md: Decisions made, schema part 135 (2026-12-28): a booking service gets an optional place, booking_services.place; a booking names it, else the organization address
+- decisions-made-schema-136.md: Decisions made, schema part 136 (2026-12-28): a subscription's own line, subscriptions.quantity and subscriptions.line_answers; the e-mail action subscription_updated
+- decisions-made-schema-137.md: Decisions made, schema part 137 (2026-12-28): a member's like on a record, the table record_likes (form_id, user_id), counted and not kept
+- decisions-made-schema-138.md: Decisions made, schema part 138 (2026-12-28): the ERP's "Make" entry: the tables erp_makes and erp_make_items, and the kinds make_out, make_in, make_undo of erp_stock_moves
+- decisions-made-schema-139.md: Decisions made, schema part 139 (2026-12-28): a product's net content, products.content_amount and products.content_unit, for the price per kilo, litre, metre or piece
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload
 - decisions-made-schema-16.md: Decisions list, schema part 16 (2026-11-11 on): ws_mail_items.body_html, kind mailbox on ws_channels, ws_agents.seen_at, ws_checks.app_id, ws_ai_requests.held_until for the edit hold
@@ -762,11 +770,12 @@
 - github-limit-shared.md: GitHub's hourly API limit is one for the shared account: no session asks for checks in a loop, a holder's hunks are read through git, the open PR list once before a claim; what 2026-12-23 cost
 - github-rest-without-gh.md: GitHub from the owner's machine, where gh is not installed: the token from git credential fill, a REST helper, GraphQL for draft and ready, the ready label, reading CI, mergeable_state unstable
 - held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code [decision: here]
-- held-file-allowed-3.md: Held files from 2026-12-28 on: a registry row or a function no holder is in needs no word of the architect; how a holder's hunks are read; the one hunk allowed inside a holder's function
+- held-file-allowed-3.md: Held files from 2026-12-28 on: a registry row or a function no holder is in needs no word of the architect; how a holder's hunks are read; the first hunk allowed inside a holder's function
 - held-file-bundled-sources.md: A script or stylesheet under assets/ (backend.src.js, backend.src.css, style_designer.src.js, style_designer.css) is held by the functions and rule blocks a PR changes, not as a whole file [decision: here]
 - held-file-hunt-fixes.md: Several bug fixes of one hunt may be open at once in one PHP file beside a draft holder, each in functions of its own (includes/fn/content_proposals.php, #10188) [decision: here]
 - held-file-parked-draft.md: A draft that waits for an area's new shape holds nothing in that area: its lines leave the functions the redraw rewrites, so the redraw can start (#10188 PA3 beside DP18 on _pgTabsRender()) [decision: here]
 - held-file-registry-rows.md: What a PR may change in a file another PR holds: its own registry rows or a function no holder is in, on its own reading; what is asked of the architect (#3824, #10025, #10077) [decision: here]
+- held-file-same-function.md: A hunk inside a function another open PR is in (architect, 2026-12-28): when it goes without a word, what the body says, what is still asked, the cases of that night [decision: here]
 - held-file-schema-text-rows.md: A bug hunt's fix may change the text of its own route's row in includes/api/schema.php beside other open PRs without the architect's word; what still asks; what was allowed on 2026-12-22 [decision: here]
 - human-tester-data-tables.md: Data tables worked out with the human tester before live sites (owner, 2026-12-17): where it runs, the odd Site access part, the schema still open, where her Data test stands, her calls findings [decision: here]
 - human-tester-task-cover.md: The human tester's sitting tasks wear a simple drawn cover picture of their area (owner, 2026-12-21): the style, how it is put on a task through the Site API, why it is not left in the channel [decision: here]

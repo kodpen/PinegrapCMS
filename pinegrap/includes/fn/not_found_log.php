@@ -860,8 +860,9 @@ function pg_not_found_log_who_sql($who)
  * One page of GET /seo/not-found, keyset paged on the sort column with the id
  * as the tie, both descending: the rows inside the retention period and asked
  * for at or after $since, of who asked as the log's filter reads $who
- * (pg_not_found_log_who_sql()). $rows is the page plus one, so the caller
- * knows whether there is more.
+ * (pg_not_found_log_who_sql()), with $search in the address as the log's
+ * screen searches it (pg_not_found_log_condition()). $rows is the page plus
+ * one, so the caller knows whether there is more.
  *
  * @param string     $sort   pg_not_found_log_sort_column()
  * @param int        $since  a unix time, 0 for the whole period
@@ -869,17 +870,18 @@ function pg_not_found_log_who_sql($who)
  * @param int        $rows
  * @param int        $now
  * @param string     $who    '', 'visitors' or 'crawlers'
+ * @param string     $search a part of the address, or a full one
  * @return string
  */
-function pg_not_found_log_page_sql($sort, $since = 0, $cursor = null, $rows = 51, $now = 0, $who = '')
+function pg_not_found_log_page_sql($sort, $since = 0, $cursor = null, $rows = 51, $now = 0, $who = '', $search = '')
 {
     $column = pg_not_found_log_sort_column($sort);
-    $where = array("last_seen >= '" . max((int) $since, pg_not_found_log_since($now)) . "'");
-    $asked = pg_not_found_log_who_sql($who);
-
-    if ($asked !== '') {
-        $where[] = $asked;
-    }
+    $where = array(pg_not_found_log_where(array(
+        'since' => max((int) $since, pg_not_found_log_since($now)),
+        'who' => $who,
+        'search' => (string) $search,
+        'turkish' => (trim((string) $search) !== '') ? pg_list_search_turkish_charset() : '',
+    )));
 
     if (is_array($cursor) && isset($cursor['v'], $cursor['i'])) {
         $value = (int) $cursor['v'];

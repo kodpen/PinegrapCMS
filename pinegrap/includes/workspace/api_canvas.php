@@ -423,8 +423,9 @@ function ws_canvas_layer_drawing3d($layer)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
 
-    return ws_canvas_design3d_told($layer['drawing3d']);
+    return ws_canvas_design3d_told($layer['drawing3d'], pg_drawing_3d_loop_plain(json_decode((string) json_encode($layer))));
 }
 
 /**

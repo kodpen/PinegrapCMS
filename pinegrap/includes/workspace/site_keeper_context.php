@@ -6,8 +6,8 @@
  * wake's note, the duty's page and the common page of the notebook, and what
  * changed on the site since the duty's last run, as counts with record
  * numbers. Lists come as short pages and a record is opened by itself, up to
- * the run's ceilings (ws_keeper_context_settings()). What a run opened is
- * kept with its job.
+ * the run's ceilings (ws_keeper_context_settings()). What a run opened and
+ * was told is kept here for the checks of site_keeper_proof.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,9 +30,13 @@ define('WS_KEEPER_LIST_ROWS', 20);
 /** Record numbers named for each kind that changed since the last run. */
 define('WS_KEEPER_NEWS_IDS', 20);
 
+/** Figures and addresses kept of what a request was told. */
+define('WS_KEEPER_TOLD_MAX', 4000);
+
 /**
  * The ceilings of a run, each with its default, least and most: records
- * opened, tool calls and a notebook page's size in KB. Pure.
+ * opened, tool calls, a notebook page's size in KB, and the refusals that
+ * make a run count as failed. Pure.
  *
  * @return array name => default, least, most
  */
@@ -42,6 +46,7 @@ function ws_keeper_context_limits()
         'records'  => array(50, 1, 500),
         'calls'    => array(80, 5, 500),
         'page_kb'  => array(16, 1, 64),
+        'refusals' => array(5, 1, 100),
     );
 }
 
@@ -50,7 +55,7 @@ function ws_keeper_context_limits()
  * default. Pure.
  *
  * @param string $stored the row of config_text, '' while nobody set them
- * @return array records, calls, page_kb
+ * @return array records, calls, page_kb, refusals
  */
 function ws_keeper_context_settings($stored)
 {
@@ -92,16 +97,18 @@ function ws_keeper_context_save($viewer, $fields)
 // ----------------------------------------------------------------------------
 
 /**
- * What a wake brings beside its duty's text: the note of a single wake, the
- * duty's page of the notebook and the common page. All empty: neither single
- * wakes nor the notebook are there yet, and what adds them fills these.
+ * What a wake brings beside its duty's text: the note of a single wake, empty
+ * as there are none yet, the duty's page of the notebook and the common page,
+ * and how full the duty's page is (site_keeper_notebook.php).
  *
  * @param array $job ws_assist_jobs row
- * @return array note, page, common
+ * @return array note, page, common, size
  */
 function ws_keeper_wake_given($job)
 {
-    return array('note' => '', 'page' => '', 'common' => '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
+
+    return array('note' => '') + ws_keeper_notebook_given($job);
 }
 
 /**
@@ -216,6 +223,11 @@ function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings)
         $parts[] = 'A note or a notebook line points at something and proves nothing: read it again on the site before you act on it.';
     }
 
+    // The site's own sentence, so no data.
+    if ((string) ($given['size'] ?? '') !== '') {
+        $parts[] = $given['size'];
+    }
+
     $lines = array();
 
     foreach ($news as $kind => $one) {
@@ -234,12 +246,14 @@ function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings)
 }
 
 /**
- * ws_keeper_wake_said() for a job of the keeper's.
+ * ws_keeper_wake_said() for a job of the keeper's. What the site says in it is
+ * kept as read (site_keeper_proof.php), a note or a notebook page is not.
  *
- * @param array $job ws_assist_jobs row
+ * @param array $job   ws_assist_jobs row
+ * @param array $told  what the run was told, by reference (ws_keeper_told())
  * @return string
  */
-function ws_keeper_wake_brief($job)
+function ws_keeper_wake_brief($job, &$told)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     $duty = ws_keeper_job_duty($job);
@@ -254,6 +268,8 @@ function ws_keeper_wake_brief($job)
     $stood = preg_match('/^[a-z_]+:[0-9]+$/', $stood) ? $stood : '';
     $day = ($since > 0) ? date('Y-m-d H:i', $since) : '';
     $news = ($since > 0) ? ws_keeper_news($kinds, $since) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+    $told = ws_keeper_told_add($told, ws_keeper_wake_said(array('note' => '', 'page' => '', 'common' => ''), $woke, $stood, $day, $news, $settings) . "\n" . ($config['instruction'] ?? '') . "\n" . date('Y-m-d'), true);
 
     return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings);
 }
@@ -442,9 +458,35 @@ function ws_keeper_list_total($args, $result)
 }
 
 /**
+ * Keeps a call of a keeper's run with the records it opened: counted for the
+ * run's ceilings, named for the checks of what a change rests on, and their
+ * fields marked as they are now, so that a change made on an older reading is
+ * seen (ws_keeper_record_moved()). The one place for every way a keeper reads.
+ *
+ * @param int      $job_id
+ * @param string[] $opened "kind:id"
+ */
+function ws_keeper_call_kept($job_id, $opened)
+{
+    ws_assist_config_change((int) $job_id, function ($config) use ($opened) {
+        $kept = (array) ($config['keeper'] ?? array());
+        $config['keeper'] = array(
+            'calls'  => (int) ($kept['calls'] ?? 0) + 1,
+            'opened' => array_values(array_unique(array_merge((array) ($kept['opened'] ?? array()), $opened))),
+        ) + $kept;
+
+        return $config;
+    });
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
+    ws_keeper_read_keep((int) $job_id, $opened);
+}
+
+/**
  * Runs a tool of a keeper's run (from ws_ai_tool_run()): lists in short
- * pages, the call and what it opened counted. A call over a ceiling marks the
- * run, which then ends as at its ceiling of tokens (ws_keeper_context_full()).
+ * pages, the call and what it opened counted, and what the run was told kept
+ * for the checks. A call over a ceiling marks the run, which then ends as at
+ * its ceiling of tokens (ws_keeper_context_full()).
  *
  * @param array  $row   the request
  * @param array  $state the conversation, by reference
@@ -482,7 +524,11 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
     ws_site_keeper_reading(true);
 
     try {
-        $result = ws_ai_tool_run($row, $state, $name, $args);
+        // What the tool itself writes, a file or a line of a log, is the run's.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+        $result = ws_keeper_as_run(ws_assist_job($job_id), function () use ($row, &$state, $name, $args) {
+            return ws_ai_tool_run($row, $state, $name, $args);
+        });
     } finally {
         ws_site_keeper_reading(false);
         unset($state['keeper_in']);
@@ -501,18 +547,12 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         ws_ai_seen_record($state, explode(':', $record)[0], (int) explode(':', $record)[1]);
     }
 
-    ws_assist_config_change($job_id, function ($config) use ($opened) {
-        $kept = (array) ($config['keeper'] ?? array());
-        $config['keeper'] = array(
-            'calls'  => (int) ($kept['calls'] ?? 0) + 1,
-            'opened' => array_values(array_unique(array_merge((array) ($kept['opened'] ?? array()), $opened))),
-        ) + $kept;
-
-        return $config;
-    });
+    ws_keeper_call_kept($job_id, $opened);
 
     if ($given) {
         $result = ws_keeper_list_lean($name, ws_keeper_list_total($args, $result));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+        $state['keeper_told'] = ws_keeper_told_by((array) ($state['keeper_told'] ?? array()), $name, $args, $result, $opened);
     }
 
     return $result;

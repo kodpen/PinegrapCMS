@@ -74,16 +74,73 @@ function ws_ai_tool_names() { return array(); }
 function ws_change_twins_before($request, $types) { return array(); }
 function ws_ai_test_site($row) { return false; }
 function ws_talk_person_words($text) { return (string) $text; }
-function ws_ai_request_turns($row, $state) { return 12; }
+define("WS_AI_MAX_STEPS", 8);
+define("WS_AI_MAX_ATTEMPTS", 3);
 function ws_ai_denied_told($row, &$state, $text) { return ""; }
 function ws_ai_claims_done($text, $state) { return false; }
 function ws_ai_asks_for_task($state) { return false; }
 function ws_contact_values_refusal($row, $error, $proposals) { return $error; }
 function ws_ai_refused_told() { return ""; }
 function ws_ai_tool_message($id, $result, $error = "") { return $error; }
-function ws_ai_save($row, $state, $steps) { $GLOBALS["saved"] = $state; }
+function ws_ai_save($row, $state, $steps) { $GLOBALS["saved"] = $state; $GLOBALS["row"] = array("ai_steps" => $steps, "ai_state" => json_encode($state)) + $GLOBALS["row"]; }
 function ws_ai_deliver($row, $text, $proposals) { $GLOBALS["under"] = $proposals; return array("ok" => true); }
-take("ai", array("ws_ai_finish_answer", "ws_ai_propose_change", "ws_ai_propose_task"));
+// What ws_ai_step() asks beside the cards, for a request nothing stands in the way of.
+function ws_ai_refusal_last() { return ""; }
+function ws_ai_loop_sentence($which) { return "sentence " . $which; }
+function ws_request_step_ends($row) { return false; }
+function ws_request_still_runs($row) { return true; }
+function ws_content_rules_private_read($id, $read) { return false; }
+function ws_content_rules_hold(&$state, $name, $args, $step, $most) { return ""; }
+function ws_content_rules_job_read($row, &$state, $name, $args, $result) {}
+function ws_ai_model() { return "stand-in"; }
+function ws_talk_added_take($row, &$state) {}
+function ws_ai_tools_offered($row, $state) { return array("tools"); }
+function ws_ai_answer_rest_told($tools) { return $tools; }
+function ws_ai_step_room($state, $tools) { return 100; }
+function ws_ai_call_timeout() { return 60; }
+function ws_ai_switched_off() { return false; }
+function ws_ai_response_problem($response) { return $response["problem"] ?? ""; }
+function ws_ai_quota_sentence($which) { return "sentence " . $which; }
+function ws_ai_clean($text) { return trim($text); }
+function ws_ai_text_calls($text) { return array(); }
+function ws_ai_mentions_tools($text) { return false; }
+function ws_ai_text_answer($text) { return $text; }
+function ws_ai_file_parts_flush(&$state) {}
+function ws_ai_answer_shaped($name, $args, $result) { return $result; }
+function ws_side_read_hint($row, &$state, $name, $args, $result) { return ""; }
+function ws_talk_job_settle($row) {}
+function ws_talk_job_settled($row) {}
+function ws_talk_job_answered($row, $more) {}
+function ws_talk_work_tool($row, $name, $args, $result) {}
+function ws_memory_outside_seen($id, $name, $args, $result) {}
+function ws_request_language_remind($state) { return $state; }
+function ws_canvas_ai_tool_names() { return array(); }
+function ws_page_ai_tool_names() { return array(); }
+function ws_change_twins_refused_told($row, $state, $args) { return ""; }
+function ws_assist_turns($row) { return 8; }
+function ws_assist_words_note($row, $type, $action, $id, $fields) { return ""; }
+function ws_assist_turn_ends($row, $state, $steps, $most) { return false; }
+function ws_ai_finish_fail($row, $reason) { $GLOBALS["failed"] = $reason; }
+function ws_ai_permission_tool_run($row, &$state, $name, $args)
+{
+	if ($name === "propose_task") { return ws_ai_chain_task_told($row, $state, ws_ai_propose_task($state, $args, $row)); }
+
+	return ($name === "propose_change") ? ws_ai_propose_change($row, $state, $args) : array("read" => 1);
+}
+function ws_ai_http($method, $path, $sent, $timeout)
+{
+	$GLOBALS["sent"][] = $sent;
+	$turn = $GLOBALS["script"][count($GLOBALS["sent"]) - 1] ?? array(array("answer", array("text" => "Proposed.")));
+
+	if (isset($turn["problem"])) { return $turn; }
+	if (!isset($sent["tools"])) { $turn = "Proposed."; }
+
+	$calls = array();
+	foreach (is_array($turn) ? $turn : array() as $at => $call) { $calls[] = array("id" => count($GLOBALS["sent"]) . "_" . $at, "function" => array("name" => $call[0], "arguments" => json_encode($call[1] ?? array("id" => 1)))); }
+
+	return array("json" => array("choices" => array(array("message" => array("content" => is_string($turn) ? $turn : "", "tool_calls" => $calls)))));
+}
+take("ai", array("ws_ai_finish_answer", "ws_ai_propose_change", "ws_ai_propose_task", "ws_ai_request_turns", "ws_ai_step", "ws_ai_final", "ws_ai_turn_order", "ws_ai_holds_answer", "ws_ai_quota_step_end", "ws_ai_quota_close", "ws_ai_written_answer"));
 take("task_whole", array("ws_ai_task_whole_parts", "ws_ai_task_whole_fields", "ws_ai_task_whole_propose", "ws_task_whole_refs"));
 take("ai_change_fields");
 take("ai_standing", array("ws_ai_standing_id"));
@@ -114,6 +171,7 @@ function play($turns)
 
 	foreach ($turns as $step => $turn) {
 		list($tool, $args) = $turn;
+		$row["ai_steps"] = $step;
 
 		if ($tool === "answer") {
 			$GLOBALS["under"] = null;
@@ -129,6 +187,34 @@ function play($turns)
 
 	return $out;
 }
+// A whole request by ws_ai_step(): $script is what the model does a turn, each its
+// calls, its words, or the problem the call ended with; answered after them.
+function request($script, $with = array())
+{
+	global $row, $state;
+	$keep = array($row, $state);
+	$row = array("ai_steps" => 0, "ai_attempts" => 0, "ai_state" => json_encode(array("messages" => array(array("role" => "user", "content" => "Ask"))) + $state)) + $with + $row;
+	$GLOBALS["script"] = $script;
+	$GLOBALS["sent"] = array();
+	$GLOBALS["under"] = $GLOBALS["failed"] = null;
+
+	for ($most = 0; ($most < 20) && (ws_ai_step($row) === "step"); $most++) {
+		if (($with["down after"] ?? 0) === count($GLOBALS["sent"])) { $row["ai_attempts"] = WS_AI_MAX_ATTEMPTS; }
+	}
+
+	$told = array();
+	foreach ($GLOBALS["sent"] as $at => $sent) {
+		// The hint came after the call before this one.
+		if (!$told && (strpos(json_encode($sent["messages"]), "Asked for together") !== false)) { $told[] = $at + 1; }
+	}
+	$tools = array_map(function ($sent) { return isset($sent["tools"]) ? 1 : 0; }, $GLOBALS["sent"]);
+	$out = array("calls" => count($tools), "told" => $told ? $told[0] : 0, "tools" => array_sum($tools), "under" => cards($GLOBALS["under"]), "failed" => $GLOBALS["failed"], "kept" => json_decode($row["ai_state"], true));
+	unset($out["kept"]["messages"], $out["kept"]["proposals"], $out["kept"]["request"]);
+	list($row, $state) = $keep;
+
+	return $out;
+}
+$reads = function ($count) { return array_fill(0, $count, array(array("read_record"))); };
 $tie = array("type" => "form", "action" => "contact", "id" => 765, "fields" => array("contact" => "44"));
 $reply = array("type" => "form", "action" => "reply", "id" => 765, "fields" => array("body" => "Thank you."));
 $call = array("title" => "Müşteriyi ara", "description" => "About <#form:765>", "assignees" => "1");
@@ -342,7 +428,6 @@ function test_workspace_ai_chain_apart_only_what_a_chain_holds()
 		"kept out" => $run(array(array("propose_change", $secret), $chain)),
 		"two records" => $run(array(array("propose_change", $tie), array("propose_change", array("id" => 760) + $reply), array("answer", array()))),
 		"one card" => $run(array(array("propose_change", $tie), array("answer", array()))),
-		"no turn left" => $run(array(array("propose_change", $tie), array("propose_change", $reply), array("answer", array("step" => 11)))),
 		"a job" => $run(array(array("propose_change", $tie), array("propose_change", $reply), array("answer", array())), array("row" => array("assist_job_id" => 4))),
 		"one apart, two together" => $run(array(array("propose_change", array("id" => 760) + $reply), array("propose_change", $tie), array("propose_change", $reply), array("answer", array()))),
 	);';
@@ -358,7 +443,7 @@ function test_workspace_ai_chain_apart_only_what_a_chain_holds()
 		pg_assert_false(isset($out[$case]['mend']), $case);
 	}
 
-	foreach (array('two records', 'one card', 'no turn left', 'a job') as $case) {
+	foreach (array('two records', 'one card', 'a job') as $case) {
 		pg_assert_true(is_array($out[$case]), $case . ' is taken: ' . json_encode($out[$case]));
 	}
 
@@ -417,10 +502,114 @@ Bana bir görev aç"),
 	}
 }
 
+// However many calls the reading took, the hint is given and one chain comes:
+// the answer with the 5th to the 8th call, whose last has no tools left, as in
+// the three runs of issue #22312. It costs two calls at most, once.
+function test_workspace_ai_chain_apart_is_told_however_long_the_reading_took()
+{
+	$out = workspace_ai_chain_apart_ran('$cards = array(array("propose_change", $tie), array("propose_change", $reply), array("propose_task", $linked));
+	$whole = array(array("propose_change", array("chain" => array($tie, $reply, $linked_task))));
+	$answer = array(array("answer", array("text" => "Proposed.", "proposals" => 3)));
+	$out = array();
+	foreach (array(3, 4, 5, 6) as $read) { $out[$read + 2] = request(array_merge($reads($read), array($cards, $answer, $whole))); }
+	// The 8th: the answer would be the last call\'s, so the hint comes first.
+	$out[8] = request(array_merge($reads(6), array($cards, $whole)));
+	// As the run whose state was kept: a card again after a wrong name.
+	$out["again"] = request(array_merge($reads(5), array(array($cards[0], $cards[1], array("propose_task", array("title" => "") + $linked)), array($cards[2]), $whole)));
+	$out["words"] = request(array_merge($reads(5), array($cards, "Proposed.", $whole)));
+	return $out;');
+
+	if ($out === null) { return; }
+
+	// Answered with the call => calls in all, the call that knew of the hint.
+	foreach (array(5 => array(7, 6), 6 => array(8, 7), 7 => array(9, 8), 8 => array(9, 8), 'again' => array(9, 8), 'words' => array(9, 8)) as $case => $want) {
+		pg_assert_same(array('chain form.contact, form.reply, task.create Müşteriyi ara'), $out[$case]['under'], $case . ': one card');
+		pg_assert_same($want, array($out[$case]['calls'], $out[$case]['told']), $case . ': ' . json_encode($out[$case]));
+	}
+
+	pg_assert_false(isset($out[5]['kept']['chain_turns']) || isset($out[6]['kept']['chain_turns']), 'nothing is added where two calls are left');
+	pg_assert_same(1, $out[7]['kept']['chain_turns'] ?? null);
+	pg_assert_same(1, $out[8]['kept']['chain_turns'] ?? null);
+}
+
+// No chain comes of the hint: each card stays under the answer, and the
+// request ends within the two calls.
+function test_workspace_ai_chain_apart_keeps_the_cards_when_no_chain_comes()
+{
+	$out = workspace_ai_chain_apart_ran('$cards = array(array("propose_change", $tie), array("propose_change", $reply), array("propose_task", $linked));
+	$answer = array(array("answer", array("text" => "Proposed.", "proposals" => 3)));
+	$never = array(array("propose_change", array("chain" => array($tie, array("id" => 760) + $reply))));
+	$from = array("7" => array_merge($reads(5), array($cards, $answer)), "8" => array_merge($reads(6), array($cards)));
+	$out = array();
+	foreach ($from as $at => $turns) {
+		$out[$at . " says why"] = request(array_merge($turns, array($answer)));
+		$out[$at . " refused"] = request(array_merge($turns, array($never, $never, $never)));
+		$out[$at . " reads on"] = request(array_merge($turns, $reads(9)));
+	}
+	$out["7 too large"] = request(array_merge($from["7"], array(array("problem" => "too_large"))));
+	$out["7 out of reach"] = request($from["7"], array("down after" => 7));
+	$out["never answered"] = request(array($cards), array("down after" => 1));
+	return $out;');
+
+	if ($out === null) { return; }
+
+	$none = $out['never answered'];
+	unset($out['never answered']);
+
+	foreach ($out as $case => $ran) {
+		sort($ran['under']);
+		pg_assert_same(array('card form.contact', 'card form.reply', 'card task.create Müşteriyi ara'), $ran['under'], $case . ': ' . json_encode($ran));
+		pg_assert_same(null, $ran['failed'], $case);
+		pg_assert_true($ran['calls'] <= 9, $case . ' ends: ' . $ran['calls']);
+	}
+
+	pg_assert_same('sentence unreachable', $none['failed'], 'with no answer written the request fails as ever');
+}
+
+// The calls are added for the hint alone: not for cards that make no chain,
+// for a job, or for what else asks whether a call is left.
+function test_workspace_ai_chain_apart_turns_are_the_hints_alone()
+{
+	$out = workspace_ai_chain_apart_ran('$other = array("id" => 760) + $reply;
+	$apart = array(array("propose_change", $tie), array("propose_change", $other));
+	$cards = array(array("propose_change", $tie), array("propose_change", $reply));
+	$answer = array(array("answer", array("text" => "Proposed.")));
+	$out = array(
+		"no chain" => request(array_merge($reads(5), array($apart, $answer))),
+		"no chain, last" => request(array_merge($reads(6), array($apart))),
+		"a job" => request(array_merge($reads(6), array($cards)), array("assist_job_id" => 4)),
+		"nothing proposed" => request($reads(9)),
+	);
+	// A chain kept without the task, in one turn with an answer.
+	$left = array(array("propose_task", $linked), array("propose_change", array("chain" => array($tie, $reply))), $answer[0]);
+	$whole = array(array("propose_change", array("chain" => array($tie, $reply, $linked_task))));
+	$out["left outside"] = request(array_merge($reads(6), array($left, $whole)));
+	$rooms = array();
+	foreach (array(3, 5, 6, 7) as $next) {
+		$one = array("request" => $state["request"], "proposals" => array("changes" => array("a" => $tie, "b" => $reply)));
+		ws_ai_apart_told($row, $one, null, $next);
+		$rooms[] = array($one["chain_turns"] ?? 0, $next < ws_ai_request_turns($row, $one) - 2);
+	}
+	$out["rooms"] = $rooms;
+	return $out;');
+
+	if ($out === null) { return; }
+
+	foreach (array('no chain' => 7, 'no chain, last' => 8, 'a job' => 8, 'nothing proposed' => 8) as $case => $calls) {
+		pg_assert_same(array($calls, 0), array($out[$case]['calls'], $out[$case]['told']), $case . ': ' . json_encode($out[$case]));
+		pg_assert_false(isset($out[$case]['kept']['chain_turns']), $case);
+	}
+
+	pg_assert_same(array('chain form.contact, form.reply, task.create Müşteriyi ara'), $out['left outside']['under'], json_encode($out['left outside']));
+	pg_assert_same(9, $out['left outside']['calls']);
+	// Turns added, and whether another hint finds room in the call after.
+	pg_assert_same(array(array(0, true), array(0, true), array(0, false), array(1, false)), $out['rooms']);
+}
+
 // The files are loaded where they are used, and the one place each is asked.
 function test_workspace_ai_chain_apart_is_asked_in_both_places()
 {
 	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php'), 'ws_ai_apart_told($row, $state)'));
-	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'), 'ws_ai_apart_told($row, $state, $settled[\'proposals\'])'));
+	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'), 'ws_ai_apart_told($row, $state, $settled[\'proposals\'], $steps + 1)'));
 	pg_assert_true(ws_ai_holds_answer('propose_change', array('ok' => true, 'mend' => 'x')), 'the answer of the same turn waits');
 }

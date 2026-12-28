@@ -345,7 +345,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // zone. An address the firewall's lists would not take, a time that is
     // not one, or an end that has already passed while the mode is being
     // switched on, refuses the save.
-    $sql_maintenance_settings = '';
+    $maintenance_set = null;
     $maintenance_switched = null;
 
     if (array_key_exists('maintenance_mode', $row) && function_exists('pg_maintenance_allow_invalid')) {
@@ -382,14 +382,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             return;
         }
 
-        $sql_maintenance_settings =
-            "maintenance_mode = '" . $maintenance_on . "',
-             maintenance_until = '" . (int) $maintenance_until_saved . "',
-             maintenance_allow_ips = '" . escape(implode(', ', waf_parse_list($maintenance_allow_posted))) . "',";
-
-        if ($maintenance_on !== (int) $row['maintenance_mode']) {
-            $maintenance_switched = $maintenance_on;
-        }
+        $maintenance_set = array('on' => $maintenance_on, 'until' => (int) $maintenance_until_saved, 'allow' => implode(', ', waf_parse_list($maintenance_allow_posted)));
     }
 
     // ── Problem report ───────────────────────────────────────────────────
@@ -421,7 +414,6 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             " . $sql_backup_settings . "
             " . $sql_ops_alert_settings . "
             " . $sql_update_backup . "
-            " . $sql_maintenance_settings . "
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
@@ -453,26 +445,26 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
-    // The mode changed: in the log, and System Status is told at once rather
-    // than after its ten-minute cache.
+    // Maintenance mode, by the one function that writes it
+    // (includes/fn/maintenance_mode.php), which tells System Status too.
+    if ($maintenance_set !== null) {
+        $maintenance_written = pg_maintenance_write($maintenance_set, array('on' => (int) $row['maintenance_mode'], 'until' => (int) $row['maintenance_until']), USER_ID);
+        $maintenance_switched = $maintenance_written['switched'];
+
+        if (!$maintenance_written['ok']) {
+            $liveform->add_warning(lang('Maintenance Mode could not be saved. It is as it was.'));
+        }
+    }
+
     if ($maintenance_switched !== null) {
         log_activity($maintenance_switched ? lang('Maintenance mode was switched on.') : lang('Maintenance mode was switched off.'), $_SESSION['sessionusername']);
-
-        pg_system_status_forget();
-
-        // Switched on by the owner, the mode is theirs: a new site waiting
-        // for its first design no longer ends it when that design comes
-        // (includes/fn/design_later.php).
-        if ($maintenance_switched) {
-            pg_config_text_save(pg_install_design_later_name(), '');
-        }
     }
 
     // An address every visitor shares on the list (the server behind a
     // tunnel, a proxy that is not declared) lets everyone through. The list
     // is saved as typed - on a machine without such a proxy it is the
     // operator's own - and the warning says what it does.
-    if (($sql_maintenance_settings !== '') && function_exists('waf_client_ip')) {
+    if (($maintenance_set !== null) && function_exists('waf_client_ip')) {
         $maintenance_my_ip = (string) waf_client_ip();
 
         if (pg_maintenance_list_opens_to_all($maintenance_allow_posted, $maintenance_my_ip, pg_maintenance_ip_is_shared($maintenance_my_ip))) {

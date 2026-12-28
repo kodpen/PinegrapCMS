@@ -213,7 +213,7 @@ function ws_assist_checks_card($card, $job, $items, $changes)
     $by_title = array();
 
     foreach ((array) $changes as $change) {
-        $by_change[(int) $change['id']] = ws_assist_item_type((string) $change['record_type']) . ':' . (int) $change['record_id'];
+        $by_change[(int) $change['id']] = ws_assist_change_item($change, $items);
     }
 
     foreach ((array) $items as $item) {
@@ -307,11 +307,14 @@ function ws_assist_rn_apply_refusal($change)
         return '';
     }
 
-    if (ws_assist_rn_on_sale((string) $change['record_type'], (string) $change['action'], ws_assist_change_fields($change))) {
+    // What the Site keeper's permission names is not asked again.
+    $asks = !ws_change_keeper_writes($change, 'assist');
+
+    if ($asks && ws_assist_rn_on_sale((string) $change['record_type'], (string) $change['action'], ws_assist_change_fields($change))) {
         return lang('A new product goes on sale only once a person applies it.');
     }
 
-    if (ws_change_row_asks_always($change)) {
+    if ($asks && ws_change_row_asks_always($change)) {
         return lang('Only a person applies this change, with the button on its card.');
     }
 
@@ -1113,7 +1116,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         . '<div class="ws-diff-head-side"><span class="pg-pill pg-tone-violet">' . h(lang('New')) . '</span></div></div>';
 
     if (!empty($data['hidden'])) {
-        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read this record, so the values are not shown.')) . '</p>';
     } else {
         $list = '';
 
@@ -1135,9 +1138,22 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
             }
         }
 
-        foreach (($product || isset($data['pictures']['files'])) ? array() : (array) ($values['files'] ?? array()) as $name => $file) {
-            if ((int) ($file['id'] ?? 0) > 0) {
-                $list .= '<tr class="ws-fn-row"><td>' . h((string) $name) . '</td><td>' . h((string) $file['name']) . '</td></tr>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+
+        // A record's files stand under their fields' labels, with their
+        // pictures where the reader's right on each was asked.
+        $pictures = (array) ($data['pictures'] ?? array());
+        $files = $product ? array() : (array) ($pictures['files']['to'] ?? array());
+
+        foreach ($files as $one) {
+            $list .= '<tr class="ws-fn-row"><td>' . h((string) ($labels[$one['field']] ?? $one['field'])) . '</td><td>' . ws_assist_picture_list_html(array(array('label' => '') + $one)) . '</td></tr>';
+        }
+
+        foreach (($product || $files) ? array() : (array) ($values['files'] ?? array()) as $name => $file) {
+            $text = !empty($file['canvas']) ? lang('A canvas') : (string) ($file['name'] ?? '');
+
+            if ($text !== '') {
+                $list .= '<tr class="ws-fn-row"><td>' . h((string) ($labels[$name] ?? $name)) . '</td><td>' . h($text) . '</td></tr>';
             }
         }
 
@@ -1145,9 +1161,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
             . '<table class="ws-fn-table"><thead><tr><th scope="col">' . h(lang('Field')) . '</th><th scope="col">' . h(lang('Value')) . '</th></tr></thead>'
             . '<tbody>' . $list . '</tbody></table></div>';
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
-
-        foreach ((array) ($data['pictures'] ?? array()) as $sides) {
+        foreach ($product ? $pictures : array_diff_key($pictures, array('files' => 0)) as $sides) {
             $body .= '<div class="ws-fn-fields"><h6 class="pg-field-label">' . h(lang('Pictures')) . '</h6>' . ws_assist_picture_list_html($sides['to']) . '</div>';
         }
 
@@ -1214,11 +1228,12 @@ function ws_assist_rn_diff($data)
     $where = '';
 
     if ((string) $change['record_type'] === 'record_new') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
         $form = (int) (ws_assist_rn_change_values($change)['form'] ?? 0);
         $where = (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . $form . "' LIMIT 1");
 
         foreach ((array) db_items("SELECT name, label FROM form_fields WHERE page_id = '" . $form . "'") as $field) {
-            $labels[(string) $field['name']] = ((string) $field['label'] !== '') ? (string) $field['label'] : (string) $field['name'];
+            $labels[(string) $field['name']] = ws_change_answer_label($field['label'], $field['name']);
         }
     } else {
         foreach ((array) (ws_change_types()['product_new']['fields'] ?? array()) as $name => $field) {

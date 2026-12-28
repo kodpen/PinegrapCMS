@@ -212,8 +212,9 @@ function pg_return_tickets_line(array $line, array $tickets, array $held)
 }
 
 /**
- * Lines with the tickets they gave (pg_return_tickets_line()). A series
- * ticket entered on one of its dates counts as checked in.
+ * Lines with the tickets they gave (pg_return_tickets_line()), without those
+ * a line lost when it was made smaller. A series ticket entered on one of its
+ * dates counts as checked in.
  *
  * @param array $lines  pg_return_pieces_lines(): any keys => order_item_id, or id
  * @param int   $except the return whose own pieces are not held
@@ -237,7 +238,7 @@ function pg_return_tickets_lines(array $lines, $except = 0, $states = true)
 
     $rows = array();
 
-    foreach ((array) db_items("SELECT id, order_item_id, unit, state FROM event_tickets WHERE order_item_id IN (" . $in . ") ORDER BY unit") as $row) {
+    foreach ((array) db_items("SELECT id, order_item_id, unit, state FROM event_tickets WHERE order_item_id IN (" . $in . ") AND " . pg_event_ticket_unit_stands_sql() . " ORDER BY unit") as $row) {
         $rows[(int) $row['id']] = $row;
     }
 

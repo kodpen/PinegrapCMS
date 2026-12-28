@@ -1,6 +1,6 @@
 ---
 name: last-step-of-the-version
-description: The last migration step of 2026.11.0 (11.0.450): notes of features that landed after their columns, one new search index and page cache; no step stands behind it; where a note is read
+description: The last migration step of 2026.11.0 (11.0.454): notes of features that landed after their columns, one new search index and page cache; no step stands behind it; where a note is read
 ---
 
 ## What does the last step of 2026.11.0 do?
@@ -17,7 +17,7 @@ description: The last migration step of 2026.11.0 (11.0.450): notes of features 
 - `pg_page_cache_bump()` raises one number, so kept pages are drawn again when they are asked for. A run more costs one indexing and one drawing.
 - Step 11.0.388 asked for the index once already and keeps a mark; this step keeps none, so Repair Software asks again each time.
 
-## Where does a person read a step's note?
-- Not on the screen of an update that went well: it shows the version with its counts and never prints the notes. `pg_install_notes` (`install/index.php`) is printed only under an error, for the version that stopped. 2026.4.10 did the same (tried 2026-12-28, Turkish and English: the browser receives all notes, the page shows none).
+## Where are its notes read?
+- Under "What changed on this site" on the Update screen, the two about a webhook under "To do after this update" (`platform/update-screen-notes.md`). Why an order line was sold without tax (#21157) is a technical line: only India's papers read it.
 
-Related: docs/memory/release/how-to-add-migration.md, docs/memory/release/columns-ahead-schema-batch.md
+Related: docs/memory/platform/update-screen-notes.md, docs/memory/release/how-to-add-migration.md, docs/memory/release/columns-ahead-schema-batch.md

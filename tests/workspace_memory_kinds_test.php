@@ -176,6 +176,8 @@ function test_workspace_memory_kinds_every_query_asks_whose()
 				|| preg_match('/WHERE id (=|IN)/', $query)
 				// One person's own titles, for what stays in their talk.
 				|| ((basename($file) === 'assistant_talk_kept.php') && (strpos($query, "WHERE user_id = '\" . (int) \$user_id") !== false))
+				// The Site keeper's notebook, which its own functions alone read.
+				|| (strpos($query, "WHERE user_id = '\" . PG_SITE_KEEPER_ID . \"'") !== false)
 				// System Status counts everybody's records and shows numbers alone.
 				|| ((basename($file) === 'memory_secret_status.php') && (strpos($query, 'ws_channel_memory ORDER BY id DESC LIMIT') !== false))
 				// The sweep deletes by expiry and gone channel alone, and a

@@ -25,8 +25,9 @@ module: image_editor
 - `X.iconTile()` of the motion part is another tile: icon over its name (motion kinds, scene changes).
 
 ## How does a long slider name fit?
-- It wraps onto a second line in the 78 px column, so the tracks of a panel stay in line ("Köşe yuvarlaklığı", "Yatay bozulma", "Dikey bozulma", "Katman opaklığı"); a third line ends in an ellipsis; the whole name is the tooltip.
-- Architect (2026-12-18): wrap in the column, not an ellipsis (CP2's) nor a line above the track (CP5's `.pgie-headed`, removed).
+- It wraps onto a second line in the 78 px column, so the tracks of a panel stay in line ("Köşe yuvarlaklığı"); a third line ends in an ellipsis; the name is the tooltip.
+- Under 600 px (the sheet) it is 116 px: 78 px split single German words ("Ebenendeckk/raft", up to 103 px). Beside the stage they split still.
+- Architect (2026-12-18): wrap in the column, not an ellipsis nor a line above the track.
 
 ## Why does a size on a button rule not take?
 - `.pgie button:where(…)` resets `font` (specificity 0,1,1), which beats a single class: a button's font-size goes under `.pgie .x`. The rail's labels drew at 14 px that way and filled their 64 px buttons ("Fotoğraf", "Animasyon" touching the edges, #16231) until CP6 moved 10.5 px to `.pgie .pgie-tool`.

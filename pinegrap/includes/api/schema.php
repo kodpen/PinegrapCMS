@@ -147,7 +147,7 @@ function api_schema() {
 				array('name' => 'without_alt',   'in' => 'query', 'type' => 'bool',   'description' => 'true: only products with a picture that has no alt text; image_details says which. false: the others.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int',    'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
-				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest', 'added'), 'default' => 'oldest', 'description' => 'oldest (the default) lists the earliest change first, newest the latest change first; added lists the ones added last first, by id, whatever was changed since: one restored from the Recycle Bin keeps its place, an imported one counts from its import. A cursor belongs to its sort; under another one it is 400 invalid_cursor.'),
+				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest', 'added'), 'description' => 'Without it a search lists the best match first: the product a code names, then the text in the name, then in another code, then its words alone; any other list is oldest. oldest lists the earliest change first, newest the latest change first; added lists the ones added last first, by id, whatever was changed since: one restored from the Recycle Bin keeps its place, an imported one counts from its import. A cursor belongs to its sort; under another one it is 400 invalid_cursor.'),
 				array('name' => 'include_count', 'in' => 'query', 'type' => 'bool',   'description' => 'Also count every matching row. Costs an extra query, so it is off by default.'),
 				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: pounds and inches; site: the units the site\'s screens show (Units of measure). weight_unit and dimension_unit name those answered.')
 			)
@@ -1977,7 +1977,7 @@ function api_schema() {
 			'returns'     => 'OrderProofWritten',
 			'status'      => 201,
 			'summary'     => 'Send a proof to the buyer',
-			'description' => 'Sends the next version of a line\'s proof and mails the buyer, so ask the person first. Send the file one way: file_id, or content_base64 with name. buyer_mailed says whether a mail went; not_mailed why not: address (the order has none), page (the buyer has no way to the page), closed or failed. Tell the person then. 409 order_incomplete, order_cancelled, proof_changed (another version was sent meanwhile: read it first), order_busy (retry).',
+			'description' => 'Sends the next version of a line\'s proof and mails the buyer, so ask the person first. Send the file one way: file_id, or content_base64 with name. buyer_mailed says whether a mail went; not_mailed why not: address (the order has none), page (the buyer has no way to the page), closed or failed. Tell the person then. 409 order_incomplete, order_cancelled, order_line_given_back (refunded in full), proof_changed (another version was sent meanwhile: read it first), order_busy (retry).',
 			'details'     => 'As Send a proof on the order screen. The open version before it becomes replaced; an approved one stays, and the line waits again. The file is kept as a copy of its own that only the order\'s people and the buyer open. An upload may be of any type the site takes. Over REST the file may also be a multipart/form-data part named file. Announced as order.proof.sent.',
 			'params'      => array(
 				array('name' => 'id',             'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -1999,7 +1999,7 @@ function api_schema() {
 			'dry_run'     => true,
 			'returns'     => 'OrderProofWritten',
 			'summary'     => 'Approve a proof for the buyer',
-			'description' => 'Writes down that the buyer approved this version by another way (phone, in the shop), as Approve for the buyer on the order screen: the line may then be made and shipped, and the buyer is mailed that the shop did it. Only when the person says that the buyer approved. Cannot be taken back; a new version makes the line wait again. 409 proof_changed (a newer version exists: read it first), proof_answered, proof_answered_often, order_cancelled, order_busy (retry).',
+			'description' => 'Writes down that the buyer approved this version by another way (phone, in the shop), as Approve for the buyer on the order screen: the line may then be made and shipped, and the buyer is mailed that the shop did it. Only when the person says that the buyer approved. Cannot be taken back; a new version makes the line wait again. 409 proof_changed (a newer version exists: read it first), proof_answered, proof_answered_often, order_cancelled, order_line_given_back (refunded in full), order_busy (retry).',
 			'details'     => 'It is stored as the shop\'s answer, with the application\'s owner. buyer_mailed and not_mailed are those of POST /orders/{id}/proofs. proof_answered_often: a line takes 10 answers an hour. Asking for changes is the buyer\'s alone; send a new version instead. Announced as order.proof.approved with answered_by staff.',
 			'params'      => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -4115,7 +4115,8 @@ function api_schema() {
 			'handler' => 'api_calendar_events_list',
 			'returns' => array('list' => 'CalendarEvent'),
 			'summary' => 'Events on the calendars',
-			'description' => 'In date order, cursor paged. A repeating event is answered once, with its first start and end and its recurrence rule: unit (day, week, month, year), times (how many repeats follow the first), days (the weekdays a daily repeat is limited to; a weekly repeat keeps the weekday of its first start) and month_by (date or weekday). skipped_occurrences numbers the repeats that were cancelled. Times are the site\'s wall-clock times written with its offset. Only events on calendars the owner may open are listed.',
+			'description' => 'In date order, cursor paged. A repeating event is answered once, with its first start and end and its recurrence rule: summary says the rule and its dates in words, times counts the repeats after the first, days are the weekdays a daily repeat is limited to, month_by is date or weekday. skipped_occurrences numbers the cancelled repeats. Times are the site\'s wall-clock times with its offset. Only events on calendars the owner may open are listed.',
+			'details' => 'The recurrence unit is day, week, month or year; a weekly repeat keeps the weekday of its first start. times includes the cancelled repeats. summary leaves them out: it gives the number of dates and lists them, or names the first and the last of more than 12.',
 			'params'  => array(
 				array('name' => 'calendar_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only events on this calendar.'),
 				array('name' => 'published',     'in' => 'query', 'type' => 'bool'),
@@ -5494,6 +5495,7 @@ function api_schema() {
 			'details' => 'path is the address without the language prefix and the query string, in the form a short link name takes; POST /short-links needs pages:write. answered_by is short_link, short_link_pattern (a short link with a * in its name; an exact link would take the address from it), page, file, recycled_short_link (it still answers 404), broken_short_link (a short link has the name but its page or file was deleted, so it still answers 404: give that link a new destination with PATCH /short-links/{id}) or language_directory (the address starts with a language directory, so no short link can have the name and POST /short-links refuses it). hits counts every recorded request; bots are not recorded, except search engine crawlers the firewall verified, counted in crawler_hits too. Sorted by hits (most first) or by last_seen or first_seen (newest first); pass the same sort with the cursor, which is refused under another. A row still being asked for can move between pages under hits and last_seen. A site without the log answers an empty list.',
 			'params'  => array(
 				array('name' => 'since',  'in' => 'query', 'type' => 'datetime', 'description' => 'Only addresses asked for at or after this moment.'),
+				array('name' => 'q',      'in' => 'query', 'type' => 'string', 'max_length' => 2048, 'description' => 'Matches a part of the address, with or without a leading slash; a full address is read by its path.'),
 				array('name' => 'sort',   'in' => 'query', 'type' => 'enum', 'values' => array('hits', 'last_seen', 'first_seen'), 'default' => 'hits', 'description' => 'hits: most requested first. last_seen, first_seen: newest first.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page, with the same sort.')
@@ -8334,7 +8336,7 @@ function api_schema() {
 			'handler' => 'api_booking_services_list',
 			'returns' => array('list' => 'BookingService'),
 			'summary' => 'Bookable services and what they need',
-			'description' => 'The services of the staff agenda, switched off ones included, each with its needs of rooms and devices: every need takes one of its resource_ids for each booking. A service without needs has an empty list. can_be_met false: no resource of the need is switched on, so the service has no free time.',
+			'description' => 'The services of the staff agenda, switched off ones included, each with its needs of rooms and devices: every need takes one of its resource_ids for each booking. A service without needs has an empty list. can_be_met false: no resource of the need is switched on, so the service has no free time. place is where its bookings take place, empty when they name the organization address.',
 			'details' => 'The Needs of a service in Site Settings, Bookings. names holds the names of resource_ids in the site\'s order.',
 			'params'  => array(
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -8396,7 +8398,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'BookingService',
 			'summary' => 'Set what a service needs',
-			'description' => 'Replaces the needs of a service: a booking takes one of the resource_ids of every need. One room or the other is one need with both ids; a room and a device are two needs. An empty list: it needs nothing. A resource stands in one need of a service. Bookings already made keep what they took. For an owner who may open Site Settings.',
+			'description' => 'Replaces the needs of a service: a booking takes one of the resource_ids of every need. One room or the other is one need with both ids; a room and a device are two needs. An empty list: it needs nothing; refused for a service no staff member takes. A resource stands in one need of a service. Bookings already made keep what they took. For an owner who may open Site Settings.',
 			'details' => 'As Needs in a service\'s drawer in Site Settings, Bookings, with the same checks. An owner with the user role is answered 403 forbidden.',
 			'params'  => array(
 				array('name' => 'id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),

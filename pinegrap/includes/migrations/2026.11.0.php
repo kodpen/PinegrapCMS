@@ -435,7 +435,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_claude_key_before();   // 11.0.446
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
-	upgrade_2026_11_0_version_end();            // 11.0.450
+	upgrade_2026_11_0_booking_service_place();  // 11.0.449
+	upgrade_2026_11_0_version_end();            // 11.0.454
 
 }
 
@@ -463,7 +464,7 @@ function upgrade_2026_11_0_legal_documents() {
 		KEY idx_order_type (order_id, type)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Checkout legal documents: the pre-information form and the distance sales contract can be switched on under Site Settings, Ecommerce, Legal Documents. They stay off until the templates are reviewed and the switch is turned on.');
+	install_note(lang('Checkout can show a pre-information form and a distance sales contract. They stay off until you switch them on under Legal Documents.'));
 
 }
 
@@ -553,7 +554,7 @@ function upgrade_2026_11_0_price_history() {
 
 	}
 
-	install_note('Products: every change to a product\'s own price is now recorded with its date, starting from the price each product has today. It is the record the "lowest price of the last 30 days" shown beside a discount will be read from.');
+	install_note(lang('Every change of a product\'s price is now kept with its date, starting from today\'s prices.'));
 
 }
 
@@ -586,7 +587,7 @@ function upgrade_2026_11_0_ops_alerts() {
 
 	install_add_column('config', 'ops_alert_cert_days', "TINYINT UNSIGNED NOT NULL DEFAULT 14");
 
-	install_note('Operations alerts: a failed or missing backup, a scheduled task that stopped, changed software files, a burst of PHP errors, low disk space, failing mail or webhooks and an expiring certificate are now told on the panel bell, by e-mail to the site address and on subscribed devices. They are set under Site Settings › Updates and maintenance › Alerts.');
+	install_note(lang('A failed backup, a stopped scheduled task, low disk space, failing e-mail and similar trouble are now told on the bell and by e-mail. You choose which under Alerts in Site Settings.'));
 
 }
 
@@ -602,7 +603,7 @@ function upgrade_2026_11_0_update_backup() {
 
 	install_add_column('config', 'update_backup', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 1");
 
-	install_note('Software update: before an update replaces the files, the files it replaces and the database are backed up to data/backups/pre-update-….zip, and Repair Software can roll the files back. It can be switched off under Site Settings › Updates and maintenance › Update Channel.');
+	install_note(lang('The files and the database are now backed up before every update, and Repair Software can put the files back.'));
 
 }
 
@@ -621,7 +622,7 @@ function upgrade_2026_11_0_maintenance_mode() {
 
 	install_add_column('config', 'maintenance_allow_ips', "TEXT NULL");
 
-	install_note('Maintenance mode: visitors can be shown a maintenance page (503, with the time the site is expected back) while managers, administrators and listed addresses see the site. It is under Site Settings › Updates and maintenance › Maintenance Mode; health.php answers uptime monitors.');
+	install_note(lang('You can show visitors a maintenance page while you and your team still see the site.'));
 
 }
 
@@ -657,7 +658,7 @@ function upgrade_2026_11_0_meta_tags() {
 
 	}
 
-	install_note('Visual designer: meta tags added under Settings, Design now reach every page of the design, and each page can have meta tags of its own under Settings, Page. A page tag replaces a design tag, and either replaces the Open Graph or Twitter tag of the same name the site writes itself.');
+	install_note('Visual designer: meta tags added under Settings, Design now reach every page of the design, and each page can have meta tags of its own under Settings, Page. A page tag replaces a design tag, and either replaces the Open Graph or Twitter tag of the same name the site writes itself.', 'work');
 
 }
 
@@ -673,7 +674,7 @@ function upgrade_2026_11_0_product_feeds() {
 
 	install_add_column('config', 'product_feeds', "TEXT NULL");
 
-	install_note('Product feeds: the shop\'s products can be published as an OpenAI product feed (JSONL or CSV) and a Google Merchant Center file (TSV), rebuilt every day at a private address.');
+	install_note('Product feeds: the shop\'s products can be published as an OpenAI product feed (JSONL or CSV) and a Google Merchant Center file (TSV), rebuilt every day at a private address.', 'work');
 
 }
 
@@ -694,7 +695,7 @@ function upgrade_2026_11_0_shared_component_content() {
 		KEY idx_shared_component (shared_component_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Visual designer: a shared component can now be opened to content editors. Managers edit every opened component, users the ones granted to them; until a designer opens one, nothing changes.');
+	install_note('Visual designer: a shared component can now be opened to content editors. Managers edit every opened component, users the ones granted to them; until a designer opens one, nothing changes.', 'work');
 
 }
 
@@ -717,7 +718,7 @@ function upgrade_2026_11_0_image_delivery() {
 
 	install_add_column('config', 'image_quality_avif', "TINYINT UNSIGNED NOT NULL DEFAULT 50");
 
-	install_note('Images: which modern formats (WebP, AVIF) pictures are offered in and the quality of each can be set under Site Settings, Features, Image Optimization, where Rebuild Page HTML also gives pages published before this version their responsive images without opening each one in the designer.');
+	install_note('Images: which modern formats (WebP, AVIF) pictures are offered in and the quality of each can be set under Site Settings, Features, Image Optimization, where Rebuild Page HTML also gives pages published before this version their responsive images without opening each one in the designer.', 'work');
 
 }
 
@@ -763,7 +764,7 @@ function upgrade_2026_11_0_sms_outbox() {
 		KEY idx_created (created_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('SMS: outgoing text messages wait in a queue that the scheduled general job sends, so no visitor waits on the SMS provider. The queue is on the SMS tab of the mail queue, under Settings, Jobs.');
+	install_note('SMS: outgoing text messages wait in a queue that the scheduled general job sends, so no visitor waits on the SMS provider. The queue is on the SMS tab of the mail queue, under Settings, Jobs.', 'work');
 
 }
 
@@ -878,7 +879,7 @@ function upgrade_2026_11_0_shipments() {
 
 	}
 
-	install_note('Shipping: each tracking number now keeps its carrier, status, dates and where it was recorded, a number is recorded once per address, a shipping method can name its carrier, and automatic e-mails gain the "order delivered" action.');
+	install_note(lang('Each tracking number of an order now keeps its carrier, its status and its dates.'));
 
 }
 
@@ -967,7 +968,7 @@ function upgrade_2026_11_0_order_returns() {
 		KEY idx_order_item (order_item_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Returns: the tables that will keep customers\' return requests and the order lines they send back are added. Nothing changes on the site with this update.');
+	install_note('Returns: the tables that will keep customers\' return requests and the order lines they send back are added. Nothing changes on the site with this update.', 'work');
 
 }
 
@@ -985,7 +986,7 @@ function upgrade_2026_11_0_return_reminders() {
 	install_add_column('order_returns', 'refund_due_notified_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('order_returns', 'refund_overdue_notified_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Returns: each return request now records when its refund reminders were given, so a reminder cleared from the panel bell is not sent again the next day.');
+	install_note('Returns: each return request now records when its refund reminders were given, so a reminder cleared from the panel bell is not sent again the next day.', 'work');
 
 }
 
@@ -1090,7 +1091,7 @@ function upgrade_2026_11_0_order_return_refund() {
 		}
 	}
 
-	install_note('Returns: a refunded return now keeps its refund (amount, how it was made, the reference and whether the payment service answered clearly); returns refunded earlier are filled in from the audit trail and the order refunds.');
+	install_note('Returns: a refunded return now keeps its refund (amount, how it was made, the reference and whether the payment service answered clearly); returns refunded earlier are filled in from the audit trail and the order refunds.', 'work');
 
 }
 
@@ -1130,7 +1131,7 @@ function upgrade_2026_11_0_short_link_redirects() {
 	$widen('name', 191, "VARCHAR(191) NOT NULL DEFAULT ''");
 	$widen('url', 2048, "VARCHAR(2048) NOT NULL DEFAULT ''");
 
-	install_note('Short links: a short link can now send visitors on to its destination with a permanent (301) or temporary (302) redirect, its name can be an old address with Turkish letters, and a * in a name stands for any part of an address that no page answers.');
+	install_note('Short links: a short link can now send visitors on to its destination with a permanent (301) or temporary (302) redirect, its name can be an old address with Turkish letters, and a * in a name stands for any part of an address that no page answers.', 'work');
 
 }
 
@@ -1166,7 +1167,7 @@ function upgrade_2026_11_0_page_revisions() {
 
 	install_add_column('config', 'page_revisions_days', "SMALLINT UNSIGNED NOT NULL DEFAULT 90");
 
-	install_note('Pages: every publish of a visual-designer page is kept as a revision, with who published it and when; the last 30 revisions of a page and every revision of the last 90 days are kept.');
+	install_note(lang('Every publish of a page made in the visual designer is now kept, so an earlier version can be brought back.'));
 
 }
 
@@ -1198,7 +1199,7 @@ function upgrade_2026_11_0_page_schedule() {
 
 	install_add_index('page', 'idx_unpublish_at', "INDEX idx_unpublish_at (unpublish_at)");
 
-	install_note('Pages: a visual-designer page can be given a time to go on the site and a time to come off it under Settings, Page; the general job makes the move. How many revisions of a page are kept is set under Site Settings, Features, Page Revisions.');
+	install_note('Pages: a visual-designer page can be given a time to go on the site and a time to come off it under Settings, Page; the general job makes the move. How many revisions of a page are kept is set under Site Settings, Features, Page Revisions.', 'work');
 
 }
 
@@ -1224,7 +1225,7 @@ function upgrade_2026_11_0_ai_crawlers() {
 
 	install_add_column('config', 'additional_llms_content', "TEXT NULL");
 
-	install_note('AI crawlers: robots.txt can now say how AI tools may use the site (a Content-Signal line, and a group for each AI crawler that is not allowed, in step with the firewall), and the site can publish llms.txt, a short guide to its pages for AI tools. Both are under Site Settings, SEO, AI Crawlers and stay off until switched on.');
+	install_note('AI crawlers: robots.txt can now say how AI tools may use the site (a Content-Signal line, and a group for each AI crawler that is not allowed, in step with the firewall), and the site can publish llms.txt, a short guide to its pages for AI tools. Both are under Site Settings, SEO, AI Crawlers and stay off until switched on.', 'work');
 
 }
 
@@ -1289,7 +1290,7 @@ function upgrade_2026_11_0_privacy_logs() {
 		KEY idx_request (request_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Privacy: a consent log and an audit trail are created. Both start empty; the screens that write and show them come with later updates.');
+	install_note('Privacy: a consent log and an audit trail are created. Both start empty; the screens that write and show them come with later updates.', 'work');
 
 }
 
@@ -1324,7 +1325,7 @@ function upgrade_2026_11_0_page_canonical_robots() {
 
 	}
 
-	install_note('Search engines: a page can now name its own canonical address and ask search engines not to keep a cached copy (noarchive) or to limit the text they show under its title (max-snippet). The fields are in the page settings and stay empty until filled in.');
+	install_note('Search engines: a page can now name its own canonical address and ask search engines not to keep a cached copy (noarchive) or to limit the text they show under its title (max-snippet). The fields are in the page settings and stay empty until filled in.', 'work');
 
 }
 
@@ -1361,7 +1362,7 @@ function upgrade_2026_11_0_ai_fields() {
 
 	}
 
-	install_note('Write with AI: a text that came from an accepted AI draft on the product screen or the page properties screen is now marked beside its field. The mark goes when the text is edited by hand, when it is removed beside the field, or when the field is saved empty.');
+	install_note('Write with AI: a text that came from an accepted AI draft on the product screen or the page properties screen is now marked beside its field. The mark goes when the text is edited by hand, when it is removed beside the field, or when the field is saved empty.', 'work');
 
 }
 
@@ -1376,7 +1377,7 @@ function upgrade_2026_11_0_erp_auto_invoice() {
 	install_add_column('config', 'erp_auto_invoice_tax_number_only', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('config', 'erp_auto_invoice_min_total', "BIGINT NOT NULL DEFAULT 0");
 
-	install_note('ERP: the invoice the ERP issues on its own for a paid or shipped web order can now be kept to buyers with a tax number and to orders from an amount up, under Site Settings, Ecommerce, ERP. Both are off until set there.');
+	install_note(lang('ERP: the automatic invoice of a web order can be limited to buyers with a tax number and to orders from an amount up. Both limits are off.'));
 
 }
 
@@ -1389,7 +1390,7 @@ function upgrade_2026_11_0_erp_auto_invoice_marketplace() {
 
 	install_add_column('config', 'erp_auto_invoice_marketplace', "TINYINT(1) NOT NULL DEFAULT 0");
 
-	install_note('ERP: the invoice the ERP issues on its own for a paid or shipped order can now be issued for marketplace orders (Trendyol, n11) too, under Site Settings, Ecommerce, ERP. It is off until ticked there.');
+	install_note('ERP: the invoice the ERP issues on its own for a paid or shipped order can now be issued for marketplace orders (Trendyol, n11) too, under Site Settings, Ecommerce, ERP. It is off until ticked there.', 'work');
 
 }
 
@@ -1421,7 +1422,7 @@ function upgrade_2026_11_0_erp_quote_templates() {
 
 	install_add_column('config', 'erp_quote_expiry_followup', "TINYINT(1) NOT NULL DEFAULT 0");
 
-	install_note('ERP: the lines of a sales quote can be kept as a personal or a site-wide template and filled into a new quote. A sales quote about to run out can open a Workspace follow-up, switched on under Site Settings, Ecommerce, ERP.');
+	install_note('ERP: the lines of a sales quote can be kept as a personal or a site-wide template and filled into a new quote. A sales quote about to run out can open a Workspace follow-up, switched on under Site Settings, Ecommerce, ERP.', 'work');
 
 }
 
@@ -1451,7 +1452,7 @@ function upgrade_2026_11_0_erp_quote_links() {
 		KEY idx_quote (quote_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('ERP: a sales quote can be sent as a link the customer opens without an account, to read the quote and accept it with a signature. Nothing changes until a link is made on the quote screen.');
+	install_note('ERP: a sales quote can be sent as a link the customer opens without an account, to read the quote and accept it with a signature. Nothing changes until a link is made on the quote screen.', 'work');
 
 }
 
@@ -1464,7 +1465,7 @@ function upgrade_2026_11_0_erp_invoice_public_link() {
 
 	install_add_column('erp_invoices', 'public_token_hash', "CHAR(64) NOT NULL DEFAULT ''");
 
-	install_note('ERP: an issued invoice can have a public address for its PDF, which marketplace orders (Trendyol, n11) receive on their own when Site Settings, Ecommerce, ERP invoices marketplace orders. Nothing changes while that switch is off.');
+	install_note('ERP: an issued invoice can have a public address for its PDF, which marketplace orders (Trendyol, n11) receive on their own when Site Settings, Ecommerce, ERP invoices marketplace orders. Nothing changes while that switch is off.', 'work');
 
 }
 
@@ -1477,7 +1478,7 @@ function upgrade_2026_11_0_erp_stock_count_scan_stock() {
 
 	install_add_column('erp_stock_count_items', 'scan_stock', "INT NULL DEFAULT NULL");
 
-	install_note('ERP: applying a stock count keeps the sales and purchases made after each product was counted; lines counted before this update still set the counted figure.');
+	install_note(lang('ERP: applying a stock count now keeps the sales and purchases made after each product was counted.'));
 
 }
 
@@ -1493,7 +1494,7 @@ function upgrade_2026_11_0_erp_efatura_threshold() {
 	install_add_column('config', 'erp_efatura_web_threshold', "BIGINT UNSIGNED NOT NULL DEFAULT 50000000");
 	install_add_column('config', 'erp_efatura_general_threshold', "BIGINT UNSIGNED NOT NULL DEFAULT 300000000");
 
-	install_note('ERP: System Status warns when the year\'s sales come near the e-Fatura threshold (500 Bin TL over the internet, 3 Milyon TL in all) and names the month the move falls due. The amounts are under ERP Settings; 0 switches a warning off.');
+	install_note(lang('ERP: System Status warns when the year\'s sales come near the e-Fatura limit. You can change the amounts in the ERP settings.'));
 
 }
 
@@ -1612,7 +1613,7 @@ function upgrade_2026_11_0_conversion_pack() {
 
 	}
 
-	install_note('Product reviews: a review of a product can now be written only by a customer who bought it, signed in with the account they ordered with, and it is marked as a verified purchase. Comments written before this version stay as they are; only verified reviews count towards the star rating given to search engines.');
+	install_note(lang('Only a customer who bought a product can now write a review of it. Comments written before stay, but do not count towards the stars.'));
 
 }
 
@@ -1641,7 +1642,7 @@ function upgrade_2026_11_0_erp_order_item_tax_rate() {
 
 	}
 
-	install_note('Orders: each order line now keeps the VAT rate it was charged at, so the invoice drawn from an order carries the rate itself rather than one worked back from the amounts. Lines of earlier orders keep working as before.');
+	install_note('Orders: each order line now keeps the VAT rate it was charged at, so the invoice drawn from an order carries the rate itself rather than one worked back from the amounts. Lines of earlier orders keep working as before.', 'work');
 
 }
 
@@ -1682,7 +1683,7 @@ function upgrade_2026_11_0_stripe_payment_intents() {
 
 	}
 
-	install_note('Stripe can now take card payments on the PaymentIntents API, with the card, Apple Pay and Google Pay typed into Stripe\'s own fields on the checkout page and 3-D Secure. Choose "Stripe" as the Payment Gateway in the Ecommerce settings; "Stripe (classic)" keeps working as before.');
+	install_note('Stripe can now take card payments on the PaymentIntents API, with the card, Apple Pay and Google Pay typed into Stripe\'s own fields on the checkout page and 3-D Secure. Choose "Stripe" as the Payment Gateway in the Ecommerce settings; "Stripe (classic)" keeps working as before.', 'work');
 }
 
 // Passkeys (2026.11.0, 11.0.13; includes/fn/passkeys.php, passkey.php).
@@ -1726,7 +1727,7 @@ function upgrade_2026_11_0_passkeys() {
 		KEY idx_user (user_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Passkeys: the table that will keep the passkeys of accounts is added. Nothing changes on the site with this update.');
+	install_note('Passkeys: the table that will keep the passkeys of accounts is added. Nothing changes on the site with this update.', 'work');
 
 }
 
@@ -1758,7 +1759,7 @@ function upgrade_2026_11_0_not_found_log() {
 		KEY idx_last_seen (last_seen)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('404 log: addresses no page, file or short link answers are now counted with where visitors came from, and a redirect can be made from each of them. Addresses not asked for in 90 days are removed.');
+	install_note(lang('Addresses that visitors ask for and the site does not have are now listed, and you can send each one on to a page.'));
 
 }
 
@@ -1825,7 +1826,19 @@ function upgrade_2026_11_0_erp_invoice_recurring_day() {
 
 	}
 
-	install_note('ERP: a repeating invoice started from an invoice dated the 29th, 30th or 31st no longer stays on the 28th, 29th or 30th the first short month cut it to; it goes on to the invoice\'s own day, or the last day of a shorter month. A recurrence whose first date was changed by hand keeps its day: stop it and start it again from the invoice to fix it.');
+	// A row the statement above left on a day the first short month cut it to: its first
+	// date was changed by hand.
+	$cut = (int) db_value("SELECT COUNT(*) FROM erp_invoice_recurrences AS r
+		INNER JOIN erp_invoices AS i ON i.id = r.source_invoice_id
+		WHERE r.status = 'active' AND r.day_of_month IN (28, 29, 30) AND i.issue_date > '0000-00-00' AND DAY(i.issue_date) > r.day_of_month");
+
+	if ($cut > 0) {
+
+		install_note(lang('ERP: a repeating invoice still falls on the 28th, 29th or 30th, though it was started from an invoice of a later day. If that is not what you want, stop it and start it again from the invoice.'), 'do');
+
+	}
+
+	install_note(lang('ERP: a repeating invoice of the 29th, 30th or 31st no longer stays on an earlier day after a short month; it goes back to its own day.'));
 
 }
 
@@ -1840,7 +1853,7 @@ function upgrade_2026_11_0_collections() {
 	install_add_column('form_fields', 'collection_kind', "VARCHAR(32) NOT NULL DEFAULT ''");
 	install_add_column('form_fields', 'reference_page_id', "INT(10) UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Forms: a designed form can be marked as a collection, and its fields can be given a kind (number, image, reference to another form); existing forms are unchanged.');
+	install_note('Forms: a designed form can be marked as a collection, and its fields can be given a kind (number, image, reference to another form); existing forms are unchanged.', 'work');
 
 }
 
@@ -1852,7 +1865,7 @@ function upgrade_2026_11_0_form_field_translate() {
 
 	install_add_column('form_fields', 'translate_values', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 1");
 
-	install_note('Forms: each text field can now be left out of translation; existing fields stay included.');
+	install_note('Forms: each text field can now be left out of translation; existing fields stay included.', 'work');
 
 }
 
@@ -1872,7 +1885,7 @@ function upgrade_2026_11_0_form_protection() {
 	install_add_column('config', 'form_limit_domain_hour', "SMALLINT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('config', 'form_spam_blacklist', "TINYINT(1) NOT NULL DEFAULT 0");
 
-	install_note('Forms: custom form submissions are limited per visitor address (10 an hour) and per e-mail address (3 a day), and the limits can be changed under Site Settings, Security. A limit per e-mail domain and a check against StopForumSpam can be switched on there; both stay off.');
+	install_note(lang('A visitor can now send at most 10 forms an hour, and a form that sends a mail takes the same address 3 times a day. You can change the limits under Forms and spam in Site Settings.'));
 
 }
 
@@ -1885,7 +1898,7 @@ function upgrade_2026_11_0_form_double_opt_in() {
 
 	install_add_column('custom_form_pages', 'double_opt_in', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Forms: a form that adds its sender to a contact group can now ask for confirmation by e-mail first (double opt-in). The switch is off on every form until it is turned on in the settings of the form.');
+	install_note('Forms: a form that adds its sender to a contact group can now ask for confirmation by e-mail first (double opt-in). The switch is off on every form until it is turned on in the settings of the form.', 'work');
 
 }
 
@@ -1898,7 +1911,7 @@ function upgrade_2026_11_0_page_cache_generation() {
 
 	install_add_column('config', 'page_cache_generation', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Page cache: the number that tells which pages kept on disk are current is added. Nothing changes on the site with this update.');
+	install_note('Page cache: the number that tells which pages kept on disk are current is added. Nothing changes on the site with this update.', 'work');
 
 }
 
@@ -2105,7 +2118,7 @@ function upgrade_2026_11_0_theme_light_selector_files() {
 
 		if (@file_put_contents($path, $new) === false) {
 
-			install_note('Visual designer: the theme file ' . $name . ' in data/files could not be written, so it still keeps its light colours on a page a theme switcher set to dark. Save the colours as a theme again from the Themes panel.');
+			install_note(lang(array('string' => 'Visual designer: the theme file {var:1} in data/files could not be written, so it still keeps its light colours on a page a theme switcher set to dark. Save the colours as a theme again from the Themes panel.', 'vars' => $name)), 'do');
 
 			continue;
 
@@ -2178,7 +2191,7 @@ function upgrade_2026_11_0_comment_replies() {
 
 	}
 
-	install_note('Comments: a comment can now be stored as a reply to another one. Every comment written before this version stays a comment of its own, and comments are shown as before.');
+	install_note('Comments: a comment can now be stored as a reply to another one. Every comment written before this version stays a comment of its own, and comments are shown as before.', 'work');
 
 }
 
@@ -2191,7 +2204,7 @@ function upgrade_2026_11_0_workspace_channel_icon() {
 
 	install_add_column('ws_channels', 'icon', "VARCHAR(40) NOT NULL DEFAULT ''");
 
-	install_note('Workspace: a channel can be given an icon of its own, chosen in the channel form. Existing channels keep their icons.');
+	install_note('Workspace: a channel can be given an icon of its own, chosen in the channel form. Existing channels keep their icons.', 'work');
 
 }
 
@@ -2206,7 +2219,7 @@ function upgrade_2026_11_0_workspace_note_revision() {
 
 	install_add_column('ws_notes', 'revision', "INT UNSIGNED NOT NULL DEFAULT 1");
 
-	install_note('Workspace: every note carries a revision, so an app that keeps notes in sync is told when a note changed after it was read.');
+	install_note('Workspace: every note carries a revision, so an app that keeps notes in sync is told when a note changed after it was read.', 'work');
 
 }
 
@@ -2232,7 +2245,7 @@ function upgrade_2026_11_0_workspace_note_deletions() {
 		KEY idx_deleted (deleted_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: a deleted note is remembered for 30 days, so an app that keeps notes in sync removes it as well.');
+	install_note('Workspace: a deleted note is remembered for 30 days, so an app that keeps notes in sync removes it as well.', 'work');
 
 }
 
@@ -2262,7 +2275,7 @@ function upgrade_2026_11_0_workspace_note_sources() {
 		KEY idx_note (note_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: notes brought in from other apps remember where they came from, so importing the same notes again updates them instead of adding them twice.');
+	install_note('Workspace: notes brought in from other apps remember where they came from, so importing the same notes again updates them instead of adding them twice.', 'work');
 
 }
 
@@ -2294,7 +2307,7 @@ function upgrade_2026_11_0_workspace_app_commands() {
 		KEY idx_app (app_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: connected applications can add their own / commands to the channels.');
+	install_note('Workspace: connected applications can add their own / commands to the channels.', 'work');
 
 }
 
@@ -2399,7 +2412,7 @@ function upgrade_2026_11_0_workspace_flows() {
 	install_add_column('ws_scheduled_actions', 'flow_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('ws_scheduled_actions', 'idx_flow', "INDEX idx_flow (flow_id)");
 
-	install_note('Workspace: the tables that will keep the flows drawn on the Workspace canvas, their published versions and their runs are added. Nothing changes in the Workspace with this update.');
+	install_note('Workspace: the tables that will keep the flows drawn on the Workspace canvas, their published versions and their runs are added. Nothing changes in the Workspace with this update.', 'work');
 
 }
 
@@ -2424,7 +2437,7 @@ function upgrade_2026_11_0_workspace_scheduled_anchor() {
 
 	db("UPDATE ws_scheduled_actions SET anchor = 'hidden' WHERE flow_id <> 0 AND anchor = ''");
 
-	install_note('Workspace: every scheduled action of the staff becomes a flow in the first minutes after this update, keeping its card, its history and its state; it is then changed on the flow canvas. Scheduled messages stay as they are.');
+	install_note(lang('Workspace: the scheduled actions of your team become flows in the first minutes after this update. They keep their history and go on running; from now on you change them on the flow canvas.'));
 
 }
 
@@ -2452,7 +2465,7 @@ function upgrade_2026_11_0_page_item_translations() {
 		PRIMARY KEY (page_id, language, item)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Languages: a translated record or product page that may be indexed now names its language versions (hreflang) and is listed with them in sitemap.xml once it has been opened in that language.');
+	install_note(lang('A translated product or record page now tells search engines its other languages, and stands in the sitemap with them.'));
 
 }
 
@@ -2474,11 +2487,11 @@ function upgrade_2026_11_0_pi_php_removed() {
 
 	} elseif (@unlink($file)) {
 
-		install_note('The public PHP information page (pi.php) was removed. System Info shows it to Administrators; Site Settings › Firewall and HTTPS can open it to everybody.');
+		install_note(lang('The public page that showed the server\'s PHP settings (pi.php) was removed. Administrators see the same under System Info.'));
 
 	} else {
 
-		install_note('The public PHP information page (pi.php) could not be deleted. Delete it by hand or with Clean Up.');
+		install_note(lang('The public PHP information page (pi.php) could not be deleted. Delete it by hand or with Clean Up.'), 'do');
 
 	}
 
@@ -2498,7 +2511,7 @@ function upgrade_2026_11_0_ws_convert_refused() {
 
 	install_add_column('ws_scheduled_actions', 'convert_refused_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: scheduled actions that cannot become a flow yet are tried again once a day or after they change, instead of on every screen load. They keep running as they are.');
+	install_note('Workspace: scheduled actions that cannot become a flow yet are tried again once a day or after they change, instead of on every screen load. They keep running as they are.', 'work');
 
 }
 
@@ -2532,7 +2545,7 @@ function upgrade_2026_11_0_workspace_flow_shares() {
 		KEY idx_target (target_type, target_id, flow_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: the table that keeps whom a flow is shared with is added. A flow\'s owner may share it with colleagues, to look at, to run or to change, and with a channel whose readers may look at it; nothing is shared until they do.');
+	install_note('Workspace: the table that keeps whom a flow is shared with is added. A flow\'s owner may share it with colleagues, to look at, to run or to change, and with a channel whose readers may look at it; nothing is shared until they do.', 'work');
 
 }
 
@@ -2635,7 +2648,7 @@ function upgrade_2026_11_0_workspace_wtables() {
 		KEY idx_target (target_type, target_id, table_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: the tables for workflow tables are added: a person\'s own tables of typed columns and rows, and whom each is shared with. They stay empty until somebody makes a table.');
+	install_note('Workspace: the tables for workflow tables are added: a person\'s own tables of typed columns and rows, and whom each is shared with. They stay empty until somebody makes a table.', 'work');
 
 }
 
@@ -2654,7 +2667,7 @@ function upgrade_2026_11_0_comment_author_index() {
 
 	install_add_index('comments', 'idx_author', "INDEX idx_author (created_user_id, created_timestamp)");
 
-	install_note('Comments: a member\'s own comments are found faster, for example in a list of their latest replies.');
+	install_note('Comments: a member\'s own comments are found faster, for example in a list of their latest replies.', 'work');
 
 }
 
@@ -2715,14 +2728,14 @@ function upgrade_2026_11_0_comment_record_counts() {
 
 	if (($progress['rebuilt'] + $progress['failed']) === 0) {
 
-		install_note('Comments: the comment counts of the form records shown on pages built in the visual designer are right, none had to be counted again.');
+		install_note('Comments: the comment counts of the form records shown on pages built in the visual designer are right, none had to be counted again.', 'work');
 
 		return;
 
 	}
 
 	install_note('Comments: the comments of ' . $progress['rebuilt'] . ' form record(s) shown on pages built in the visual designer were counted again for the form lists'
-		. (($progress['failed'] > 0) ? ' (' . $progress['failed'] . ' could not be, and each is counted again with its next comment or moderation)' : '') . '.');
+		. (($progress['failed'] > 0) ? ' (' . $progress['failed'] . ' could not be, and each is counted again with its next comment or moderation)' : '') . '.', 'work');
 
 }
 
@@ -3005,7 +3018,7 @@ function upgrade_2026_11_0_prototype_links() {
 		KEY idx_bundle (bundle_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Designs: the draft pages of a design can be shared as a clickable prototype by a link, for the team or for anyone who has it, with an expiry, an optional password and a way to revoke it, from the Visual Page Editor.');
+	install_note('Designs: the draft pages of a design can be shared as a clickable prototype by a link, for the team or for anyone who has it, with an expiry, an optional password and a way to revoke it, from the Visual Page Editor.', 'work');
 
 }
 
@@ -3052,7 +3065,7 @@ function upgrade_2026_11_0_prototype_comments() {
 
 	install_add_column('prototype_links', 'allow_comments', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Designs: a prototype share link can allow comments, so the customer who opens it can pin comments on its pages for the designer.');
+	install_note('Designs: a prototype share link can allow comments, so the customer who opens it can pin comments on its pages for the designer.', 'work');
 
 }
 
@@ -3073,7 +3086,7 @@ function upgrade_2026_11_0_marketplace_columns() {
 	install_add_column('marketplace_product_map', 'commission', "DECIMAL(6,2) NULL DEFAULT NULL");
 	install_add_column('marketplace_order_map', 'invoice_sent', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Marketplaces: a listing can keep the commission rate the marketplace reports for it, and an imported order can record when its invoice link was sent to the marketplace.');
+	install_note('Marketplaces: a listing can keep the commission rate the marketplace reports for it, and an imported order can record when its invoice link was sent to the marketplace.', 'work');
 
 }
 
@@ -3118,7 +3131,7 @@ function upgrade_2026_11_0_audit_feed_tokens() {
 		install_skipped('audit_log: no SEO settings line keeps a feed token in clear');
 	}
 
-	install_note('Audit trail: the product feed addresses that early SEO settings lines kept in clear are masked; the lines stay.');
+	install_note('Audit trail: the product feed addresses that early SEO settings lines kept in clear are masked; the lines stay.', 'work');
 
 }
 
@@ -3147,7 +3160,7 @@ function upgrade_2026_11_0_contact_iys_status() {
 
 	}
 
-	install_note('Contacts: a column keeps what İYS last said about each address on the e-mail channel. It stays empty until an İYS account is set up.');
+	install_note('Contacts: a column keeps what İYS last said about each address on the e-mail channel. It stays empty until an İYS account is set up.', 'work');
 
 }
 
@@ -3197,7 +3210,7 @@ function upgrade_2026_11_0_marketplace_remote_products() {
 		KEY idx_suggested (account_id, suggested_product_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Marketplaces: the products a store sells on a marketplace can be read in and matched to this shop\'s products in bulk, with suggestions, on the new Marketplace products screen.');
+	install_note('Marketplaces: the products a store sells on a marketplace can be read in and matched to this shop\'s products in bulk, with suggestions, on the new Marketplace products screen.', 'work');
 
 }
 
@@ -3217,7 +3230,7 @@ function upgrade_2026_11_0_session_passkey() {
 	install_add_column('auth_tokens', 'passkey_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('auth_tokens', 'idx_passkey', "INDEX idx_passkey (passkey_id)");
 
-	install_note('My Account › Security names the passkey a session was opened with; removing a passkey signs out the sessions it opened.');
+	install_note('My Account › Security names the passkey a session was opened with; removing a passkey signs out the sessions it opened.', 'work');
 
 }
 
@@ -3225,7 +3238,7 @@ function upgrade_2026_11_0_passkey_signin() {
 
 	install_add_column('config', 'passkey_signin', "TINYINT NOT NULL DEFAULT 0");
 
-	install_note('Site Settings › Accounts and sign-in: a switch offers sign-in with a passkey alone on the sign-in screens. It starts off.');
+	install_note('Site Settings › Accounts and sign-in: a switch offers sign-in with a passkey alone on the sign-in screens. It starts off.', 'work');
 
 }
 
@@ -3263,7 +3276,7 @@ function upgrade_2026_11_0_delivered_campaigns() {
 
 	}
 
-	install_note('E-mail campaigns: a campaign started by an "order delivered" profile now keeps its action, and the order shipped and order delivered e-mails can show ^^tracking_numbers^^, ^^carrier_name^^ and ^^tracking_url^^.');
+	install_note('E-mail campaigns: a campaign started by an "order delivered" profile now keeps its action, and the order shipped and order delivered e-mails can show ^^tracking_numbers^^, ^^carrier_name^^ and ^^tracking_url^^.', 'work');
 
 }
 
@@ -3298,7 +3311,7 @@ function upgrade_2026_11_0_marketplace_map_code_bin() {
 
 	}
 
-	install_note('Marketplaces: product codes that differ only in upper and lower case are now told apart, so an order is matched to the right product.');
+	install_note(lang('Marketplaces: product codes that differ only in upper and lower case are now told apart, so an order finds the right product.'));
 
 }
 
@@ -3311,7 +3324,7 @@ function upgrade_2026_11_0_audit_retention() {
 
 	install_add_column('config', 'audit_log_retention_years', "TINYINT UNSIGNED NOT NULL DEFAULT 2");
 
-	install_note('Privacy: the audit trail now keeps its lines for 2 years and the consent log its history for 3 years; the general job removes older lines once a day. The consent answer in force for each person is always kept. The audit trail period can be changed under Site Settings › Accounts and sign-in › Audit Trail.');
+	install_note(lang('The audit trail keeps its lines for 2 years and the consent log for 3; older lines are removed every day. You can change the first one under Audit Trail in Site Settings.'));
 
 }
 
@@ -3322,7 +3335,7 @@ function upgrade_2026_11_0_audit_retention() {
 // Turkish starter site is left as it is.
 function upgrade_2026_11_0_shipment_lookup() {
 
-	install_note('Shipping: customers without an account can now look up their parcels at track_shipment.php in the software folder (for example /pinegrap/track_shipment.php) with their order number and billing e-mail. It shows carrier, tracking number and status only, allows 10 lookups an hour per address, and appears where you link to it, for example from a menu item, the footer or the shipping e-mail.');
+	install_note(lang('Customers without an account can look up their parcel with the order number and the billing e-mail. The page appears where you link to it.'));
 
 }
 
@@ -3344,7 +3357,7 @@ function upgrade_2026_11_0_kvkk_notice() {
 		PRIMARY KEY (name)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Checkout legal documents: a link to your KVKK notice page and an optional explicit consent box can be shown at checkout under Site Settings, Ecommerce, Legal Documents. Nothing changes until a page or a consent sentence is chosen there.');
+	install_note('Checkout legal documents: a link to your KVKK notice page and an optional explicit consent box can be shown at checkout under Site Settings, Ecommerce, Legal Documents. Nothing changes until a page or a consent sentence is chosen there.', 'work');
 
 }
 
@@ -3356,7 +3369,7 @@ function upgrade_2026_11_0_reference_price_rule() {
 
 	install_add_column('config', 'ecommerce_reference_price_rule', "TEXT DEFAULT NULL");
 
-	install_note('Ecommerce: Settings › Ecommerce › Reference Price now picks which price counts as the price before a discount: the lowest price of the last 30 days (the default), of the last 10 days, or the compare-at price entered on each product.');
+	install_note(lang('You choose which price stands beside a discount as the earlier one: the lowest of the last 30 days, of the last 10 days, or the compare-at price of the product.'));
 
 }
 
@@ -3373,7 +3386,7 @@ function upgrade_2026_11_0_max_image_preview() {
 
 	install_add_column('config', 'max_image_preview_large', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('SEO: pages can now let search engines show their pictures large (max-image-preview:large in the robots meta tag), under Site Settings › SEO › Search Engine Optimization. It stays off on this site until switched on.');
+	install_note('SEO: pages can now let search engines show their pictures large (max-image-preview:large in the robots meta tag), under Site Settings › SEO › Search Engine Optimization. It stays off on this site until switched on.', 'work');
 
 }
 
@@ -3413,7 +3426,7 @@ function upgrade_2026_11_0_paypal_checkout() {
 
 	}
 
-	install_note('PayPal can now take payments on its Checkout (Orders v2) API: the visitor approves the payment on PayPal\'s page and the store takes it on the way back. Turn on "PayPal Checkout" in the Ecommerce settings with the REST app\'s client ID and secret; "PayPal Express Checkout" keeps working as before.');
+	install_note('PayPal can now take payments on its Checkout (Orders v2) API: the visitor approves the payment on PayPal\'s page and the store takes it on the way back. Turn on "PayPal Checkout" in the Ecommerce settings with the REST app\'s client ID and secret; "PayPal Express Checkout" keeps working as before.', 'work');
 
 }
 
@@ -3432,7 +3445,7 @@ function upgrade_2026_11_0_main_host_redirect() {
 
 	install_add_column('config', 'main_host_redirect', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('SEO: pages opened on another host name of this site (for example with or without www) can now be sent to the site address with a permanent redirect, under Site Settings › SEO › Search Engine Optimization. It stays off until switched on.');
+	install_note(lang('Visitors who open the site with another address of yours, such as with or without www, can be sent to the main one. It stays off until you switch it on.'));
 
 }
 // The author of a record page's BlogPosting (2026.11.0, 11.0.53;
@@ -3444,7 +3457,7 @@ function upgrade_2026_11_0_blogposting_author() {
 
 	install_add_column('custom_form_pages', 'schema_author', "VARCHAR(64) NOT NULL DEFAULT 'contact'");
 
-	install_note('Custom forms: the author named in the structured data of a record page is now chosen per form in the form settings, next to Enable Pretty URLs: the contact of the record as before, the site as an organization, or a field of the form. Nothing changes until a form picks one.');
+	install_note('Custom forms: the author named in the structured data of a record page is now chosen per form in the form settings, next to Enable Pretty URLs: the contact of the record as before, the site as an organization, or a field of the form. Nothing changes until a form picks one.', 'work');
 
 }
 // The schema type of a custom form's record pages (2026.11.0, 11.0.55;
@@ -3455,7 +3468,7 @@ function upgrade_2026_11_0_record_schema_type() {
 
 	install_add_column('custom_form_pages', 'schema_type', "VARCHAR(32) NOT NULL DEFAULT 'BlogPosting'");
 
-	install_note('Custom forms: the structured data type of a record page is now chosen per form in the form settings: BlogPosting as before, Article, NewsArticle, or None to leave the page\'s own structured data as its only description. Nothing changes until a form picks one.');
+	install_note('Custom forms: the structured data type of a record page is now chosen per form in the form settings: BlogPosting as before, Article, NewsArticle, or None to leave the page\'s own structured data as its only description. Nothing changes until a form picks one.', 'work');
 
 }
 // Pairing codes for team devices (2026.11.0, 11.0.70; includes/api/pairing.php).
@@ -3482,7 +3495,7 @@ function upgrade_2026_11_0_api_device_pairings() {
 		KEY idx_user (user_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Team devices can now be paired by scanning a code the person shows in the panel, without typing a password on the phone.');
+	install_note('Team devices can now be paired by scanning a code the person shows in the panel, without typing a password on the phone.', 'work');
 
 }
 
@@ -3632,7 +3645,7 @@ function upgrade_2026_11_0_workspace_mail() {
 	$widen('ws_messages', 'sender_kind', 'mail', "ENUM('user','app','system','guest','mail') NOT NULL DEFAULT 'user'");
 	$widen('ws_message_forwards', 'source_sender_kind', 'mail', "ENUM('user','app','system','guest','mail') NOT NULL DEFAULT 'user'");
 
-	install_note('Workspace: the tables for incoming e-mail are added (mailboxes, conversations and the mails in them). Nothing is read until a mailbox is added in the Workspace settings.');
+	install_note('Workspace: the tables for incoming e-mail are added (mailboxes, conversations and the mails in them). Nothing is read until a mailbox is added in the Workspace settings.', 'work');
 
 }
 
@@ -3721,7 +3734,7 @@ function upgrade_2026_11_0_product_bundles() {
 
 	}
 
-	install_note('Products: a product can now be a bundle of other products, sold as one item. Its stock follows its contents and its price can be the sum of their prices less a discount.');
+	install_note('Products: a product can now be a bundle of other products, sold as one item. Its stock follows its contents and its price can be the sum of their prices less a discount.', 'work');
 
 }
 
@@ -3771,7 +3784,7 @@ function upgrade_2026_11_0_workspace_voice() {
 	install_add_column('config', 'ws_voice_enabled', "TINYINT(1) NOT NULL DEFAULT 0");
 	install_add_column('config', 'ws_voice_hold_until', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: voice messages can be written out as text by a transcription service with the site\'s own key, once an administrator switches it on in the Workspace settings; private channels only where their manager allows it.');
+	install_note('Workspace: voice messages can be written out as text by a transcription service with the site\'s own key, once an administrator switches it on in the Workspace settings; private channels only where their manager allows it.', 'work');
 
 }
 
@@ -3788,7 +3801,7 @@ function upgrade_2026_11_0_workspace_mcp_preamble() {
 
 	install_add_column('ws_mcp_servers', 'agent_preamble', "TINYINT(1) NOT NULL DEFAULT 0 AFTER agent_tool");
 
-	install_note('Workspace: an MCP server that is an agent itself can be told about the site before each message: the site, who asked, the channel or task by name, the language to answer in and the rules Pinegrap AI follows. It is off for every server until an administrator turns it on.');
+	install_note('Workspace: an MCP server that is an agent itself can be told about the site before each message: the site, who asked, the channel or task by name, the language to answer in and the rules Pinegrap AI follows. It is off for every server until an administrator turns it on.', 'work');
 
 }
 
@@ -3800,7 +3813,7 @@ function upgrade_2026_11_0_ai_prompt_version() {
 
 	install_add_column('ws_ai_requests', 'prompt_version', "VARCHAR(16) NOT NULL DEFAULT ''");
 
-	install_note('Workspace: every request to an AI assistant now keeps the version of the rules its prompt ran with, shown in Claude\'s settings card and in the assistant requests the API returns. Earlier requests show it as unknown.');
+	install_note('Workspace: every request to an AI assistant now keeps the version of the rules its prompt ran with, shown in Claude\'s settings card and in the assistant requests the API returns. Earlier requests show it as unknown.', 'work');
 
 }
 
@@ -3816,7 +3829,7 @@ function upgrade_2026_11_0_card_security_codes() {
 
 	$cleared = max(0, (int) mysqli_affected_rows(db::$con));
 
-	install_note('Orders: card security codes are no longer stored; ' . $cleared . ' stored code(s) were removed. Card numbers of exported and cancelled orders are masked to their last four digits by the general job.');
+	install_note(lang(array('string' => 'Orders: card security codes are no longer stored; {var:1} stored code(s) were removed. Card numbers of exported and cancelled orders are cut to their last four digits.', 'vars' => $cleared)), ($cleared > 0) ? 'tell' : 'work');
 
 }
 
@@ -3829,7 +3842,7 @@ function upgrade_2026_11_0_review_photos() {
 
 	install_add_column('config', 'review_photos', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Commerce: a product review can now carry a photo when Photo Reviews is switched on under Site Settings, Commerce. It is off on this site, and from now on a review takes no other file.');
+	install_note('Commerce: a product review can now carry a photo when Photo Reviews is switched on under Site Settings, Commerce. It is off on this site, and from now on a review takes no other file.', 'work');
 
 }
 // The share image field of a custom form's record pages (2026.11.0, 11.0.18;
@@ -3840,7 +3853,7 @@ function upgrade_2026_11_0_record_share_image_field() {
 
 	install_add_column('custom_form_pages', 'share_image_field_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Custom forms: the share picture of a record page can now come from a file field chosen in the form settings, before the RSS media field. Nothing changes until a form picks one.');
+	install_note('Custom forms: the share picture of a record page can now come from a file field chosen in the form settings, before the RSS media field. Nothing changes until a form picks one.', 'work');
 
 }
 
@@ -3855,7 +3868,7 @@ function upgrade_2026_11_0_workspace_thread_follow() {
 
 	install_add_column('ws_threads', 'follow_agent', "VARCHAR(64) NOT NULL DEFAULT ''");
 
-	install_note('Workspace: an assistant asked in a discussion, or whose answer a discussion was started from, now answers the later messages there without being named again. Discussions started before this update follow nobody until an assistant is asked in them.');
+	install_note(lang('Workspace: an assistant you asked in a discussion now answers the later messages there without being named again.'));
 
 }
 
@@ -3883,7 +3896,7 @@ function upgrade_2026_11_0_workspace_saved_replies() {
 		UNIQUE KEY uq_shortcut (user_id, scope, shortcut)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: the table for saved replies is added: texts a person keeps under a short word and puts into a message. It stays empty until somebody saves a reply.');
+	install_note('Workspace: the table for saved replies is added: texts a person keeps under a short word and puts into a message. It stays empty until somebody saves a reply.', 'work');
 
 }
 
@@ -3959,7 +3972,7 @@ function upgrade_2026_11_0_paytr() {
 
 	}
 
-	install_note('PayTR can now take payments: the visitor pays in PayTR\'s payment page, framed in the checkout, and PayTR confirms the payment to the store. Turn on "PayTR" in the Ecommerce settings with the merchant ID, key and salt, and add the webhook address shown there as the Notification URL in the PayTR Merchant Panel.');
+	install_note('PayTR can now take payments: the visitor pays in PayTR\'s payment page, framed in the checkout, and PayTR confirms the payment to the store. Turn on "PayTR" in the Ecommerce settings with the merchant ID, key and salt, and add the webhook address shown there as the Notification URL in the PayTR Merchant Panel.', 'work');
 
 }
 
@@ -3992,7 +4005,7 @@ function upgrade_2026_11_0_record_revisions() {
 		KEY idx_record_page (page_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Collections: every save that changes an item of a collection form is kept as a revision, with who saved it and when; the page revision settings (how many and for how many days) apply to items too.');
+	install_note('Collections: every save that changes an item of a collection form is kept as a revision, with who saved it and when; the page revision settings (how many and for how many days) apply to items too.', 'work');
 
 }
 
@@ -4038,7 +4051,7 @@ function upgrade_2026_11_0_shipment_labels() {
 		KEY idx_shipment_label_pack (pack_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Shipping labels: an order\'s address can get a label from a carrier label service switched on in the Shipping settings, printed again from the order; a label document is kept for 30 days after delivery or cancellation and 90 days at most.');
+	install_note('Shipping labels: an order\'s address can get a label from a carrier label service switched on in the Shipping settings, printed again from the order; a label document is kept for 30 days after delivery or cancellation and 90 days at most.', 'work');
 
 }
 
@@ -4079,7 +4092,7 @@ function upgrade_2026_11_0_cart_quotes() {
 		KEY idx_cart_quote (cart_quote_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Cart quotes: the tables for cart quote links are in place. Nothing changes on the site until a cart quote is made.');
+	install_note('Cart quotes: the tables for cart quote links are in place. Nothing changes on the site until a cart quote is made.', 'work');
 
 }
 
@@ -4114,7 +4127,7 @@ function upgrade_2026_11_0_workspace_flow_templates() {
 		KEY idx_created_by (created_by)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: the table for flow templates saved on the site is added. It stays empty until somebody saves a flow as a template.');
+	install_note('Workspace: the table for flow templates saved on the site is added. It stays empty until somebody saves a flow as a template.', 'work');
 
 }
 
@@ -4140,7 +4153,7 @@ function upgrade_2026_11_0_workspace_ref_sources() {
 		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'ws_refs.source_type varchar')));
 	}
 
-	install_note('Workspace: the records a note tags and those a workflow table row links to are now listed in the record\'s Workspace drawer and the customer\'s history, each only to who may read the note or the table. Notes and rows saved before this update are added by the scheduled general job, a few seconds at a time.');
+	install_note('Workspace: the records a note tags and those a workflow table row links to are now listed in the record\'s Workspace drawer and the customer\'s history, each only to who may read the note or the table. Notes and rows saved before this update are added by the scheduled general job, a few seconds at a time.', 'work');
 
 }
 
@@ -4157,7 +4170,7 @@ function upgrade_2026_11_0_shipment_label_returns() {
 	install_add_column('shipment_labels', 'order_return_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('shipment_labels', 'idx_shipment_label_return', "KEY idx_shipment_label_return (order_return_id)");
 
-	install_note('Returns: an approved return request can get a return label from the carrier label service that ships with its return carrier; the label\'s code is given to the customer by e-mail and on their order page.');
+	install_note('Returns: an approved return request can get a return label from the carrier label service that ships with its return carrier; the label\'s code is given to the customer by e-mail and on their order page.', 'work');
 
 }
 
@@ -4172,7 +4185,7 @@ function upgrade_2026_11_0_speculation_prefetch() {
 
 	install_add_column('config', 'speculation_prefetch', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 1");
 
-	install_note('Pages now tell Chrome and Edge the addresses in their menus, so a menu page opens at once; visitors who are signed in are left out. It can be switched off under Settings, Features.');
+	install_note(lang('A page in your menus now opens at once in Chrome and Edge, as the browser fetches it before the click. You can switch it off in Site Settings.'));
 
 }
 
@@ -4267,7 +4280,7 @@ function upgrade_2026_11_0_subscriptions() {
 
 	}
 
-	install_note('Subscriptions: the tables for subscriptions charged by the store are in place, and automatic e-mails gain the subscription renewed, failed and cancelled actions. Nothing changes on the site until a payment service offers subscriptions.');
+	install_note('Subscriptions: the tables for subscriptions charged by the store are in place, and automatic e-mails gain the subscription renewed, failed and cancelled actions. Nothing changes on the site until a payment service offers subscriptions.', 'work');
 
 }
 
@@ -4285,7 +4298,7 @@ function upgrade_2026_11_0_workspace_personal_ical() {
 	install_add_column('ws_holiday_feeds', 'user_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('ws_holiday_feeds', 'idx_user', "INDEX idx_user (user_id)");
 
-	install_note('Workspace: a person can add the secret address of their own Google, Outlook or Apple calendar under My calendar subscription and see it on their Work Calendar, read-only and only for themselves. The public holiday calendars of the site stay as they were.');
+	install_note('Workspace: a person can add the secret address of their own Google, Outlook or Apple calendar under My calendar subscription and see it on their Work Calendar, read-only and only for themselves. The public holiday calendars of the site stay as they were.', 'work');
 
 }
 
@@ -4335,7 +4348,7 @@ function upgrade_2026_11_0_subscription_campaigns() {
 
 	install_modify_column('email_campaigns', 'action', $definition);
 
-	install_note('E-mail campaigns: a campaign started by a subscription renewed, failed or cancelled profile keeps its action.');
+	install_note('E-mail campaigns: a campaign started by a subscription renewed, failed or cancelled profile keeps its action.', 'work');
 
 }
 
@@ -4353,7 +4366,7 @@ function upgrade_2026_11_0_product_customs() {
 	install_add_column('products', 'hs_code', "VARCHAR(16) NOT NULL DEFAULT ''");
 	install_add_column('products', 'origin_country', "CHAR(2) NOT NULL DEFAULT ''");
 
-	install_note('Products: an HS code and a country of origin can be set in the shipping part of the product screen, for the customs declaration of parcels sent abroad.');
+	install_note('Products: an HS code and a country of origin can be set in the shipping part of the product screen, for the customs declaration of parcels sent abroad.', 'work');
 
 }
 
@@ -4368,7 +4381,7 @@ function upgrade_2026_11_0_shipment_label_pickup() {
 	install_add_column('shipment_labels', 'pickup_ref', "VARCHAR(64) NOT NULL DEFAULT ''");
 	install_add_column('shipment_labels', 'pickup_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Shipping labels: a carrier pickup can be requested for active labels from the orders list and the order screen; its confirmation is kept on each label.');
+	install_note('Shipping labels: a carrier pickup can be requested for active labels from the orders list and the order screen; its confirmation is kept on each label.', 'work');
 
 }
 
@@ -4415,7 +4428,7 @@ function upgrade_2026_11_0_subscription_price_notice() {
 
 	}
 
-	install_note('Subscriptions: a price change is e-mailed to the customer at least 14 days before it is charged, through campaign profiles of the new subscription price changed action.');
+	install_note('Subscriptions: a price change is e-mailed to the customer at least 14 days before it is charged, through campaign profiles of the new subscription price changed action.', 'work');
 
 }
 
@@ -4431,7 +4444,7 @@ function upgrade_2026_11_0_workspace_visit_contact() {
 	install_add_column('ws_events', 'contact_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('ws_events', 'idx_contact', "INDEX idx_contact (contact_id)");
 
-	install_note('Workspace: a customer visit on the Work Calendar can name the customer, and it shows on that customer\'s card and history.');
+	install_note('Workspace: a customer visit on the Work Calendar can name the customer, and it shows on that customer\'s card and history.', 'work');
 
 }
 
@@ -4492,7 +4505,7 @@ function upgrade_2026_11_0_starter_twitter() {
 			pg_page_cache_bump();
 		}
 
-		install_note('Starter content: the Twitter feeds the starter sites came with are replaced where they were never changed (the footer column shows social links, the two page sections are emptied), since Twitter no longer serves them. A region edited on the site stays.');
+		install_note(lang('The Twitter feeds that came with the starter site were removed, as Twitter no longer serves them. What you changed yourself stays.'));
 
 	}
 
@@ -4532,7 +4545,7 @@ function upgrade_2026_11_0_order_cost_supplier() {
 
 	install_modify_column('erp_order_costs', 'source', "ENUM(" . implode(',', $values) . ") NOT NULL DEFAULT '" . $default . "'");
 
-	install_note('Order profit: a product with no average cost can take its supplier feed\'s buy price as an estimate.');
+	install_note('Order profit: a product with no average cost can take its supplier feed\'s buy price as an estimate.', 'work');
 
 }
 
@@ -4553,7 +4566,7 @@ function upgrade_2026_11_0_starter_addthis() {
 	db("UPDATE config SET social_networking_code = ''
 		WHERE BINARY social_networking_code IN ('" . e($stock[0]) . "', '" . e($stock[1]) . "')");
 
-	install_note('Sharing: the AddThis script the starter sites came with is removed where it was never changed, since AddThis closed in 2023 and the script only failed. A sharing code written on the site stays.');
+	install_note(lang('The AddThis sharing buttons that came with the starter site were removed, as AddThis has closed. A sharing code you wrote yourself stays.'));
 
 }
 
@@ -4609,7 +4622,7 @@ function upgrade_2026_11_0_tr_district_plate() {
 
 	}
 
-	install_note('Addresses: a recipient can carry a district, and the Turkish provinces in the states list now carry their plate numbers.');
+	install_note(lang('A delivery address can hold a district.'));
 
 }
 
@@ -4621,7 +4634,7 @@ function upgrade_2026_11_0_form_field_rules() {
 
 	install_add_column('form_fields', 'rules', "TEXT NULL");
 
-	install_note('Designed forms: a date field can refuse dates before today and a field can be required only when another field has a given answer.');
+	install_note('Designed forms: a date field can refuse dates before today and a field can be required only when another field has a given answer.', 'work');
 
 }
 
@@ -4649,7 +4662,7 @@ function upgrade_2026_11_0_contact_iys_sms_status() {
 
 	}
 
-	install_note('Contacts: a column keeps what İYS last said about each mobile number on the SMS channel. It stays empty until an İYS account is set up.');
+	install_note('Contacts: a column keeps what İYS last said about each mobile number on the SMS channel. It stays empty until an İYS account is set up.', 'work');
 
 }
 
@@ -4690,7 +4703,7 @@ function upgrade_2026_11_0_sms_campaigns() {
 		KEY sms_campaign_id (sms_campaign_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('SMS campaigns: a text message can be sent to the contacts of chosen contact groups, now or at a time. Nothing is sent until SMS is set up and a campaign is created.');
+	install_note('SMS campaigns: a text message can be sent to the contacts of chosen contact groups, now or at a time. Nothing is sent until SMS is set up and a campaign is created.', 'work');
 
 }
 
@@ -4768,7 +4781,7 @@ function upgrade_2026_11_0_n11_old_address_order() {
 
 		install_ran('ship_tos: ' . $swapped . ' older n11 order address(es) put in the checkout\'s order (town in city, province in state)');
 
-		install_note('n11 orders: the addresses of orders imported before this version now carry the town as the city and the province as the state, as checkout addresses do, and the town as the district.');
+		install_note(lang('n11: the town and the province of orders brought in before this update were put in the right places.'));
 
 	} else {
 		install_skipped('ship_tos: no older n11 order address the other way round, nothing to swap');
@@ -4788,7 +4801,7 @@ function upgrade_2026_11_0_commission_cancel_marker() {
 	install_add_column('commissions', 'status_before_cancel', "VARCHAR(16) NOT NULL DEFAULT ''");
 	install_add_column('recurring_commission_profiles', 'disabled_by_cancel', "TINYINT(1) NOT NULL DEFAULT 0");
 
-	install_note('Affiliate commissions: cancelling an order makes its pending and payable commissions ineligible and stops its recurring commission profiles; restoring the order puts them back.');
+	install_note(lang('Affiliates: cancelling an order now takes its unpaid commissions back, and restoring it gives them again.'));
 
 }
 
@@ -4827,7 +4840,7 @@ function upgrade_2026_11_0_file_versions() {
 		KEY idx_artifact (artifact, file_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Image versions: every save in the image editor keeps a version of the picture; the original and the last 10 saves can be previewed and restored from the editor.');
+	install_note(lang('Every save in the image editor keeps a version, so you can go back to the original or one of the last 10.'));
 
 }
 
@@ -4908,7 +4921,7 @@ function upgrade_2026_11_0_form_field_product_group() {
 
 	}
 
-	install_note('Variant sets: the fields of a variant set\'s form template are stored under a form type of their own, so their edit screen opens again and the template is applied to every variant.');
+	install_note('Variant sets: the fields of a variant set\'s form template are stored under a form type of their own, so their edit screen opens again and the template is applied to every variant.', 'work');
 
 }
 
@@ -4923,7 +4936,7 @@ function upgrade_2026_11_0_image_upload_cap() {
 
 	install_add_column('config', 'image_upload_max_dimension', "SMALLINT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Images: pictures larger than a chosen size can be shrunk on upload, under Site Settings, Features, Image Optimization; the setting is off until switched on.');
+	install_note(lang('Large pictures can be made smaller as they are uploaded. It stays off until you switch it on.'));
 
 }
 
@@ -4950,7 +4963,7 @@ function upgrade_2026_11_0_dashboard_layout() {
 		UNIQUE KEY idx_user_role (user_id, role)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('New dashboard: a switch at the top of the dashboard lets each person try the new design; their choice, layout and sign-in times are kept per person.');
+	install_note(lang('A switch at the top of the dashboard lets each person use the new dashboard.'));
 
 }
 
@@ -4961,7 +4974,7 @@ function upgrade_2026_11_0_ws_file_edit_redacted() {
 
 	install_add_column('ws_file_edits', 'redacted', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: when a picture is replaced with redacted areas, its earlier version is listed in the message history only for the person who edited it.');
+	install_note('Workspace: when a picture is replaced with redacted areas, its earlier version is listed in the message history only for the person who edited it.', 'work');
 
 }
 
@@ -4978,7 +4991,7 @@ function upgrade_2026_11_0_claude_daily_summary() {
 	install_add_column('config', 'ws_claude_summary_hour', "TINYINT UNSIGNED NOT NULL DEFAULT 255");
 	install_add_column('config', 'ws_claude_summary_channel_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Assistant card: Claude can write a daily summary into a channel at a chosen hour; off until switched on under the Claude in the channels card.');
+	install_note('Assistant card: Claude can write a daily summary into a channel at a chosen hour; off until switched on under the Claude in the channels card.', 'work');
 
 }
 
@@ -5033,7 +5046,7 @@ function upgrade_2026_11_0_mail_bounces() {
 		UNIQUE KEY idx_address (address)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('E-mail: an address that bounces hard, is reported as spam or bounces softly three times in 30 days gets no more mail; the mail queue shows such messages as suppressed and campaigns count the skipped addresses.');
+	install_note(lang('An e-mail address that bounces or reports your mail as spam now gets no more mail. The mail queue shows what was held back.'));
 
 }
 
@@ -5057,7 +5070,7 @@ function upgrade_2026_11_0_site_search_daily() {
 		KEY idx_day (day, searches)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Site search: each day\'s searches are now counted by term, with the searches that found nothing and the clicks on their results. Days older than 400 are removed.');
+	install_note(lang('What visitors search for on your site is now counted, with the searches that found nothing.'));
 
 }
 
@@ -5095,7 +5108,7 @@ function upgrade_2026_11_0_page_vitals_hourly() {
 		KEY idx_day_page (day, page_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Page speed: visitors\' browsers now report how fast each page loads, reacts and stays steady (LCP, INP, CLS), counted per page and hour with nothing about the visitor kept.');
+	install_note(lang('How fast your pages load in visitors\' browsers is now measured, without keeping anything about the visitor.'));
 
 }
 
@@ -5142,7 +5155,7 @@ function upgrade_2026_11_0_product_questions() {
 
 	install_add_index('comments', 'idx_answer_of', "INDEX idx_answer_of (answer_of)");
 
-	install_note('Comments: visitors can ask a question about a product and staff can answer it; every comment written before this version stays a comment.');
+	install_note('Comments: visitors can ask a question about a product and staff can answer it; every comment written before this version stays a comment.', 'work');
 
 }
 
@@ -5167,7 +5180,7 @@ function upgrade_2026_11_0_ai_fetch_daily() {
 		KEY idx_day_bot (day, bot)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('AI crawlers: each day\'s fetches by AI assistants and AI search indexers are now counted per page.');
+	install_note(lang('Visits of AI assistants and AI search engines to your pages are now counted each day.'));
 
 }
 
@@ -5181,7 +5194,7 @@ function upgrade_2026_11_0_product_preorder() {
 	install_add_column('products', 'preorder', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('products', 'preorder_date', "DATE NULL DEFAULT NULL");
 
-	install_note('Products: a product can be sold on pre-order until the date its stock is expected; the catalog, the cart and the order mails show the date it ships from.');
+	install_note('Products: a product can be sold on pre-order until the date its stock is expected; the catalog, the cart and the order mails show the date it ships from.', 'work');
 
 }
 
@@ -5217,7 +5230,7 @@ function upgrade_2026_11_0_file_storage() {
 
 	}
 
-	install_note('Files: each file records whether its bytes are on the web server or in the object store; every existing file stays on the web server.');
+	install_note('Files: each file records whether its bytes are on the web server or in the object store; every existing file stays on the web server.', 'work');
 
 }
 
@@ -5271,7 +5284,7 @@ function upgrade_2026_11_0_page_experiments() {
 		KEY idx_exp_day (experiment_id, day)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Page experiments: a designed page can now be compared with a draft variant; the tables for experiments, their variants and the hourly views and goals are in place.');
+	install_note('Page experiments: a designed page can now be compared with a draft variant; the tables for experiments, their variants and the hourly views and goals are in place.', 'work');
 
 }
 
@@ -5317,7 +5330,7 @@ function upgrade_2026_11_0_contact_group_rules() {
 
 	install_add_index('contacts_contact_groups_xref', 'idx_group_source', "INDEX idx_group_source (contact_group_id, source)");
 
-	install_note('Contact groups: a group can be filled by rules; every member added so far stays as added by hand.');
+	install_note('Contact groups: a group can be filled by rules; every member added so far stays as added by hand.', 'work');
 
 }
 
@@ -5357,7 +5370,7 @@ function upgrade_2026_11_0_imports() {
 		KEY idx_item (kind, item_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Import: exports of WordPress, WooCommerce and Shopify can be brought in from a file; every run keeps the list of what it made, so it can be undone for 30 days.');
+	install_note('Import: exports of WordPress, WooCommerce and Shopify can be brought in from a file; every run keeps the list of what it made, so it can be undone for 30 days.', 'work');
 
 }
 
@@ -5382,7 +5395,7 @@ function upgrade_2026_11_0_user_disabled() {
 		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'import_items.kind user')));
 	}
 
-	install_note('Users: an account can be disabled on the user screen; a disabled account cannot sign in. Every existing account stays enabled.');
+	install_note(lang('You can disable a user\'s account instead of deleting it. Every account stays enabled.'));
 
 }
 
@@ -5405,7 +5418,8 @@ function upgrade_2026_11_0_bookings() {
 	// deposit: the amount asked in advance in minor units, 0 none;
 	// deposit_product_id: the product its order line names. own_hours: NULL
 	// while staff members take the service; otherwise nobody does and these are
-	// its weekly hours, in the shape of booking_staff.hours.
+	// its weekly hours, in the shape of booking_staff.hours. place: where its
+	// bookings take place, '' for the organization's address.
 	install_create_table('booking_services', "CREATE TABLE booking_services (
 		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		name               VARCHAR(100) NOT NULL DEFAULT '',
@@ -5422,6 +5436,7 @@ function upgrade_2026_11_0_bookings() {
 		deposit            INT UNSIGNED NOT NULL DEFAULT 0,
 		deposit_product_id INT UNSIGNED NOT NULL DEFAULT 0,
 		own_hours          TEXT NULL,
+		place              VARCHAR(255) NOT NULL DEFAULT '',
 		PRIMARY KEY (id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
@@ -5469,7 +5484,7 @@ function upgrade_2026_11_0_bookings() {
 		KEY idx_order_id (order_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Bookings: the tables of appointment services, the staff who take them and the bookings are in place; nothing changes until a service is created.');
+	install_note('Bookings: the tables of appointment services, the staff who take them and the bookings are in place; nothing changes until a service is created.', 'work');
 
 }
 
@@ -5489,7 +5504,7 @@ function upgrade_2026_11_0_form_fee() {
 	install_add_column('forms', 'paid_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('forms', 'idx_order_id', "INDEX idx_order_id (order_id)");
 
-	install_note('Forms: a form made in the visual designer can ask for a fee, charged as a one-line order of a product; every existing form stays free.');
+	install_note('Forms: a form made in the visual designer can ask for a fee, charged as a one-line order of a product; every existing form stays free.', 'work');
 
 }
 
@@ -5507,7 +5522,7 @@ function upgrade_2026_11_0_store_credit() {
 	install_add_column('gift_cards', 'expires_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('gift_cards', 'idx_user', "INDEX idx_user (user_id)");
 
-	install_note('Gift cards: a card can belong to a customer as store credit, with where it came from, why it was issued and when it expires.');
+	install_note('Gift cards: a card can belong to a customer as store credit, with where it came from, why it was issued and when it expires.', 'work');
 
 }
 
@@ -5541,7 +5556,7 @@ function upgrade_2026_11_0_referral_credit() {
 
 	install_modify_column('gift_cards', 'kind', "ENUM(" . implode(',', $values) . ") NOT NULL DEFAULT '" . $default . "'");
 
-	install_note('Store credit: a customer\'s reward for bringing a friend can be kept as store credit of its own kind.');
+	install_note('Store credit: a customer\'s reward for bringing a friend can be kept as store credit of its own kind.', 'work');
 
 }
 
@@ -5598,7 +5613,7 @@ function upgrade_2026_11_0_booking_campaigns() {
 
 	}
 
-	install_note('E-mail campaigns: automatic e-mails gain the booking confirmed, booking reminder, booking rescheduled and booking cancelled actions. Nothing is sent until such a profile is created.');
+	install_note('E-mail campaigns: automatic e-mails gain the booking confirmed, booking reminder, booking rescheduled and booking cancelled actions. Nothing is sent until such a profile is created.', 'work');
 
 }
 
@@ -5657,7 +5672,7 @@ function upgrade_2026_11_0_stock_locations() {
 	install_add_column('shipping_methods', 'stock_location_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('orders', 'stock_location_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Stock locations: the tables for stock kept per location and its history are in place; nothing changes until a location is added.');
+	install_note('Stock locations: the tables for stock kept per location and its history are in place; nothing changes until a location is added.', 'work');
 
 }
 
@@ -5728,7 +5743,7 @@ function upgrade_2026_11_0_activitypub() {
 
 	install_add_index('comments', 'idx_remote', "INDEX idx_remote (remote_id(191))");
 
-	install_note('Fediverse (ActivityPub): the site can be followed from Mastodon and other Fediverse services. It stays off until it is switched on.');
+	install_note('Fediverse (ActivityPub): the site can be followed from Mastodon and other Fediverse services. It stays off until it is switched on.', 'work');
 
 }
 
@@ -5791,7 +5806,7 @@ function upgrade_2026_11_0_form_list_view_address() {
 
 	}
 
-	install_note('Form list views: the order-by and filter fields can hold the address name. Existing views do not change.');
+	install_note('Form list views: the order-by and filter fields can hold the address name. Existing views do not change.', 'work');
 
 }
 
@@ -5806,7 +5821,7 @@ function upgrade_2026_11_0_order_vat_id() {
 	install_add_column('orders', 'vat_checked_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('orders', 'vat_request_id', "VARCHAR(32) NOT NULL DEFAULT ''");
 
-	install_note('Orders: an EU VAT id confirmed at checkout, the time of the check and its VIES consultation number are kept on the order. Existing orders are unchanged.');
+	install_note(lang('An order keeps the EU VAT number that was checked at the checkout. Earlier orders have none.'));
 
 }
 
@@ -5893,7 +5908,7 @@ function upgrade_2026_11_0_return_updated_at() {
 		SET updated_at = GREATEST(requested_at, decided_at, shipped_at, received_at, refunded_at, closed_at)
 		WHERE updated_at = 0");
 
-	install_note('Returns: the time of a return\'s last change is kept, so the external API lists the returns changed since a given moment.');
+	install_note('Returns: the time of a return\'s last change is kept, so the external API lists the returns changed since a given moment.', 'work');
 
 }
 
@@ -5912,7 +5927,7 @@ function upgrade_2026_11_0_booking_deposit() {
 	install_add_column('bookings', 'paid_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('bookings', 'idx_order_id', "INDEX idx_order_id (order_id)");
 
-	install_note('Bookings: a service can ask for a deposit, charged as a one-line order of a product; every existing service asks for none.');
+	install_note('Bookings: a service can ask for a deposit, charged as a one-line order of a product; every existing service asks for none.', 'work');
 
 }
 
@@ -5957,7 +5972,7 @@ function upgrade_2026_11_0_contact_group_joined_campaigns() {
 
 	}
 
-	install_note('E-mail campaigns: automatic e-mails gain the joined a contact group action, one e-mail to each contact put into the chosen group. Nothing is sent until such a profile is created.');
+	install_note('E-mail campaigns: automatic e-mails gain the joined a contact group action, one e-mail to each contact put into the chosen group. Nothing is sent until such a profile is created.', 'work');
 
 }
 
@@ -6013,7 +6028,7 @@ function upgrade_2026_11_0_credit_campaigns() {
 
 	}
 
-	install_note('E-mail campaigns: automatic e-mails gain the store credit issued and store credit expiring actions. Nothing is sent until such a profile is created.');
+	install_note('E-mail campaigns: automatic e-mails gain the store credit issued and store credit expiring actions. Nothing is sent until such a profile is created.', 'work');
 
 }
 
@@ -6026,7 +6041,7 @@ function upgrade_2026_11_0_api_device_access_scopes() {
 
 	install_add_column('api_devices', 'access_scopes', "TEXT NULL");
 
-	install_note('OAuth connections: a refresh that asks for fewer permissions now gives an access token limited to them. Existing connections keep working as before.');
+	install_note('OAuth connections: a refresh that asks for fewer permissions now gives an access token limited to them. Existing connections keep working as before.', 'work');
 
 }
 
@@ -6100,7 +6115,7 @@ function upgrade_2026_11_0_workspace_note_groups() {
 	install_add_column('ws_note_shares', 'via_group', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('ws_note_shares', 'idx_via_group', "INDEX idx_via_group (via_group, user_id)");
 
-	install_note('Workspace: notes can be kept in groups, groups can be shared, and notes and groups can be locked with a PIN. Nothing changes until someone makes a group or sets a PIN.');
+	install_note('Workspace: notes can be kept in groups, groups can be shared, and notes and groups can be locked with a PIN. Nothing changes until someone makes a group or sets a PIN.', 'work');
 
 }
 
@@ -6210,7 +6225,7 @@ function upgrade_2026_11_0_ws_agents() {
 
 	}
 
-	install_note('Workspace: agents with doors get their own registry and channel memberships. Claude\'s routine is moved into it and works as before; nothing else changes until an agent is added.');
+	install_note(lang('Workspace: agents have a list of their own. Claude\'s routine was moved there and works as before.'));
 
 }
 
@@ -6256,7 +6271,7 @@ function upgrade_2026_11_0_ws_channel_memory() {
 
 	install_add_column('ws_messages', 'marked_by_kind', "ENUM('user','app') NOT NULL DEFAULT 'user' AFTER marked_by");
 
-	install_note('Workspace: every channel gets a memory that its members and agents keep, and an agent may mark a message as a decision. Nothing changes until someone writes an entry or an agent marks a message.');
+	install_note('Workspace: every channel gets a memory that its members and agents keep, and an agent may mark a message as a decision. Nothing changes until someone writes an entry or an agent marks a message.', 'work');
 
 }
 
@@ -6274,7 +6289,7 @@ function upgrade_2026_11_0_ws_memory_project() {
 
 	install_add_column('ws_channel_memory', 'project', "VARCHAR(80) NOT NULL DEFAULT '' AFTER channel_id");
 
-	install_note('Workspace: memory records can be filed under a project, and a general memory is shared by the agent channels. Existing records stay in their channels with no project.');
+	install_note('Workspace: memory records can be filed under a project, and a general memory is shared by the agent channels. Existing records stay in their channels with no project.', 'work');
 
 }
 
@@ -6317,7 +6332,7 @@ function upgrade_2026_11_0_ws_agent_undo() {
 	install_add_column('ws_ai_changes', 'undone_by', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER applied_by_kind");
 	install_add_column('ws_ai_changes', 'undone_at', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER undone_by");
 
-	install_note('Workspace: a record change an agent makes within the tier its channel allows is applied at once and can be undone for 7 days. Nothing changes until a channel manager raises an agent\'s tier.');
+	install_note('Workspace: a record change an agent makes within the tier its channel allows is applied at once and can be undone for 7 days. Nothing changes until a channel manager raises an agent\'s tier.', 'work');
 
 }
 
@@ -6361,7 +6376,7 @@ function upgrade_2026_11_0_ws_channel_links() {
 		KEY idx_received (received_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: a GitHub repository can be linked to a channel, so its CI results, pull requests and labels are written into the channel. Nothing changes until someone links a repository.');
+	install_note('Workspace: a GitHub repository can be linked to a channel, so its CI results, pull requests and labels are written into the channel. Nothing changes until someone links a repository.', 'work');
 
 }
 
@@ -6398,7 +6413,7 @@ function upgrade_2026_11_0_bundle_backorder() {
 
 	}
 
-	install_note('Product bundles: a bundle keeps its own Backorder choice apart from what its components allow, so it takes back orders again once they do. A bundle that lost the choice already takes it back when it is saved once.');
+	install_note('Product bundles: a bundle keeps its own Backorder choice apart from what its components allow, so it takes back orders again once they do. A bundle that lost the choice already takes it back when it is saved once.', 'work');
 
 }
 
@@ -6429,7 +6444,7 @@ function upgrade_2026_11_0_shipping_method_label_link() {
 
 	}
 
-	install_note('Shipping methods: a method can be linked to a carrier label service and one of its services, which Create Label then uses. Nothing changes until a method is linked.');
+	install_note('Shipping methods: a method can be linked to a carrier label service and one of its services, which Create Label then uses. Nothing changes until a method is linked.', 'work');
 
 }
 
@@ -6488,7 +6503,7 @@ function upgrade_2026_11_0_ws_wtable_bin() {
 		KEY idx_deleted (deleted_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: a deleted workflow table or row goes to a bin for the Recycle Bin\'s days and can be restored until then.');
+	install_note(lang('Workspace: a deleted table or row goes to the Recycle Bin first and can be brought back.'));
 
 }
 
@@ -6527,7 +6542,7 @@ function upgrade_2026_11_0_ws_agent_channel() {
 
 	install_add_column('ws_channels', 'agent_channel', "TINYINT(1) NOT NULL DEFAULT 0");
 
-	install_note('Workspace: a channel can be made an agent channel with /agent-channel; its decisions stay apart from the team\'s. Every channel starts as before.');
+	install_note('Workspace: a channel can be made an agent channel with /agent-channel; its decisions stay apart from the team\'s. Every channel starts as before.', 'work');
 
 }
 
@@ -6549,7 +6564,7 @@ function upgrade_2026_11_0_ws_ai_tokens() {
 	install_add_column('ws_ai_requests', 'tokens_in', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('ws_ai_requests', 'tokens_out', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: the tokens each request of Pinegrap AI and of a model assistant uses are counted from now on and shown on the Agents and Pinegrap AI cards.');
+	install_note('Workspace: the tokens each request of Pinegrap AI and of a model assistant uses are counted from now on and shown on the Agents and Pinegrap AI cards.', 'work');
 
 }
 
@@ -6570,7 +6585,7 @@ function upgrade_2026_11_0_ws_agent_token_limit() {
 
 	install_add_column('ws_agents', 'token_limit', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: a model assistant can be given a monthly token limit on its form; none is set on the existing ones.');
+	install_note('Workspace: a model assistant can be given a monthly token limit on its form; none is set on the existing ones.', 'work');
 
 }
 
@@ -6649,7 +6664,7 @@ function upgrade_2026_11_0_ws_agent_sessions() {
 	install_add_column('ws_messages', 'via_client_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('ws_ai_requests', 'claimed_device_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: a request to Claude can be taken by the asker\'s own connected session; existing messages and requests are unchanged.');
+	install_note('Workspace: a request to Claude can be taken by the asker\'s own connected session; existing messages and requests are unchanged.', 'work');
 
 }
 
@@ -6685,7 +6700,7 @@ function upgrade_2026_11_0_ws_mail_send() {
 		PRIMARY KEY (conversation_id, user_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace mail: sent mail can record whether it went out, its Bcc and who has read it; existing mail is unchanged and answers sent earlier count as sent.');
+	install_note('Workspace mail: sent mail can record whether it went out, its Bcc and who has read it; existing mail is unchanged and answers sent earlier count as sent.', 'work');
 
 }
 
@@ -6699,7 +6714,7 @@ function upgrade_2026_11_0_design_color_mode() {
 
 	install_add_column('style', 'style_color_mode', "VARCHAR(8) NOT NULL DEFAULT ''");
 
-	install_note('Visual Page Editor: a design can be light, dark or follow the visitor\'s system, chosen under Settings, Theme; existing designs are unchanged.');
+	install_note('Visual Page Editor: a design can be light, dark or follow the visitor\'s system, chosen under Settings, Theme; existing designs are unchanged.', 'work');
 
 }
 
@@ -6722,7 +6737,7 @@ function upgrade_2026_11_0_legacy_design_key() {
 			AND EXISTS (SELECT 1 FROM shared_components
 				WHERE shared_components.category = CONCAT('classic_style:', style.style_id))");
 
-	install_note('Visual Page Editor: classic styles moved into the editor are marked Legacy on the Visual Designs screen; they look and work as before.');
+	install_note('Visual Page Editor: classic styles moved into the editor are marked Legacy on the Visual Designs screen; they look and work as before.', 'work');
 
 }
 
@@ -6748,7 +6763,7 @@ function upgrade_2026_11_0_ws_agent_seen() {
 		install_skipped('ws_checks does not exist, skipped');
 	}
 
-	install_note('Workspace: the Agents card and a channel\'s agents show when each agent last called the site with its key; a checklist line can say which application ticked it.');
+	install_note('Workspace: the Agents card and a channel\'s agents show when each agent last called the site with its key; a checklist line can say which application ticked it.', 'work');
 
 }
 
@@ -6783,7 +6798,7 @@ function upgrade_2026_11_0_ws_mail_html() {
 		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'ws_channels.kind mailbox')));
 	}
 
-	install_note('Workspace mail: the HTML of incoming mail is kept, cleaned, beside its text; mail that came in earlier is filled in from its kept copy in the background.');
+	install_note('Workspace mail: the HTML of incoming mail is kept, cleaned, beside its text; mail that came in earlier is filled in from its kept copy in the background.', 'work');
 
 }
 
@@ -6818,7 +6833,7 @@ function upgrade_2026_11_0_ws_wtable_channel() {
 
 	install_add_index('ws_wtables', 'idx_channel', "KEY idx_channel (channel_id, updated_at)");
 
-	install_note('Workspace: a table can belong to a channel. Its readers read the table, its writers change it and its managers delete, share and move it. Tables made before stay their owners\' own.');
+	install_note('Workspace: a table can belong to a channel. Its readers read the table, its writers change it and its managers delete, share and move it. Tables made before stay their owners\' own.', 'work');
 
 }
 
@@ -6843,7 +6858,7 @@ function upgrade_2026_11_0_ws_canvas_tables() {
 		KEY idx_table (table_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: a canvas can name the tables its live page reads or writes; the page reaches no other table.');
+	install_note('Workspace: a canvas can name the tables its live page reads or writes; the page reaches no other table.', 'work');
 
 }
 
@@ -6868,7 +6883,7 @@ function upgrade_2026_11_0_ws_canvas_parts() {
 		KEY idx_file (file_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: a canvas can hold a drawing and a live page together; an agent adds the second through the API.');
+	install_note('Workspace: a canvas can hold a drawing and a live page together; an agent adds the second through the API.', 'work');
 
 }
 
@@ -6889,7 +6904,7 @@ function upgrade_2026_11_0_ws_edit_hold() {
 
 	install_add_column('ws_ai_requests', 'held_until', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: an agent waits while the message that asked it is being edited, and reads the new words when it is saved.');
+	install_note(lang('Workspace: an agent waits while the message that asked it is being edited.'));
 
 }
 
@@ -6935,7 +6950,7 @@ function upgrade_2026_11_0_ws_canvas_consents() {
 
 	}
 
-	install_note('Workspace: a live page asks each reader once before it writes to a table in their name, and again for a new version of the page; a row it writes shows the canvas it came through.');
+	install_note('Workspace: a live page asks each reader once before it writes to a table in their name, and again for a new version of the page; a row it writes shows the canvas it came through.', 'work');
 
 }
 
@@ -6962,7 +6977,7 @@ function upgrade_2026_11_0_ws_agent_profile() {
 	install_add_column('ws_agents', 'report_usage', "VARCHAR(1000) NOT NULL DEFAULT ''");
 	install_add_column('ws_agents', 'report_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: an agent can be given a role from a fixed list on its form; the role shows beside its name on the Agents card and in a channel\'s members.');
+	install_note('Workspace: an agent can be given a role from a fixed list on its form; the role shows beside its name on the Agents card and in a channel\'s members.', 'work');
 
 }
 
@@ -7010,7 +7025,7 @@ function upgrade_2026_11_0_whatsapp_outbox() {
 		KEY idx_contact (contact_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('WhatsApp: outgoing template messages wait in a queue that the scheduled general job sends, as text messages do.');
+	install_note('WhatsApp: outgoing template messages wait in a queue that the scheduled general job sends, as text messages do.', 'work');
 
 }
 
@@ -7046,7 +7061,7 @@ function upgrade_2026_11_0_whatsapp_templates() {
 		KEY idx_status (status)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('WhatsApp: the account\'s message templates are kept on the site and refreshed from Meta by the scheduled general job.');
+	install_note('WhatsApp: the account\'s message templates are kept on the site and refreshed from Meta by the scheduled general job.', 'work');
 
 }
 
@@ -7079,7 +7094,7 @@ function upgrade_2026_11_0_whatsapp_inbox() {
 		KEY idx_received (received_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('WhatsApp: messages customers send to the site\'s WhatsApp number show as a notice and in the contact\'s history.');
+	install_note('WhatsApp: messages customers send to the site\'s WhatsApp number show as a notice and in the contact\'s history.', 'work');
 
 }
 
@@ -7112,7 +7127,7 @@ function upgrade_2026_11_0_ws_mail_phone() {
 	install_add_column('ws_mail_conversations', 'customer_phone', "VARCHAR(20) NOT NULL DEFAULT ''");
 	install_add_index('ws_mail_conversations', 'idx_box_phone', "INDEX idx_box_phone (box_id, customer_phone)");
 
-	install_note('Workspace: a customer\'s WhatsApp message can open a conversation in a channel, as an e-mail does.');
+	install_note('Workspace: a customer\'s WhatsApp message can open a conversation in a channel, as an e-mail does.', 'work');
 
 }
 
@@ -7133,7 +7148,7 @@ function upgrade_2026_11_0_ws_mail_sent_folder() {
 	install_add_column('ws_mail_boxes', 'sent_uidvalidity', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('ws_mail_boxes', 'sent_last_uid', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: a mailbox can read its Sent folder, so an answer written in a mail program shows in its conversation. It stays off until "Read the Sent folder" is switched on for the box.');
+	install_note('Workspace: a mailbox can read its Sent folder, so an answer written in a mail program shows in its conversation. It stays off until "Read the Sent folder" is switched on for the box.', 'work');
 
 }
 
@@ -7205,7 +7220,7 @@ function upgrade_2026_11_0_ws_personal_plans() {
 		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_inbox')));
 	}
 
-	install_note('Workspace: a person can add their own private plans to My calendar.');
+	install_note('Workspace: a person can add their own private plans to My calendar.', 'work');
 
 }
 
@@ -7297,7 +7312,7 @@ function upgrade_2026_11_0_ai_connections() {
 	}
 
 	if ($moved > 0) {
-		install_note('Connections: ' . $moved . ' AI provider key(s) became the provider\'s connection; ' . $emptied . ' assistant(s) now use it.');
+		install_note(lang(array('string' => 'Connections: {var:1} AI key(s) became the connection of their provider; {var:2} assistant(s) now use it.', 'vars' => array($moved, $emptied))));
 	}
 
 }
@@ -7365,7 +7380,7 @@ function upgrade_2026_11_0_ai_connections_voice() {
 	}
 
 	if ($move['store'] || $move['empty']) {
-		install_note('Connections: voice transcripts now use OpenAI\'s connection' . ($move['store'] ? ', made from their key' : '') . '.');
+		install_note('Connections: voice transcripts now use OpenAI\'s connection' . ($move['store'] ? ', made from their key' : '') . '.', 'work');
 	}
 
 }
@@ -7387,7 +7402,7 @@ function upgrade_2026_11_0_ws_inbox_bell_deleted() {
 
 	db(upgrade_2026_11_0_ws_inbox_bell_deleted_sql(time()));
 
-	install_note('Workspace: notifications deleted unread in the bell no longer stay in the Workspace count.');
+	install_note('Workspace: notifications deleted unread in the bell no longer stay in the Workspace count.', 'work');
 
 }
 
@@ -7435,7 +7450,7 @@ function upgrade_2026_11_0_ws_mail_blocks() {
 
 	install_add_column('ws_mail_items', 'blocked_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: a mailbox can block a sender\'s address or domain; their e-mail waits 30 days outside the conversations.');
+	install_note('Workspace: a mailbox can block a sender\'s address or domain; their e-mail waits 30 days outside the conversations.', 'work');
 
 }
 
@@ -7455,7 +7470,7 @@ function upgrade_2026_11_0_ws_mail_own_signature() {
 
 	install_add_column('ws_profiles', 'mail_signature', "TEXT NULL");
 
-	install_note('Workspace: a person can set their own e-mail signature under My e-mail settings.');
+	install_note('Workspace: a person can set their own e-mail signature under My e-mail settings.', 'work');
 
 }
 
@@ -7476,7 +7491,7 @@ function upgrade_2026_11_0_ws_mail_invitation() {
 
 	install_add_column('ws_mail_items', 'invitation', "TEXT NULL");
 
-	install_note('Workspace: an invitation that comes by e-mail is drawn as a card under the mail, with Add to my calendar. Mail that came before the upgrade shows no card.');
+	install_note('Workspace: an invitation that comes by e-mail is drawn as a card under the mail, with Add to my calendar. Mail that came before the upgrade shows no card.', 'work');
 
 }
 
@@ -7500,7 +7515,7 @@ function upgrade_2026_11_0_ws_mail_draft_files() {
 	install_add_column('ws_mail_items', 'draft_files', "TEXT NULL");
 	install_add_column('ws_mail_items', 'draft_app_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: an e-mail draft kept on the server can hold files until it is sent.');
+	install_note('Workspace: an e-mail draft kept on the server can hold files until it is sent.', 'work');
 
 }
 
@@ -7559,7 +7574,7 @@ function upgrade_2026_11_0_ws_mail_send_later() {
 	install_add_column('ws_mail_items', 'send_at', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('ws_mail_items', 'idx_later', "INDEX idx_later (send_state, send_at)");
 
-	install_note('Workspace: an e-mail can be written now and sent at a chosen time.');
+	install_note('Workspace: an e-mail can be written now and sent at a chosen time.', 'work');
 
 }
 
@@ -7593,7 +7608,7 @@ function upgrade_2026_11_0_ws_roadmap_templates() {
 		KEY idx_template (template_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: a roadmap can be saved as a template the whole team can use.');
+	install_note('Workspace: a roadmap can be saved as a template the whole team can use.', 'work');
 
 }
 
@@ -7619,7 +7634,7 @@ function upgrade_2026_11_0_ws_approval_agents() {
 		KEY idx_agent (agent, decision)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: an approval request asked by hand can ask the channel\'s agents beside its people.');
+	install_note('Workspace: an approval request asked by hand can ask the channel\'s agents beside its people.', 'work');
 
 }
 
@@ -7650,7 +7665,7 @@ function upgrade_2026_11_0_ws_personal_plan_repeat() {
 		PRIMARY KEY (plan_id, day)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: a personal plan on My calendar can repeat every day, week, month or year.');
+	install_note('Workspace: a personal plan on My calendar can repeat every day, week, month or year.', 'work');
 
 }
 
@@ -7669,7 +7684,7 @@ function upgrade_2026_11_0_ws_mail_away() {
 
 	install_add_column('ws_profiles', 'mail_away', "TEXT NULL");
 
-	install_note('Workspace: a person can say they are away under My e-mail settings; senders get their text once and a stand-in takes conversations given to them.');
+	install_note('Workspace: a person can say they are away under My e-mail settings; senders get their text once and a stand-in takes conversations given to them.', 'work');
 
 }
 
@@ -7694,7 +7709,7 @@ function upgrade_2026_11_0_ws_mail_reminders() {
 		KEY idx_due (woken_at, due_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: an e-mail conversation can be set aside with Remind me later.');
+	install_note('Workspace: an e-mail conversation can be set aside with Remind me later.', 'work');
 
 }
 
@@ -7724,7 +7739,7 @@ function upgrade_2026_11_0_ws_poll_parts() {
 	install_add_column('ws_polls', 'again_of', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('ws_polls', 'idx_again_of', "INDEX idx_again_of (again_of)");
 
-	install_note('Workspace: a poll\'s options can carry a description, a picture, links, a recommended mark and an "Other" answer in the voter\'s own words.');
+	install_note('Workspace: a poll\'s options can carry a description, a picture, links, a recommended mark and an "Other" answer in the voter\'s own words.', 'work');
 
 }
 
@@ -7744,7 +7759,7 @@ function upgrade_2026_11_0_ws_poll_agent_question() {
 
 	install_add_column('ws_polls', 'agent_question', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: a poll an agent asks is an agent question, answered by the people it asks.');
+	install_note('Workspace: a poll an agent asks is an agent question, answered by the people it asks.', 'work');
 
 }
 
@@ -7765,7 +7780,7 @@ function upgrade_2026_11_0_push_provider() {
 
 	install_add_column('push_subscriptions', 'provider', "VARCHAR(8) NOT NULL DEFAULT ''");
 
-	install_note('Push notifications: a team device can register for native push through the Pinegrap push service.');
+	install_note('Push notifications: a team device can register for native push through the Pinegrap push service.', 'work');
 
 }
 
@@ -7799,7 +7814,7 @@ function upgrade_2026_11_0_cart_recovery_touch() {
 		KEY idx_source (source_type, source_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Store: e-mails sent to left carts and the carts they brought back are recorded.');
+	install_note('Store: e-mails sent to left carts and the carts they brought back are recorded.', 'work');
 
 }
 
@@ -7819,7 +7834,7 @@ function upgrade_2026_11_0_ws_agent_duty() {
 
 	install_add_column('ws_agents', 'duty', 'TEXT NULL');
 
-	install_note('Workspace: an agent can be given a duty on its form; its instructions and its card carry it.');
+	install_note('Workspace: an agent can be given a duty on its form; its instructions and its card carry it.', 'work');
 
 }
 
@@ -7845,7 +7860,7 @@ function upgrade_2026_11_0_ws_agent_feedback() {
 		KEY idx_agent (agent, marked_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: a reply of an agent can be marked right or wrong; the agent reads its marks and their counts.');
+	install_note('Workspace: a reply of an agent can be marked right or wrong; the agent reads its marks and their counts.', 'work');
 
 }
 
@@ -7865,7 +7880,7 @@ function upgrade_2026_11_0_ws_quiet_hours() {
 
 	install_add_column('ws_profiles', 'quiet_hours', 'TEXT NULL');
 
-	install_note('Workspace: a person can keep quiet hours; outside their hours a Workspace notification reaches their phone when the quiet range ends.');
+	install_note(lang('Workspace: each person can set quiet hours, in which their phone gets no notification.'));
 
 }
 // The link preview of a Workspace message (11.0.220,
@@ -7895,7 +7910,7 @@ function upgrade_2026_11_0_ws_link_previews() {
 		KEY idx_channel (channel_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: the first web address of a new message is read once for a preview card; it can be switched off in the Workspace settings.');
+	install_note(lang('Workspace: a web address in a new message now shows a preview card. You can switch it off in the Workspace settings.'));
 
 }
 
@@ -7920,7 +7935,7 @@ function upgrade_2026_11_0_auto_dialog_open() {
 	install_add_column('auto_dialogs', 'audience', "VARCHAR(10) NOT NULL DEFAULT 'all' AFTER open_scroll");
 	install_add_column('auto_dialogs', 'place', "VARCHAR(10) NOT NULL DEFAULT 'centre' AFTER audience");
 
-	install_note('Auto dialogs: a dialog can open on scroll or when the visitor is leaving, only for visitors with a cart, and as a bar or a corner card.');
+	install_note('Auto dialogs: a dialog can open on scroll or when the visitor is leaving, only for visitors with a cart, and as a bar or a corner card.', 'work');
 
 }
 
@@ -7943,7 +7958,7 @@ function upgrade_2026_11_0_auto_dialog_content() {
 	install_add_column('auto_dialogs', 'content', "VARCHAR(10) NOT NULL DEFAULT 'url' AFTER place");
 	install_add_column('auto_dialogs', 'component_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER content");
 
-	install_note('Auto dialogs: a dialog can show a pop-up designed in the visual designer instead of a web address.');
+	install_note('Auto dialogs: a dialog can show a pop-up designed in the visual designer instead of a web address.', 'work');
 
 }
 
@@ -7970,7 +7985,7 @@ function upgrade_2026_11_0_ws_highlights() {
 		KEY idx_channel (channel_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: a reader can highlight a part of a message for everyone or only for themselves.');
+	install_note('Workspace: a reader can highlight a part of a message for everyone or only for themselves.', 'work');
 
 }
 
@@ -7991,7 +8006,7 @@ function upgrade_2026_11_0_auto_dialog_daily() {
 		KEY idx_day (day)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Auto dialogs: each pop-up counts how often it was shown, closed and taken up; the list and edit screens show the last 30 days.');
+	install_note(lang('Pop-ups now count how often they are shown, closed and taken up.'));
 
 }
 
@@ -8026,7 +8041,7 @@ function upgrade_2026_11_0_page_click_daily() {
 		KEY idx_page_day (page_id, day)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Clicks and scrolling: the counter of which links and buttons a page\'s visitors click and how far they scroll is ready; it counts once switched on in Features.');
+	install_note(lang('The site can count which links visitors click and how far they scroll. It stays off until you switch it on in Features.'));
 
 }
 
@@ -8054,7 +8069,7 @@ function upgrade_2026_11_0_content_review() {
 		KEY idx_user (user_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Content review: pages and collection records can keep a responsible person and a date by which they are read again.');
+	install_note('Content review: pages and collection records can keep a responsible person and a date by which they are read again.', 'work');
 
 }
 
@@ -8114,7 +8129,7 @@ function upgrade_2026_11_0_courses() {
 		KEY idx_course (course_id, kind)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Courses: the tables for courses, their lessons and each member\'s progress are ready; nothing changes on the site until a course is made.');
+	install_note('Courses: the tables for courses, their lessons and each member\'s progress are ready; nothing changes on the site until a course is made.', 'work');
 
 }
 
@@ -8185,7 +8200,7 @@ function upgrade_2026_11_0_site_push() {
 		KEY idx_subscription (subscription_id, status)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Visitor notifications: the tables for browsers subscribed to the site\'s news and the messages sent to them are ready; nothing is offered to visitors until the switch is turned on in Features.');
+	install_note('Visitor notifications: the tables for browsers subscribed to the site\'s news and the messages sent to them are ready; nothing is offered to visitors until the switch is turned on in Features.', 'work');
 
 }
 
@@ -8210,7 +8225,7 @@ function upgrade_2026_11_0_erp_price_account() {
 	install_add_column('erp_accounts', 'price_account_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('erp_accounts', 'idx_price_account', "INDEX idx_price_account (price_account_id)");
 
-	install_note('ERP: an account can now use another account\'s prices; every account keeps its own until one is chosen.');
+	install_note('ERP: an account can now use another account\'s prices; every account keeps its own until one is chosen.', 'work');
 
 }
 
@@ -8269,7 +8284,7 @@ function upgrade_2026_11_0_page_bundle() {
 		KEY idx_live (live_page_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Release bundles: the tables for drafts prepared, published and taken back together are ready; nothing changes on the site until a bundle is made.');
+	install_note('Release bundles: the tables for drafts prepared, published and taken back together are ready; nothing changes on the site until a bundle is made.', 'work');
 
 }
 
@@ -8296,7 +8311,7 @@ function upgrade_2026_11_0_site_push_watch() {
 		KEY idx_subscription (subscription_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Visitor notifications: a browser can now wait for one product to come back or one order to ship; nothing changes until the switch is turned on in Features.');
+	install_note('Visitor notifications: a browser can now wait for one product to come back or one order to ship; nothing changes until the switch is turned on in Features.', 'work');
 
 }
 
@@ -8318,7 +8333,7 @@ function upgrade_2026_11_0_ws_meeting_url() {
 
 	install_add_column('ws_profiles', 'meeting_url', 'VARCHAR(500) NULL');
 
-	install_note('Bookings: a staff member can keep a meeting address for the bookings made through their meeting link.');
+	install_note('Bookings: a staff member can keep a meeting address for the bookings made through their meeting link.', 'work');
 
 }
 
@@ -8348,7 +8363,7 @@ function upgrade_2026_11_0_file_translation() {
 		KEY idx_state (state, language)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Picture texts: the table for a picture\'s versions in the site\'s other languages is ready; nothing changes on the site until one is drawn.');
+	install_note('Picture texts: the table for a picture\'s versions in the site\'s other languages is ready; nothing changes on the site until one is drawn.', 'work');
 
 }
 
@@ -8379,7 +8394,7 @@ function upgrade_2026_11_0_ws_mail_menu_pin() {
 
 	install_add_column('ws_profiles', 'mail_pinned', "TINYINT(1) NOT NULL DEFAULT 0");
 
-	install_note('Communication: a person can pin Incoming e-mail to their own main menu.');
+	install_note('Communication: a person can pin Incoming e-mail to their own main menu.', 'work');
 
 }
 
@@ -8403,7 +8418,7 @@ function upgrade_2026_11_0_ws_task_app() {
 	install_add_column('ws_tasks', 'app_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER creator_id");
 	install_add_index('ws_tasks', 'idx_app', "INDEX idx_app (app_id, status)");
 
-	install_note('Workspace: a task an application creates from now on says "Made by" that application, and My Tasks can show or leave out the tasks agents made. Earlier tasks read as made by a person.');
+	install_note(lang('Workspace: a task made by an application now says so. Earlier tasks read as made by a person.'));
 
 }
 
@@ -8464,7 +8479,7 @@ function upgrade_2026_11_0_ws_calls() {
 		KEY idx_created (created_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: the tables for voice and video calls are ready; nothing changes on the site until calls are switched on.');
+	install_note('Workspace: the tables for voice and video calls are ready; nothing changes on the site until calls are switched on.', 'work');
 
 }
 
@@ -8498,7 +8513,7 @@ function upgrade_2026_11_0_ws_app_command_args() {
 
 	install_add_column('ws_app_commands', 'args', "TEXT NULL");
 
-	install_note('Workspace: an application\'s / command can name its arguments, offered in the channels like a built-in command\'s.');
+	install_note('Workspace: an application\'s / command can name its arguments, offered in the channels like a built-in command\'s.', 'work');
 
 }
 
@@ -8525,7 +8540,7 @@ function upgrade_2026_11_0_ws_app_answers() {
 		KEY idx_token (token)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: an application can answer a / command so that only the person who typed it sees the answer.');
+	install_note('Workspace: an application can answer a / command so that only the person who typed it sees the answer.', 'work');
 
 }
 
@@ -8570,7 +8585,7 @@ function upgrade_2026_11_0_event_tickets() {
 
 	}
 
-	install_note('Event tickets: the table for tickets with a QR code is ready; nothing changes on the site until Tickets is switched on in Site Settings, Features.');
+	install_note('Event tickets: the table for tickets with a QR code is ready; nothing changes on the site until Tickets is switched on in Site Settings, Features.', 'work');
 
 }
 
@@ -8638,7 +8653,7 @@ function upgrade_2026_11_0_erp_stock_days() {
 
 	}
 
-	install_note('Accounting: a daily stock record per product starts tonight, the ground of the coming stock plan.');
+	install_note('Accounting: a daily stock record per product starts tonight, the ground of the coming stock plan.', 'work');
 
 }
 
@@ -8719,7 +8734,7 @@ function upgrade_2026_11_0_erp_order_profit() {
 
 	}
 
-	install_note('Accounting: each finished order gets its costs and net profit, computed by the general job after the upgrade.');
+	install_note(lang('Accounting: the costs and the net profit of each finished order are now worked out by the scheduled job.'));
 
 }
 
@@ -8754,7 +8769,7 @@ function upgrade_2026_11_0_erp_stock_plan() {
 
 	install_add_column('erp_accounts', 'lead_days', "SMALLINT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Accounting: a stock plan per product is worked out every night from the daily record, and a supplier card can hold a lead time.');
+	install_note(lang('Accounting: a stock plan for each product is worked out every night. It gets better as the days are recorded.'));
 
 }
 
@@ -8781,7 +8796,7 @@ function upgrade_2026_11_0_stock_holds() {
 		KEY idx_expires (expires_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Checkout: units can be held for an order for a few minutes while its payment runs.');
+	install_note('Checkout: units can be held for an order for a few minutes while its payment runs.', 'work');
 
 }
 
@@ -8817,7 +8832,7 @@ function upgrade_2026_11_0_ad_conversion_events() {
 		KEY idx_service_created (service, created_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Ad conversions: purchases can be queued for the ad services the shop connects.');
+	install_note('Ad conversions: purchases can be queued for the ad services the shop connects.', 'work');
 
 }
 
@@ -8899,7 +8914,7 @@ function upgrade_2026_11_0_supplier_feeds() {
 		KEY idx_started (started_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Products: supplier feeds can be kept, ready for price and stock to follow a supplier\'s list.');
+	install_note('Products: supplier feeds can be kept, ready for price and stock to follow a supplier\'s list.', 'work');
 
 }
 
@@ -8981,7 +8996,7 @@ function upgrade_2026_11_0_marketplace_pricing() {
 		KEY idx_at (at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Marketplaces: an account can sell at its own prices by rules, never under a profit floor.');
+	install_note('Marketplaces: an account can sell at its own prices by rules, never under a profit floor.', 'work');
 
 }
 
@@ -8993,7 +9008,7 @@ function upgrade_2026_11_0_marketplace_step_unit() {
 
 	install_add_column('marketplace_price_rules', 'step_unit', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Marketplaces: the repricing step can be an amount or a percent.');
+	install_note('Marketplaces: the repricing step can be an amount or a percent.', 'work');
 
 }
 
@@ -9010,7 +9025,7 @@ function upgrade_2026_11_0_ws_note_app() {
 	install_add_column('ws_notes', 'updated_app_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_column('ws_note_versions', 'app_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: a note changed by an application, such as an AI agent, now names that application instead of the person its key belongs to.');
+	install_note('Workspace: a note changed by an application, such as an AI agent, now names that application instead of the person its key belongs to.', 'work');
 
 }
 
@@ -9114,7 +9129,7 @@ function upgrade_2026_11_0_application_review() {
 		KEY idx_program_round_status (program_id, round, status)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Forms: the tables of the application review desk (programmes, reviewers, entries and reviews) were added; nothing changes until a form is made a programme.');
+	install_note('Forms: the tables of the application review desk (programmes, reviewers, entries and reviews) were added; nothing changes until a form is made a programme.', 'work');
 
 }
 
@@ -9150,7 +9165,7 @@ function upgrade_2026_11_0_shipment_problems() {
 		KEY idx_found (found_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Shipping: parcels long in transit, never handed to the carrier, with a delivery problem or returned are found every hour and kept as delivery problems.');
+	install_note(lang('Parcels that are late, lost on the way or returned are now found every hour and listed as delivery problems.'));
 
 }
 
@@ -9190,7 +9205,7 @@ function upgrade_2026_11_0_privacy_requests() {
 		KEY idx_email (email)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Privacy centre: requests about personal data are kept with their 30 days and their answer.');
+	install_note('Privacy centre: requests about personal data are kept with their 30 days and their answer.', 'work');
 
 }
 
@@ -9270,7 +9285,7 @@ function upgrade_2026_11_0_feedback_surveys() {
 		KEY idx_staff_answered (staff_user_id, answered_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Communication: the tables of satisfaction surveys (surveys and their answers) were added; nothing is sent until a survey is made and switched on.');
+	install_note('Communication: the tables of satisfaction surveys (surveys and their answers) were added; nothing is sent until a survey is made and switched on.', 'work');
 
 }
 
@@ -9349,7 +9364,7 @@ function upgrade_2026_11_0_pick_pack() {
 		install_skipped('user does not exist, skipped');
 	}
 
-	install_note('Orders: the tables for shelf addresses, pick waves and packs, and the "Packing only" user right, were added; nothing changes until they are used.');
+	install_note('Orders: the tables for shelf addresses, pick waves and packs, and the "Packing only" user right, were added; nothing changes until they are used.', 'work');
 
 }
 
@@ -9393,7 +9408,7 @@ function upgrade_2026_11_0_customer_rhythm() {
 		KEY idx_next_due (next_due_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Orders: a table for each customer\'s own order rhythm was added; the general job fills it every night.');
+	install_note('Orders: a table for each customer\'s own order rhythm was added; the general job fills it every night.', 'work');
 
 }
 
@@ -9472,7 +9487,7 @@ function upgrade_2026_11_0_lead_journey() {
 		KEY idx_touched (touched_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Contacts: the visitor journey tables were added; nothing is recorded until a visitor allows marketing cookies.');
+	install_note('Contacts: the visitor journey tables were added; nothing is recorded until a visitor allows marketing cookies.', 'work');
 
 }
 
@@ -9561,7 +9576,7 @@ function upgrade_2026_11_0_walk_in_queue() {
 		KEY idx_email (email)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Calendars: the tables of the walk-in queue (places, desks and numbers) were added; nothing changes until a place is made.');
+	install_note('Calendars: the tables of the walk-in queue (places, desks and numbers) were added; nothing changes until a place is made.', 'work');
 
 }
 
@@ -9586,7 +9601,7 @@ function upgrade_2026_11_0_event_ticket_checkins() {
 		KEY idx_event_date (calendar_event_id, recurrence_number)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Event tickets: a ticket of a repeating event whose dates share their places is now checked in once on each date.');
+	install_note('Event tickets: a ticket of a repeating event whose dates share their places is now checked in once on each date.', 'work');
 
 }
 
@@ -9603,7 +9618,7 @@ function upgrade_2026_11_0_stock_taken() {
 	install_add_column('order_items', 'stock_taken', "INT UNSIGNED NULL DEFAULT NULL");
 	install_add_column('order_item_components', 'stock_taken', "INT UNSIGNED NULL DEFAULT NULL");
 
-	install_note('Orders: each order line now records how many units its sale took from the stock, so a cancelled marketplace order puts back only those; earlier orders are not changed.');
+	install_note(lang('Cancelling a marketplace order now puts back only the stock its sale took.'));
 
 }
 
@@ -9739,7 +9754,7 @@ function upgrade_2026_11_0_volunteer_shifts() {
 		KEY idx_programme_approved (programme_id, approved_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Contacts: the tables of volunteer programmes, volunteers, their documents, shifts and sign-ups were added; nothing changes until a programme is made.');
+	install_note('Contacts: the tables of volunteer programmes, volunteers, their documents, shifts and sign-ups were added; nothing changes until a programme is made.', 'work');
 
 }
 
@@ -9760,7 +9775,7 @@ function upgrade_2026_11_0_kvkk_switch() {
 
 	db_q("INSERT IGNORE INTO config_text (name, value) VALUES ('ecommerce_kvkk_enabled', ?)", array($on));
 
-	install_note('KVKK notice: the notice page and the consent sentence now have a switch of their own under Site Settings, Visitors and privacy, KVKK notice. It starts as the legal documents switch is now, so nothing changes until you change it.');
+	install_note(lang('The KVKK notice at the checkout has a switch of its own. Nothing changes until you use it.'));
 
 }
 
@@ -9777,7 +9792,7 @@ function upgrade_2026_11_0_ws_note_channel() {
 	install_add_column('ws_notes', 'owner_channel_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('ws_notes', 'idx_owner_channel', "KEY idx_owner_channel (owner_channel_id)");
 
-	install_note('Workspace: a note written in a channel now belongs to the channel; existing notes stay with the people who wrote them.');
+	install_note(lang('Workspace: a note written in a channel now belongs to the channel. Earlier notes stay with the people who wrote them.'));
 
 }
 
@@ -9805,7 +9820,7 @@ function upgrade_2026_11_0_launch_summary_lines() {
 		KEY idx_order (sort_order)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Set-up journey: the table for the agency summary\'s lines was added; it stays empty until an agency writes one.');
+	install_note('Set-up journey: the table for the agency summary\'s lines was added; it stays empty until an agency writes one.', 'work');
 
 }
 
@@ -9842,7 +9857,7 @@ function upgrade_2026_11_0_ws_share_links() {
 		KEY idx_item (kind, item_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: an item of an agent channel can be shared by a link that ends after 1, 7 or 30 days.');
+	install_note('Workspace: an item of an agent channel can be shared by a link that ends after 1, 7 or 30 days.', 'work');
 
 }
 
@@ -9893,7 +9908,7 @@ function upgrade_2026_11_0_prototype_approval() {
 		KEY idx_style (style_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Designs: a prototype share link can ask its customer to approve each page or request changes; no link asks it until the designer turns it on.');
+	install_note('Designs: a prototype share link can ask its customer to approve each page or request changes; no link asks it until the designer turns it on.', 'work');
 
 }
 
@@ -9926,7 +9941,7 @@ function upgrade_2026_11_0_security_finding() {
 		KEY idx_state (state, severity)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Security: a table for the findings of the Security Scan.');
+	install_note('Security: a table for the findings of the Security Scan.', 'work');
 
 }
 
@@ -9940,7 +9955,7 @@ function upgrade_2026_11_0_launch_summary_answer_kind() {
 
 	install_add_column('launch_summary_lines', 'answer_kind', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0 AFTER line_text");
 
-	install_note('Set-up journey: a line of the agency summary can ask the customer for one file or several files instead of a text answer.');
+	install_note('Set-up journey: a line of the agency summary can ask the customer for one file or several files instead of a text answer.', 'work');
 
 }
 
@@ -9965,7 +9980,7 @@ function upgrade_2026_11_0_form_old_address() {
 		KEY idx_form (form_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Collections: a renamed post or category keeps answering at its old address.');
+	install_note(lang('A post or category you rename keeps answering at its old address.'));
 
 }
 
@@ -9986,7 +10001,7 @@ function upgrade_2026_11_0_ws_agent_context_size() {
 
 	install_add_column('ws_agents', 'context_size', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: an application agent\'s context window size can be typed on its form.');
+	install_note('Workspace: an application agent\'s context window size can be typed on its form.', 'work');
 
 }
 
@@ -10019,7 +10034,7 @@ function upgrade_2026_11_0_software_language_codes() {
 
 	install_modify_column('config', 'software_language', "ENUM('en','tr','de','fr','es','it','pt','nl','pl','ru','uk','ar','fa','he','ja','ko','zh') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'en'");
 
-	install_note('Settings: the Software Language setting can hold the panel\'s further languages.');
+	install_note('Settings: the Software Language setting can hold the panel\'s further languages.', 'work');
 
 }
 
@@ -10065,7 +10080,7 @@ function upgrade_2026_11_0_import_site_builder_kinds() {
 
 	install_modify_column('imports', 'kind', "ENUM(" . implode(',', $values) . ") NOT NULL DEFAULT '" . $default . "'");
 
-	install_note('Import: Squarespace exports can be imported.');
+	install_note('Import: Squarespace exports can be imported.', 'work');
 
 }
 
@@ -10105,7 +10120,7 @@ function upgrade_2026_11_0_order_charged_currency() {
 
 	}
 
-	install_note('Orders: an order keeps the currency it is charged in and the rate of its day. Marketplace orders in another currency are given their rate in the background, and the dashboard and report totals count them in the base currency.');
+	install_note(lang('An order now keeps the currency it was charged in and that day\'s rate, so your totals are right in your own currency.'));
 
 }
 
@@ -10144,7 +10159,7 @@ function upgrade_2026_11_0_accounting_sync() {
 		KEY idx_local (local_table, local_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Accounting sync: sales, payments and refunds can be queued for the accounting service the site connects.');
+	install_note('Accounting sync: sales, payments and refunds can be queued for the accounting service the site connects.', 'work');
 
 }
 
@@ -10178,7 +10193,7 @@ function upgrade_2026_11_0_product_tax_class() {
 
 	}
 
-	install_note('Products: a product can be marked for the reduced or the zero VAT rate, which Rates by the buyer\'s country charges an EU buyer. Every existing product stays at the standard rate.');
+	install_note('Products: a product can be marked for the reduced or the zero VAT rate, which Rates by the buyer\'s country charges an EU buyer. Every existing product stays at the standard rate.', 'work');
 
 }
 
@@ -10233,7 +10248,7 @@ function upgrade_2026_11_0_markets() {
 
 	}
 
-	install_note('Markets: a set of countries can be sold to in its own currency, set up under Commerce > Markets. Nothing changes until a market is made.');
+	install_note('Markets: a set of countries can be sold to in its own currency, set up under Commerce > Markets. Nothing changes until a market is made.', 'work');
 
 }
 
@@ -10270,7 +10285,7 @@ function upgrade_2026_11_0_order_item_tax_country() {
 
 	}
 
-	install_note('Orders: each order line now keeps the EU member state it was taxed in, for the One-Stop Shop Report under Commerce. Lines of earlier orders are shown apart there.');
+	install_note('Orders: each order line now keeps the EU member state it was taxed in, for the One-Stop Shop Report under Commerce. Lines of earlier orders are shown apart there.', 'work');
 
 }
 
@@ -10310,7 +10325,7 @@ function upgrade_2026_11_0_ws_mail_priority_source() {
 
 	}
 
-	install_note('Workspace: a support request can be given a priority on the Incoming e-mail screen, and shows whether a form, a live chat or My Account opened it.');
+	install_note('Workspace: a support request can be given a priority on the Incoming e-mail screen, and shows whether a form, a live chat or My Account opened it.', 'work');
 
 }
 
@@ -10336,7 +10351,7 @@ function upgrade_2026_11_0_kb_votes() {
 		KEY idx_form (form_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Collections: an article\'s page can ask "Was this helpful?", and the record list counts the Yes and No answers.');
+	install_note(lang('An article can ask its readers "Was this helpful?", and you see the answers in the record list.'));
 
 }
 
@@ -10359,7 +10374,7 @@ function upgrade_2026_11_0_ws_person_status() {
 
 	install_add_column('ws_profiles', 'status', 'TEXT NULL');
 
-	install_note('Workspace: a person can set a status (available, busy, out, sleeping and more) with a note and an end time.');
+	install_note('Workspace: a person can set a status (available, busy, out, sleeping and more) with a note and an end time.', 'work');
 
 }
 
@@ -10392,7 +10407,7 @@ function upgrade_2026_11_0_ws_file_group() {
 
 	install_add_index('ws_messages', 'idx_file_group', "KEY idx_file_group (file_group)");
 
-	install_note('Workspace: files sent together in a channel can be kept as one group.');
+	install_note('Workspace: files sent together in a channel can be kept as one group.', 'work');
 
 }
 
@@ -10414,7 +10429,7 @@ function upgrade_2026_11_0_market_prices() {
 		KEY idx_product (product_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Markets: a product can have a fixed price in a market, set on the product form under "Prices by market" or by the product import.');
+	install_note('Markets: a product can have a fixed price in a market, set on the product form under "Prices by market" or by the product import.', 'work');
 
 }
 
@@ -10434,7 +10449,7 @@ function upgrade_2026_11_0_ws_direct_kind() {
 		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_channels.kind')));
 	} elseif (strpos((string) $kind['Type'], "'direct'") === false) {
 		install_modify_column('ws_channels', 'kind', "ENUM('public','private','guest','thread','mailbox','direct') NOT NULL DEFAULT 'public'");
-		install_note('Workspace: two people of the team can talk in a direct message.');
+		install_note('Workspace: two people of the team can talk in a direct message.', 'work');
 	} else {
 		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'ws_channels.kind direct')));
 	}
@@ -10492,7 +10507,7 @@ function upgrade_2026_11_0_app_mail_send() {
 
 	}
 
-	install_note('Application Access: an application can be allowed to send Workspace e-mail by itself, from chosen mailboxes and up to a daily limit. No application is allowed until an administrator turns it on.');
+	install_note('Application Access: an application can be allowed to send Workspace e-mail by itself, from chosen mailboxes and up to a daily limit. No application is allowed until an administrator turns it on.', 'work');
 
 }
 
@@ -10570,7 +10585,7 @@ function upgrade_2026_11_0_ws_direct_chat_move() {
 
 	if ($moved > 0) {
 		install_ran(lang(array('string' => 'Workspace: {var:1} chat talks of the team moved to direct messages', 'vars' => $moved)));
-		install_note('Workspace: the chat talks between two people of the team are now their direct messages.');
+		install_note(lang('Workspace: the chats between two people of your team are now their direct messages.'));
 	} else {
 		install_skipped(lang('Workspace: no chat talk of the team left to move to direct messages'));
 	}
@@ -10587,7 +10602,7 @@ function upgrade_2026_11_0_metric_units() {
 
 	install_add_column('config', 'ecommerce_metric_units', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Commerce: weights and sizes in the panel follow the new Units of measure choice under Site Settings, Ecommerce, Shipping. This site keeps pounds and inches until it is changed there.');
+	install_note(lang('You choose the units of weight and size in the Shipping settings. Your site keeps pounds and inches until you change them.'));
 
 }
 
@@ -10602,7 +10617,7 @@ function upgrade_2026_11_0_stock_returned() {
 	install_add_column('order_items', 'stock_returned', "INT UNSIGNED NULL DEFAULT NULL");
 	install_add_column('order_item_components', 'stock_returned', "INT UNSIGNED NULL DEFAULT NULL");
 
-	install_note('Orders: each order line now records how many units a cancel put back on the stock, so restoring the order takes those again; earlier orders are not changed.');
+	install_note(lang('Restoring a cancelled order now takes back exactly the stock its cancelling had returned.'));
 
 }
 
@@ -10640,7 +10655,7 @@ function upgrade_2026_11_0_rss_field_content() {
 
 	}
 
-	install_note('Forms: a field can now take the RSS role "Content". Its text goes into each item of the form\'s ?rss=true feed as the full text, beside the summary. Feeds stay as they are until a field is given the role.');
+	install_note('Forms: a field can now take the RSS role "Content". Its text goes into each item of the form\'s ?rss=true feed as the full text, beside the summary. Feeds stay as they are until a field is given the role.', 'work');
 
 }
 
@@ -10734,7 +10749,7 @@ function upgrade_2026_11_0_seo_record() {
 
 	install_add_index('seo_record', 'idx_seo_score', "INDEX idx_seo_score (seo_score)");
 
-	install_note('SEO: blog posts and collection records get a place for their own SEO score and findings; they are audited as pages of their own from a later update.');
+	install_note('SEO: blog posts and collection records get a place for their own SEO score and findings; they are audited as pages of their own from a later update.', 'work');
 
 }
 
@@ -10836,7 +10851,7 @@ function upgrade_2026_11_0_ws_assist_jobs() {
 
 	}
 
-	install_note('Workspace: the tables that will keep the jobs of the "Complete with an assistant" flow box and the records each job looks at are added. Nothing changes in the Workspace with this update.');
+	install_note('Workspace: the tables that will keep the jobs of the "Complete with an assistant" flow box and the records each job looks at are added. Nothing changes in the Workspace with this update.', 'work');
 
 }
 
@@ -10868,7 +10883,7 @@ function upgrade_2026_11_0_ws_channel_stages() {
 
 	install_add_column('ws_tasks', 'stage_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace channels can keep board columns of their own, each tied to a task status.');
+	install_note('Workspace channels can keep board columns of their own, each tied to a task status.', 'work');
 }
 
 // Task labels (11.0.309; includes/workspace/labels.php). ws_labels holds the
@@ -10899,7 +10914,7 @@ function upgrade_2026_11_0_ws_task_labels() {
 		KEY idx_label (label_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: the tables for task labels are added: names in a colour that the team, or one channel, puts on its tasks. They stay empty until somebody makes a label.');
+	install_note('Workspace: the tables for task labels are added: names in a colour that the team, or one channel, puts on its tasks. They stay empty until somebody makes a label.', 'work');
 
 }
 
@@ -10912,7 +10927,7 @@ function upgrade_2026_11_0_ws_task_cover() {
 
 	install_add_column('ws_tasks', 'cover_file_id', "INT NOT NULL DEFAULT 0");
 
-	install_note('Workspace: tasks get a place for their cover picture; a task shows the first picture it tags until another one is chosen.');
+	install_note('Workspace: tasks get a place for their cover picture; a task shows the first picture it tags until another one is chosen.', 'work');
 
 }
 
@@ -10934,7 +10949,7 @@ function upgrade_2026_11_0_ws_task_parent() {
 	install_add_column('ws_tasks', 'parent_task_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('ws_tasks', 'idx_parent', "INDEX idx_parent (parent_task_id)");
 
-	install_note('Workspace: an item of a task\'s own checklist can be made a task of its own, a sub-task; the item then follows that task. Nothing changes in existing tasks.');
+	install_note('Workspace: an item of a task\'s own checklist can be made a task of its own, a sub-task; the item then follows that task. Nothing changes in existing tasks.', 'work');
 
 }
 
@@ -10956,7 +10971,7 @@ function upgrade_2026_11_0_form_awaits_reply() {
 
 	install_add_column('custom_form_pages', 'awaits_reply', "TINYINT NOT NULL DEFAULT 2");
 
-	install_note('Forms: each form gets a place for whether its submissions wait for a reply. Nothing changes yet; every form keeps counting as it does today.');
+	install_note('Forms: each form gets a place for whether its submissions wait for a reply. Nothing changes yet; every form keeps counting as it does today.', 'work');
 
 }
 
@@ -10971,7 +10986,7 @@ function upgrade_2026_11_0_order_item_preorder() {
 
 	install_add_column('order_items', 'preorder_date', "DATE NULL DEFAULT NULL");
 
-	install_note('Orders: each order line now keeps the pre-order date it was sold with, so the order page and receipts keep their pre-order note; earlier orders show none.');
+	install_note('Orders: each order line now keeps the pre-order date it was sold with, so the order page and receipts keep their pre-order note; earlier orders show none.', 'work');
 
 }
 
@@ -10992,7 +11007,7 @@ function upgrade_2026_11_0_ws_wtable_card() {
 
 	install_add_column('ws_wtables', 'card_message_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Workspace: a channel\'s data table can show a card in the conversation. Existing tables keep working as they do.');
+	install_note('Workspace: a channel\'s data table can show a card in the conversation. Existing tables keep working as they do.', 'work');
 
 }
 
@@ -11026,7 +11041,7 @@ function upgrade_2026_11_0_ws_assist_applied_kind() {
 
 	}
 
-	install_note('Workspace: the journal of record changes can tell a change an assistant\'s job in a flow wrote. Existing changes keep their value.');
+	install_note('Workspace: the journal of record changes can tell a change an assistant\'s job in a flow wrote. Existing changes keep their value.', 'work');
 
 }
 
@@ -11074,7 +11089,7 @@ function upgrade_2026_11_0_erp_rate_decimals() {
 
 	}
 
-	install_note('ERP: exchange rates keep eight decimals. Rates saved before keep the six decimals they were saved with.');
+	install_note(lang('Exchange rates now keep eight decimals. Rates saved before stay as they are.'));
 
 }
 
@@ -11110,7 +11125,7 @@ function upgrade_2026_11_0_ws_task_fields() {
 
 	}
 
-	install_note('Workspace: a channel can define its own fields for its tasks, such as a budget or a stage. Existing tasks keep working as they do.');
+	install_note('Workspace: a channel can define its own fields for its tasks, such as a budget or a stage. Existing tasks keep working as they do.', 'work');
 
 }
 
@@ -11149,7 +11164,7 @@ function upgrade_2026_11_0_ws_share_links_board() {
 
 	install_add_column('ws_share_links', 'show_people', "TINYINT(1) NOT NULL DEFAULT 0 AFTER item_id");
 
-	install_note('Workspace: a channel\'s board can be shared by a read-only link that ends after 1, 7 or 30 days.');
+	install_note('Workspace: a channel\'s board can be shared by a read-only link that ends after 1, 7 or 30 days.', 'work');
 
 }
 
@@ -11164,7 +11179,7 @@ function upgrade_2026_11_0_gift_card_campaign() {
 
 	install_add_column('gift_cards', 'email_campaign_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Gift cards: cancelling an order now stops the gift card e-mails it has not sent yet, and restoring the order sends them again; cards sold before this update are not affected.');
+	install_note(lang('Cancelling an order now stops its gift card e-mails that were not sent yet.'));
 
 }
 
@@ -11189,7 +11204,7 @@ function upgrade_2026_11_0_user_email_verified() {
 
 	}
 
-	install_note('Accounts: each account records when its e-mail address was confirmed by a sign-in provider; existing accounts are counted as they are.');
+	install_note('Accounts: each account records when its e-mail address was confirmed by a sign-in provider; existing accounts are counted as they are.', 'work');
 
 }
 
@@ -11254,7 +11269,7 @@ function upgrade_2026_11_0_ws_assistant_talk() {
 		PRIMARY KEY (channel_id, user_id, assistant)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: the tables are ready for each person\'s own talk with Pinegrap AI and Claude, which only that person reads. Every person may use the assistants until an administrator switches it off for them.');
+	install_note('Workspace: the tables are ready for each person\'s own talk with Pinegrap AI and Claude, which only that person reads. Every person may use the assistants until an administrator switches it off for them.', 'work');
 
 }
 
@@ -11268,7 +11283,7 @@ function upgrade_2026_11_0_order_gift_card_short() {
 
 	install_add_column('orders', 'gift_card_short', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Orders: an order whose gift cards gave less than planned now waits as awaiting payment, with the amount, until the payment is recorded.');
+	install_note(lang('An order whose gift card held less than expected now waits for payment and shows the missing amount.'));
 
 }
 
@@ -11318,7 +11333,7 @@ function upgrade_2026_11_0_ws_ai_tokens_cached() {
 
 	if ($added) {
 
-		install_note('Workspace: the tokens an assistant read from the provider\'s cache are counted beside the tokens in and out of each request and job.');
+		install_note('Workspace: the tokens an assistant read from the provider\'s cache are counted beside the tokens in and out of each request and job.', 'work');
 
 	}
 
@@ -11349,7 +11364,7 @@ function upgrade_2026_11_0_ws_flow_variables() {
 		UNIQUE KEY uq_flow_name (flow_id, name)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Workspace: flows can keep named values between their runs, which a flow\'s editors see and correct; nothing changes until a flow declares one.');
+	install_note('Workspace: flows can keep named values between their runs, which a flow\'s editors see and correct; nothing changes until a flow declares one.', 'work');
 
 }
 
@@ -11403,7 +11418,7 @@ function upgrade_2026_11_0_comment_likes() {
 
 	}
 
-	install_note('Comments: signed-in members can like comments where a comments widget turns likes on. Existing comments start with no likes.');
+	install_note('Comments: signed-in members can like comments where a comments widget turns likes on. Existing comments start with no likes.', 'work');
 
 }
 
@@ -11444,7 +11459,7 @@ function upgrade_2026_11_0_ws_wtable_site_access() {
 		KEY idx_user (user_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note('Data tables: each table can be opened to the site for viewing, adding, updating and deleting rows. Every table starts closed to the site.');
+	install_note('Data tables: each table can be opened to the site for viewing, adding, updating and deleting rows. Every table starts closed to the site.', 'work');
 
 }
 
@@ -11484,7 +11499,7 @@ function upgrade_2026_11_0_ws_channel_owner_gone() {
 
 	if ($passed > 0) {
 		install_ran(lang(array('string' => 'Workspace: {var:1} channels whose owner is gone passed to a member of the team', 'vars' => $passed)));
-		install_note('Workspace: channels whose owner was deleted, disabled or taken out of the team now belong to their longest member of the team, and say so.');
+		install_note(lang('Workspace: channels whose owner has left now belong to the member who has been there longest, and say so.'));
 	} else {
 		install_skipped(lang('Workspace: no channel whose owner is gone left to pass on'));
 	}
@@ -11522,7 +11537,7 @@ function upgrade_2026_11_0_currency_rate_decimals() {
 
 	install_modify_column('currencies', 'exchange_rate', "DECIMAL(18,8) NOT NULL DEFAULT 0");
 
-	install_note('Store: currency exchange rates keep eight decimals. Saved rates gain the precision at their next update.');
+	install_note('Store: currency exchange rates keep eight decimals. Saved rates gain the precision at their next update.', 'work');
 
 }
 
@@ -11563,7 +11578,7 @@ function upgrade_2026_11_0_bell_rows_record_gone() {
 
 	if ($removed > 0) {
 		install_ran(lang(array('string' => 'Notifications: {var:1} bell rows and read marks of deleted records removed', 'vars' => $removed)));
-		install_note('Notifications: the bell no longer lists submissions, orders, comments and products that were deleted.');
+		install_note(lang('The bell no longer lists orders, comments and submissions that were deleted.'));
 	} else {
 		install_skipped(lang('Notifications: no bell row of a deleted record left'));
 	}
@@ -11715,7 +11730,7 @@ function upgrade_2026_11_0_lead_repair() {
 
 		install_ran(lang(array('string' => 'Lead sources: {var:1} lead rows and {var:2} customer rows of contacts passed over written', 'vars' => array($place['lead'], $place['customer']))));
 
-		install_note('Lead sources: contacts that a staff booking, a deposit booking, a counter sale or a marketplace order had kept out of the report now count from their first act.');
+		install_note(lang('Lead sources: contacts from staff bookings, counter sales and marketplace orders now count in the report.'));
 
 	} elseif (!$wanted) {
 
@@ -11782,7 +11797,7 @@ function upgrade_2026_11_0_mp_category_attributes_read() {
 
 	install_add_column('marketplace_categories', 'attributes_read_timestamp', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note('Marketplaces: a category that asks for no attributes no longer leaves its articles waiting for answers.');
+	install_note('Marketplaces: a category that asks for no attributes no longer leaves its articles waiting for answers.', 'work');
 
 }
 
@@ -11804,7 +11819,7 @@ function upgrade_2026_11_0_ws_task_deleted_at() {
 
 	}
 
-	install_note('Workspace: a task can be deleted and brought back from the bin for the Recycle Bin days. Existing tasks stay as they are.');
+	install_note(lang('Workspace: a deleted task can be brought back from the Recycle Bin.'));
 
 }
 
@@ -11838,7 +11853,7 @@ function upgrade_2026_11_0_ws_board_card_order() {
 
 	}
 
-	install_note('Workspace: a card dropped between two others on a channel\'s Board keeps that place. Existing boards keep their order until a card is dropped.');
+	install_note('Workspace: a card dropped between two others on a channel\'s Board keeps that place. Existing boards keep their order until a card is dropped.', 'work');
 
 }
 
@@ -11917,7 +11932,7 @@ function upgrade_2026_11_0_perf_stats_key() {
 
 	install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'perf_stats PRIMARY')));
 
-	install_note(lang('Performance statistics are stored in the order of their hours, so the last days are read from fewer places on the disk. No record is changed.'));
+	install_note(lang('Performance statistics are stored in the order of their hours, so the last days are read from fewer places on the disk. No record is changed.'), 'work');
 
 }
 
@@ -11959,7 +11974,7 @@ function upgrade_2026_11_0_screen_read_indexes() {
 
 	}
 
-	install_note(lang('The unread e-mail count, the Blocked e-mail view and the folder rights of a person are read through indexes of their own. No record is changed.'));
+	install_note(lang('The unread e-mail count, the Blocked e-mail view and the folder rights of a person are read through indexes of their own. No record is changed.'), 'work');
 
 }
 
@@ -11999,7 +12014,7 @@ function upgrade_2026_11_0_erp_returns_index() {
 
 	install_add_index('erp_invoices', 'idx_parent_invoice', 'INDEX idx_parent_invoice (parent_invoice_id, doc_type, status, grand_total)');
 
-	install_note(lang('The returns of an ERP invoice are read through an index of their own. No record is changed.'));
+	install_note(lang('The returns of an ERP invoice are read through an index of their own. No record is changed.'), 'work');
 
 }
 
@@ -12273,7 +12288,7 @@ function upgrade_2026_11_0_places_taken() {
 
 	install_add_column('order_items', 'places_taken', "INT UNSIGNED NULL DEFAULT NULL");
 
-	install_note('Orders: each order line now records how many event places it got, so a cancel or a refund gives back only those; earlier orders are not changed.');
+	install_note('Orders: each order line now records how many event places it got, so a cancel or a refund gives back only those; earlier orders are not changed.', 'work');
 
 }
 
@@ -12311,7 +12326,7 @@ function upgrade_2026_11_0_wtable_row_flow() {
 
 	}
 
-	install_note(lang('A Data table row that a flow adds for a form submission is deleted with the submission by its retention rule or an erasure. Rows added before are not changed.'));
+	install_note(lang('A Data table row that a flow adds for a form submission is deleted with the submission by its retention rule or an erasure. Rows added before are not changed.'), 'work');
 
 }
 
@@ -12339,7 +12354,7 @@ function upgrade_2026_11_0_session_kind() {
 	install_add_column('auth_tokens', 'kind', "VARCHAR(16) CHARACTER SET ascii NOT NULL DEFAULT 'web'");
 	install_add_index('auth_tokens', 'idx_user_kind', "INDEX idx_user_kind (user_id, kind)");
 
-	install_note(lang('Each sign-in now records that it is a website session. Nobody is signed out.'));
+	install_note(lang('Each sign-in now records that it is a website session. Nobody is signed out.'), 'work');
 
 }
 
@@ -12350,7 +12365,7 @@ function upgrade_2026_11_0_campaign_start_index() {
 
 	install_add_index('email_campaigns', 'start_time', "INDEX start_time (start_time)");
 
-	install_note(lang('Communication, Sends lists an automatic message with a delay under the day it goes out.'));
+	install_note(lang('Communication, Sends lists an automatic message with a delay under the day it goes out.'), 'work');
 
 }
 
@@ -12485,7 +12500,7 @@ function upgrade_2026_11_0_order_contact_index() {
 
 	install_add_index('orders', 'idx_contact', 'INDEX idx_contact (contact_id)');
 
-	install_note(lang('The orders of a contact are read through an index of their own. No record is changed.'));
+	install_note(lang('The orders of a contact are read through an index of their own. No record is changed.'), 'work');
 
 }
 
@@ -12683,7 +12698,7 @@ function upgrade_2026_11_0_comment_announced() {
 
 	upgrade_2026_11_0_comment_announced_fill();
 
-	install_note(lang('The comments already published are recorded as announced to their followers.'));
+	install_note(lang('The comments already published are recorded as announced to their followers.'), 'work');
 
 }
 
@@ -12792,7 +12807,7 @@ function upgrade_2026_11_0_order_payment_driver() {
 
 	}
 
-	install_note(lang('An order can record which payment provider took its card. The orders already there are not changed.'));
+	install_note(lang('An order can record which payment provider took its card. The orders already there are not changed.'), 'work');
 
 }
 
@@ -12888,7 +12903,7 @@ function upgrade_2026_11_0_order_report_levels() {
 
 	}
 
-	install_note(lang('Order Reports: a saved report can hold a new kind of grouping or filter without another database step. The saved reports are not changed.'));
+	install_note(lang('Order Reports: a saved report can hold a new kind of grouping or filter without another database step. The saved reports are not changed.'), 'work');
 
 }
 
@@ -12948,7 +12963,7 @@ function upgrade_2026_11_0_form_list_view_fields() {
 
 	}
 
-	install_note(lang('Form List View: a new field to sort or filter by no longer needs a database step. The lists already set up are not changed.'));
+	install_note(lang('Form List View: a new field to sort or filter by no longer needs a database step. The lists already set up are not changed.'), 'work');
 
 }
 
@@ -12983,7 +12998,7 @@ function upgrade_2026_11_0_visitor_ip_match() {
 
 	install_add_index('visitors', 'idx_ip_match', "INDEX idx_ip_match (ip_match, stop_timestamp)");
 
-	install_note(lang('The visitor records have room to tell IPv6 visitors apart. The records already there are not changed.'));
+	install_note(lang('The visitor records have room to tell IPv6 visitors apart. The records already there are not changed.'), 'work');
 
 }
 
@@ -12996,7 +13011,7 @@ function upgrade_2026_11_0_stock_changed() {
 
 	install_add_column('erp_stock_moves', 'stock_changed', "INT NULL DEFAULT NULL");
 
-	install_note(lang('Each ERP stock move has room for the units it really changed. The moves already there are not changed.'));
+	install_note(lang('Each ERP stock move has room for the units it really changed. The moves already there are not changed.'), 'work');
 
 }
 
@@ -13008,7 +13023,7 @@ function upgrade_2026_11_0_subscription_address() {
 
 	install_add_column('subscriptions', 'address_book_id', "INT UNSIGNED NULL DEFAULT NULL");
 
-	install_note(lang('A subscription has room for a delivery address of its own. The subscriptions already there keep the first order\'s address.'));
+	install_note(lang('A subscription has room for a delivery address of its own. The subscriptions already there keep the first order\'s address.'), 'work');
 
 }
 
@@ -13021,7 +13036,7 @@ function upgrade_2026_11_0_attribute_several() {
 
 	install_add_column('product_attributes', 'several', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0");
 
-	install_note(lang('A product attribute has room for a mark that a product can have several of its options. The attributes already there are not changed.'));
+	install_note(lang('A product attribute can let a product have several of its options, such as a part that fits many machines.'));
 
 }
 
@@ -13079,7 +13094,7 @@ function upgrade_2026_11_0_order_item_access_gap() {
 
 	}
 
-	install_note(lang('Commerce: the files already open on a pre-order have their day'));
+	install_note(lang('Commerce: the files already open on a pre-order have their day'), 'work');
 
 }
 
@@ -13570,7 +13585,7 @@ function upgrade_2026_11_0_address_columns_exact() {
 
 	}
 
-	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.'));
+	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.'), 'work');
 
 }
 
@@ -13626,7 +13641,7 @@ function upgrade_2026_11_0_attribute_kinds() {
 
 	db("UPDATE product_attributes SET role = 'quality' WHERE several = 1 AND role = 'choice'");
 
-	install_note(lang('A product attribute has room for a kind, a use and a meaning, and its options for a color, a picture and a number. The attributes already there work as before.'));
+	install_note(lang('A product attribute has room for a kind, a use and a meaning, and its options for a color, a picture and a number. The attributes already there work as before.'), 'work');
 
 }
 
@@ -13721,7 +13736,7 @@ function upgrade_2026_11_0_exact_columns_put_back() {
 
 		$line = lang(array('string' => 'The update left the column {var:1} as it is, because it holds characters outside ASCII.', 'vars' => $column));
 
-		install_note($line);
+		install_note($line, 'work');
 
 		if (!db_value("SELECT 1 FROM log WHERE log_description = '" . e($line) . "' LIMIT 1")) {
 
@@ -14501,7 +14516,7 @@ function upgrade_2026_11_0_list_reader_indexes() {
 
 	}
 
-	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'));
+	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'), 'work');
 
 }
 
@@ -14865,7 +14880,7 @@ function upgrade_2026_11_0_beta_shipping_mail_flow() {
 
 	if ($mark['error'] !== '') {
 
-		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'));
+		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'), 'do');
 
 	} elseif ($mark['marked']) {
 
@@ -15190,7 +15205,7 @@ function upgrade_2026_11_0_detail_date_filter() {
 
 		if ($added > 0) {
 
-			install_note($left);
+			install_note($left, 'work');
 
 		} else {
 
@@ -15273,7 +15288,7 @@ function upgrade_2026_11_0_file_version_artifact() {
 
 	upgrade_2026_11_0_file_version_artifact_fill();
 
-	install_note(lang('The pictures, animations, videos and presentations made in the Artifact Canvas are marked as such.'));
+	install_note(lang('The pictures, animations, videos and presentations made in the Artifact Canvas are marked as such.'), 'work');
 
 }
 
@@ -15372,7 +15387,7 @@ function upgrade_2026_11_0_ai_change_chains() {
 	install_add_column('ws_ai_changes', 'chain_position', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
 	install_add_index('ws_ai_changes', 'idx_chain', "INDEX idx_chain (chain_id)");
 
-	install_note(lang('The changes an assistant proposes can belong together in one chain, in order. No record is changed.'));
+	install_note(lang('The changes an assistant proposes can belong together in one chain, in order. No record is changed.'), 'work');
 
 }
 
@@ -15571,7 +15586,7 @@ function upgrade_2026_11_0_order_item_preorder_index() {
 
 	install_add_index('order_items', 'idx_preorder_date', 'INDEX idx_preorder_date (preorder_date)');
 
-	install_note(lang('The order lines sold on pre-order are read through an index of their own. No record is changed.'));
+	install_note(lang('The order lines sold on pre-order are read through an index of their own. No record is changed.'), 'work');
 
 }
 
@@ -16011,7 +16026,7 @@ function upgrade_2026_11_0_ws_site_keepers() {
 		UNIQUE KEY uq_living (living)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note(lang('The site can keep the record of its Site keeper.'));
+	install_note(lang('The site can keep the record of its Site keeper.'), 'work');
 
 }
 
@@ -16161,6 +16176,13 @@ function upgrade_2026_11_0_ws_profile_past() {
 // earlier shape. The values come after the old ones, so no row is rewritten.
 function upgrade_2026_11_0_page_trouble_kinds() {
 
+	// Only a site that counts already may have the earlier text on a page of its own.
+	if (function_exists('pg_page_clicks_switch_on') && pg_page_clicks_switch_on()) {
+
+		install_note(lang('Clicks and scrolling: renew the copy of the privacy text on your site. The text in Features now names rage clicks, dead clicks and forms left after a field was filled.'), 'do');
+
+	}
+
 	$kind = install_column_info('page_click_daily', 'kind');
 
 	if (!is_array($kind)) {
@@ -16177,11 +16199,32 @@ function upgrade_2026_11_0_page_trouble_kinds() {
 
 	}
 
-	install_note(lang('Clicks and scrolling: where it is switched on, the site now also counts rage clicks, dead clicks and forms left after a field was filled. The privacy text in Features says so; a copy of it on your site has to be renewed.'));
+	install_note(lang('Clicks and scrolling: where it is switched on, the site now also counts rage clicks, dead clicks and forms left after a field was filled.'));
 
 }
 
-// 11.0.450 - The end of the version: every other step stands before this one.
+// 11.0.449 - booking_services.place: where a service's bookings take place,
+// for a business with more than one address (pg_booking_place(),
+// includes/fn/booking_messages.php). Empty names the organization's address,
+// as every booking did before. The table's own step (11.0.157) creates it so;
+// this one is for a database that ran the earlier shape.
+function upgrade_2026_11_0_booking_service_place() {
+
+	if (!install_table_exists('booking_services')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'booking_services')));
+
+		return;
+
+	}
+
+	install_add_column('booking_services', 'place', "VARCHAR(255) NOT NULL DEFAULT ''");
+
+	install_note(lang('Bookings: a service can be given its own place in Settings, Bookings. Its bookings name it in the e-mails, on the booking page and in the calendar file; a service without one names the organization address, as before.'));
+
+}
+
+// 11.0.454 - The end of the version: every other step stands before this one.
 // The steps 11.0.394 to 11.0.441 that brought the tables and columns of a
 // feature before the feature itself told nothing; its notes are here. Then the
 // search index is asked for anew and the kept pages are made old, once, after
@@ -16197,7 +16240,7 @@ function upgrade_2026_11_0_version_end() {
 	install_note(lang('Orders: an order now keeps the tax number and tax office it was placed with. Existing orders took the ones on their contact card, so a card changed later no longer changes an old order.'));
 	install_note(lang('Orders and submitted forms: an order names the form record a product made in it, and the record names its order, from the orders completed after this upgrade.'));
 	install_note(lang('Workspace: how often an agent may be woken in an hour is typed on its form. The agents already there keep 30.'));
-	install_note(lang('Orders: each order line keeps why it was sold without tax. The lines of earlier orders stay as they are.'));
+	install_note(lang('Orders: each order line keeps why it was sold without tax. The lines of earlier orders stay as they are.'), 'work');
 	install_note(lang('Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are.'));
 
 	// The two services' webhooks are new in this version, so only a site that set
@@ -16208,13 +16251,13 @@ function upgrade_2026_11_0_version_end() {
 
 	if (in_array('payment_stripe', $services, true)) {
 
-		install_note(lang('Stripe: add the event refund.failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.'));
+		install_note(lang('Stripe: add the event refund.failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.'), 'do');
 
 	}
 
 	if (in_array('payment_paypal', $services, true)) {
 
-		install_note(lang('PayPal: add the event Payment refund failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.'));
+		install_note(lang('PayPal: add the event Payment refund failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.'), 'do');
 
 	}
 

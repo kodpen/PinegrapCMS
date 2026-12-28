@@ -1928,11 +1928,17 @@ function ws_model_agent_steps($agent, $budget)
         }
 
         // An assistant that used its month's tokens takes no further step:
-        // the request fails with the sentence that names the limit.
+        // the request fails with the sentence that names the limit, or ends
+        // with the answer that was sent back for one chain.
         $refusal = ws_agent_token_refusal($agent);
 
         if ($refusal !== '') {
-            ws_ai_finish_fail($row, $refusal);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
+
+            if (!ws_ai_apart_answered($row, $refusal)) {
+                ws_ai_finish_fail($row, $refusal);
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
             ws_talk_added_settle((int) $row['id']);
             continue;

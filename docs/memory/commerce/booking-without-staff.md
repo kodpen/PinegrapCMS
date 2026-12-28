@@ -7,7 +7,7 @@ module: bookings, booking_resource_take
 ## When does a service need no staff member?
 - `booking_services.own_hours` says it (`pg_booking_unstaffed()`): NULL is a service staff members take, a set value is one nobody takes, and holds its weekly hours in the shape of `booking_staff.hours`.
 - Owner (2026-12-26, poll 581): "Evet, hizmet personelsiz olabilsin" (#20593). Before, two rooms offered by one staff member closed each other's time.
-- The switch is "No staff member takes this service" in the service's drawer, Settings › Bookings. The save refuses it without a room or device under Needs, and refuses to take the last need off.
+- The switch is "No staff member takes this service" in the service's drawer, Settings › Bookings. The save refuses it without a room or device under Needs, and refuses to take the last need off; so do the API's needs route and the assistant's card (#22441).
 - Switched either way, bookings already made keep what they have. A staff member's own drawer and their meeting link do not list such a service.
 
 ## Which times are offered?

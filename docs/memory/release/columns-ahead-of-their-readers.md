@@ -14,6 +14,10 @@ description: Columns 2026.11.0 added before the code that reads them (none waits
 - The copies of an account's name and tax number come empty; a later data step fills the rows from before (`erp/erp-receipt-cheque-customer-kept.md`). `order_items.access_from` is the exception: its step gives lines already sold on pre-order the day of their order, as their files are open since then.
 - Until its job lands no code names a column: every screen, document, API answer and list export shows what it showed before. Only the export of a person's data, which writes whole rows, gains `access_from` (empty).
 
+## What of a column a landed job writes and nothing reads yet?
+- It stays. Architect (2026-12-28), asked at the census of the open version's last migration step (#22399): `order_refund_attempts.checked_user_id` (step 411, in the shape of poll 501) and `ws_time_rates.updated_by` (step 415) are written by their jobs and shown by no screen.
+- Why: each is the row's own record of who did it, and the rule of `released-vs-open-version.md` takes out what no code reads or writes. A screen that shows them is work for after the launch.
+
 ## Which test holds them?
 - `tests/approved_columns_steps_test.php`: the columns, `baseline.sql`, a second run.
 

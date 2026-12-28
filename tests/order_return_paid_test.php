@@ -100,6 +100,42 @@ function test_order_return_paid_what_was_given_back_of_it_stays_taken()
 		'no part of the return is given twice');
 }
 
+/**
+ * Order 6's goods came back and paid order 7. Cancelling 6 frees return 1 only
+ * for what 7 does not hold of the same money.
+ */
+function test_order_return_paid_goods_exchanged_again_hold_the_first_return()
+{
+	order_return_paid_test_check('
+		db("UPDATE orders SET gift_card_short = 0 WHERE id = 6");
+		db("INSERT INTO orders VALUES (7, \'complete\', 13000, 0, 1092, 11908, 6, \'exchange\', 200)");
+		db("INSERT INTO order_returns VALUES (2, 7)");
+		db("UPDATE orders SET status = \'cancelled\' WHERE id = 6");
+		$out = array(pg_order_return_paid_now(6), pg_order_exchanged_away($order(5)), pg_order_freed_return(6));
+		db("UPDATE orders SET return_paid = 5000 WHERE id = 7");
+		array_push($out, pg_order_return_paid_now(6), pg_order_freed_return(6));
+		db("UPDATE orders SET return_paid = 11908, status = \'cancelled\' WHERE id = 7");
+		array_push($out, pg_order_return_paid_now(6), pg_order_freed_return(6), pg_order_freed_return(7));
+		db("INSERT INTO orders VALUES (8, \'complete\', 13000, 0, 0, 13000, 7, \'exchange\', 300)");
+		array_push($out, pg_order_return_paid_now(7), pg_order_return_paid_now(6), pg_order_freed_return(7));',
+		array(10825, 10825, 0, 3917, 1, 0, 1, 2, 11908, 10825, 0),
+		'one return is worth its money once, however long the chain of exchanges is');
+}
+
+/**
+ * A return worth nothing holds nothing, and its goods can be exchanged again.
+ */
+function test_order_return_paid_a_return_without_worth_is_free_after_the_cancel()
+{
+	order_return_paid_test_check('
+		db("UPDATE orders SET return_paid = 0, total = 0, gift_card_short = 0 WHERE id = 6");
+		$out = array(pg_order_freed_return(6));
+		db("UPDATE orders SET status = \'cancelled\' WHERE id = 6");
+		$out[] = pg_order_freed_return(6);',
+		array(0, 1),
+		'the note on the cancelled order still names it');
+}
+
 function test_order_return_paid_a_later_order_frees_the_refund_before_it()
 {
 	order_return_paid_test_check('

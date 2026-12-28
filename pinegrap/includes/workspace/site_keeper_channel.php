@@ -63,6 +63,10 @@ function ws_site_keeper_channel_assistant_refusal($assistant, $channel_id)
     $model = ws_model_agent_id_of($assistant);
     $agent = ($model > 0) ? ws_model_agent_row($model) : null;
 
+    if ((strpos((string) $assistant, 'agent:') === 0) && is_array($channel) && ws_assist_agents_channel_allowed((string) $assistant, $channel)) {
+        return '';
+    }
+
     if (($model > 0) ? ($agent && ws_model_channel_allowed($agent, $channel)) : (((string) $assistant === 'ai') && is_array($channel) && ws_ai_channel_allowed($channel))) {
         return '';
     }

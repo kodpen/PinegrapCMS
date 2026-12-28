@@ -1321,6 +1321,20 @@ function ws_change_field($type, $name)
 }
 
 /**
+ * Whether an amount is written with a decimal mark ("31.00", "31,00", 31.0).
+ * A change takes hundredths: read as a number, "31.00" is 31 of them, a
+ * price a hundred times too low. A JSON number with a decimal point reaches
+ * PHP as a float, whole or not. Pure.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function ws_change_money_decimal($value)
+{
+    return is_float($value) || (is_string($value) && (strpbrk($value, '.,') !== false));
+}
+
+/**
  * A value in the shape its field keeps, or null when it cannot be one.
  *
  * @param array $field
@@ -1359,11 +1373,14 @@ function ws_change_value($field, $value)
             return trim(mb_substr(str_replace("\r\n", "\n", (string) $value), 0, (int) $field[1]));
 
         case 'money':
+            // A space after a number is no number before PHP 8.
+            $value = is_string($value) ? trim($value) : $value;
+
             // The limit is the column's ceiling in minor units (products.price
             // is a signed INT); 0 for a column wide enough for any amount.
             // Sessions run non-strict, so MySQL would clamp a larger value in
             // silence while the decision shows the amount that was asked.
-            if (!is_numeric($value) || ((int) $value < 0) || ((float) $value != (int) $value)
+            if (ws_change_money_decimal($value) || !is_numeric($value) || ((int) $value < 0) || ((float) $value != (int) $value)
                 || (((int) $field[1] > 0) && ((int) $value > (int) $field[1]))) {
                 return null;
             }
@@ -1726,6 +1743,16 @@ function ws_change_value_refusal($field, $value, $label)
 
     if ($field[0] === 'image_alts') {
         return lang(array('string' => '{var:1} takes the file name of each picture with its text, at most {var:2} characters.', 'vars' => array((string) $label, (int) $field[1][1])));
+    }
+
+    // An amount written as people write one: the sentence says how it is sent.
+    // The hundredths are the same in every currency, the decimals are not.
+    $amounts = ($field[0] === 'market_prices') ? (array) $value : (($field[0] === 'money') ? array($value) : array());
+
+    foreach ($amounts as $amount) {
+        if (is_float($amount) || (is_string($amount) && preg_match('/[0-9]/', $amount) && (ws_change_money_decimal($amount) || !is_numeric(trim($amount))))) {
+            return lang(array('string' => '{var:1} takes an amount in hundredths, a whole number with no point or comma: {var:2} is sent as {var:3}.', 'vars' => array((string) $label, number_format(31, pg_currency_written_decimals(pg_shop_currency_code()), '.', ''), 3100)));
+        }
     }
 
     $measure = ws_change_measure($field);
@@ -2791,6 +2818,11 @@ function ws_change_record($type, $id, $changed = false)
         return ws_change_setting_record((int) $id);
     }
 
+    // Of the same row the maintenance mode alone (change_maintenance.php).
+    if ($type === 'maintenance_page') {
+        return ws_mp_record((int) $id);
+    }
+
     // A room of bookings, a service with its needs (ai_booking_room_kinds.php).
     if (($type === 'booking_room') || ($type === 'booking_needs')) {
         return ws_ai_br_record($type, (int) $id);
@@ -3465,6 +3497,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         // Fields of the named list, all of one card.
         case 'setting':
             return pg_settings_fields_refusal(array_keys((array) $values), pg_settings_fields_offered());
+
+        // The maintenance page, turned on only (change_maintenance.php).
+        case 'maintenance_page':
+            return ws_mp_check($viewer, $record, (array) $values);
 
         // Each text altered is the record's, not a reviewed translation,
         // and passes the check an engine's answer passes.
@@ -7009,6 +7045,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     $fields = $laid['fields'];
     $values = $laid['values'];
 
+    // The Site keeper's own write: whether it still may, asked right before it.
+    if (($by_kind === 'assist') && pg_user_id_is_keeper($change['requested_by'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
+        $refused = ws_keeper_write_refused($change);
+
+        if ($refused !== '') {
+            return $fail($refused);
+        }
+    }
+
     // A comment's reply is written as the person an assistant's job runs
     // for (assist_upkeep.php), so its writer is told which change it is.
     if (function_exists('ws_assist_up_in_hand')) {
@@ -7192,6 +7238,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $body .= ' ' . ($undoable
             ? lang('Applied at once as the job\'s permissions allow; it may be undone on the work card for 7 days.')
             : lang('Applied at once as the job\'s permissions allow.'));
+        // The Site keeper's says which run it was.
+        $body .= pg_user_id_is_keeper($viewer['id']) ? ' ' . pg_audit_job_name() . '.' : '';
     } elseif ($by_kind === 'assist') {
         // A talk's change applied under the leave its person gave for the
         // job (assistant_talk_leave.php): no flow job, undone on its card.
@@ -7724,7 +7772,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
     $offers = $audit && function_exists('_pg_offer_audit_state');
     $was = ($audit && $as_job) ? pg_audit_as_job(true) : null;
-    $named = $audit ? pg_audit_job_name(pg_user_id_is_keeper($viewer['id'] ?? 0) ? lang('Site keeper') : null) : '';
+    $named = $audit ? pg_audit_job_name(pg_user_id_is_keeper($viewer['id'] ?? 0) ? (pg_audit_job_name() ?: lang('Site keeper')) : null) : '';
 
     try {
         // Whether a delete went to the Recycle Bin is known only after it,
@@ -10102,25 +10150,31 @@ function ws_change_calendar_event_clears_dates($record, $values)
 }
 
 /**
- * What the card of a waiting change says of the cancelled dates it clears.
+ * What the card of a waiting change says of a repeating event's other dates
+ * when the start or the end changes: that the change applies to all of them
+ * (event_repeats.php), and which cancelled ones it clears.
  *
  * @param int   $event_id
  * @param array $values field => new value
- * @return string '' when it clears none
+ * @return string '' when nothing moves or the event has one date
  */
 function ws_change_calendar_event_dates_warning($event_id, $values)
 {
-    if (!isset($values['start_time'])) {
+    if (!isset($values['start_time']) && !isset($values['end_time'])) {
         return '';
     }
 
-    $record = db_item("SELECT id, start_time, end_time FROM calendar_events WHERE id = '" . (int) $event_id . "' AND recurrence = 1");
+    $record = db_item("SELECT * FROM calendar_events WHERE id = '" . (int) $event_id . "' AND recurrence = 1");
 
-    if (!is_array($record) || !ws_change_calendar_event_clears_dates($record, $values)) {
+    if (!is_array($record) || (ws_change_calendar_event_move($record, $values) === null)) {
         return '';
     }
 
-    return ws_change_calendar_event_dates_words(count((array) ws_change_calendar_event_dates_cancelled($event_id)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
+    $cancelled = (array) ws_change_calendar_event_dates_cancelled($event_id);
+
+    return trim(ws_event_repeats_move_said($record, $cancelled)
+        . ' ' . (ws_change_calendar_event_clears_dates($record, $values) ? ws_change_calendar_event_dates_words(count($cancelled)) : ''));
 }
 
 /**

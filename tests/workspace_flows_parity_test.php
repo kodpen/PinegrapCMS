@@ -2055,7 +2055,9 @@ function workspace_flows_parity_read_ai_drafts()
 	}
 
 	$ai = workspace_flows_parity_file('includes/workspace/ai.php');
-	preg_match_all("/\\\$tool\('([a-z_]*scheduled[a-z_]*)'/", $ai, $offered);
+	// Its words stand beside the draft it makes (scheduled_draft.php).
+	$words = (strpos($ai, 'ws_scheduled_draft_ai_tool($tool)') !== false) ? (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_draft.php') : '';
+	preg_match_all("/\\\$tool\('([a-z_]*scheduled[a-z_]*)'/", $ai . $words, $offered);
 	preg_match_all("/^\s*case '([a-z_]*scheduled[a-z_]*)':/m", $ai, $handled);
 
 	foreach (array_unique($offered[1]) as $tool) {

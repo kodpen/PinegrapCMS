@@ -16,7 +16,7 @@ description: The workspace-change-* files as a whole: which file answers which q
 - Which label names a field, on the card and in an assistant's words: `workspace-change-field-labels.md`.
 - A name that holds a "<": `workspace-change-card-names.md`.
 - A field with no stored value, a late approval: `workspace-change-moves.md`.
-- Weights and sizes: `workspace-change-measures.md`. Text limits against the columns: `workspace-change-text-limits.md`.
+- An amount with a decimal point: `workspace-change-money-decimal.md`. Weights and sizes: `workspace-change-measures.md`. Text limits against the columns: `workspace-change-text-limits.md`.
 - A repeating calendar event moved to another day: `workspace-change-event-moved.md`.
 - A submitted form marked complete: `workspace-change-form-complete.md`.
 

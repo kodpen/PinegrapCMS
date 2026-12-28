@@ -279,8 +279,112 @@ function pg_page_trouble_pages(array $page_ids, $from, $to, $device = '')
 }
 
 /**
+ * The form_fields row a field's name says, as a system layout writes it
+ * (get_form_info()): "440" on a custom form, "field_12" on a billing or
+ * shipping form, "shipping_3_field_12" for one of several recipients, "[]"
+ * after it where several values may be picked. Pure.
+ *
+ * @param string $label page_click_daily.label
+ * @return int 0 when it says none
+ */
+function pg_page_trouble_field_id($label)
+{
+    return preg_match('/^(?:(?:shipping_[0-9]+_)?field_)?([0-9]{1,9})(?:\[\])?$/D', (string) $label, $match) ? (int) $match[1] : 0;
+}
+
+/**
+ * The fields the forms left of a page name by their number, one read for all
+ * rows. Only the page's own fields are answered: the number came from a
+ * browser and tells nothing of another page.
+ *
+ * @param int   $page_id
+ * @param array $rows    each kind, label
+ * @return array field id => array(label, name)
+ */
+function pg_page_trouble_field_labels($page_id, array $rows)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        $id = ($row['kind'] === 'left') ? pg_page_trouble_field_id($row['label']) : 0;
+
+        if ($id > 0) {
+            $ids[$id] = $id;
+        }
+    }
+
+    if (!$ids) {
+        return array();
+    }
+
+    $found = db_items("SELECT id, label, name FROM form_fields WHERE page_id = " . (int) $page_id . " AND id IN (" . implode(',', $ids) . ")");
+    $fields = array();
+
+    foreach (is_array($found) ? $found : array() as $field) {
+        $fields[(int) $field['id']] = array('label' => $field['label'], 'name' => $field['name']);
+    }
+
+    return $fields;
+}
+
+/**
+ * The rows with each form left named by its field's label where it was
+ * counted by the field's number. One field counted by both is one row with
+ * their sum, a closing colon or star aside; most counted first. Pure.
+ *
+ * @param array $rows   each kind, area, role, url, label, views (int)
+ * @param array $fields pg_page_trouble_field_labels()
+ * @return array
+ */
+function pg_page_trouble_name_fields(array $rows, array $fields)
+{
+    if (!$fields) {
+        return $rows;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+
+    $out = array();
+
+    foreach ($rows as $row) {
+        $label = (string) $row['label'];
+
+        if ($row['kind'] === 'left') {
+            $id = pg_page_trouble_field_id($label);
+
+            if (isset($fields[$id])) {
+                $row['label'] = ws_change_answer_label($fields[$id]['label'], $fields[$id]['name']);
+            }
+
+            $label = rtrim($row['label'], ' :*');
+        }
+
+        $place = implode("\n", array($row['kind'], $row['area'], $row['role'], $row['url'], $label));
+
+        if (isset($out[$place])) {
+            $out[$place]['views'] += $row['views'];
+        } else {
+            $out[$place] = $row + array('place' => count($out));
+        }
+    }
+
+    // usort() keeps the order of equal rows only from PHP 8 on.
+    usort($out, function ($a, $b) {
+        return ($b['views'] - $a['views']) ?: ($a['place'] - $b['place']);
+    });
+
+    foreach ($out as $i => $row) {
+        unset($out[$i]['place']);
+    }
+
+    return $out;
+}
+
+/**
  * One page's elements visitors got stuck at in a period, most counted first:
  * the page views it was counted in and their share of all the page's views.
+ * A form left is named by its field's label, also where a system layout sent
+ * the field's number.
  *
  * @param int    $page_id
  * @param string $from   Y-m-d
@@ -298,16 +402,22 @@ function pg_page_trouble_page($page_id, $from, $to, $device, $views, $limit = PG
         return array();
     }
 
+    // Rows of one field may be joined below, so more than a small limit is read.
+    $limit = max(1, (int) $limit);
     $rows = db_items("SELECT kind, area, role, url, label, SUM(hits) AS views FROM page_click_daily"
         . " WHERE page_id = " . (int) $page_id . " AND kind IN ('rage', 'dead', 'left') AND " . $where
-        . " GROUP BY kind, area, role, url, label ORDER BY views DESC, kind, area, role, url, label LIMIT " . max(1, (int) $limit));
-    $out = array();
+        . " GROUP BY kind, area, role, url, label ORDER BY views DESC, kind, area, role, url, label LIMIT " . max(PG_PAGE_TROUBLE_ELEMENTS, $limit));
+    $rows = is_array($rows) ? $rows : array();
 
-    foreach (is_array($rows) ? $rows : array() as $row) {
-        $row['views'] = (int) $row['views'];
-        $row['share'] = pg_page_clicks_share($row['views'], $views);
-        $out[] = $row;
+    foreach ($rows as $i => $row) {
+        $rows[$i]['views'] = (int) $row['views'];
     }
 
-    return $out;
+    $rows = array_slice(pg_page_trouble_name_fields($rows, pg_page_trouble_field_labels($page_id, $rows)), 0, $limit);
+
+    foreach ($rows as $i => $row) {
+        $rows[$i]['share'] = pg_page_clicks_share($row['views'], $views);
+    }
+
+    return $rows;
 }

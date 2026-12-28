@@ -38,6 +38,22 @@ function test_volunteer_words_have_their_own_keys_in_turkish()
 	pg_assert_same('Gönüllü Ol', $map['Volunteer'] ?? null, 'the call to join');
 }
 
+// A pack without the two keys shows the plain word, and "Volunteer" is the
+// call to join there too.
+function test_volunteer_words_have_their_own_keys_in_every_pack()
+{
+	foreach (array(
+		'de' => array('Rolle', 'Ehrenamtliche Person'),
+		'es' => array('Rol', 'Voluntario'),
+		'fr' => array('Rôle', 'Bénévole'),
+	) as $language => $words) {
+		$map = pg_test_language_map($language);
+
+		pg_assert_same($words[0], $map['Role (of a volunteer)'] ?? null, $language . ': a volunteer\'s role');
+		pg_assert_same($words[1], $map['Volunteer (a person)'] ?? null, $language . ': a volunteer');
+	}
+}
+
 function test_volunteer_screens_read_their_own_keys()
 {
 	$role = volunteer_words_read('Role (of a volunteer)', 'Role');
@@ -64,7 +80,7 @@ function test_volunteer_screens_read_their_own_keys()
 function test_studio_volunteer_parts_read_the_role_of_a_volunteer()
 {
 	$role = volunteer_words_read('Role (of a volunteer)', 'Role');
-	$lists = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_order.php');
+	$lists = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_sources.php');
 	$parts = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
 	$editor = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$js = "_sdT('Role (of a volunteer)', null, 'Role')";

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function test_workspace_flow_assist_record_new_checklist_read()
 {
@@ -209,6 +210,43 @@ function test_workspace_flow_assist_record_new_drawer_undone()
 	pg_assert_true(strpos($html['foot'], 'data-ws-diff="open"') !== false);
 }
 
+// The answers and the files of a new record stand under their fields' labels,
+// without markup or a closing colon; the name where there is no label.
+function test_workspace_flow_assist_record_new_drawer_labels()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_API_PANEL', true);
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function ws_change_name_text($text) { return (string) $text; }
+function ws_assist_diff_correct_html() { return ''; }
+function db_value($sql) { return 'Blog'; }
+function db_item($sql) { return array('record_type' => 'record_new', 'record_id' => 0, 'status' => 'pending', 'fields' => ''); }
+function db_items($sql) { return array(
+	array('name' => 'title', 'label' => '<b>Heading</b>:'), array('name' => 'cover_image', 'label' => 'Cover &amp; <i>picture</i>:'), array('name' => 'plan', 'label' => '')); }
+require($pg_dir . '/includes/workspace/assist_record_new.php');
+$html = ws_assist_rn_diff(array(
+	'change_id' => 3, 'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
+	'may_apply' => false, 'may_dismiss' => false, 'may_correct' => false, 'title' => '', 'url' => '', 'open' => '', 'pictures' => array(),
+	'fields' => json_encode(array(
+		array('name' => 'form', 'to' => 7),
+		array('name' => 'answers', 'to' => array('title' => 'Spring')),
+		array('name' => 'files', 'to' => array('cover_image' => array('id' => 4, 'name' => 'a.jpg'), 'plan' => array('id' => 5, 'name' => 'b.pdf'), 'lost' => array('id' => 6, 'name' => 'c.pdf'))),
+	)),
+));
+preg_match_all('~<tr class="ws-fn-row"><td>(.*?)</td><td>(.*?)</td></tr>~', $html['body'], $rows);
+echo json_encode(array_combine($rows[2], $rows[1]));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('Spring' => 'Heading', 'a.jpg' => 'Cover &amp; picture', 'b.pdf' => 'plan', 'c.pdf' => 'lost'), $run);
+}
+
 // pg_submitted_form_delete() gives the names of the files deleted with the
 // record: an empty list is a record deleted with no file, not a failure.
 function test_workspace_flow_assist_record_new_taken_back_without_files()
@@ -312,4 +350,22 @@ function test_workspace_flow_assist_record_new_product_drawer_pictures()
 	$html = ws_assist_rn_diff_html($data, $change, array('name' => 'Name'), '');
 	pg_assert_contains('title="Size &lt;b&gt; &lt;M&gt;"', $html['head'], 'the title');
 	pg_assert_contains('<td>Size &lt;b&gt; &lt;M&gt;</td>', $html['body'], 'and its row');
+}
+
+// A canvas has no file until the record is made: the drawer still says that
+// the field gets it, under the field's label.
+function test_workspace_flow_assist_record_new_drawer_names_a_canvas()
+{
+	$data = array(
+		'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
+		'may_apply' => true, 'may_dismiss' => true, 'may_correct' => false, 'title' => '', 'url' => '', 'open' => 'Open',
+	);
+	$change = array('record_type' => 'record_new', 'record_id' => 0, 'status' => 'pending', 'fields' => json_encode(array(
+		array('name' => 'answers', 'from' => null, 'to' => array('title' => 'Winter care')),
+		array('name' => 'files', 'from' => null, 'to' => array('cover_image' => array('id' => 0, 'name' => '', 'new' => 1, 'canvas' => 'file:7374'), 'plan' => array('id' => 0, 'name' => '', 'new' => 1))),
+	)));
+	$html = ws_assist_rn_diff_html($data, $change, array('title' => 'Title', 'cover_image' => 'Cover', 'plan' => 'Plan'), 'Blog');
+
+	pg_assert_contains('<td>Cover</td><td>A canvas</td>', $html['body']);
+	pg_assert_same(false, strpos($html['body'], '<td>Plan</td>'), 'a field left empty has no row');
 }

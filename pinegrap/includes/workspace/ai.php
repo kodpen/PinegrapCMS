@@ -1826,8 +1826,9 @@ function ws_ai_test_site($row = array(), $set = null)
 /**
  * How many calls of the model a request has: an assistant's job its own
  * number, a list's for each record (assist_jobs.php), any other
- * WS_AI_MAX_STEPS; the rounds of look and mend (ai_look_rounds.php) and the
- * calls of its side reads (ai_side_read.php) come on top.
+ * WS_AI_MAX_STEPS; the rounds of look and mend (ai_look_rounds.php), the
+ * calls of its side reads (ai_side_read.php) and those the hint to make one
+ * chain was short of (ai_chain_apart.php) come on top.
  *
  * @param array $row
  * @param array $state
@@ -1836,7 +1837,7 @@ function ws_ai_test_site($row = array(), $set = null)
 function ws_ai_request_turns($row, $state)
 {
     return (((int) ($row['assist_job_id'] ?? 0) > 0) ? ws_assist_turns($row) : WS_AI_MAX_STEPS) + (int) ($state['look_turns'] ?? 0)
-        + (int) ($state['aside_turns'] ?? 0);
+        + (int) ($state['aside_turns'] ?? 0) + (int) ($state['chain_turns'] ?? 0);
 }
 
 /**
@@ -1850,6 +1851,13 @@ function ws_ai_step($row)
     $steps = (int) $row['ai_steps'];
 
     if ((int) $row['ai_attempts'] >= WS_AI_MAX_ATTEMPTS) {
+        // An answer sent back for one chain goes out as it was written.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
+
+        if (ws_ai_apart_answered($row, ws_ai_loop_sentence('unreachable'))) {
+            return 'done';
+        }
+
         // Reached and answered with an error each time: that is said.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
         $last = ws_ai_refusal_last();
@@ -1946,9 +1954,18 @@ function ws_ai_step($row)
         return 'done';
     }
 
-    // The last turn is an answer in words, with no tool to call.
+    // The last turn is an answer in words, with no tool to call. Cards that
+    // belong in one chain are told of first, and the turn keeps its tools.
     if ($steps >= $most - 1) {
-        return ws_ai_final($row, $state, $model);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
+        $apart = ws_ai_apart_told($row, $state, ws_ai_new_settle($row, $state)['proposals'], $steps);
+
+        if ($apart === '') {
+            return ws_ai_final($row, $state, $model);
+        }
+
+        $state['messages'][] = array('role' => 'user', 'content' => $apart);
+        $most = ws_ai_request_turns($row, $state);
     }
 
     // What the person wrote meanwhile (assistant_talk_added.php).
@@ -2145,6 +2162,7 @@ function ws_ai_step($row)
     // change or a drawing that is not there.
     $held = false;
     $unseen = false;
+    $chain_turns = (int) ($state['chain_turns'] ?? 0);
     $rules_for = ((int) ($row['assist_job_id'] ?? 0) > 0) ? 'job' : 'assistant';
 
     foreach ($kept as $index => $call) {
@@ -2232,7 +2250,8 @@ function ws_ai_step($row)
                 continue;
             }
 
-            if ($held && ($steps < $most - 2)) {
+            // The hint to make one chain brings the turns it needs along.
+            if ($held && (($steps < $most - 2) || ((int) ($state['chain_turns'] ?? 0) > $chain_turns))) {
                 $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A tool above answered with an error, a warning or a picture and faults to look at. Deal with that first, then call answer again.' . ws_ai_refused_told());
                 continue;
             }
@@ -2772,6 +2791,8 @@ function ws_ai_quota_close($row, $reason)
 {
     $state = json_decode((string) ($row['ai_state'] ?? ''), true);
     $text = ws_ai_written_answer($state);
+    // Or the one sent back for one chain (ws_ai_finish_answer()).
+    $text = ($text !== '') ? $text : (string) ($state['chain_apart']['answer'] ?? '');
 
     if ($text !== '') {
         $agreed = ws_ai_new_agreed($row, $state, $text);
@@ -2864,6 +2885,12 @@ function ws_ai_final($row, $state, $model)
         $text = pg_design_ai_channel_words($text);
     }
 
+    // An order's number inside a tag, where a side read looked at that order.
+    if (!empty($state['asides_done'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
+        $text = ws_answer_aside_numbers_said($row, $state, $text);
+    }
+
     $agreed = ws_ai_new_agreed($row, $state, $text, null, $settled);
     $result = ws_ai_deliver($row, $agreed['text'], $agreed['proposals']);
 
@@ -2899,6 +2926,12 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     $text = ws_ai_strip_text_calls($text);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
+
+    // An order's number inside a tag, where a side read looked at that order.
+    if (!empty($state['asides_done'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
+        $text = ws_answer_aside_numbers_said($row, $state, $text);
+    }
 
     // What a canvas, a live page or the open screen took is no proposal, and
     // a model may count it as one.
@@ -2986,8 +3019,10 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         $state['done_nudged'] = 1;
     } elseif ($room && (($denied = ws_ai_denied_told($row, $state, $text)) !== '')) {
         $result = array('ok' => false, 'error' => $denied);
-    } elseif ($room && (($apart = ws_ai_apart_told($row, $state, $settled['proposals'])) !== '')) {
+    } elseif (($apart = ws_ai_apart_told($row, $state, $settled['proposals'], $steps + 1)) !== '') {
+        // Given without room too: it adds the turns it is short of.
         $result = array('ok' => false, 'error' => $apart);
+        $state['chain_apart']['answer'] = $text;
     } elseif (($unkept !== '') && empty($state['cards_nudged']) && $room) {
         $result = array('ok' => false, 'error' => $unkept);
         $state['cards_nudged'] = 1;
@@ -3819,7 +3854,15 @@ function ws_ai_deliver($row, $text, $proposals)
         return ws_digest_ai_deliver($row, (string) $text);
     }
 
-    $text = ws_answer_tags_said(ws_ai_clean((string) $text), (int) $row['requested_by'], (int) $row['channel_id']);
+    $text = ws_ai_clean((string) $text);
+
+    // The Site keeper's words rest on what its run read (site_keeper_proof.php).
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+        $text = pg_user_id_is_keeper($row['requested_by']) ? ws_keeper_words_said($row, $text) : $text;
+    }
+
+    $text = ws_answer_tags_said($text, (int) $row['requested_by'], (int) $row['channel_id']);
     // A link to a screen the asker may not open, or a made-up panel
     // address, stays text (assistant_talk_screens.php).
     $text = ws_talk_screen_links_keep((int) $row['requested_by'], $text);
@@ -3977,7 +4020,7 @@ function ws_ai_deliver($row, $text, $proposals)
     if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_deliver')) {
         $wrong = ws_ai_pages_check($row, $pages);
 
-        return ($wrong !== '') ? array('ok' => false, 'error' => 'pages: ' . $wrong) : ws_assist_deliver($row, $text, $checked['rows'], $channel, $pages);
+        return ($wrong !== '') ? array('ok' => false, 'error' => 'pages: ' . $wrong) : ws_assist_deliver($row, $text, array_merge($checked['rows'], ws_ai_flow_rows($proposals)), $channel, $pages);
     }
 
     // Page changes are checked the same way, before anything is written.
@@ -4209,19 +4252,9 @@ function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value
         $known = in_array($tag . ':' . $id, $seen, true) || (($type === 'user') && in_array('user:' . $id, $seen, true));
 
         if (($id <= 0) || !$known) {
-            if ($type === 'mail_state') {
-                return 'Do not guess ids. Call list_mail first, then call propose_change again with the id it gives.';
-            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
 
-            if (isset(ws_ai_tw_scopes()[$type])) {
-                return 'Do not guess ids. Read the message first (read_channel, search_messages, or read_module decisions), then call propose_change again with its id.';
-            }
-
-            if ($type === 'own_plan') {
-                return 'Do not guess ids. Call read_my_plans first, then call propose_change again with the id it gives.';
-            }
-
-            return 'Do not guess ids. Call search_records first (for a product: type "product" and a word from its name), then call propose_change again with the id it gives.';
+            return ws_ai_kind_guessed($type, isset(ws_ai_kind_finders()[$type]) ? ws_ai_viewer((int) ($row['requested_by'] ?? 0)) : null);
         }
     }
 
@@ -4247,7 +4280,8 @@ function ws_ai_changes_count($changes)
     $count = 0;
 
     foreach ((array) $changes as $change) {
-        $count += max(1, count((array) ($change['chain'] ?? array())));
+        // Many records at once count row by row in an assistant's job.
+        $count += max(1, count((array) ($change['chain'] ?? array())), (int) ($change['count'] ?? 0));
     }
 
     return $count;
@@ -4303,7 +4337,9 @@ function ws_ai_propose_change($row, &$state, $args)
 
     // A new record of this answer, by its name: its fields are set while it
     // is proposed, and deleting it takes it out of the answer.
-    $named = (($id <= 0) && ((int) ($row['assist_job_id'] ?? 0) === 0)) ? ws_ai_new_asked($args) : '';
+    // A job proposes one new record of a kind, but tasks and their notes.
+    $several = ((int) ($row['assist_job_id'] ?? 0) === 0) || in_array($type, array('task', 'task_note'), true);
+    $named = (($id <= 0) && $several) ? ws_ai_new_asked($args) : '';
 
     if (($named !== '') && ($action === 'delete')) {
         return ws_ai_new_take_out($state, $named);
@@ -4333,6 +4369,12 @@ function ws_ai_propose_change($row, &$state, $args)
     }
 
     $refused = in_array($action, $types[$type]['actions'], true) ? '' : 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.';
+
+    // A kind that is only changed: where the record it means is found.
+    if (($refused !== '') && ($action === 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+        $refused .= isset(ws_ai_kind_finders()[$type]) ? ws_ai_kind_way_out($type, ws_ai_viewer((int) ($row['requested_by'] ?? 0))) : '';
+    }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
@@ -4384,11 +4426,11 @@ function ws_ai_propose_change($row, &$state, $args)
     $field = ws_ai_fields_lead($values, (array) ($types[$type]['required'] ?? array()));
     $value = $values[$field];
 
-    // Each new record of the answer has a key of its own. A job proposes one,
-    // and a person has one status and one set of quiet hours.
+    // Each new record of the answer has a key of its own; a person has one
+    // status and one set of quiet hours.
     $new = '';
 
-    if (($action === 'create') && ((int) ($row['assist_job_id'] ?? 0) === 0) && !in_array($type, array('own_status', 'own_quiet_hours'), true)) {
+    if (($action === 'create') && $several && !in_array($type, array('own_status', 'own_quiet_hours'), true)) {
         $picked = ws_ai_new_pick((array) ($state['proposals'] ?? array()), $type, $field, $value, $named, (array) ($types[$type]['required'] ?? array()), (string) ($state['new_last'][$type] ?? ''));
 
         if ($picked['error'] !== '') {
@@ -4597,13 +4639,21 @@ function ws_ai_propose_change($row, &$state, $args)
         $rest = 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ';
     }
 
+    // A change the job applies by itself waits for no person.
+    $applies = '';
+
+    if ($checked['ok'] && ((int) ($row['assist_job_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+        $applies = ws_assist_words_note($row, $type, $action, ($action === 'create') ? 0 : $id, array_keys((array) $change['fields']));
+    }
+
     return array(
         'ok'   => true,
     ) + ((empty($card) || $waits) ? array() : array('card' => $card, 'words' => ws_change_card_told_note($card))) + array(
         // One thing to do while a field is missing: the call that gives it.
-        'note' => !empty($waits) ? ($checked['ok'] ? '' : 'Not proposed yet: no card stands for it. ') . 'Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : ($checked['ok'] ? 'Proposed, not done: it is shown under your answer and the person who asked applies it. ' : 'Kept, not proposed yet: no card stands for it until the rest is given. ')
+        'note' => !empty($waits) ? ($checked['ok'] ? '' : 'Not proposed yet: no card stands for it. ') . 'Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : ($checked['ok'] ? (($applies !== '') ? $applies : 'Proposed, not done: it is shown under your answer and the person who asked applies it. ') : 'Kept, not proposed yet: no card stands for it until the rest is given. ')
             . $gone_told . $rest
-            . ($checked['ok'] ? 'Then call answer, saying that you propose it.' : '')
+            . ($checked['ok'] ? (($applies !== '') ? 'Then call answer, saying what you propose, neither that it is done nor that it waits.' : 'Then call answer, saying that you propose it.') : '')
             . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array(), $state, $key)
             . ws_ai_cover_told($type, $checked['ok'] ? $checked['rows'] : array())
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
@@ -4644,10 +4694,13 @@ function ws_ai_propose_bulk($row, &$state, $args)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
-    if (ws_ai_changes_count($state['proposals']['changes'] ?? array()) >= 10) {
-        $state['changes_over'] = 10;
+    // An assistant's job sets its own limit (assist_bulk.php).
+    $most = (int) ($state['changes_max'] ?? 10);
 
-        return array('error' => 'An answer takes at most 10 changes.');
+    if (ws_ai_changes_count($state['proposals']['changes'] ?? array()) >= $most) {
+        $state['changes_over'] = $most;
+
+        return array('error' => 'An answer takes at most ' . $most . ' changes.');
     }
 
     $asker = ws_ai_asker($row);
@@ -5204,7 +5257,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     $mail = function_exists('ws_mail_items_map') ? ws_mail_items_map(array_merge($rows, $decided)) : array();
 
     $out = array();
-    $out[] = 'Channel: #' . $channel['name'] . ' (' . $channel['kind'] . ', <#channel:' . (int) $channel['id'] . '>)';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    $out[] = 'Channel: #' . $channel['name'] . ' (' . ws_ai_public_told($channel) . ', <#channel:' . (int) $channel['id'] . '>)';
 
     if (trim((string) ($channel['topic'] ?? '')) !== '') {
         $out[] = 'Topic: ' . ws_ai_text($viewer, (string) $channel['topic'], $refs, 300);
@@ -6485,8 +6539,10 @@ function ws_ai_start($row)
     // A flow's assistant job: its brief and nothing of a channel
     // (assist_jobs.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+
         return function_exists('ws_assist_start')
-            ? ws_assist_start($row, $asker)
+            ? ws_assist_words_started($row, ws_assist_start($row, $asker))
             : array('ok' => false, 'error' => lang('The job is no longer open.'), 'state' => null);
     }
 
@@ -6862,20 +6918,12 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_runs_ai_tools($tool, ws_runs_ai_flows_offered($row, $asker), ws_runs_ai_waiting_offered($row, $asker)));
 
     if ($proposes) {
-        $tools[] = $tool('propose_task', 'Propose one task whole in one call, only when the request asks for tasks. It is shown under your answer and opened with one click.', array(
-            'title'       => array('type' => 'string'),
-            'description' => array('type' => 'string'),
-            'assignees'   => array('type' => 'array', 'items' => array('type' => 'integer'), 'description' => 'User ids from the list of people.'),
-            'due_date'    => array('type' => 'string', 'description' => 'YYYY-MM-DD'),
-            'priority'    => array('type' => 'string', 'enum' => array('low', 'normal', 'high', 'urgent')),
-        ) + ws_ai_task_whole_params() + ws_ai_new_params($talk), array('title'));
+        $tools[] = ws_ai_task_tool($tool, $talk);
 
         // A scheduled action, drafted from a sentence the way its form is
         // (scheduled_draft.php), waits under the answer to be saved.
         if (function_exists('ws_scheduled_draft_ai_offered') && ws_scheduled_draft_ai_offered($row, $asker)) {
-            $tools[] = $tool('propose_scheduled_action', 'Draft a scheduled action, only when the request asks for something to be done later on its own, again and again, or whenever something happens. It is drafted from the sentence as a flow and waits under your answer; the person who asked opens it on the Flows canvas and publishes it. Such a request reads like "every Monday at 9...", "when a task moves to Waiting..." or "remind the team tomorrow at 10": a scheduled action, not a task. Call it once for each action (at most ' . WS_SCHEDULED_DRAFT_PER_ANSWER . ') with the request as one complete sentence. Never write that it is scheduled or set up.', array(
-                'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names, and an amount with its currency exactly as the person wrote it.'),
-            ), array('sentence'));
+            $tools[] = ws_scheduled_draft_ai_tool($tool);
         }
 
         // A flow, drafted from the boxes the catalogue offers (flow_draft.php),
@@ -6911,27 +6959,7 @@ function ws_ai_tools($row)
     if ($proposes) {
         if (function_exists('ws_bulk_ready') && ws_bulk_ready()) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
-            $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows), or one job for many orders (invoice, delivery note, label, shipped) or a payment reminder to several ERP accounts or all overdue: a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
-                'type'        => array('type' => 'string', 'enum' => array_values(array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types())))),
-                'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
-                'rows'        => array('type' => 'string', 'description' => 'A JSON list of objects. create: one per new record, of the fields a new one takes (a product: name is the Product ID / SKU, product_name the Product Name, price in minor units, images or placeholder: true); at most ' . WS_BULK_CREATE_MAX . ' products or ' . WS_BULK_SETS_MAX . ' of variant_set. pictures (type product, action update): {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '. picture_texts (the same): {"id", "image_alts"}.'),
-                'filter'      => array('type' => 'string', 'description' => 'type task: which tasks, a JSON object of person, channel_id, department_id, status, from, to, label, column, priority, search. type order: which orders, a JSON object of status, from, to, paid.'),
-                'fields'      => array('type' => 'string', 'description' => 'type task or plan_item, operation set: a JSON object of field => value, in place of field and value.'),
-                'from'        => array('type' => 'integer', 'description' => 'hand_over: the user id of who has the tasks.'),
-                'scope'       => array('type' => 'string', 'enum' => array('all', 'group', 'search', 'ids')),
-                'group_id'    => array('type' => 'integer', 'description' => 'For scope group: a product group id.'),
-                'search'      => array('type' => 'string', 'description' => 'For scope search: a word.'),
-                'ids'         => array('type' => 'string', 'description' => 'For scope ids: record ids separated by commas.'),
-                'only_these'  => array('type' => 'boolean', 'description' => 'With ids that are a page of a cut search: the person meant these alone.'),
-                'only_empty'  => array('type' => 'string', 'description' => 'A text field the records must have empty, to fill in only the missing ones.'),
-                'field'       => array('type' => 'string', 'description' => 'The field to change; for generate up to three text fields separated by commas.'),
-                'operation'   => array('type' => 'string', 'enum' => array_merge(array_keys(ws_bulk_operations()), array('hand_over'))),
-                'value'       => array('type' => 'string', 'description' => 'set: the value; percent: such as 50 or -10; add: the amount (money in minor units); pictures: add or replace; hand_over: the user id of who takes the tasks; run: invoice, waybill, label, ship, with commas between; erp_account: remind.'),
-                'instruction' => array('type' => 'string', 'description' => 'generate: what to write for each record.'),
-                'values'      => array('type' => 'string', 'description' => 'values: a JSON object of record id => new value.'),
-                'round'       => array('type' => 'string', 'enum' => array('', 'whole'), 'description' => 'whole rounds money to whole units.'),
-                'reason'      => array('type' => 'string', 'description' => ws_ai_reason_told()),
-            ) + $currency, array('type', 'action'));
+            $tools[] = ws_bulk_ai_tool($tool, $currency);
             $tools[count($tools) - 1] = ws_ai_tool_told($tools[count($tools) - 1], $asker ? ws_bulk_guide($asker, isset($row['change_kinds']) ? ws_ai_change_kinds_bulk($row['change_kinds']) : null) : '');
 
             // A folder's pictures paired with products, for the card that
@@ -6941,10 +6969,7 @@ function ws_ai_tools($row)
             }
         }
 
-        $tools[] = $tool('add_task_note', 'Add a dated note to an existing task, only when the request asks in so many words for a note on that task.', array(
-            'task_id' => array('type' => 'integer'),
-            'text'    => array('type' => 'string'),
-        ), array('task_id', 'text'));
+        $tools[] = ws_ai_task_note_tool($tool);
     }
 
     if (!$note && !$task) {
@@ -7114,7 +7139,7 @@ function ws_ai_tool_groups()
         'module' => ws_ai_module_reads_group(),
         'report' => array(
             'tools' => array('read_report'),
-            'about' => 'read the figures of the site\'s reports (sales, visitors, sources...)',
+            'about' => 'read the figures of the site\'s reports (sales, visitors, sources, addresses not found...)',
             'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
         ),
         'site' => ws_ai_reads_group(),
@@ -7267,7 +7292,7 @@ function ws_ai_load_tools_tool($left, $groups = null)
     $named = array();
 
     foreach ($left as $key => $names) {
-        $named[] = implode(', ', $names) . ' (' . $groups[$key]['about'] . ')';
+        $named[] = implode(', ', $names) . (($groups[$key]['about'] !== '') ? ' (' . $groups[$key]['about'] . ')' : '');
     }
 
     return array('type' => 'function', 'function' => array(
@@ -7494,7 +7519,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         $done = function_exists('ws_assist_tool_run') ? ws_assist_tool_run($row, $state, $name, $args) : array('error' => 'The job is no longer open.');
 
         if ($done !== null) {
-            return $done;
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
+
+            // The order a read invoice waits for may be proposed as well.
+            return ($name === 'read_record') ? ws_ai_rt_seen($state, $done) : $done;
         }
     }
 
@@ -7737,7 +7765,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $query = trim(mb_substr((string) ($args['query'] ?? ''), 0, 100));
 
             if (($type !== 'all') && ($type !== 'user') && !isset($readable[$type])) {
-                return array('error' => 'Records of that kind cannot be read here.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+                return array('error' => ws_ai_kind_not_read($type, $asker));
             }
 
             if (($type === 'all') && (pg_search_text_length($query) < 2)) {
@@ -7817,6 +7847,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
                 $present = ws_ai_money_record($tag[1], ws_ai_record_present($asker, $tag[1], (int) $tag[2]));
 
+                if (isset($present['repeats'])) {
+                    $found[$index]['repeats'] = $present['repeats'];
+                }
+
                 if (!empty($present['fields'])) {
                     $details = array();
 
@@ -7848,7 +7882,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $type = strtolower(trim((string) ($args['type'] ?? '')));
 
             if (!isset($readable[$type])) {
-                return array('error' => 'Records of that kind cannot be read here.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+                return array('error' => ws_ai_kind_not_read($type, $asker));
             }
 
             // What an answer leaves out is named (ai_record_note.php).
@@ -7864,6 +7900,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
             if (empty($present['error'])) {
                 ws_ai_seen_add($state, '<#' . $type . ':' . (int) ($args['id'] ?? 0) . '>');
+                // And the order an invoice waits for.
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
+                ws_ai_rt_seen($state, $present);
             }
 
             if (in_array($type, array('order', 'erp_quote'), true)) {
@@ -8091,9 +8130,11 @@ function ws_ai_task_words($asker, $task, $refs = null)
  * @param array  $asker
  * @param string $type
  * @param int    $id
+ * @param array|null $scopes the permissions of the key that reads for Claude; null for
+ *                           Pinegrap AI's own tools
  * @return array
  */
-function ws_ai_record_present($asker, $type, $id)
+function ws_ai_record_present($asker, $type, $id, $scopes = null)
 {
     // A kind of change and the tag it is shown with may be named apart
     // (user / user_account): the tag is read, the kind's fields shown.
@@ -8190,6 +8231,13 @@ function ws_ai_record_present($asker, $type, $id)
 
             $out['fields'] = $fields;
 
+            // The start and the end of a repeating event are its first date's.
+            if ($change_type === 'calendar_event') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
+                $repeats = ws_event_repeats_told(array($record));
+                $out += $repeats ? array('repeats' => reset($repeats)) : array();
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
             $out += ws_plain_fields_told($change_type, $record);
 
@@ -8198,6 +8246,12 @@ function ws_ai_record_present($asker, $type, $id)
             if ($change_type === 'page') {
                 $out += ws_ai_page_open_to(ws_change_page_access($record));
             }
+        }
+
+        // Whose payment an invoice's is.
+        if ($record && ($change_type === 'erp_invoice')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+            $out += ws_erp_payment_record_told($record, $asker, $scopes);
         }
     }
 

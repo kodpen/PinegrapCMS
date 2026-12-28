@@ -245,7 +245,7 @@ function ws_proposal_closed_change($changes, $types)
             return $index;
         }
 
-        if (isset($types[$type]) && (((string) $types[$type]['tag'] === 'user_account') || in_array($type, array('setting', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record'), true))) {
+        if (isset($types[$type]) && (((string) $types[$type]['tag'] === 'user_account') || in_array($type, array('setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record'), true))) {
             return $index;
         }
     }
