@@ -178,3 +178,23 @@ function test_assistant_screen_fill_hand_rows_drawn_again()
 		pg_assert_same('1 20', $got);
 	}
 }
+
+// Undo puts back a field that is on a part of the screen the person has
+// left since, a tab for one.
+function test_assistant_screen_fill_hand_undo_off_the_screen()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old"), b = P.field("b", "b0"), gone = P.field("gone", "g0");
+		const item = P.fill(P.look(), [["a", "AI"], ["b", "B"], ["gone", "G"]]);
+		await P.done(item);
+		a.setAttribute("data-gone", "");
+		gone.remove();
+		return {card: await P.undo(item), now: [a.value, b.value]};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('old', 'b0'), $got['now']);
+	pg_assert_true(substr($got['card'], -strlen('STUCK gone')) === 'STUCK gone', 'only what is no longer on the page: ' . $got['card']);
+}

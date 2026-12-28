@@ -1434,7 +1434,7 @@
                 return;
             }
             window.setTimeout(function () {
-                var refs = known(job.column, job.els);
+                var refs = filled(job);
 
                 Object.keys(job.marks).forEach(function (key) {
                     if (!refs[key] || !same(raw(refs[key]), job.after[key])) {
@@ -1765,6 +1765,10 @@
             job.also.forEach(function (key) {
                 job.labels[key] = labelOf(now[key].el, now[key].type);
             });
+            job.refs = {};
+            Object.keys(got).concat(job.also).forEach(function (key) {
+                job.refs[key] = now[key];
+            });
             job.marks = {};
             job.rows.forEach(function (row) {
                 var tag = mark(now[row.key], fill.words);
@@ -1803,11 +1807,26 @@
         return one ? (one.label || one.key) : key;
     }
 
+    // The page's fields for a written fill: those on the screen, and those
+    // it changed that stand on a part the person has left since (a tab, a
+    // folded part), which are still saved with the form.
+    function filled(job) {
+        var now = known(job.column, job.els);
+
+        Object.keys(job.refs).forEach(function (key) {
+            if (!now[key] && job.refs[key].el.isConnected) {
+                now[key] = job.refs[key];
+            }
+        });
+
+        return now;
+    }
+
     // The old values back, each field the fill or its followers changed;
     // one the person changed since keeps theirs.
     function undo(job) {
         var column = job.column;
-        var refs = known(column, job.els);
+        var refs = filled(job);
         var look = looks[job.fill.look];
         var mine = job.rows.map(function (row) {
             return row.key;
@@ -1844,14 +1863,14 @@
         }
 
         function back() {
-            var now = known(column, job.els);
+            var now = filled(job);
 
             heed(now);
 
             return each(keys.filter(function (key) {
                 return now[key] && !same(raw(now[key]), theirs.hasOwnProperty(key) ? theirs[key] : job.before[key]);
             }), function (key) {
-                var ref = known(column, job.els)[key];
+                var ref = filled(job)[key];
 
                 if (ref) {
                     var one = {};
@@ -1869,7 +1888,7 @@
         }
 
         function lost() {
-            var now = known(column, job.els);
+            var now = filled(job);
 
             return Object.keys(theirs).filter(function (key) {
                 return !now[key] || !same(raw(now[key]), theirs[key]);
@@ -1885,7 +1904,7 @@
             }
 
             return each(keys.filter(function (key) {
-                return !theirs.hasOwnProperty(key) && ["select", "multi", "radio", "checkbox", "picker"].indexOf((known(column, job.els)[key] || {}).type) >= 0;
+                return !theirs.hasOwnProperty(key) && ["select", "multi", "radio", "checkbox", "picker"].indexOf((filled(job)[key] || {}).type) >= 0;
             }), function (key) {
                 var before = lost();
 
@@ -1908,7 +1927,7 @@
 
         // Twice: a list's old value waits for the field that fills the list.
         return back().then(back).then(keepNeeded).then(function () {
-            var now = known(column, job.els);
+            var now = filled(job);
 
             heed(now);
             keys.forEach(function (key) {
