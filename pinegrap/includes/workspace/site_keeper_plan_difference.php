@@ -103,8 +103,10 @@ function ws_keeper_plan_difference($old, $new)
         if (!$was) {
             $say('duty', $duty);
 
-            if ($duty['outside_texts']) {
-                $say('outside_texts', $duty);
+            foreach (array('after_web', 'outside_texts') as $key) {
+                if ($duty[$key]) {
+                    $say($key, $duty);
+                }
             }
 
             foreach ($duty['alone'] as $entry) {
@@ -136,7 +138,7 @@ function ws_keeper_plan_difference($old, $new)
             }
         }
 
-        foreach (array('publish', 'outside_texts', 'web_search') as $key) {
+        foreach (array('publish', 'after_web', 'outside_texts', 'web_search') as $key) {
             if ($duty[$key] && !$was[$key]) {
                 $say($key, $duty);
             }
@@ -188,7 +190,7 @@ function ws_keeper_named($about)
 {
     $about = (string) $about;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
-    $own = array('publish' => lang('Publishing'), 'outside_texts' => lang('May change the site, answer and publish after reading from outside'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search')) + ws_watch_labels();
+    $own = array('publish' => lang('Publishing'), 'after_web' => lang('Publishes after reading the web'), 'outside_texts' => lang('May change the site, answer and publish after reading from outside'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search')) + ws_watch_labels();
 
     if (isset($own[$about])) {
         return $own[$about];
@@ -377,6 +379,9 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
 
         case 'publish':
             return lang('It may publish');
+
+        case 'after_web':
+            return lang('It may publish what it wrote itself, also after reading the web');
 
         case 'outside_texts':
             return lang('May change the site, answer and publish after reading from outside');

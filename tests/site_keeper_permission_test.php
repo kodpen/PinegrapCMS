@@ -407,7 +407,7 @@ function ws_keeper_plan_cut($plan, $holder) { return $plan; }
 function ws_keeper_holder($viewer, $lists) { return array(); }
 function ws_keeper_duty($duty) { return $duty; }
 function ws_keeper_plan_cut_new($allowed, $plan, $holder) { return $plan; }
-function plan($key, $more = array()) { return $more + array('assistant' => 'ai', 'report_to' => array('o@example.com'), 'report_channel' => 5, 'duties' => array(array('key' => $key, 'can' => false, 'areas' => array(), 'tier3' => array(), 'alone' => array(), 'reads' => array(), 'web' => array(), 'publish' => false, 'outside_texts' => false, 'notes' => array(), 'web_search' => false, 'mcp' => array(), 'wakes' => array()))); }
+function plan($key, $more = array()) { return $more + array('assistant' => 'ai', 'report_to' => array('o@example.com'), 'report_channel' => 5, 'duties' => array(array('key' => $key, 'can' => false, 'areas' => array(), 'tier3' => array(), 'alone' => array(), 'reads' => array(), 'web' => array(), 'publish' => false, 'after_web' => false, 'outside_texts' => false, 'notes' => array(), 'web_search' => false, 'mcp' => array(), 'wakes' => array()))); }
 function keys_allowed() { $plan = ws_keeper_permission(ws_site_keeper())['allowed']; return $plan ? array_column($plan['duties'], 'key') : null; }
 PHP
 	. "\n" . $source('site_keeper.php') . "\n" . $source('site_keeper_permission.php')

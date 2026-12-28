@@ -33,7 +33,7 @@ define('WS_KEEPER_HISTORY_SHOWN', 20);
  */
 function ws_keeper_kept_acts($duty)
 {
-    return array_merge(array_keys($duty['areas'], 'apply', true), $duty['publish'] ? array('publish') : array(), $duty['tier3'], $duty['outside_texts'] ? array('outside_texts') : array());
+    return array_merge(array_keys($duty['areas'], 'apply', true), $duty['publish'] ? array('publish') : array(), $duty['after_web'] ? array('after_web') : array(), $duty['tier3'], $duty['outside_texts'] ? array('outside_texts') : array());
 }
 
 /**
@@ -143,6 +143,7 @@ function ws_keeper_history_text($viewer, $item, $went)
             break;
 
         case 'publish':
+        case 'after_web':
         case 'outside_texts':
         case 'web_search':
             $text = ws_keeper_named($item['code']);

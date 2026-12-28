@@ -306,6 +306,8 @@ function ws_keeper_duty($duty)
         'areas'   => array(),
         'scope'   => ws_assist_scope_normalize($duty['scope'] ?? null),
         'publish' => (($duty['publish'] ?? null) === true),
+        // Its own articles and pages, also after the web (site_keeper_after_web.php).
+        'after_web' => (($duty['after_web'] ?? null) === true),
         // Turned on by a person alone (ws_keeper_plan_switched()).
         'outside_texts' => (($duty['outside_texts'] ?? null) === true),
         'tier3'   => $list('tier3', 100, 120),
@@ -616,13 +618,20 @@ function ws_keeper_duty_settle($duty, $names)
         $duty['notes'][] = array('code' => 'idle', 'about' => 'publish');
     }
 
+    if ($duty['after_web'] && (($duty['areas']['page_new'] ?? '') !== 'apply') && (($duty['areas']['records'] ?? '') !== 'apply')) {
+        $duty['after_web'] = false;
+        $duty['notes'][] = array('code' => 'idle', 'about' => 'after_web');
+    }
+
     if ($duty['outside_texts'] && !in_array('apply', $duty['areas'], true)) {
         $duty['outside_texts'] = false;
         $duty['notes'][] = array('code' => 'idle', 'about' => 'outside_texts');
     }
 
     $duty['scope'] = array_intersect_key($duty['scope'], array_flip($changes));
-    $duty['because'] = array_intersect_key($duty['because'], array_flip(array_merge(array_keys($duty['areas'], 'apply', true), $duty['tier3'], $duty['publish'] ? array('publish') : array())));
+    $duty['because'] = array_intersect_key($duty['because'], array_flip(array_merge(array_keys($duty['areas'], 'apply', true), $duty['tier3'], array_filter(array('publish', 'after_web'), function ($key) use ($duty) {
+        return $duty[$key];
+    }))));
 
     if ($duty['can'] && empty($duty['wakes'])) {
         $duty['can'] = false;
@@ -779,17 +788,21 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         $scope += array($area => $kept);
     }
 
-    $publish = false;
+    $given = array('publish' => false, 'after_web' => false);
 
-    if (!empty($entry['publish'])) {
-        $publish = ws_keeper_words_stand(is_array($entry['publish']) ? ($entry['publish']['words'] ?? '') : '', $text);
+    foreach (array_keys($given) as $key) {
+        if (!empty($entry[$key])) {
+            $given[$key] = ws_keeper_words_stand(is_array($entry[$key]) ? ($entry[$key]['words'] ?? '') : '', $text);
 
-        if ($publish) {
-            $because['publish'] = $entry['publish']['words'];
-        } else {
-            $note('words', 'publish');
+            if ($given[$key]) {
+                $because[$key] = $entry[$key]['words'];
+            } else {
+                $note('words', $key);
+            }
         }
     }
+
+    list('publish' => $publish, 'after_web' => $after_web) = $given;
 
     if (!empty($entry['outside_texts'])) {
         $note('person', 'outside_texts');
@@ -927,7 +940,7 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
 
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
-        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
+        'publish' => $publish, 'after_web' => $after_web, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
         'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads, 'alone' => $alone,
         'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
     ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
@@ -995,7 +1008,7 @@ function ws_keeper_plan_cut($plan, $holder)
 
         $duty['wakes'] = array_values($duty['wakes']);
 
-        foreach (array('publish' => array('publish', false), 'web' => array('web', array()), 'web_search' => array('search', false)) as $key => $right) {
+        foreach (array('publish' => array('publish', false), 'after_web' => array(isset($holder['after_web']) ? 'after_web' : 'publish', false), 'web' => array('web', array()), 'web_search' => array('search', false)) as $key => $right) {
             if (!empty($duty[$key]) && empty($holder[$right[0]])) {
                 $duty[$key] = $right[1];
                 $note($key);

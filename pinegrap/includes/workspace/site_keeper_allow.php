@@ -123,6 +123,11 @@ function ws_keeper_allow_changes_html($duty)
             $quoted($name, $delete ? lang('I delete without asking you; what I delete goes to the Recycle Bin.') : lang('I make this change without asking you. It weighs more than others.')), true, ' data-off="tier3" data-name="' . h($name) . '"', true);
     }
 
+    if ($duty['after_web']) {
+        $rows .= ws_keeper_allow_switch_html($id . 'after-web', 'amber', 'bi-newspaper', ws_keeper_named('after_web'),
+            $quoted('after_web', lang('I put the articles and pages I wrote myself on the site without asking you, also when I read the web for them. Nobody has read them before. Off: they wait for you.')), true, ' data-off="after_web"', true);
+    }
+
     $person = ws_keeper_person_switch($duty);
 
     return $rows . ($person ? ws_keeper_allow_switch_html($id . 'outside', 'amber', 'bi-chat-left-quote', $person['label'], $person['help'], $person['on'], ' data-on="' . h($person['key']) . '"', true) : '');
