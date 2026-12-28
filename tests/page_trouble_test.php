@@ -590,6 +590,18 @@ function test_page_trouble_script_asks_both_copies_of_jquery()
 	pg_assert_same('nothing', $out);
 }
 
+// Safari gives a box, a slider or a file button no focus when it is clicked.
+function test_page_trouble_script_counts_a_box_that_took_no_focus()
+{
+	$out = page_trouble_test_run(page_trouble_test_form() . ' phone.type = "checkbox"; phone.checked = true; doc.activeElement = null; listeners.dinput[0]({ target: phone, isTrusted: true }); away(); out = [beacons[0].f.ct || null];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Phone'), array_column(json_decode((string) $out[0], true)['f'] ?? array(), 3));
+}
+
 // The script and the server hold the same lines: what one sends the other reads.
 function test_page_trouble_server_reads_what_the_script_sends()
 {

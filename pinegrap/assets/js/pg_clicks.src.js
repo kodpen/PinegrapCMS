@@ -614,7 +614,10 @@
         var el = event.target;
         var form = el && el.form;
 
-        if (!form || (event.isTrusted === false) || (doc.activeElement !== el) || (String(form.method).toLowerCase() !== 'post') || leftOut(el)) {
+        // A field the browser filled is not the one the visitor is in. A box,
+        // a slider or a file is only ever set by hand, and Safari gives it no
+        // focus.
+        if (!form || (event.isTrusted === false) || ((doc.activeElement !== el) && !/^(checkbox|radio|range|file)$/.test(el.type)) || (String(form.method).toLowerCase() !== 'post') || leftOut(el)) {
             return;
         }
 
