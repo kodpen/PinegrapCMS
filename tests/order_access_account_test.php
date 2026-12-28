@@ -404,3 +404,18 @@ function test_order_access_refunded_product_says_so()
 	pg_assert_same(false, isset($texts[2]), 'the course that is kept');
 	pg_assert_contains(h(lang('This order was cancelled.')), pg_order_access_receipt_texts($lines, array(), true, array(), $refunded)[1]);
 }
+
+// Purchased Access lists what is still bought: the extra month that was
+// refunded is not, though the course it belongs to keeps the folder open.
+function test_order_access_bought_leaves_refunded_lines_out()
+{
+	$line = function ($order, $item, $quantity) {
+		return array('order_id' => (string) $order, 'order_item_id' => (string) $item, 'line_id' => (string) $item, 'quantity' => (string) $quantity);
+	};
+
+	$kept = pg_order_access_lines_kept(
+		array($line(1, 10, 1), $line(2, 20, 1), $line(2, 21, 2), $line(3, 30, 1)),
+		array(1 => array(), 2 => array(20 => 1, 21 => 1)));
+
+	pg_assert_same(array('10', '21', '30'), array_column($kept, 'line_id'));
+}

@@ -1010,7 +1010,7 @@ function pg_order_access_order_link_html($order_number, $order_url)
 
 /**
  * What the account page lists of the access an account bought: the products
- * of its orders whose folder it holds, with the last day, then what waits
+ * of its orders not refunded whose folder it holds, with the last day, then what waits
  * for its payment, and what it bought on pre-order that is not out, with the
  * day it opens.
  *
@@ -1029,7 +1029,10 @@ function pg_order_access_bought($user_id, $today)
             products.id,
             " . pg_order_line_title_sql() . " AS name,
             aclfolder.expiration_date,
-            MAX(order_items.id) AS line_id
+            order_items.id AS line_id,
+            order_items.order_id,
+            order_items.id AS order_item_id,
+            order_items.quantity
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
@@ -1040,14 +1043,39 @@ function pg_order_access_bought($user_id, $today)
             AND (products.grant_private_access = '1')
             AND (products.private_folder > 0)
             AND (aclfolder.aclfolder_rights = 1)" . pg_order_gave_sql() . pg_preorder_access_open_sql() . "
-        GROUP BY products.id, " . pg_order_line_title_sql() . ", aclfolder.expiration_date
         ORDER BY name ASC, products.id ASC");
-    $rows = pg_order_access_newest_names(is_array($rows) ? $rows : array());
+    $rows = is_array($rows) ? $rows : array();
+    $returned = array();
+
+    foreach ($rows as $row) {
+        $order_id = (int) $row['order_id'];
+
+        if (!isset($returned[$order_id])) {
+            $returned[$order_id] = pg_credit_points_order_refunded($order_id)['returned'];
+        }
+    }
+
+    $rows = pg_order_access_newest_names(pg_order_access_lines_kept($rows, $returned));
 
     return array_merge(
         pg_order_access_bought_rows($rows, $today),
         pg_order_paid_access_bought_rows($user_id),
         pg_preorder_bought_rows($user_id, $today));
+}
+
+/**
+ * The lines that still hold a unit once their orders' refunds are counted.
+ * Pure.
+ *
+ * @param array $lines    rows with order_id, order_item_id and quantity
+ * @param array $returned order id => (order item id => quantity refunded)
+ * @return array
+ */
+function pg_order_access_lines_kept(array $lines, array $returned)
+{
+    return array_values(array_filter($lines, function ($line) use ($returned) {
+        return (int) pg_order_folder_access_held(array($line), $returned[(int) $line['order_id']] ?? array())[0]['quantity'] > 0;
+    }));
 }
 
 /**

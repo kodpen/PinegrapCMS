@@ -19,7 +19,7 @@ module: order_access_account
 - A private file says the same (`bought-access-shown.md`).
 
 ## Where does the buyer see the last day?
-- My Account, "Purchased Access" (`pg_order_access_bought()`, variable `bought_access` of the page's layout): each product with "Open until", "Ended on" or "No end date". The starter site's layout (`layouts/971.php`) prints it too; a site's own saved layout only when it uses the variable. The Account widget prints it by itself (`pg_acct_place_bought_access()`, #18621).
+- My Account, "Purchased Access" (`pg_order_access_bought()`, variable `bought_access` of the page's layout): each product with "Open until", "Ended on" or "No end date". A line refunded in full is not listed, though another purchase keeps the folder open (#22977). The starter site's layout (`layouts/971.php`) prints it too; a site's own saved layout only when it uses the variable. The Account widget prints it by itself (`pg_acct_place_bought_access()`, #18621).
 
 Tests: `tests/order_access_account_test.php`.
 
