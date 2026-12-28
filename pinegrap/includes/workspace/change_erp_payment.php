@@ -88,11 +88,12 @@ function ws_erp_payment_order_refusal($invoice, $names)
  * (ws_erp_payment_order_refusal()) and asks for no till. The note stands once
  * beside the rows, for the model, so not translated.
  *
- * @param array $body  one invoice, or data with one or a list of them
- * @param bool  $order the asker may propose a change of an order
+ * @param array  $body  one invoice, or data with one or a list of them
+ * @param bool   $order the asker may propose a change of an order
+ * @param string $way   who reads it (ws_erp_payment_waiting_note())
  * @return array
  */
-function ws_erp_payment_orders_told($body, $order)
+function ws_erp_payment_orders_told($body, $order, $way = 'tool')
 {
     $one = !isset($body['data']) || !is_array($body['data']);
     $single = $one || isset($body['data']['id']);
@@ -126,9 +127,50 @@ function ws_erp_payment_orders_told($body, $order)
 
     $body = $one ? $rows[0] : array('data' => $single ? $rows[0] : $rows) + $body;
 
-    return array('order_waiting_note' => 'The order of an invoice with order_waiting waits for its payment, which is recorded on the order and never on the invoice: do not ask which till or bank account it went to. '
-        . ($order ? 'Told that it was paid, propose it at once with propose_change: type order, the id in order_waiting, action paid, no field.'
-            : 'The person who asked may not change orders: say that somebody with the right to orders records it on the order\'s screen.')) + $body;
+    return array('order_waiting_note' => ws_erp_payment_waiting_note($order, $way)) + $body;
+}
+
+/**
+ * What an assistant is to do with an invoice whose order waits for its
+ * payment. For the model, so not translated. Pure.
+ *
+ * @param bool   $order the asker may propose a change of an order
+ * @param string $way   tool: it proposes with propose_change; answer: with the
+ *                      changes of its answer (Claude); turn: its turn changes
+ *                      the invoice alone, so it proposes no order
+ * @return string
+ */
+function ws_erp_payment_waiting_note($order, $way = 'tool')
+{
+    $note = 'The order of an invoice with order_waiting waits for its payment, which is recorded on the order and never on the invoice: do not ask which till or bank account it went to. ';
+
+    if (!$order) {
+        return $note . 'The person who asked may not change orders: say that somebody with the right to orders records it on the order\'s screen.';
+    }
+
+    if ($way === 'turn') {
+        return $note . 'This turn changes no order: say that the payment is recorded on the order\'s screen.';
+    }
+
+    return $note . 'Told that it was paid, propose it at once ' . (($way === 'answer') ? 'among the changes of your answer' : 'with propose_change') . ': type order, the id in order_waiting, action paid, no field.';
+}
+
+/**
+ * What a read of one invoice adds to it: order_waiting and its note
+ * (ws_erp_payment_orders_told()), nothing where no payment is waited for.
+ *
+ * @param array      $invoice the erp_invoices row
+ * @param array      $asker   ws_ai_viewer()
+ * @param array|null $scopes  the permissions of the key that reads for Claude;
+ *                            null for Pinegrap AI's own tools
+ * @return array
+ */
+function ws_erp_payment_record_told($invoice, $asker, $scopes = null)
+{
+    $order = ws_change_allowed($asker, 'order')
+        && (($scopes === null) ? isset(ws_ai_readable_types($asker)['order']) : in_array(ws_ai_type_scope('order'), $scopes, true));
+
+    return array_intersect_key(ws_erp_payment_orders_told($invoice, $order, ($scopes === null) ? 'tool' : 'answer'), array('order_waiting' => true, 'order_waiting_note' => true));
 }
 
 /**
