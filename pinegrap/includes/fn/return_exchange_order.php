@@ -67,7 +67,7 @@ function pg_return_exchange_order_price(array $sale, array $wanted, array $earli
         $charged = max(0, min($gross, $net + $gross - (int) $line['price'] * $quantity));
 
         $on = function ($amount) use ($rate, $step, $include) {
-            return $include ? (int) pg_tax_inside($amount, $rate, $step) : (int) pg_round_to_step((int) round($amount * $rate / 100), $step);
+            return $include ? (int) pg_tax_inside($amount, $rate, $step) : (int) pg_round_to_step((int) pg_tax_apply_rate($amount, $rate), $step);
         };
 
         // At the same price and rate the tax paid on the returned pieces goes

@@ -91,7 +91,7 @@ if ($ready && (($_GET['export'] ?? '') === 'xlsx')) {
             (int) $expense['total_amount'],
             strtoupper((string) $expense['currency']),
             (int) $expense['total_base'],
-            ((int) $expense['tax_deductible'] === 1) ? lang('Yes') : lang('No'),
+            erp_on_behalf_tax_back_words($expense),
             $statuses[(string) $expense['status']] ?? (string) $expense['status'],
             (string) $expense['till_name'],
             ((string) $expense['paid_date'] > '0000-00-00') ? (string) $expense['paid_date'] : '',
@@ -163,6 +163,11 @@ $expenses_cut = (count($expenses) > $list_limit);
 $expenses = array_slice($expenses, 0, $list_limit);
 $totals = $ready ? erp_expense_totals($period['from'], $period['to']) : array('categories' => array(), 'total' => array('count' => 0, 'net' => 0, 'tax' => 0, 'deductible_tax' => 0, 'total' => 0, 'cost' => 0, 'unpaid' => 0));
 
+// Money paid for a customer was spent, but is no cost of the business.
+$own = erp_profit_on_behalf_expense_list($totals, $ready
+    ? erp_profit_on_behalf_expenses($period['from'], $period['to'])
+    : array('count' => 0, 'paid' => 0, 'categories' => array()));
+
 // Everything still to pay, whatever its date: that is what the operator has
 // to find the money for.
 $open = $ready ? db_item("SELECT COUNT(*) AS count, COALESCE(SUM(total_base), 0) AS total,
@@ -208,7 +213,8 @@ foreach ($expenses as $expense) {
             <td class="align-middle text-break erp-expense-cell-category">' . h((string) $expense['category_name']) . '</td>
             <td class="align-middle text-break erp-expense-cell-supplier' . $struck . '">
                 <a class="pg-link-body-emphasis text-decoration-none" href="edit_erp_expense.php?id=' . $id . $output_send_to . '">' . h(((string) $expense['supplier'] !== '') ? (string) $expense['supplier'] : ('#' . $id)) . '</a>'
-                . (((string) $expense['document_no'] !== '') ? '<div class="small fg-secondary font-monospace">' . h((string) $expense['document_no']) . '</div>' : '') . '
+                . (((string) $expense['document_no'] !== '') ? '<div class="small fg-secondary font-monospace">' . h((string) $expense['document_no']) . '</div>' : '')
+                . (erp_on_behalf_marked($expense) ? '<div>' . pg_pill(lang('Paid on the customer\'s behalf'), 'secondary') . '</div>' : '') . '
             </td>
             <td class="align-middle small erp-expense-cell-text' . $struck . '">' . h((string) $expense['description']) . '</td>
             <td class="align-middle text-end text-nowrap" data-sort="' . (int) $expense['tax_base'] . '">' . $money($expense['tax_base'])
@@ -375,7 +381,7 @@ pg_page_shell([
                 <div class="pg-card pg-report-fig">
                     <dt class="pg-report-fig-name">' . lang('Spent in the period') . '</dt>
                     <dd class="pg-report-fig-value">' . $money($totals['total']['total']) . '</dd>
-                    <dd class="pg-report-fig-note">' . h(lang(array('string' => '{var:1} expense(s)', 'vars' => (int) $totals['total']['count']))) . '</dd>
+                    <dd class="pg-report-fig-note">' . h(lang(array('string' => '{var:1} expense(s)', 'vars' => (int) $totals['total']['count']))) . (($own['note'] !== '') ? ' · ' . h($own['note']) : '') . '</dd>
                 </div>
                 <div class="pg-card pg-report-fig">
                     <dt class="pg-report-fig-name">' . h(lang(array('string' => '{var:1} to take back', 'vars' => erp_tax_label('tax')))) . '</dt>
@@ -384,7 +390,7 @@ pg_page_shell([
                 </div>
                 <div class="pg-card pg-report-fig">
                     <dt class="pg-report-fig-name">' . lang('Cost to the business') . '</dt>
-                    <dd class="pg-report-fig-value">' . $money($totals['total']['cost']) . '</dd>
+                    <dd class="pg-report-fig-value">' . $money($own['cost']) . '</dd>
                     <dd class="pg-report-fig-note">' . lang('Net, plus the tax that is not taken back.') . '</dd>
                 </div>
                 <div class="pg-card pg-report-fig' . ((is_array($open) && ((int) $open['overdue'] > 0)) ? ' border-danger' : '') . '">

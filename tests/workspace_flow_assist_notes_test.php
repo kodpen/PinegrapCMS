@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_workspace_flow_assist_notes_line()
@@ -64,6 +65,41 @@ function test_workspace_flow_assist_notes_cap()
 
 	pg_assert_same("- a", ws_assist_notes_add('', 'a'));
 	pg_assert_same("- a", ws_assist_notes_add('- a', ''), 'an empty note adds nothing');
+}
+
+// Two jobs of one box keep a note at the same moment: the second waits for the
+// first and adds to what it wrote.
+function test_workspace_flow_assist_notes_two_jobs_at_once()
+{
+	if (!function_exists('PgTestNotesAtOnce\\ws_assist_notes_write')) {
+		eval('namespace PgTestNotesAtOnce;
+			class S { public static $entry = null, $meanwhile = null, $held = 0, $saved = array(), $refuse = false; }
+			function db_value($sql) {
+				if (strpos($sql, "RELEASE_LOCK(") !== false) { S::$held--; return 1; }
+				if (strpos($sql, "GET_LOCK(") !== false) { S::$held++; S::$entry = S::$meanwhile; return 1; }
+				return null;
+			}
+			function ws_assist_told_channel() { return true; }
+			function ws_assist_job() { return null; }
+			function ws_channel($id) { return array("id" => $id); }
+			function ws_memory_ready() { return true; }
+			function ws_assist_notes_entry() { return S::$entry; }
+			function ws_memory_check($viewer, $channel, $input) { return S::$refuse ? array("ok" => false, "error" => "no") : array("ok" => true, "values" => $input); }
+			function ws_memory_save($channel_id, $values, $kind, $id, $current) { S::$saved[] = array("held" => S::$held, "text" => $values["text"], "on" => (int) ($current["id"] ?? 0)); }
+			' . pg_test_function_source('ws_assist_notes_write'));
+	}
+
+	$job = array('id' => 1, 'flow_id' => 2, 'node_id' => 'n1', 'channel_id' => 5, 'config' => '{}');
+	\PgTestNotesAtOnce\S::$meanwhile = array('id' => 9, 'text' => '- Of the other job.');
+	$kept = \PgTestNotesAtOnce\ws_assist_notes_write($job, 'Of this job.', array(), 'user', 1);
+
+	pg_assert_same(array(array('held' => 1, 'text' => "- Of the other job.\n- Of this job.", 'on' => 9)), \PgTestNotesAtOnce\S::$saved, 'one entry with both');
+	pg_assert_same(2, $kept['count']);
+	pg_assert_same(0, \PgTestNotesAtOnce\S::$held, 'the lock is given back');
+
+	\PgTestNotesAtOnce\S::$refuse = true;
+	pg_assert_same('no', \PgTestNotesAtOnce\ws_assist_notes_write($job, 'Again.', array(), 'user', 1)['error']);
+	pg_assert_same(0, \PgTestNotesAtOnce\S::$held, 'also where it was refused');
 }
 
 function test_workspace_flow_assist_notes_key_and_title()

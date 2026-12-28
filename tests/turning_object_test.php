@@ -238,9 +238,9 @@ function test_turning_object_script_turns()
 
 	$r = _test_turning_node(<<<'JS'
 var watch = [], frames = [], boxes = [], now = 0, calm = false;
-function el(attrs) { return { attrs: attrs, on: {}, style: {}, clientWidth: 360, complete: true, alt: attrs.alt,
+function el(attrs) { return { attrs: attrs, on: {}, style: {}, clientWidth: 360, complete: true, naturalWidth: 1536, alt: attrs.alt,
   getAttribute: function (n) { return n in this.attrs ? this.attrs[n] : null; }, setAttribute: function (n, v) { this.attrs[n] = String(v); },
-  hasAttribute: function (n) { return n in this.attrs; }, removeAttribute: function (n) { delete this.attrs[n]; },
+  hasAttribute: function (n) { return n in this.attrs; }, removeAttribute: function (n) { delete this.attrs[n]; if (n === 'tabindex') { delete this.tabIndex; } },
   addEventListener: function (t, f) { this.on[t] = f; }, setPointerCapture: function () {}, querySelector: function () { return this.img; } }; }
 function box(views, more) { var b = el(Object.assign({ 'data-pg-turn': views }, more || {})); b.img = el({ alt: 'Lamp' }); boxes.push(b); return b; }
 global.window = { IntersectionObserver: 1 };
@@ -272,6 +272,9 @@ var held = box('36', { 'data-pg-turn-once': '' }); held.img.complete = false; bi
 out.unloaded = frames.length; send(held, 'keydown', { key: 'ArrowRight' }); held.img.on.load(); out.taken = frames.length;
 calm = true; box('36', { 'data-pg-turn-once': '' }); bindAll(); out.calm = watch.length;
 z.img.on.error(); out.gone = 'role' in z.attrs || 'tabindex' in z.attrs;
+z.img.on.load(); out.back_again = [z.attrs.role, z.tabIndex];
+var lost = box('36'); lost.img.naturalWidth = 0; bindAll(); out.lost = ['role' in lost.attrs, lost.tabIndex === 0];
+var lazy = box('36'); lazy.img.naturalWidth = 0; lazy.img.complete = false; bindAll(); out.lazy = lazy.attrs.role;
 process.stdout.write(JSON.stringify(out));
 JS
 	);
@@ -298,6 +301,9 @@ JS
 	pg_assert_same(array(0, 0), array($r['unloaded'], $r['taken']), 'a visitor\'s own turn is not taken back when the picture arrives');
 	pg_assert_same(2, $r['calm'], 'nothing by itself under reduced motion');
 	pg_assert_false($r['gone'], 'a picture that is gone is no slider');
+	pg_assert_same(array('slider', 0), $r['back_again'], 'one that arrives after all is one again');
+	pg_assert_same(array(false, false), $r['lost'], 'gone before the script ran: no slider either');
+	pg_assert_same('slider', $r['lazy'], 'one not asked for yet is not gone');
 }
 
 // The words of the picture, wherever the editor kept them, are read and

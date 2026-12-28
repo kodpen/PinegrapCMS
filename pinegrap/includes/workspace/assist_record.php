@@ -288,18 +288,25 @@ function ws_assist_record_sentence($line, $context)
         case 'refused':
             $action = (string) ($values['action'] ?? '');
 
+            // A second article on a subject (site_keeper_articles.php).
+            if ((string) ($values['why'] ?? '') === 'twin') {
+                return array('text' => lang('Refused: the site has an article on this subject'), 'detail' => array((string) ($values['what'] ?? '')));
+            }
+
             // A claim of the Site keeper that rests on nothing its run read.
-            if ((string) ($values['why'] ?? '') === 'unread') {
+            if (in_array((string) ($values['why'] ?? ''), array('unread', 'unsaid'), true)) {
                 $about = array(
                     'record' => $title($values['record_type'] ?? '', $values['record_id'] ?? 0),
                     'link'   => (string) ($values['what'] ?? ''),
                     'number' => lang('a figure that stands in nothing it read'),
+                    'unlisted' => lang('a link to no content a visitor finds') . ': ' . (string) ($values['what'] ?? ''),
+                    'language' => lang('a link to content in another language') . ': ' . (string) ($values['what'] ?? ''),
                     'amount' => lang('a figure that stands in nothing it read'),
                     'source' => lang('a text from the web without its source'),
                     'found'  => lang('an address from a search that is not said to be unchecked'),
                 );
 
-                return array('text' => lang('Refused: not read in this run'), 'detail' => array_values(array_filter(array($about[(string) ($values['about'] ?? '')] ?? ''), 'strlen')));
+                return array('text' => ($values['why'] === 'unsaid') ? lang('Taken out of its report: not read in this run') : lang('Refused: not read in this run'), 'detail' => array_values(array_filter(array($about[(string) ($values['about'] ?? '')] ?? ''), 'strlen')));
             }
 
             // A making tool names no record (assist_making.php).
@@ -959,8 +966,10 @@ function ws_assist_records_of_run($viewer, $run, $graph)
         foreach ($jobs[$step_id] as $index => $job) {
             $reader = ws_assist_record_reader($viewer, $job, $edit);
             $reader['sees'] = $sees;
-            // Alike for every job that runs for the reader, and for every other.
-            $mine = (int) ((int) $job['actor_id'] === (int) $viewer['id']);
+            // Alike for every job that runs for the reader, and for every other;
+            // a drafted flow closes its own job alone.
+            $mine = (int) ((int) $job['actor_id'] === (int) $viewer['id'])
+                . (in_array('flow', array_column($changes[(int) $job['id']] ?? array(), 'record_type'), true) ? ':' . (int) $job['id'] : '');
             $closed[$mine] = $closed[$mine] ?? ws_assist_card_closed($viewer, $job, $worked);
             $reader['closed'] = $closed[$mine];
 
@@ -981,20 +990,24 @@ function ws_assist_records_of_run($viewer, $run, $graph)
 }
 
 /**
- * The kinds of records a reader holds the right of.
+ * The kinds of records a reader holds the right of: the kinds a change is
+ * made on, those a job only reads (an invoice, a booking, a plan item) and a
+ * page's design, which is its page's. A kind missing here is closed to
+ * everybody. A drafted flow has no right of its own: who may see it is asked
+ * of each draft (ws_assist_drafts_closed()).
  *
  * @param array $viewer
  * @return array record type => bool
  */
 function ws_assist_record_kinds($viewer)
 {
-    $sees = array();
+    $sees = array('plan' => true, 'flow' => true);
 
-    foreach ((function_exists('ws_change_types') ? ws_change_types() : array()) as $type => $info) {
+    foreach ((function_exists('ws_change_types') ? ws_change_types() : array()) + ws_record_kinds() as $type => $info) {
         $sees[$type] = ws_change_right_held($viewer, $info['right']);
     }
 
-    return $sees;
+    return $sees + array('page_design' => !empty($sees['page']));
 }
 
 /**

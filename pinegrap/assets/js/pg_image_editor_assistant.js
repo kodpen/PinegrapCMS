@@ -236,7 +236,7 @@
     var change = Editor.prototype.change;
 
     Editor.prototype.change = function (mutate, key, viewOnly) {
-        var self = this, was, out, top;
+        var self = this, past = this.history.past, last = past[past.length - 1], was, out, top;
 
         if (this.lv) {
             return change.apply(this, arguments);
@@ -247,9 +247,10 @@
             mutate(doc);
             self.assistMarks(doc);
         }, key, viewOnly);
-        top = this.history.past[this.history.past.length - 1];
+        top = past[past.length - 1];
 
-        if (top && !this.assistDocs.has(top)) {
+        // The same top: the change made no step of its own.
+        if (top && (top !== last) && !this.assistDocs.has(top)) {
             this.assistDocs.set(top, was);
         }
 
@@ -808,7 +809,7 @@
     // Answers the job: its rows, how many ran and the history's last step
     // then.
     Editor.prototype.assistRun = function (ops, line) {
-        var self = this, rows = [], n = 0, scene, at, request, last = 0;
+        var self = this, rows = [], n = 0, scene, at, request, top;
         // The steps that put a new 3D drawing in an old one's place are one
         // step of the history (pg_image_editor_drawing3d.js).
         var swaps = M.assistSwaps ? M.assistSwaps(this.doc, ops) : [];
@@ -902,6 +903,7 @@
             }
 
             if (r.ok) {
+                top = self.history.past[self.history.past.length - 1];
                 self.change(function (doc) {
                     onScene(doc, at, function () {
                         var before = { scene: doc.scene, layers: M.clone(doc.layers || []) }, did = M.assistApply(doc, op, request, make);
@@ -918,8 +920,9 @@
                         return did;
                     });
                 }, swap ? 'assist3d-' + swap : null, true);
-                n += (swap && (swap === last)) ? 0 : 1;
-                last = swap;
+                // A step already so, or one with the step before it, makes no
+                // undo step of its own: Undo counts those made.
+                n += (self.history.past[self.history.past.length - 1] === top) ? 0 : 1;
 
                 if (op.type === 'drawing3d') {
                     make.drawn[op.drawing3d.id] = r.layer;

@@ -1415,7 +1415,7 @@
 - menu-scroll-rows.md: A menu's "Mark the section in view" (Bootstrap scrollspy) and "After scrolling" rows (DO22): the attributes they write, what pg_page_scroll.js does with them, defaults, lists, bytes
 - menu-sequence-widget.md: Menu Sequence widget (menu_sequence_region, #1817): the classic <menu_sequence> region in the designer; reading order of a menu's pages, previous and next links, wrap to the first, tokens, flags.
 - menu-widget.md: Menu widget (menu_region, #1781): a classic menu region in the designer; items stay in the menu screen; menu.children lists, row tokens, current item, access, window, edit chip, gaps.
-- messages-node-settings.md: The Messages node's settings (Alert look, Dismiss button) and its sample error on the designer canvas; PHP and JS twins, placeholder form, defaults that keep a published page's output (CB5, #9723)
+- messages-node-settings.md: The Messages node's settings (Alert look, Dismiss button) and its sample error on the designer canvas; PHP and JS twins, placeholder form, defaults that keep a published page's output (CB5, #9723) [decision: decisions-made-product-420.md]
 - migration-carries-designs.md: Migration screen Designs switch (LD4): get_designs via the template export, managed files, install with target ids, skipped bin/drafts/Workspace folders, what stays behind [decision: decisions-made-product-21.md]
 - migration-design-files.md: Migration screen Designs switch: which managed design files travel, where the target writes them, refused and taken names, inline assets renamed before the install
 - migration-design-not-set-widgets.md: Migration Designs switch: a widget whose product group or calendars were dropped is marked not_set and shows nothing until chosen again; the notice names the page and widget [decision: here]
@@ -1469,7 +1469,7 @@
 - page-facts-hunt.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
 - page-history-editor-revision.md: Which page revision History names "designer (change by editor)": only the one the apply wrote, kept as steps.revision_no; old changes matched on after_hash and the second (#10216)
 - page-home-claim-hunt.md: Bug hunt of making a page the home page (page_home.php, Edit Page, designer save, template apply): one-statement claim, no draft or binned home page; what read clean
-- page-html-rebuild.md: Rebuild Page HTML (pg_designer_rebuild_page_code()): every designer page drawn again from its stored tree; when it runs, what stays, session cursor; per-body once-assets
+- page-html-rebuild.md: Rebuild Page HTML (pg_designer_rebuild_page_code()): every designer page drawn again from its stored tree; when it runs, what stays, session cursor; per-body once-assets [decision: decisions-made-product-420.md]
 - page-layouts-hunt.md: The bug hunt in page layouts (2026-12-18): layout links and the field-change warning on the page's own layout type, a duplicated form page's layout naming the original's fields; what was read clean
 - page-link-by-id.md: A link outside a widget kept by page id (__page_link, #6233): fallback href plus data-pg-page-link in the saved body, the current address put in by get_page_content(), '#' inside a widget [decision: decisions-made-product-23.md]
 - page-link-fixed-text.md: A value of a link to another page that is fixed text, the same in every record ({name, text} in _bindParams.href.params): spec, address, list rows, the panel's Fixed text row
@@ -1604,6 +1604,7 @@
 - record-edit-in-place-spots.md: Which bound elements of a page the Preview lets a person correct in place for one collection item, and with which control (RE2, #11583): PGRecordEditSpots, scopes, tokens, properties
 - record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names [decision: here]
 - record-files-designed-hunt.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
+- record-likes-rules.md: A signed-in member's like of a record on the server: the record_likes table, who may like, the record_like.php door, the widget's switch, what removes likes, export, erasure
 - record-list-order-by-stars.md: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, the classic list [decision: decisions-made-product-415.md, decisions-made-schema-137.md]
 - record-media-field-share-image.md: A form's RSS media upload opens with the record; og:image comes from the form's share image field, then the media field, and skips an upload an anonymous visitor cannot open (#2191, #2174, #2891)
 - record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358) [decision: here]
@@ -1880,7 +1881,8 @@
 - widget-lists.md: Lists inside a widget record (#1680): loop_area + props.source, sources and tokens, span and published rows, pass stage 2, empty lists, escaping, nesting, edit pencil, get_file
 - widget-loop-position.md: Row position tokens of widget lists (#1597; __loop_index, __loop_count, first/last/odd/even): row marks only when used, filled by the finish pass per printed page, what counts as a row.
 - widget-loop-tail-table-row.md: A block added at the end of a widget's loop (form answers, gift card, payment schedule) stands in a table row of its own when the loop repeats table rows (#21994)
-- widget-own-boxes-once.md: Offers and messages the cart and Express Order widgets add by themselves stand once, where the design shows none; a bound box or list of the cart and product page keeps its classes and conditions
+- widget-own-boxes-once.md: Offers and messages the cart and Express Order widgets add by themselves stand once, where the design shows none; a bound box or list of the cart and product page keeps its classes and conditions [decision: decisions-made-product-420.md]
+- widget-part-styling-hunt.md: Selecting and styling a part inside a system widget in the designer (#22480): which elements take no style, parent lookups for a part, what was fixed and what read clean
 - widget-parts-anywhere-editor.md: W17b (#3111): the designer copies or moves a read-only element of a detail widget out as a part (partOf), refuses what the server would not draw, previews it
 - widget-parts-anywhere.md: W17 parts anywhere (#3074, #3085, #3111): a read-only part of the page's record placed outside its detail widget, drawn by that widget's renderer in the same request
 - widget-parts-hunt.md: Bug hunt of where a system widget's blocks come from (2026-12-17, #16164): default parts, parts anywhere, their editor twins; three faults fixed, what read clean, what was left

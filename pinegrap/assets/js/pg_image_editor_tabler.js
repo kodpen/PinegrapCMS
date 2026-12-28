@@ -52,9 +52,9 @@
         return reading;
     }
 
-    // The unlocked Tabler icon layers of a list, or none unless every one is.
+    // The Tabler icon layers of a list, or none unless every one is.
     function tablerLayers(layers) {
-        return (layers.length && layers.every(function (l) { return (l.type === 'svg') && l.tabler && !l.locked && M.tablerPaint(l.markup); })) ? layers : [];
+        return (layers.length && layers.every(function (l) { return (l.type === 'svg') && l.tabler && M.tablerPaint(l.markup); })) ? layers : [];
     }
 
     function preview(d) {

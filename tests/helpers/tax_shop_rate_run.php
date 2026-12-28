@@ -4,8 +4,8 @@
  *
  * One shop's own tax rate, through the shipped readers: what its checkout,
  * its cart before an address, a marketplace and the counter sale take for a
- * list of products, printed as JSON. The shop (country, its zone's rate, the
- * Tax switch, "Rates by the buyer's country") is the first argument, as JSON.
+ * list of products, printed as JSON. The shop (country, its state, its zone's
+ * rate, the Tax switch, "Rates by the buyer's country") is the first argument, as JSON.
  * A process of its own, because a shop is made of constants and of the real
  * database functions the test runner has loaded.
  *
@@ -27,6 +27,7 @@ define('DB_CONNECTED', true);
 define('ECOMMERCE', true);
 define('ECOMMERCE_TAX', (bool) $shop['tax']);
 define('BASE_CURRENCY_CODE', $shop['currency']);
+define('ORGANIZATION_STATE', $shop['state'] ?? '');
 
 function e($value) { return (string) $value; }
 function h($value) { return (string) $value; }
@@ -35,7 +36,15 @@ function pg_schema_has($table, $column = '') { return true; }
 function pg_config_text($name) { global $shop; return ($name === 'ecommerce_tax_by_country') ? ($shop['by_country'] ? '1' : '') : ''; }
 function db_value($sql) { global $shop; return (strpos($sql, 'default_selected = 1') !== false) ? $shop['country'] : ''; }
 function db_values($sql) { return array(); }
-function db_items($sql) { return array(); }
+function db_items($sql)
+{
+	global $shop;
+
+	// The states of the shop's country.
+	return (strpos($sql, 'FROM states') !== false) ? array_map(function ($code) {
+		return array('code' => $code, 'name' => ($code === 'NY') ? 'New York' : $code);
+	}, array_keys($shop['states'])) : array();
+}
 function db_item($sql) { return array(); }
 
 // The zones as get_tax_rate_for_address() answers them: the country's rate,
@@ -51,6 +60,7 @@ function get_tax_rate_for_address($country, $state)
 	return $shop['states'][$state] ?? $shop['zone'];
 }
 
+require_once PG_FUNCTIONS_DIR . '/includes/fn/country_states.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/tax_inside.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/cart_tax_inside.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';
@@ -69,7 +79,7 @@ $result = array('products' => array());
 foreach ($shop['products'] as $name => $product) {
 	$product += array('price' => 10000, 'taxable' => 1, 'tax_rate' => null, 'tax_class' => 'standard');
 
-	$zone_rate = pg_tax_rate_for_buyer_address($shop['country'], '', $date, $list_country);
+	$zone_rate = pg_tax_rate_for_buyer_address($shop['country'], $shop['state'] ?? '', $date, $list_country);
 	$rate = pg_tax_class_line_rate(pg_tax_switched_on(), $product['taxable'], $product['tax_rate'], $zone_rate, $list_country, $product['tax_class'], $date);
 
 	$line = array('price' => $product['price'], 'quantity' => 1, 'tax_total' => 0) + $product;

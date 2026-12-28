@@ -8,7 +8,7 @@ module: install_region
 - The euro, the capital's time zone, one tax zone with the standard VAT rate, one shipping zone holding the whole country and one sample method, "Standard Shipping" (Standardversand, Envío estándar, Livraison standard): 5 euros, 3 transit days, the shipping days of `tr.php`'s sample. "Rates by the buyer's country" stays off.
 - No other zone: a buyer abroad reads "We cannot ship to this address" until the shop makes a zone.
 - Before, these sites had no shipping method and could not sell a product that is shipped (#19692; fixed in #19856).
-- The shop has no "prices include tax" setting, so VAT is added to the price at the checkout; it is not charged on the shipping fee.
+- The prices hold the VAT (`install-region-built.md`); it is not charged on the shipping fee.
 
 ## Which rate, and from where?
 - Read on 2026-12-24. Germany 19 %: zoll.de (customs, under the finance ministry), page "Zolltarifauskunft für Umsatzsteuerzwecke". Spain 21 %: Agencia Tributaria, page "Tipos impositivos IVA" (updated 2026-12-04). France 20 %: BOFiP BOI-TVA-LIQ-20, in force.

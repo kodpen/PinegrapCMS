@@ -141,7 +141,7 @@ class pg_test_source
 	// The function in the file => what stands in for it.
 	private static $own = array(
 		'db' => 't_db', 'db_items' => 't_items', 'db_item' => 't_item', 'db_value' => 't_value', 'db_values' => 't_values', 'db_q' => 't_q', 'e' => 't_e', 'escape' => 't_e',
-		'pg_schema_has' => 't_has', 'log_activity' => 't_log', 'pg_announce' => 't_quiet', 'ws_message_touch' => 't_quiet', 'ws_message_send' => 't_said', 'ws_change_decision_named' => 't_yes', 'email' => 't_email',
+		'pg_schema_has' => 't_has', 'pg_auth_column_exists' => 't_has', 'log_activity' => 't_log', 'pg_announce' => 't_quiet', 'ws_message_touch' => 't_quiet', 'ws_message_send' => 't_said', 'ws_change_decision_named' => 't_yes', 'email' => 't_email',
 		'ws_channel' => 't_channel', 'ws_can_post_channel' => 't_yes', 'ws_can_read_channel' => 't_yes',
 	);
 

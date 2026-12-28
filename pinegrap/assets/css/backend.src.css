@@ -49132,6 +49132,38 @@ body.workspace.workspace_site_keeper .ws-shell-main {
 .ws-keeper-share-row > .pg-input {
   width: 6rem;
 }
+/* The permission as it stands, its changes and when the summary goes. */
+.ws-keeper-kept {
+  gap: 8px;
+}
+.ws-keeper-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.ws-keeper-history > li {
+  min-width: 0;
+}
+.ws-keeper-card .pg-effect > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ws-keeper-history > li > .pg-text-meta {
+  margin-bottom: 6px;
+}
+.ws-keeper-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.ws-keeper-summary > [data-ws-keeper-of] {
+  flex: 1 1 8rem;
+  max-width: 14rem;
+}
 .ws-keeper-foot {
   display: flex;
   justify-content: space-between;

@@ -16,6 +16,9 @@ description: Which way the money of a bank statement went: what a plus means, th
 - A minus beside a direction: it repeats it (every payment has one) or turns it round (a payment taken back). Where the file leaves it open, "A minus beside a direction" is asked (`minus`).
 - At most 8 values of 24 characters, no word with a number in it, not another one on every line: a description chosen by mistake is refused, and its texts are not stored in `mapping`.
 
+## What is a minus in a money-out or a money-in column? (PR #22500)
+- All amounts of a column with one sign: the column says the side. Both signs: the sign fewer amounts have is money taken back and goes the other way, unless only another reading follows the running balance (`erp_bank_pair_back()`, `back` in the `mapping`, worked out anew for each file). A tie is a minus taken back.
+
 ## What stops a wrong choice?
 - The running balance ("Running balance", `balance`): `erp_bank_balance_check()` reckons it from the chosen columns and compares it with the file's own on every line, for one amount column, a direction and a money-out and money-in pair alike. The first line that differs is named in the preview and refuses "Take the lines in".
 - Orders tried: down or up the file by its days, and the lines of a day turned round. The first line is checked only under an opening balance. A card's balance may move with the lines or against them, but one way all along.

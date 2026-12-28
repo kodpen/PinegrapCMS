@@ -1312,10 +1312,10 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         }
     }
 
-    // The whole set of values; those of a deleted field or of the channel
-    // it left are dropped here.
+    // The values this change names, over those the task holds now; those of a
+    // deleted field or of the channel it left are dropped here.
     if (array_key_exists('fields', $clean)) {
-        ws_task_fields_write(ws_task($task['id']), $clean['fields']);
+        ws_task_fields_write(ws_task($task['id']), $clean['fields'], array_keys((array) $data['fields']));
     }
 
     // A tag the title or the description adds wakes as on the task's card.

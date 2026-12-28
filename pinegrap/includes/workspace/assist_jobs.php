@@ -2075,6 +2075,13 @@ function ws_assist_start($row, $asker)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $rules = ws_content_rules_start($instruction, 'job');
 
+    // The Site keeper's duty that writes for visitors or customers reads them
+    // whatever its words say (site_keeper_articles.php).
+    if ($keeper && !$rules) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
+        $rules = ws_keeper_voice_lines(ws_keeper_job_duty($job), ws_keeper_voice());
+    }
+
     $state = array(
         'messages'    => array(
             array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), (bool) $item)),
@@ -3202,7 +3209,9 @@ function ws_assist_recheck($step)
             ws_assist_log((int) $job['id'], 'stopped', array('why' => 'time'));
         }
 
-        ws_ai_finish_fail($request, lang(array('string' => 'The assistant did not finish the job within {var:1} minutes.', 'vars' => (int) (($config['time'] ?? WS_ASSIST_TIME) / 60))));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+        ws_ai_finish_fail($request, ws_keeper_outside_is($job) ? ws_keeper_outside_late_said($request)
+            : lang(array('string' => 'The assistant did not finish the job within {var:1} minutes.', 'vars' => (int) (($config['time'] ?? WS_ASSIST_TIME) / 60))));
     } elseif ($verdict === 'close') {
         // "When the time ends": Close, or Apply what may be written
         // (assist_deciders.php).

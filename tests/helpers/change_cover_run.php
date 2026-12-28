@@ -63,7 +63,23 @@ function pg_image_editor_canvas_export($source, $name, $folder, $format, $user_i
 
 	return array('ok' => true, 'error' => '', 'id' => 90, 'name' => $name);
 }
-function db_value($sql) { return (strpos($sql, 'SELECT name FROM files') === 0) ? 'Cover.png' : ((strpos($sql, 'page_folder') !== false) ? 7 : 4); }
+function db_value($sql) { return (strpos($sql, 'SELECT name FROM files') === 0) ? 'Cover.png' : cover_db_folder($sql); }
+
+// Forms 3 and 290 lie in folder 7; a page that is not there has no folder.
+function cover_db_folder($sql)
+{
+	if (strpos($sql, 'page_folder') !== false) {
+		return preg_match("/page_id = '(3|290)'/", $sql) ? 7 : null;
+	}
+
+	return preg_match("/folder_name FROM folder WHERE folder_id = '([0-9]+)'/", $sql, $at) ? array(4 => 'Uploads', 7 => 'Blog')[(int) $at[1]] ?? null : 4;
+}
+function ws_change_viewer_for_id($id) { return array('id' => $id, 'role' => 2); }
+
+// Which form a change is about, as the card and the save read it.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+preg_match('/^function ws_cp_form_page\(.*?^}/ms', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php'), $cover_form_page);
+eval($cover_form_page[0]);
 
 // The canvas's drawing and its board are not what is run here.
 foreach (array('canvas_save', 'change_cover') as $cover_file) {
@@ -110,5 +126,31 @@ $cover_out['drawn_file'] = array(
 );
 $cover_forgotten = $cover_forgotten_first;
 $cover_drawn = $cover_drawn_first;
+
+// A new record of form 290, by the kind that names it in form_id and by the
+// one that names it in form: the check, the card's row and the save.
+$cover_new = function ($name, $folders) use ($cover_canvas, $cover_viewer) {
+	$GLOBALS['cover_open'] = $GLOBALS['cover_edits'] = $folders;
+	$GLOBALS['cover_saved'] = array();
+	$files = array('cover' => $cover_canvas(12));
+	$fields = array(array('name' => $name, 'from' => null, 'to' => 290), array('name' => 'files', 'from' => null, 'to' => $files));
+	$change = array('record_id' => 0, 'requested_by' => 7, 'fields' => json_encode($fields));
+	$laid = ws_change_covers_lay($cover_viewer, $change, array('record' => null, 'fields' => $fields, 'values' => array($name => 290, 'files' => $files)));
+
+	return array(
+		'check' => ws_change_cover_refusal($cover_viewer, 12, 290),
+		'card'  => array_column(ws_change_cover_notes($files['cover'], 7, ws_cp_form_page($change)), 'to', 'name')['canvas_saved'],
+		'save'  => $laid['error'] ?? '',
+		'saved' => $GLOBALS['cover_saved']['folder'] ?? 0,
+	);
+};
+
+foreach (array('form_id', 'form') as $cover_name) {
+	foreach (array('both' => array(4, 7), 'uploads' => array(4), 'own' => array(7), 'none' => array()) as $cover_key => $cover_folders) {
+		$cover_out['new'][$cover_name][$cover_key] = $cover_new($cover_name, $cover_folders);
+	}
+}
+
+$cover_forgotten = $cover_forgotten_first;
 
 echo json_encode($cover_out + array('drawn' => $cover_drawn, 'forgotten' => $cover_forgotten));

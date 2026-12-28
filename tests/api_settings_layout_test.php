@@ -156,3 +156,34 @@ function test_api_settings_head_links_connections()
 	pg_assert_contains("'pre_main_html'", $shell, 'the link is drawn under the screen\'s head');
 	pg_assert_contains('<a href="connections.php">\' . h(lang(\'Open Connections\'))', $shell, 'it leads to Connections');
 }
+
+// The rows go to the page inside a <script>: "<!--<script" in a name or a
+// description kept that script open to the end of the page, so no script
+// after it ran and the agent's fields never showed.
+function test_api_settings_the_rows_never_open_a_script_state()
+{
+	pg_assert_contains("var APPS = ' . json_encode(\$app_data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';", api_settings_layout_source(), 'the angle brackets go out as escapes');
+}
+
+// A refused copy writes its sentence on a line of its own. The General tab's
+// Key row did not wrap, so the sentence pushed the key out of the window.
+function test_api_settings_a_refused_copy_wraps_the_key_row()
+{
+	pg_assert_contains('.pg-card-inner-row:has(> .api-copy-refused) { flex-wrap: wrap; }', api_settings_layout_source(), 'the row wraps');
+}
+
+// "Errors only" on an application whose calls all succeeded said that no
+// request was recorded.
+function test_api_settings_errors_only_says_that_none_failed()
+{
+	$source = api_settings_layout_source();
+
+	pg_assert_contains("lang('No failed request recorded.')", $source, 'its own sentence');
+	pg_assert_contains('(errorsOnly && current && current.log.length)', $source, 'only while there are other calls');
+}
+
+// The Owner fact was empty once the account was deleted.
+function test_api_settings_a_deleted_owner_is_named()
+{
+	pg_assert_contains("'owner'       => (\$app['owner_username'] === null) ? lang('Deleted account') : \$app['owner_username'],", api_settings_layout_source(), 'the fact says so');
+}

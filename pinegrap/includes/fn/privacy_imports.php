@@ -144,7 +144,7 @@ function pg_import_lines_erased($lines, $of, array $marks)
 {
     foreach ($marks ? (array) $of : array() as $index => $digests) {
         if (isset($lines[$index]) && array_intersect((array) $digests, $marks)) {
-            $blank = array('title' => lang('Deleted customer'), 'key' => '', 'detail' => '', 'reason' => pg_import_erased_reason(), 'refusal' => pg_import_erased_reason(), 'seen' => false, 'gone' => false);
+            $blank = array('title' => lang('Deleted customer'), 'key' => '', 'detail' => '', 'email' => '', 'reason' => pg_import_erased_reason(), 'refusal' => pg_import_erased_reason(), 'seen' => false, 'gone' => false);
             $lines[$index] = array_intersect_key($blank, $lines[$index]) + $lines[$index];
         }
     }

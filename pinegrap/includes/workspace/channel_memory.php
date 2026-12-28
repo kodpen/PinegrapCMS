@@ -63,16 +63,72 @@ define('WS_MEMORY_NOTE_BURST', 300);
 define('WS_MEMORY_NOTE_MAX', 3000);
 
 /**
+ * Marks and selectors of a letter that nobody sees: the grapheme joiner, the
+ * Khmer inherent vowels, the Mongolian and the variation selectors.
+ */
+define('WS_MEMORY_TAG_UNSEEN', '\x{034F}\x{17B4}\x{17B5}\x{180B}-\x{180F}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}');
+
+/**
  * One tag as stored and as a filter compares it: trimmed, without a leading
- * #, lower case. A dotted capital I is folded to a plain i first: lowered
- * alone it becomes an i with a combining dot, which no tag may hold. Pure.
+ * #, lower case. A dotted capital I is folded to a plain i first, written as
+ * one character or as two: lowered alone it becomes an i with a combining
+ * dot, another tag than the one typed with an i. A tag holding a combining
+ * mark is composed where the intl extension is there, so a word typed with
+ * its marks apart is the word typed composed; any other is left as it is,
+ * since stored tags that no mark is in are looked for in the form they have.
+ * Pure.
  *
  * @param mixed $tag
  * @return string
  */
 function ws_memory_tag($tag)
 {
-    return mb_strtolower(str_replace("\u{0130}", 'i', ltrim(trim((string) $tag), '#')));
+    $tag = mb_strtolower(str_replace(array("\u{0130}", "I\u{0307}", "i\u{0307}"), 'i', ltrim(trim((string) $tag), '#')));
+
+    if (class_exists('Normalizer') && preg_match('/\p{M}/u', $tag)) {
+        $composed = Normalizer::normalize($tag, Normalizer::FORM_C);
+        $tag = is_string($composed) ? $composed : $tag;
+    }
+
+    return $tag;
+}
+
+/**
+ * Whether a folded tag (ws_memory_tag()) may be stored: one word of letters
+ * and digits of any script, their combining marks, dots, dashes and
+ * underscores, beginning with a letter or a digit. The two joiners, which
+ * nobody sees, count only where a script writes with them: after a mark and
+ * before a letter without case, and the non-joiner between Arabic letters.
+ * Pure.
+ *
+ * @param mixed $tag
+ * @return bool
+ */
+function ws_memory_tag_allowed($tag)
+{
+    $letter = '\p{Ll}\p{Lo}\p{Lm}\p{N}';
+
+    return (mb_strlen((string) $tag) <= WS_MEMORY_TAG_MAX)
+        && (preg_match('/^(?!.*[' . WS_MEMORY_TAG_UNSEEN . '])[' . $letter . '](?:[' . $letter . '\p{Mn}\p{Mc}_.\-]'
+            . '|(?<=\p{M})[\x{200C}\x{200D}](?=\p{Lo})|(?<=\p{Arabic})\x{200C}(?=\p{Arabic}))*\z/u', (string) $tag) === 1);
+}
+
+/**
+ * A refused tag as its refusal names it: cut at the longest a tag may be, a
+ * character nobody sees written as its code ([U+200F]). Pure.
+ *
+ * @param mixed $tag
+ * @return string
+ */
+function ws_memory_tag_shown($tag)
+{
+    // What is not UTF-8 becomes a question mark.
+    $tag = mb_convert_encoding((string) $tag, 'UTF-8', 'UTF-8');
+    $cut = mb_substr($tag, 0, WS_MEMORY_TAG_MAX);
+
+    return preg_replace_callback('/(?! )[\p{C}\p{Z}' . WS_MEMORY_TAG_UNSEEN . ']/u', function ($match) {
+        return '[U+' . str_pad(strtoupper(ltrim(bin2hex(mb_convert_encoding($match[0], 'UTF-32BE', 'UTF-8')), '0')), 4, '0', STR_PAD_LEFT) . ']';
+    }, $cut) . (($cut === $tag) ? '' : '…');
 }
 
 /**
@@ -264,8 +320,8 @@ function ws_memory_entry_fault($entry, $now)
     }
 
     foreach ($tags as $tag) {
-        if (!preg_match('/^[\p{Ll}\p{Lo}\p{N}][\p{Ll}\p{Lo}\p{N}_.\-]*$/u', (string) $tag) || (mb_strlen((string) $tag) > WS_MEMORY_TAG_MAX)) {
-            return $fault('tags', lang(array('string' => 'A tag is one word of letters, digits, dots, dashes or underscores, at most {var:1} characters.', 'vars' => WS_MEMORY_TAG_MAX)));
+        if (!ws_memory_tag_allowed($tag)) {
+            return $fault('tags', lang(array('string' => 'The tag "{var:2}" cannot be used: a tag is one word of letters, digits, dots, dashes or underscores, at most {var:1} characters.', 'vars' => array(WS_MEMORY_TAG_MAX, ws_memory_tag_shown($tag)))));
         }
     }
 

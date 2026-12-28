@@ -61,6 +61,9 @@ function test_withdrawal_page_lookup_tells_nothing()
 	pg_assert_same(5, $run['failures counted']);
 	pg_assert_same($run['limits'][0], $run['limits'][1], 'past the limit a right pair says nothing either');
 	pg_assert_same(array(0, 60, 0), array($run['limits'][0]['order_id'], $run['limits'][0]['retry_after'], $run['limits'][2]));
+	pg_assert_same(array('Own advice.', 'Too many unsuccessful lookups with this e-mail address. Please use the withdrawal link in an e-mail about your order, sign in and open your order page, or try again later.'), $run['many'],
+		'the parcel link of the shipping e-mail leads to no withdrawal');
+	pg_assert_contains('pg_withdrawal_lookup_many_text())', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/withdraw.php'));
 }
 
 function test_withdrawal_page_first_words()
@@ -113,6 +116,17 @@ function test_withdrawal_page_html()
 	pg_assert_contains('<dd>2 × Mug &lt;blue&gt;</dd>', $run['confirm']);
 	pg_assert_contains('name="pieces[102]" value=""', $run['confirm'], 'a list in a box is nothing');
 	pg_assert_same(0, preg_match('/<(input|textarea)(?![^>]*type="hidden")/', $run['confirm']), 'step two is read-only');
+}
+
+function test_withdrawal_page_says_when_one_line_ends_sooner()
+{
+	$day = function ($text) { return 'Last day of the right of withdrawal: ' . $text; };
+
+	pg_assert_same(array(
+		array($day('Thursday, 24 December 2026'), '', $day('Tuesday, 15 December 2026')),
+		array($day('Thursday, 24 December 2026'), '', ''),
+		array('', '', $day('Tuesday, 15 December 2026')),
+	), _withdrawal_page_run()['line days'], 'a line that ends before the date over the list, or where that has none, says its own');
 }
 
 function test_withdrawal_receipt_mail()
@@ -190,6 +204,14 @@ function test_withdrawal_labels_are_the_directives()
 		$map = pg_lang_map($language);
 		pg_assert_same($words, array($map['Withdraw from contract here'] ?? null, $map['Confirm withdrawal'] ?? null), $language);
 	}
+}
+
+function test_withdrawal_page_print_button_needs_scripts()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_page.php');
+
+	pg_assert_contains('<noscript><style>.pg-withdraw-print { display: none; }</style></noscript>', $source, 'without scripts the button would do nothing');
+	pg_assert_contains('<div class="pg-withdraw-buttons pg-withdraw-print"><button type="button" onclick="window.print()">', $source);
 }
 
 function test_withdrawal_page_is_registered()
