@@ -31,3 +31,17 @@ function test_home_care_visits_and_invoices_are_activity()
 	pg_assert_same('`account_id` IN (3)', $checks['erp_quotes.created_at'][2] ?? '', 'a quote');
 	pg_assert_contains('pg_schema_has($check[0], $check[3])', pg_test_function_source('_pg_privacy_rule_active'), 'a column not made yet is skipped');
 }
+
+// An invoice that repeats for an erased customer stops: it would go on
+// billing "Deleted customer" every month, from a copy of the lines and the
+// note that may name the person.
+function test_home_care_erasure_stops_the_repeating_invoice()
+{
+	$entry = pg_privacy_erase_tables()['erp_invoice_recurrences'] ?? array();
+
+	pg_assert_same(array('account_id' => 'account_ids'), $entry['find'] ?? null, 'found by the person\'s own current account');
+	pg_assert_same('anonymise', $entry['action'] ?? '', 'the row stays with the invoices it wrote');
+	pg_assert_same(array('status' => 'stopped', 'form_data' => '', 'last_error' => ''), $entry['fields'] ?? null);
+	pg_assert_contains("status = 'active'", pg_test_function_source('_pg_privacy_erase_apply_erp_invoice_recurrences'), 'one stopped before keeps its day');
+	pg_assert_true(in_array('erp_invoice_recurrences', pg_privacy_rules_never_entries(), true), 'no nightly rule stops a repeat');
+}

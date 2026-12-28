@@ -24,7 +24,7 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; whos
 - Deleted: a typed Fediverse address's comments (`api/api-fediverse.md`), uploads (row, disk), form_data, form_signatures, form_old_address, forms, `record_revisions`, watchers, wishlist, stock_notify, campaign recipients, mail and SMS queue, `mail_bounces`, site chats, address_book, push, passkeys, identities, two-step, auth_tokens (API devices too), opt_in, group memberships, contacts, user (as `pg_user_delete()`), pictures.
 - Import files: `record-import-erasure.md`.
 - Flow runs: cancelled, emptied (`contact-holders-flow-runs.md`).
-- Subscriptions end, card forgotten: `data/personal-data-hunt.md`.
+- Subscriptions end, card forgotten: `data/personal-data-hunt.md`. Repeating invoices stop.
 
 ## Who may erase whom?
 - The export's rule (`pg_privacy_export_allowed()`), also applied to users whose `user_email` is one of the person's addresses; they are checked, not erased. Nobody erases their own account (status `self`).
@@ -37,6 +37,6 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; whos
 
 ## Not reached?
 - Paraşüt's copies, customer channels, `visitors`; Data tables others open (`account-own-workspace-rows.md`).
-- Copied texts, what is listed: `privacy-copied-texts.md`.
+- Copied texts: `privacy-copied-texts.md`.
 
 Related: [[personal-data-export]], [[consent-log-and-audit-trail]], [[audit-trail-writers]]
