@@ -19,7 +19,8 @@ module: units_to_send
 - A unit refunded after its note stays on that note, and nothing is then missing.
 
 ## Which orders take one note, as before?
-- A counter sale, an order without a shipping address, a note written for the whole order (`ship_to_id` 0), and an address with a line whose units are not known (older than 90 days, nothing recorded).
+- A counter sale, an order without a shipping address, a note written for the whole order (`ship_to_id` 0), and an address with a line whose units are not known (older than 90 days, a pre-order counted from its own day; nothing recorded).
+- The order list of Delivery Notes narrows by the same days first (`erp_waybill_units_part_sql()`); it left out advance orders placed more than 90 days ago (#23113).
 - An address whose goods were all refunded before they were sent takes none: `no_goods`.
 
 ## What does a note do once for its own units, and what not at all?
