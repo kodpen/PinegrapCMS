@@ -97,11 +97,12 @@ function ws_agent_request_api_routes()
             'returns'     => ws_api_agent_answer_schema(),
             'summary'     => 'Answer a request',
             'description' => 'Writes text under the message that asked, mentioning the asker; no_answer true closes it writing nothing. A task run takes text only. Other work has its own routes: /workspace/tasks, /workspace/channels/{id}/polls, /workspace/channels/{id}/approvals, /workspace/approvals/{id}/decide, /workspace/changes. 403: close it with POST /workspace/agent-requests/{id}/fail. 409 closed, editing (retry soon), edited (claim again) or files_unread (read files).' . $only,
-            'details'     => '409 editing: retry in a minute. 409 files_unread means: read the files it names, then answer again. 409 edited: the message changed after the claim; claim again and read the new words. 409 files_unread, once a request: the request\'s files were never fetched (GET /workspace/messages/{id}/file or /file/content) by this key since the claim; the error names each, and the next answer passes whether or not they were read. The answer is written as the application. For a run on a task the text is kept on the run and shown on the task, the person who asked is told, and no message is written; it answers 422 for no_answer, emoji, conclude or offer_conclude, and 403 once the task\'s channel no longer allows the agent. emoji leaves one emoji on the message that asked, with text or with no_answer. conclude true, for a request asked in a discussion by a person in it who asks for it, concludes the discussion after the answer is written (closed_by is that person); any other request is not concluded, conclude.error says why and the answer is still written. offer_conclude true, with text, unasked, puts a Conclude the discussion button under the answer for the people in the discussion; one of them presses it to conclude in their own name (the same asker rule; offer.error says why it was not made). 403 also when the person who asked can no longer write there. 422 on text for a wake made in no channel: write with POST /workspace/channels/{id}/messages, then close it with no_answer. An answer whose text holds @herkes or @everyone rings the room\'s people and wakes no agent: everyone_notice says so and names the agents that wake by name (null otherwise).',
+            'details'     => '409 editing: retry in a minute. 409 edited: the message changed after the claim; claim again and read the new words. 409 files_unread, every time, with text or no_answer: this key fetched none of the request\'s files (GET /workspace/messages/{id}/file, /file/content or /file/office); the error names each. Read them, then answer again; when they cannot be read, send files_unread with the reason, and a line beside the answer tells the person who asked which files were not read. While the request is claimed, the agent\'s messages and questions in its channel answer the same 409; fail always works. The answer is written as the application. For a run on a task the text is kept on the run and shown on the task, the person who asked is told, and no message is written; it answers 422 for no_answer, emoji, conclude or offer_conclude, and 403 once the task\'s channel no longer allows the agent. emoji leaves one emoji on the message that asked, with text or with no_answer. conclude true, for a request asked in a discussion by a person in it who asks for it, concludes the discussion after the answer is written (closed_by is that person); any other request is not concluded, conclude.error says why and the answer is still written. offer_conclude true, with text, unasked, puts a Conclude the discussion button under the answer for the people in the discussion; one of them presses it to conclude in their own name (the same asker rule; offer.error says why it was not made). 403 also when the person who asked can no longer write there. 422 on text for a wake made in no channel: write with POST /workspace/channels/{id}/messages, then close it with no_answer. An answer whose text holds @herkes or @everyone rings the room\'s people and wakes no agent: everyone_notice says so and names the agents that wake by name (null otherwise).',
             'params'      => array(
                 $id,
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'description' => 'The answer; required unless no_answer is true. ' . WS_WRITING_RULES_POINTER),
                 array('name' => 'no_answer', 'in' => 'body', 'type' => 'bool', 'description' => 'Close the request without writing anything: it needs no answer.'),
+                array('name' => 'files_unread', 'in' => 'body', 'type' => 'string', 'max_length' => 250, 'description' => 'Only when the request\'s files cannot be read: why, in one line. The person who asked is told which files were not read.'),
                 array('name' => 'emoji', 'in' => 'body', 'type' => 'string', 'max_length' => 32, 'description' => 'One fitting emoji left on the message that asked, as the application: beside text, or with no_answer in place of it. Never on the agent\'s own message; a wake asked by no message takes none.'),
                 array('name' => 'conclude', 'in' => 'body', 'type' => 'bool', 'description' => 'Conclude the discussion the request was asked in, after the answer: only when a person in it asked for it. Never unasked.'),
                 array('name' => 'offer_conclude', 'in' => 'body', 'type' => 'bool', 'description' => 'Unasked, when the discussion seems to have reached its end: a Conclude the discussion button under the answer, which a person in it presses. Takes text; not with conclude.'),
@@ -167,10 +168,10 @@ function ws_agent_request_api_routes()
             'scope'       => 'workspace:read',
             'handler'     => 'ws_api_agent_request_brief',
             'mcp'         => 'agent',
-            'returns'     => 'WorkspaceClaudeBrief',
+            'returns'     => ws_api_agent_brief_schema(),
             'summary'     => 'What the agent is told before it starts',
             'description' => 'One text: who the agent is, now, who asked, where (the channel or discussion, or the schedule that woke it and the channels it is in), the request inside a data block, the channel\'s memory index and decision lines, the loop-guard text unless the channel switched it off, the site\'s MCP address and the scopes of the key, the routes that close the request, the language of the answer and the rules.' . $only,
-            'details'     => 'A wake request (no message) carries its note as the request. 403 forbidden once the channel the request was asked in (or the task\'s channel) no longer allows the agent: nothing of it is read then. 409 closed for a request on a task that is closed: the task is given only while the request is open. A record a tag names is spelled out with the scope that reads such a record (customers:read for a contact, tasks:read for a task), else by kind and number (Contact #12), by the scopes of the key.',
+            'details'     => 'files lists the files the request carries, each with the call that fetches it (api_url): read them before the answer, which is refused with 409 files_unread until one is fetched. [] for none; a voice message is in text as words. A wake request (no message) carries its note as the request. 403 forbidden once the channel the request was asked in (or the task\'s channel) no longer allows the agent: nothing of it is read then. 409 closed for a request on a task that is closed: the task is given only while the request is open. A record a tag names is spelled out with the scope that reads such a record (customers:read for a contact, tasks:read for a task), else by kind and number (Contact #12), by the scopes of the key.',
             'params'      => array(
                 $id,
                 array('name' => 'content_rules', 'in' => 'query', 'type' => 'bool', 'description' => 'true: the site\'s content rules come with the brief. A request about what visitors read carries them without it.'),
@@ -495,10 +496,40 @@ function ws_api_agent_request_brief($params)
             api_fail(409, 'closed', $briefing['error']);
         }
 
-        api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
+        api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text'], 'files' => array()));
     }
 
-    api_ok(array('request_id' => (int) $row['id'], 'text' => ws_agent_brief($agent, $row, api_current_scopes(), !empty($params['content_rules']))));
+    api_ok(array('request_id' => (int) $row['id'], 'text' => ws_agent_brief($agent, $row, api_current_scopes(), !empty($params['content_rules'])), 'files' => ws_api_agent_brief_files($row)));
+}
+
+/**
+ * The files a request's brief tells the agent to read, as message.files
+ * gives them. None for a run on a task or a wake.
+ *
+ * @param array $row ws_ai_requests
+ * @return array[] message_id, file_id, name, kind, api_url
+ */
+function ws_api_agent_brief_files($row)
+{
+    return array_map(function ($file) {
+        return $file + array('api_url' => ws_api_file_url($file['message_id']));
+    }, ws_agent_request_readable_files($row));
+}
+
+// What ws_api_agent_request_brief() returns.
+function ws_api_agent_brief_schema()
+{
+    return array(
+        'request_id' => 'integer',
+        'text'       => 'string',
+        'files' => array(array(
+            'message_id' => 'integer',
+            'file_id'    => 'integer',
+            'name'       => 'string',
+            'kind'       => 'string',
+            'api_url'    => 'string',
+        )),
+    );
 }
 
 /**
@@ -882,50 +913,61 @@ function ws_api_agent_answer_context($params)
 }
 
 /**
+ * The messages a request asks with: the one it names, or each it joined
+ * while they waited (agent_wait.php).
+ *
+ * @param array $row ws_ai_requests: message_id, task_id, note_text
+ * @return int[]
+ */
+function ws_agent_request_asking_ids($row)
+{
+    $ids = array_merge(array_column(ws_agent_waited_of($row), 'message_id'), array($row['message_id'] ?? 0));
+
+    return array_values(array_unique(array_filter(array_map('intval', $ids))));
+}
+
+/**
  * The files of a request its agent is told to read: every file sent with
- * the asking message, a voice message left out (ws_file_group_readable()).
- * None for a request asked by no message or one deleted.
+ * the messages that ask, a voice message left out (ws_file_group_readable()).
+ * None for a request asked by no message; a deleted message gives none.
  *
  * @param array $row ws_ai_requests row
  * @return array[]
  */
 function ws_agent_request_readable_files($row)
 {
-    $message = ((int) ($row['message_id'] ?? 0) > 0) ? ws_message((int) $row['message_id']) : null;
+    $files = array();
 
-    if (!$message || ((int) $message['deleted_at'] > 0)) {
-        return array();
+    foreach (ws_agent_request_asking_ids($row) as $id) {
+        $message = ws_message($id);
+
+        if ($message && ((int) $message['deleted_at'] === 0)) {
+            $files = array_merge($files, ws_file_group_files($message, ws_file_group_rows($message)));
+        }
     }
 
-    return ws_file_group_readable(ws_file_group_files($message, ws_file_group_rows($message)));
+    return ws_file_group_readable($files);
 }
 
 /**
- * Sets one mark of a request's files (ws_agent_files_state()) over the
- * ai_state it was read with, so a progress note written meanwhile is kept;
- * read again and retried when another write came first.
+ * Marks a request's files read (ws_agent_files_state()) over the ai_state it
+ * was read with, so a progress note written meanwhile is kept; read again
+ * and retried when another write came first.
  *
- * @param int    $id   ws_ai_requests.id
- * @param string $mark read | warned
+ * @param int $id ws_ai_requests.id
  */
-function ws_agent_files_mark_write($id, $mark)
+function ws_agent_files_mark_write($id)
 {
     for ($try = 0; $try < 3; $try++) {
         $row = db_item("SELECT ai_state FROM ws_ai_requests WHERE id = '" . (int) $id . "'");
 
-        if (!is_array($row)) {
-            return;
-        }
-
-        $marks = ws_agent_files_marks($row['ai_state']);
-
-        if ($marks[($mark === 'warned') ? 'warned' : 'read']) {
+        if (!is_array($row) || ws_agent_files_were_read($row['ai_state'])) {
             return;
         }
 
         $before = ($row['ai_state'] === null) ? 'ai_state IS NULL' : "ai_state = '" . e((string) $row['ai_state']) . "'";
 
-        db("UPDATE ws_ai_requests SET ai_state = '" . e(ws_agent_files_state($row['ai_state'], $mark)) . "'
+        db("UPDATE ws_ai_requests SET ai_state = '" . e(ws_agent_files_state($row['ai_state'])) . "'
             WHERE id = '" . (int) $id . "' AND " . $before);
 
         if (mysqli_affected_rows(db::$con) > 0) {
@@ -935,9 +977,10 @@ function ws_agent_files_mark_write($id, $mark)
 }
 
 /**
- * A message's file fetched by an app agent's own key: each request of that
- * agent it holds whose files include it is marked read, so its answer is not
- * refused (ws_agent_files_refusal()). Nothing for any other caller.
+ * A message's file fetched by an app agent's own key: each open request of
+ * that agent whose files include it is marked read, so its answer is not
+ * refused (ws_agent_files_refusal()). Before the claim too, as an answer
+ * needs none. Nothing for any other caller.
  *
  * @param array $message the ws_messages row whose file was fetched
  */
@@ -950,15 +993,46 @@ function ws_agent_files_read_mark($message)
         return;
     }
 
-    // The request names the group's head, or the message itself.
-    $heads = array_unique(array_filter(array($id, (int) ($message['file_group'] ?? 0))));
-    $rows = (array) db_items("SELECT id, message_id, ai_state FROM ws_ai_requests
-        WHERE agent = '" . e(ws_agent_request_value($agent)) . "' AND status = 'running'
-        AND message_id IN ('" . implode("', '", array_map('intval', $heads)) . "') LIMIT 20");
+    // A request names the group's head, or the message itself.
+    $heads = array_filter(array($id, (int) ($message['file_group'] ?? 0)));
+    $rows = (array) db_items("SELECT id, message_id, task_id, note_text, ai_state FROM ws_ai_requests
+        WHERE agent = '" . e(ws_agent_request_value($agent)) . "' AND status IN ('queued', 'sent', 'running')
+        ORDER BY id DESC LIMIT 500");
 
     foreach ($rows as $row) {
-        if (in_array($id, array_map('intval', array_column(ws_agent_request_readable_files($row), 'message_id')), true)) {
-            ws_agent_files_mark_write((int) $row['id'], 'read');
+        if (array_intersect($heads, ws_agent_request_asking_ids($row))
+            && in_array($id, array_map('intval', array_column(ws_agent_request_readable_files($row), 'message_id')), true)) {
+            ws_agent_files_mark_write((int) $row['id']);
+        }
+    }
+}
+
+/**
+ * Stops an app agent's message or question in a channel or discussion while
+ * it holds a request asked there whose files it has not read: 409
+ * files_unread, as its answer. A claim given back, timed out or closed holds
+ * nothing, nor does a run on a task or a flow job. Nothing for any other
+ * caller.
+ *
+ * @param array $channel
+ */
+function ws_agent_files_channel_stop($channel)
+{
+    $agent = ws_api_agent_caller_row();
+
+    if (!$agent) {
+        return;
+    }
+
+    $rows = (array) db_items("SELECT id, message_id, task_id, note_text, ai_state FROM ws_ai_requests
+        WHERE agent = '" . e(ws_agent_request_value($agent)) . "' AND status = 'running'
+        AND channel_id = '" . (int) $channel['id'] . "' AND task_id = 0 AND assist_job_id = 0 LIMIT 20");
+
+    foreach ($rows as $row) {
+        $refused = ws_agent_files_refusal(ws_agent_request_readable_files($row), $row['ai_state']);
+
+        if ($refused !== '') {
+            api_fail(409, 'files_unread', $refused);
         }
     }
 }
@@ -1051,17 +1125,14 @@ function ws_api_agent_request_answer($params)
     $offer_problem = !empty($params['offer_conclude']) ? ws_thread_offer_problem($row, empty($params['no_answer'])) : null;
     $concluding += ($offer_problem !== null) ? array('offer' => array('asked' => true, 'done' => ($offer_problem === ''), 'error' => (string) $offer_problem)) : array();
 
-    // The request's files never fetched: the first answer, text or
-    // no_answer, is refused once, naming them; the second passes. A dry run
-    // meets the refusal without using it up.
-    $unread = ws_agent_files_refusal(ws_agent_request_readable_files($row), $row['ai_state']);
+    // The request's files never fetched: every answer, text or no_answer,
+    // is refused until one is, or until it says why they cannot be read.
+    $files = ws_agent_request_readable_files($row);
+    $why = trim((string) ($params['files_unread'] ?? ''));
+    $refused_files = ws_agent_files_refusal($files, $row['ai_state'], $why);
 
-    if ($unread !== '') {
-        if (!api_dry_run_requested()) {
-            ws_agent_files_mark_write((int) $row['id'], 'warned');
-        }
-
-        api_fail(409, 'files_unread', $unread);
+    if ($refused_files !== '') {
+        api_fail(409, 'files_unread', $refused_files);
     }
 
     $now = time();
@@ -1143,6 +1214,15 @@ function ws_api_agent_request_answer($params)
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
         ws_api_log(ws_channel_log_answered('@' . $agent['handle'], $place['channel'], lang(array('string' => '@{var:1} answered a request in #{var:2}', 'vars' => array((string) $agent['handle'], (string) $place['channel']['name'])))));
+    }
+
+    // Answered without its files: the person who asked is told which, and
+    // why, beside the answer. An agent put out of the channel writes nothing
+    // there, its reason included.
+    $unread = ws_agent_files_unread($files, $row['ai_state']);
+
+    if (!empty($unread) && ws_api_agent_request_place($viewer, $agent, $row)) {
+        ws_message_system((int) $row['channel_id'], ws_agent_files_unread_line((string) $agent['handle'], $unread, $why));
     }
 
     // The answer takes the progress note's place.
