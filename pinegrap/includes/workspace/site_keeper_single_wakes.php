@@ -246,11 +246,14 @@ function ws_site_keeper_wake_run($job, $args, $now, $keep = true)
     // One character over its most is left on, for the refusal by length.
     $args['matter'] = ws_keeper_one_line($args['matter'] ?? '', WS_SITE_KEEPER_WAKE_MATTER + 1);
     $args['note'] = ws_keeper_one_line($args['note'] ?? '', WS_SITE_KEEPER_WAKE_NOTE + 1);
-    $refused = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => $args['note']), (string) $duty['text'],
-        ws_keeper_opened_names(ws_keeper_run_kept((int) $job['id'])['opened']));
+    $names = ws_keeper_opened_names(ws_keeper_run_kept((int) $job['id'])['opened']);
+    $refused = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => $args['note']), (string) $duty['text'], $names);
 
     if ($refused !== '') {
-        return array('error' => 'Refused: ' . $refused);
+        // Refused without the note too: then it is the matter's.
+        $matter = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => ''), '', $names) !== '';
+
+        return array('error' => 'Refused: ' . $refused, 'field' => $matter ? 'matter' : 'note');
     }
 
     $said = ws_site_keeper_wake_set(ws_site_keeper(), $duty['key'], $job, $args, ws_outside_words_read($job), $now, $keep);

@@ -179,10 +179,16 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+    $keeper = ws_keeper_job_is($job);
+    $duty = $keeper ? ws_keeper_job_duty($job) : null;
+
+    if ($designs) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    }
 
     $facts = array(
         'may_read'     => ($id <= 0) || ($tag === '') || (ws_assist_record_ref($actor, $tag, $id) !== null),
-        'may_change'   => $makes || ($drafts && ws_can_schedule($actor)) || ($designs && ws_design_ai() && pg_design_ai_user_may($actor) && (($id <= 0) || ws_change_allowed($actor, 'page', $id))) || (!$designs && $change && (($id > 0) || $made || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
+        'may_change'   => $makes || ($drafts && ws_can_schedule($actor)) || ($designs && ws_design_ai() && pg_design_ai_user_may(ws_keeper_designer($job, $actor)) && (($id <= 0) || ws_change_allowed($actor, 'page', $id))) || (!$designs && $change && (($id > 0) || $made || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
         'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
         'kind_level'   => empty($area) ? ws_assist_area_level($config['areas'], $type, 'read') : (string) ($config['areas'][$area] ?? 'read'),
         'action_level' => ($makes || $drafts) ? (string) ($config['areas'][$area] ?? 'off') : ($designs ? (string) $config['areas']['page_design'] : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read')),
@@ -191,7 +197,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'action'       => $change ? $action : 'read',
         'tier'         => $change ? ws_assist_change_tier($type, $action, array_map('strval', (array) $fields), $types) : WS_TIER_READ,
         'tier3_box'    => !empty($config['tier3']),
-        'tier3_site'   => !empty($site['tier3']),
+        'tier3_site'   => !empty($site['tier3']) || ($keeper && $change && ws_keeper_publishes_own($job, $duty, $type, $action, $id, array_map('strval', (array) $fields))),
         'hours_open'   => !$change || ws_step_assist_hours_open($config['hours'], time()),
         // Line seven: publishing and "May publish", which reaches the drafts
         // the job made itself (assist_page_new.php).
@@ -211,14 +217,13 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     // The Site keeper's job: no more than its permission names. What is asked
     // of a person every time is done at once where it is named there.
-    $keeper = ws_keeper_job_is($job);
-    $duty = $keeper ? ws_keeper_job_duty($job) : null;
     $publishes = $duty && $change && ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, (array) $fields);
 
-    // Its own new article or page, by the right that names the place.
+    // Its own new article or page, by the right that names the place: the
+    // person's own yes, which the site's switch does not hold.
     if ($publishes) {
         $duty['tier3'][] = 'form.update.complete';
-        $facts = array('inside' => true, 'may_publish' => true, 'tier3_box' => true) + $facts;
+        $facts = array('inside' => true, 'may_publish' => true, 'tier3_box' => true, 'tier3_site' => true) + $facts;
     }
 
     // A page's draft of this duty, of an earlier run too while nobody touched
@@ -972,10 +977,69 @@ function ws_assist_tokens_spent($agent_refusal, $quota)
 }
 
 /**
- * The counts of a job from its items and the changes it proposed. Pure.
+ * Whether a bulk change was carried out and no record of it changed: they
+ * were gone, or held the value already. Pure.
+ *
+ * @param array $row ws_ai_changes (status, action, snapshot)
+ * @return bool
+ */
+function ws_assist_bulk_wrote_nothing($row)
+{
+    if (((string) ($row['action'] ?? '') !== 'bulk') || ((string) $row['status'] !== 'applied')) {
+        return false;
+    }
+
+    $state = json_decode((string) ($row['snapshot'] ?? ''), true);
+
+    return is_array($state) && isset($state['done']) && ((int) $state['done'] === 0);
+}
+
+/**
+ * The changes of jobs with the bulk ones that wrote nothing marked
+ * (nothing), for ws_assist_counts(): their state alone says applied.
+ *
+ * @param array[]       $changes ws_ai_changes (id, status); a page design's id is negative
+ * @param callable|null $read    ids => their rows (id, status, action, snapshot); null reads the table
+ * @return array[] in the same order
+ */
+function ws_assist_changes_weighed($changes, $read = null)
+{
+    $ids = array();
+
+    foreach ((array) $changes as $change) {
+        if (((string) $change['status'] === 'applied') && ((int) ($change['id'] ?? 0) > 0)) {
+            $ids[] = (int) $change['id'];
+        }
+    }
+
+    if (empty($ids)) {
+        return (array) $changes;
+    }
+
+    $nothing = array();
+    $rows = $read ? $read($ids) : (array) db_items("SELECT id, status, action, snapshot FROM ws_ai_changes WHERE action = 'bulk' AND id IN (" . implode(',', $ids) . ")");
+
+    foreach ($read ? $rows : array_column($rows, null, 'id') as $id => $row) {
+        if (ws_assist_bulk_wrote_nothing($row)) {
+            $nothing[(int) $id] = true;
+        }
+    }
+
+    foreach ($nothing ? $changes : array() as $at => $change) {
+        if (isset($nothing[(int) ($change['id'] ?? 0)])) {
+            $changes[$at]['nothing'] = true;
+        }
+    }
+
+    return $changes;
+}
+
+/**
+ * The counts of a job from its items and the changes it proposed. An applied
+ * bulk change that wrote nothing counts with those not applied. Pure.
  *
  * @param array[] $items   ws_assist_items (status)
- * @param array[] $changes ws_ai_changes (status)
+ * @param array[] $changes ws_ai_changes (status, nothing), ws_assist_changes_weighed()
  * @return array looked (skipped and left out), proposed, applied, rejected,
  *               pending, questions, skipped, left, undone
  */
@@ -984,7 +1048,7 @@ function ws_assist_counts($items, $changes)
     $out = array('looked' => 0, 'proposed' => count((array) $changes), 'applied' => 0, 'rejected' => 0, 'pending' => 0, 'questions' => 0, 'skipped' => 0, 'left' => 0, 'undone' => 0);
 
     foreach ((array) $changes as $change) {
-        $status = (string) $change['status'];
+        $status = empty($change['nothing']) ? (string) $change['status'] : 'nothing';
         // An applied change put back later is neither applied nor rejected.
         $key = ($status === 'applied') ? 'applied' : (in_array($status, array('pending', 'applying'), true) ? 'pending' : (($status === 'undone') ? 'undone' : 'rejected'));
         $out[$key]++;
@@ -2317,6 +2381,14 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     // What it is about to read may be words from outside (outside_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
+    // Its duty's articles by title, where their text would take a right away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+    $articles = pg_user_id_is_keeper($job['actor_id']) ? ws_keeper_after_web_articles($job, $name, (array) $args) : null;
+
+    if ($articles !== null) {
+        return $articles;
+    }
+
     if (ws_outside_words_tool($name, (array) $args)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
 
@@ -2324,7 +2396,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
         // What the Site keeper itself wrote, or only staff did, is not from outside.
         if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
-            ws_outside_words_mark($job, !ws_keeper_after_web_reads($job, $name, (array) $args));
+            $listed = ws_keeper_after_web_reads($job, $name, (array) $args);
+            ws_outside_words_mark($job, !$listed, $listed && (($args['source'] ?? '') === 'list'));
         }
     }
 
@@ -3093,8 +3166,9 @@ function ws_assist_job_changed($change)
         return;
     }
 
-    $status = (string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
-    ws_assist_log($job_id, 'decided', array('change' => (int) $change['id'], 'status' => $status));
+    $row = db_item("SELECT status, action, IF(action = 'bulk', snapshot, '') AS snapshot FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
+    $status = (string) ($row['status'] ?? '');
+    ws_assist_log($job_id, 'decided', array('change' => (int) $change['id'], 'status' => $status) + ((is_array($row) && ws_assist_bulk_wrote_nothing($row)) ? array('nothing' => 1) : array()));
 
     // A change the job applied itself: the answer moves the job on.
     if (!ws_assist_applying()) {
@@ -3159,9 +3233,13 @@ function ws_assist_job_settle($job_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-    $changes = array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"),
-        ws_assist_design_rows(array((int) $job['id'])));
+    $changes = ws_assist_changes_weighed(array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"),
+        ws_assist_design_rows(array((int) $job['id']))));
     $counts = ws_assist_counts($items, $changes);
+    // The item of a bulk change that wrote nothing is not an applied one.
+    $changes = array_map(function ($change) {
+        return empty($change['nothing']) ? $change : array('status' => 'nothing') + $change;
+    }, $changes);
     $now = time();
 
     // Proposals pending, or questions open while the decision time runs
@@ -3300,8 +3378,12 @@ function ws_assist_step_settle($job)
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
     $items = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+    $worked = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position LIMIT " . WS_FLOW_LOOP_ITEMS_MAX);
+    $made = in_array(0, array_map('intval', array_column($worked, 'record_id')), true)
+        ? (array) db_items("SELECT record_type, record_id, action, status, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id") : array();
 
-    foreach ((array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position LIMIT " . WS_FLOW_LOOP_ITEMS_MAX) as $item) {
+    foreach (ws_assist_work_items_each($worked, $made) as $item) {
         $ref = $actor ? ws_assist_record_ref($actor, (string) $item['record_type'], (int) $item['record_id']) : null;
         $question = json_decode((string) $item['question'], true);
         $items[] = array(

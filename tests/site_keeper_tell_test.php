@@ -64,13 +64,15 @@ function site_keeper_tell_test_told($args, $world = array())
 			function ws_assist_item_type($type) { return ($type === "page_text") ? "page" : $type; }
 			function pg_ops_alert_recent($days) { return array(); }
 			function e($text) { return $text; }
-			function db_value($sql) { return S::$w["checks"]; }
+			function ws_keeper_look_owed($job) { return S::$w["owed"]; }
+			function db_value($sql) { return (strpos($sql, "SELECT log") === 0) ? (S::$w["log"] ?? "") : S::$w["checks"]; }
+			function ws_assist_log_lines($text) { return \ws_assist_log_lines($text); }
 			function ws_assist_config_change($id, $change) { S::$w["config"] = $change(S::$w["config"] ?? array()); }
 			function db_items($sql) { return S::$w["changes"]; }
 			function ws_keeper_tell_duty($key, $matter, $now) { return array($key, $matter); }');
 	}
 
-	\PgKeeperTellTest\S::$w = $world + array('check' => false, 'checks' => 0, 'duty' => array('key' => 'a', 'report' => 'at_once'), 'changes' => array());
+	\PgKeeperTellTest\S::$w = $world + array('check' => false, 'checks' => 0, 'duty' => array('key' => 'a', 'report' => 'at_once'), 'changes' => array(), 'owed' => array());
 
 	return \PgKeeperTellTest\ws_keeper_answer_told(array('requested_by' => $world['by'] ?? 900, 'assist_job_id' => 1), array('answer_args' => $args), 1000);
 }
@@ -94,6 +96,28 @@ function test_site_keeper_tell_goes_on_a_yes_alone()
 	pg_assert_same(array(7), array_column($matter['saw'], 'id'), 'a record it did not open is no line');
 	pg_assert_same(array(array('code' => 'changed', 'type' => 'page', 'id' => 5), array('code' => 'published', 'type' => 'page', 'id' => 5)), $matter['did']);
 	pg_assert_same(array(array('code' => 'proposal', 'type' => 'page', 'id' => 5)), $matter['waits']);
+	pg_assert_same(1, $matter['run'], 'the mail leads to the run');
+
+	list(, $matter) = site_keeper_tell_test_told(array('tell' => true), array('changes' => array($change(1, 'record_new', 'pending'))));
+	pg_assert_same('form', $matter['waits'][0]['type'], 'a new record is told by the kind it has a name for');
+}
+
+// An article the site has not looked at yet is told by its look, whole: not
+// as published, not as changed, and no empty mail stands for it.
+function test_site_keeper_tell_leaves_an_unlooked_article_to_its_look()
+{
+	$late = array('code' => 'order_late', 'type' => 'order', 'id' => 7);
+	$change = function ($id, $type, $record) { return array('id' => $id, 'record_type' => $type, 'record_id' => $record, 'action' => 'update', 'fields' => '[]', 'status' => 'applied'); };
+	$world = array('changes' => array($change(1, 'record_new', 5), $change(2, 'form', 5), $change(3, 'form', 6)), 'owed' => array($change(2, 'form', 5)));
+
+	list(, $matter) = site_keeper_tell_test_told(array('tell' => true, 'saw' => array($late)), $world);
+	pg_assert_same(array(6), array_column($matter['did'], 'id'));
+	pg_assert_same(array(7), array_column($matter['saw'], 'id'), 'what was seen goes out at once');
+
+	list(, $matter) = site_keeper_tell_test_told(array('tell' => true), $world);
+	pg_assert_same(false, $matter['tell'], 'its yes is about the article');
+	list(, $matter) = site_keeper_tell_test_told(array('tell' => true), array('owed' => array()) + $world);
+	pg_assert_same(true, $matter['tell']);
 }
 
 // While the second check reads, nothing goes out; then what became of the
@@ -111,4 +135,17 @@ function test_site_keeper_tell_waits_for_the_second_check()
 	pg_assert_same(array('a', array(7), array('changed')), array($key, array_column($matter['saw'], 'id'), array_column($matter['did'], 'code')));
 	pg_assert_same(array(), \PgKeeperTellTest\S::$w['config'], 'and not a second time');
 	pg_assert_same(null, \PgKeeperTellTest\ws_keeper_checked_told(array('id' => 1, 'config' => '{}'), 1000));
+}
+
+// A box left empty is told by the record's kind and number, never its label.
+function test_site_keeper_tell_names_the_record_whose_box_was_left()
+{
+	$log = json_encode(array('kind' => 'box_left', 'values' => array('record_id' => 5, 'box' => 'I wrote this'))) . "\n" . json_encode(array('kind' => 'decided', 'values' => array()));
+	$change = array('id' => 1, 'record_type' => 'form', 'record_id' => 5, 'action' => 'update', 'fields' => '[]', 'status' => 'applied');
+	$did = site_keeper_tell_test_told(array('tell' => true), array('changes' => array($change), 'log' => $log))[1]['did'];
+
+	pg_assert_same(array('code' => 'box_left', 'type' => 'form', 'id' => 5), end($did));
+	pg_assert_same(2, count($did));
+	pg_assert_same(array('Left a required box empty, as only a person ticks it: Form submission 5'),
+		ws_keeper_report_sentences(array(array('code' => 'box_left', 'type' => 'form', 'id' => 5, 'count' => 1, 'about' => '')), ws_keeper_report_codes()['did'], array()));
 }

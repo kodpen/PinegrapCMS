@@ -105,6 +105,12 @@ function upgrade_to_2026_3_4() {
         db("ALTER TABLE config ADD visitor_rollup_done TINYINT(1) NOT NULL DEFAULT 0");
     }
 
+    // On a rerun the backfill is over; put back to the start, 2026.3.5 would add
+    // every old visit once more.
+    if (install_visitor_statistics_kept()) {
+        return;
+    }
+
     db("UPDATE config SET
             visitor_rollup_max_id = '" . $max_visitor_id . "',
             visitor_rollup_cursor = 0,

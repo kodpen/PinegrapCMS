@@ -283,6 +283,8 @@ function pg_privacy_inventory()
             'purpose' => 'Invoices', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
         'erp_quotes' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
             'purpose' => 'Quotes', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => $account),
+        'erp_invoice_recurrences' => array('categories' => array('identity', 'order_payment'), 'subjects' => array('customer'),
+            'purpose' => 'Repeating invoices', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => $account),
         'erp_waybills' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Waybills', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
         'erp_cash_transactions' => array('categories' => array('identity'), 'subjects' => array('customer'),

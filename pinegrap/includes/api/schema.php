@@ -1562,7 +1562,7 @@ function api_schema() {
 				array('name' => 'reason',     'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_return_reasons()), 'required' => true, 'description' => 'Why the goods go back.'),
 				array('name' => 'note',       'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The customer\'s words. Required with reason other.'),
 				array('name' => 'notify',     'in' => 'body', 'type' => 'bool', 'description' => 'true sends the customer the "we received your return request" mail My Account sends. Left out it does not.'),
-				array('name' => 'customer_rules', 'in' => 'body', 'type' => 'bool', 'description' => 'true holds the request to the customer\'s rules, as My Account does: the goods have left, a delivery date is known, the return period is open, and no more of a line goes back than was sent, less what a refund of the order\'s lines gave back. For an app acting for the customer. Left out, the request is recorded as staff record it.')
+				array('name' => 'customer_rules', 'in' => 'body', 'type' => 'bool', 'description' => 'true holds the request to the customer\'s rules, as My Account does: the goods have left, a delivery date is known, the return period is open, and no more of a line goes back than was sent, less what a refund of the order\'s lines gave back, and a product without the right of withdrawal comes back only as damaged, faulty, wrong_item or not_as_described. For an app acting for the customer. Left out, the request is recorded as staff record it.')
 			)
 		),
 
@@ -2130,7 +2130,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a customer',
-			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. A contact that is a user account\'s own is refused (409 customer_has_account), and so is one linked to an ERP account (409 customer_has_erp_account). Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
+			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. Refused with 409: a user account\'s own contact (customer_has_account), one linked to an ERP account (customer_has_erp_account), one whose finished order has no invoice yet (customer_has_order_to_invoice).',
+			'details' => 'An order without an invoice holds its contact only while accounting is on; invoice or cancel the order first. Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)

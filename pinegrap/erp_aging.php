@@ -137,8 +137,8 @@ $output_deposit_note = ($output_deposits !== '')
     ? '<ul class="pg-report-frame-note list-unstyled px-7 py-5 mb-0" id="erp_aging_deposits">' . $output_deposits . '</ul>'
     : '';
 
-$openings = erp_openings_side_total($direction, $as_of);
-$output_openings_note = erp_openings_aging_note($openings['accounts'], $openings['amount'], $direction);
+$openings = erp_openings_left($direction, $as_of);
+$output_openings_note = erp_openings_aging_note(count($openings['accounts']), $openings['amount'], $direction);
 
 // Nothing open on the date: a sentence in the table's place. A message row
 // spanning every column sat in the middle of a table wider than a phone

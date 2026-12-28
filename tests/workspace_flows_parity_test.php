@@ -2559,7 +2559,7 @@ function workspace_flows_parity_table()
 			array(array('{{result}}', '{{status}}'), 3, 'outcome arrows: what the step did and how it went'),
 			array(array('{{source}}', '{{source_result}}'), 3, 'start box: the action that started this one; in a flow a start a flow box started, that flow and the sentence of the box before it (ws_step_trigger_context())'),
 			array(array('{{newcomer}}', '{{newcomer_name}}', '{{channel}}'), 3, 'join trigger box: who joined, where'),
-			array(array('{{event}}', '{{record}}', '{{record_title}}', '{{record_link}}', '{{record_status}}', '{{customer}}', '{{actor}}', '{{message}}', '{{amount}}', '{{form_fields}}'), 3, 'event trigger box: what happened, to what (ws_events_fill_values())'),
+			array(array('{{event}}', '{{record}}', '{{record_title}}', '{{record_link}}', '{{record_status}}', '{{customer}}', '{{actor}}', '{{message}}', '{{amount}}', '{{amount_due}}', '{{form_fields}}'), 3, 'event trigger box: what happened, to what (ws_events_fill_values())'),
 		),
 		'states' => array(
 			array(array('active', 'paused', 'done', 'failed', 'cancelled'), 5, 'converted anchor keeps its own state (flows: draft, live, paused, binned)'),

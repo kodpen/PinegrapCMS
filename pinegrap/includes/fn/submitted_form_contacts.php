@@ -79,6 +79,17 @@ function pg_submitted_form_contact_holder_reason($key)
 }
 
 /**
+ * The reason of a refusal every contact delete asks for. Pure.
+ *
+ * @param string $refusal reason of pg_contact_delete_refusals()
+ * @return string
+ */
+function pg_submitted_form_contact_refusal_reason($refusal)
+{
+    return in_array($refusal, array('account', 'order'), true) ? $refusal : 'erp';
+}
+
+/**
  * What the contact's own row says against its delete, '' when nothing: a
  * membership, an affiliate code, an account in the books, or a last write
  * that is not the submission's own. A note on a row nobody wrote since came
@@ -264,7 +275,7 @@ function pg_submitted_form_contacts_kept(array $contacts, array $form_ids, array
                 continue;
             }
 
-            $keep($id, ($refusal['reason'] === 'account') ? 'account' : 'erp');
+            $keep($id, pg_submitted_form_contact_refusal_reason($refusal['reason']));
         }
 
         if (pg_schema_has('erp_accounts')) {

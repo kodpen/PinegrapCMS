@@ -116,18 +116,30 @@ function ws_keeper_allow_changes_html($duty)
 
     if ($duty['publish']) {
         $rows .= ws_keeper_allow_switch_html($id . 'publish', 'amber', 'bi-globe', ws_keeper_named('publish'),
-            $quoted('publish', lang('I publish without asking you, and visitors see it at once. Off: it stays a draft.')), true, ' data-off="publish"', true);
+            $quoted('publish', lang('I publish the page I made without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. Off: it stays a draft.')), true, ' data-off="publish"', true);
     }
 
     foreach ($duty['tier3'] as $at => $name) {
         $delete = (explode('.', $name)[1] ?? '') === 'delete';
+
+        // The person's own yes to a publication, which that switch does not hold.
+        if (($name === WS_KEEPER_PUBLISH_NAME) && ws_keeper_publish_placed($duty)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_new.php');
+            $places = array_map(function ($form) {
+                return ws_assist_pn_form_name($form);
+            }, $duty['scope'][ws_assist_area_of('form', 'update')]['forms']);
+            $rows .= ws_keeper_allow_switch_html($id . 't' . $at, 'amber', 'bi-globe', ws_keeper_named('publish') . ': ' . implode(', ', array_filter($places, 'strlen')),
+                $quoted($name, lang('I publish what I wrote myself without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. While that is on, I may do it with other records there too. Off: it stays a draft.')), true, ' data-off="tier3" data-name="' . h($name) . '"', true);
+            continue;
+        }
+
         $rows .= ws_keeper_allow_switch_html($id . 't' . $at, 'amber', $delete ? 'bi-trash' : 'bi-exclamation-triangle', ws_keeper_named($name),
             $quoted($name, $delete ? lang('I delete without asking you; what I delete goes to the Recycle Bin.') : lang('I make this change without asking you. It weighs more than others.')), true, ' data-off="tier3" data-name="' . h($name) . '"', true);
     }
 
     if ($duty['after_web']) {
         $rows .= ws_keeper_allow_switch_html($id . 'after-web', 'amber', 'bi-newspaper', ws_keeper_named('after_web'),
-            $quoted('after_web', lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before. I change nothing else then. Off: it waits for you.')), true, ' data-off="after_web"', true);
+            $quoted('after_web', lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before, whatever “Jobs that cannot be undone” says in Site Settings. I change nothing else then. Off: it waits for you.')), true, ' data-off="after_web"', true);
     }
 
     if ($duty['at_night']) {
@@ -138,6 +150,33 @@ function ws_keeper_allow_changes_html($duty)
     $person = ws_keeper_person_switch($duty);
 
     return $rows . ($person ? ws_keeper_allow_switch_html($id . 'outside', 'amber', 'bi-chat-left-quote', $person['label'], $person['help'], $person['on'], ' data-on="' . h($person['key']) . '"', true) : '');
+}
+
+/**
+ * What stands under the switches of a duty that writes: how many it publishes
+ * by itself in a day and, on a site where an application or an assistant can
+ * write posts, why some of them wait for a person.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string HTML
+ */
+function ws_keeper_allow_publishing_html($duty)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    $id = 'ws-keeper-day-' . $duty['key'];
+    $html = '';
+
+    if (ws_keeper_duty_publishes($duty)) {
+        $html .= '<div class="ws-keeper-share"><label class="pg-field-label" for="' . h($id) . '">' . h(lang('How many I publish by myself in a day')) . '</label>'
+            . '<div class="ws-keeper-share-row"><input type="number" class="pg-input" id="' . h($id) . '" min="1" max="' . WS_KEEPER_PUBLISH_DAY_MAX . '" step="1" inputmode="numeric" value="' . (int) $duty['publish_day'] . '" aria-describedby="' . h($id) . '-line" data-ws-keeper-day></div>'
+            . '<p class="pg-field-help mb-0" id="' . h($id) . '-line">' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
+    }
+
+    if (in_array($duty['areas']['records'] ?? 'off', array('propose', 'apply'), true) && ((int) db_value('SELECT COUNT(*) FROM api_apps') > 0)) {
+        $html .= '<p class="pg-text-meta mb-0">' . h(lang('Applications and assistants can write posts on this site. After I read a post that one of them may have written, what I publish waits for you, unless I have the right to publish after reading the web.')) . '</p>';
+    }
+
+    return $html;
 }
 
 /**
@@ -159,6 +198,56 @@ function ws_keeper_allow_alone_html($duty)
 
     return ($rows === '') ? '' : '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I also do after reading from outside')) . '</div>'
         . '<p class="pg-text-2 mb-0">' . h(ws_keeper_alone_head($duty)) . '</p><div class="pg-set-fold">' . $rows . '</div>';
+}
+
+/**
+ * The changes a duty names that a "Do not touch" line still holds back, by
+ * the line. Reads the catalogues.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return array key of ws_keeper_touch_topics() => names, as a person reads them
+ */
+function ws_keeper_allow_touch_held($duty)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+    $out = array();
+
+    foreach ($duty['tier3'] as $name) {
+        $part = explode('.', $name, 3) + array('', '', '');
+        $line = ws_keeper_touch_of($part[0], $part[1], ($part[2] !== '') ? array($part[2]) : array(), '', array(), $duty['touch'], ws_change_types());
+
+        if ($line !== '') {
+            $out[$line][] = ws_keeper_named($name);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * "Do not touch": what the duty leaves alone, a switch each, on unless a
+ * person turned it off for this duty. Open where a line holds back what the
+ * duty may change by its name.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string HTML, '' for a duty that changes nothing
+ */
+function ws_keeper_allow_touch_html($duty)
+{
+    $lines = ws_keeper_touch_lines($duty);
+    $held = $lines ? ws_keeper_allow_touch_held($duty) : array();
+    $rows = '';
+    $on = 0;
+
+    foreach ($lines as $line) {
+        $on += $line['off'] ? 0 : 1;
+        $rows .= ws_keeper_allow_switch_html('ws-keeper-may-' . $duty['key'] . '-no-' . $line['key'], 'gray', 'bi-slash-circle', $line['label'],
+            isset($held[$line['key']]) ? lang(array('string' => 'It holds back what stands above: {var:1}. Off: this duty may change it.', 'vars' => implode(', ', $held[$line['key']]))) : lang('I leave these as they are. Off: this duty may change them.'),
+            !$line['off'], ' data-touch="' . h($line['key']) . '"', isset($held[$line['key']]));
+    }
+
+    return ($rows === '') ? '' : pg_sub_fold(lang('Do not touch'), lang(array('string' => '{var:1} of {var:2} on', 'vars' => array($on, count($lines)))),
+        '<p class="pg-text-2">' . h(lang('These hold whatever else is allowed. Turn one off only where this duty has to change it.')) . '</p><div class="pg-set-fold">' . $rows . '</div>', '', (bool) $held);
 }
 
 /**
@@ -200,8 +289,25 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
         . (($acts !== null) ? $row(lang('What I also do after reading from outside'), implode('<br>', array_map(function ($entry) {
             return h(ws_keeper_alone_text($entry));
         }, $duty['alone']))) : '')
+        . $row(lang('What I do not touch'), h(implode(', ', array_column(array_filter(($acts === null) ? array() : ws_keeper_touch_lines($duty), function ($line) {
+            return !$line['off'];
+        }), 'label'))))
         . $row(lang('How I tell you'), h(($duty['report'] === 'at_once') ? lang('By e-mail at once') : lang('In the summary by e-mail')))
         . '</dl>';
+}
+
+/**
+ * The notes that say why a right to publish was not given: the duty then
+ * does not do what its words ask, so they stand open on its card. Pure.
+ *
+ * @param array[] $notes code, about
+ * @return array[]
+ */
+function ws_keeper_allow_held($notes)
+{
+    return array_values(array_filter($notes, function ($note) {
+        return in_array($note['about'] ?? '', array('publish', 'after_web'), true) && (($note['code'] ?? '') !== 'words');
+    }));
 }
 
 /**
@@ -217,7 +323,10 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
     $id = 'ws-keeper-allow-' . $duty['key'];
     $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
     $changes = ws_keeper_allow_changes_html($duty);
-    $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', $duty['notes'])), 'strlen');
+    $held = ws_keeper_allow_held($duty['notes']);
+    $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', array_udiff($duty['notes'], $held, function ($a, $b) {
+        return strcmp(serialize($a), serialize($b));
+    }))), 'strlen');
 
     return '<section class="pg-card-inner ws-keeper-may" data-ws-keeper-may="' . h($duty['key']) . '" aria-labelledby="' . h($id) . '-name">'
         . '<div class="ws-keeper-may-head"><h3 class="pg-title-status mb-0" id="' . h($id) . '-name">' . h($name) . '</h3>'
@@ -226,6 +335,9 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . ws_keeper_allow_facts_html($viewer, $duty, ($changes === '') ? array() : null)
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
         . ws_keeper_allow_alone_html($duty)
+        . ws_keeper_allow_touch_html($duty)
+        . ws_keeper_allow_publishing_html($duty)
+        . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map('h', array_map('ws_keeper_note_text', $held))) . '</div>' : '')
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')

@@ -102,9 +102,10 @@ function ws_keeper_seen_order($to, $away, $now)
  * @param string $duty
  * @param bool   $trial
  * @param int    $now
+ * @param bool   $keep a mail nobody took is kept, the last address's
  * @return array sent, why
  */
-function ws_keeper_seen_send($keeper, $lines, $duty, $trial, $now)
+function ws_keeper_seen_send($keeper, $lines, $duty, $trial, $now, $keep = false)
 {
     $row = ws_keeper_seen_read(pg_config_text(WS_KEEPER_SEEN_ROW), $keeper['id']);
     $to = ws_keeper_seen_order(ws_keeper_report_to($keeper), $row['away'], $now);
@@ -115,7 +116,7 @@ function ws_keeper_seen_send($keeper, $lines, $duty, $trial, $now)
     // An address the mail server does not take is passed over at once.
     foreach ($to as $address) {
         $told[] = $address;
-        $done = ws_keeper_report_send($keeper, ws_keeper_matter_mail($lines, $duty, $trial, $mark), $address);
+        $done = ws_keeper_report_send($keeper, ws_keeper_matter_mail($lines, $duty, $trial, $mark, $keeper), $address, $keep && ($address === end($to)));
 
         if ($done['sent']) {
             break;
@@ -180,7 +181,7 @@ function ws_keeper_seen_look($keeper, $now)
         }
 
         $told = $mail['told'];
-        $build = ws_keeper_matter_mail($mail['lines'], (string) $mail['duty'], !empty($mail['trial']), $mark);
+        $build = ws_keeper_matter_mail($mail['lines'], (string) $mail['duty'], !empty($mail['trial']), $mark, $keeper);
         $done = array('sent' => false);
 
         foreach (array_diff(ws_keeper_seen_order(ws_keeper_report_to($keeper), $row['away'], $now), $told) as $address) {
@@ -199,7 +200,7 @@ function ws_keeper_seen_look($keeper, $now)
         }
 
         $last = array_values(array_diff(ws_keeper_seen_administrators(), $told));
-        $done = $last ? ws_keeper_report_deliver($last, ws_keeper_matter_mail($mail['lines'], (string) $mail['duty'], !empty($mail['trial']))) : $done;
+        $done = $last ? ws_keeper_report_deliver($last, ws_keeper_matter_mail($mail['lines'], (string) $mail['duty'], !empty($mail['trial']), '', $keeper)) : $done;
 
         if ($done['sent'] || (!$last && ($told === $mail['told']))) {
             $keep(null);

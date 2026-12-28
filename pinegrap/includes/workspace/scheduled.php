@@ -943,6 +943,7 @@ function ws_scheduled_placeholders()
         '{{actor}}'         => lang('the person who completed or moved the task or settled the request, tagged'),
         '{{message}}'       => lang('what the guest wrote'),
         '{{amount}}'        => lang('the amount of the order'),
+        '{{amount_due}}'    => lang('what the buyer still has to pay of the order, 0 once it is paid'),
         '{{form_fields}}'   => lang('the fields of the submitted form, a line each. Members who may not see forms read the values too.'),
         '{{count:tasks_overdue}}' => lang('a count, by its key'),
     );
@@ -5981,7 +5982,7 @@ function ws_scheduled_ssl_check($action)
         'verify_peer'       => false,
         'verify_peer_name'  => false,
         'SNI_enabled'       => true,
-        'peer_name'         => $host,
+        'peer_name'         => ws_scheduled_host($check['url']),
     )));
 
     $errno = 0;

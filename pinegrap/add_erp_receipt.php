@@ -842,6 +842,12 @@ if ($preset_refusal !== '') {
     $liveform_list = new liveform('erp_cash');
     $liveform_list->add_notice($is_collection ? lang('Receipt recorded.') : lang('Payment recorded.'));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+
+    if (($opening_warning = erp_opening_twice_warning((int) $receipt['account_id'], (string) $receipt['doc_date'], 'money')) !== '') {
+        $liveform_list->add_warning(h($opening_warning));
+    }
+
     pg_form_saved_once_remember('add_erp_receipt', PATH . SOFTWARE_DIRECTORY . '/erp_cash.php', 'erp_cash');
     go(PATH . SOFTWARE_DIRECTORY . '/erp_cash.php');
 }

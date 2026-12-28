@@ -31,7 +31,7 @@ function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !
 function ws_site_keeper() { return $GLOBALS['keeper']; }
 function ws_site_keeper_may($viewer) { return is_array($viewer) && ($viewer['role'] === 0); }
 function ws_keeper_report_to($keeper) { return $keeper['to']; }
-function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '') { return array($lines[0], $seen); }
+function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '', $keeper = null) { return array($lines[0], $seen); }
 function ws_keeper_report_deliver($to, $build) { if (array_intersect($to, $GLOBALS['refuses'])) { return array('sent' => false, 'why' => 'failed'); } $GLOBALS['mails'][] = array(implode(',', $to), $build[0], $build[1]); return array('sent' => true, 'why' => ''); }
 function ws_keeper_report_send($keeper, $build, $only) { return ws_keeper_report_deliver(array($only), $build); }
 eval(str_replace(array('<?php', 'function ws_keeper_seen_administrators()'), array('', 'function not_asked()'), (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_seen.php')));

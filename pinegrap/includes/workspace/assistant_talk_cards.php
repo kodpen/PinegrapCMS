@@ -406,6 +406,12 @@ function ws_talk_work_label($tool, $of = '', $ok = true)
         return lang('Not kept: the request was stopped or the right to it was taken back.');
     }
 
+    // The channel was closed to its asker while a tab drew it
+    // (ws_ai_made_may_keep()).
+    if (in_array($tool, array('piece_shut_video', 'piece_shut_picture'), true)) {
+        return lang('Not kept: the channel was archived, or the person who asked can no longer write in it.');
+    }
+
     if (in_array($tool, array('piece_failed_video', 'piece_failed_picture'), true)) {
         return lang('Not drawn: the panel tab could not draw it.');
     }
@@ -880,7 +886,7 @@ function ws_talk_change_card($change, $icon)
         $note = trim((string) ($change['note'] ?? '') . ' ' . (string) $bulk['said']);
 
         foreach ($rows as $index => $row) {
-            $rows[$index] += array_intersect_key($fields[$index], array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1));
+            $rows[$index] += array_intersect_key($fields[$index], array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1, 'asks' => 1));
         }
 
         $more = max(0, (int) $bulk['total'] - count($rows));
@@ -905,23 +911,7 @@ function ws_talk_change_card($change, $icon)
         $note = lang(array('string' => 'Runs with your own account on @{var:1}.', 'vars' => (string) ($change['account']['alias'] ?? '')));
     }
 
-    // Apply asks once more, as a channel's card does: with the card's own
-    // warning, or naming how many records a bulk change reaches.
-    $confirm = (string) ($change['warning'] ?? '');
-
-    if ($work) {
-        $confirm = (string) $bulk['confirm'];
-    } elseif ($bulk) {
-        $confirm = lang(array(
-            'string' => !empty($bulk['delete'])
-                ? 'This deletes {var:1} record{suffix:1} at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?'
-                : (!empty($bulk['create']) ? 'This makes {var:1} new record{suffix:1} at once. Go on?' : 'This changes {var:1} record{suffix:1} at once. Go on?'),
-            'vars'   => (int) ($bulk['total'] ?? 0),
-            'suffix' => ((int) ($bulk['total'] ?? 0) === 1) ? '' : 's',
-        ));
-        // What it empties for good is said first.
-        $confirm = trim((string) ($bulk['empties'] ?? '') . ' ' . $confirm);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
 
     return array(
         'id'          => (int) ($change['id'] ?? 0),
@@ -971,7 +961,8 @@ function ws_talk_change_card($change, $icon)
         // A bulk change and an MCP call are each decided on their own card,
         // never by "Apply all".
         'alone'       => !empty($change['alone']) || $bulk || $mcp,
-        'confirm'     => ($status === 'pending') ? $confirm : '',
+        // Asked before Apply, as a channel's card asks.
+        'confirm'     => ws_change_press_asks($change),
         // The two answers of a change that is asked every time, in place of
         // Apply and Dismiss.
         'yes'         => (string) ($change['words']['apply'] ?? ''),
@@ -1234,11 +1225,14 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $voices = ws_voice_talk_cards($made);
     }
 
-    // The requests with a piece still to be drawn: the open talk reads their
-    // answers again when it is (pg_assistant_talk.js).
+    // The requests with a piece still to be drawn, and a note's still at
+    // work: the open talk reads their answers again when it is done
+    // (pg_assistant_talk.js).
     $drawing = array_column(array_filter(ws_talk_pieces_read((int) $viewer['id']), function ($piece) {
         return (string) ($piece['state'] ?? '') === 'waiting';
-    }), 'request', 'request');
+    }), 'request', 'request') + array_column(array_filter($rows_of, function ($request) {
+        return ((int) $request['note_id'] > 0) && in_array((string) $request['status'], array('queued', 'sent', 'running'), true);
+    }), 'id', 'id');
     $refs = ws_refs_resolve($viewer, call_user_func_array('array_merge', array_merge(array(array()), array_values($tokens))));
     $icons = empty($changes) ? array() : ws_talk_change_icons($viewer);
     $screens = ws_talk_report_screens();
@@ -1554,10 +1548,14 @@ function ws_talk_answer_all_cards($viewer, $message_id)
  */
 function ws_talk_cards_refused($cards, $refused)
 {
+    // Where a record in the Recycle Bin is, the card says as it is now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_binned.php');
+    $refused = array_diff(array_filter((array) $refused, 'is_string'), array_column(ws_change_bin_tables(), 'says'));
+
     foreach ((array) $cards as $index => $card) {
         $id = $card['id'] ?? null;
 
-        if (is_int($id) && isset($refused[$id]) && is_string($refused[$id]) && ((string) ($card['status'] ?? '') === 'pending')) {
+        if (is_int($id) && isset($refused[$id]) && ((string) ($card['status'] ?? '') === 'pending')) {
             $cards[$index]['trouble'] = $refused[$id];
         }
     }
