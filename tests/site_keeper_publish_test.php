@@ -167,7 +167,7 @@ function test_site_keeper_publish_a_new_record_is_a_draft()
 {
 	$write = pg_test_function_source('ws_change_write_record_new');
 	pg_assert_same(1, substr_count($write, 'pg_rec_new_write('));
-	pg_assert_true(strpos($write, "pg_rec_new_write($user, $got['form'], $got['fields'], $prepared, false, 'workspace'") !== false, 'complete is false');
+	pg_assert_true(strpos($write, 'pg_rec_new_write($user, $got[\'form\'], $got[\'fields\'], $prepared, false, \'workspace\'') !== false, 'complete is false');
 
 	$kind = ws_change_types()['record_new'];
 	pg_assert_same(false, isset($kind['fields']['complete']) || isset($kind['create']['complete']) || isset($kind['job']['complete']));
