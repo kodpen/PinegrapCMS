@@ -1932,7 +1932,10 @@ function erp_bank_open_invoice_finder($lines)
  * Turkish İ, I, ı and i are one letter (pg_list_search_fold()), and ş, ç, ğ,
  * ö and ü become their ASCII letter, because banks write names in capitals
  * and often without Turkish letters ("MUSTERI"); the circumflex of â, î and
- * û is dropped the same way. Runs of space are one space.
+ * û is dropped the same way. A full stop after a letter is read away, as
+ * banks write "LTD STI" and "AS" for "Ltd. Şti." and "A.Ş.": between single
+ * letters nothing stands for it, elsewhere a space. Runs of space are one
+ * space.
  * Never used for a line's stored key (erp_bank_line_key()).
  *
  * @param string $text
@@ -1944,7 +1947,10 @@ function erp_bank_name_fold($text)
 
     // The circumflex of â, î and û goes too: banks never write it, so a
     // name such as "Kâğıt" was never found in "KAGIT".
-    return strtr($text, array('ş' => 's', 'ç' => 'c', 'ğ' => 'g', 'ö' => 'o', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
+    $text = strtr($text, array('ş' => 's', 'ç' => 'c', 'ğ' => 'g', 'ö' => 'o', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
+    $text = preg_replace(array('/(?<!\p{L})(\p{L})\.(?=\p{L}(?!\p{L}))/u', '/(?<=\p{L})\./u', '/ {2,}/'), array('$1', ' ', ' '), $text);
+
+    return trim((string) $text);
 }
 
 /**
@@ -2283,16 +2289,21 @@ function erp_bank_line_suggestion($line, $open_invoices = null)
  * closes it. A suggestion of an account alone can go to several lines.
  *
  * A line whose money the books already have (erp_bank_statement_pairs()) gets
- * none: recording it would count the money twice.
+ * none: recording it would count the money twice. Neither does a line for an
+ * account alone that is dated on or before that account's opening balance,
+ * which may be without this money already; a person records it, warned.
  *
  * @param array    $lines   erp_bank_statement_lines() rows, in screen order
  * @param callable $suggest line, erp_bank_open_invoice_finder() => erp_bank_line_suggestion() shape
  * @param callable $locked  date => lock refusal text ('' when open)
  * @param callable $pairs   lines => line id => movement id
+ * @param callable $opened  () => erp_openings_dates() shape
  * @return array line id => account_id, invoice_id, why
  */
-function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_suggestion', $locked = 'erp_lock_refusal', $pairs = 'erp_bank_statement_pairs')
+function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_suggestion', $locked = 'erp_lock_refusal', $pairs = 'erp_bank_statement_pairs', $opened = 'erp_openings_dates')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+    $openings = null;
     $suggestions = array();
     $taken = array();
     $in_books = call_user_func($pairs, $lines);
@@ -2312,6 +2323,14 @@ function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_sugges
         }
 
         $invoice_id = (int) $suggestion['invoice_id'];
+
+        if ($invoice_id === 0) {
+            $openings = ($openings === null) ? call_user_func($opened) : $openings;
+
+            if (erp_opening_covers_day((int) $suggestion['account_id'], (string) $line['doc_date'], $openings) !== '') {
+                continue;
+            }
+        }
 
         if ($invoice_id > 0) {
             if (isset($taken[$invoice_id])) {

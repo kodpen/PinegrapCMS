@@ -24,7 +24,7 @@ module: base_move_catalogue
 ## What waits, and what follows at the end?
 - `pg_base_move_waits()`: product feeds (the files built before are served), Mailchimp's products and orders, a Paraşüt card's price, a supplier feed's recalculation, the hourly offer prices of the price history. Until `erp`: the marketplace queue, the buybox robot, the sales watch's price check, which can switch a product off.
 - A supplier feed's own pull does not wait: it writes a price of the new base.
-- At the end every feed that is on is noted for a recalculation (`pg_supplier_feed_rates_note_all()`), summed bundles are worked out, every marketplace account's listings are queued, stored pages are made old, the search index and the product feeds are due at once.
+- At the end every feed that is on is noted for a recalculation (`pg_supplier_feed_rates_note_all()`), summed sets are worked out in the new base (their history row too, so it is not converted again), every marketplace account's listings are queued, stored pages are made old, the search index and the product feeds are due at once.
 
 ## How is the price history read?
 - `pg_price_history_rebased()`: a row of the last move's old base at its rate, only while the base is still that move's new one. Used by the reference price, the recorder (a carried price writes no row), a marketplace's channel rows and the sales watch.

@@ -172,6 +172,32 @@ function ws_keeper_gate_allows($duty, $type, $action, $fields, $area = null, $ty
 }
 
 /**
+ * Is a change the publication of a record that the job's duty made itself, in
+ * a collection its permission names? The person's own yes stands for the
+ * site's "Jobs that cannot be undone" then, for this one change and no other:
+ * the status alone, of a draft that is as its run left it.
+ *
+ * @param array      $job    ws_assist_jobs row
+ * @param array|null $duty   ws_keeper_job_duty()
+ * @param string     $type
+ * @param string     $action
+ * @param int        $id
+ * @param string[]   $fields
+ * @return bool
+ */
+function ws_keeper_publishes_own($job, $duty, $type, $action, $id, $fields)
+{
+    if (((string) $type . '.' . $action !== 'form.update') || (array_values((array) $fields) !== array('complete')) || ((int) $id <= 0)
+        || !ws_keeper_job_is($job) || !ws_keeper_publish_placed($duty)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+
+    return ws_keeper_own_draft((int) $id, (string) ($job['node_id'] ?? ''));
+}
+
+/**
  * Why something was not done, by names alone: outside the permission with
  * what it lacks, or the site's settings. Pure but for the catalogue.
  *
@@ -229,7 +255,8 @@ function ws_keeper_not_done($duty, $type, $action, $fields, $inside = true, $typ
 function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
 {
     $fields = array_map('strval', (array) $fields);
-    $duty = ws_keeper_job_duty($job);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+    $duty = ws_keeper_job_duty($job) ?: ws_keeper_rehearsed($job);
     $inside = ((string) $action === 'read') || !$duty || ws_assist_scope_reaches($duty['scope'], $type, $action, (int) $record_id, $fields);
     $told = ws_keeper_not_done($duty, $type, $action, $fields, $inside);
 
@@ -250,6 +277,12 @@ function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
 
     if ($behind !== '') {
         $told = array('why' => ($behind === 'approval') ? 'approval' : 'touch', 'names' => array($behind));
+    }
+
+    // A page read_page still opens: the line goes once it did (site_keeper_mend.php).
+    if (((string) $action === 'read') && ((string) $type === 'page') && ((int) $record_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+        $told += ws_assist_design_reads($job, (int) $record_id) ? array('other' => 'page:' . (int) $record_id) : array();
     }
 
     foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {

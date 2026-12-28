@@ -58,6 +58,7 @@ function pg_proven_email_address($user_id, $email) { return ((int) $user_id === 
 function pg_form_account_fee_waits($form_id) { return S::$in['waits'] ? 'ana@example.org' : ''; }
 function pg_form_account_fee_gift($form_id) { return array('kept' => true, 'had' => S::$in['had'], 'user_id' => 9, 'not_given' => array()); }
 function pg_form_gives_keep($form_id, $code, $wait) { S::$done[] = 'gift emptied ' . $form_id; }
+function pg_record_likes_forget_own($record_id) { return true; }
 function pg_record_sender_follow($form_id, $page_id) { S::$done[] = 'follows ' . $form_id . ' page ' . $page_id; return true; }
 function pg_audit($action, $type, $id, $before, $after, $label) { S::$done[] = 'audit ' . $action . ' ' . $id . ' ' . $before['user_id'] . '>' . $after['user_id'] . ' ' . $label; return true; }
 function log_activity($text, $user) { S::$done[] = 'log ' . $user . ': ' . $text; }

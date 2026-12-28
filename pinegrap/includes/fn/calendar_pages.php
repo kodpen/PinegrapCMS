@@ -374,7 +374,7 @@ function pg_calendar_pages_how()
         return lang('Calendars are switched off on this site.');
     }
 
-    return lang('To show a calendar, put the Calendar View widget on a page in the visual designer, or give a page the Calendar View page type, and choose the calendar there.');
+    return lang('To show a calendar, put the Calendar View widget on a page in the Page Design Studio, or give a page the Calendar View page type, and choose the calendar there.');
 }
 
 /**
@@ -389,7 +389,7 @@ function pg_calendar_event_page_how($classic, $reservations)
 {
     return ($classic
         ? lang('To give the event a page, give a page the Calendar Event View page type and choose the calendar there, then choose that page under Calendar Event View in the settings of the calendar page.')
-        : lang('To give the event a page, put the Calendar Event widget on a page in the visual designer, or give a page the Calendar Event View page type, and choose the calendar there.'))
+        : lang('To give the event a page, put the Calendar Event widget on a page in the Page Design Studio, or give a page the Calendar Event View page type, and choose the calendar there.'))
         . ($reservations ? ' ' . lang('Visitors cannot reserve a place until then.') : '');
 }
 

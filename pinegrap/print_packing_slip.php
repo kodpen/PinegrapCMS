@@ -200,7 +200,7 @@ $order_items = mysqli_fetch_items($result);
 
 // A bundle has no shelf of its own: the paper names what goes into the box, as
 // the pick list and Pack do.
-$bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
+$bundle_components = pg_pick_pack_goods(pg_pick_pack_bundle_components(array_column($order_items, 'id')));
 
 // The box holds what is still to send: a line refunded whole is not on the
 // slip, one refunded in part counts for what is left. The paper of an address

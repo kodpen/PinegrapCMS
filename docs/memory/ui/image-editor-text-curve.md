@@ -11,6 +11,7 @@ module: image_editor
 
 ## How are the letters placed?
 - `textLayout()` stays the one source: with an arc it measures each character's x and width (`chars [[c, x, w]]` on every line) and hands the layout to `textCurve(layout, arc)`, which answers it with `curve: { arc, cx, cy, letters: [{ c, x, y, a, w, n }] }` and the box (`w`, `h`) set to the bounds of the letters' turned cells.
+- A letter of several signs (an emoji family, a flag, an accent) is one entry; right-to-left letters stand in reading order: `image-editor-text-letters.md`.
 - The widest line is the arc of the circle (radius = width / angle). The next lines lie on circles one line height inside (upward) or outside (downward). A letter keeps its distance along its line's baseline; `n` counts it as typing and the motion count (a new line is one), so a `typed` cut keeps the finished curve's box and places.
 - `textFit()` keeps a curved text's middle, whatever its alignment: a curve is even round it.
 

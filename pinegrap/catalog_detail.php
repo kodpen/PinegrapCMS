@@ -37,7 +37,7 @@ $liveform->add_fields_to_session();
 // Every field of the add to cart form holds one value (the product's options only pick the
 // product_id the form posts). One posted as an array (quantity[]=) counts as not given:
 // no product, an invalid quantity or the default recipient, as for an empty field.
-pg_liveform_single_values($liveform, array('product_id', 'quantity', 'ship_to', 'add_name', 'page_id', 'current_url', 'next_url', 'next_page_id'));
+pg_liveform_single_values($liveform, array('product_id', 'quantity', 'donation_amount', 'ship_to', 'add_name', 'page_id', 'current_url', 'next_url', 'next_page_id', 'drawn_address'));
 
 // A browser without scripts posts the chosen options alone: the page's script fills product_id
 // from them.
@@ -208,12 +208,36 @@ if ($selection_type == 'donation') {
     $product_id = (int) $liveform->get_field_value('product_id');
     $donation_amount = pg_market_cart_price($price, $product_id) * $actual_quantity;
 
-    // A donation whose amount the visitor types has no price, so its amount
-    // comes out 0 here: no line is written. A list offers no button for it
-    // (pg_catalog_product_open_amount()), so the post comes from an old
-    // cached page or by hand; the visitor is sent to the product page, where
-    // the amount is entered, else back where they came from.
+    // A donation whose amount the visitor types has no price: the amount is
+    // the one in the product page's box. One that cannot be taken goes back
+    // to that box with its reason and what was typed.
+    $donation_refusal = '';
     if ($donation_amount <= 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
+        list($donation_amount, $donation_refusal) = pg_product_donation_read($liveform->get_field_value('donation_amount'), $product_id);
+    }
+
+    if ($donation_refusal !== '') {
+        $liveform->mark_error('donation_amount', h($donation_refusal));
+
+        if (isset($_POST['donation_amount'])) {
+            // The page of a variant set names the part of its address that
+            // says which of them it was drawn for.
+            $_to = (string) $liveform->get_field_value('current_url');
+            $_drawn = (string) $liveform->get_field_value('drawn_address');
+
+            if ($_drawn !== '') {
+                $_to = pg_stock_notify_return_to($_to, $_drawn, (string) $address_name);
+            }
+
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_to));
+            exit();
+        }
+
+        // A post without the box: a list offers no button for such a product
+        // (pg_catalog_product_open_amount()), so it comes from an old cached
+        // page or by hand. The visitor is sent to the product page, where
+        // the amount is entered, else back where they came from.
         $_detail_page = function_exists('pg_sw_catalog_detail_page_name') ? (string) pg_sw_catalog_detail_page_name(0) : '';
         $_address = trim((string) $address_name);
 
@@ -224,7 +248,6 @@ if ($selection_type == 'donation') {
         }
 
         header('Location: ' . URL_SCHEME . HOSTNAME . $_to);
-        $liveform->remove_form();
         exit();
     }
     

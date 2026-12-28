@@ -96,6 +96,18 @@ function test_site_keeper_running_names_the_next_wake_of_what_can_wake()
 	pg_assert_same(false, strpos(site_keeper_running_test_band(), 'ws-keeper-next'));
 }
 
+// With an assistant whose test does not hold no duty starts, for days: the
+// band says so and promises no wake.
+function test_site_keeper_running_says_that_its_assistant_does_not_pass()
+{
+	pg_assert_same(lang('Its assistant has not passed its test, or its model changed since, so no duty starts') . '.', ws_keeper_running_stop('assistant_unfit', array('from' => 'licence')));
+
+	$screen = pg_test_function_source('ws_keeper_running_html');
+	pg_assert_contains("ws_site_keeper_assistant_refusal((string) \$keeper['assistant']) !== ''", $screen);
+	pg_assert_contains("\$unfit ? 'assistant_unfit' : ws_keeper_start_code(", $screen);
+	pg_assert_contains('$ahead = $unfit ? array() : $ahead;', $screen, 'no wake is ahead that would start nothing');
+}
+
 function test_site_keeper_running_an_old_figure_is_no_failed_reading()
 {
 	pg_assert_same('', ws_keeper_running_stop('', array('from' => 'licence')));
@@ -171,4 +183,11 @@ PHP
 	pg_assert_same(array('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'Invalid action.', 'no'), $ran[0] ?? $ran);
 	pg_assert_same(array(array('move', 'set_up'), array('move', 'paused'), array('trial'), array('share', array('share' => '40')), array('pause', 'a'), array('resume', 'a'),
 		array('narrow', array('duties' => array('a' => true))), array('narrow', array('duties' => array('' => true))), array('move', 'ended'), array('report', array('every' => 'daily', 'hour' => '7')), array('trial')), $ran[1] ?? null);
+}
+
+// A run that waits for an answer counts as a run of the week.
+function test_site_keeper_running_row_counts_a_run_that_waits()
+{
+	$row = ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty(array()), null, array('runs' => 0, 'open' => 1, 'changes' => 0, 'waits' => 1), '', 0, 10000);
+	pg_assert_contains(h(lang(array('string' => 'In 7 days: {var:1} run{suffix:1}, {var:2} change{suffix:2}, {var:3} waiting for you', 'vars' => array(1, 0, 1), 'suffix' => array('', 's')))), $row);
 }

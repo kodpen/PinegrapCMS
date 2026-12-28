@@ -20328,6 +20328,11 @@
             K.api('ws_assist_undo_run', { job_id: record.job_id }).then(function (answer) {
                 K.toast(answer.text, answer.failed ? 'warning' : 'success');
 
+                // A run on which nothing changed is not drawn anew.
+                if (answer.failed) {
+                    button.disabled = false;
+                }
+
                 return K.api('ws_flow_run_get', { run_id: run.id });
             }).then(function (data) {
                 if (data && state.run && (state.run.id === run.id)) {

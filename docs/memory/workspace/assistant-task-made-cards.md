@@ -5,9 +5,9 @@ description: What an assistant draws on a task (picture, canvas, free photos, vi
 
 ## What can be drawn on a task, and where does the file lie?
 - A picture, a canvas (with free photos), a video, a document and a live page, by Pinegrap AI and by Claude (no video: `../api/api-makes-media.md`).
-- Architect (2026-12-25): a task's files go to the task's own attachments. Each joins as one a person adds (`ws_task_file_add()`, `workspace-task-files-adding.md`): posted in the task's channel as the assistant's with the task's tag, tagged at the end of the description, so "Files", the cover, the API, search and notices take it as any other.
+- Architect (2026-12-25): a task's files go to the task's own attachments. Each joins as one a person adds (`ws_task_file_add()`, `workspace-task-files-adding.md`): posted in the task's channel as the assistant's with the task's tag, tagged at the end of the description, so "Files", cover and search take it as any other.
 - A document is no file: it stays in the request's work file and is a card.
-- The next request hears the newest two documents written on the task (`ws_ai_earlier_documents()`): "make it shorter" had no text.
+- The next request hears the newest two documents written on the task (`ws_ai_earlier_documents()`).
 - What is asked for in a note stands in the asker's own talk: `assistant-note-made-cards.md`.
 
 ## Whose right is it?
@@ -16,7 +16,7 @@ description: What an assistant draws on a task (picture, canvas, free photos, vi
 - A canvas or a live page already in the channel is read and changed by an asker who may post there (`ws_ai_task_drawing_place()`).
 
 ## What if the right is lost, or the task is closed or deleted, while it is drawn?
-- What an open tab still has to draw is no file yet: only a piece on the asker's list with its document (`assistant-background-pieces.md`, member `task`). A right lost, an archived channel, a deleted task or a stopped run ends it, and the run says "The video was not attached to the task: ..." with the reason.
+- What an open tab still has to draw is no file yet: only a piece on the asker's list with its document (`assistant-background-pieces.md`, member `task`). A right lost, an archived channel, a deleted task or a stopped run ends it, and the run says "The video was not attached to the task: ..." with why. A canvas already attached is drawn after a stop too (#22812).
 - A task marked done meanwhile still takes the file, as it takes a person's.
 - Two tabs that finish one piece attach one file (`ws_ai_task_piece_claim()`); two files that arrive together keep both tags (`ws_task_file_tag()` waits on a lock).
 

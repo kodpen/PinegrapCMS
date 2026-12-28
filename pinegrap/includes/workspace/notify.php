@@ -1291,7 +1291,7 @@ function ws_inbox_describe($viewer, $row)
             if (is_array($event) && ((int) $event['ends_at'] <= time())) {
                 return array(
                     'title' => lang(array('string' => 'This meeting is over: {var:1}', 'vars' => mb_substr((string) $event['title'], 0, 150))),
-                    'body'  => ws_day_label(date('Y-m-d', (int) $event['starts_at'])) . ' ' . pg_short_time_text((int) $event['starts_at'], 'time'),
+                    'body'  => ws_day_label_told(date('Y-m-d', (int) $event['starts_at'])) . ' ' . pg_short_time_text((int) $event['starts_at'], 'time'),
                     'url'   => $base . 'workspace_calendar.php?month=' . date('Y-m', (int) $event['starts_at']) . '&event=' . (int) $event['id'],
                     'icon'  => 'bi-camera-video',
                     'join'  => '',

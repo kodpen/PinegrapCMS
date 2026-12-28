@@ -205,6 +205,24 @@ function test_site_keeper_digest_is_the_days_only_one()
 	pg_assert_true(($look !== false) && (strpos($post, 'ws_message_send(') > $look), 'the look, then the message');
 }
 
+// A job begun before midnight and answered after it writes the old day's
+// digest: the new day still gets its own.
+function test_site_keeper_digest_answered_after_midnight_is_the_old_days()
+{
+	$job = array('id' => 1, 'created_at' => site_keeper_digest_test_at('23:50', '2026-12-31'));
+	$after = ws_keeper_digest_moment($job, site_keeper_digest_test_at('00:02', '2027-01-01'));
+	pg_assert_same('2026-12-31 23:59:59', date('Y-m-d H:i:s', $after));
+
+	$same = site_keeper_digest_test_at('23:58', '2026-12-31');
+	pg_assert_same($same, ws_keeper_digest_moment($job, $same), 'on its own day: now');
+	pg_assert_same($same, ws_keeper_digest_moment(array('id' => 1), $same), 'a job with no time: now');
+
+	pg_assert_contains('ws_keeper_digest_moment($job, $now)', pg_test_function_source('ws_keeper_digest_answered'));
+	$ends = pg_test_function_source('ws_keeper_digest_ends');
+	pg_assert_contains('ws_keeper_digest_written($day)', $ends);
+	pg_assert_contains('ws_digest_sheet_mark_quiet($day)', $ends, 'the new day is not marked quiet for the old one');
+}
+
 // The setting's row and the dashboard name who writes it now.
 function test_site_keeper_digest_is_named_on_the_setting_and_the_dashboard()
 {
