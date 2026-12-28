@@ -126,10 +126,11 @@ function offlineResponse() {
                 lang: PG_TEXT.lang,
                 title: PG_TEXT.offline_title,
                 body: PG_TEXT.offline_body,
-                retry: PG_TEXT.offline_retry
+                retry: PG_TEXT.offline_retry,
+                state: new URL('session_state.php', self.registration.scope).pathname
             };
 
-            return new Response(html.replace(/\{\{(lang|title|body|retry)\}\}/g, function (mark, key) {
+            return new Response(html.replace(/\{\{(lang|title|body|retry|state)\}\}/g, function (mark, key) {
                 return escapeHtml(fill[key]);
             }), {
                 status: 503,
