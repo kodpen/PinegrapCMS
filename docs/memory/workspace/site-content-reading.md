@@ -29,6 +29,9 @@ module: site_content
 ## Whose rights count?
 - Nobody's: a manager's request is told what a signed-out visitor sees, as the text goes to an outside service and into an article everybody reads.
 
+## Can a reading be narrowed?
+- `pg_site_content_narrow($rows)`: what each batch of open rows goes through before it is counted, set for one reading and taken away after it (`site-keeper-site-text.md`).
+
 ## What can the Site keeper's step for links call?
 - `pg_site_content_list($text, …)` gives the nearest open addresses for a text in hand; links go only to addresses of that list, in the article's language.
 

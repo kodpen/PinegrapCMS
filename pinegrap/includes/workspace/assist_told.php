@@ -53,7 +53,7 @@ function ws_assist_told_reads($name, $args, $kinds)
 
     switch ((string) $name) {
         case 'propose_change': case 'write_translation': case 'propose_page_text': case 'propose_form': case 'propose_record': case 'propose_page':
-        case 'mark_checks': case 'ask_question': case 'note_for_next_time': case 'keeper_note': case 'set_wake': case 'load_tools': case 'find_photos': case 'draw_picture': case 'draw_canvas':
+        case 'mark_checks': case 'ask_question': case 'note_for_next_time': case 'keeper_note': case 'hand_over': case 'set_wake': case 'load_tools': case 'find_photos': case 'draw_picture': case 'draw_canvas':
         case 'read_3d_guide': case 'draw_3d': case 'find_components': case 'read_recipe':
         case 'make_live_page': case 'write_document': case 'propose_task': case 'add_task_note': case 'propose_scheduled_action': case 'draft_post':
         case 'name_stuck_cause':
@@ -332,7 +332,18 @@ function ws_assist_told_held($job, $admin = false)
  */
 function ws_assist_told_reason($job)
 {
-    switch ((string) (json_decode((string) ($job['config'] ?? ''), true)['failed_by'] ?? '')) {
+    return ws_assist_told_kind_said((string) (json_decode((string) ($job['config'] ?? ''), true)['failed_by'] ?? ''));
+}
+
+/**
+ * A kind of failure (ws_assist_told_kind()) as a sentence. Pure but for lang().
+ *
+ * @param string $kind
+ * @return string
+ */
+function ws_assist_told_kind_said($kind)
+{
+    switch ((string) $kind) {
         case 'right':
             return lang('A record or a permission the job needs is not open to it.');
 

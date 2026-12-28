@@ -1231,6 +1231,31 @@ function erp_account_form_untouched($liveform, array $fields)
 }
 
 /**
+ * Refuses a picked contact that was deleted while the form was open, and
+ * puts the account's stored contact back. The card names no deleted contact
+ * and has no Unlink for one, so its number left in the form would refuse
+ * every later save too.
+ *
+ * @param liveform $liveform
+ * @param int      $stored_id  the contact the account is saved with, 0 for none
+ * @return bool  true when it was refused
+ */
+function erp_account_form_let_gone_contact_go($liveform, $stored_id)
+{
+    $contact_id = max(0, (int) $liveform->get_field_value('contact_id'));
+
+    if (($contact_id === 0) || ($contact_id === (int) $stored_id)
+        || ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . $contact_id . "'") > 0)) {
+        return false;
+    }
+
+    $liveform->assign_field_value('contact_id', (string) (int) $stored_id);
+    $liveform->mark_error('contact_id', lang('The contact could not be found.'));
+
+    return true;
+}
+
+/**
  * The card's fields as erp_account_save() takes them, without 'id' and
  * 'created_by'. Every key is sent: the save writes some columns (contact,
  * state, country, invoice e-mail, credit limit) only when their key is

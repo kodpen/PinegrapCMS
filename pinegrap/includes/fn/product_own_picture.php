@@ -205,6 +205,19 @@ function pg_product_pictures_read($names)
 }
 
 /**
+ * Those of some file names that may leave the site as a picture of the
+ * product, to a marketplace, a feed or a search engine: files every visitor
+ * can open (pg_product_pictures_open()) that are no placeholder.
+ *
+ * @param string[] $names products.image_name and products_images_xref names
+ * @return array lower-case name => true
+ */
+function pg_product_pictures_given($names)
+{
+    return pg_product_pictures_with_file($names, pg_product_own_picture_file_sql() . ' AND ' . pg_files_public_sql());
+}
+
+/**
  * The same question of the pictures a product is about to get.
  *
  * @param mixed      $names file names

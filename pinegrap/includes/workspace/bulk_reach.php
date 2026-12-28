@@ -20,6 +20,44 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * Why the scope of a bulk change cannot be read, or ''. A change that names
+ * some records and leaves its scope out, or gives it as all, would reach
+ * every record of the kind; so would a scope there is not. Pure but for
+ * lang().
+ *
+ * @param array $bulk ws_bulk_input()'s
+ * @return string
+ */
+function ws_bulk_scope_refusal($bulk)
+{
+    $scope = is_scalar($bulk['scope'] ?? '') ? trim((string) ($bulk['scope'] ?? '')) : '?';
+
+    if (in_array($scope, array('group', 'search', 'ids'), true)) {
+        return '';
+    }
+
+    // A value for each record names the records itself.
+    if (((string) ($bulk['action'] ?? '') !== 'delete') && ((string) ($bulk['operation'] ?? '') === 'values')) {
+        return '';
+    }
+
+    if (($scope !== '') && ($scope !== 'all')) {
+        return lang(array('string' => 'scope is one of {var:1}.', 'vars' => 'all, group, search, ids'));
+    }
+
+    foreach (array('ids', 'search', 'group_id', 'filter', 'values', 'rows') as $name) {
+        $given = $bulk[$name] ?? null;
+        $given = is_scalar($given) ? trim((string) $given) : $given;
+
+        if (!in_array($given, array(null, '', '0', '[]', '{}', array()), true)) {
+            return lang(array('string' => '{var:1} names some records, but without its scope the change would reach every one: send scope ids with ids, search with search or group with group_id; scope all goes with none of them.', 'vars' => $name));
+        }
+    }
+
+    return '';
+}
+
+/**
  * Keeps, with the request, the page of records a search answered when there
  * may be more of them. Pure.
  *

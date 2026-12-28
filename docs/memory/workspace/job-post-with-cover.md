@@ -18,7 +18,7 @@ description: A job (the Site keeper's too) makes a post with its cover in one ch
 - A required upload field does not hold the record back: it is saved for later.
 
 ## What if the post itself is refused?
-- A job whose last new record or product was refused, and which never proposed it again, says "A new record could not be made." first, whatever its assistant wrote ("the post is ready"): `record_refused` in the job's config, `ws_assist_rn_refused_said()`. The rule that holds an answer back (`ws_ai_holds_answer()`) sends it back only once.
+- A job whose last new record or product was refused, and which never proposed it again, says "A new record could not be made." first, whatever its assistant wrote ("the post is ready"): `record_refused` in the job's config, `ws_assist_rn_refused_said()`. So does one dropped as too many wait. The rule that holds an answer back sends it back only once.
 
 ## Two posts in one run?
 - A second `propose_record` whose answers share none with the first is sent back: `another` true keeps both, false puts it in the first one's place. Before, it silently took the first one's place.

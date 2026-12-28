@@ -11,7 +11,7 @@ module: seo, widgets_catalog, widgets_cart, widgets_express_order
 - `tests/product_picture_other_site_test.php` lists the files; a new place that writes a product picture goes into that list.
 
 ## Why is a picture on another site let past the checks for an open folder?
-- The Product block (`pg_product_jsonld_image_value()`) and the feed's gallery (`_pg_product_rss_galleries()`) name only files every visitor opens. An address on another site has no row in `files` and no folder: it is public by itself, so it goes through.
+- The Product block (`pg_product_jsonld_image_value()`) and the feed's gallery (`_pg_product_rss_galleries()`) name only files every visitor opens, and no placeholder tile. An address on another site has no row in `files` and no folder: it is public by itself, so it goes through.
 - The counter sale draws the placeholder for a file that is gone. It cannot know that of another site, so it draws the address.
 
 ## What is the share picture (og:image) of such a product?

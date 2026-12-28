@@ -67,6 +67,18 @@ function test_waf_mask_short_names_per_script()
 	pg_assert_same('/pinegrap/feedback.php?t=*&s=4', waf_mask_request_url('/pinegrap/feedback.php?t=tok&s=4', 'feedback.php'), 'feedback reads s as the score');
 }
 
+// The links of a screen in the waiting room, a data download, a product feed
+// and a reorder mail: whoever holds the address may open them.
+function test_waf_mask_links_that_open_by_themselves()
+{
+	pg_assert_same('/pinegrap/queue_lobby.php?place=3&k=*&read=1', waf_mask_request_url('/pinegrap/queue_lobby.php?place=3&k=abc&read=1', 'queue_lobby.php'));
+	pg_assert_same('/pinegrap/queue_kiosk.php?place=3&k=*', waf_mask_request_url('/pinegrap/queue_kiosk.php?place=3&k=abc'));
+	pg_assert_same('/pinegrap/privacy_download.php?r=5&e=1800000000&n=*&s=*', waf_mask_request_url('/pinegrap/privacy_download.php?r=5&e=1800000000&n=abc&s=def', 'privacy_download.php'));
+	pg_assert_same('/pinegrap/feed.php?f=*', waf_mask_request_url('/pinegrap/feed.php?f=abc', 'feed.php'));
+	pg_assert_same('/pinegrap/reorder.php?p=5.2&e=1800000000&s=*', waf_mask_request_url('/pinegrap/reorder.php?p=5.2&e=1800000000&s=abc', 'reorder.php'));
+	pg_assert_same('/shop?k=*&s=red&f=2&n=3', waf_mask_request_url('/shop?k=x&s=red&f=2&n=3', 'router.php'), 'plain input on a page');
+}
+
 // With no script given, the script is read from the address itself, so the
 // screens and the alert mask a row the same way the request was masked.
 function test_waf_mask_script_from_address()

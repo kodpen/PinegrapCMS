@@ -272,6 +272,7 @@ function ws_ai_parity_off_mcp()
         'workspace.agent_door.set'                    => 'api/mcp-agent-own-tools',
         'workspace.agent_wake.*'                      => 'api/mcp-agent-own-tools',
         'workspace.agent_report.*'                    => 'api/mcp-agent-own-tools',
+        'workspace.agent_keeper.*'                    => 'api/mcp-agent-own-tools',
         'workspace.channels.agents.wake'              => 'api/workspace-channel-agent-wake-api',
         'workspace.messages.agent_feedback'           => 'workspace/workspace-api-callers',
         'workspace.commands.register'                 => 'workspace/workspace-app-commands',

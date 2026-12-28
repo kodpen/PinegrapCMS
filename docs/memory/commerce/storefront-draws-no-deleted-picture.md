@@ -14,7 +14,7 @@ module: shop_pictures, product_own_picture
 - A list: `pg_shop_rows_pictures($rows, $id_key)`; `''` as the key for rows that are product groups without a `type`.
 - An order's lines: `pg_shop_order_pictures($order_id)` before the loop over the recipients, then the line's `product_id`.
 - A product or group page: `pg_shop_item_pictures($cover, pg_shop_gallery($id, $is_product), $is_product)`; its Code box with a picture loop: `pg_shop_code_with_pictures()`.
-- One name (the share picture): `pg_shop_picture($name, $product_id)`.
+- One name: `pg_shop_picture($name, $product_id)`; one sent out of the shop (share picture, Mailchimp): `pg_shop_picture_given()`, rows `pg_shop_rows_pictures_given()`, without placeholder tiles.
 - A new page that draws `products.image_name` does the same; `tests/shop_deleted_pictures_test.php` names the pages.
 
 ## Which pages ask?

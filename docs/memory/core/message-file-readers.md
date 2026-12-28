@@ -9,7 +9,7 @@ module: file_open
 - `pg_file_open_comment_shown()` (`includes/fn/file_open.php`) answers: the page's editor always; anybody else while the page's comments are on, this one is published and they may view the page. A comment that is on no record (a post, a review, an event) asks no more.
 - On a record it goes on to `pg_file_open_comment_record_shown()`:
   - the form's folder editors and the record's form editor open it;
-  - a classic form item view page asks its submitter security;
+  - a classic form item view page asks its submitter security, without it whether the record is Complete (`classic-record-shown.md`);
   - any other page asks the first `form_item_view` on it, the one its comments belong to: that it shows this form, its access setting, then its filters and its Complete rule;
   - a record that is gone, or that the page does not show, has the staff above only.
 - The record's own people (`pg_file_open_record_own()`): its sender by account, the account with its proven address, a watcher on that page, and a visitor who sent it in this browser session.

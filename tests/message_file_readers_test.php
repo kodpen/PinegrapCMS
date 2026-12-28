@@ -120,6 +120,26 @@ function test_message_file_of_the_session_s_own_person()
 	message_file_readers_check(message_file_readers_run(array('11'))['open'], 'session', $all, array_merge($closed, array('own', 'classic_own', 'draft_own', 'registration')));
 }
 
+// A classic page that shows its records to everybody, and one that is not
+// complete: its sender, whoever the page lets edit it, and the page's editors.
+function test_message_file_of_a_record_a_classic_page_does_not_show()
+{
+	$open = message_file_readers_run()['open'];
+	$both = array('classic_draft', 'classic_draft_members');
+
+	foreach (array('sender', 'manager', 'page_editor', 'form_editor') as $who) {
+		message_file_readers_check($open, $who, $both, array());
+	}
+
+	foreach (array('stranger', 'proven', 'unproven', 'watcher') as $who) {
+		message_file_readers_check($open, $who, array('classic_draft_members'), array('classic_draft'));
+	}
+
+	message_file_readers_check($open, 'nobody', array(), $both);
+	message_file_readers_check(message_file_readers_run(array('0'))['open'], 'session', array(), $both);
+	message_file_readers_check(message_file_readers_run(array('0', 'SENT000501'))['open'], 'session', $both, array());
+}
+
 function test_message_files_asked_together_answer_the_same_at_few_queries()
 {
 	$run = message_file_readers_run();

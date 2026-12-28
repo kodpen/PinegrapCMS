@@ -20,7 +20,7 @@ description: Decisions made, product part 419 (2026-12-28): a new US site's ship
 - Before: a locked sticker took a new colour and any locked layer a new opacity, while a locked text ignored the change and handed it to the next text.
 
 ## What becomes of a bank statement's lines in another currency? (architect, 2026-12-28, #22510)
-- The column screen offers a Currency column. One rule for it and for a currency in the amount's own cell: lines of another currency than the account's are left out, counted and named by currency before the person confirms; a file with no line in the account's currency is refused with both currencies named. An empty cell is the account's currency; the balance is checked over the lines kept.
+- The column screen offers a Currency column. One rule for it and for a currency in the amount's own cell: lines of another currency than the account's are left out, counted and named by currency before the person confirms; a file with no line in the account's currency is refused with both currencies named. An empty cell: `decisions-made-product-431.md`; the balance is checked over the lines kept.
 - Why not refuse the file whole: the file of an account with several currencies is common and honest.
 
 ## Does the bell of a proof answer carry the buyer's words? (architect, 2026-12-28, #22453)

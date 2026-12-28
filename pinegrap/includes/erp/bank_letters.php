@@ -164,39 +164,6 @@ function erp_bank_amount_currency($text)
 }
 
 /**
- * The amount columns that name another currency than the bank account's.
- *
- * @param array  $rows      without the heading row
- * @param array  $mapping
- * @param string $currency  the bank account's, '' when it is not known
- * @return array  amount | debit | credit => the other currency
- */
-function erp_bank_other_currency($rows, $mapping, $currency)
-{
-    $currency = strtoupper(trim((string) $currency));
-    $other = array();
-
-    foreach (($currency === '') ? array() : (((int) $mapping['amount'] >= 0) ? array('amount') : array('debit', 'credit')) as $name) {
-        foreach (((int) $mapping[$name] >= 0) ? $rows : array() as $cells) {
-            $cell = (string) (((array) $cells)[(int) $mapping[$name]] ?? '');
-            $said = (erp_bank_amount($cell) !== null) ? erp_bank_amount_currency($cell) : '';
-
-            // Other pounds are written £ as well.
-            if (($said === 'GBP') && (strpos($cell, '£') !== false) && in_array($currency, array('EGP', 'FKP', 'GIP', 'LBP', 'SDG', 'SHP', 'SSP', 'SYP'), true)) {
-                continue;
-            }
-
-            if (($said !== '') && ($said !== $currency)) {
-                $other[$name] = $said;
-                break;
-            }
-        }
-    }
-
-    return $other;
-}
-
-/**
  * Which way an amount's letter says the money went.
  *
  * @param string $text     the cell

@@ -1,0 +1,90 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what a duty of the Site keeper puts on the site by itself
+ * (includes/workspace/site_keeper_publish.php): what counts as a publication,
+ * how many a day, the quiet hours, and the pause after one is taken back.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+foreach (array('publish', 'plan', 'permission', 'allowance', 'apply') as $_site_keeper_publish_file) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_' . $_site_keeper_publish_file . '.php');
+}
+
+function test_site_keeper_publish_what_is_a_publication()
+{
+	pg_assert_same(true, ws_keeper_publication('form', 'update', array('complete' => true)));
+	pg_assert_same(true, ws_keeper_publication('form', 'update', array('answers' => array(), 'complete' => 1)));
+	pg_assert_same(true, ws_keeper_publication('form', 'update', array('complete' => 'yes')), 'a value the site may read as on');
+	pg_assert_same(true, ws_keeper_publication('record_new', 'create', array('complete' => 'true')));
+	pg_assert_same(true, ws_keeper_publication('page_publish', 'update', array()));
+
+	foreach (array(false, 0, '0', '', 'false', null) as $off) {
+		pg_assert_same(false, ws_keeper_publication('form', 'update', array('complete' => $off)));
+	}
+
+	pg_assert_same(false, ws_keeper_publication('form', 'update', array('answers' => array('complete' => true))));
+	pg_assert_same(false, ws_keeper_publication('form', 'delete', array('complete' => true)));
+	pg_assert_same(false, ws_keeper_publication('product', 'update', array('complete' => true)));
+
+	$change = array('record_type' => 'form', 'action' => 'update');
+	pg_assert_same(true, ws_keeper_change_publishes(array('fields' => '[{"name":"complete","from":false,"to":true}]') + $change));
+	pg_assert_same(false, ws_keeper_change_publishes(array('fields' => '[{"name":"complete","from":true,"to":false}]') + $change));
+	pg_assert_same(false, ws_keeper_change_publishes(array('fields' => 'x') + $change));
+	pg_assert_same(false, ws_keeper_change_publishes(array('fields' => null) + $change));
+}
+
+function test_site_keeper_publish_the_day_and_the_quiet_hours()
+{
+	$duty = ws_keeper_duty(array('key' => 'blog'));
+	pg_assert_same(1, $duty['publish_day']);
+	pg_assert_same('', ws_keeper_publish_why($duty, 0, 0));
+	pg_assert_same('day', ws_keeper_publish_why($duty, 1, 0));
+	pg_assert_same('quiet', ws_keeper_publish_why($duty, 0, 5000));
+
+	$news = ws_keeper_duty(array('key' => 'news', 'publish_day' => 3));
+	pg_assert_same('', ws_keeper_publish_why($news, 2, 0));
+	pg_assert_same('day', ws_keeper_publish_why($news, 3, 0));
+
+	pg_assert_same(WS_KEEPER_PUBLISH_DAY_MAX, ws_keeper_duty(array('publish_day' => 500))['publish_day']);
+	pg_assert_same(1, ws_keeper_duty(array('publish_day' => -4))['publish_day']);
+
+	foreach (array('quiet', 'day') as $why) {
+		pg_assert_true(ws_keeper_why_said($why) !== '');
+	}
+}
+
+// The assistant that writes a plan cannot raise what a person chose.
+function test_site_keeper_publish_a_persons_choice()
+{
+	$plan = function ($more) {
+		return ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'duties' => array($more + array('key' => 'blog', 'can' => true, 'text' => 'Write.'))));
+	};
+	$own = $plan(array('publish_day' => 3));
+	$asked = ws_keeper_plan_over($own, $plan(array('publish_day' => 20, 'text' => 'Write more.')))['duties'][0];
+	pg_assert_same(array(3, 'Write more.'), array($asked['publish_day'], $asked['text']));
+
+	$new = ws_keeper_plan_over(null, $own)['duties'][0];
+	pg_assert_same(1, $new['publish_day']);
+}
+
+function test_site_keeper_publish_what_paused_a_duty()
+{
+	$stops = array('failed' => array(), 'paused' => array('a' => 5, 'b' => 5, 'c' => 5), 'by' => array('a' => 12), 'undone' => array('b' => 77));
+	pg_assert_same(array('person', 'undone', 'failed', ''), array_map(function ($key) use ($stops) {
+		return ws_keeper_paused_by($stops, $key);
+	}, array('a', 'b', 'c', 'd')));
+	pg_assert_same(3, count(array_unique(array_map('ws_keeper_paused_said', array('person', 'undone', 'failed')))));
+	pg_assert_same('', ws_keeper_paused_said(''));
+}

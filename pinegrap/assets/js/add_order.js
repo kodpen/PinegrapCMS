@@ -1601,6 +1601,10 @@
 
     /* ── The account drawer (the ERP's own, from get_erp_drawer.php) ──── */
 
+    // Each opening counts, so the answer for an earlier customer's account
+    // never lands in the drawer of the one opened now.
+    var ledgerOpened = 0;
+
     root.addEventListener('click', function (event) {
         var button = event.target.closest('[data-sale-ledger]');
         var panel = byId('erp_drawer');
@@ -1610,6 +1614,7 @@
         var title = byId('erp_drawer_title');
         var body = byId('erp_drawer_body');
         var open = byId('erp_drawer_open');
+        var ticket = ++ledgerOpened;
         // Named by its title while the account loads (see erp_lists.js).
         title.textContent = t.loading;
         panel.setAttribute('aria-busy', 'true');
@@ -1624,6 +1629,9 @@
         }).then(function (response) {
             return response.json();
         }).then(function (data) {
+            if (ticket !== ledgerOpened) {
+                return;
+            }
             panel.removeAttribute('aria-busy');
             if (!data || data.error || !data.html) {
                 throw new Error('drawer');
@@ -1633,6 +1641,9 @@
             open.classList.remove('d-none');
             body.innerHTML = data.html;
         }).catch(function () {
+            if (ticket !== ledgerOpened) {
+                return;
+            }
             panel.removeAttribute('aria-busy');
             body.innerHTML = '<div class="alert theme-warning mb-0"></div>';
             body.firstChild.textContent = t.loadFailed;

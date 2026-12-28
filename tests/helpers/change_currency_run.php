@@ -88,7 +88,7 @@ function change_currency_run_load($file, $names)
 
 	foreach ($names as $name) {
 		preg_match('/^function ' . $name . '\(.*?^}$/ms', $code, $match);
-		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
+		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
 	}
 }
 
@@ -97,6 +97,8 @@ function change_currency_run_drafts()
 	define('WS_FLOW_AI_PER_ANSWER', 2);
 	// The module it asks for is evaluated above already.
 	eval(substr(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php')), 5));
+	eval(substr(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');"), '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/draft_start_condition.php')), 5));
+	change_currency_run_load('flow_draft.php', array('ws_flow_draft_again'));
 	define('WS_SCHEDULED_DRAFT_MAX', 500);
 	change_currency_run_load('flow_draft.php', array('ws_flow_ai_propose', 'ws_flow_draft_proposal_row'));
 	change_currency_run_load('scheduled_draft.php', array('ws_scheduled_draft_ai_step', 'ws_scheduled_draft_ai_drafted', 'ws_scheduled_draft', 'ws_scheduled_draft_change', 'ws_scheduled_draft_tidy', 'ws_scheduled_draft_condition', 'ws_scheduled_draft_messages', 'ws_scheduled_draft_line'));
@@ -125,9 +127,9 @@ function change_currency_run_drafts()
 	function ws_flows_ready() { return true; }
 	function ws_can_schedule($viewer) { return true; }
 	function ws_channel($id) { return null; }
-	function ws_flow_ai_proposal_change($args, $graph) { return array('type' => 'flow', 'action' => 'draft', 'reason' => $args['reason'], 'data' => $graph); }
-	function ws_flow_draft_proposal_input($change) { return array('ok' => true, 'error' => '', 'data' => array('name' => 'x', 'graph' => $change['data']), 'home' => 0, 'notes' => (($change['reason'] ?? '') !== '') ? array($change['reason']) : array()); }
-	function ws_flow_save_check($viewer, $data, $flow = null) { return array('ok' => true, 'sets' => array('name' => 'x', 'channel_id' => 0), 'graph' => $data['graph']); }
+	function ws_flow_ai_proposal_change($args, $graph) { return array('type' => 'flow', 'action' => 'draft', 'reason' => $args['reason'], 'name' => $args['name'], 'data' => $graph); }
+	function ws_flow_draft_proposal_input($change) { return array('ok' => true, 'error' => '', 'data' => array('name' => $change['name'] ?? 'x', 'graph' => $change['data']), 'home' => 0, 'notes' => (($change['reason'] ?? '') !== '') ? array($change['reason']) : array()); }
+	function ws_flow_save_check($viewer, $data, $flow = null) { return array('ok' => true, 'sets' => array('name' => $data['name'] ?? 'x', 'channel_id' => 0), 'graph' => $data['graph']); }
 	function ws_flow_ai_graph($args, $keys, $context) {
 		return array('ok' => true, 'graph' => array('nodes' => array_map(function ($box) {
 			return array('id' => $box['id'], 'kind' => $box['kind'], 'config' => $box['settings'] ?? array());
@@ -135,7 +137,7 @@ function change_currency_run_drafts()
 	}
 	function ws_flow_for($viewer, $id, $right) { return array('id' => $id, 'name' => 'x', 'channel_id' => 0, 'draft_rev' => 1, 'status' => 'live'); }
 	function ws_flow_graph_of($flow) { global $ask; return $ask['graph']; }
-	function ws_flow_patch_apply($graph, $ops, $keys) { return array('ok' => true, 'graph' => $graph, 'ops' => $ops, 'touched' => array()); }
+	function ws_flow_patch_apply($graph, $ops, $keys) { return array('ok' => true, 'graph' => $graph, 'ops' => $ops, 'touched' => array_column((array) $ops, 'id')); }
 
 	function ws_scheduled_draft_ready($viewer) { return true; }
 	function ws_scheduled_draft_lists($viewer, $channel_id) { return array('chains' => true, 'metrics' => ws_scheduled_metrics(), 'tomorrow' => '2026-11-03', 'repeats' => array('daily'), 'outcomes' => array('done'), 'priorities' => array(), 'digest' => array(), 'next' => array(), 'channels' => array(), 'people' => array(), 'events' => array(), 'today' => '', 'weekday' => '', 'now' => '', 'next_month' => '', 'here' => 3, 'self' => 1); }
@@ -226,9 +228,16 @@ switch ($ask['do'] ?? '') {
 
 	case 'flow':
 		change_currency_run_drafts();
-		$state = array('request' => $ask['request']);
+		$state = array('request' => $ask['request']) + (array) ($ask['state'] ?? array());
 		$out['answer'] = ws_flow_ai_propose(array('requested_by' => 1), $state, $ask['args']);
 		$out['draft'] = $state['proposals']['flows'][0]['snapshot'] ?? null;
+
+		// The same answer goes on: more calls over the same state.
+		foreach ((array) ($ask['then'] ?? array()) as $args) {
+			$out['then'][] = ws_flow_ai_propose(array('requested_by' => 1), $state, $args);
+		}
+
+		$out['drafts'] = array_column((array) ($state['proposals']['flows'] ?? array()), 'snapshot');
 		break;
 
 	case 'answered':

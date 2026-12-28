@@ -4,6 +4,7 @@
     "XML Sitemap": "Sitemap XML",
     "Xero gave a token but would not list its organisations: {var:1}": "Xero a fourni un token mais n’a pas voulu lister ses organisations : {var:1}",
     "Xero gave no id.": "Xero n’a pas fourni d’ID.",
+    "Xero has more than one invoice of this order: void the extra one there, then choose Try again.": "Xero a plus d’une facture de cette commande : annulez-y celle en trop, puis choisissez Réessayer.",
     "Xero has to be connected again: {var:1}": "Xero doit être reconnecté : {var:1}",
     "Xero is not connected to this organisation.": "Xero n’est pas connecté à cette organisation.",
     "Xero keeps the site's books. Disconnect Xero first, then connect QuickBooks again.": "Xero tient la comptabilité du site. Déconnectez d’abord Xero, puis reconnectez QuickBooks.",
@@ -11,7 +12,9 @@
     "Xero organisation": "Organisation Xero",
     "Xero takes no record of this kind.": "Xero n’accepte aucun enregistrement de ce type.",
     "Xero takes no withheld tax and no second tax on a line, so this invoice was not sent.": "Xero n’accepte ni retenue ni seconde taxe sur une ligne ; cette facture n’a donc pas été envoyée.",
+    "Xero tracks the item {var:1} as stock, so a line sent as one cannot go on it.": "Xero suit l’article {var:1} comme stock ; une ligne envoyée comme telle ne peut donc pas l’utiliser.",
     "Xero was connected to several organisations. Choose the one the site's sales go to under Connection details.": "Xero a été connecté à plusieurs organisations. Choisissez dans Détails de la connexion celle qui reçoit les ventes du site.",
     "Xero was connected, but no organisation was allowed. Connect it again and choose the organisation the site's sales go to.": "Xero a été connecté, mais aucune organisation n’a été autorisée. Reconnectez-le et choisissez l’organisation qui reçoit les ventes du site.",
-    "Xero's call limit is nearly reached.": "La limite d’appels de Xero est presque atteinte."
+    "Xero's call limit is nearly reached.": "La limite d’appels de Xero est presque atteinte.",
+    "xAI does not train on what is sent through its API unless you allow it, and deletes it after 30 days; it does not promise the region it is processed in.": "xAI n’entraîne pas ses modèles sur ce qui est envoyé par son API, sauf si vous l’autorisez, et le supprime après 30 jours ; il ne garantit pas la région où ces données sont traitées."
 }

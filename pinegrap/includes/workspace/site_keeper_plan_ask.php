@@ -238,6 +238,12 @@ function ws_keeper_plan_cut_new($allowed, $plan, $holder)
         $was = ws_keeper_plan_duty($allowed, $duty['key']);
         $holds = $holder;
 
+        // Who may design no page names no other template and no other folder.
+        if ($was && (($holder['areas']['page_new'] ?? 'off') !== 'apply')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+            $duty = ws_keeper_page_put($duty, $was['template'], (int) ($was['scope']['page_new']['folder'] ?? 0));
+        }
+
         if ($was && ($was['text'] !== $duty['text'])) {
             $one = ws_keeper_plan_cut(ws_keeper_plan(array('duties' => array($duty)) + $plan), $holder)['duties'][0];
             $lost = array_values(array_filter($one['notes'], function ($note) use ($duty) {

@@ -861,7 +861,8 @@ function pg_shipping_method_form_days_valid($value, $max)
  * the list and in the arrival date and ship date adjustment pickers. The
  * start and end times must be a date and time in the site's order
  * (pg_shipping_method_form_date_time_column()); a blank one is no DATETIME
- * either. The fees are amounts of 0 or more and the day counts whole
+ * either, except the start of a stored method that has none: a method offered
+ * from the beginning, which old starting sites hold. The fees are amounts of 0 or more and the day counts whole
  * numbers, as the list's quick edit takes them; the end of day and the
  * cut-off times are blank or a real time (a typed 25:99 was stored as
  * 00:00, no limit at all).
@@ -880,14 +881,22 @@ function pg_shipping_method_form_errors($post, $stored = array())
         $errors['name'] = lang(array('string' => 'Please enter a valid value for {var:1}', 'vars' => lang('Display Name')));
     }
 
+    // Offered from the beginning, and left so.
+    $open_start = isset($stored['start_time']) && (pg_shipping_method_form_date_time_value($stored['start_time']) === '')
+        && is_scalar($post['start_time'] ?? '') && (trim((string) ($post['start_time'] ?? '')) === '');
+
     foreach (array('start_time' => lang('Start Time'), 'end_time' => lang('End Time')) as $field => $label) {
+        if (($field === 'start_time') && $open_start) {
+            continue;
+        }
+
         if (pg_shipping_method_form_date_time_column($post[$field] ?? '') === null) {
             $errors[$field] = lang(array('string' => 'Please enter a valid date &amp; time for {var:1}', 'vars' => $label));
         }
     }
 
     // An end before the start is a method no checkout ever offers.
-    if (!isset($errors['start_time']) && !isset($errors['end_time'])
+    if (!$open_start && !isset($errors['start_time']) && !isset($errors['end_time'])
         && (pg_shipping_method_form_date_time_column($post['end_time']) < pg_shipping_method_form_date_time_column($post['start_time']))) {
         $errors['end_time'] = lang('The end date must not be before the start date.');
     }

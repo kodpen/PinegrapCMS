@@ -156,7 +156,8 @@ function test_translations_screen_verdict_owners()
 }
 
 // Why a translation is flagged suspicious, as the row's Details says it: the
-// source given back word for word, or a length out of proportion.
+// source given back word for word, a length out of proportion, or else the
+// neighbour's translation.
 function test_translations_screen_suspicious_reason()
 {
 	$same = lang('The translation is the same as the source text.');
@@ -166,6 +167,7 @@ function test_translations_screen_suspicious_reason()
 	pg_assert_same($same, pg_tr_screen_suspicious_reason('Evet', ' EVET '), 'case and spaces aside');
 	pg_assert_same($length, pg_tr_screen_suspicious_reason('Evet', 'Yes, of course, we would be glad to help you with that'), 'too long');
 	pg_assert_same($length, pg_tr_screen_suspicious_reason('Siparişler aynı gün kargoya verilir.', 'Yes'), 'too short');
+	pg_assert_same(lang('This may be the translation of the text before or after it.'), pg_tr_screen_suspicious_reason('Konser Bileti', 'Sorry, this product is currently unavailable.'), 'of an ordinary length: the neighbour\'s');
 }
 
 // "Used in:": one line a place, a page's title and description folded into
