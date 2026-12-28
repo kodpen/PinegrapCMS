@@ -404,11 +404,14 @@ function ws_keeper_second_start($row, $job)
     $types = ws_change_types();
     $changes = array();
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
 
     foreach ($ids ? (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND id IN (" . implode(',', array_map('intval', $ids)) . ") ORDER BY id") : array() as $change) {
         $rows[] = $change;
         $article = ws_keeper_second_article($change);
-        $changes[(int) $change['id']] = ws_keeper_second_change($change, $types, (string) ($job['node_id'] ?? '')) + (($article === null) ? array() : array('article' => $article));
+        $words = ws_assist_pl_shown((int) $job['id'], json_decode((string) ($change['fields'] ?? ''), true)) + (($article === null) ? array() : ws_assist_pl_record((int) $change['record_id']));
+        $changes[(int) $change['id']] = ws_keeper_second_change($change, $types, (string) ($job['node_id'] ?? '')) + (($article === null) ? array() : array('article' => $article)) + ($words ? array('words in its pictures, shown on the site' => $words) : array());
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');

@@ -156,6 +156,7 @@ function db_items($sql) {
 }
 function lang($text) { return $text; }
 function ws_change_types() { return array(); }
+function ws_assist_pl_shown($job_id, $fields) { return array(); }
 function ws_keeper_job_duty($job) { return array('text' => 'x'); }
 function ws_keeper_second_article($change) { return null; }
 function ws_keeper_second_change($change) { return array('type' => $change['record_type']); }

@@ -106,6 +106,8 @@ function test_workspace_assist_picture_languages_places()
 
 	$lay = pg_test_function_source('ws_assist_picture_put');
 	pg_assert_true(strpos($lay, 'ws_talk_picture_copied(') < strpos($lay, 'ws_assist_pl_put('), 'written once the copy has its texts');
+	pg_assert_contains('ws_assist_pl_shown(', pg_test_function_source('ws_keeper_second_start'), 'the second check reads them');
+	pg_assert_contains('ws_assist_pl_record(', pg_test_function_source('ws_keeper_second_start'), 'and those of an article\'s publication');
 	$list = pg_test_function_source('ws_keeper_after_web_lists');
 	pg_assert_true(strpos($list, 'ws_assist_pl_shown(') < strpos($list, 'ws_keeper_after_web_links('), 'their links are asked about as the article\'s');
 	pg_assert_contains('ws_assist_pl_unseen(', pg_test_function_source('ws_assist_pl_edit'), 'a changed picture is checked again');
