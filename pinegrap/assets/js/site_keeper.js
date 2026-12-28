@@ -99,6 +99,7 @@
 
         function read(fold, body, button) {
             var place = fold.querySelector('[data-ws-keeper-run-body]');
+            var state;
 
             body.key = fold.getAttribute('data-ws-keeper-run');
             fold.setAttribute('data-reads', '');
@@ -115,6 +116,11 @@
                 if (fine) {
                     place.innerHTML = answer.data.html;
                     fold.setAttribute('data-read', '');
+
+                    // An undo changes what the row says of the run.
+                    state = fold.querySelector('[data-ws-keeper-run-state]');
+                    state.textContent = answer.data.state.label;
+                    state.className = 'pg-pill pg-tone-' + answer.data.state.tone;
                 } else if (button) {
                     button.disabled = false;
                 } else {
