@@ -274,7 +274,9 @@ function ws_assist_work_post($row, &$state, $job, $actor, $args)
     if (!empty($job['trial'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
-        return ws_assist_trial_held($job, 'draft_post', $args, $state);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+
+        return ws_assist_trial_made($state, $job, 'draft_post', (array) $args) ?? ws_assist_trial_held($job, 'draft_post', $args, $state);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');

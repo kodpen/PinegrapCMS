@@ -333,7 +333,8 @@ function ws_assist_bulk_run($row, &$state, $job, $args)
     }
 
     $touches = ws_assist_bulk_touches($checked['spec'], array_column($rows, 'id'));
-    $before = ws_assist_bulk_before($state['proposals']['changes'] ?? array(), $touches);
+    // A trial's proposals are in its own list (assist_trial.php).
+    $before = ws_assist_bulk_before((empty($job['trial']) ? ($state['proposals']['changes'] ?? null) : ($state['trial_changes'] ?? null)) ?? array(), $touches);
 
     if ($before['part'] > 0) {
         return array('error' => 'An earlier bulk change of this answer already covers ' . $before['part'] . ' of these and others beside them, and both would be applied one after the other. Nothing was proposed. '
@@ -342,6 +343,11 @@ function ws_assist_bulk_run($row, &$state, $job, $args)
 
     // The one it replaces stands in no way, and stays if this one is refused.
     $held = $state;
+
+    if (!empty($job['trial'])) {
+        $state['proposals']['changes'] = (array) ($state['trial_changes'] ?? array());
+    }
+
     $state = $before['replaced'] ? ws_assist_bulk_without($state, $before['replaced']) : $state;
     $most = (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT);
     $left = max(0, $most - ws_ai_changes_count(ws_assist_design_counted($state)));
@@ -358,8 +364,11 @@ function ws_assist_bulk_run($row, &$state, $job, $args)
             . (($left > 0) ? 'Name at most ' . $left . ' of them and say in your answer which are left.' : 'Propose nothing more; call answer.'));
     }
 
-    // A trial proposes none and says so (assist_trial.php).
+    // A trial proposes none and says so (assist_trial.php), but counts it.
     if (!empty($job['trial'])) {
+        $trial = $state['proposals']['changes'];
+        $trial['bulk:' . count($trial)] = array('type' => $type, 'action' => 'bulk', 'record_id' => 0, 'count' => count($rows), 'touches' => $touches);
+        $state = array('trial_changes' => $trial) + $held;
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
         return ws_assist_trial_held($job, 'propose_bulk_change', array('action' => $action, 'records' => count($rows), 'type' => $as, 'ids' => array_column($rows, 'id')), $state);

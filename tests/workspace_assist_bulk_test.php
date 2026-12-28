@@ -163,3 +163,16 @@ function test_workspace_assist_bulk_wrote_nothing()
 	pg_assert_same('rejected', ws_assist_outcome(array('proposed' => 1, 'applied' => 0, 'questions' => 0)));
 	pg_assert_contains("ws_bulk_ended_as(\$state, (int) (\$change['assist_job_id'] ?? 0) > 0)", pg_test_function_source('ws_bulk_finish'));
 }
+
+// A trial's bulk changes take from its limit of changes, row by row.
+function test_workspace_assist_bulk_trial_counts()
+{
+	$source = pg_test_function_source('ws_assist_bulk_run');
+	$list = strpos($source, "\$state['proposals']['changes'] = (array) (\$state['trial_changes'] ?? array());");
+	$count = strpos($source, 'ws_ai_changes_count(ws_assist_design_counted($state))');
+	$kept = strpos($source, "\$state = array('trial_changes' => \$trial) + \$held;");
+
+	pg_assert_true(($list !== false) && ($list < $count) && ($count < $kept), 'counted among the trial\'s own, then kept there');
+	pg_assert_true($kept < strpos($source, 'ws_assist_trial_held('));
+	pg_assert_contains('its limit of 12', ws_assist_change_refusal(array('bulk:0' => array('action' => 'bulk', 'count' => 12)), 'page:update:4', 12));
+}
