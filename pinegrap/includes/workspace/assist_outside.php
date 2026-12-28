@@ -749,10 +749,19 @@ function ws_assist_outside_run($job, &$state, $args)
     $item = isset($state['item']) ? (int) $state['item'] : 0;
     $servers = ws_assist_outside_job_servers($config);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
-    $servers = ws_keeper_job_is($job) ? ws_keeper_servers($servers, ws_keeper_job_duty($job)) : $servers;
+    $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : null;
+    $servers = ws_keeper_job_is($job) ? ws_keeper_servers($servers, $duty) : $servers;
+    // The keeper's duty that follows sources sees checked facts, never the text.
+    $follows = $duty && ($duty['ready'] === 'news');
+
+    if ($follows) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+    }
 
     if (($source !== 'web') && ($source !== 'mcp')) {
-        return ws_assist_outside_list_answer($config['web'], $servers);
+        $list = ws_assist_outside_list_answer($config['web'], $servers);
+
+        return $follows ? ws_keeper_source_list($duty, $list) : $list;
     }
 
     if ((int) ($state['outside_calls'] ?? 0) >= WS_ASSIST_OUTSIDE_CALLS) {
@@ -774,7 +783,7 @@ function ws_assist_outside_run($job, &$state, $args)
 
         ws_assist_log((int) $job['id'], 'source_read', array('source' => 'web', 'name' => $name, 'bytes' => $read['bytes'], 'cut' => $read['cut']), $item);
 
-        return ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']);
+        return $follows ? ws_keeper_source_read($job, $duty, $read) : ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']);
     }
 
     return ws_assist_outside_mcp_run($job, $servers, $args, $item);

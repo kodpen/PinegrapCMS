@@ -193,7 +193,7 @@ function site_keeper_news_test_run($script)
 	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, status TEXT, started_at INTEGER)");
-$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, run_id INTEGER, actor_id INTEGER, status TEXT, outcome TEXT DEFAULT '', log TEXT DEFAULT '', created_at INTEGER)");
+$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, run_id INTEGER, actor_id INTEGER, status TEXT, outcome TEXT DEFAULT '', log TEXT DEFAULT '', config TEXT DEFAULT '', created_at INTEGER)");
 $pdo->exec("CREATE TABLE config_text (name TEXT, value TEXT)");
 function pg_schema_has() { return true; }
 function db_q($sql, $values) { $made = $GLOBALS['pdo']->prepare($sql); return $made->execute($values); }
@@ -251,6 +251,10 @@ $job(8260, 'done', 'changed', '[{"kind":"stopped"}]');
 $out['it was cut'] = $start(10000);
 $job(10060, 'waiting', '');
 $out['its draft waits for a person'] = $start(11800);
+$web[$b] = $feed(array(3 => 'A new pier opens', 2 => 'Snow closes the pass', 1 => 'Tea week begins')); $web[$a] = $page(array('A storm closes the harbour tonight', 'The ferry sails again from Monday'));
+$out['both new'] = $start(12000); $job(12060, 'done', 'nothing'); $pdo->exec("UPDATE ws_assist_jobs SET config = '" . json_encode(array('news_unread' => array($b))) . "' WHERE created_at = 12060");
+$out['one could not be read'] = array($start(13000), array_map('count', array_column(ws_keeper_news_kept($rows['ws_site_keeper_news_a'])['sources'], 'wait')));
+$job(13060, 'done', 'nothing'); $start(13500);
 $asked = array();
 $out['others'] = array($start(13600, array('by_hand' => true)), $start(13600, array('event' => 'order.created')), $start(13600, array('start_key' => 'wake:3')), $asked);
 $duty['ready'] = '';
@@ -276,6 +280,8 @@ PHP
 		'it failed'                    => '',
 		'it was cut'                   => '',
 		'its draft waits for a person' => $nothing,
+		'both new'                     => '',
+		'one could not be read'        => array('', array(0, 1)),
 		'others'                       => array('', '', '', array()),
 		'another duty'                 => array('', array()),
 		'no address'                   => 'It has no address to follow.',
