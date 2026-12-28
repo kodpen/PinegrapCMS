@@ -1159,15 +1159,35 @@ function pg_signature_image_matches($record)
     return hash_equals((string) $record['image_hash'], hash_file('sha256', $path));
 }
 
+// Whether the record was sealed before the site was set up without its key: its
+// seal then says nothing, neither intact nor changed.
+function pg_signature_seal_unknown($record)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+    return pg_site_key_seal_unknown((int) ($record['signed_at'] ?? 0));
+}
+
+// What the record's seal says, in a few words.
+function pg_signature_seal_words($verified, $other_key = false)
+{
+    if ($verified) {
+        return lang('Record intact');
+    }
+
+    return $other_key ? lang('Record seal cannot be checked here') : lang('Record does not match its seal');
+}
+
 // The verdicts a stored signature is shown with: the record seal, the document
 // and the drawing on disk, each from its own check. A screen that prints only
 // the first two calls a replaced drawing intact, because the seal covers the
 // file's id and not its contents. The drawing's verdict is left out for a
 // record written before its digest was kept ($image === null).
-function pg_signature_verdicts($verified, $document, $image)
+// $other_key: the seal was made with a key this site does not have.
+function pg_signature_verdicts($verified, $document, $image, $other_key = false)
 {
     $verdicts = array(
-        $verified ? lang('Record intact') : lang('Record does not match its seal'),
+        pg_signature_seal_words($verified, $other_key),
         $document === null
             ? lang('Document not recorded')
             : ($document ? lang('Document unchanged') : lang('Document changed since it was signed')),
@@ -1220,7 +1240,8 @@ function pg_signature_display($record, $options = array())
         $verdicts = pg_signature_verdicts(
             pg_signature_verify($record),
             pg_signature_document_matches($record),
-            pg_signature_image_matches($record));
+            pg_signature_image_matches($record),
+            pg_signature_seal_unknown($record));
 
         $output .= '
     <small style="display:block;margin-top:.35rem">'
@@ -1314,7 +1335,9 @@ function pg_signature_receipt_html($record)
     }
 
     if (!$verified) {
-        $warnings .= '<p class="warn">' . h(lang('The stored record does not match its seal, so it was edited after it was written.')) . '</p>';
+        $warnings .= '<p class="warn">' . h(pg_signature_seal_unknown($record)
+            ? lang('This record was sealed before the site moved to this server without its encryption key, so it cannot be checked here whether it was edited since.')
+            : lang('The stored record does not match its seal, so it was edited after it was written.')) . '</p>';
     }
 
     if ($image_matches === false) {
@@ -1396,7 +1419,7 @@ function pg_signature_receipt_html($record)
         array(lang('Signature file'), $image_matches === null
             ? '<span class="muted">&mdash;</span>'
             : h($image_matches ? lang('Signature file unchanged') : lang('Signature file changed since it was signed'))),
-        array(lang('Record seal'), h($verified ? lang('Record intact') : lang('Record does not match its seal'))),
+        array(lang('Record seal'), h(pg_signature_seal_words($verified, pg_signature_seal_unknown($record)))),
     );
 
     // The stamp is the one line here that does not rest on this site's word, so

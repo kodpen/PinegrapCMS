@@ -289,6 +289,18 @@ function ws_call_ice_renew_due($held_until, $now)
 }
 
 /**
+ * Whether a secret is stored that does not open (a site restored without its
+ * encryption key): calls then go without the relay.
+ *
+ * @param array $settings ws_calls_settings()
+ * @return bool
+ */
+function ws_calls_turn_secret_lost($settings)
+{
+    return !empty($settings['secret_set']) && (ws_calls_turn_secret() === '');
+}
+
+/**
  * The ICE servers of a call's member: STUN and, with a relay, fresh TURN
  * credentials. Called only after a start or join was granted (the panel's
  * ws_call_start / ws_call_join, the guest page's call_join), or for a live
@@ -317,6 +329,7 @@ function ws_calls_settings_card($viewer)
 
     $settings = ws_calls_settings();
     $settings['background_ready'] = $settings['background'] && ws_call_background_ready();
+    $settings['secret_lost'] = ws_calls_turn_secret_lost($settings);
 
     return ws_calls_settings_card_html($settings, ws_calls_turn_allowed($viewer), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php');
 }
@@ -325,7 +338,7 @@ function ws_calls_settings_card($viewer)
  * The card's markup for given settings. The secret is never an input's
  * value: the box is drawn empty and says whether one is stored.
  *
- * @param array  $settings ws_calls_settings() + background_ready (bool)
+ * @param array  $settings ws_calls_settings() + background_ready, secret_lost (bool)
  * @param bool   $admin    may change the relay
  * @param string $api_url
  * @return string
@@ -388,7 +401,7 @@ function ws_calls_settings_card_html($settings, $admin, $api_url)
                         <div class="sm:col-6">
                             <label class="pg-field-label" for="ws_calls_turn_secret">' . h(lang('Secret')) . '</label>
                             <input data-pg-secret class="pg-input pg-input-sm font-monospace" type="password" name="ws_calls_turn_secret" id="ws_calls_turn_secret" value="" autocomplete="new-password" aria-describedby="ws_calls_turn_secret-help"' . $disabled . '>
-                            <div class="pg-field-help" id="ws_calls_turn_secret-help">' . h($secret_help) . '</div>
+                            <div class="pg-field-help" id="ws_calls_turn_secret-help">' . (empty($settings['secret_lost']) ? h($secret_help) : '<span class="fg-danger">' . h(lang('The stored value cannot be read with this site\'s encryption key. Enter it again.')) . '</span>') . '</div>
                             ' . (($admin && $settings['secret_set']) ? '<label class="pg-text-2" for="ws_calls_turn_secret_clear"><input class="pg-checkbox" type="checkbox" name="ws_calls_turn_secret_clear" value="1" id="ws_calls_turn_secret_clear"> <span>' . h(lang('Remove the stored secret')) . '</span></label>' : '') . '
                         </div>
                     </div>

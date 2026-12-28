@@ -841,7 +841,7 @@ function test_workspace_model_cancelled_requests_are_closed()
 	pg_assert_contains('ws_agent_request_cancel(', $cancel, 'closed with the agents\' cancel, which lets a flow box go on');
 	pg_assert_contains('ws_message_touch(', $cancel, 'the asking message is stamped');
 
-	pg_assert_contains('ws_model_requests_cancel(ws_model_queue_expired_where(', workspace_model_agents_test_source('ws_model_watchdog'), 'the day\'s expiry');
+	pg_assert_contains('ws_model_requests_cancel($expired', workspace_model_agents_test_source('ws_model_watchdog'), 'the day\'s expiry');
 	pg_assert_contains('ws_model_requests_cancel(', workspace_model_agents_test_source('ws_model_kick'), 'a removed assistant');
 	pg_assert_false(strpos(workspace_model_agents_test_source('ws_model_watchdog') . workspace_model_agents_test_source('ws_model_kick'), "SET status = 'cancelled'") !== false, 'no bare cancel left');
 }
@@ -938,4 +938,27 @@ function test_workspace_model_http_error_hides_the_key()
 	pg_assert_true(strpos(ws_model_http_error($agent, $failed), $key) === false, 'nor in a connection error');
 	pg_assert_same('a short key abc', ws_model_key_hidden('a short key abc', 'abc'), 'a key too short is not searched for');
 	pg_assert_same('nothing to hide', ws_model_key_hidden('nothing to hide', ''));
+}
+
+// A server of the site's own may ask for no key. A key that was stored and does not open (a
+// site restored without its encryption key) is missed here, not refused there.
+function test_workspace_model_own_server_key_that_does_not_open()
+{
+	$read = array('keys' => array(), 'apps' => array(3 => 'active'));
+	$agent = array('status' => 'active', 'provider' => 'custom', 'door_url' => 'https://ai.example/v1', 'model' => 'm', 'app_id' => 3, 'key_sealed' => null);
+
+	pg_assert_same('', ws_model_agent_lack($agent, $read), 'none was ever given');
+	pg_assert_same('key', ws_model_agent_lack(array('key_sealed' => 'pgenc2:AAAA') + $agent, $read), 'one was given and does not open');
+	pg_assert_same('', ws_model_agent_lack(array('key_sealed' => 'pgenc2:AAAA', 'key_plain' => 'typed-now') + $agent, $read), 'a new one is being tried');
+}
+
+// The reader of "did not take it within a day" is told what to put right.
+function test_workspace_model_expired_request_says_what_is_missing()
+{
+	$agent = array('status' => 'paused', 'provider' => 'custom', 'door_url' => 'https://ai.example/v1', 'model' => 'm', 'app_id' => 0, 'key_sealed' => 'pgenc2:AAAA');
+	$plain = lang('The assistant did not take it within a day.');
+
+	pg_assert_same($plain, ws_model_expired_text(null), 'one that was removed');
+	pg_assert_same($plain . ' ' . lang('It is paused.'), ws_model_expired_text($agent));
+	pg_assert_same($plain . ' ' . lang('Its key is missing or cannot be read on this server any more: paste it again.'), ws_model_expired_text(array('status' => 'active') + $agent));
 }

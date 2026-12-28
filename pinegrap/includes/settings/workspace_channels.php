@@ -73,7 +73,7 @@ $ws_card = ws_calls_settings_card($ws_viewer);
 
 if ($ws_card !== '') {
     $ws_facts = ws_channels_fold_facts_calls();
-    $ws_parts['ws-calls'] = array('html' => $ws_card) + ws_channels_fold_calls($ws_facts['on'], $ws_facts['relay']);
+    $ws_parts['ws-calls'] = array('html' => $ws_card) + ws_channels_fold_calls($ws_facts['on'], $ws_facts['relay'], $ws_facts['lost']);
 }
 
 // ── The rows ──
