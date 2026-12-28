@@ -1101,6 +1101,7 @@
 - panel-drawer-settings-drawers.md: Settings, accounts and tools drawers (settings pages, API, privacy, user panels, ERP, surveys, translations, folders, reports) on the floating default: faults fixed, what stays
 - panel-drawer-store-drawers.md: Store and operations drawers (sale, pack, pick waves, queues, volunteers, delivery problems, markets, marketplaces, feeds, programmes) on the floating default: faults fixed, what stays
 - panel-drawer-workspace-drawers.md: Workspace drawers and the ones PD1-PD3 left (Designer components) on the floating default: faults fixed, the closed-details focus fault, what stays
+- panel-drawers-light-drawing-hunt.md: Bug hunt of the panel's drawers and of the light drawing for a computer that draws in software (2026-12-28): what was looked at, what was fixed, what was left
 - panel-ease-round-rules.md: Ease round rules: a panel screen made easier with nothing saved changing; used first for a job, cards named by content, lists searched, long help in a drawer, posted names pinned [decision: decisions-made-product-209.md, decisions-made-product-211.md, decisions-made-product-217.md]
 - panel-favicon-visitor-screens.md: Which screens of output_header_secure() show the site's own icon instead of the panel's favicon tile, and why [decision: here]
 - panel-favicon.md: Panel favicon (tab icon): the menu row's drawing in bold white on a full-colour category tile, one colour set for light and dark tab strips, the red unread dot top right [decision: here]
@@ -1448,6 +1449,7 @@
 - site-picture-rename.md: A picture renamed in the File Manager or its file window keeps Site Icon, Default Share Image, Organization Logo, Application Icon and catalog photos naming it (pg_file_rename_follow_settings())
 - site-run-from-a-phone-hunt.md: Bug hunt of a shop run from a phone for a week (2026-12-23): orders, products, content, answers, Workspace, booking hours, campaign test, dropped connection; what was fixed, read clean and left
 - site-settings-after-tidy-hunt.md: Bug hunt of Site Settings (2026-12-28): a pane left open wrote old values back, jobs switched on again, lost currencies, figures cut without a word; what read clean, what was left
+- site-settings-number-boxes.md: A number box of Site Settings past its limit is refused at the field, not cut to it: the shared check for Accounting and Updates and maintenance, what an empty box means
 - sms-campaign-screen-layout.md: The SMS campaign screen (edit_sms_campaign.php) on the wide edit layout: what sits in the form column, the status column and the save bar
 - smtp-settings-keyboards.md: Phone keyboards of the E-mail sending boxes (formerly SMTP Settings): URL keyboard on hosts and the DKIM domain, no auto-capitalisation on user names and the DKIM selector
 - sortable-init-pitfall.md: Drag-to-reorder in the panel: SortableJS set up per screen (welcome, product builder, menu tree), the arrow-key grips, no shared or jQuery UI sortable, the global-sortable trap
