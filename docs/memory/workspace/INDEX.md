@@ -253,6 +253,7 @@
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
 - assistant-file-design-cards-hunt.md: Bug hunt of the file and design changes an assistant proposes on a card (ai_file_kinds.php, ai_design_kinds.php, ai_design_part_kinds.php): what was read, fixed, left
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
+- assistant-fills-date-time.md: An assistant fills a record's dates, times and one-answer choices; what the Site keeper publishes gets the live Status and the publication date its page asks for
 - assistant-give-up-explanation.md: An assistant's explanation of why it gave a request up (fail) reaches the person whole; only the column ws_ai_requests.error is cut, at a word's end (#21929)
 - assistant-hundredfold-refused.md: A flow's condition a hundred times the sum the person named ("40000" for "400 TL"), or a sum sent converted already, is refused; how a refusal names the unit of each setting
 - assistant-hundredth-refused.md: A proposed amount that is a hundredth of the sum the person wrote (400 for "400 TL", 31 for "fiyatı 31 yap") is refused: what counts as a sum, what passes, one currency, a job
@@ -263,6 +264,7 @@
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: decisions-made-product-390.md]
 - assistant-job-questions.md: An assistant asks its person one to four questions before a job, in a talk: the tool, where a round is kept, the one call that takes all answers and wakes it once, what is refused
+- assistant-leaves-statement-box.md: A required box a person ticks about themselves ("I wrote this article myself") is left empty when an assistant or the Site keeper completes a record; which box, which doors ask, where it is said [decision: here]
 - assistant-line-sent-once.md: A line to an assistant whose reply was lost is asked once (#22577): the column, the dashboard card and the Page Design Studio tab send it under a send_key; which lines are the same
 - assistant-line-while-working-hunt.md: Bug hunt over a line written while an assistant works (talk, Studio, channel, Claude, an application): what was looked at, what was fixed, what was left
 - assistant-looks-after-apply.md: After an assistant's card is applied its kind's check runs on what now stands: "Applied · 2 things to look at", "Fix what is found", a job's two mending rounds
