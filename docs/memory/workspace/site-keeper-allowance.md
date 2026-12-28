@@ -24,7 +24,7 @@ description: The Site keeper's allowance (site_keeper_allowance.php): its share 
 
 ## What pauses a duty?
 - Three failed runs in a row, that duty alone: inbox and mail, `ws_keeper_run_ended()`. `ws_keeper_duty_resume()` lets it go on; until then `ws_site_keeper_duties_sync()` keeps its flow paused. Marks: the row `ws_site_keeper_stops`.
-- Architect (2026-12-27): a run cut by its own ceiling is a failure when it did not move on (`site-keeper-ceilings.md`); one the day, the allowance or a pause cut is a wait and changes no count, as does a run skipped because the job before still held the box. A run counts when it ends, so after its open proposals were decided.
+- Architect (2026-12-27): a run cut by its own ceiling is a failure when it did not move on (`site-keeper-ceilings.md`); one the day, the allowance or a pause cut is a wait and changes no count, as does a run skipped because the job before still held the box. So does one the assistant's service did not answer (`site-keeper-silent.md`). A run counts when it ends, so after its open proposals were decided.
 
 ## What is left for later steps?
 - SK4: the daily count of tier 3 changes. SK5: a job that only waits for a person no longer holds its duty (until then the next runs are skipped), a failed security test, a changed model with no passed test, the count of mails to customers. SK6: a start by an event while the share is used up is lost; its wake has to be kept.
