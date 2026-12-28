@@ -11,6 +11,13 @@ description: What the assistant of a flow's "Complete with an assistant" box is 
 ## What do the job's own rules say?
 - One line of `ws_assist_system_prompt()`: the job's permissions decide what becomes of each change and the site writes it, so the assistant says neither that something was changed nor that it waits. It holds no level, so the prompt stays the same bytes from turn to turn. Symptom before: after "Applied 1 change." of a record, `answer` said that a person still has to approve it.
 
+- The shared rule "you only propose, and a person decides" is given to a job without the person: profile `job` of `pg_ai_prompt_rules()`, put in as the job starts (`ws_assist_words_prompt()`). The second pair of eyes keeps the assistant's.
+
+## What does propose_change answer in a job?
+- Where the job's gate answers `apply` for the whole change: "Kept for this job, not done yet; the site writes what became of it", and no person (`ws_assist_words_note()`). At "Proposes", and in a talk: "the person who asked applies it".
+- A chain is applied by a person at every level, so its note keeps the person. A job has no `propose_bulk_change`.
+- Symptom: with the job's rule alone put right, 6 of 9 answers still said that the applied change waits (#22422). Words told to a model lower that; what keeps it out of `summary` is the site's own line (`workspace-flows-assist-words.md`).
+
 ## What do the page tools say?
 - They serve the windows and the jobs alike, so their words promise no person's press: `read_page` with the request's own changes in it says "They are not on the site yet", `replace_text_many` that its places are shown with the proposal. A tool that names a person's press is right only where the job cannot write the change either (`bind_list`, a photo: the Studio applies them).
 
@@ -20,6 +27,6 @@ description: What the assistant of a flow's "Complete with an assistant" box is 
 ## Where does the card's sentence end?
 - The card and `summary` take the first two sentences (`ws_assist_two_sentences()`, at most 500 characters). A full stop inside a quotation ("…", “…”, «…») ends none; symptom: a card that stopped in the middle of a quoted text.
 
-Tests: `tests/workspace_assist_design_test.php`, `tests/design_look_test.php`, `tests/workspace_flow_assist_jobs_test.php`.
+Tests: `tests/workspace_flow_assist_words_test.php`, `tests/ai_prompt_rules_test.php`, `tests/workspace_assist_design_test.php`, `tests/design_look_test.php`, `tests/workspace_flow_assist_jobs_test.php`.
 
 Related: docs/memory/workspace/workspace-flows-assist-words.md, docs/memory/workspace/workspace-flows-assist-page-design.md
