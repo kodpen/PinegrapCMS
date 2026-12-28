@@ -214,6 +214,21 @@ function test_charges_untaxed_whole_orders()
 
 // What stays as typed: a taxed recipient, a placed order, a shop whose charges
 // hold no tax or that has no rate of its own, and tax switched off.
+function test_charges_untaxed_exchange_order_stands_on_the_first_orders_exemption()
+{
+	$with = array(
+		'certificates' => true,
+		'ship_tos' => array(array('id' => 4, 'country' => 'DE'), array('id' => 5, 'country' => 'FR')),
+		'lines' => array(array('tax_total' => 0), array('ship_to_id' => 5, 'tax_total' => 2000, 'charged_rate' => '20.000')),
+	);
+
+	$cart = charges_untaxed_test_run($with + array('order' => array('tax_exempt' => 1, 'follows_order_id' => 0)));
+	pg_assert_same(array(4 => 840, 5 => 840), $cart['costs'], 'an order of the shop asks for a certificate');
+
+	$exchange = charges_untaxed_test_run($with + array('order' => array('tax_exempt' => 1, 'follows_order_id' => 50)));
+	pg_assert_same(array(4 => 706, 5 => 840), $exchange['costs'], 'an exchange follows its lines, whatever certificate there is today');
+}
+
 function test_charges_untaxed_leaves_the_others_as_typed()
 {
 	$as_typed = array(

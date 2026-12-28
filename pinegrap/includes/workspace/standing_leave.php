@@ -743,7 +743,8 @@ function ws_standing_log($given, $leave)
 /**
  * Applies the waiting changes of an answer a permission alone lets through,
  * in the name of the person who asked, once the answer is stored. One it
- * does not cover, or that is refused, stays a card.
+ * does not cover, or that is refused, stays a card; so does every one left
+ * when the person wrote a line the answer never read: it may take them back.
  *
  * @param int $request_id
  * @return int how many were applied
@@ -754,6 +755,7 @@ function ws_standing_run($request_id)
         return 0;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     $applied = 0;
     $kinds = "'" . implode("', '", array_map('e', array_keys(ws_change_standing_kinds()))) . "'";
 
@@ -763,6 +765,10 @@ function ws_standing_run($request_id)
         // An application in a channel goes by its tier (ws_agent_apply_within_tier()).
         if (!$leave || (strpos((string) db_value("SELECT agent FROM ws_ai_requests WHERE id = '" . (int) $request_id . "'"), 'app:') === 0)) {
             continue;
+        }
+
+        if (ws_talk_added_unread((int) $request_id)) {
+            break;
         }
 
         $viewer = ws_ai_viewer((int) $row['requested_by']);

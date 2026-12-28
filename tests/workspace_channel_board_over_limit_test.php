@@ -60,6 +60,7 @@ define('STAGES', $argv[2] === '1');
 $GLOBALS['asked'] = 0;
 
 function lang($text) { return is_array($text) ? ($text['string'] ?? 'en') : $text; }
+function escape_like($text) { return addcslashes($text, "%_"); }
 function pg_short_time_text($timestamp) { return date('H:i', (int) $timestamp); }
 function e($text) { return str_replace("'", "''", (string) $text); }
 
@@ -152,6 +153,7 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : ''; }
 
+require PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/list_period.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php';
@@ -412,4 +414,89 @@ $out = array(
 	pg_assert_same($read[7], $read[6], 'nor does a field that was');
 	pg_assert_same(array(true, array(3, 4)), $read[8], 'the fields offered: no text');
 	pg_assert_same(false, $read[9], 'and the screen is told, over the List view too');
+}
+
+// Today is the day the screen hands over, the reader's: ten tasks due on the
+// site's day are late for a reader whose day is already the next one, on the
+// cards, in the figures and their filters, in the date columns and in the
+// List, whether the counts come from the cards read or from SQL.
+function test_workspace_channel_board_over_limit_today_is_the_readers()
+{
+	$read = workspace_channel_board_over_limit_test_run('
+$day = date("Y-m-d");
+$next = date("Y-m-d", strtotime("+1 day", strtotime($day . " 12:00:00")));
+
+foreach (array("" => "", "Task 25" => $next, "part" => $next) as $name => $today) {
+	$q = array("q" => ($name === "part") ? "" : "Task 25") + (($today !== "") ? array("today" => $today) : array());
+	$board = ws_channel_board($viewer, $channel, $q);
+	$dates = ws_channel_board($viewer, $channel, array("group_by" => "date") + $q);
+	$late = ws_channel_board($viewer, $channel, array("figure" => "overdue") + $q);
+	$list = ws_channel_board_list($viewer, $channel, array("status" => "open", "figure" => "overdue") + $q);
+	$open = ws_channel_board_list($viewer, $channel, array("status" => "open") + $q);
+	$card = array();
+	$row = array();
+	$totals = array();
+	$drops = array();
+
+	foreach ($board["columns"] as $column) {
+		foreach ($column["items"] as $item) {
+			if ($item["id"] === 25) {
+				$card = array($item["due_tone"], $item["due_late"], $item["overdue"]);
+			}
+		}
+	}
+
+	foreach ($open["tasks"] as $item) {
+		if ((int) $item["id"] === 25) {
+			$row = $item["overdue"];
+		}
+	}
+
+	foreach ($dates["columns"] as $column) {
+		$totals[$column["key"]] = $column["total"];
+		$drops[$column["key"]] = $column["drop"];
+	}
+
+	$out[] = array("today" => $board["today"] === (($today !== "") ? $today : $day), "overdue" => $board["figures"]["overdue"], "week" => $board["figures"]["week"], "card" => $card,
+		"row" => $row, "late" => $late["counts"]["tasks"], "list" => $list["total"], "column" => $totals["date:overdue"], "today_column" => $totals["date:today"],
+		"drop" => $drops["date:today"] === $board["today"], "done" => $board["counts"]["done"]);
+}
+');
+
+	if ($read === null) {
+		return;
+	}
+
+	$same = array('today' => true, 'drop' => true);
+
+	pg_assert_same(array('overdue' => 0, 'week' => 1, 'late' => 0, 'list' => 0, 'column' => 0, 'today_column' => 1), array_intersect_key($read[0], array_flip(array('overdue', 'week', 'late', 'list', 'column', 'today_column'))), 'no day handed over: the site\'s');
+	pg_assert_same(array('soon', 0, false), $read[0]['card'], 'due today on the site\'s day');
+	pg_assert_same(false, $read[0]['row']);
+
+	pg_assert_same(array('overdue' => 1, 'week' => 0, 'late' => 1, 'list' => 1, 'column' => 1, 'today_column' => 0), array_intersect_key($read[1], array_flip(array('overdue', 'week', 'late', 'list', 'column', 'today_column'))), 'counted from the cards read');
+	pg_assert_same(array('overdue' => 30, 'week' => 0, 'late' => 30, 'list' => 30, 'column' => 30, 'today_column' => 0), array_intersect_key($read[2], array_flip(array('overdue', 'week', 'late', 'list', 'column', 'today_column'))), 'counted in SQL');
+
+	foreach (array(1, 2) as $at) {
+		pg_assert_same(array('late', 1, true), $read[$at]['card'], 'a day late for the reader');
+		pg_assert_same(true, $read[$at]['row'], 'the List\'s row too');
+	}
+
+	foreach ($read as $one) {
+		pg_assert_same($same, array_intersect_key($one, $same), 'the answer\'s day, and the day a card dropped on Today gets');
+	}
+
+	pg_assert_same($read[0]['done'], $read[1]['done'], 'the finished tasks shown are the same for every reader');
+}
+
+function test_workspace_channel_board_over_limit_the_screen_hands_the_readers_day_over()
+{
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+
+	foreach (array('ws_channel_tasks' => 'ws_search', 'ws_channel_board' => 'ws_command_suggest') as $case => $next) {
+		$body = preg_match("/case '" . $case . "':(.*?)case '" . $next . "':/s", $php, $match) ? $match[1] : '';
+		pg_assert_true(preg_match("/'today' +=> ws_task_reader_today\(\),/", $body) === 1, $case);
+	}
+
+	$shared = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/share_links_board.php');
+	pg_assert_contains("ws_channel_board(\$reader, \$channel, array('group_by' => 'status'))", $shared, 'a shared board is one page for everybody: the site\'s day');
 }

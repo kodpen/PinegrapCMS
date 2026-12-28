@@ -3468,7 +3468,7 @@ function ws_api_claude_answer($params)
 
     // A flow job: words only, the job moves on (assist_claude.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
-        $refused = ws_assist_claude_answer_refusal($params);
+        $refused = ws_assist_claude_answer_refusal($params, $row);
 
         if ($refused['field'] !== '') {
             api_fail_validation($refused['error'], $refused['field']);
