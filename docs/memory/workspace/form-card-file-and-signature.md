@@ -1,6 +1,6 @@
 ---
 name: form-card-file-and-signature
-description: The card of a tagged form submission and {{form_fields}}: when "(file attached)" and "(signed)" are written for a file upload or signature field, when the field is left out, and how a date or a time is written
+description: The card of a tagged form submission and {{form_fields}}: when "(file attached)" and "(signed)" are written, when a field is left out, how a date or a time is written
 ---
 
 ## When does a submission's card say "(file attached)" or "(signed)"?
