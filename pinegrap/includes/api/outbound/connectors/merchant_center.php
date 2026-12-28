@@ -116,7 +116,8 @@ function mp_merchant_center_push($account, $rows) {
 
 	if ($ids) {
 
-		foreach ((array) db_items("SELECT id, price, enabled, out_of_stock, inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
+		foreach ((array) db_items("SELECT id, price, enabled, out_of_stock, inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready())
+			. (pg_product_content_ready() ? ', selection_type, gift_card, content_amount, content_unit' : '') . "
 			FROM products WHERE id IN (" . implode(',', $ids) . ")") as $product) {
 
 			$products[(int)$product['id']] = $product;

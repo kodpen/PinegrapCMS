@@ -297,6 +297,126 @@ function pg_unit_price_lowest($lowest, $price, $text)
 }
 
 /**
+ * A product's content as Google's unit_pricing_measure and
+ * unit_pricing_base_measure, for a price at which the page tells a unit
+ * price (pg_unit_price()); no other, so a feed and the page agree. Pure.
+ *
+ * Google reads two decimals. A figure with more goes in the next smaller
+ * unit where that keeps it exact (0.125 kg as 125 g) and is rounded where it
+ * does not; a rounded figure under one is not sent, as the price for the
+ * base Google works out of it would be another than the page's.
+ *
+ * @param array      $product  content_amount, content_unit, gift_card, selection_type
+ * @param int|string $price    the price paid, in hundredths
+ * @param string     $currency its currency code
+ * @return array|null value, unit, base_value, base_unit (texts); null for none
+ */
+function pg_unit_price_google($product, $price, $currency)
+{
+    if (pg_unit_price($price, $product, pg_currency_minor_step($currency)) === null) {
+        return null;
+    }
+
+    $content = pg_product_content_parse($product['content_amount'], $product['content_unit']);
+    $names = array('m2' => 'sqm', 'm3' => 'cbm', 'piece' => 'ct');
+    // How many of the next smaller unit make one.
+    $smaller = array('kg' => array('g', 1000), 'g' => array('mg', 1000), 'l' => array('ml', 1000), 'cl' => array('ml', 10), 'm' => array('cm', 100), 'm3' => array('l', 1000));
+
+    $unit = $content['unit'];
+    $base = pg_product_content_units()[$unit]['base'];
+    $parts = explode('.', $content['amount']);
+    // In ten-thousandths: whole numbers below 10^15, exact in a float.
+    $amount = (float) ($parts[0] . str_pad($parts[1] ?? '', 4, '0'));
+
+    if ((fmod($amount, 100) > 0) && isset($smaller[$unit]) && (fmod($amount * $smaller[$unit][1], 100) < 1)) {
+        $amount *= $smaller[$unit][1];
+        $unit = $smaller[$unit][0];
+    }
+
+    if ((fmod($amount, 100) > 0) && ($amount < 10000)) {
+        return null;
+    }
+
+    $value = number_format(round($amount / 100) / 100, 2, '.', '');
+
+    return array(
+        'value'      => rtrim(rtrim($value, '0'), '.'),
+        'unit'       => $names[$unit] ?? $unit,
+        'base_value' => '1',
+        'base_unit'  => $names[$base] ?? $base,
+    );
+}
+
+/**
+ * The contents of the products an RSS feed lists, read once for the feed;
+ * none under the Structured data switch turned off.
+ *
+ * @param array $ids product ids
+ * @return array pg_unit_price_products()
+ */
+function pg_unit_price_feed_products($ids)
+{
+    return pg_feed_structured_data_on() ? pg_unit_price_products($ids) : array();
+}
+
+/**
+ * pg_unit_price_google() as the elements of a feed item.
+ *
+ * @param array|null $product  a row of pg_unit_price_feed_products()
+ * @param int|string $price    the price paid, in hundredths
+ * @param string     $currency
+ * @return string XML, '' for none
+ */
+function pg_unit_price_google_xml($product, $price, $currency)
+{
+    $told = $product ? pg_unit_price_google($product, $price, $currency) : null;
+
+    return ($told === null) ? ''
+        : '<g:unit_pricing_measure>' . h($told['value'] . ' ' . $told['unit']) . '</g:unit_pricing_measure>'
+            . '<g:unit_pricing_base_measure>' . h($told['base_value'] . ' ' . $told['base_unit']) . '</g:unit_pricing_base_measure>';
+}
+
+/**
+ * An Offer of a Product block with its price as the price of a content: a
+ * UnitPriceSpecification with the content and its base, in UN/CEFACT codes.
+ * The offer's own price goes: Google reads that one first and passes the
+ * specification over. Pure.
+ *
+ * @param array      $offer price, priceCurrency
+ * @param array|null $told  pg_unit_price_google()
+ * @return array
+ */
+function pg_unit_price_jsonld_offer($offer, $told)
+{
+    if (!$told || !isset($offer['price'], $offer['priceCurrency'])) {
+        return $offer;
+    }
+
+    $codes = array('mg' => 'MGM', 'g' => 'GRM', 'kg' => 'KGM', 'ml' => 'MLT', 'cl' => 'CLT', 'l' => 'LTR',
+        'cm' => 'CMT', 'm' => 'MTR', 'sqm' => 'MTK', 'cbm' => 'MTQ', 'ct' => 'C62');
+
+    $offer['priceSpecification'] = array(
+        '@type'             => 'UnitPriceSpecification',
+        'price'             => $offer['price'],
+        'priceCurrency'     => $offer['priceCurrency'],
+        'referenceQuantity' => array(
+            '@type'          => 'QuantitativeValue',
+            'value'          => $told['value'],
+            'unitCode'       => $codes[$told['unit']],
+            'valueReference' => array(
+                '@type'    => 'QuantitativeValue',
+                'value'    => $told['base_value'],
+                'unitCode' => $codes[$told['base_unit']],
+            ),
+        ),
+    );
+
+    unset($offer['price'], $offer['priceCurrency']);
+
+    return $offer;
+}
+
+/**
  * The line under a product group's price: that of its cheapest product. Only
  * for a variant set, whose products are one article in several sizes; a
  * category's cheapest product says nothing of the others.
