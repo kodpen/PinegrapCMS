@@ -6,7 +6,7 @@ description: Bug hunt of bank statement files of several countries (2026-12-28, 
 ## Which files of a bank read wrong? (PR #22500)
 - A CSV text ending in a backslash, or written over several lines, or holding a stray quote: the amount behind it was lost or the line cut in two. `erp_bank_csv_cells()` splits the lines now, not `str_getcsv()`; a quoted text over several lines is joined by a space.
 - A payment taken back in a Money out column (-20.00 among plain debits) was booked as money out: [[erp-bank-statement-money-side]].
-- Amounts naming another currency (1.250,00 USD in a TRY account) were taken one to one; refused now: [[erp-bank-statement-letters]].
+- Amounts naming another currency (1.250,00 USD in a TRY account) were taken one to one; left out and named now: [[erp-bank-statement-currency]].
 - Years of another calendar were stored as written, and Arabic, Persian and full-width digits refused: [[erp-bank-statement-dates]].
 - 1,23,456.00 was not known as an amount: no column of an Indian statement was found.
 - Rows behind the 3000th were left out without a word; the file is refused now.
@@ -20,7 +20,6 @@ description: Bug hunt of bank statement files of several countries (2026-12-28, 
 - The till's account number, bank code and SWIFT code in the form, the payment step, the order, the e-mails and the API; an accountant who may only read is refused every POST by `validate_erp_access()`.
 
 ## What is left?
-- A Currency column of its own is not read (issue #22510).
 - Two accounts in one file, one block under the other, are read as one statement. The running balance refuses it where it has a balance column.
 
 Tests: `tests/erp_bank_statement_files_test.php`.
