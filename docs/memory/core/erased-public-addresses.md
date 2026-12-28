@@ -19,6 +19,7 @@ module: privacy_public_addresses
 - Architect (2026-12-25): what was paid for stays. A ticket's code still admits at the door, once, and the door shows no name of the person; the code hangs on the line and the ticket's salt, never on the link.
 - Before "Erase", on the result and on the Answer tab the card "Still to come for the person" names each coming event with its date and tickets, an open cart quote, an approval waiting, a proof not answered, a running subscription, the customer visits ahead (one row) and an invoice that repeats, each with what happens to it (`pg_privacy_coming()`): tickets still admit, subscriptions end. Bookings, which are cancelled, have the card beside it. Nothing is mailed; the staff decide.
 - New links for tickets and proofs: rows with a copy button on View Order, only on an erased person's order (`pg_privacy_order_new_links()`). A cart quote gets one on its own screen.
+- An order of theirs with goods still to send (`pg_privacy_coming_orders()`, #22883) stands first with its units: the erasure takes its name and address, so the staff send or refund it before; until then nothing said that a paid pre-order would never arrive. It warns and refuses nothing.
 
 ## What does a new address of this kind need?
 - A stored hash: a row in `pg_privacy_public_addresses()` and in its close function. A signature worked out from an order: `pg_privacy_order_erased()` in what is signed. Test: `tests/privacy_public_addresses_test.php`.

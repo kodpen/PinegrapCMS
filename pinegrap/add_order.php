@@ -453,6 +453,7 @@ $config = array(
         'completing' => lang('Completing…'),
         'cartTotal' => lang('Cart total: {var:1}'),
         'badAnswer' => lang('The server sent an answer the screen cannot read. The cart was reloaded; check it and try again.'),
+        'behind' => lang('The connection dropped, so the last entry may already be in the cart. Scan nothing more: the cart is loaded again as soon as the site answers.'),
         'offline' => lang('The connection dropped. The cart was reloaded; check it and try again.'),
         'session' => lang('Your session has expired. Reload the page and sign in again.'),
         'reload' => lang('Reload'),

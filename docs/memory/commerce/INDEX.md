@@ -102,6 +102,7 @@
 - book-launch-hunt.md: Bug hunt of a writer who brings out a book (#19349): advance orders in pick waves, the automatic label and the Google and OpenAI feeds; what read clean and what was left
 - booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers [decision: decisions-made-schema-105.md]
 - booking-calendar-uid.md: The UID of a booking's .ics keeps the Hostname the booking was made under (config_text booking_uid_hosts, #17988); why a list and not one fixed domain; which other calendar files were checked
+- booking-cancel-deposit-order.md: The unpaid deposit order of a cancelled booking (#22845): when it is cancelled too, "Also cancel the unpaid order" in Edit Booking, which orders stay, what the lists say [decision: decisions-made-product-444.md]
 - booking-contact.md: Settings › Bookings › Contact for bookings: whom a customer reaches once a booking can no longer be changed online; what page, mails and texts say then; start reminders 48 and 2
 - booking-deposit-gateway-return.md: Which ways to pay a deposit and a form's fee offer, and a gateway's return: the session cookie as SameSite=None before authorize(), the return sent twice (#12588, #22186)
 - booking-deposit-given-back.md: A booking whose deposit order was refunded or cancelled (#19474): Deposit refunded, Deposit partly refunded, Deposit order cancelled, and the switch "Also cancel the booking" on the order's cancel [decision: decisions-made-product-444.md]
@@ -322,6 +323,7 @@
 - counter-sale-contact-rule.md: A counter sale is billed to a contact its maker may open: the one rule, the doors that ask it, the answer outside it, what an account shows, a customer who leaves the cart
 - counter-sale-event-date.md: Create Order reserves an event's date for a kind of ticket: which products ask for a date, the window, what is refused, how two sales at once share the last places
 - counter-sale-keyboard-focus.md: Create Order screen (add_order.js): focus kept on the cart row, quick-amount chip and customer card when a server answer redraws them; Enter in a quantity box keeps the box
+- counter-sale-lost-line.md: The till (Create Order) after a request without an answer: it says the cart may be out of date, takes no further product, and loads the cart again by itself (#22872) [decision: decisions-made-product-447.md]
 - counter-sale-order-history.md: A counter sale belongs to its buyer - My Account's Order History, the order's page, summary and files, and the customer a Workspace channel names; a till's open cart is no saved cart
 - counter-sale-order-screen.md: Order screen of a counter sale (type local): Walk-in customer, no Opt-In or IP row, the operator as "Sold by", Payment from the ERP receipts or "Paid at the counter"
 - counter-sale-overview.md: Start file of the counter sale notes (Create Order, add_order.php, type local): what the counter sale is and which note holds what
@@ -366,6 +368,7 @@
 - customer-and-shipping-reports-speed.md: Speed of the Customers Report, the Shipping Report and Returns on a shop with a million orders: which reads were heavy, how they are read, the figures on MySQL 8.4 and MariaDB, what stays slow
 - customer-back-after-years-hunt.md: Bug hunt (2026-12-23) of a customer back after two years: old cart, saved lines, addresses, orders and gift cards in a shop that changed; what was fixed, what read clean
 - customer-cancel-nothing-given.md: Until when a customer may cancel their own order: only while nothing of it was handed over, used or begun; the reason codes, who asks the one function, who does not [decision: decisions-made-product-364.md, decisions-made-product-370.md, decisions-made-product-432.md]
+- customer-cancel-proof-approved.md: A customer's own cancel is closed once a proof of one of the order's lines is approved: which approvals count, what lifts it, who is not held to it [decision: decisions-made-product-439.md]
 - customer-cancel-refund-sentence.md: When the customer's cancel form, the cancellation e-mail and the staff notice speak of a refund by hand: payment money by what the cancel decides, card money by its own sentence
 - customer-other-language-after-order-hunt.md: Bug hunt (2026-12-23, #19306): the language of the texts, line mails, tickets, invoice mail and password reset a customer who reads another language gets after the order; what was left
 - customer-quantity-limit.md: Max. Quantity of a product may count the customer's earlier orders, all time or the last N days (products.maximum_quantity_scope): what counts, and the one function every door asks [decision: here]
@@ -457,6 +460,7 @@
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera or the typed code, one conditional UPDATE, the answers, rights, counts, undo
 - event-tickets-hunt-3.md: Third bug hunt of event tickets and check-in (2026-12-18, #16179): six faults of the door screen fixed, what read clean on a sandbox with real orders, what was left
 - event-tickets-hunt.md: Second bug hunt of event tickets (2026-12-02, #12927): the switch, tickets on payment, mail, key, the door, an event's tickets, the API; five faults fixed, what read clean
+- event-tickets-key-unreadable.md: The event tickets' key does not open with the site's key: when a new one is made, where the old one is kept and how it comes back, and what happens to the orders paid meanwhile [decision: here]
 - event-tickets-key.md: The event tickets' own key (sealed in config_text, made once when the switch is saved on, resealed on a key reset) and why an order's deletion removes its tickets [decision: decisions-made-product-445.md]
 - event-tickets-model.md: Event tickets (TK1): lines that give them, one event_tickets row per unit, the code stored only hashed, void on cancel and back on restore, the tickets mail, the switch [decision: here]
 - event-tickets-page.md: Event tickets (TK2): the holder's page tickets.php behind the signed link, each ticket's QR and code, void ones without a QR, print, .ics; the my account tickets section, flag and account.tickets list
@@ -766,7 +770,7 @@
 - order-follow-named.md: Where an order and the order that follows it (exchange, sent again) name each other for staff and the buyer, who may open the link, what an exchanged return says, and why its refund date goes
 - order-follow.md: An order that follows another (orders.follows_order_id, follows_kind) as includes/fn/order_follow.php writes, ships, completes and takes it back; what its completion leaves out per kind [decision: decisions-made-product-347.md]
 - order-follows-counts.md: What a cancel or a return takes back from an exchange order or an order sent again (Send again), and which figures leave such an order out as no new sale: the one function and its SQL twin
-- order-form-hunt.md: Bug hunt of the Order Form page and widget (2026-12-17): number of payments checked, drop-down donation priced after the market sync and refused at 0; what read clean, what was left
+- order-form-hunt.md: Bug hunt of the Order Form page and widget (2026-12-17): number of payments checked, drop-down donation priced after the market sync; what read clean, what was left
 - order-form-posted-quantity.md: The order form's drop-down layout refuses quantity 0; a donation falls back to the default quantity
 - order-form-share-picture.md: Where the share picture (og:image) of an Order Form page comes from: the product group of the drawn form, else of the page's own settings; the same reading for a Catalog page without its region
 - order-gift-card-owed.md: The gift card part an order owes back is what the cards gave (applied_gift_cards.amount) less gift card returns, never gift_card_discount; pg_order_gift_card_owed*() and the ERP settlement (#10260)
@@ -785,7 +789,9 @@
 - order-line-product-title.md: An order line keeps the product's name as the buyer saw it when the order was placed (order_items.product_title); which function reads a line's name, who writes it, what an older line shows [decision: decisions-made-product-357.md]
 - order-line-proofs-api.md: Proofs of order lines outside the panel: the Site API's routes and MCP tools, the reason that ships a waiting line, the order.proof.* events, a person's export and erasure, "Where is this used?"
 - order-line-proofs-bell.md: The bell rows of an order line's proof (action order_proof): a proof to be sent, the buyer approved, the buyer asked for changes; for whom, how often, what is not in them [decision: decisions-made-product-416.md, decisions-made-product-419.md]
+- order-line-proofs-booking-over.md: What becomes of a proof once the booking whose deposit the order is was cancelled, not kept, done or has passed: it waits no more, the page is read-only, no version and no answer is taken
 - order-line-proofs-buyer.md: The buyer's side of an order line's proofs: the page proof.php and its signed link, who opens a proof's file, the block "Proofs" of the classic order view, the mails and who calls them
+- order-line-proofs-delivery-note.md: A delivery note does not list goods whose proof the buyer has not approved: which doors refuse, what the step, the form, the invoice and the API say, what frees the goods [decision: decisions-made-product-439.md]
 - order-line-proofs-hunt.md: Bug hunt of an order line's proof (#22447, 2026-12-28), from the shop's upload to the buyer's answer, the reminder and the hold on shipping; what was fixed, what read clean, what was left [decision: decisions-made-product-416.md, decisions-made-product-419.md]
 - order-line-proofs-model.md: An order line's proofs (order_item_proofs, products.proof_required): versions, states, when a line or an order waits, the signed link, the switch "Needs a proof before it is made" [decision: decisions-made-schema-109.md]
 - order-line-proofs-panel.md: Proofs of order lines in the panel: the block "Proof" of View Order, the orders list badge and filter, what each shipping door does with a line that waits
@@ -1504,6 +1510,7 @@
 - typed-price-one-reading.md: Every box a shop price is typed in reads it through pg_amount_typed_figure() and refuses a third decimal (0.085, 1.085 on a point site): the doors, the refusal, files, /price, what is no price [decision: decisions-made-product-401.md]
 - typed-whole-amounts.md: Panel forms refuse a typed fraction in a currency without decimals (JPY, KRW, CLP, VND), naming it; an old stored one still saves; import, bulk price changes and variant rules round
 - tyre-shop-season-hunt.md: Bug hunt of a tyre shop's change of season (2026-12-28): the quantity box and Default Quantity, a busy calendar cut at 500 bookings; what read clean, what was left
+- unit-price-cart-line.md: The price per kilo, litre, metre or piece on a cart and checkout line, and the designer's Unit price and Content bindings beside Price: where, one read, never twice [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
 - unit-price-shop-window.md: The price per kilo, litre, metre or piece beside a shop window price: where it stands, which variant a group card speaks for, the functions and script keys, what it costs [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
 - units-to-send.md: The one reader of what has left the shop and what is still to send, per order line: pg_units_to_send(), pg_orders_units_to_send(); what counts as sent, refunded before sending, not known [decision: decisions-made-product-398.md]
 - untried-money-pairs-hunt.md: Bug hunt of untried money pairs (2026-12-28): refund by lines with a set, a form fee, stock locations; a back-dated till; exchanges with invoices; a shop in yen; what was fixed and left
@@ -1524,6 +1531,7 @@
 - venue-for-weddings-hunt.md: The bug hunt of a hall hired for weddings (2026-12-24), from the viewing and the offer to the instalments, the guests' answers, a called-off date and the review: what it fixed, read clean and left
 - verified-shipping-address-screens.md: Verified shipping address screens: state labels via pg_geo_state_option_labels(), country sort by shown name, required state picker, state filter fit to the bar (#9080), Turkish name
 - verified-shipping-addresses-hunt.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean
+- village-shop-funded-hunt.md: Bug hunt of a village that collects the money for its shop (2026-12-28): rewards beside an open gift, limited and early ones, one due in nine months, all refunded at once
 - visitor-currency-zero-rate.md: init.php uses a visitor's chosen currency only while its exchange rate is above zero (pg_visitor_currency_row()); a 0 rate, or the shop off, gives the base currency
 - visitor-other-currency-hunt.md: Bug hunt of a German visitor paying in EUR on a Turkish TRY shop, landing page to panel (2026-12-23, #18483): display rate and a market's own prices; what was fixed, what read clean, what is left
 - walk-in-desk-report-hunt.md: Bug hunt of the walk-in queue desk at work and the queue's report, 2026-12-06: one fault fixed (Call next at a desk closed meanwhile), what was left and why, what read clean

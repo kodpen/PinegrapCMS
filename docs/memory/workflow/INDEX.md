@@ -474,6 +474,8 @@
 - decisions-made-product-445.md: Decisions made, product part 445 (2026-12-28): a restore on another server (Secure Mode over http, the old server under the same address); the event tickets' key that cannot be read
 - decisions-made-product-446.md: Decisions made, product part 446 (2026-12-28): the Site keeper's three switches open by stages in 2026.11.0; the ceilings' defaults from the first measured run
 - decisions-made-product-447.md: Decisions made, product part 447 (2026-12-28): the installed panel turns with the device; what of a subscription's change enters 2026.11.0
+- decisions-made-product-448.md: Decisions made, product part 448 (2026-12-28): a mailing group's switch when an assistant fills it; a customer is told when staff take back their skip; the rows of a screen an assistant reads
+- decisions-made-product-449.md: Decisions made, product part 449 (2026-12-28), the Site keeper: an outside agent's article waits, a yes and its stage, 40 turns a run, a rhythm on a card, links, the second run's wake
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)

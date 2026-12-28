@@ -1227,6 +1227,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-446.md: What are the ceilings' defaults? (architect, 2026-12-28)
 - decisions-made-product-447.md: Does the installed panel turn with the device? (architect, 2026-12-28, #22872)
 - decisions-made-product-447.md: What of a subscription's change enters 2026.11.0? (architect, 2026-12-28)
+- decisions-made-product-448.md: How does a mailing group's switch stand when an assistant fills the group on an open contact screen? (architect, 2026-12-28, #22894)
+- decisions-made-product-448.md: Is a customer told when staff take back a skip the customer set? (architect, 2026-12-28)
+- decisions-made-product-448.md: How many rows of a screen's list does an assistant read? (architect, 2026-12-28, #22919)
+- decisions-made-product-449.md: Does an outside agent's article publish by itself? (architect, 2026-12-28)
+- decisions-made-product-449.md: Does a yes cover a stage that was not open when it was given? (architect, 2026-12-28, #22921)
+- decisions-made-product-449.md: How many turns does a keeper's run get? (architect, 2026-12-28)
+- decisions-made-product-449.md: May the keeper propose another rhythm? (architect, 2026-12-28)
+- decisions-made-product-449.md: Which page may an article link to, and when is it published? (architect, 2026-12-28)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
 - decisions-made-product-45.md: Does the api2 server stay open? (owner, 2026-11-11, #8755)
 - decisions-made-product-46.md: Does a picture saved again from the Artifact Canvas show at once? (owner, 2026-11-12, #8882)
@@ -2122,6 +2130,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/base-currency-move-settings.md: Which amounts in settings a base currency move converts (BC5b; owner poll 369, architect 2026-12-23): bounds, limits, goals, points; the rate history, stored sums, what it cannot find
 - commerce/base-currency-overview.md: Start file for the base-currency-* files: a changed base currency of the shop, its decisions, the count of stored amounts, the move job and its parts, which file holds what
 - commerce/booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers
+- commerce/booking-cancel-deposit-order.md: The unpaid deposit order of a cancelled booking (#22845): when it is cancelled too, "Also cancel the unpaid order" in Edit Booking, which orders stay, what the lists say
 - commerce/booking-deposit-given-back.md: A booking whose deposit order was refunded or cancelled (#19474): Deposit refunded, Deposit partly refunded, Deposit order cancelled, and the switch "Also cancel the booking" on the order's cancel
 - commerce/booking-deposit-late-payment.md: A booking deposit paid after its hold ran out (#10378): booked again under the staff lock while free, else an open request, deposit awaiting refund, honest widget text
 - commerce/booking-deposit-refund-no-cancel.md: A booking request whose deposit awaits a refund cannot be cancelled by the customer (#16100, #16117): manage page and My bookings show a sentence instead, a posted cancel is refused
@@ -2163,6 +2172,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/currency-keep-my-rate.md: The switch "Keep my rate" on a currency (currencies.keep_rate): what the exchange rate update leaves alone, what the ERP, marketplaces and feeds read then, a new base, code before the column
 - commerce/currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten
 - commerce/customer-cancel-nothing-given.md: Until when a customer may cancel their own order: only while nothing of it was handed over, used or begun; the reason codes, who asks the one function, who does not
+- commerce/customer-cancel-proof-approved.md: A customer's own cancel is closed once a proof of one of the order's lines is approved: which approvals count, what lifts it, who is not held to it
 - commerce/customer-quantity-limit.md: Max. Quantity of a product may count the customer's earlier orders, all time or the last N days (products.maximum_quantity_scope): what counts, and the one function every door asks
 - commerce/customer-rhythm-curve-change.md: A stage the store's curve alone changed (architect, 2026-12-18, #16219): the stored stage follows the same night with no event, stage_at kept; why no event, what that leaves out
 - commerce/customer-rhythm.md: Customer rhythm overview (reorder time per product, own rhythm per customer, stages, reorder reminder): what binds it, the map of its files, each feature's PR, what is left out
@@ -2181,6 +2191,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/event-ticket-fewer-pieces.md: Fewer pieces on View Order: the reservation line of an order that awaits its payment is made smaller; when it is refused, how the amounts are worked out, what a payment of the old total meets
 - commerce/event-ticket-only-by-date.md: A product that is only an event's ticket, or a set with one in it, is not sold without its date: the one function that answers, where it is refused, what a cart and the pages say
 - commerce/event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets
+- commerce/event-tickets-key-unreadable.md: The event tickets' key does not open with the site's key: when a new one is made, where the old one is kept and how it comes back, and what happens to the orders paid meanwhile
 - commerce/event-tickets-key.md: The event tickets' own key (sealed in config_text, made once when the switch is saved on, resealed on a key reset) and why an order's deletion removes its tickets
 - commerce/event-tickets-model.md: Event tickets (TK1): lines that give them, one event_tickets row per unit, the code stored only hashed, void on cancel and back on restore, the tickets mail, the switch
 - commerce/event-tickets-returns.md: Event tickets and refunds (#10756, #19209): a refunded return or refund by lines voids the units' tickets, unchecked first, gives the places back once, tells the waiting list
@@ -2252,6 +2263,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-line-answers-edit.md: "Edit the answers" on View Order: staff correct a typing mistake in a line's product form (the engraved name) after the order, until that piece has left; what may be changed, by whom, the trail
 - commerce/order-line-product-title.md: An order line keeps the product's name as the buyer saw it when the order was placed (order_items.product_title); which function reads a line's name, who writes it, what an older line shows
 - commerce/order-line-proofs-bell.md: The bell rows of an order line's proof (action order_proof): a proof to be sent, the buyer approved, the buyer asked for changes; for whom, how often, what is not in them
+- commerce/order-line-proofs-delivery-note.md: A delivery note does not list goods whose proof the buyer has not approved: which doors refuse, what the step, the form, the invoice and the API say, what frees the goods
 - commerce/order-line-proofs-model.md: An order line's proofs (order_item_proofs, products.proof_required): versions, states, when a line or an order waits, the signed link, the switch "Needs a proof before it is made"
 - commerce/order-line-proofs-refunded-line.md: What becomes of a proof once its order line was refunded or returned in full: the page is read-only, a version and an answer are refused, the label "Closed"; which lines stay answerable
 - commerce/order-line-proofs.md: Proofs of order lines, start here: a proof per line with versions, the buyer's answer by a signed link, an order that waits, the reminder; which file holds what, PF1 to PF4 with PRs, left out
@@ -2472,7 +2484,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/erasure-imports.md: What a personal data erasure does with content imports: the source keys of the person's rows, the uploaded file, and what a new upload of the same file says [decision]
 - core/erasure-order-texts.md: A personal data erasure and an order's cancellation reason, PO number, return and refund notes, EU VAT number (mark, readers, copies) and the watchers of order lines [decision]
 - core/erasure-own-notes-profile.md: What a personal data erasure does with the account's Workspace profile and own notes: which notes go, which stay, their files, groups and lock, the dry run and the export
-- core/erasure-sent-copies.md: A personal data erasure takes the person's phone number out of the notes of key codes, and their address off the reconciliation letters sent; what stays [decision]
+- core/erasure-sent-copies.md: A personal data erasure takes the person's phone out of key codes' notes, their address off sent reconciliation letters, and the mails about them sent to others; what stays [decision]
 - core/erasure-waiting-imports.md: An import that waits or runs at a personal data erasure leaves the person's rows out: the mark beside its file, who reads it, the order of the erasure, what is said [decision]
 - core/erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records
 - core/erasure-workspace-names.md: What an erasure replaces, deletes and lists in the Workspace (channel names, guests, own lines, messages, tasks), why e-mail, SMS and WhatsApp conversations stay, and when guest sessions are deleted
@@ -2896,6 +2908,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-not-built-on-purpose.md: What the ERP deliberately does not do today (auto matching, e-waybill, order split, payment link, payout imports, bank API, legal income statement) and what the Paraşüt driver has not seen live.
 - erp/erp-on-behalf-mark.md: The mark "Paid on the customer's behalf" (on_behalf) on invoice lines, products, expenses and expense categories; whose mark counts, which side keeps its tax, what a caller without the field does
 - erp/erp-opening-balance-correction.md: An account's opening balance typed wrong is corrected in place (Accounts, Opening balances, Entered; API erp.accounts.update): when it is refused, what covers it, the rate, the log line
+- erp/erp-opening-balance-lines.md: An account's opening balance entered in lines, one for each old open document with its number, date and due date (Opening balances, "In lines"): aging, allocation, correction, step 11.0.456
 - erp/erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98)
 - erp/erp-order-line-event-date.md: The invoice made from an order names the event and its date in the line's description (#22818): in which words and language, what gives way when it is too long, what each accounting service receives
 - erp/erp-order-overview.md: Start file for the erp-order-* files: an order's ERP documents (invoice, cancel, refund), its charges and VAT, and its cost rows and net profit, which file holds each part
@@ -3072,6 +3085,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/short-link-csv-mode-expiry.md: The mode and expiry columns of the short link CSV file (5th and 6th): how a timed link is written and read back, a past expiry skipped, an old file read as permanent, one-time links not carried
 - platform/short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md.
 - platform/signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may
+- platform/site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there.
 - platform/sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left
 - platform/sms-campaign-pace.md: How fast the SMS queue sends a large campaign (time-budgeted pass, 60 marketing a pass, #15138), the edit screen's "how many will make it" sentence, the Result without expired messages
 - platform/sms-campaign-scheduler-right.md: A scheduled SMS campaign is sent with the right of the person who scheduled it; without that right it is held (paused with a reason) until a person with the right sends it or schedules it again
@@ -3807,6 +3821,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate
 - workspace/site-keeper-publish-told.md: A publication of the Site keeper's once it stands: who is told of it and when, and what taking it back does (the post goes off the site, the duty pauses until "Go on")
 - workspace/site-keeper-publish.md: What a duty of the Site keeper puts on the site by itself (site_keeper_publish.php): how many a day, the site's switch, mail, a new page, the quiet hours
+- workspace/site-keeper-readers.md: Which report addresses get the Site keeper's mails (site_keeper_readers.php): an open account's that may see its screen, an outsider's, a gone account's after a yes
+- workspace/site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check
 - workspace/site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper
 - workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
 - workspace/site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end

@@ -13,6 +13,7 @@ description: Which published posts of the site are no reading from outside for t
 - Each change of it in the journal is this keeper's, from a run that read nothing from outside. Its proposal applied by a person counts too. Any other assistant's change makes it outside.
 - An application, an assistant (`draft_post` too), a design's sample and a list import leave their own line (`docs/memory/core/form-app-saves.md`): a post with one is outside, and so is one the site importer brought.
 - Before those lines began nothing told such a save apart: a post made or saved between the first application's day (`api_apps`, `api_devices`, those deleted since) and `pg_form_app_saves_since()` is outside.
+- The keeper's name on a record proves nothing; its line in the journal does (architect, 2026-12-28). Without one the post is outside and its title is not told.
 - A post that still holds what the keeper stored last (`wrote.rows`) needs no look at the applications.
 
 ## What does the run see of the content list?

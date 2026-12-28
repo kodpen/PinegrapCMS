@@ -21,7 +21,6 @@ description: Bug hunt of the file and design changes an assistant proposes on a 
 - A file in the object store: written locally, the general job uploads it.
 
 ## What was left?
-- A File in a channel card that posts a File Manager file or a new workbook shows a Name that Apply does not use (issue #22718).
 - `ws_change_write_file()` does not look at the result of its UPDATE; the only way to a failure is a lost database connection.
 
 ## What does a test's stand-in hide?

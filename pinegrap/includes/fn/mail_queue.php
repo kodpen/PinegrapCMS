@@ -711,6 +711,47 @@ function pg_mail_source_kind(array $properties)
     return (isset($properties['type']) && is_string($properties['type']) && ($properties['type'] !== '')) ? (string) $properties['type'] : 'system';
 }
 
+// The queued and sent messages about records, whoever they went to: the
+// notice of a submission or an order to the staff holds the sender's name,
+// address and answers. $about: 'form' and 'order' => the records' ids.
+// 'source' is read as pg_mail_properties_encode() writes it; a quote inside
+// the message's own text is escaped there, so no text can match.
+function pg_mail_about_ids(array $about)
+{
+    $about = array_filter(array_intersect_key($about, array('form' => 0, 'order' => 0)));
+
+    if (!$about || !pg_mail_queue_ready()) {
+        return array();
+    }
+
+    $rows = db_items(
+        "SELECT id, mail_type, status, SUBSTRING_INDEX(SUBSTRING_INDEX(properties, CONCAT('\"source\":\"', mail_type, ':'), -1), '\"', 1) AS about
+        FROM mail_outbox
+        WHERE (mail_type IN ('" . implode("', '", array_keys($about)) . "')) AND (properties LIKE CONCAT('%\"source\":\"', mail_type, ':%'))
+        ORDER BY id");
+
+    return pg_mail_about_pick((array) $rows, $about);
+}
+
+// The rows of pg_mail_about_ids() that are about these records. An order's
+// message that still waits is left out: it may be somebody else's ticket or
+// key, and it goes out first. Pure.
+function pg_mail_about_pick(array $rows, array $about)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        $kind = (string) $row['mail_type'];
+        $waits = ($kind === 'order') && in_array($row['status'], array('queued', 'sending'), true);
+
+        if (!$waits && in_array((int) $row['about'], array_map('intval', $about[$kind] ?? array()), true)) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    return $ids;
+}
+
 // Sends a queued or failed message again (the Sends list's Retry). A message
 // being sent is left alone and a sent one is not sent again. While no
 // scheduled job works the queue, nothing would pick it up, so it is sent now

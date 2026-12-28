@@ -221,7 +221,7 @@
 - erp-money-on-account.md: Money an ERP account holds that no document has taken: how it is measured per currency, when it stops the overdue reminder, where Aging and the invoice screen show it [decision: decisions-made-product-351.md]
 - erp-money-overflow.md: ERP amounts too large for an integer: the typed figure, the exchange rate bound and the home-currency total bound, checked where a document is saved or issued
 - erp-money-screens-hunt.md: The bug hunt of the ERP Expenses, Bank statements, Purchase orders and Quotes list screens (2026-12-10): three silent list limits fixed, what was read clean and what was left
-- erp-movement-words-for-outsiders.md: The words a customer or a supplier reads for a cancelled receipt or payment and a cheque's step come from the movement's document; the reason staff typed stays in the books
+- erp-movement-words-for-outsiders.md: The words a customer or supplier reads for a movement (cancelled receipt, cheque's step, exchange difference, remainder) come from its document in the paper's language; the reason stays in the books
 - erp-my-invoices-count.md: My Invoices counts every document of the customer and says when it lists only the newest ones (#20757): token, flag, the note of a widget saved before, which sibling lists say it
 - erp-named-tax-parts.md: How an ERP invoice made from an order names its taxes (GST + QST, CGST + SGST): erp_invoice_tax_parts, its one module, returns, papers, export and API, and what happens to the rows [decision: here]
 - erp-negative-price-lines.md: An order line of a product priced below zero: how the checkout, the ERP invoice, ERP returns and Paraşüt treat it (Paraşüt refuses it, #1297), and where such a line can still come from
@@ -239,6 +239,7 @@
 - erp-on-behalf-writers.md: Every writer of an invoice line, a quote line, an expense or a product, and whether the mark "Paid on the customer's behalf" (on_behalf) arrives through it
 - erp-open-deposit-note.md: The note on an open ERP invoice naming the account's receipts no invoice has taken (a deposit, an advance to a supplier): how much is held, which receipts, currency, rights, many receipts (#19475)
 - erp-opening-balance-correction.md: An account's opening balance typed wrong is corrected in place (Accounts, Opening balances, Entered; API erp.accounts.update): when it is refused, what covers it, the rate, the log line [decision: here]
+- erp-opening-balance-lines.md: An account's opening balance entered in lines, one for each old open document with its number, date and due date (Opening balances, "In lines"): aging, allocation, correction, step 11.0.456 [decision: here]
 - erp-order-cancel-and-refund.md: How a cancelled or refunded order reaches the ERP: the order card's two reverse steps, cancel or return invoice, the money owed per order (4.66), the card refund by line, orders writes.
 - erp-order-card-invoice-cancel-rules.md: The order documents card's invoice cancel (cash right with allocations, confirm), re-invoicing after a cancel (the note moves over) and its notices.
 - erp-order-card-returns.md: The order screen's documents card lists every return invoice of the order's invoice (number, day, amount, state, View) under the invoice, for whoever may open the ERP
@@ -498,3 +499,5 @@
 - self-storage-year-hunt.md: Bug hunt of a self-storage firm's year (2026-12-25): 180 units let by the month, card and transfer, a move, a January rise, late payers, leavers, a firm, an heir; fixed, read clean, left
 - service-contract-year-hunt.md: Bug hunt of a yearly service contract from its sales quote to its renewal (2026-12-23): signature, twelve repeating invoices, a price rise, an added service, an unpaid month, the end and the renewal
 - translation-agency-hunt.md: Bug hunt of a translation agency with freelancers (2026-12-25, #20461), from the quote for 8,430 words to the freelancers' bills and the month's figures: fixed, read clean, left [decision: decisions-made-product-359.md]
+- translation-bureau-hunt.md: Bug hunt of a translation bureau's two months, books in lira and quotes in euro, from the request form in three languages to the month's reports: walked, fixed, clean, left
+- year-end-books-hunt.md: Bug hunt (2026-12-28, #22906) of one shop's December and first January days, every new part used together: which figures must agree, how, what was found, what is a difference by design

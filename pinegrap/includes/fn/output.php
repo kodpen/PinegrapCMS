@@ -313,6 +313,7 @@ function output_control_panel_header_includes($help_topic = '')
             software_directory = "' . escape_javascript(SOFTWARE_DIRECTORY) . '",
             software_system_language = "' . escape_javascript(lang(array('info' => ''))) . '",
             software_token = "' . ($_SESSION['software']['token'] ?? '') . '",
+            software_user = ' . (int) ($_SESSION['sessionuserid'] ?? 0) . ',
             software_user_role = ' . (defined('USER_ROLE') ? (int) USER_ROLE : 3) . ',
             software_backend_user = ' . (defined('USER_ROLE') ? 'true' : 'false') . ',
             software_user_manage_ecommerce = ' . ((defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE) ? 'true' : 'false') . ',

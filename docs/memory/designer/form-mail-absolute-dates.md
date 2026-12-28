@@ -8,6 +8,7 @@ module: forms
 - The absolute one: a date and time field as `23.12.2026 14:10`, a date field as `23.12.2026` (`pg_sw_default_date_format()`, the shape a widget's date takes without a format), in the site's zone.
 - The day's shape comes from the language, the time from the site's Time Format (`pg_time_format_code()`); a page or an e-mail in another language keeps that language's day and 24 hours. Before, the language file gave the clock as well: an English site with the 24-hour clock read "4:05 PM", a Turkish one with the 12-hour clock "16:05".
 - Why: the text is fixed at sending, so "A moment ago" stayed wrong for good once the message was read later, and the HTML tooltip followed the time zone of the signed-in sender, not the site's (#18667).
+- A format that names the zone (`T`, `e`) is written in the site's zone in mail, in the signed-in reader's on a page: the sender's zone made an answer of 14:30 "06:30 EST" in the administrator's e-mail.
 - Any other `%%format%%` is written as the design gives it, in mail and on the page; its month and day names are English, but in the language held while a customer's e-mail is written (`pg_form_date_written()`, docs/memory/commerce/order-campaign-mails-language.md).
 
 ## How does `prepare_form_data_for_output()` know an e-mail is being built?

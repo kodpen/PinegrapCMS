@@ -1595,7 +1595,9 @@ function pg_privacy_erase_tables()
         'contact_scores'               => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'lead_browsers'                => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'email_recipients'             => array('find' => array('contact_id' => 'contact_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
-        'mail_outbox'                  => array('find' => array('recipient' => 'emails'), 'action' => 'delete', 'fields' => array()),
+        // With the notices about the person's submissions and orders that
+        // went to the staff.
+        'mail_outbox'                  => array('last' => 1, 'find' => array('recipient' => 'emails', 'id' => 'mail_ids'), 'action' => 'delete', 'fields' => array()),
         'mail_bounces'                 => array('find' => array('address' => 'bounce_keys'), 'action' => 'delete', 'fields' => array()),
         'sms_outbox'                   => array('last' => 1, 'find' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_outbox'              => array('find' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
@@ -2141,7 +2143,7 @@ function pg_privacy_fediverse_ids(array $actors)
  *                wtable_bin_added_ids, wtable_form_rows
  *                (pg_privacy_wtable_form_tables()), application_entry_ids,
  *                feedback_hashes, volunteer_ids, ad_conversion_ids,
- *                customer_keys, bounce_keys, document_mail_ids,
+ *                customer_keys, bounce_keys, document_mail_ids, mail_ids,
  *                remote_comment_ids, ap_follower_ids, ap_reaction_ids
  *                (pg_privacy_fediverse_ids()), erp_audit_ids and request_ids
  *                (filled by pg_privacy_erase())
@@ -2192,6 +2194,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'erp_audit_ids'    => array(),
         'booking_ids'      => array(),
         'booking_sms_ids'  => array(),
+        'mail_ids'         => array(),
         'customer_keys'    => pg_privacy_customer_keys($plain, $person['contact_ids']),
         // The bounce record keys an IDN domain in punycode; an old row may
         // hold the Unicode spelling.
@@ -2357,6 +2360,8 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         $where = pg_privacy_erase_where(array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), $scope, 'bookings');
         $scope['booking_sms_ids'] = ($where !== '') ? pg_booking_sms_ids(_pg_privacy_export_ids(db_values("SELECT id FROM bookings WHERE " . $where))) : array();
     }
+
+    $scope['mail_ids'] = pg_mail_about_ids(array('form' => $scope['form_ids'], 'order' => $scope['order_ids']));
 
     // Lead and sign-up rows of the ad services have no order: they are found
     // by the person's e-mail hashed as the queue hashes it.
@@ -3570,8 +3575,9 @@ function _pg_privacy_erase_apply_email_recipients($where, array $fields, array $
  * without the mails: the person is being erased. A hold already cancelled
  * when its time was given back loses its hold_until too, so a deposit paid
  * later records the payment and books nothing. Then the personal columns of
- * all their bookings are replaced, and the staff hears of each one cancelled
- * as of one the customer cancels, by then without the person's name.
+ * all their bookings are replaced, the unpaid deposit order of each one
+ * cancelled goes with it, and the staff hears of it as of one the customer
+ * cancels, by then without the person's name.
  */
 function _pg_privacy_erase_apply_bookings($where, array $fields, array $scope, $name)
 {
@@ -3586,6 +3592,7 @@ function _pg_privacy_erase_apply_bookings($where, array $fields, array $scope, $
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_staff_bell.php');
 
     foreach ($cancelled as $id) {
+        pg_booking_cancel_order_end((array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $id . "'"));
         pg_booking_staff_bell((int) $id, 'cancelled');
     }
 }

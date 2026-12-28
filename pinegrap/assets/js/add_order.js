@@ -370,18 +370,67 @@
     // The screen may no longer match the server after a failed request, so
     // it is redrawn from the server rather than guessed. It names the cart it
     // shows: one completed meanwhile comes back as the sale
-    // (local_sale_finished()).
+    // (local_sale_finished()). Resolves to whether an answer came.
     function refresh() {
         return getJson({ request: 'state', cart_id: state.cartId }).then(function (answer) {
             apply(answer, { quiet: true });
-        }).catch(function () {});
+            return true;
+        }).catch(function () {
+            return false;
+        });
+    }
+
+    // A request without an answer may have done its work, so until the cart
+    // has come again the screen says that it may be out of date, and takes no
+    // further product: the last one, scanned again, would be sold twice.
+    // behind: the sentence for when the cart is there; '' when it is.
+    var behind = '';
+    var reloadTimer = null;
+    var reloading = false;
+
+    function reloadCart() {
+        clearTimeout(reloadTimer);
+
+        if ((behind === '') || reloading) {
+            return;
+        }
+
+        reloading = true;
+
+        refresh().then(function (came) {
+            reloading = false;
+
+            if (!came) {
+                reloadTimer = setTimeout(reloadCart, 3000);
+                return;
+            }
+
+            productError(behind);
+            behind = '';
+        });
     }
 
     function fault(error) {
-        productError((error && error.kind === 'bad') ? t.badAnswer : t.offline);
+        behind = (error && error.kind === 'bad') ? t.badAnswer : t.offline;
+        productError(t.behind);
         beep();
-        refresh();
+        reloadCart();
     }
+
+    // Whether a product has to wait for the cart; says so.
+    function heldBack() {
+        if (behind === '') {
+            return false;
+        }
+
+        productError(t.behind);
+        beep();
+        reloadCart();
+
+        return true;
+    }
+
+    window.addEventListener('online', reloadCart);
 
     function showSession(message) {
         productError(message || t.session);
@@ -1050,6 +1099,9 @@
 
     function addItem(what, quantity) {
         if ((quantity === null) && !qtyOk()) {
+            return;
+        }
+        if (heldBack()) {
             return;
         }
         newSale();
@@ -1916,6 +1968,12 @@
     }
 
     function sendList(action) {
+        // The text stays in the window, which opens again from its button.
+        if ((action === 'add_list') && heldBack()) {
+            pgUI.dialog.hide(list.window);
+            return;
+        }
+
         list.check.disabled = true;
         list.add.disabled = true;
         list.text.readOnly = true;

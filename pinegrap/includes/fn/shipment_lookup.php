@@ -6,7 +6,8 @@
  * types an order number and the order's billing e-mail and sees the order's
  * parcels - carrier, tracking number and link, status, shipped and delivered
  * dates - read from the shipment rows through pg_shipment_view(), as the
- * order screens read them. Nothing else of the order is shown: no prices,
+ * order screens read them. Of goods sent without a number, or still to
+ * send, it says that alone. Nothing else of the order is shown: no prices,
  * items, addresses or names.
  *
  * A wrong number and a wrong address give the same answer, so the page
@@ -399,6 +400,61 @@ function pg_shipment_lookup($order_id)
 }
 
 /**
+ * What is said beside the parcels of an order the visitor has proved.
+ *
+ * @param  int      $order_id
+ * @return string[] pg_shipment_lookup_words()
+ */
+function pg_shipment_lookup_order_words($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $order_id = (int) $order_id;
+    $status = (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
+    $numbered = array_column(db_items(
+        "SELECT DISTINCT shipping_tracking_numbers.ship_to_id FROM shipping_tracking_numbers
+         INNER JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id
+         WHERE ship_tos.order_id = '" . $order_id . "' AND TRIM(shipping_tracking_numbers.number) != ''"), 'ship_to_id');
+
+    return pg_shipment_lookup_words(pg_orders_shipping_states(array($order_id => $status))[$order_id] ?? array(), $numbered, $status);
+}
+
+/**
+ * What the lookup says beside the parcel list, by the words of the Shipping
+ * pill: goods that went without a tracking number, a rest that is still to
+ * go, or that nothing went. It names no item, address or day. Pure.
+ *
+ * @param  array  $states   shipping and addresses of pg_orders_shipping_states(),
+ *                          empty for an order with nothing for an address
+ * @param  int[]  $numbered ship_to ids that have a parcel in the list
+ * @param  string $status   orders.status
+ * @return string[] sentences, not escaped
+ */
+function pg_shipment_lookup_words(array $states, array $numbered, $status)
+{
+    $shipping = (string) ($states['shipping'] ?? '');
+    $untracked = array_diff(array_keys(array_intersect((array) ($states['addresses'] ?? array()), array('shipped', 'partial'))), $numbered);
+    $words = array();
+
+    if ($untracked) {
+        $words[] = ($numbered || ($shipping === 'partial'))
+            ? lang('Part of this order has been shipped without a tracking number.')
+            : lang('This order has been shipped without a tracking number.');
+    }
+
+    // Nothing more leaves for a cancelled order.
+    if (($shipping === 'partial') && ($status !== 'cancelled')) {
+        $words[] = lang('The rest of this order has not been shipped yet.');
+    }
+
+    if (!$words && !$numbered) {
+        $words[] = lang('No parcel has been shipped for this order yet.');
+    }
+
+    return $words;
+}
+
+/**
  * A day as the page prints it, in the site's date order.
  *
  * @param  int    $timestamp
@@ -415,15 +471,18 @@ function pg_shipment_lookup_date_text($timestamp)
 
 /**
  * The parcel list: one card per parcel, the number linked to the carrier's
- * page when one is known.
+ * page when one is known, with the lookup's words under it.
  *
- * @param  array  $parcels pg_shipment_lookup_parcels()
+ * @param  array    $parcels pg_shipment_lookup_parcels()
+ * @param  string[] $words   pg_shipment_lookup_words()
  * @return string HTML
  */
-function pg_shipment_lookup_result_html($parcels)
+function pg_shipment_lookup_result_html($parcels, array $words = array())
 {
+    $note = $words ? '<p class="pg-track-note">' . implode(' ', array_map('h', $words)) . '</p>' : '';
+
     if (!$parcels) {
-        return '<p class="pg-track-note">' . h(lang('No parcel has been shipped for this order yet.')) . '</p>';
+        return $note;
     }
 
     $html = '<ul class="pg-track-list">';
@@ -458,7 +517,7 @@ function pg_shipment_lookup_result_html($parcels)
             . '</li>';
     }
 
-    return $html . '</ul>';
+    return $html . '</ul>' . $note;
 }
 
 /**

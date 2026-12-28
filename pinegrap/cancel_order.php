@@ -23,8 +23,8 @@
  * Site settings (data/config.php defines):
  *   ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED   — bool, default true. FALSE lets the
  *                                            CUSTOMER cancel goods that have
- *                                            left the shop; what else closes
- *                                            an order for them stands
+ *                                            left the shop or whose proof is
+ *                                            approved; what else closes an order for them stands
  *                                            (pg_customer_order_cancel_answer()).
  *                                            Operators are never blocked.
  *   ECOMMERCE_CANCEL_EMAIL_NOTIFICATION    — bool, default true. Sends a
@@ -178,6 +178,11 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
                 foreach (pg_order_cancel_parts_lines(pg_order_cancel_parts_of($cancelled_order), $cancelled_money, false) as $cancelled_line) {
                     $liveform_view_orders->add_notice(lang($cancelled_line));
                 }
+            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+            $cancelled_cards_spent = pg_order_cancelled_cards_spent(array($order_id));
+            if ($cancelled_cards_spent !== '') {
+                $liveform_view_orders->add_warning(h($cancelled_cards_spent));
             }
             // Units back at a location that is turned off.
             if ((int) ($result['stock_put_back'] ?? 0) > 0) {

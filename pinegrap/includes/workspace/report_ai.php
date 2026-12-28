@@ -36,7 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_report_ai_catalogue()
 {
     return array(
-        'sales'          => array('route' => 'reports.sales', 'scope' => 'orders:read', 'about' => 'orders and sales totals by day or month, or by offer, country or source (by), as charged: refunds not taken off'),
+        'sales'          => array('route' => 'reports.sales', 'scope' => 'orders:read', 'about' => 'orders and sales totals (turnover, not profit) by day or month, or by offer, country or source (by), as charged: refunds not taken off'),
         'products_sold'  => array('route' => 'reports.sales', 'scope' => 'orders:read', 'about' => 'best sellers: units and revenue of each product sold, invoiced or not'),
         'visitors'       => array('route' => 'reports.visitors', 'scope' => 'visitors:read', 'about' => 'visits split by one dimension (by)'),
         'traffic'        => array('route' => 'reports.traffic', 'scope' => 'visitors:read', 'about' => 'visits and page views by day'),
@@ -53,7 +53,7 @@ function ws_report_ai_catalogue()
         'not_found'      => array('route' => 'seo.not_found', 'scope' => 'seo:read', 'about' => 'addresses that answered "not found" (404), most requested first; their ids are those of the change kind redirect (search)'),
         'aging'          => array('route' => 'erp.reports.aging', 'scope' => 'erp:read', 'about' => 'open invoices by age at the period\'s end (by: sales or purchase); openings is what is still owed of opening balances, on top of total'),
         'vat'            => array('route' => 'erp.reports.vat', 'scope' => 'erp:read', 'about' => 'VAT calculated and deductible'),
-        'profit'         => array('route' => 'erp.reports.profit', 'scope' => 'erp:read', 'about' => 'revenue, cost and profit by month and product, from the invoices issued'),
+        'profit'         => array('route' => 'erp.reports.profit', 'scope' => 'erp:read', 'about' => 'profit and loss: net sales, costs, expenses and net profit by month and product, from the invoices issued; the one for what the business earned or lost in a period'),
         'cash_flow'      => array('route' => 'erp.reports.cashflow', 'scope' => 'erp_cash:read', 'about' => 'money in and out of the tills and bank accounts'),
         'erp_dashboard'  => array('route' => 'erp.dashboard', 'scope' => 'erp:read', 'about' => 'the accounting\'s first screen: what customers owe and the store owes (total: open invoices; openings: opening balances still owed, on top of it), this month\'s profit, expenses to pay, low stock, open quotes (no period)'),
         'cash_forecast'  => array('route' => 'erp.reports.cash_forecast', 'scope' => 'erp_cash:read', 'about' => 'money expected in and out of the tills over the next 90 days (no period)'),

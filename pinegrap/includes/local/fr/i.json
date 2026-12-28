@@ -830,6 +830,8 @@
     "In its free mode Mistral may use what is sent to train its models; you can opt out there and on pay-as-you-go.": "Dans son mode gratuit, Mistral peut utiliser ce qui est envoyé pour entraîner ses modèles ; vous pouvez vous y opposer là-bas ainsi qu’avec le paiement à l’usage.",
     "In kindergarten children follow their questions through projects: they build, paint, count, measure, grow plants and tell stories. In the last year they get ready for school with early reading, numbers and the confidence to try.": "En maternelle, les enfants suivent leurs questions à travers des projets : ils construisent, peignent, comptent, mesurent, font pousser des plantes et racontent des histoires. La dernière année, ils se préparent à l’école avec les premières lectures, les nombres et la confiance d’essayer.",
     "In line": "En file",
+    "In lines": "En lignes",
+    "In lines: {var:1}": "En lignes : {var:1}",
     "In lists": "Dans les listes",
     "In no group": "Sans groupe",
     "In no product group once applied, so the shop's lists and its search do not show them: {var:1} of {var:2} product{suffix:2}.": "Dans aucun groupe de produits une fois appliqués ; les listes et la recherche de la boutique ne les affichent donc pas : {var:1} produits sur {var:2}.",

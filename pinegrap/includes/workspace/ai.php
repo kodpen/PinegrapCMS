@@ -3105,6 +3105,13 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // that is known (ws_assist_answer_words()).
         $words = ((int) ($row['assist_job_id'] ?? 0) > 0) ? $text : ws_ai_proposed_words($text, array_merge((array) $state, array('proposals' => $settled['proposals'])));
         $agreed = ws_ai_new_agreed($row, $state, $words, $said, $settled);
+
+        // Whether a run of the Site keeper found anything: its job ends in there.
+        if (((int) ($row['assist_job_id'] ?? 0) > 0) && pg_user_id_is_keeper($row['requested_by'] ?? 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+            ws_keeper_found_keep($row, (array) ($state['answer_args'] ?? array()));
+        }
+
         $result = ws_ai_deliver($row, $agreed['text'], $agreed['proposals']);
     }
 
@@ -5566,6 +5573,8 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
                 return ' (' . (int) $field[1] . '-letter code)';
             case 'lines':
                 return ' (the whole list, as a list of lines)';
+            case 'form_fields':
+                return ws_assist_fn_guide();
             case 'erp_lines':
                 return ' (a JSON list of line objects: product_id, description, quantity, unit, unit_price in minor units or unit_price_exact, the price as text with a point and at most four decimals ("0.085"), for one finer than a minor unit, discount_rate, tax_rate, tax2_rate, withholding_code, withholding_rate, on_behalf (true: paid on the customer\'s behalf and passed on, without tax); a line with a product_id takes the product\'s name, VAT rate and on_behalf when they are left out, any other needs description and tax_rate)';
             case 'variants':
@@ -7267,8 +7276,8 @@ function ws_ai_tool_groups()
         'module' => ws_ai_module_reads_group(),
         'report' => array(
             'tools' => array('read_report'),
-            'about' => 'read the figures of the site\'s reports (sales, visitors, sources, addresses not found...)',
-            'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
+            'about' => 'read the figures of the site\'s reports (sales, profit and loss, visitors, sources, addresses not found...)',
+            'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'turnover', 'gelir', 'income', 'kazan', 'earn', 'kâr', 'profit', 'zarar', 'a loss', 'net kar', 'brüt kar', 'kar zarar', 'kar et', 'ın karı ', 'in karı ', 'un karı ', 'karımız', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
         ),
         'site' => ws_ai_reads_group(),
         'visitor_page' => ws_ai_drawn_page_group(),

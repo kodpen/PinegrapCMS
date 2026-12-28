@@ -615,6 +615,11 @@ if (!empty($_POST['orders'])) {
                     'string' => 'Gift cards paid {var:1} of order(s) {var:2}. Return the amounts to the cards; the site log names them.',
                     'vars'   => array(pg_format_money($bulk_refunds['gift_card_amount'] / 100, BASE_CURRENCY_SYMBOL), $bulk_numbers($bulk_refunds['gift_card'])))));
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+            $bulk_cards_spent = pg_order_cancelled_cards_spent($bulk_cancelled_ids);
+            if ($bulk_cards_spent !== '') {
+                $liveform_view_orders->add_warning(h($bulk_cards_spent));
+            }
             // Units back at a location that is turned off: one sentence for
             // all the orders.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');

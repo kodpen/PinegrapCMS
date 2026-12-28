@@ -1616,7 +1616,7 @@ function erp_txn_reopened_ids(array $settlements, $returned = null)
     foreach ($settlements as $settlement) {
         $invoice_id = (int) $settlement['invoice_id'];
 
-        if (erp_invoice_open_amount(array(
+        if (($invoice_id > 0) && erp_invoice_open_amount(array(
             'id' => $invoice_id,
             'doc_type' => (string) $settlement['invoice_doc_type'],
             'status' => (string) $settlement['invoice_status'],
@@ -1662,7 +1662,7 @@ function erp_txn_unsettle_all($ledger_id, $created_by = 0, $left = '')
         $invoice_id = (int) $settlement['invoice_id'];
 
         if (!erp_unsettle((int) $settlement['id'], (int) $created_by)
-            || !erp_settlement_after_reopen($invoice_id, (string) $settlement['invoice_currency'], (int) $created_by, $left)) {
+            || (($invoice_id > 0) && !erp_settlement_after_reopen($invoice_id, (string) $settlement['invoice_currency'], (int) $created_by, $left))) {
             return false;
         }
     }
