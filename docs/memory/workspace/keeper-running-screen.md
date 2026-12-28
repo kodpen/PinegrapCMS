@@ -1,0 +1,26 @@
+---
+name: keeper-running-screen
+description: The Site keeper's screen once something is allowed (site_keeper_running.php): the status band, "Duties", a person's pause of one duty, what is seen where the keeper is not offered any more
+---
+
+## When is it shown?
+- As soon as something is allowed, also while a changed plan waits (the band leads to it) and also where the keeper is no longer offered: what is allowed can be paused and taken away anywhere (`ws_keeper_screen_view()`).
+
+## What does the band say?
+- On or Paused with its switch, the assistant, the trial week with "Start now", why no duty starts (`ws_keeper_stop_sentence()`), today's use against the share as a bar, the share as a field. An allowance that could not be read draws no bar: it is no day used up.
+- A changed share makes a waiting plan old, so the band names only a plan that can still be allowed (`ws_keeper_proposal()`).
+
+## What does a duty's row say?
+- Its rhythm, its last run with the work card's own pill, seven days in figures (`ws_keeper_figures()`), "Pause" or "Go on", "Remove" with a question. The figures come from the site's rows, never from an assistant's words.
+- "Change" leads to the step "Duties". A duty that is allowed has no bin there: left out of a new plan it would stay allowed, so it is removed on this list, at once (`ws_keeper_narrow()`).
+
+## What is a person's pause of one duty?
+- `ws_keeper_duty_pause()` beside `ws_keeper_duty_resume()` (`site_keeper_allowance.php`): the mark of a duty paused for its failures, with who paused it under `by`, so that no text says it failed.
+- A run at work stops before its next tool call or write: `ws_keeper_job_stop()` answers `duty_held`, which counts as no failure. The other duties go on.
+
+## How fast is it? (sandbox, 2026-12-27)
+- 78 queries with three duties, about 45 ms, 185 KB; one query reads the last run of every duty.
+
+Tests: `tests/site_keeper_running_test.php`, `tests/site_keeper_allowance_test.php`.
+
+Related: docs/memory/workspace/keeper-permission-step.md, docs/memory/workspace/keeper-setup-screen.md, docs/memory/workspace/site-keeper-overview.md
