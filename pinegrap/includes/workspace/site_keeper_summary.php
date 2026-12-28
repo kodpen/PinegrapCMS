@@ -69,7 +69,7 @@ function ws_keeper_figures($actor, $from, $to)
     $out = array();
     $duty = function ($row) use (&$out) {
         $key = (strpos((string) $row['node_id'], 'd_') === 0) ? substr((string) $row['node_id'], 2) : (string) $row['node_id'];
-        $out += array($key => array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
+        $out += array($key => array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'open' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
 
         return $key;
     };
@@ -108,9 +108,11 @@ function ws_keeper_figures($actor, $from, $to)
         $out[$key]['reasons'][$why] = ($out[$key]['reasons'][$why] ?? 0) + 1;
     }
 
-    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS waits FROM ws_assist_jobs j INNER JOIN ws_ai_changes c ON c.assist_job_id = j.id
+    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS waits, COUNT(DISTINCT j.id) AS open_runs FROM ws_assist_jobs j INNER JOIN ws_ai_changes c ON c.assist_job_id = j.id
         WHERE " . $mine . " AND j.status IN ('running', 'waiting') AND c.status = 'pending' GROUP BY j.node_id") as $row) {
-        $out[$duty($row)]['waits'] = (int) $row['waits'];
+        $key = $duty($row);
+        $out[$key]['waits'] = (int) $row['waits'];
+        $out[$key]['open'] = (int) $row['open_runs'];
     }
 
     return $out;

@@ -591,6 +591,59 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 }
 
 /**
+ * What a record still to be made is called, out of what its reader is shown.
+ * Pure.
+ *
+ * @param array[]  $fields name, label, to
+ * @param string   $by     the field it goes by
+ * @param string[] $labels the labels that come before the first, if any
+ * @return string '' for none
+ */
+function ws_assist_card_new_name($fields, $by, $labels)
+{
+    $first = '';
+
+    foreach ($fields as $field) {
+        if ((($field['name'] ?? '') !== $by) || ((string) ($field['to'] ?? '') === '')) {
+            continue;
+        }
+
+        if (in_array((string) ($field['label'] ?? ''), $labels, true)) {
+            return (string) $field['to'];
+        }
+
+        $first = ($first === '') ? (string) $field['to'] : $first;
+    }
+
+    return $first;
+}
+
+/**
+ * The labels of the title fields of the collection a new record is for.
+ *
+ * @param array $change record_type, fields
+ * @return string[]
+ */
+function ws_assist_card_title_labels($change)
+{
+    if ((string) $change['record_type'] !== 'record_new') {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+    $form = array_column((array) json_decode((string) ($change['fields'] ?? ''), true), 'to', 'name')['form'] ?? 0;
+    $labels = array();
+
+    foreach (ws_change_form_known(is_scalar($form) ? (int) $form : 0)['fields'] as $name => $field) {
+        if ($field['title']) {
+            $labels[] = ws_change_answer_label($field['label'], $name);
+        }
+    }
+
+    return $labels;
+}
+
+/**
  * The row of one change on the card, by its kind. Pure but for lang().
  *
  * @param string     $state     ws_assist_card_state()
@@ -634,7 +687,8 @@ function ws_assist_card_row($state, $title, $type, $record_id, $change, $entry, 
     }
 
     // One still to be made is named as "See the difference" names it,
-    // by its Product ID, title or first answer: it has no record yet.
+    // by its Product ID or title, a collection's by the answer its form calls
+    // the title, else its first one: it has no record yet.
     $by = $seen ? (array('product_new' => 'name', 'page_new' => 'title', 'record_new' => 'answers', 'task_note' => 'text')[$type] ?? '') : '';
 
     // Another without a record is named by its own words: a task by its
@@ -643,11 +697,10 @@ function ws_assist_card_row($state, $title, $type, $record_id, $change, $entry, 
         $row['title'] = (string) $entry['record_label'];
     }
 
-    foreach (($by !== '') ? (array) ($entry['fields'] ?? array()) : array() as $field) {
-        if ((($field['name'] ?? '') === $by) && ((string) ($field['to'] ?? '') !== '')) {
-            $row['title'] = (string) $field['to'];
-            break;
-        }
+    $first = ws_assist_card_new_name(($by !== '') ? (array) ($entry['fields'] ?? array()) : array(), $by, ($by === 'answers') ? ws_assist_card_title_labels($change) : array());
+
+    if ($first !== '') {
+        $row['title'] = $first;
     }
 
     // "Winter care · EN, DE", "Translation written".
@@ -697,6 +750,26 @@ function ws_assist_card_unlisted($items, $changes)
 }
 
 /**
+ * The title of a collection's record, by which a person knows it; its
+ * reference code says nothing there.
+ *
+ * @param string $type
+ * @param int    $id
+ * @return string '' for another kind, or without a Title field
+ */
+function ws_assist_card_record_title($type, $id)
+{
+    if ((string) $type !== 'form') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+    $title = trim((string) db_value("SELECT title_data.data " . ws_form_title_from_sql("'" . (int) $id . "'") . " ORDER BY title_data.id LIMIT 1"));
+
+    return ($title !== '') ? ws_form_ref_name('', '', ws_change_name_text($title))[0] : '';
+}
+
+/**
  * The changes of a job with the name of each record no item gives one, and
  * the address of a page that is to be published, both only where the reader
  * opens the record.
@@ -732,7 +805,7 @@ function ws_assist_card_named($viewer, $items, $changes)
         }
 
         $record = ws_change_record($type, (int) $change['record_id']);
-        $ask[$at] = array('record_type' => $type, 'record_id' => (int) $change['record_id'], 'title' => $record ? ws_change_record_name($type, $record) : lang('A record'));
+        $ask[$at] = array('record_type' => $type, 'record_id' => (int) $change['record_id'], 'title' => $record ? (ws_assist_card_record_title($type, (int) $change['record_id']) ?: ws_change_record_name($type, $record)) : lang('A record'));
         $changes[$at]['address'] = ($publishes && $record) ? '/' . (string) ($record['page_name'] ?? '') : '';
     }
 
@@ -911,6 +984,11 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
 
         $row['line'] = implode(' · ', array_merge(($row['line'] !== '') ? array($row['line']) : array(), $sees ? (array) ($entry['chosen'] ?? array()) : array(),
             !empty($entry['found']['owed']) ? array((string) $entry['found']['line']) : array()));
+
+        // Written, but a draft still: why (ws_keeper_after_web_stays()).
+        if ($sees && ((string) ($change['error'] ?? '') !== '')) {
+            $row['line'] = (string) $change['error'] . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
+        }
 
         // A person's own yes that goes back (ws_agent_undo_asked()).
         if (empty($entry['by_agent']) && !empty($entry['can_undo'])) {
@@ -1166,10 +1244,11 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $items[(int) $item['job_id']][] = $item;
     }
 
-    // A translation's row names its languages and a page's says whether it
-    // goes on the site, so only their fields are read.
+    // A translation's row names its languages, a page's says whether it goes
+    // on the site and a new record's needs its form, so only their fields are
+    // read.
     foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status, error,
-        IF(record_type IN ('translation', 'record_translation', 'page_publish') OR (record_type = 'page_new' AND status = 'pending'), fields, '') AS fields
+        IF(record_type IN ('translation', 'record_translation', 'page_publish') OR record_type = 'record_new' OR (record_type = 'page_new' AND status = 'pending'), fields, '') AS fields
         FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $job_ids) . ") ORDER BY id") as $change) {
         $proposed[(int) $change['assist_job_id']][] = $change;
     }

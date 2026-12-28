@@ -205,6 +205,20 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
 }
 
 /**
+ * The notes that say why a right to publish was not given: the duty then
+ * does not do what its words ask, so they stand open on its card. Pure.
+ *
+ * @param array[] $notes code, about
+ * @return array[]
+ */
+function ws_keeper_allow_held($notes)
+{
+    return array_values(array_filter($notes, function ($note) {
+        return in_array($note['about'] ?? '', array('publish', 'after_web'), true) && (($note['code'] ?? '') !== 'words');
+    }));
+}
+
+/**
  * The card of one duty.
  *
  * @param array  $viewer
@@ -217,7 +231,10 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
     $id = 'ws-keeper-allow-' . $duty['key'];
     $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
     $changes = ws_keeper_allow_changes_html($duty);
-    $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', $duty['notes'])), 'strlen');
+    $held = ws_keeper_allow_held($duty['notes']);
+    $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', array_udiff($duty['notes'], $held, function ($a, $b) {
+        return strcmp(serialize($a), serialize($b));
+    }))), 'strlen');
 
     return '<section class="pg-card-inner ws-keeper-may" data-ws-keeper-may="' . h($duty['key']) . '" aria-labelledby="' . h($id) . '-name">'
         . '<div class="ws-keeper-may-head"><h3 class="pg-title-status mb-0" id="' . h($id) . '-name">' . h($name) . '</h3>'
@@ -226,6 +243,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . ws_keeper_allow_facts_html($viewer, $duty, ($changes === '') ? array() : null)
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
         . ws_keeper_allow_alone_html($duty)
+        . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map('h', array_map('ws_keeper_note_text', $held))) . '</div>' : '')
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')

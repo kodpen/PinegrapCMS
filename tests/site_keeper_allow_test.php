@@ -180,3 +180,16 @@ PHP
 	pg_assert_same(array('propose', 'allow'), array_column($ran['chosen'][1], 0), 'a page to copy is under the mark before it is allowed');
 	pg_assert_contains('why', $ran['stopped'][0]['ok']['html'], 'a duty that does not start is not told as started');
 }
+
+// A right to publish the duty asked for and did not get stands open.
+function test_site_keeper_allow_a_withheld_right_to_publish_stands_open()
+{
+	$note = function ($code, $about) { return array('code' => $code, 'about' => $about); };
+	$notes = array($note('site', 'after_web'), $note('words', 'publish'), $note('idle', 'products'), $note('place', 'after_web'));
+	pg_assert_same(array($notes[0], $notes[3]), ws_keeper_allow_held($notes));
+
+	$html = ws_keeper_allow_duty_html(array('id' => 1), site_keeper_allow_test_duty(array('areas' => array('products' => 'read'), 'notes' => array($notes[0], $notes[2]))), 'W');
+	list($open, $fold) = explode('<details', $html, 2) + array('', '');
+	pg_assert_contains(h(ws_keeper_note_text($notes[0])), $open);
+	pg_assert_same(array(false, true), array(strpos($fold, h(ws_keeper_note_text($notes[0]))) !== false, strpos($fold, h(ws_keeper_note_text($notes[2]))) !== false), 'said once; the rest stays folded');
+}

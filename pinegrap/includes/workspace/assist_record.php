@@ -464,7 +464,8 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = $why[(string) $values['why']];
             }
 
-            return array('text' => lang('Not applied at once, left as a proposal'), 'detail' => $detail);
+            // A draft whose publication was refused leaves no proposal.
+            return array('text' => ((string) ($values['why'] ?? '') === 'draft') ? lang('Not published') : lang('Not applied at once, left as a proposal'), 'detail' => $detail);
 
         // The Status and the date a publication got (ws_publish_change()).
         case 'shown_set':

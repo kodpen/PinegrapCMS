@@ -4113,6 +4113,7 @@
     "The choice in \"Connect to Contact\" is not one of the list, so nothing was saved. Please choose one from the list.": "\"Kişiye Bağla\" seçimi listede yok, bu yüzden hiçbir şey kaydedilmedi. Lütfen listeden birini seçin.",
     "The choice is only a start; the permissions can be changed in the next step.": "Seçim yalnız başlangıçtır; izinleri sonraki adımda değiştirirsiniz.",
     "The choice sets the mail service; everything can be changed after it.": "Seçim posta hizmetini belirler; sonrasında her şey değiştirilebilir.",
+    "The choice writes the last sentence of the duty. To let it publish, name in the duty the collection it writes in as well; without that each article waits for you.": "Seçim, görevin son cümlesini yazar. Kendisi yayımlasın istiyorsanız görevde hangi koleksiyona yazacağını da belirtin; belirtmezseniz her yazı sizi bekler.",
     "The choices marked \"Guessed\" were read from the headings and the values of the file. Look at them, correct what is wrong, then take the lines in.": "\"Tahmin\" işaretli seçimler dosyanın başlıklarından ve değerlerinden çıkarıldı. Bakın, yanlış olanı düzeltin, sonra satırları içe alın.",
     "The choices of a product variant, such as colour or size; repeated for each attribute.": "Renk ya da beden gibi ürün varyantı seçenekleri; her özellik için tekrarlanır.",
     "The choices of the first time stay in force, not the ones you made now.": "Şimdiki değil, ilk seferdeki seçimler geçerli kalır.",

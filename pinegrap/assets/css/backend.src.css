@@ -49015,6 +49015,13 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   min-height: 5rem;
   max-height: 20rem;
 }
+.ws-keeper-ending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
 /* The addresses a duty follows: an address with its remove button, and under
    it whether its pictures may be used. */
 .ws-keeper-sources {
