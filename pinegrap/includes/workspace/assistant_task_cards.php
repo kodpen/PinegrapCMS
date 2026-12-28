@@ -165,7 +165,8 @@ function ws_ai_task_file_add($asker, $row, $file, $words = '')
  * @param array|null $asker
  * @param array      $row
  * @param array      $picture name, doc (object), png, width, height, texts
- * @return array error ('' when kept), file_id, name, layers
+ * @return array error ('' when kept), file_id, name, layers, left (names of
+ *               the pictures the answer no longer shows)
  */
 function ws_ai_task_picture_add($asker, $row, $picture)
 {
@@ -183,13 +184,17 @@ function ws_ai_task_picture_add($asker, $row, $picture)
     $layers = pg_image_editor_canvas_keep($file_id, json_decode((string) json_encode($picture['doc'])), (int) $asker['id'], 'agent', false);
     $kept = array('file_id' => $file_id, 'name' => $name, 'width' => (int) $picture['width'], 'height' => (int) $picture['height'], 'texts' => (int) $picture['texts'], 'pending' => false);
 
-    ws_talk_work_file_change((int) $row['id'], function ($data) use ($kept) {
-        $data['pictures'] = ws_talk_picture_append((array) ($data['pictures'] ?? array()), $kept);
+    $left = array();
+
+    ws_talk_work_file_change((int) $row['id'], function ($data) use ($kept, &$left) {
+        $had = (array) ($data['pictures'] ?? array());
+        $data['pictures'] = ws_talk_picture_append($had, $kept);
+        $left = ws_talk_pictures_left($had);
 
         return $data;
     });
 
-    return array('error' => '', 'file_id' => $file_id, 'name' => $name, 'layers' => (bool) $layers);
+    return array('error' => '', 'file_id' => $file_id, 'name' => $name, 'layers' => (bool) $layers, 'left' => $left);
 }
 
 /**
@@ -229,7 +234,7 @@ function ws_ai_task_picture_keep($asker, $row, $picture)
     }
 
     return array('ok' => true, 'file_id' => $kept['file_id'], 'name' => $kept['name'], 'url' => PATH . encode_url_path($kept['name'])) + $size + array('pending' => false,
-        'note' => 'Attached to this task and shown under your answer: say so.' . ($kept['layers'] ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'));
+        'note' => 'Attached to this task and shown under your answer: say so.' . ws_talk_pictures_left_told($kept['left']) . ($kept['layers'] ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'));
 }
 
 /**

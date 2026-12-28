@@ -86,6 +86,23 @@ function test_assistant_picture_append()
 	pg_assert_same(WS_TALK_PICTURES + 2, $pictures[WS_TALK_PICTURES - 1]['file_id']);
 }
 
+// The picture that makes room is told of, with its name.
+function test_assistant_picture_card_one_too_many()
+{
+	$four = array_map(function ($i) {
+		return array('file_id' => $i, 'name' => 'tile-' . $i . '.png');
+	}, range(1, WS_TALK_PICTURES));
+
+	pg_assert_same(array(), ws_talk_pictures_left(array_slice($four, 1)));
+	pg_assert_same(array('tile-1.png'), ws_talk_pictures_left($four));
+	pg_assert_same('', ws_talk_pictures_left_told(array()));
+	pg_assert_contains('"tile-1.png" is no longer shown', ws_talk_pictures_left_told(array('tile-1.png')));
+
+	foreach (array('ws_talk_picture_draw', 'ws_ai_task_picture_keep') as $function) {
+		pg_assert_contains('ws_talk_pictures_left_told(', pg_test_function_source($function), $function . '()');
+	}
+}
+
 // The card: the picture's address, its size line and the File Manager's
 // addresses for "Edit in Artifact Canvas" and "Send to channel"; a file no
 // longer there gives none.

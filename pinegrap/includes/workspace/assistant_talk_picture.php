@@ -289,8 +289,12 @@ function ws_talk_picture_draw($asker, $row, $args)
 
     $picture = array('file_id' => $file_id, 'name' => $file, 'width' => $bw, 'height' => $bh, 'texts' => (int) $made['texts'], 'pending' => $pending);
 
-    ws_talk_work_file_change((int) $row['id'], function ($data) use ($picture) {
-        $data['pictures'] = ws_talk_picture_append((array) ($data['pictures'] ?? array()), $picture);
+    $left = array();
+
+    ws_talk_work_file_change((int) $row['id'], function ($data) use ($picture, &$left) {
+        $had = (array) ($data['pictures'] ?? array());
+        $data['pictures'] = ws_talk_picture_append($had, $picture);
+        $left = ws_talk_pictures_left($had);
 
         return $data;
     });
@@ -303,7 +307,7 @@ function ws_talk_picture_draw($asker, $row, $args)
         'width'   => $bw,
         'height'  => $bh,
         'pending' => $pending,
-        'note'    => 'Shown under your answer.' . (($window === 'channel') ? ws_ai_made_told($channel) : '') . ' For a record, give ' . $file . ' in its pictures (images).'
+        'note'    => 'Shown under your answer.' . ws_talk_pictures_left_told($left) . (($window === 'channel') ? ws_ai_made_told($channel) : '') . ' For a record, give ' . $file . ' in its pictures (images).'
             . ($layers ? ' For a post\'s cover: draft_post with ' . $file_id . ' in its picture field, or for a post or draft that is there propose_change type form, field files, value {"<its picture field>": ' . $file_id . '}.' : '')
             . ($layers ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'),
     );
@@ -323,6 +327,29 @@ function ws_talk_picture_append($pictures, $picture)
     $pictures[] = $picture;
 
     return array_slice($pictures, -WS_TALK_PICTURES);
+}
+
+/**
+ * The names of the pictures an answer no longer shows once one more is drawn.
+ * Pure.
+ *
+ * @param array[] $pictures those before the new one
+ * @return string[]
+ */
+function ws_talk_pictures_left($pictures)
+{
+    return array_map('strval', array_column(array_slice(array_values((array) $pictures), 0, max(0, count((array) $pictures) + 1 - WS_TALK_PICTURES)), 'name'));
+}
+
+/**
+ * What the assistant is told of them, '' for none: the file is kept. Pure.
+ *
+ * @param string[] $left ws_talk_pictures_left()
+ * @return string
+ */
+function ws_talk_pictures_left_told($left)
+{
+    return $left ? ' An answer shows at most ' . WS_TALK_PICTURES . ' pictures, so "' . implode('", "', $left) . '" is no longer shown under it; its file is kept. Say so in your answer, with its name.' : '';
 }
 
 /**
