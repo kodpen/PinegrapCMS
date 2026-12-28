@@ -959,6 +959,20 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         $note('needs', 'page_info');
     }
 
+    // Records no widget includes in the translation have no texts to write: said
+    // of each collection the duty is narrowed to, else where none is included.
+    if (in_array($areas['translations'] ?? 'off', array('propose', 'apply'), true) && (($areas['records'] ?? 'off') !== 'off') && isset($lists['translated'])) {
+        $narrowed = (array) ($scope['records']['forms'] ?? array());
+
+        foreach (array_diff($narrowed, $lists['translated']) as $form) {
+            $note('untranslated', $lists['forms'][$form] ?? '');
+        }
+
+        if (!$narrowed && !array_intersect(array_keys($lists['forms']), $lists['translated'])) {
+            $note('untranslated');
+        }
+    }
+
     foreach ($many('wants') as $topic) {
         if (is_string($topic) && isset(ws_keeper_never_topics()[$topic])) {
             $note('never', $topic);

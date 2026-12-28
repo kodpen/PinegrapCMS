@@ -2372,6 +2372,7 @@
     "No list chosen": "Liste seçilmedi",
     "No list of hours goes with this invoice.": "Bu faturayla giden bir saat listesi yok.",
     "No list of the site shows this variant set: the list of its product group shows products only ({var:1}). That is changed in the design of the page, in the list's setting \"{var:2}\".": "Bu varyant setini sitenin hiçbir listesi göstermiyor: ürün grubunun listesi yalnızca ürünleri gösteriyor ({var:1}). Bu, sayfanın tasarımında, listenin \"{var:2}\" ayarından değiştirilir.",
+    "No list on the site includes these contents in the translation. Turn that on in the settings of the list that shows them.": "Sitedeki hiçbir liste bu içerikleri çeviriye dahil etmiyor. Bunu, onları gösteren listenin ayarlarından açın.",
     "No list page chosen": "Liste sayfası seçilmedi",
     "No list to pick the group's products from": "Grubun ürünlerini seçmek için liste yok",
     "No listings yet.": "Henüz ilan yok.",

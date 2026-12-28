@@ -7332,7 +7332,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // person's press: its texts are read for the site's other languages.
     if (pg_user_id_is_keeper($change['requested_by']) && in_array($type, array('form', 'record_new'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
-        ws_keeper_texts_collect($type, $record_id);
+        ws_keeper_texts_collect($type, $record_id, (int) ($change['assist_job_id'] ?? 0));
     }
 
     // The statements of a person it completed a submission without: a job's

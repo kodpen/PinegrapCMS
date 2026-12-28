@@ -82,6 +82,7 @@ function ws_assist_record_tile($kind, $values)
         'wake_set'    => array('bi-alarm', ''),
         'box_left'    => array('bi-square', 'amber'),
         'shown_set'   => array('bi-calendar-check', ''),
+        'not_translated' => array('bi-translate', 'amber'),
         'rule_offered' => array('bi-lightbulb', 'amber'),
         'rule_added'  => array('bi-bookmark-plus', 'teal'),
         'passed'      => array('bi-arrow-left-right', 'amber'),
@@ -490,6 +491,13 @@ function ws_assist_record_sentence($line, $context)
             }
 
             return array('text' => lang('Filled at the publication, so that the page shows it'), 'detail' => $detail);
+
+        // An article whose contents no widget includes in the translation.
+        case 'not_translated':
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            $detail[] = lang('No list on the site includes these contents in the translation. Turn that on in the settings of the list that shows them.');
+
+            return array('text' => lang('Stays in one language'), 'detail' => $detail);
 
         // A required statement of a person a submission was completed without.
         case 'box_left':

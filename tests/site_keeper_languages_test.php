@@ -57,6 +57,15 @@ function test_site_keeper_languages_texts_are_read_after_the_write()
 	pg_assert_contains('!ws_keeper_article_own($id)', pg_test_function_source('ws_keeper_texts_collect'), 'and only of an article it made');
 }
 
+// A duty that may translate does not leave its article in one language unsaid.
+function test_site_keeper_languages_the_record_says_what_is_not_included()
+{
+	$source = pg_test_function_source('ws_keeper_texts_collect');
+	pg_assert_contains('ws_assist_log((int) $job_id, \'not_translated\'', $source);
+	pg_assert_true(strpos($source, "'not_translated'") < strpos($source, 'pg_tr_scope_extract('), 'and nothing is read');
+	pg_assert_contains("case 'not_translated':", pg_test_function_source('ws_assist_record_sentence'));
+}
+
 // By the function "Update translations" reads a scope with, never the form's
 // other records and never the whole site.
 function test_site_keeper_languages_one_reader_for_the_button_and_the_keeper()

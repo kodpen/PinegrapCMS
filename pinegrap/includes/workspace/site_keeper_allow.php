@@ -307,7 +307,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
 function ws_keeper_allow_held($notes)
 {
     return array_values(array_filter($notes, function ($note) {
-        return (($note['code'] ?? '') === 'unread') || (in_array($note['about'] ?? '', array('publish', 'after_web'), true) && (($note['code'] ?? '') !== 'words'));
+        return in_array($note['code'] ?? '', array('unread', 'untranslated'), true) || (in_array($note['about'] ?? '', array('publish', 'after_web'), true) && (($note['code'] ?? '') !== 'words'));
     }));
 }
 

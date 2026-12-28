@@ -10,6 +10,7 @@ description: How a post of the Site keeper gets into the site's other languages 
 - Architect (2026-12-28): it collects the texts of that one post, by the function "Update translations" runs; nothing else is collected again; where the blog's contents are not in translation, nothing happens.
 - `ws_change_apply()` calls `ws_keeper_texts_collect()` once a change of the keeper's is written, by itself or by a person's press on its card (else that press would need a second one). Only an article the keeper made (`ws_keeper_article_own()`) that is on the site; its later change is read again too, else its old words would be translated.
 - It reads through `pg_tr_scope_extract('record:<id>')` (`pg_tr_extract_form_record()`).
+- Not in translation: the card says it, open and before Allow (note `untranslated`; every ready design ships that switch off), and the run's record does at the publication (`not_translated`). Allowed before the switch was turned on, the card keeps the note until the plan is asked again.
 - "In translation" is "Include the contents in translation" of a widget that shows the form's records (`pg_tr_record_forms()`).
 - No engine is called and no job is opened. A language that translates on save has its own job from the save, as before.
 

@@ -29,9 +29,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param string $type form | record_new, the kind of the change
  * @param int    $id   forms.id
+ * @param int    $job_id the job that wrote it, whose record says that its
+ *                       contents are not included where it may translate
  * @return int texts read
  */
-function ws_keeper_texts_collect($type, $id)
+function ws_keeper_texts_collect($type, $id, $job_id = 0)
 {
     $id = (int) $id;
 
@@ -46,6 +48,16 @@ function ws_keeper_texts_collect($type, $id)
     }
 
     pg_tr_load();
+
+    if (!in_array((int) db_value("SELECT page_id FROM forms WHERE id = '" . $id . "'"), array_map('intval', pg_tr_record_forms()), true)) {
+        $job = ((int) $job_id > 0) ? ws_assist_job((int) $job_id) : null;
+
+        if ($job && in_array(ws_assist_job_settings($job)['areas']['translations'] ?? 'off', array('propose', 'apply'), true)) {
+            ws_assist_log((int) $job_id, 'not_translated', array('record_type' => 'form', 'record_id' => $id));
+        }
+
+        return 0;
+    }
 
     // As "Update translations" reads it, of this record alone.
     return (int) pg_tr_scope_extract('record:' . $id)['segments'];

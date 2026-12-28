@@ -310,6 +310,25 @@ function test_site_keeper_plan_a_lost_narrowing_never_widens()
 	pg_assert_same(array('page_info' => array('folder' => 3), 'translations' => array('languages' => array('de'))), $duty['scope'], 'a language and a folder that are there');
 }
 
+// Contents no list includes in the translation are said on the card.
+function test_site_keeper_plan_says_which_contents_are_not_in_translation()
+{
+	$entry = array('areas' => array('translations' => array('level' => 'propose'), 'records' => array('level' => 'propose'), 'page_info' => 'read'), 'scope' => array('translations' => array('languages' => array('tr')), 'records' => array('forms' => array(12))));
+	$text = 'Every Monday write a blog post and publish it.';
+	site_keeper_plan_test_has(site_keeper_plan_test_one($entry, $text, array('translated' => array(14))), 'untranslated', 'Blog', 'the collection by its name');
+	pg_assert_same(false, in_array('untranslated', array_column(site_keeper_plan_test_one($entry, $text, array('translated' => array(12)))['notes'], 'code'), true));
+
+	// Not narrowed: said where no collection at all is included.
+	$open = array('areas' => array('records' => 'read') + $entry['areas'], 'scope' => array('translations' => $entry['scope']['translations']));
+	site_keeper_plan_test_has(site_keeper_plan_test_one($open, $text, array('translated' => array())), 'untranslated', '', 'none is included');
+	pg_assert_same(false, in_array('untranslated', array_column(site_keeper_plan_test_one($open, $text, array('translated' => array(14)))['notes'], 'code'), true));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
+	$note = array('code' => 'untranslated', 'about' => 'Blog');
+	pg_assert_same(array($note), ws_keeper_allow_held(array($note)), 'open on the card');
+	pg_assert_contains('Blog', ws_keeper_note_text($note));
+}
+
 // A translation is written from the page the run opened, so the plan holds
 // that reading before it is shown and allowed.
 function test_site_keeper_plan_a_translation_reads_its_page()
