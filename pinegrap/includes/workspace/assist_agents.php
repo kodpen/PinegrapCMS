@@ -362,7 +362,7 @@ function ws_assist_agent_brief($agent, $row, $rules = false)
  */
 function ws_assist_agent_api_answer($agent, $viewer, $row, $params)
 {
-    $refused = ws_assist_claude_answer_refusal($params);
+    $refused = ws_assist_claude_answer_refusal($params, $row);
 
     if ($refused['field'] !== '') {
         api_fail_validation($refused['error'], $refused['field']);
