@@ -245,7 +245,7 @@ function ws_assistant_window_starters()
         'ws_assist_request_add'          => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_followup_add'         => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_job_begin'            => array('job'),
-        'ws_assist_second_ask'           => 'the second reading of a flow\'s job only reads (ws_assist_second_tools())',
+        'ws_assist_second_request'       => 'the second reading of a flow\'s job only reads (ws_assist_second_tools())',
         'ws_proposal_store'              => 'an application posts a finished proposal; nothing is asked of an assistant',
     );
 }

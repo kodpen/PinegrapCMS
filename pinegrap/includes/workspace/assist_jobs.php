@@ -308,7 +308,9 @@ function ws_assist_job_tools($row, $types)
 
     // The second pair of eyes reads only (assist_second.php).
     if (ws_assist_second_is($row)) {
-        return ws_assist_second_tools($tools);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+
+        return ws_keeper_job_is($job) ? ws_keeper_second_tools(ws_assist_second_tools($tools)) : ws_assist_second_tools($tools);
     }
 
     // What an assistant window reads besides records (assist_reading.php).
@@ -2618,6 +2620,12 @@ function ws_assist_answered($row, $text, $logged = false)
 
     if ($second) {
         ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);
+    }
+
+    // What the Site keeper may not write before the second check read it.
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+        ws_keeper_second_ask(ws_assist_job((int) $job['id']), $row);
     }
 
     if (ws_assist_followup_answered($row, $job, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text))) {
