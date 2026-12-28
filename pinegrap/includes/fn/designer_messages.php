@@ -11,11 +11,10 @@
  * With neither set the markup is the one liveform::output_errors() prints
  * without its icon; the last line keeps no space under it.
  *
- * Inside a widget the node is drawn by _render_tree_node(); at page level
- * the editor saves `<!--pg-messages-placeholder-->` (or, with a setting,
- * `<!--pg-messages-placeholder:<look>:<0|1>-->`) and get_page_content.php
- * fills it per request. The editor's twin is the `messages` entry of the
- * content registry in assets/js/style_designer.js.
+ * Inside a widget the node is drawn by _render_tree_node(); in a page's own
+ * body it is saved as a placeholder (pg_messages_marker()), which
+ * get_page_content.php fills per request. The editor's twin is the
+ * `messages` entry of the content registry in assets/js/style_designer.js.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -51,21 +50,72 @@ function pg_messages_settings($props)
 }
 
 /**
- * The settings a page-level placeholder carries: `<!--pg-messages-placeholder-->`
- * has none, `<!--pg-messages-placeholder:accent:1-->` a look and the button.
+ * The placeholder a page's own body keeps for a Messages node:
+ * `<!--pg-messages-placeholder-->` with nothing set,
+ * `<!--pg-messages-placeholder:<look>:<0|1>-->` with a look or the dismiss
+ * button, and a third part, base64 of the JSON of `class` and `style`, with
+ * either of them: no character of theirs can end the comment. Twin of the
+ * `messages` entry's toHTML() in the designer, byte for byte.
+ *
+ * @param array  $settings pg_messages_settings(), and `style`: the node's
+ *                         own style, unescaped
+ * @param string $class    the node's CSS class
+ * @return string
+ */
+function pg_messages_marker($settings, $class = '')
+{
+    $look    = pg_messages_look_normalize(isset($settings['look']) ? $settings['look'] : '');
+    $dismiss = !empty($settings['dismiss']);
+    $own     = array();
+    if ((string)$class !== '') {
+        $own['class'] = (string)$class;
+    }
+    if (isset($settings['style']) && (string)$settings['style'] !== '') {
+        $own['style'] = (string)$settings['style'];
+    }
+    // json_encode() answers false for text that is not valid UTF-8: the box
+    // then goes without its class and style.
+    $json = $own ? json_encode($own, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS) : false;
+    $set  = ($look !== '' || $dismiss || is_string($json)) ? ':' . $look . ':' . ($dismiss ? '1' : '0') : '';
+
+    return '<!--pg-messages-placeholder' . $set . (is_string($json) ? ':' . base64_encode($json) : '') . '-->';
+}
+
+/**
+ * The regular expression, without delimiters, of every form of the
+ * placeholder pg_messages_marker() writes or wrote.
+ */
+function pg_messages_marker_pattern()
+{
+    return '<!--pg-messages-placeholder(?::([a-z]*):([01])(?::([A-Za-z0-9+\/=]*))?)?-->';
+}
+
+/**
+ * The settings a page-level placeholder carries. A page's HTML can be
+ * edited by hand, so the class and the style come back as untrusted text:
+ * pg_messages_alert_html() escapes both. What cannot be read is left out.
  *
  * @param string $marker the whole comment
- * @return array('look' => string, 'dismiss' => bool)
+ * @return array('look' => string, 'dismiss' => bool), and 'class' and
+ *         'style' when it carries them
  */
 function pg_messages_marker_settings($marker)
 {
-    if (!is_string($marker) || !preg_match('/^<!--pg-messages-placeholder(?::([a-z]*):([01]))?-->$/', $marker, $m)) {
+    if (!is_string($marker) || !preg_match('/^' . pg_messages_marker_pattern() . '$/D', $marker, $m)) {
         return array('look' => '', 'dismiss' => false);
     }
-    return array(
+    $settings = array(
         'look'    => pg_messages_look_normalize(isset($m[1]) ? $m[1] : ''),
         'dismiss' => isset($m[2]) && $m[2] === '1',
     );
+    $json = isset($m[3]) ? base64_decode($m[3], true) : false;
+    $own  = is_string($json) ? json_decode($json, true) : null;
+    foreach (array('class', 'style') as $name) {
+        if (is_array($own) && isset($own[$name]) && is_string($own[$name]) && $own[$name] !== '') {
+            $settings[$name] = $own[$name];
+        }
+    }
+    return $settings;
 }
 
 /**
@@ -206,4 +256,135 @@ function pg_messages_form_alerts($lf_data, $settings = array(), $extra_class = '
     }
 
     return $boxes;
+}
+
+/**
+ * What the Messages elements of a page's own body printed in this request:
+ * the form entries as they were then, by form name and index.
+ *
+ * @return array by reference
+ */
+function &pg_messages_shown_state()
+{
+    static $shown = array();
+
+    return $shown;
+}
+
+/**
+ * Whether the visitor sees the answer: not a HEAD request, a page the
+ * browser fetches ahead and may never open, nor a redirect a region sent
+ * after the Messages element was filled.
+ *
+ * @param array    $server $_SERVER
+ * @param int|bool $status http_response_code()
+ * @return bool
+ */
+function pg_messages_draw_seen($server, $status)
+{
+    return (strtoupper((string)($server['REQUEST_METHOD'] ?? '')) !== 'HEAD') && !pg_request_is_prefetch($server)
+        && !((int)$status >= 300 && (int)$status < 400);
+}
+
+/**
+ * Remembers that the page's own Messages element printed a form's messages.
+ * They stay in the session while the page is drawn, as the form may stand
+ * further down and needs its marks and typed values, and go when the request
+ * ends (pg_messages_shown_take()). The answer is one visitor's own and is
+ * never kept by the page cache.
+ *
+ * @param string|int $form
+ * @param string|int $index
+ * @param array      $entry $_SESSION['software']['liveforms'][form][index]
+ */
+function pg_messages_shown_note($form, $index, $entry)
+{
+    static $registered = false;
+
+    $shown = &pg_messages_shown_state();
+    $shown[$form][$index] = $entry;
+    pg_page_cache_personal('messages');
+
+    // PHP writes the session after the shutdown functions have run.
+    if (!$registered) {
+        $registered = true;
+        register_shutdown_function(function () {
+            if (pg_messages_draw_seen($_SERVER, http_response_code())) {
+                pg_messages_shown_take();
+            }
+        });
+    }
+}
+
+/**
+ * A form entry without the messages the page's own Messages element has
+ * printed in this request. Typed values, and a message that came up after
+ * the element was filled, stay.
+ *
+ * @param string|int $form
+ * @param string|int $index
+ * @param array      $entry
+ * @return array
+ */
+function pg_messages_not_shown($form, $index, $entry)
+{
+    $shown = &pg_messages_shown_state();
+
+    if (!is_array($entry) || !isset($shown[$form][$index])) {
+        return $entry;
+    }
+
+    $seen = $shown[$form][$index];
+
+    foreach ($entry as $name => $field) {
+        if ($name === 'notices' || $name === 'warnings') {
+            if (is_array($field) && isset($seen[$name]) && is_array($seen[$name])) {
+                $entry[$name] = array_values(array_filter($field, function ($line) use ($seen, $name) {
+                    return !in_array($line, $seen[$name], true);
+                }));
+                if (!$entry[$name]) {
+                    unset($entry[$name]);
+                }
+            }
+            continue;
+        }
+        if (!is_array($field) || empty($field['error']) || empty($seen[$name]['error'])
+            || (($field['error_message'] ?? '') !== ($seen[$name]['error_message'] ?? ''))) {
+            continue;
+        }
+        unset($entry[$name]['error'], $entry[$name]['error_message'], $entry[$name]['error_heading']);
+        if (!$entry[$name]) {
+            unset($entry[$name]);
+        }
+    }
+
+    return $entry;
+}
+
+/**
+ * At the end of the request: takes the messages the visitor has seen out of
+ * the session. A form left with nothing goes too: an empty entry would read as a
+ * form somebody sent (pg_page_cache_session_anonymous()).
+ */
+function pg_messages_shown_take()
+{
+    foreach (pg_messages_shown_state() as $form => $indexes) {
+        foreach ($indexes as $index => $entry) {
+            if (!isset($_SESSION['software']['liveforms'][$form][$index])) {
+                continue;
+            }
+            $left = pg_messages_not_shown($form, $index, $_SESSION['software']['liveforms'][$form][$index]);
+            if ($left) {
+                $_SESSION['software']['liveforms'][$form][$index] = $left;
+                continue;
+            }
+            unset($_SESSION['software']['liveforms'][$form][$index]);
+            if (!$_SESSION['software']['liveforms'][$form]) {
+                unset($_SESSION['software']['liveforms'][$form]);
+            }
+            if (!$_SESSION['software']['liveforms']) {
+                unset($_SESSION['software']['liveforms']);
+            }
+        }
+    }
 }

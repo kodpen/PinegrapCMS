@@ -54,7 +54,7 @@ $db->exec("INSERT INTO order_form_pages VALUES (11, 1), (13, 3), (14, 4), (10, 0
 $queries = 0;
 $off = false;
 function pg_shop_off() { global $off; return $off; }
-function pg_shop_picture($name) { return (string) $name; }
+function pg_shop_picture_given($name) { return (string) $name; }
 function db_value($sql) {
 	global $db, $queries;
 	$queries++;

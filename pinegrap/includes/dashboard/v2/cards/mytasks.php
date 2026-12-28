@@ -71,9 +71,10 @@ function pg_dashboard_v2_card_mytasks($user, $period, $compare)
     }
 
     $me = (int) $rights['id'];
-    $now = time();
-    $today = date('Y-m-d', $now);
-    $tasks = ws_tasks_list($rights, array('scope' => 'mine', 'status' => 'open', 'limit' => 60));
+    // The reader's day, as My Tasks counts: the words, the tone and the
+    // line's figures are of this one day.
+    $today = ws_task_reader_today();
+    $tasks = ws_tasks_list($rights, array('scope' => 'mine', 'status' => 'open', 'limit' => 60, 'today' => $today));
 
     $rows = array();
 

@@ -606,8 +606,10 @@ function file_loads_all_missing()
 			}
 
 			// Whether the ERP, the Workspace or the API is there is a question a
-			// guard may ask; a module of includes/fn/ is loaded instead.
-			if (in_array($site[5], array(FILE_LOADS_LOOKED, FILE_LOADS_ASKED), true) && (strpos((string) key($homes), 'includes/fn/') !== 0)) {
+			// guard may ask; a module of includes/fn/ and a function of the file
+			// manager, the settings or the translation is loaded instead.
+			if (in_array($site[5], array(FILE_LOADS_LOOKED, FILE_LOADS_ASKED), true) && (strpos((string) key($homes), 'includes/fn/') !== 0)
+				&& !(preg_match('~^includes/(?:explorer|settings|translate)/~', (string) key($homes)) && isset(file_loads_file((string) key($homes))['functions'][$name]))) {
 				continue;
 			}
 

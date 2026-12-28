@@ -19,5 +19,5 @@ description: The agent form's "Door" field as two described choices, the door's 
 
 ## When is a door error shown and cleared?
 - Shown (`ws_agent_door_error_shown()`): an `app` agent's only while its door is push; a model agent's always (it is its model's error). The row on the card and the drawer both use it.
-- Cleared on save (`ws_agent_door_error_clears()`, called by `ws_agent_save()`): an `app` agent whose door kind or address changes, or whose token is given anew or removed, gets `door_error` '' and `door_failures` 0, so the retry hold starts again too. A 2xx knock still clears them (`agent-doors.md`).
+- Cleared on save (`ws_agent_door_error_clears()`, called by `ws_agent_save()`): an `app` agent whose door kind or address changes, or whose token is given anew or removed, gets `door_error` '' and `door_failures` 0, so the retry hold starts again too. A 2xx knock still clears them (`agent-doors.md`). A model agent has its own rule (`ws_model_hold_clears()`, `model-assistants.md`).
 - Symptom fixed: an agent moved to the poll door kept showing its last push error. Tests: `tests/workspace_agents_test.php`.

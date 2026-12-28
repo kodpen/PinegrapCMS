@@ -89,3 +89,68 @@ function pg_file_version_insert($row)
 
     return $saved ? (int) mysqli_insert_id(db::$con) : 0;
 }
+
+/**
+ * Gives a copied file the layers its original opens with: the original's
+ * newest version, with the picture it is drawn on, as the copy's own first
+ * versions. The older versions stay with the original. Nothing for a file
+ * that is no artifact or was changed outside the canvas since: its copy
+ * opens flat, as it does.
+ *
+ * @param int    $file_id the original
+ * @param int    $copy_id its copy
+ * @param string $path    the copy's bytes
+ * @param int    $user_id
+ * @return bool the copy opens with its layers
+ */
+function pg_file_versions_copy($file_id, $copy_id, $path, $user_id)
+{
+    if (!pg_schema_has('file_versions')) {
+        return false;
+    }
+
+    $newest = db_item("SELECT * FROM file_versions WHERE file_id = '" . (int) $file_id . "' ORDER BY version_no DESC LIMIT 1");
+
+    if (!$newest || (pg_file_version_artifact($newest['doc_json'], $newest['redacted']) !== 1)) {
+        return false;
+    }
+
+    pg_picture_load();
+
+    if (!pg_file_versions_matches_file($newest, $path)) {
+        return false;
+    }
+
+    $json = (string) $newest['doc_json'];
+    $base_no = pg_file_versions_base_no($newest);
+
+    // A photo's layers lie on a version kept without a document.
+    if ($base_no > 0) {
+        $base = db_item("SELECT * FROM file_versions WHERE file_id = '" . (int) $file_id . "' AND version_no = '" . $base_no . "' AND doc_json = '' LIMIT 1");
+        $kept = ($base && is_file(pg_file_versions_path($base))) ? pg_file_versions_add($copy_id, pg_file_versions_path($base), '', (string) $base['source'], $user_id) : null;
+        $doc = $kept ? json_decode($json) : null;
+
+        if (!is_object($doc)) {
+            return false;
+        }
+
+        $doc->source->base = (int) $kept['version_no'];
+        $doc->source->fileId = (int) $copy_id;
+        $json = (string) json_encode($doc, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    $format = in_array($newest['format'], array('jpg', 'png', 'gif', 'webp', 'bmp', 'avif'), true) ? '' : (string) $newest['format'];
+
+    if (($json === '') || !pg_file_versions_add($copy_id, $path, $json, (string) $newest['source'], $user_id, false, $format)) {
+        return false;
+    }
+
+    // An animation's words are read over its scenes; a PDF of them has none.
+    $motion = ((string) $newest['source'] === pg_image_editor_animation_source());
+
+    if (!$motion || pg_image_editor_animation_copied((string) $newest['format'])) {
+        pg_picture_tr_saved($copy_id, json_decode($json, true), $user_id, $motion);
+    }
+
+    return true;
+}

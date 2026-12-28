@@ -4,7 +4,7 @@ description: The assistant box's second assistants (fallback, second): keys, che
 ---
 
 ## Where is it?
-- `includes/workspace/assist_second.php` (loaded after `assist_agents.php`), the canvas part `assets/js/workspace_flow_assist_second.js` (`window.PGWsFlowAssistSecond`, in `workspace_flow.min.js` after the outside sources' file); tests `tests/workspace_assist_second_test.php`.
+- `includes/workspace/assist_second.php` (loaded after `assist_agents.php`), the canvas part `assets/js/workspace_flow_assist_second.js`; tests `tests/workspace_assist_second_test.php`.
 
 ## Which keys does the box keep?
 - `fallback` {assistant, after}: another assistant value than the box's own ('' none, the default), `after` minutes 15 (5-120; the select offers 5, 10, 15, 30, 60, 120). `second` {assistant}: '' ("None") by default, never the box's own assistant.
@@ -18,7 +18,7 @@ description: The assistant box's second assistants (fallback, second): keys, che
 - After an answer of the job that left proposals pending (`ws_assist_answered()`), `ws_assist_second_ask()` writes one review request: `agent` the second, `note_text` `[second pair of eyes] #12 #13` (the mark tells it apart, `ws_assist_second_is()`), no schema change.
 - Until it answered nothing of that answer is applied at once; the job does not wait for decisions.
 - Hand-over (`ws_assist_second_handover_text()`): the instruction and its values, each record as the actor reads it and each proposal as data blocks, one line a proposal "#<n> suitable" / "#<n> not suitable: <reason>". Pinegrap AI and model assistants get `answer`, `fail`, `search_records`, `read_record` only; Claude and the agents get it from their brief route without a job token; an MCP agent's json changes are dropped.
-- The answer (`ws_assist_second_verdicts()`) is kept in `config.second_seen` {id: {ok, reason}} and a `second` log line each. Suitable: applied at once where the gate says apply. Not named clearly, not suitable, or a review that failed or ran out of time: set aside with its reason.
+- The answer (`ws_assist_second_verdicts()`) is kept in `config.second_seen` {id: {ok, reason}} and a `second` log line each. Suitable: applied at once where the gate says apply, with the rights of the job's own assistant, not the checker's (gone: it stays a proposal). Not named clearly, not suitable, or a review that failed or ran out of time: set aside with its reason.
 - Its tokens count in the job's budget.
 
 ## What does a row set aside do?

@@ -143,6 +143,19 @@ JS
 	pg_assert_same(array(array('x' => 122, 'y' => 78), array('x' => 498, 'y' => 452), array('x' => 40, 'y' => 52)), $got['box']);
 }
 
+// The bar is whole where the stage is lower than it.
+function test_image_editor_notes_bar_on_a_low_stage()
+{
+	$out = image_editor_notes_test_node('out = [N.barPlace(500, 0), N.barPlace(500, 440), N.barPlace(43, 0)];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('low' => false, 'bottom' => 10), array('low' => true, 'bottom' => 442), array('low' => true, 'bottom' => 2)), $out);
+	pg_assert_contains('.pgie-notelow .pgie-act > svg', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css'), 'its labels alone');
+}
+
 // A line with notes: scope Canvas with every layer, each note with its one
 // place and the topmost layer under it, a locked one too; the server takes
 // it as it is. "Go on" carries none, and keeps the scope the person picked.

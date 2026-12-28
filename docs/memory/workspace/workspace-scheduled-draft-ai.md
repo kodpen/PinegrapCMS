@@ -17,5 +17,8 @@ description: Pinegrap AI's propose_scheduled_action: a sentence drafted in a cal
 ## What if the sentence changes a record?
 - It is not drafted here: the conversation is sent to `propose_flow` ([[workspace-scheduled-draft-change]], #22324).
 
+## What if it is only for some records?
+- "Orders over 5.000 TL", "from Germany": not drafted here, the conversation is sent to a ready setup or to `propose_flow` ([[assistant-draft-start-condition]], #22501).
+
 ## Tests
 - tests/workspace_scheduled_draft_test.php (`test_workspace_scheduled_draft_ai_keeps_flow_cards`, `test_workspace_scheduled_draft_ai_words`), parity table group `ai_drafts` (tests/workspace_flows_parity_test.php).

@@ -208,7 +208,8 @@ function ws_agent_activity_counts_text($counts)
  *   prompt_tokens and completion_tokens; prompt_tokens already holds
  *   prompt_tokens_details.cached_tokens, the part read from the cache
  *   (DeepSeek: prompt_cache_hit_tokens; a gateway in front of Claude:
- *   cache_read_input_tokens, never added to prompt_tokens).
+ *   cache_read_input_tokens, never added to prompt_tokens). Thinking that
+ *   completion_tokens leaves out is what total_tokens holds beyond both.
  * - Responses shape: input_tokens and output_tokens, with
  *   input_tokens_details.cached_tokens inside input_tokens.
  * - Anthropic shape: input_tokens holds only what came after the last cache
@@ -271,6 +272,14 @@ function ws_ai_usage_tokens($json)
         $cache_written = $read(array('cache_creation_input_tokens'));
 
         return array('in' => $sum($in, $cache_read, $cache_written), 'out' => $out, 'cache_read' => $cache_read, 'cache_written' => $cache_written);
+    }
+
+    // Gemini's OpenAI address leaves the thinking out of completion_tokens
+    // and holds it in total_tokens alone; it is paid for as output.
+    $total = $read(array('total_tokens'));
+
+    if ($openai && ($total > $sum($in, $out))) {
+        $out = $total - $in;
     }
 
     $cache_read = 0;

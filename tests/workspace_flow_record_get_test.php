@@ -261,3 +261,20 @@ function test_workspace_flow_record_get_codes_have_words()
 	pg_assert_true($held['holds'], 'the code is compared');
 	pg_assert_contains(ws_task_statuses()['doing'], $held['text']);
 }
+
+// The record's own status, not that its box is done: a condition "Status is
+// Confirmed" after Read a record never held, so the ready booking reminder
+// and the reminder of an open quote sent nothing.
+function test_workspace_flow_record_get_status_is_the_records()
+{
+	$row = function ($status, $result) {
+		return array('node_id' => 'read', 'status' => $status, 'outcome' => $status, 'result' => json_encode($result));
+	};
+	$read = ws_step_node_values(array($row('done', array('text' => 'Read.', 'data' => array('found' => 1, 'status' => 'confirmed')))))['read'];
+
+	pg_assert_same(array('confirmed', 'done', 'Read.'), array($read['status'], $read['outcome'], $read['text']));
+	pg_assert_same('', ws_step_node_values(array($row('done', array('text' => 'None.', 'data' => array('found' => 0, 'status' => '')))))['read']['status'], 'no record, no status');
+	pg_assert_same('failed', ws_step_node_values(array($row('failed', array('text' => 'No.'))))['read']['status'], 'a box that kept none gives its own');
+
+	pg_assert_contains('ws_step_box_values($said, $settled', pg_test_function_source('ws_flow_trial_walk'), 'a try reads the same');
+}

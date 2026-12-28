@@ -310,12 +310,23 @@
     }
 
     // Why a translation is flagged, as pg_tr_screen_suspicious_reason()
-    // says it: the source given back, or a length out of proportion.
+    // says it: the source given back, a length out of proportion
+    // (pg_tr_result_length_off()), else the neighbour's translation.
     function suspiciousReason(row) {
         var source = row.querySelector('.pg-tr-source');
         var box = row.querySelector('.pg-tr-target');
         var same = source && box && (source.textContent.trim().toLowerCase() === box.value.trim().toLowerCase());
-        return same ? text('suspicious_same') : text('suspicious_length');
+        if (same || !source || !box) {
+            return text(same ? 'suspicious_same' : 'suspicious_length');
+        }
+
+        var length = function (words) {
+            return Array.from(words.replace(/<[^>]*>/g, '').trim()).length;
+        };
+        var from = length(source.textContent);
+        var ratio = length(box.value) / Math.max(1, from);
+
+        return text(((from > 3) && ((ratio < 0.2) || (ratio > 5))) ? 'suspicious_length' : 'suspicious_beside');
     }
 
     // The translation a row is known to hold is its box's defaultValue: as
@@ -947,29 +958,10 @@
         });
     }
 
-    // What the model is sent for one text: the item as the AI engines get
-    // it, without the empty parts.
+    // What the model is sent for one text: the item as the AI engines get it
+    // (pg_tr_ai_entry()).
     function modelRequest(item) {
-        var request = { text: item.text, format: item.format };
-        var where = {};
-
-        Object.keys(item.where || {}).forEach(function (key) {
-            if (item.where[key]) {
-                where[key] = item.where[key];
-            }
-        });
-
-        if (Object.keys(where).length) {
-            request.where = where;
-        }
-        if (item.previous) {
-            request.previous = item.previous;
-        }
-        if (item.glossary && item.glossary.length) {
-            request.glossary = item.glossary;
-        }
-
-        return JSON.stringify(request);
+        return JSON.stringify(item.request);
     }
 
     // The translation out of the model's answer: the "translation" field, or

@@ -203,7 +203,7 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
     $rows = '';
 
     foreach ($plan['duties'] as $duty) {
-        $rows .= ws_keeper_duty_row_html($viewer, $duty, $last[$duty['key']] ?? null, $week[$duty['key']] ?? null, isset($stops['paused'][$duty['key']]) ? (isset($stops['by'][$duty['key']]) ? 'person' : 'failed') : '', $ahead[$duty['key']] ?? 0, $now);
+        $rows .= ws_keeper_duty_row_html($viewer, $duty, $last[$duty['key']] ?? null, $week[$duty['key']] ?? null, ws_keeper_paused_by($stops, $duty['key']), $ahead[$duty['key']] ?? 0, $now);
     }
 
     return '<section class="pg-card ws-keeper-card" aria-labelledby="ws-keeper-duties"><div class="ws-keeper-may-head"><h2 class="pg-title-section mb-0" id="ws-keeper-duties">' . h(lang('Duties')) . '</h2>'
@@ -218,7 +218,7 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
  * @param array      $duty   ws_keeper_duty()
  * @param array|null $last   of ws_keeper_last_runs()
  * @param array|null $week   of ws_keeper_figures(), with its readings (ws_keeper_worth_into())
- * @param string     $paused '' | person | failed, what paused it
+ * @param string     $paused ws_keeper_paused_by()
  * @param int        $next   its next wake at a time of its own, 0 for none
  * @param int        $now
  * @return string HTML
@@ -262,7 +262,7 @@ function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $
         $lines = array_merge(array_slice($duty['cannot'], 0, 1), $lines);
     } elseif ($paused !== '') {
         $pill = array('label' => lang('Paused'), 'tone' => 'amber');
-        $lines[] = ($paused === 'person') ? lang('A person paused this duty.') : lang('This duty failed several times in a row and is paused.');
+        $lines[] = ws_keeper_paused_said($paused);
     }
 
     $button = function ($do, $label, $icon, $marks = '') use ($duty, $name) {
