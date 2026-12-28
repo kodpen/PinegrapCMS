@@ -1110,7 +1110,7 @@
 - task-reminders-hunt.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
 - task-repeat-kept-day.md: Repeating task on the 29th, 30th or 31st: a new end date or "every N" set while the newest copy is on a short month's last day keeps the day of the month (#22544) [decision: decisions-made-product-418.md]
 - task-repeat-next-copy-takes.md: Repeating task: the next copy is made from the newest one, so a change made for one visit goes on to the later ones; the task page says so under its chips and in the repeat box (#22800) [decision: decisions-made-product-439.md]
-- task-repeat-what-goes-along.md: What the next copy of a repeating Workspace task takes from the newest one: people, text, labels, the description's files; a file only a note names stays with its copy (#22788) [decision: decisions-made-product-439.md]
+- task-repeat-what-goes-along.md: What the next copy of a repeating Workspace task takes from the newest one: people, text, labels, the description's files; a file only a note names stays with its copy (#22788)
 - task-run-read-scope.md: What a request on a task gives the assistant it is addressed to: the task block and the brief by one function, ws_task_run_given(), without tasks:read, while the request is open (#12500) [decision: here]
 - task-start-question.md: Where "Start work" asks "Start anyway?" for a Workspace task that waits for an open task, how each menu gets the open blockers, and the places that ask nothing (#17650, #17868)
 - task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
@@ -2064,8 +2064,10 @@
 - workspace-voice-transcripts.md: Voice message transcripts (V3a #2674): ws_voice, the settings card with the site's own OpenAI-compatible key, ws_channels.voice_access, the 5-minute cap
 - workspace-voice-unheard.md: Why nobody heard a voice message (VA1): the recorder's hint while transcripts are off or the channel keeps its recordings, ws_voice_unheard_reason() in the assistants' briefings, Claude's instruction
 - workspace-walk-small-faults.md: Eight small Workspace faults (2026-12-25): notes PIN dialog, a long channel link, New customer texts, Trello card count, two mailbox messages, an empty canvas, a cut tile
+- workspace-walks-left-untried-hunt.md: The lines the Workspace hunts of 12 to 25 December left untried, walked with two people on a sandbox (2026-12-28): eight faults at the seams, what was struck out, what is still untried (#22971)
 - workspace-watch-events-hunt.md: Bug hunt of site events heard in Workspace channels (2026-12-19): queue, prototype and review-due events checked against the flow's creator; a record moving back to an older status is told again
 - workspace-webhook-channel-groups.md: A webhook subscription narrowed to one group of Workspace channels (api_webhooks.channel_group_id, schema 10.76): what it hears, the checks, what removing the group does
+- workspace-window-left-open.md: A Workspace task, plan item or channel window left open while a colleague changes the same thing: its save writes only what was changed in it; a task finished by two at once is told once (#22971)
 - workspace-windows-unsaved-close.md: The Workspace windows that make something (block windows, "Add a table", "Write a note") ask before a close drops a change (#16192): how each knows it changed, what never asks, the shared sentence
 - workspace-writing-box-look.md: Which look recipe each button of the writing box's tips and windows, highlights, saved replies, voice player and translation line takes
 - workspace-writing-rules.md: How every AI is told to write a Workspace message (bold, code, lists, tables, no headings): one English text in code for the agent instructions, the guide, the assistants, the message routes [decision: decisions-made-product-92.md]
