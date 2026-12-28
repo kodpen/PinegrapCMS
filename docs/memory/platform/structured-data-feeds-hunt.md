@@ -23,4 +23,8 @@ module: widgets
 ## What is left?
 - A Catalog widget's ItemList was not seen on the sandbox: the hand-made widget drew no products, which by rule writes none (`designer/list-page-itemlist-jsonld.md`).
 
+## Which host does a feed's title name? (#23124)
+- The site's Hostname setting, at whichever name the page was asked: "shop.example.test - Blog". `get_page_content.php` builds it at four places (the page's own feed, a drilled catalog group's, a page's several lists', a classic page's) with `HOSTNAME_SETTING`.
+- They took the request's host, so with the old name of a moved site still answering, a reader that found the feed there kept the old name as its title. The feed's links, `atom:link` self address and pictures already named the setting; `tests/mail_link_hostname_test.php` pins both.
+
 Related: docs/memory/designer/catalog-rss-structured-data.md, docs/memory/designer/page-list-feeds.md, docs/memory/platform/structured-data-additions-rules.md, docs/memory/workflow/bug-hunt.md
