@@ -1716,7 +1716,7 @@
     "Money received": "Argent reçu",
     "Money refunded": "Argent remboursé",
     "Money stays local": "L’argent reste dans la région",
-    "Money still owed": "Argent encore dû",
+    "Money still owed": "Argent encore à rendre",
     "Money taken for an order pays that order's invoice; it is not held as a deposit.": "L’argent reçu pour une commande paie la facture de cette commande ; il n’est pas détenu comme dépôt de garantie.",
     "Money the account holds that no invoice has taken (a sentence)": "Argent détenu sur le compte et pris par aucune facture (une phrase)",
     "Money was already taken from the gift card {var:1}, so it cannot be refunded. Leave it out of the refund.": "De l’argent a déjà été pris sur la carte cadeau {var:1} ; elle ne peut donc pas être remboursée. Laissez-la hors du remboursement.",
