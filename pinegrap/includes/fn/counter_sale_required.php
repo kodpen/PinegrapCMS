@@ -28,7 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * What the given products require.
+ * What the given products require. One that is inside a set among them is
+ * there already and is left out.
  *
  * @param array $product_ids
  * @return array product id => id (the required product), name ('' when it is
@@ -51,7 +52,18 @@ function pg_counter_requirements(array $product_ids)
     );
     $requirements = array();
 
+    if (!$rows) {
+        return $requirements;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+    $in_sets = pg_required_products_in_sets($product_ids);
+
     foreach ((array) $rows as $row) {
+        if (isset($in_sets[(int) $row['required_product']])) {
+            continue;
+        }
+
         $requirements[(int) $row['product_id']] = array('id' => (int) $row['required_product'], 'name' => local_sale_product_label($row));
     }
 
@@ -217,7 +229,7 @@ function pg_counter_required_add($product, $line_id)
 
     $order_id = local_sale_order_id();
     $kept = pg_counter_required_kept($order_id);
-    $in_cart = array_fill_keys(array_map('intval', array_column(pg_counter_required_cart($order_id)['lines'], 'product_id')), true);
+    $in_cart = pg_required_products_held($order_id);
     $notices = array();
     $level = 'success';
     $asking_id = (int) $product['id'];

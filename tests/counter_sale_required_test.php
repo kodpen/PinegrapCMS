@@ -49,6 +49,8 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT DEFAULT '', enabled INTEGER DEFAULT 1, selection_type TEXT DEFAULT 'default',
 	inventory INTEGER DEFAULT 0, inventory_quantity INTEGER DEFAULT 0, backorder INTEGER DEFAULT 0, gift_card INTEGER DEFAULT 0, price INTEGER DEFAULT 100, required_product INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER, product_id INTEGER, product_name TEXT DEFAULT '', quantity INTEGER, added_by_offer INTEGER DEFAULT 0, saved_for_later INTEGER DEFAULT 0, ship_to_id INTEGER DEFAULT 0)");
+$pdo->exec('ALTER TABLE products ADD COLUMN bundle INTEGER DEFAULT 0');
+$pdo->exec('CREATE TABLE product_bundle_items (bundle_id INTEGER, product_id INTEGER, quantity INTEGER)');
 $pdo->exec('CREATE TABLE ship_tos (id INTEGER, ship_to_name TEXT)');
 $pdo->exec("INSERT INTO products (id, name, required_product) VALUES (1, 'Deposit', 0), (2, 'Keg', 1), (3, 'Stout', 1),
 	(4, 'Drink', 5), (5, 'Cup', 6), (6, 'Lid', 4), (8, 'Crate asker', 7), (10, 'Off asker', 9), (11, 'Ghost asker', 99), (13, 'Card asker', 12)");
@@ -60,6 +62,9 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null
 // db() answers a SELECT with its value, as the site's does for one column.
 function db($sql) { global $pdo; if (stripos($sql, 'SELECT') === 0) { return db_value($sql); } $pdo->exec($sql); return true; }
 function pg_schema_has($table, $column = null) { return false; }
+function pg_bundles_ready() { return true; }
+function pg_order_item_active_sql($table) { return ' AND (' . $table . '.saved_for_later = 0)'; }
+function pg_preorder_add_refusal($product_id, $quantity) { return ((int) $product_id === 15) ? 'full' : ''; }
 function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 function pg_base_move_sale_held() { return false; }
 function pg_cart_add_stock_refusal($product, $wanted) { return ($product['inventory'] && ($product['inventory_quantity'] < $wanted)) ? 'sold out' : ''; }
@@ -96,7 +101,14 @@ function take($id, $by = 'ayse')
 function cart() { return array_map('intval', array_column(db_items('SELECT product_id FROM order_items ORDER BY id'), 'product_id')); }
 function fresh() { db('DELETE FROM order_items'); $_SESSION = array('ecommerce' => array()); $GLOBALS['log'] = $GLOBALS['audit'] = array(); $GLOBALS['till_stock'] = 0; }
 
+// 14 a set with the deposit in it; 15 a game whose pre-order is full, 16 its add-on.
+db("INSERT INTO products (id, name, bundle, required_product, backorder) VALUES (14, 'Keg set', 1, 0, 0), (15, 'Game', 0, 0, 1), (16, 'Extra', 0, 15, 0)");
+db('INSERT INTO product_bundle_items VALUES (14, 1, 2)');
+
 $out = array();
+fresh(); put(14); $out['in_set'] = array(put(2), cart(), pg_counter_required_left_out(50));
+fresh(); $out['saved_set'] = array(put(14), db('UPDATE order_items SET saved_for_later = 1'), pg_required_products_held(50));
+fresh(); $out['full'] = array(put(16), cart());
 fresh(); $out['add'] = array(put(2), cart());
 put(3); $out['shared'] = cart();
 $out['first_gone'] = array(take(2), cart());
@@ -189,6 +201,31 @@ function test_counter_sale_required_taken_off_is_in_the_history()
 	pg_assert_same(array(50, array('required_product' => 'Deposit', 'required_by' => 'Keg'), array('required_product' => '', 'required_by' => '', 'taken_off_by' => 'ayse'), '1001'), $r['history'][1][0], 'the audit trail');
 	pg_assert_same(array(array('mehmet', 'Order (1002) was sold at the counter without Crate, which is required by Crate asker.')), $r['never_there'], 'nobody took off what never was there');
 	pg_assert_same(array('added' => array(), 'off' => array()), $r['other_cart'], 'another cart\'s notes are not this one\'s');
+}
+
+// A set that holds the product holds it for the add-on too.
+function test_counter_sale_required_is_found_inside_a_set()
+{
+	if (($r = counter_sale_required_test_result()) === null) {
+		return;
+	}
+
+	pg_assert_same(array(14, 2), $r['in_set'][1], 'no second deposit');
+	pg_assert_same('', $r['in_set'][0]['notice'], 'and nothing to say');
+	pg_assert_same(array(), $r['in_set'][2], 'nothing is missing at the end');
+	pg_assert_same(array(), $r['saved_set'][2], 'a set saved for later holds nothing');
+}
+
+// The cart's check takes a product of a full pre-order out again, so the
+// rule must not put it in.
+function test_counter_sale_required_of_a_full_preorder_is_not_added()
+{
+	if (($r = counter_sale_required_test_result()) === null) {
+		return;
+	}
+
+	pg_assert_same(array(16), $r['full'][1], 'the game stays out');
+	pg_assert_same('warning', $r['full'][0]['level']);
 }
 
 function test_counter_sale_required_that_cannot_be_sold_is_told()
