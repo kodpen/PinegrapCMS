@@ -88,6 +88,21 @@ var parts = {
         });
     },
 
+    // The same in a picture that holds the large ones, every other one upright.
+    large: function () {
+        codes.forEach(function (code, index) {
+            var degrees = (index % 2) ? (11 + (index * 67)) : 0;
+
+            check('at ' + degrees + ' degrees', code, {
+                width: 1050,
+                height: 1050,
+                random: random,
+                blur: 1,
+                quad: picture.turned(525 + (random() * 7), 525 + (random() * 7), code.rows.length * 4, degrees)
+            });
+        });
+    },
+
     // What a hand and a room do to the picture.
     hard: function () {
         codes.forEach(function (code) {
@@ -150,6 +165,25 @@ var parts = {
     makers: function () {
         codes.forEach(function (code) {
             check('', code, middle(code, 5, 11));
+        });
+    },
+
+    // The first code with each of the others beside it, on either side.
+    beside: function () {
+        codes.slice(1).forEach(function (other) {
+            [[180, 460], [460, 180]].forEach(function (places) {
+                var one = picture.draw(codes[0].rows, { width: 640, height: 480, quad: picture.turned(places[0], 240, 180, 2) });
+                var two = picture.draw(other.rows, { width: 640, height: 480, quad: picture.turned(places[1], 240, 200, -1) });
+                var found = reader.read(one.map(function (level, i) { return Math.min(level, two[i]); }), 640, 480);
+
+                out.pictures++;
+
+                if (found && (found.text === codes[0].text)) {
+                    out.read++;
+                } else {
+                    out.faults.push('beside ' + name(other) + ': ' + (found ? found.text : 'not read'));
+                }
+            });
         });
     },
 

@@ -6055,6 +6055,7 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
         if ($job > 0) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
             $approvals = ws_assist_design_approvals(ws_assist_job($job), (int) $row['id']);
+            $item['summary'] = ws_assist_design_summary($row);
             $item['ask'] = ws_assist_design_several($job) ? lang('Your yes is counted: the change goes live once every yes the job asks for is there. Approve it?') : '';
             $approved = in_array((int) $viewer['id'], $approvals['ids'], true);
             $item['told'] = ($approved && ($row['status'] === 'pending')) ? $approvals['label'] : ws_assist_design_told($row, $asker, $designer);

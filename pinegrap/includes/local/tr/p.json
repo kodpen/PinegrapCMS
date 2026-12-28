@@ -3865,6 +3865,7 @@
     "Property type": "Mülk türü",
     "Proposal": "Öneri",
     "Proposal discarded": "Öneri atıldı",
+    "Proposal not made": "Öneri hazırlanamadı",
     "Proposal sent": "Teklif gönderildi",
     "Proposal {var:1} / {var:2}": "Öneri {var:1} / {var:2}",
     "Proposals for a new contact still wait for a decision. Check whether one of them is about this person.": "Yeni kişi önerileri hâlâ karar bekliyor. Bunlardan birinin bu kişiyle ilgili olup olmadığına bakın.",

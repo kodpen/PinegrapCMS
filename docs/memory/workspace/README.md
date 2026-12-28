@@ -32,12 +32,12 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 
 - `agent-canvas-*`: 29 files; start at `agent-canvas-overview.md`.
 - `agent-door-*`: 6 files; start at `agent-doors.md`.
-- `agent-question-*`: 6 files; start at `agent-questions.md`.
+- `agent-question-*`: 7 files; start at `agent-questions.md`.
 - `assistant-chain-*`: 37 files; start at `assistant-chains-overview.md`.
 - `assistant-memory-*`: 7 files; start at `assistant-memory-overview.md`.
 - `assistant-reach-*`: 6 files.
-- `assistant-screen-*`: 22 files; start at `assistant-screen-overview.md`.
-- `assistant-side-*`: 6 files.
+- `assistant-screen-*`: 23 files; start at `assistant-screen-overview.md`.
+- `assistant-side-*`: 7 files.
 - `assistant-talk-*`: 32 files; start at `assistant-talk-overview.md`.
 - `automation-flows-*`: 6 files.
 - `block-windows-*`: 6 files.
@@ -48,7 +48,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `direct-messages-*`: 9 files; start at `direct-messages.md`.
 - `mail-api-*`: 7 files; start at `mail-api.md`.
 - `mail-phone-*`: 9 files.
-- `model-assistant-*`: 12 files; start at `model-assistants.md`.
+- `model-assistant-*`: 13 files; start at `model-assistants.md`.
 - `person-status-*`: 6 files; start at `person-status.md`.
 - `pinegrap-ai-*`: 14 files; start at `pinegrap-ai-overview.md`.
 - `share-links-*`: 8 files; start at `share-links.md`.

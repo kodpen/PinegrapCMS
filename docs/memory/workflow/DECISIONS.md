@@ -1160,9 +1160,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-425.md: What goes with the mend?
 - decisions-made-product-426.md: May a product whose amount the buyer types have the right of withdrawal? (architect, 2026-12-28)
 - decisions-made-product-426.md: What does "Right of withdrawal" on Edit Product say for this kind? (architect, 2026-12-28)
+- decisions-made-product-427.md: What does a person's Stop do to a claimed job still inside its time? (architect, 2026-12-28)
+- decisions-made-product-427.md: What is counted at such a Stop?
+- decisions-made-product-428.md: What arrives when one of several picked records is dragged onto a writing box? (architect, 2026-12-28, #22640)
+- decisions-made-product-429.md: Which picture is a ticked source's? (architect, 2026-12-28)
+- decisions-made-product-429.md: What about a picture on another host?
+- decisions-made-product-429.md: May a run open an article that a listed feed names? (architect, 2026-12-28)
 - decisions-made-product-43.md: How do classic styles that share CSS and JS move to the visual designer? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What does the badge of a Legacy design read? (owner, 2026-11-11, #8671)
 - decisions-made-product-43.md: What follows the group move? (owner, 2026-11-11, #8671)
+- decisions-made-product-430.md: What counts as private material in a person's own talk? (architect, 2026-12-28)
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
 - decisions-made-product-45.md: Does the Kodpen API client go on before its release keys exist? (owner, 2026-11-11, #8755)
@@ -1691,6 +1698,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-waf-2.md: How do the firewall fixes reach sites on 2026.4.10? (owner, 2026-11-13, #9125)
 - decisions-made-waf-2.md: Does Monitor mode enforce automatic bans? (owner, 2026-11-13, #9125)
 - decisions-made-waf-2.md: Whom do the content scan and the global limit spare?
+- decisions-made-waf-3.md: Does an application's own "Requests per minute" hold above the site's limit? (architect, 2026-12-28, #22632)
+- decisions-made-waf-3.md: How does the shell-command rule read an HTML entity? (architect, 2026-12-28, #22633)
+- decisions-made-waf-3.md: Is a form sent to a flow's web address scanned? (architect, 2026-12-28, #22634)
 - decisions-made-waf.md: Which firewall counting rules are decided?
 - decisions-made-waf.md: Whom do the global limit and the content scan spare?
 - decisions-made-waf.md: Is there a release action for the sign-in throttle's address lock?
@@ -2703,6 +2713,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/overview-search-map.md: Designer Overview (DP13): the tree search part (name, text, class, id; Turkish letters folded; results with their path; Ctrl+F) and the page map at the tree's right edge
 - designer/page-drafts.md: Drafts of visual-designer pages (2026.4.7): the private Drafts folder, page_drafts and the folder a page returns to, how a save sets the state, new pages start as drafts, Save vs Publish, copies.
 - designer/page-experiments-model.md: Page experiments model: the three tables (11.0.153), statuses and moves, the weighted draw, the pg_exp bucket cookie, which requests never join
+- designer/page-messages-shown-once.md: "A Messages element on the page itself shows a message once; a classic form region does not repeat it; a page showing messages is never kept by the page cache (#22508)"
 - designer/page-region-into-page-tree.md: A page's own regions (pregion) moved into its designer tree: one _editable block per page region node, the Nth node takes the Nth row, refused inside shared components, rows kept unread
 - designer/page-revisions-reused-id.md: A new page whose id was used before starts with an empty History: every page INSERT calls pg_page_revisions_forget() on the new id (#13808); delete paths still leave rows to the sweep
 - designer/page-revisions.md: Page revisions (page_revisions, 11.0.15): what a row holds, when a save writes one, the lazy first row of a page without one, source labels, where retention is, what is not covered

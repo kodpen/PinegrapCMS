@@ -9,6 +9,7 @@
 - account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen [decision: decisions-made-product-345.md]
 - account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it [decision: decisions-made-product-238.md, decisions-made-product-291.md]
 - account-existence-doors.md: The setting "Do not say whether an address has an account": the one function that answers it, when its switch is drawn, the doors it covers by step [decision: here]
+- account-existence-hunt.md: Bug hunt of an account opened from a link while the site names no accounts (2026-12-28): form, checkout, change of address, affiliate, provider, storefront API; what was fixed, read clean, left
 - account-existence-setting.md: The setting that never says whether an e-mail address has an account, start here: why, the owner's decision, what every door keeps while it is on, which file holds what, AE1 to AE4 with PRs [decision: decisions-made-product-380.md, decisions-made-schema-117.md, decisions-made-schema-119.md]
 - account-opening-one-answer.md: With "Do not say whether an address has an account" on, what a form and the checkout that open an account say: one sentence for every address, nobody signed in, the link in an e-mail of its own
 - account-own-workspace-rows.md: What only one account had in the Workspace and goes with it when the account is deleted or its person erased - profile, inbox, reads, choices, shares, notes, Data tables [decision: here]
@@ -162,6 +163,7 @@
 - content-translation-mail-links.md: E-mail links in translated texts: the page's protected mail link (script and noscript) is opened for the language pass and protected again after it, the translator's own address too
 - content-translation-menu-items.md: A saved menu item opens a "Translate on save" update for its menu: scope menu:<menu id>, only a menu a translatable page shows, which saves call it, which do not (#18883)
 - content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
+- content-translation-neighbour-answer.md: Pinegrap AI gave a short text the translation of the text beside it (#22581): how the neighbours are sent now, how such an answer is seen, asked once more and marked suspicious
 - content-translation-overview.md: Start file of the site translation's store and updates: what it is, the decisions that bind it, which memory file holds which part, how a new kind of record text is added
 - content-translation-owner-save-jobs.md: Translate on save for one record (product, group, offer, form, service, shipping method, mailing list, calendar event, album, photo, menu): its scope, one item read again, which saves open a job
 - content-translation-passing-error.md: A time-out or rate limit midway in an update (Google, Pinegrap AI): the texts not reached stay waiting; the scheduled Translations job skips only the failed engine's updates
@@ -333,6 +335,7 @@
 - list-import-goes-on.md: Import Contacts and Import Users cut off (time limit, closed connection, restart) go on from the row reached: Continue, Begin Again, Give Up, the kept files, the log of each row, no row twice
 - list-import-key-codes-and-forms.md: Import Key Codes and Import Submitted Forms cut off go on from the row reached (PR #20709): how a row is known again, Begin Again with other choices, a changed form
 - list-import-products.md: Import Products cut off goes on from the row reached: one transaction a row with its mark, no stock written twice, what Continue refuses, what Give Up still pays, the kept columns
+- load-by-entry-point-hunt.md: Bug hunt of 2026-12-28, files that left the general load: the four paths that did less without a word, two that only looked so, what the load test reads since
 - load-user-row-rights.md: Which rights pg_load_user_row() carries and in what form; a basic user's calendar and email campaign rights were missing for assistants, tags and notices
 - log-line-language.md: The language of a text staff read later but a visitor's request writes (Site Log, order note, trail, Workspace post): pg_log_lang() or pg_staff_lang(), and the test that keeps it
 - log-line-stored-words.md: A Site Log line of a payment or an e-mail names the payment method and the bounce kind as the panel does, not by the stored value (Offline Payment, hard); the helpers that word them
@@ -518,6 +521,7 @@
 - qr-code-picture.md: A QR code read in a picture already on the page (PgQrScan.picture): an image element, a canvas or a file in, text and corners out; large photos, a picture of another site, a broken picture
 - qr-code-scanner.md: The camera scanner (PgQrScan) of Ticket check-in and the volunteer check-in: one call for a screen, own reader on iPhone and Firefox, when the camera is let go, what a missing camera says
 - qr-codes-hunt.md: Bug hunt of the QR codes (includes/fn/qr.php and its callers): the three faults fixed, what read clean, what was left
+- qr-reader-hunt.md: Bug hunt of the own QR reader and its scanner at the event door and the volunteer check-in (2026-12-28, #22591): what was looked at, what was fixed, what was left
 - reader-language.md: The language a text somebody else reads is written in: pg_site_lang() outside the panel, pg_order_mail_lang() for an order's customer, pg_staff_lang() for staff; the 2026-12-23 hunt
 - record-address-change-sender.md: When a form record's e-mail address is changed, staff say whether the account that sent it keeps seeing it; the panel, the API, a bulk edit and an import [decision: here]
 - record-gate-request-id.md: A record screen's access gate checks the id its handlers read ($_POST on a submit, $_GET on the form), never $_REQUEST [decision: decisions-made-product-232.md]

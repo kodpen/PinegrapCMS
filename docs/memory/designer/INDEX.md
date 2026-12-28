@@ -1415,7 +1415,7 @@
 - menu-scroll-rows.md: A menu's "Mark the section in view" (Bootstrap scrollspy) and "After scrolling" rows (DO22): the attributes they write, what pg_page_scroll.js does with them, defaults, lists, bytes
 - menu-sequence-widget.md: Menu Sequence widget (menu_sequence_region, #1817): the classic <menu_sequence> region in the designer; reading order of a menu's pages, previous and next links, wrap to the first, tokens, flags.
 - menu-widget.md: Menu widget (menu_region, #1781): a classic menu region in the designer; items stay in the menu screen; menu.children lists, row tokens, current item, access, window, edit chip, gaps.
-- messages-node-settings.md: The Messages node's settings (Alert look, Dismiss button) and its sample error on the designer canvas; PHP and JS twins, placeholder form, defaults that keep a published page's output (CB5, #9723) [decision: decisions-made-product-420.md]
+- messages-node-settings.md: The Messages node: look, dismiss button, class and style; the placeholder a page body keeps and its three forms; PHP and JS twins, the canvas sample error (CB5, #9723, #22508) [decision: decisions-made-product-420.md]
 - migration-carries-designs.md: Migration screen Designs switch (LD4): get_designs via the template export, managed files, install with target ids, skipped bin/drafts/Workspace folders, what stays behind [decision: decisions-made-product-21.md]
 - migration-design-files.md: Migration screen Designs switch: which managed design files travel, where the target writes them, refused and taken names, inline assets renamed before the install
 - migration-design-not-set-widgets.md: Migration Designs switch: a widget whose product group or calendars were dropped is marked not_set and shows nothing until chosen again; the notice names the page and widget [decision: here]
@@ -1476,6 +1476,7 @@
 - page-link-list-rows.md: A page link (__page_link) drawn in a list row sends values of the row: row params, props._pgRowLinks, the pgpl placeholder, stage 2 fill, settle, the panel's row group (W15, #1734)
 - page-link-record-address.md: A record's address (form_item_view) sent by a link to another page is the whole address with the site's origin, so it can be pasted into a browser (#4878); the path when longer than 100 characters.
 - page-list-feeds.md: A designed page with several public lists announces one feed per list; the first at ?rss=true, the others at ?list=<widget id>&rss=true, answered by get_page.php
+- page-messages-shown-once.md: "A Messages element on the page itself shows a message once; a classic form region does not repeat it; a page showing messages is never kept by the page cache (#22508)" [decision: decisions-made-product-420.md]
 - page-record-values.md: W17: a value of the page's record printed by an element outside the widget (stored placeholders filled and escaped per request); the form record's public post fields.
 - page-region-into-page-tree.md: A page's own regions (pregion) moved into its designer tree: one _editable block per page region node, the Nth node takes the Nth row, refused inside shared components, rows kept unread [decision: here]
 - page-revisions-concurrency.md: Two writes of one page's revision at the same moment: which errors they meet, which are tried again and how often, why a revision was lost silently before #827

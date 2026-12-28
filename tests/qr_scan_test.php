@@ -127,6 +127,43 @@ JS
 	pg_assert_true(($run[1] >= 9) && ($run[1] <= 11), 'a frame of 450 ms takes three places: ' . $run[1]);
 }
 
+// Two reads a frame, each over a second: the ticket still held up counted as
+// a new one each time, and the guest just let in read "already checked in".
+function test_qr_scan_a_held_code_is_given_once_on_a_very_slow_phone()
+{
+	$run = qr_scan_test_run(<<<'JS'
+const scanner = scan.on();
+scan.slow(1300);
+scan.show('AAAA-BBBB-CCCC');
+scanner.start();
+await scan.wait(15000);
+const held = scan.log.found.length;
+scan.show('');
+const seen = scan.log.frames;
+while (scan.log.frames === seen) {
+    await scan.wait(100);
+}
+scan.show('AAAA-BBBB-CCCC');
+await scan.wait(6000);
+const blink = scan.log.found.length;
+scan.show('');
+await scan.wait(9000);
+scan.show('AAAA-BBBB-CCCC');
+await scan.wait(4000);
+const back = scan.log.found.length;
+scan.hide(true);
+await scan.wait(60000);
+scan.hide(false);
+await scan.wait(5000);
+return { held: held, blink: blink, back: back, locked: scan.log.found.length };
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array('held' => 1, 'blink' => 1, 'back' => 2, 'locked' => 3), $run, 'held fifteen seconds, one frame missed, taken away and shown again, and after a locked minute');
+	}
+}
+
 // The tickets page shows every code of an order; the own reader finds one
 // code a picture, so the found one is painted over and looked for again.
 function test_qr_scan_several_codes_with_the_own_reader()

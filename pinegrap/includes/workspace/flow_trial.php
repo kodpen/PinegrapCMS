@@ -225,11 +225,11 @@ function ws_flow_trial_walk($graph, $start, $values, $outcomes, $answer)
             $state[(string) $node['id']] = array('status' => $settled['status'], 'outcome' => $settled['outcome']);
             $steps[] = $settled + array('node_id' => (string) $node['id'], 'tried' => $tried, 'data' => $data);
 
-            // As ws_step_node_values() keeps a settled box: its sentence,
-            // outcome and status, and each single value it gave.
-            $values[(string) $node['id']] = array('text' => $said, 'outcome' => $settled['outcome'], 'status' => $settled['status']) + array_map(function ($value) {
+            // As ws_step_node_values() keeps a settled box, with each single
+            // value it gave.
+            $values[(string) $node['id']] = ws_step_box_values($said, $settled, array_map(function ($value) {
                 return is_bool($value) ? ($value ? '1' : '0') : (string) $value;
-            }, array_filter($data, 'is_scalar'));
+            }, array_filter($data, 'is_scalar')));
         }
 
         $walk = ws_flow_walk($graph, $state);

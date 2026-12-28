@@ -589,6 +589,7 @@ if ($_POST) {
 					$ai_saved = true;
 
 					if ($ai_key !== '') {
+						ws_model_connection_put_right($ai_provider);
 						$liveform->add_notice(lang(array('string' => 'The {var:1} key was saved.', 'vars' => $ai_name)));
 						log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => $ai_name)), $_SESSION['sessionusername']);
 					}
@@ -633,7 +634,7 @@ if ($_POST) {
 
 				if (is_array($ai_agent) && ((string) $ai_agent['provider'] === $ai_provider) && pg_ai_connection_ready($ai_provider)) {
 
-					db("UPDATE ws_agents SET key_sealed = NULL, updated_at = UNIX_TIMESTAMP() WHERE id = '" . (int) $ai_agent['id'] . "' AND kind = 'model'");
+					db("UPDATE ws_agents SET key_sealed = NULL, door_failures = 0, door_error = '', updated_at = UNIX_TIMESTAMP() WHERE id = '" . (int) $ai_agent['id'] . "' AND kind = 'model'");
 
 					$liveform->add_notice(lang(array('string' => '{var:1} uses the connection\'s key now.', 'vars' => h($ai_agent['name']))));
 					log_activity(lang(array('string' => 'set the assistant {var:1} to use the {var:2} connection', 'vars' => array($ai_agent['name'], $ai_name))), $_SESSION['sessionusername']);

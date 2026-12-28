@@ -1,0 +1,336 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the writer of the assistant's fill (assets/js/pg_assistant_fill.js)
+ * beside a person who works on the same form: on the small page of
+ * helpers/assistant_fill_page.js, the assistant's answer made up.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+// Runs $script with P the page, in an async function; answers what it
+// returns, null without Node.
+function assistant_screen_fill_hand_test_node($script)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		pg_assert_true(true, 'node is not available');
+
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pghand');
+	file_put_contents($file, 'const P = require(' . json_encode(__DIR__ . '/helpers/assistant_fill_page.js') . ');'
+		. '(async () => {' . $script . '})().then((got) => { console.log(JSON.stringify(got)); process.exit(0); }, (error) => { console.log(error.stack); process.exit(1); });');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR . '/assets') . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, implode("\n", $out));
+
+	return json_decode((string) end($out), true);
+}
+
+// What the person types while the values are written stays, is no part of
+// the fill and is not taken back by its Undo; so does the place they are in.
+function test_assistant_screen_fill_hand_typed_meanwhile()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old"), b = P.field("b", "b0"), c = P.field("c", "c0"), chat = P.cards.appendChild(P.node("textarea", {id: "chat"}));
+		chat.focus();
+		const item = P.fill(P.look(), [["a", "AI"], ["b", "B"]]);
+		await P.wait(150);
+		const wrote = a.value;
+		P.type(a, "mine");
+		P.type(c, "typed");
+		const card = await P.done(item), now = [a.value, b.value, c.value], place = document.activeElement.name;
+		await P.undo(item);
+		return {wrote: wrote, card: card, now: now, place: place, back: [a.value, b.value, c.value]};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('AI', $got['wrote']);
+	pg_assert_same(array('mine', 'B', 'typed'), $got['now']);
+	pg_assert_same('FILLED 1b: b0 → BLEFT 1a: touchedUNSAVED · Undo', $got['card']);
+	pg_assert_same('c', $got['place'], 'the field the person went to');
+	pg_assert_same(array('mine', 'b0', 'typed'), $got['back']);
+}
+
+// Typed while Undo puts the values back.
+function test_assistant_screen_fill_hand_typed_in_undo()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old"), b = P.field("b", "b0");
+		const item = P.fill(P.look(), [["a", "AI"], ["b", "B"]]);
+		await P.done(item);
+		const undone = P.undo(item);
+		await P.wait(150);
+		const back = a.value;
+		P.type(a, "mine");
+		return {back: back, card: await undone, now: [a.value, b.value]};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('old', $got['back']);
+	pg_assert_same(array('mine', 'b0'), $got['now']);
+	pg_assert_true(strpos($got['card'], 'KEPT a') !== false, $got['card']);
+}
+
+// A box the fill itself presses is not the person's, though a browser calls
+// its change trusted.
+function test_assistant_screen_fill_hand_box_pressed_by_the_fill()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const box = P.field("box", "1", {type: "checkbox"});
+		let times = 0;
+		box.addEventListener("change", () => { if (++times === 1) { P.wait(100).then(() => { box.checked = false; }); } });
+		const item = P.fill(P.look(), [["box", "on"]]);
+		const card = await P.done(item);
+		return {card: card, on: box.checked};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_true($got['on'], 'written once more: ' . $got['card']);
+}
+
+// A value given on an earlier look is not written over what the person
+// changed before the later one.
+function test_assistant_screen_fill_hand_changed_between_two_looks()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old"), b = P.field("b", "b0");
+		const first = P.look();
+		a.value = "mine";
+		const card = await P.done(P.fill(P.look(), [["a", "AI", first.look], ["b", "B"]]));
+		return {card: card, now: [a.value, b.value]};');
+
+	$look = array('look' => 'abcdef12-1', 'screen' => 'edit_contact.php', 'title' => 'T', 'fields' => array('a' => array('label' => 'a', 'type' => 'text'), 'b' => array('label' => 'b', 'type' => 'text')));
+	$fill = ws_ai_fill_merge(null, $look, array('a' => 'AI'));
+	$fill = ws_ai_fill_merge($fill, array('look' => 'abcdef12-2') + $look, array('b' => 'B'));
+	pg_assert_same('abcdef12-2', $fill['look']);
+	pg_assert_same(array('abcdef12-1', 'abcdef12-2'), array_column($fill['fields'], 'look'), 'each value with the look it was given on');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('mine', 'B'), $got['now']);
+	pg_assert_same('FILLED 1b: b0 → BLEFT 1a: touchedUNSAVED · Undo', $got['card']);
+}
+
+// Rows of one field name: a value reaches the row it was meant for when a
+// row before it was taken away or added, also by Undo; a row that is gone
+// takes no other one's place.
+function test_assistant_screen_fill_hand_rows_moved()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const rows = [1, 2, 3].map((n) => P.field("qty[]", String(n)));
+		const held = () => rows.map((row) => row.value).join(" ");
+		const look = P.look();
+		rows[0].remove();
+		const item = P.fill(look, [["qty[]", "10"], ["qty[]~2", "20"]]);
+		const out = {keys: look.fields.map((one) => one.key), card: await P.done(item), now: held()};
+		P.form.insertBefore(P.node("input", {name: "qty[]", value: "0"}), rows[1]);
+		await P.undo(item);
+		out.back = held();
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('qty[]', 'qty[]~2', 'qty[]~3'), $got['keys']);
+	pg_assert_same('1 20 3', $got['now']);
+	pg_assert_same('FILLED 1qty[]: 2 → 20LEFT 1qty[]: goneUNSAVED · Undo', $got['card']);
+	pg_assert_same('1 2 3', $got['back']);
+}
+
+// Rows a script drew again whole are the same rows by their place.
+function test_assistant_screen_fill_hand_rows_drawn_again()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		let rows = [1, 2].map((n) => P.field("qty[]", String(n)));
+		const look = P.look();
+		rows.forEach((row) => row.remove());
+		rows = [1, 2].map((n) => P.field("qty[]", String(n)));
+		await P.done(P.fill(look, [["qty[]~2", "20"]]));
+		return rows.map((row) => row.value).join(" ");');
+
+	if ($got !== null) {
+		pg_assert_same('1 20', $got);
+	}
+}
+
+// Undo puts back a field that is on a part of the screen the person has
+// left since, a tab for one.
+function test_assistant_screen_fill_hand_undo_off_the_screen()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old"), b = P.field("b", "b0"), gone = P.field("gone", "g0");
+		const item = P.fill(P.look(), [["a", "AI"], ["b", "B"], ["gone", "G"]]);
+		await P.done(item);
+		a.setAttribute("data-gone", "");
+		gone.remove();
+		return {card: await P.undo(item), now: [a.value, b.value]};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('old', 'b0'), $got['now']);
+	pg_assert_true(substr($got['card'], -strlen('STUCK gone')) === 'STUCK gone', 'only what is no longer on the page: ' . $got['card']);
+}
+
+// Undo works however many lines were sent since; one that can put nothing
+// back (another record is in the form) says so and still names what was
+// filled.
+function test_assistant_screen_fill_hand_undo_later()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "old");
+		let item = P.fill(P.look(), [["a", "AI"]]);
+		await P.done(item);
+		for (let n = 0; n < 15; n++) { P.look(); }
+		const out = {card: await P.undo(item), now: a.value};
+		item = P.fill(P.look(), [["a", "AI"]]);
+		await P.done(item);
+		P.form.childNodes[0].value = "6";
+		out.other = await P.undo(item);
+		out.still = a.value;
+		out.said = item.said.map((one) => one.state);
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('old', $got['now']);
+	pg_assert_same('FILLED 1a: old → AIUNDONE', $got['card']);
+	pg_assert_same('AI', $got['still']);
+	pg_assert_same('FILLED 1a: old → AIUNSAVED · UndoSTUCK a', $got['other']);
+	pg_assert_same(array('done', 'done'), $got['said']);
+}
+
+// Two lines sent one after another: the second answer changes what the first
+// one wrote, which is no change of the person's; theirs still is, and Undo
+// is followed too.
+function test_assistant_screen_fill_hand_two_answers()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const a = P.field("a", "1"), b = P.field("b", "b0"), c = P.field("c", "c0");
+		const one = P.look(), two = P.look(), three = P.look();
+		const first = P.fill(one, [["a", "10"], ["b", "B"], ["c", "C"]]);
+		await P.done(first);
+		b.value = "mine";
+		const second = P.fill(two, [["a", "12"], ["b", "BB"]]);
+		const out = {second: await P.done(second), now: [a.value, b.value]};
+		await P.undo(second);
+		await P.undo(first);
+		out.back = [a.value, c.value];
+		out.third = await P.done(P.fill(three, [["c", "CC"]]));
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('12', 'mine'), $got['now']);
+	pg_assert_same('FILLED 1a: 10 → 12LEFT 1b: touchedUNSAVED · Undo', $got['second']);
+	pg_assert_same(array('1', 'c0'), $got['back']);
+	pg_assert_same('FILLED 1c: c0 → CCUNSAVED · Undo', $got['third']);
+}
+
+// A box with a number mask makes another number of what it does not take
+// (12,5 becomes 125, 150 the most of 100): such a value is not filled.
+function test_assistant_screen_fill_hand_number_masks()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const boxes = {};
+		// As the mask library does: only what the box takes stays.
+		const box = (name, alias, most) => {
+			const node = boxes[name] = P.field(name, "7", {"data-inputmask-alias": alias});
+			node.inputmask = {};
+			node.mask = (text) => {
+				let said = text.replace(/[^\d.\-]/g, "");
+				if (said === "") { return ""; }
+				if (alias === "integer") { said = String(Math.round(parseFloat(said))); }
+				return String(Math.min(parseFloat(said), most || 1e9));
+			};
+			return node;
+		};
+		const given = {comma: "12,5", dot: "12.5", part: "12.5", most: "150", group: "1,250", words: "many", empty: ""};
+		["comma", "dot"].forEach((name) => box(name, "decimal"));
+		["part", "group", "words", "empty"].forEach((name) => box(name, "integer"));
+		box("most", "decimal", 100);
+		const mail = P.field("mail", "", {"data-inputmask-alias": "email"});
+		mail.inputmask = {};
+		given.mail = "a@example.com";
+		const card = await P.done(P.fill(P.look(), Object.keys(given).map((key) => [key, given[key]])));
+		return {card: card, now: Object.keys(boxes).map((name) => name + "=" + boxes[name].value).join(" "), mail: mail.value};');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('comma=7 dot=12.5 part=7 group=1250 words=7 empty= most=7', $got['now']);
+	pg_assert_same('a@example.com', $got['mail']);
+	pg_assert_true(strpos($got['card'], 'LEFT 4comma: valuepart: valuemost: valuewords: value') !== false, $got['card']);
+}
+
+// What a field's script may not start is held back by two at once (a fill,
+// and the screen that follows its record): let go in any order the page
+// sends and opens again, and stays held until the last lets go.
+function test_assistant_screen_fill_hand_held_by_two()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const form = new window.HTMLFormElement(), works = () => [form.submit(), form.requestSubmit(), window.open()].join(" ");
+		const still = window.pgAssistantFill.still, out = {};
+		const one = still(), two = still();
+		out.held = works();
+		one(); one();
+		out.half = works();
+		two();
+		out.free = works();
+		const three = still(), four = still();
+		four(); three();
+		out.other = works();
+		const five = still(), six = still();
+		P.press(P.form);
+		out.press = works();
+		const seven = still();
+		five(); six();
+		out.later = works();
+		seven();
+		out.last = works();
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('  ', $got['held']);
+	pg_assert_same('  ', $got['half']);
+	pg_assert_same('sent sent opened', $got['free']);
+	pg_assert_same('sent sent opened', $got['other']);
+	pg_assert_same('sent sent opened', $got['press'], 'at the first press of the person');
+	pg_assert_same('  ', $got['later'], 'let go by the press already');
+	pg_assert_same('sent sent opened', $got['last']);
+}

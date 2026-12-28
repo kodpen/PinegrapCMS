@@ -6,7 +6,8 @@
  * (includes/fn/output.php).
  *
  * The assistant panel, for designers with the assistant on, the browser
- * check of its proposals and the talk's own cards.
+ * check of its proposals, the talk's own cards and the key a request sent
+ * again goes under.
  *
  * Memory: docs/memory/designer/designer-parts-on-demand.md
  *
@@ -35,6 +36,7 @@ return array(
 		'assets/js/pg_assistant_watch_switch.js',
 		'assets/js/designer_ai_check.js',
 		'assets/js/designer_ai_watch.js',
+		'assets/js/workspace_send_key.js',
 		'assets/js/designer_ai.js',
 	),
 	'when'    => 'ai',

@@ -11,7 +11,7 @@ module: translate
 - Portuguese (Portugal), our `pt`, was sent to Google as `pt`, which Google translates as Brazilian Portuguese. `pg_tr_google_code($code, $role)` now asks for `pt-PT` as the target, `pt` for Brazil's `pt-BR`; as a source both are `pt`.
 - `pg_tr_google_protect()` put its `notranslate` span inside a tag when a token or a kept glossary term stood in an attribute (`href="https://pinegrap.com/"` with the term Pinegrap): the span's quotes ended the attribute and broke the link. Tags are now matched first and left as they are.
 - Pinegrap AI asked for at most 2,000 answer tokens per batch, so one long text (a product description, alone in its batch) was cut off on every run and never translated. `pg_tr_ai_max_tokens()` follows the batch's characters, a token a character plus 50 an item, between 2,000 and 8,000 (some providers refuse more than 8,192).
-- `pg_tr_ai_parse_answer()` read a list answer (the request's own shape, which small models often give back) as an empty object: no second try, every text of the batch failed. A list of items is read by `id` (`translation` or `text`), and an answer with nothing readable is `null`, so the batch is asked again.
+- `pg_tr_ai_parse_answer()` read a list answer (the request's own shape, which small models often give back) as an empty object: no second try, every text of the batch failed. A list of items is read by `id` (`translation` or `text`), and an answer with nothing readable is `null`, so the batch is asked again. An answer that is really the neighbour's: `content-translation-neighbour-answer.md`.
 - Tests: `tests/translate_engines_test.php`.
 
 ## What was read and found clean?

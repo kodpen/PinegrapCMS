@@ -154,6 +154,22 @@ function test_booking_move_step_markup()
 	pg_assert_contains('value="1800014400" required checked', $quiet, 'the time picked before stays picked');
 }
 
+// A booking made through a meeting link shows its member's meeting address;
+// handed to a colleague without one, the customer lost it and nobody was told.
+function test_booking_move_says_a_lost_meeting_address()
+{
+	$text = pg_booking_move_meeting_text('https://meet.example.com/ada', '', 'Ece <b>');
+
+	pg_assert_contains('Ece <b> has no meeting address', $text);
+	pg_assert_same('', pg_booking_move_meeting_text('https://meet.example.com/ada', 'https://meet.example.com/ece', 'Ece'));
+	pg_assert_same('', pg_booking_move_meeting_text('', '', 'Ece'), 'none before, none lost');
+
+	pg_assert_contains(h($text) . '</p>', pg_booking_move_step_html(booking_move_test_view(array('warning' => $text))));
+	pg_assert_same(false, strpos(pg_booking_move_step_html(booking_move_test_view()), 'bi-exclamation-triangle'));
+	pg_assert_contains('pg_booking_move_meeting_warning(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php'));
+	pg_assert_contains('pg_booking_move_meeting_warning(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_move.php'), 'the card says it too');
+}
+
 function test_booking_move_step_states()
 {
 	$own = pg_booking_move_step_html(booking_move_test_view(array('scoped' => true)));

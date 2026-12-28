@@ -639,7 +639,12 @@ function pg_site_content_look($title, $text, $now)
 
     $lists = pg_search_open_lists();
     $rows = pg_site_content_fresh($lists, $folders, $now);
-    $rows = array_merge($rows, pg_site_content_rows($folders, '', array(), 'ORDER BY search_items.id DESC LIMIT ' . PG_SITE_CONTENT_LOOK_TITLES));
+    // A record that stands among them is not read from the index as well,
+    // where it may have the title and the text it had before.
+    $now_known = array_column($rows, 'url', 'url');
+    $rows = array_merge($rows, array_filter(pg_site_content_rows($folders, '', array(), 'ORDER BY search_items.id DESC LIMIT ' . PG_SITE_CONTENT_LOOK_TITLES), function ($row) use ($now_known) {
+        return !isset($now_known[$row['url']]);
+    }));
     $often = array();
     $close = array();
 

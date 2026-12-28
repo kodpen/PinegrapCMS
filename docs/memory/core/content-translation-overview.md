@@ -17,7 +17,7 @@ module: translate
 - A product group's name and Short Description, and which of the two each place prints: [[content-translation-group-name]].
 - Stored HTML cut into texts: [[content-translation-html-pieces]].
 - Jobs opened by a save: [[content-translation-owner-save-jobs]] (one record), [[content-translation-record-save-jobs]] (form records); no second job, no text sent twice: [[content-translation-jobs-duplicates]].
-- Engines failing: [[content-translation-fallback-engine]], [[content-translation-google-lasting-error]]; a refused or suspicious answer: [[content-translation-result-check]].
+- Engines failing: [[content-translation-fallback-engine]], [[content-translation-google-lasting-error]]; a refused or suspicious answer: [[content-translation-result-check]]; an answer that is the neighbour's: [[content-translation-neighbour-answer]].
 - Designer nodes and form records in widgets: `designer/designer-content-translation.md`; the screen: `ui/translations-screen-*.md`.
 
 ## How is a new kind of record text added?

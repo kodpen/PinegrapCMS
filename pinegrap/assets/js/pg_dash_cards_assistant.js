@@ -461,6 +461,8 @@
             status.hidden = false;
         }
 
+        var keys = null;
+
         form.addEventListener("submit", function (event) {
             event.preventDefault();
             var text = input.value.trim();
@@ -476,7 +478,10 @@
 
             go.disabled = true;
             status.hidden = true;
-            talk.send({action: "assistant_talk_send", assistant: part.assistant, body: text, place: "dashboard"}).done(function (answer) {
+            // The words stay in the field when no answer came: sent again,
+            // they are the same line.
+            keys = keys || talk.lineKeys();
+            keys.send(part.assistant + " " + text, {action: "assistant_talk_send", assistant: part.assistant, body: text, place: "dashboard"}, talk.send).done(function (answer) {
                 var sent = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (!sent || !sent.message_id) {
