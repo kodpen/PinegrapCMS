@@ -313,6 +313,10 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'service') {
+                return array('text' => lang('Not done: the connected service is not ticked in the permission'), 'detail' => array_values(array_map('strval', (array) ($values['names'] ?? array()))));
+            }
+
             if ((string) ($values['why'] ?? '') === 'approval') {
                 return array('text' => lang('Not done: it waits for an approval'), 'detail' => array());
             }

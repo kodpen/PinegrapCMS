@@ -57,6 +57,8 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
         if ($duty['can']) {
             $acts = ws_keeper_kept_acts($duty);
             $state = $acts ? lang('Applies') : (in_array('propose', $duty['areas'], true) ? lang('Proposes') : lang('Reads'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+            $state .= ws_keeper_services_wait($duty) ? ' · ' . lang('A service waits for your tick') : '';
             $duties .= pg_sub_fold(ws_keeper_duty_called($duty), $state, ws_keeper_allow_facts_html($viewer, $duty, $acts) . ws_keeper_page_fact($duty));
         }
     }
@@ -135,6 +137,7 @@ function ws_keeper_history_text($viewer, $item, $went)
         case 'scope':
             return lang(array('string' => '{var:1}: in fewer places than before', 'vars' => ws_keeper_named($item['about'])));
 
+        case 'service':
         case 'template':
             $text = ws_keeper_difference_text($viewer, $item);
             break;

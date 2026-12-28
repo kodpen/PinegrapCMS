@@ -75,6 +75,7 @@ function ws_keeper_wake_covers($old, $new)
  */
 function ws_keeper_plan_difference($old, $new)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $out = array();
     $say = function ($code, $duty = null, $about = '', $to = '') use (&$out) {
         $out[] = array('code' => $code, 'duty' => $duty ? $duty['name'] : '', 'key' => $duty ? $duty['key'] : '', 'about' => $about, 'to' => $to);
@@ -115,6 +116,10 @@ function ws_keeper_plan_difference($old, $new)
 
             foreach ($duty['alone'] as $entry) {
                 $say('alone', $duty, $entry);
+            }
+
+            foreach (ws_keeper_services_new(null, $duty) as $name) {
+                $say('service', $duty, $name);
             }
 
             continue;
@@ -171,6 +176,10 @@ function ws_keeper_plan_difference($old, $new)
                     $say('mcp', $duty, $server['name'] . ': ' . $name);
                 }
             }
+        }
+
+        foreach (ws_keeper_services_new($was, $duty) as $name) {
+            $say('service', $duty, $name);
         }
 
         foreach (array_diff($duty['pictures'], $was['pictures']) as $about) {
@@ -444,6 +453,9 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
         case 'web':
         case 'mcp':
             return lang(array('string' => 'A new source: {var:1}', 'vars' => $about));
+
+        case 'service':
+            return lang(array('string' => 'It may send what it knows to: {var:1}', 'vars' => (string) $item['about']));
 
         case 'pictures':
             return lang(array('string' => 'It may use the pictures of: {var:1}', 'vars' => ws_assist_outside_address_label($about)));

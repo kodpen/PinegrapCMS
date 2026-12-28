@@ -14690,6 +14690,7 @@
     "This server: the SMTP account below, or PHP mail() without one": "Dieser Server: das SMTP-Konto unten oder PHP mail() ohne eines",
     "This service could not be found. It may have been renamed or taken off the list.": "Diese Leistung wurde nicht gefunden. Möglicherweise wurde sie umbenannt oder von der Liste genommen.",
     "This service no longer asks for this deposit. Please book your time again.": "Diese Leistung verlangt diese Anzahlung nicht mehr. Bitte buchen Sie Ihre Zeit erneut.",
+    "This service receives what the run knows, the records it read included. Not ticked: this duty does not use the service.": "Dieser Dienst erhält, was der Lauf weiß, auch die gelesenen Datensätze. Nicht angehakt: Diese Aufgabe nutzt den Dienst nicht.",
     "This service request could not be found, or it is not yours to see.": "Diese Serviceanfrage wurde nicht gefunden, oder Sie dürfen sie nicht sehen.",
     "This service's settings are on a screen of their own; here only its state is shown.": "Die Einstellungen dieses Dienstes befinden sich in einer eigenen Ansicht; hier wird nur sein Status angezeigt.",
     "This service's settings are on its card in Site Settings; here only its state is shown.": "Die Einstellungen dieses Dienstes befinden sich auf seiner Karte in den Website-Einstellungen; hier wird nur sein Status angezeigt.",
