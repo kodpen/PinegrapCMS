@@ -5,7 +5,7 @@ description: Why a proposed list value (a form's fields, a poll's choices, answe
 
 ## What does an assistant read when a list it proposes is refused?
 - The entry and its fault, never "does not have a value of the right kind" alone: `ws_change_list_refusal()` (`includes/workspace/change_list_refusal.php`), asked by `ws_change_value_refusal()` before its general sentence.
-- Symptom (issue #22873, PR #PRNO): Pinegrap AI could not propose a form. Every shape of `fields` got the general sentence, so it gave up after four to seven tries.
+- Symptom (issue #22873, PR #22882): Pinegrap AI could not propose a form. Every shape of `fields` got the general sentence, so it gave up after four to seven tries.
 
 ## Why was the reason lost?
 - `ws_change_value()` answers null for a refused value, and `ws_assist_fn_value()` turned the sentence of `ws_assist_fn_fields()` into that null. `propose_form` of a job reads the sentence itself, so a job never had the fault.
