@@ -527,6 +527,14 @@
 
     // ---- the Image tool ----
 
+    // Why a file did not become a layer, under the key why (importBroken,
+    // importRefused); a HEIC photo is told what to do with it instead.
+    Editor.prototype.importSays = function (f, why) {
+        var name = f.name || t('layer_image');
+
+        this.showMessage(t(M.heicFile(f) ? 'importHeic' : why).replace('{name}', function () { return name; }), true);
+    };
+
     // A picture the browser cannot open (an iPhone's HEIC) is said, as
     // Import says it; a frame or a slot taking the picture answers no
     // promise.
@@ -537,8 +545,10 @@
             Array.prototype.forEach.call(input.files || [], function (f) {
                 if (/^image\//.test(f.type)) {
                     Promise.resolve(self.addPicture(f)).then(null, function () {
-                        self.showMessage(t('importBroken').replace('{name}', function () { return f.name || t('layer_image'); }), true);
+                        self.importSays(f, 'importBroken');
                     });
+                } else if (M.heicFile(f)) {
+                    self.importSays(f, 'importBroken');
                 }
             });
             input.parentNode.removeChild(input);
@@ -1015,7 +1025,7 @@
     // (soundImport()), any other picture a picture layer as the Image tool
     // makes it. A file Import refuses is said, never dropped in silence.
     Editor.prototype.importFile = function (f) {
-        var self = this, kind = M.importKind(f), name = f.name || t('layer_image');
+        var self = this, kind = M.importKind(f);
 
         if ((kind === 'svg') && this.svgImport && this.importApi()) {
             var reader = new FileReader();
@@ -1031,10 +1041,10 @@
         } else if (/^image\//.test(f.type || '')) {
             // A frame or a slot taking the picture answers no promise.
             Promise.resolve(this.addPicture(f)).then(null, function () {
-                self.showMessage(t('importBroken').replace('{name}', function () { return name; }), true);
+                self.importSays(f, 'importBroken');
             });
         } else {
-            this.showMessage(t('importRefused').replace('{name}', function () { return name; }), true);
+            this.importSays(f, 'importRefused');
         }
     };
 

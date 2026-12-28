@@ -124,7 +124,7 @@ function test_image_editor_paste_handler()
 
 	pg_assert_contains('M.importKind(', $body, 'Import reads the same kind');
 	pg_assert_contains('soundImport', $body, 'a sound file becomes a sound');
-	pg_assert_contains("t('importRefused')", $body, 'a refused file is said');
+	pg_assert_contains("importSays(f, 'importRefused')", $body, 'a refused file is said');
 	pg_assert_contains('Promise.resolve(this.addPicture(f))', $body, 'a picture that cannot be opened is said, a frame or slot taking it too');
 }
 

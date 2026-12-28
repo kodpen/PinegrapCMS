@@ -264,7 +264,7 @@ function test_image_editor_image_pick_says_refusal()
 		. 'e.root = { appendChild: function (n) { n.parentNode = this; }, removeChild: function () {} };' . "\n"
 		. 'e.showMessage = function (text, error) { said.push([text, !!error]); };' . "\n"
 		. 'e.addPicture = function (f) { added.push(f.name); return f.ok ? Promise.resolve() : (f.frame ? undefined : Promise.reject(new Error("broken"))); };' . "\n"
-		. 'global.picked = [{ name: "a.heic", type: "image/heic" }, { name: "b.png", type: "image/png", ok: true }, { name: "c.png", type: "image/png", frame: true }, { name: "d.txt", type: "text/plain" }];' . "\n"
+		. 'global.picked = [{ name: "a.heic", type: "image/heic" }, { name: "b.png", type: "image/png", ok: true }, { name: "c.png", type: "image/png", frame: true }, { name: "d.txt", type: "text/plain" }, { name: "e.HEIC", type: "" }, { name: "f.jpg", type: "image/jpeg" }];' . "\n"
 		. 'e.pickPictures();' . "\n"
 		. 'setTimeout(function () { console.log(JSON.stringify({ added: added, said: said })); }, 20);'
 	);
@@ -274,6 +274,32 @@ function test_image_editor_image_pick_says_refusal()
 	}
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
-	pg_assert_same(array('a.heic', 'b.png', 'c.png'), $r['added'], 'the pictures go to addPicture(), in order');
-	pg_assert_same(array(array('importBroken', true)), $r['said'], 'the one the browser cannot open is said');
+	pg_assert_same(array('a.heic', 'b.png', 'c.png', 'f.jpg'), $r['added'], 'the pictures go to addPicture(), in order');
+	pg_assert_same(array(array('importHeic', true), array('importHeic', true), array('importBroken', true)), $r['said'],
+		'the ones the browser cannot open are said, a HEIC photo with what to do, without a type too');
+}
+
+// Import, a drop and a paste refuse a HEIC photo with what to do with it: a
+// browser gives such a file no type, and "Import takes pictures" left the
+// person holding a picture without a way on.
+function test_image_editor_import_says_heic()
+{
+	$r = image_editor_drop_node(
+		'var f = function (type, name) { return M.heicFile({ type: type, name: name }); };' . "\n"
+		. 'console.log(JSON.stringify({ name: f("", "IMG_1.HEIC"), heif: f("", "a.heif"), type: f("image/heic", "image"), jpg: f("image/jpeg", "a.jpg"), word: f("", "heic.pdf"), none: M.heicFile(null) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('name' => true, 'heif' => true, 'type' => true, 'jpg' => false, 'word' => false, 'none' => false), $r, 'by the type or the name');
+
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+	pg_assert_contains("this.importSays(f, 'importRefused')", $js, 'Import says it');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+	$board = pg_image_editor_strings();
+	pg_assert_contains('{name}', $board['importHeic'], 'the sentence names the file');
+	pg_assert_contains('JPEG', $board['importHeic'], 'and what to do');
 }

@@ -3723,6 +3723,7 @@ function pg_image_editor_strings_artboard()
         'importSite'        => lang('From the site'),
         'importError'       => lang('This file cannot be imported.'),
         'importRefused'     => lang('{name} cannot be imported: Import takes pictures, SVG drawings, MP4 or WebM videos and sounds.'),
+        'importHeic'        => pg_image_heic_refusal('{name}'),
         'importBroken'      => lang('{name} cannot be opened as a picture.'),
         // The sign over the window while a file is dragged over it.
         'dropLayer'         => lang('Drop to add as a layer'),
