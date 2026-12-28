@@ -790,7 +790,8 @@ function ws_assist_made_answer($one, $note)
  * Whether a file a job made is closed to who the flow runs for. The Site
  * keeper reads no channel, the one it reports to included, and what its job
  * makes lies in that channel's folder: a file it made itself stays open to it
- * there, and there alone. Asked only of the files in the job's own list.
+ * there, and there alone. Asked only of the files in the job's own list and of
+ * the pictures its designs hold, which lie beside them.
  *
  * @param int   $file_id
  * @param array $person id
@@ -901,7 +902,9 @@ function ws_assist_making_files($job, $config, $actor)
                 $name = ws_canvas_split_file_name($src, defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '', PATH);
                 $id = ($name !== '') ? $by_name($name) : 0;
 
-                if (($id <= 0) || (!$open && !in_array($id, $made, true) && !in_array((string) $src, $known, true)) || pg_file_refused($id, $actor)) {
+                $own = in_array($id, $made, true) || in_array((string) $src, $known, true);
+
+                if (($id <= 0) || (!$open && !$own) || ($own ? ws_assist_made_closed($id, $actor) : pg_file_refused($id, $actor))) {
                     return '';
                 }
 
