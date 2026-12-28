@@ -1453,6 +1453,8 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     // A run an event started is about what the event names (its person's
     // contact first), so a leave rule finds it (flow_leave.php).
     list($subject_type, $subject_id) = ws_flow_leave_run_subject((string) ($fill['event'] ?? ''), (array) ($fill['event_payload'] ?? array()), 'ws_flow_leave_contact_of');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_run_gone.php');
+    list($subject_type, $subject_id) = ws_flow_run_start_subject(array($subject_type, $subject_id), (string) ($fill['event'] ?? ''), (array) ($fill['event_payload'] ?? array()));
 
     // Not db(): the duplicate start key of a step carried out twice is an
     // answer here.
