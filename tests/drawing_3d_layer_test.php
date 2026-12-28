@@ -409,7 +409,7 @@ e.doc.scenes[1].layers = [];
 e.render();
 wait(20).then(function () {
 	out.refused = [look()[0], asked.length, e.drawing3d.jobs.d1.message, e.drawing3d.jobs.d1.details];
-	e.drawing3dLeave('l1');
+	e.drawing3dLeave(e.doc.layers[0]);
 	return wait(10);
 }).then(function () {
 	out.quiet = asked.length;
@@ -591,4 +591,47 @@ JS
 	pg_assert_same(array('', 'd2'), $r['replaced'], 'the picture put in its place is an ordinary one');
 	pg_assert_same(array('d1', 'd1'), $r['moved'], 'a page with another file of the same drawing takes nothing from it');
 	pg_assert_same(array('d2', 'd1'), $r['opened']);
+}
+
+// Another page opened is a drawing left as well, also where the layer chosen
+// there has the same id.
+function test_drawing_3d_layer_left_by_page()
+{
+	$r = drawing_3d_layer_test_node(<<<'JS'
+var out = {}, run = function (sel) {
+	e.doc = M.newDocument({ blank: { width: 200, height: 100 } });
+	e.doc.layers = [drawing('l1')];
+	e.doc.scene = 's1';
+	e.doc.scenes = [{ id: 's1' }, { id: 's2', layers: [Object.assign(M.clone(photo), { id: 'l1' }), Object.assign(drawing('l2'), { drawing3d: field('d2', 'final') })] }];
+	e.drawing3d.jobs = {};
+	e.drawing3d.ended = {};
+	e.drawing3d.shown = null;
+	asked = [];
+	e.sel = ['l1'];
+	e.render();
+	e.change(function (doc) { M.sceneOpen(doc, 's2'); });
+	e.sel = sel;
+	e.render();
+
+	return wait(30).then(function () { return asked.map(function (b) { return [b.action, b.kind || '']; })[0] || null; });
+};
+answers = function (body) { return (body.action === 'drawing3d_order') ? { id: 'f1', state: 'refused', wait: 0 } : {}; };
+run([]).then(function (first) {
+	out.none = first;
+
+	return run(['l1']);
+}).then(function (first) {
+	out.same = first;
+	tell(out);
+});
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	drawing_3d_layer_test_ran($r);
+	pg_assert_same(array('drawing3d_order', 'final'), $r['none'], 'its full size is ordered from the page it stands on');
+	pg_assert_same(array('drawing3d_order', 'final'), $r['same']);
 }

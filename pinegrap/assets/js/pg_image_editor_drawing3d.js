@@ -843,7 +843,7 @@
 
             // Drawn while another layer was at hand: it has been left.
             if (!st.shown || (st.shown.id !== id)) {
-                self.drawing3dLeave(id);
+                self.drawing3dLeave(X.find(self.doc, id));
             }
 
             return true;
@@ -853,10 +853,11 @@
         return job.promise;
     };
 
-    // The drawing of layer id is left: its full size is ordered, unless a
-    // draft is still being drawn for it or its last try ended without one.
-    Editor.prototype.drawing3dLeave = function (id) {
-        var l = this.layer(id), draft = drawing3dOn(l) ? this.drawing3dJob(l) : null;
+    // The drawing of layer l, on whichever page, is left: its full size is
+    // ordered, unless a draft is still being drawn for it or its last try
+    // ended without one.
+    Editor.prototype.drawing3dLeave = function (l) {
+        var draft = drawing3dOn(l) ? this.drawing3dJob(l) : null;
 
         if (drawing3dOn(l) && !(draft && (draft.state === 'running'))) {
             this.drawing3dFinal(l);
@@ -1029,12 +1030,16 @@
         picked = (((this.tool === 'select') || (this.tool === 'drawing3d')) && !this.layersOpen) ? this.selected() : [];
         open = ((picked.length === 1) && drawing3dOn(picked[0])) ? picked[0].id : '';
         was = st.shown;
-        st.shown = open ? { id: open, sheet: !!this.sheetOpen } : null;
+        st.shown = open ? { id: open, page: pageOf(this.doc), sheet: !!this.sheetOpen } : null;
 
-        if (was && ((was.id !== open) || (was.sheet && !this.sheetOpen))) {
+        if (was && ((was.id !== open) || (was.page !== pageOf(this.doc)) || (was.sheet && !this.sheetOpen))) {
             pause(0).then(function () {
                 if (!self.finished) {
-                    self.drawing3dLeave(was.id);
+                    eachPlaced(self.doc, drawing3dOn, function (l, key) {
+                        if (key === was.page + ' ' + was.id) {
+                            self.drawing3dLeave(l);
+                        }
+                    });
                 }
             });
         }
