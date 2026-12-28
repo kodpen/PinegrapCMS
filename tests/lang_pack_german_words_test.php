@@ -58,6 +58,35 @@ function test_lang_pack_german_has_one_word_for_a_return_invoice()
 	}
 }
 
+function test_lang_pack_german_has_one_word_for_a_packing_slip()
+{
+	$slips = 0;
+
+	foreach (lang_pack_german_words_all() as $key => $german) {
+		if (stripos($key, 'packing slip') !== false) {
+			$slips++;
+			pg_assert_contains('Packzettel', $german, $key);
+			pg_assert_same(false, strpos($german, 'Lieferschein'), $key);
+		}
+	}
+
+	pg_assert_true($slips > 0, 'the texts about a packing slip were read');
+}
+
+function test_lang_pack_german_care_plan_of_a_house_is_no_nursing_care()
+{
+	$wording = lang_pack_german_words_all();
+
+	pg_assert_same('Wartungsplan fürs Haus', $wording['Home Care Plan'] ?? null);
+
+	foreach ($wording as $key => $german) {
+		// A school nurse's care plans are a child's; "Adult Care Plan" is a clinic's.
+		if (preg_match('/\bcare plans?\b/i', $key) && !preg_match('/health|Adult/', $key)) {
+			pg_assert_same(0, preg_match('/Pflegepl|Vorsorgepl|Betreuungspl/u', $german), $key . ' => ' . $german);
+		}
+	}
+}
+
 function test_lang_pack_german_leaves_a_joined_name_in_its_own_form()
 {
 	$wording = lang_pack_german_words_all();
