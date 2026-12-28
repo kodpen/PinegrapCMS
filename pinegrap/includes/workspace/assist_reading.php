@@ -82,7 +82,7 @@ function ws_assist_reading_rows()
         )),
         // Only the kinds the box names (watch_reads.php).
         'read_watch'             => $of(array(
-            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state'),
+            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state', 'orders_waiting'),
         )),
     );
 }
@@ -179,7 +179,9 @@ function ws_assist_reading_groups()
         'watch' => array(
             'tools' => array('read_watch'),
             'about' => 'the site\'s health',
-            'words' => array('uyarı', 'alert', 'güvenlik duvar', 'firewall', 'yedek', 'backup', 'bulunamayan sayfa', 'missing page', 'zamanlanmış', 'scheduled', 'siteyi izle', 'watch the site'),
+            'words' => array('uyarı', 'alert', 'güvenlik duvar', 'firewall', 'yedek', 'backup', 'bulunamayan sayfa', 'missing page', 'zamanlanmış', 'scheduled', 'siteyi izle', 'watch the site',
+                // Only a job that may read who waits (orders_waiting) is offered the tool.
+                'sipariş', 'orders'),
         ),
         'stuck' => array(
             'tools' => array('read_stuck_pages'),
