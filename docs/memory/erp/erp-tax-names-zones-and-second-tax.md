@@ -18,6 +18,7 @@ description: ERP tax captions (erp_tax_label, config.erp_tax_name), the zone rat
 
 ## How does the second tax work (4.75)?
 - For places that charge two taxes on the same net (Canada: GST + PST). The store names it (`config.erp_tax2_name`); `erp_tax2_enabled()` = a name and the columns (`erp_invoice_lines_have_tax2()`). A document that already carries one keeps showing it after the name is cleared.
+- Name cleared while a quote, draft, purchase order or repeat still carries the rate: making or issuing the invoice is refused with the line and the rate (`erp_manual_lines_build()`, PR #22896). Before, the invoice was written without it: a quote of 1,120.00 became 1,050.00 and nothing said so. A return takes its parent's rate whatever the name. The form draws no such field then, so its save writes the lines without it and shows the lower total.
 - Line: `tax2_rate`, `tax2_amount` (the second tax's part) and `tax_total` = both taxes, so the ledger and every total read unchanged. Header: `tax2_total`. Where VAT must stand alone: `tax_total - tax2_total`.
 - A new line or header write appends `erp_tax2_line_sql($line)` / `erp_tax2_total_sql($totals)` (both empty before the upgrade).
 - The column over a line's tax amount is `erp_line_tax_label($which, $has_tax2)` ("VAT + PST"): the amount holds both, so "VAT" alone would be wrong. The rate is printed with `erp_percent_text()` for each ("%5 + %7").
