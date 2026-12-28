@@ -7,6 +7,8 @@ description: The general job's read of a Workspace message's link preview: the p
 - `job.php`, Workspace on: `ws_link_preview_due()` (one small read), then `ws_link_preview_run()`: rows waiting over a day close as `none` with no `read_at`, so they never count in the cap (`ws_link_preview_expire_sql()`); at most 5 rows a pass, 60 reads an hour for the site (`read_at` of the last hour), a pass stops after 20 s.
 - A row is claimed (`ws_link_preview_claim_sql()`: `read_at` set while `waiting`, unclaimed, still for the address the pass read) so overlapping runs never read it twice and an edit's new address waits for the next pass. A message deleted or edited to another address since is skipped.
 
+- Right before the claim it asks whether the message may have a card for that address (`link-preview-written.md`).
+
 ## What does a link to the site's own page show?
 - A link to the site's own page (`ws_link_preview_own_page()` against `HOSTNAME_SETTING` and `PATH`, www. ignored) takes its card from the `page` row (title else name, meta description) only for a page every visitor opens (`ws_link_preview_own_card()`, #11408) or, for the home page, `TITLE`; the site name is `ORGANIZATION_NAME`, else `TITLE`, else the host. No call. Such a link gets its row even on a local host, when a page of that name exists (`ws_link_preview_wanted()`).
 - Public folder, not archived, not binned; a private, member, registration or guest page gives nothing: the card reaches every reader of the channel, guests included.

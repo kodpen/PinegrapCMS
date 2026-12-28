@@ -2244,9 +2244,9 @@ if (
     }
 
     // The first web address of new messages (includes/workspace/link_preview.php),
-    // a few a tick under the hourly cap; one small read when none waits. It
-    // needs nothing outside the part.
-    if (ws_enabled() && function_exists('ws_link_preview_due') && ws_link_preview_due()) {
+    // a few a tick under the hourly cap; one small read when none waits.
+    if (ws_enabled() && ws_link_preview_due()) {
+        require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
         ws_link_preview_run();
     }
 
