@@ -518,6 +518,55 @@
         return found;
     }
 
+    // scan() with the keys a look gave its fields. Repeats of one name are
+    // told apart by a number, which moves on when a row before them is taken
+    // away or added: while one of them still stands on the page each keeps
+    // its own key, one that is gone leaves its key empty and a new one gets
+    // a number of its own. els: key => element.
+    function known(column, els) {
+        var found = scan(column);
+        var out = {};
+        var groups = {};
+
+        function base(key) {
+            return key.replace(/~\d+$/, "");
+        }
+        function group(key) {
+            var name = base(key);
+
+            groups[name] = groups[name] || {now: [], then: []};
+
+            return groups[name];
+        }
+
+        Object.keys(els).forEach(function (key) {
+            group(key).then.push(key);
+        });
+        Object.keys(found).forEach(function (key) {
+            group(key).now.push(key);
+        });
+        Object.keys(found).forEach(function (key) {
+            var one = group(key);
+            var own = one.then.filter(function (each) {
+                return els[each] === found[key].el;
+            })[0];
+            var moved = (one.now.length > 1 || one.then.length > 1) && one.then.some(function (each) {
+                return els[each].isConnected;
+            });
+
+            if (!moved || own) {
+                out[own || key] = found[key];
+                return;
+            }
+            for (var n = 2; els[base(key) + "~" + n] || out[base(key) + "~" + n]; n++) {
+                // The next number nobody has.
+            }
+            out[base(key) + "~" + n] = found[key];
+        });
+
+        return out;
+    }
+
     function choicesOf(ref) {
         if ((ref.type === "select") || (ref.type === "multi")) {
             return optionsOf(ref.el).map(function (option) {
@@ -1385,7 +1434,7 @@
                 return;
             }
             window.setTimeout(function () {
-                var refs = scan(job.column);
+                var refs = known(job.column, job.els);
 
                 Object.keys(job.marks).forEach(function (key) {
                     if (!refs[key] || !same(raw(refs[key]), job.after[key])) {
@@ -1426,7 +1475,7 @@
         }
 
         var id = page + "-" + (++count);
-        var look = {address: address(), screen: column.getAttribute("data-pg-assistant-screen") || "", keys: keys, was: {}, records: {}};
+        var look = {address: address(), screen: column.getAttribute("data-pg-assistant-screen") || "", keys: keys, was: {}, records: {}, els: {}};
         var fields = keys.map(function (key) {
             var ref = refs[key];
             var editor = (ref.type === "rich") ? watch().editor(ref.el) : null;
@@ -1440,6 +1489,7 @@
             // no telling then whether the person changed it.
             look.was[key] = (editor && (editor.status !== "ready")) ? undefined : raw(ref);
             look.records[key] = recordOf(ref.el);
+            look.els[key] = ref.el;
             if (screen) {
                 out.screen = screen;
             }
@@ -1509,7 +1559,7 @@
     // look its value was given on held it.
     function lookOf(fill) {
         var last = looks[fill.look];
-        var out = last ? {address: last.address, screen: last.screen, keys: last.keys.slice(), was: Object.assign({}, last.was), records: Object.assign({}, last.records)} : null;
+        var out = last ? {address: last.address, screen: last.screen, keys: last.keys.slice(), was: Object.assign({}, last.was), records: Object.assign({}, last.records), els: Object.assign({}, last.els)} : null;
 
         fill.fields.forEach(function (one) {
             var own = (one.look && (one.look !== fill.look)) ? looks[one.look] : null;
@@ -1517,6 +1567,15 @@
             if (out && own && (own.keys.indexOf(one.key) >= 0)) {
                 out.was[one.key] = own.was[one.key];
                 out.records[one.key] = own.records[one.key];
+                if (out.els[one.key] !== own.els[one.key]) {
+                    // The row it was given for has another number there.
+                    Object.keys(out.els).forEach(function (key) {
+                        if (out.els[key] === own.els[one.key]) {
+                            delete out.els[key];
+                        }
+                    });
+                    out.els[one.key] = own.els[one.key];
+                }
             }
         });
 
@@ -1527,7 +1586,7 @@
         var fill = job.fill;
         var column = job.column;
         var look = lookOf(fill);
-        var refs = scan(column);
+        var refs = look ? known(column, look.els) : {};
         var why = refused(fill, look, refs);
 
         if (why) {
@@ -1592,7 +1651,7 @@
         });
 
         function put(key) {
-            var now = scan(column)[key];
+            var now = known(column, look.els)[key];
 
             if (!now || now.after) {
                 left[key] = now ? "behind" : "gone";
@@ -1633,7 +1692,7 @@
                 return left[key] === "choice";
             }) ? LIST : STILL);
         }).then(function () {
-            var now = scan(column);
+            var now = known(column, look.els);
             // A list filled by another field, a field that has come up, a
             // value the screen's own script took back.
             var again = keys.filter(function (key) {
@@ -1648,7 +1707,7 @@
                 return rest(column);
             }) : undefined;
         }).then(function () {
-            var now = scan(column);
+            var now = known(column, look.els);
             var lost = keys.filter(function (key) {
                 if (now[key] && taken(now[key], key)) {
                     return false;
@@ -1668,7 +1727,7 @@
                 return (ref && before.hasOwnProperty(key)) ? restore(ref, before[key]) : undefined;
             });
         }).then(function () {
-            var now = scan(column);
+            var now = known(column, look.els);
 
             // Theirs is neither written nor a change that followed.
             Object.keys(before).forEach(function (key) {
@@ -1676,6 +1735,10 @@
                     taken(now[key], key);
                 }
             });
+            Object.keys(now).forEach(function (key) {
+                look.els[key] = now[key].el;
+            });
+            job.els = look.els;
             job.before = before;
             job.after = snapshot(now);
             job.labels = {};
@@ -1744,7 +1807,7 @@
     // one the person changed since keeps theirs.
     function undo(job) {
         var column = job.column;
-        var refs = scan(column);
+        var refs = known(column, job.els);
         var look = looks[job.fill.look];
         var mine = job.rows.map(function (row) {
             return row.key;
@@ -1781,14 +1844,14 @@
         }
 
         function back() {
-            var now = scan(column);
+            var now = known(column, job.els);
 
             heed(now);
 
             return each(keys.filter(function (key) {
                 return now[key] && !same(raw(now[key]), theirs.hasOwnProperty(key) ? theirs[key] : job.before[key]);
             }), function (key) {
-                var ref = scan(column)[key];
+                var ref = known(column, job.els)[key];
 
                 if (ref) {
                     var one = {};
@@ -1806,7 +1869,7 @@
         }
 
         function lost() {
-            var now = scan(column);
+            var now = known(column, job.els);
 
             return Object.keys(theirs).filter(function (key) {
                 return !now[key] || !same(raw(now[key]), theirs[key]);
@@ -1822,7 +1885,7 @@
             }
 
             return each(keys.filter(function (key) {
-                return !theirs.hasOwnProperty(key) && ["select", "multi", "radio", "checkbox", "picker"].indexOf((scan(column)[key] || {}).type) >= 0;
+                return !theirs.hasOwnProperty(key) && ["select", "multi", "radio", "checkbox", "picker"].indexOf((known(column, job.els)[key] || {}).type) >= 0;
             }), function (key) {
                 var before = lost();
 
@@ -1845,7 +1908,7 @@
 
         // Twice: a list's old value waits for the field that fills the list.
         return back().then(back).then(keepNeeded).then(function () {
-            var now = scan(column);
+            var now = known(column, job.els);
 
             heed(now);
             keys.forEach(function (key) {

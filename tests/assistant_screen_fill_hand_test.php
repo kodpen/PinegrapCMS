@@ -135,3 +135,46 @@ function test_assistant_screen_fill_hand_changed_between_two_looks()
 	pg_assert_same(array('mine', 'B'), $got['now']);
 	pg_assert_same('FILLED 1b: b0 → BLEFT 1a: touchedUNSAVED · Undo', $got['card']);
 }
+
+// Rows of one field name: a value reaches the row it was meant for when a
+// row before it was taken away or added, also by Undo; a row that is gone
+// takes no other one's place.
+function test_assistant_screen_fill_hand_rows_moved()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		const rows = [1, 2, 3].map((n) => P.field("qty[]", String(n)));
+		const held = () => rows.map((row) => row.value).join(" ");
+		const look = P.look();
+		rows[0].remove();
+		const item = P.fill(look, [["qty[]", "10"], ["qty[]~2", "20"]]);
+		const out = {keys: look.fields.map((one) => one.key), card: await P.done(item), now: held()};
+		P.form.insertBefore(P.node("input", {name: "qty[]", value: "0"}), rows[1]);
+		await P.undo(item);
+		out.back = held();
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('qty[]', 'qty[]~2', 'qty[]~3'), $got['keys']);
+	pg_assert_same('1 20 3', $got['now']);
+	pg_assert_same('FILLED 1qty[]: 2 → 20LEFT 1qty[]: goneUNSAVED · Undo', $got['card']);
+	pg_assert_same('1 2 3', $got['back']);
+}
+
+// Rows a script drew again whole are the same rows by their place.
+function test_assistant_screen_fill_hand_rows_drawn_again()
+{
+	$got = assistant_screen_fill_hand_test_node('
+		let rows = [1, 2].map((n) => P.field("qty[]", String(n)));
+		const look = P.look();
+		rows.forEach((row) => row.remove());
+		rows = [1, 2].map((n) => P.field("qty[]", String(n)));
+		await P.done(P.fill(look, [["qty[]~2", "20"]]));
+		return rows.map((row) => row.value).join(" ");');
+
+	if ($got !== null) {
+		pg_assert_same('1 20', $got);
+	}
+}
