@@ -15,7 +15,7 @@ module: site_keeper_heartbeat
 - Coordinator (2026-12-27): nothing acts from the mail. Its link opens the panel with `keeper_seen=<mark>`; the screen calls `ws_keeper_seen_mark($viewer, $mark)`, which takes it from an administrator alone.
 
 ## Where is it set?
-- On the card "Report" (`ws_keeper_seen_html()`): the minutes, "Somebody is away until" and the deputy, these two only with two addresses or more. The page opened from the link says that the mail was seen (`ws_keeper_seen_opened_html()`); signed out it asks for the sign-in first, so a mail scanner that opens links marks nothing.
+- On the card "Report" (`ws_keeper_seen_html()`): the minutes, "Somebody is away until" and the deputy, these two only with two addresses or more. The page opened from the link says that the mail was seen (`ws_keeper_seen_opened_html()`); only an administrator's opening counts, which the card says beside the field; signed out it asks for the sign-in first, so a mail scanner that opens links marks nothing.
 - The switch "A mail when the site is silent" stands under it (`ws_keeper_beat_html()`).
 
 ## What does the site tell the licence service?

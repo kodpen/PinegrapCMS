@@ -68,6 +68,7 @@ function test_site_keeper_asks_who_an_urgent_mail_goes_to()
 	pg_assert_same('', ws_keeper_seen_html(array(), $row, $now), 'nobody is mailed');
 
 	$html = ws_keeper_seen_html(array('a@example.test', 'b@example.test'), $row, $now);
+	pg_assert_contains(h(lang('Only an administrator of this site can mark it as seen, after signing in: at any other address it is read, and still goes on.')), $html);
 	pg_assert_contains('value="90"', $html);
 	pg_assert_contains('value="2027-01-08"', $html, 'the last day of it, not the midnight after');
 	pg_assert_contains('<option value="b@example.test" selected>', $html);

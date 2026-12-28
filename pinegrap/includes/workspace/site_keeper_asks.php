@@ -137,7 +137,7 @@ function ws_keeper_seen_html($to, $row, $now)
         . '<div><label class="pg-field-label" for="ws-keeper-deputy">' . h(lang('Until then it goes first to')) . '</label><select class="pg-input" id="ws-keeper-deputy" name="deputy">' . $options . '</select></div>';
 
     return '<div class="ws-keeper-part"><h3 class="pg-group-label mb-0">' . h(lang('Urgent mails')) . '</h3>'
-        . '<p class="pg-field-help mb-0">' . h(lang('An urgent mail goes to the first address. Until somebody has opened its link “Seen” it goes on to the next one, and at last to every administrator.')) . '</p>'
+        . '<p class="pg-field-help mb-0">' . h(lang('An urgent mail goes to the first address. Until somebody has opened its link “Seen” it goes on to the next one, and at last to every administrator.') . ' ' . lang('Only an administrator of this site can mark it as seen, after signing in: at any other address it is read, and still goes on.')) . '</p>'
         . '<div class="ws-keeper-summary" data-ws-keeper-form><div><label class="pg-field-label" for="ws-keeper-seen-wait">' . h(lang('It goes on after, in minutes')) . '</label><input type="number" class="pg-input" id="ws-keeper-seen-wait" name="wait" min="' . WS_KEEPER_SEEN_WAIT_LEAST . '" max="' . WS_KEEPER_SEEN_WAIT_MOST . '" step="1" value="' . (int) $row['wait'] . '"></div>'
         . $deputy . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_seen">' . h(lang('Save')) . '</button></div></div>';
 }
