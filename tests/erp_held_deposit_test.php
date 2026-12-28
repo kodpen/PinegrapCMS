@@ -540,6 +540,30 @@ function test_erp_held_deposit_one_reading_of_the_open_documents()
 	pg_assert_true(!in_array(62, $run['overdue'][1], true), 'the cancelled one is on neither');
 }
 
+// A line of the opening balance is an open document: money on the account waits
+// beside it and holds the late fee off, until it is put on the line.
+function test_erp_held_money_beside_a_line_of_the_opening_balance()
+{
+	$run = erp_held_deposit_test_answers('$answers["without"] = state(3);
+		erp_query("INSERT INTO erp_account_transactions (id, account_id, doc_date, kind, direction, amount, currency, exchange_rate, amount_base, doc_type, doc_id, opening_number, opening_date, opening_due_date)
+			VALUES (900, 3, \'" . day(80) . "\', \'opening\', \'debit\', 40000, \'GBP\', 1, 40000, \'\', 0, \'OLD-7\', \'" . day(100) . "\', \'" . day(75) . "\')");
+		erp_account_refresh_balance(3); $answers["opened"] = state(3);
+		money(3, 40000, 55); $answers["waiting"] = state(3);
+		$sum = erp_aging_summary("sales", day(0), 5); $answers["owed"] = array($sum["total_base"], $sum["count"]);
+		$answers["put"] = erp_opening_line_allocate(array("opening_txn_id" => 900, "account_txn_id" => (int) db_value("SELECT MAX(id) FROM erp_account_transactions WHERE doc_type = \'collection\'"), "amount" => 40000, "created_by" => 1))["success"];
+		$answers["paid"] = state(3); $sum = erp_aging_summary("sales", day(0), 5); $answers["left"] = array($sum["total_base"], $sum["count"]);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same($run['without'], $run['opened'], 'a line no money covers changes nothing for the invoices');
+	pg_assert_same(array(array('GBP' => 40000), array('GBP' => 40000)), array($run['waiting']['aging'], $run['waiting']['screen']), 'the money waits, in Aging and on the invoice screen');
+	pg_assert_true($run['waiting']['fee'] < $run['without']['fee'], 'and holds the fee off');
+	pg_assert_same(array(true, $run['without']), array($run['put'], $run['paid']), 'put on the line it covers no invoice');
+	pg_assert_same(array(40000, 1), array($run['owed'][0] - $run['left'][0], $run['owed'][1] - $run['left'][1]), 'and the summary counts the line until it is paid');
+}
+
 // The dashboard's overdue list names the deposit apart from the money that is
 // waiting for a document, and so does the API's answer of it.
 function test_erp_held_deposit_on_the_dashboard_overdue_list()
