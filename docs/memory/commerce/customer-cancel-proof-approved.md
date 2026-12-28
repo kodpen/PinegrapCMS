@@ -13,6 +13,7 @@ module: customer_order_cancel
 - An approved version stays approved when a newer one is sent, so a proof that waits again keeps the cancel closed: the work had begun.
 - Not a line refunded or returned whole (`pg_order_proof_line_given_back_sql()`).
 - A line that only waits for its proof closes nothing.
+- The deposit of a booking never comes to it: `booking`, the first reason, closes its cancel before and after the booking is over, approved proof or not (#22891).
 
 ## What lifts it?
 - `ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED` `false`, as it lifts `label_ready`, `shipped` and `handed_over`.

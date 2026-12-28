@@ -3420,6 +3420,7 @@
     "The booking no longer takes {var:1}.": "Randevu artık şunu kullanmıyor: {var:1}.",
     "The booking now takes {var:1} instead of {var:2}.": "Randevu artık {var:2} yerine şunu kullanıyor: {var:1}.",
     "The booking now takes {var:1}.": "Randevunun kullandığı: {var:1}.",
+    "The booking of this order was cancelled or has ended, so its proofs are closed.": "Bu siparişin randevusu iptal edildi ya da sona erdi, bu yüzden provaları kapalı.",
     "The booking of {{node.read.name}} for {{node.read.service}} was moved. It now starts at {{node.read.start}}.": "{{node.read.name}} adına {{node.read.service}} randevusu taşındı. Yeni başlangıcı: {{node.read.start}}.",
     "The booking office answers there within a day, with the sailing it confirms and the fare.": "Rezervasyon ofisi orada bir gün içinde, onayladığı sefer ve ücretle yanıt verir.",
     "The booking office answers within a day. Nothing is paid now.": "Rezervasyon ofisi bir gün içinde yanıt verir. Şimdi hiçbir ödeme yapılmaz.",
