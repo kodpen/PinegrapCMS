@@ -214,3 +214,38 @@ function test_hourly_consultant_purchase_order_keys_are_no_tasks()
 		pg_assert_same(0, erp_source_line_task($line['source_line']), $line['source_line']);
 	}
 }
+
+// Time on an issued invoice was refused with "on an invoice draft, undo the
+// tie first", and undoing the tie was refused because the invoice is issued.
+function test_hourly_consultant_a_refused_change_names_the_way_on()
+{
+	$viewer = array('id' => 7, 'role' => 2, 'member' => true);
+	$entry = array('id' => 1, 'user_id' => 7, 'invoice_id' => 4, 'minutes' => 60, 'started_at' => 0, 'worked_on' => '2026-12-23', 'note' => '', 'billable' => 1);
+	$told = array();
+
+	foreach (array('draft', 'issued', 'gone', 'unbilled') as $hold) {
+		$told[$hold] = ws_task_time_update_check($viewer, $entry + array('invoice_hold' => $hold), array('minutes' => 30), '2026-12-24')['error'];
+		pg_assert_same($told[$hold], ws_task_time_delete_check($viewer, $entry + array('invoice_hold' => $hold))['error'], $hold);
+	}
+
+	pg_assert_contains('invoice draft', $told['draft']);
+	pg_assert_contains('Undo the tie', $told['draft']);
+	pg_assert_contains('has been issued', $told['issued']);
+	pg_assert_contains('new entry', $told['issued']);
+	pg_assert_true(strpos($told['issued'], 'Undo the tie') === false, 'no tie to undo');
+	pg_assert_contains('Undo the tie', $told['gone']);
+	pg_assert_true(strpos($told['gone'], 'draft.') === false, 'no draft holds it');
+	pg_assert_same($told['gone'], $told['unbilled']);
+}
+
+function test_hourly_consultant_what_an_invoice_does_with_its_time()
+{
+	$row = array('task_id' => 3, 'user_id' => 7);
+
+	pg_assert_same('gone', ws_task_time_hold($row, null), 'a deleted draft');
+	pg_assert_same('gone', ws_task_time_hold($row, array('status' => 'cancelled')));
+	pg_assert_same('draft', ws_task_time_hold($row, array('status' => 'draft')));
+	pg_assert_same('issued', ws_task_time_hold($row, array('status' => 'issued')));
+	pg_assert_same('issued', ws_task_time_hold($row, array('status' => 'issued'), array(3 => array('people' => array(8)))), 'another person\'s line was taken off');
+	pg_assert_same('unbilled', ws_task_time_hold($row, array('status' => 'issued'), array(3 => array('people' => array(7)))));
+}

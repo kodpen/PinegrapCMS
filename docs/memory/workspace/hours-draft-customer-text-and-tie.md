@@ -21,3 +21,7 @@ description: "Undo the tie" on a channel's "Time spent" card for the person who 
 
 ## How does the person tell two alike lines apart?
 - The draft's editor writes "Task T-12 (not printed)" under the description, read from the line's `source_line` (`erp_invoice_form_line_row()`). Two people's lines of one task carry the same words; their rates tell them apart. The person is not named there: the editor is open to ERP users outside the channel.
+
+## Why has a time entry on a task no pencil?
+- It is on an invoice. The task's time list says "On an invoice draft" or "On an invoice" on the row, and under the list, to whoever could change it otherwise, what can be done: undo the draft's tie, or write extra time as a new entry and take time off with a return invoice (`ws_task_time_hold_note()`, #23087).
+- Symptom it fixed: the pencil was gone without a word, and the API and the assistant said "Undo the tie first" of an issued invoice, where the tie cannot be undone.
