@@ -315,7 +315,7 @@ function pg_subscription_skip_detail_parts($kind, $detail)
  *
  * @param array    $row    the row the skip was asked for
  * @param string   $detail who skips it, for the history
- * @param array    $io     read; move (writes the new date while the row still
+ * @param array    $io     read; skip_move (writes the new date while the row still
  *                         holds the one read); event; announce
  * @param int|null $now    null is the current time
  * @return bool false when nothing was written
@@ -330,7 +330,7 @@ function pg_subscription_skip($row, $detail, array $io, $now = null)
         return false;
     }
 
-    if (!$io['move']((int) $fresh['id'], (int) $fresh['next_charge_at'], pg_subscription_skip_date($fresh), $now)) {
+    if (!$io['skip_move']((int) $fresh['id'], (int) $fresh['next_charge_at'], pg_subscription_skip_date($fresh), $now)) {
         return false;
     }
 
@@ -345,7 +345,7 @@ function pg_subscription_skip($row, $detail, array $io, $now = null)
  *
  * @param array    $row
  * @param string   $detail who takes it back, for the history
- * @param array    $io     read, move, event and announce
+ * @param array    $io     read, skip_move, event and announce
  * @param int|null $now    null is the current time
  * @return bool false when nothing was written
  */
@@ -360,7 +360,7 @@ function pg_subscription_skip_take_back($row, $detail, array $io, $now = null)
         return false;
     }
 
-    if (!$io['move']((int) $fresh['id'], (int) $fresh['next_charge_at'], pg_subscription_skip_back_date($fresh), $now)) {
+    if (!$io['skip_move']((int) $fresh['id'], (int) $fresh['next_charge_at'], pg_subscription_skip_back_date($fresh), $now)) {
         return false;
     }
 
