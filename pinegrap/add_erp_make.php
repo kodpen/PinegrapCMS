@@ -34,6 +34,7 @@ if (!erp_make_ready()) {
 
 if ($_POST) {
     validate_token_field();
+    pg_request_single_values(array('preview', 'make_date', 'share_by', 'note'));
 
     if (isset($_POST['preview'])) {
         header('Content-Type: application/json; charset=utf-8');
@@ -48,7 +49,6 @@ if ($_POST) {
     }
 
     pg_form_saved_once_open('add_erp_make');
-    pg_request_single_values(array('make_date', 'share_by', 'note'));
 
     $liveform = new liveform('add_erp_make');
     $liveform->add_fields_to_session();
@@ -97,7 +97,7 @@ $liveform = new liveform('add_erp_make');
 $given = array('out' => array(), 'in' => array());
 
 if (!$liveform->field_in_session('make_date')) {
-    $from = is_scalar($_GET['from'] ?? null) ? erp_make((int) $_GET['from']) : null;
+    $from = erp_make(is_scalar($_GET['from'] ?? null) ? (int) $_GET['from'] : 0);
     $date = date('Y-m-d');
 
     if ($from !== null) {
