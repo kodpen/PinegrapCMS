@@ -339,7 +339,9 @@ function ws_assist_job_tools($row, $types)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
-    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_hand_over.php');
+
+    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()));
 }
 
 /**
@@ -2053,8 +2055,14 @@ function ws_assist_start($row, $asker)
             return array('ok' => false, 'error' => lang('Site Settings do not let this record be sent to an outside assistant.'), 'state' => null);
         }
 
+        if ($keeper) {
+            // No more of a customer than its own read_record gives.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+        }
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
-        $brief .= "\n\n" . ws_assist_record_brief($item, ws_ai_record_text((string) $item['record_type'], $fields))
+        $brief .= "\n\n" . ws_assist_record_brief($keeper ? array('title' => (string) ($fields['name'] ?? '')) + $item : $item, ws_ai_record_text((string) $item['record_type'], $fields))
             . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
         $changes_max = max(0, $changes_max - $proposed);
         ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
@@ -2447,6 +2455,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
             return empty($job['trial']) ? ws_keeper_note_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
+
+        case 'hand_over':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_hand_over.php');
+
+            return empty($job['trial']) ? ws_keeper_hand_over_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 

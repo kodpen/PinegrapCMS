@@ -241,6 +241,7 @@ function test_site_keeper_is_nobody_in_a_request()
 function site_keeper_actor_test_outside_gate()
 {
 	return array(
+		'hand_over'           => 'makes a task for a person of the team and changes no record of the site; it refuses by its own checks',
 		'keeper_note'         => 'writes the keeper\'s own notebook, no record of the site, and refuses by its own checks',
 		'load_tools'          => 'names tools the job was given already',
 		'note_for_next_time'  => 'writes the box\'s own notes, no record of the site',

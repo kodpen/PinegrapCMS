@@ -319,7 +319,9 @@ function ws_keeper_made_already($job, $change)
  */
 function ws_keeper_held_more($job, $change, $duty, $now, $last)
 {
-    return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_restore.php');
+
+    return ws_keeper_restore_waits($job, $change) ? 'large' : '';
 }
 
 /**
@@ -412,6 +414,7 @@ function ws_keeper_why_said($why)
         'changed'    => lang('Somebody changed the record after the job read it.'),
         'replaced'   => lang('A person changed what the Site keeper wrote here before, so it only proposes.'),
         'open'       => lang('Somebody has this page open in the editor.'),
+        'large'      => lang('This run has changed many records already, and this change could not be taken back with them, so a person applies it.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
     );
 

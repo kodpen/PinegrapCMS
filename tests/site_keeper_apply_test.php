@@ -71,10 +71,11 @@ function site_keeper_apply_test_why($change, $world = array())
 			function ws_assist_job_settings($job) { return array("outside_texts" => S::$w["switch"]); }
 			function ws_keeper_record_open($change, $types) { return S::$w["open"]; }
 			function ws_keeper_made_already($job, $change) { return S::$w["made"]; }
+			function ws_keeper_held_more() { return S::$w["large"] ? "large" : ""; }
 			function ws_keeper_record_marks($type, $id, $types) { return S::$w["now"]; }');
 	}
 
-	\PgKeeperApplyTest\S::$w = $world + array('refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false,
+	\PgKeeperApplyTest\S::$w = $world + array('refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false, 'large' => false,
 		'duty' => array('key' => 'a'), 'wrote' => array(), 'now' => array('title' => 'm1', 'price' => 'm2'), 'read' => array('page:5' => array('title' => 'm1'), 'product:5' => array('price' => 'm2')));
 
 	return \PgKeeperApplyTest\ws_keeper_apply_why(array('id' => 7, 'run_id' => 3), $change, 1000);
@@ -95,6 +96,7 @@ function test_site_keeper_apply_what_stops_a_change()
 		'words'      => array('outside' => true),
 		'open'       => array('open' => true),
 		'made'       => array('made' => true),
+		'large'      => array('large' => true),
 		'unread'     => array('read' => array()),
 		'changed'    => array('now' => array('title' => 'm9')),
 	) as $why => $world) {
@@ -115,7 +117,7 @@ function test_site_keeper_apply_every_reason_has_its_words()
 	$codes = array_diff(array_unique($found[1]), array('proposes'));
 	sort($codes);
 
-	pg_assert_same(array('assistant', 'changed', 'made', 'open', 'permission', 'replaced', 'stopped', 'trial', 'unread', 'words'), $codes);
+	pg_assert_same(array('assistant', 'changed', 'large', 'made', 'open', 'permission', 'replaced', 'stopped', 'trial', 'unread', 'words'), $codes);
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);

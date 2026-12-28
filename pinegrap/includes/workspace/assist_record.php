@@ -32,7 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_assist_made_thing($thing)
 {
-    $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'), 'schedule' => lang('Scheduled action'), 'bulk' => lang('Records'));
+    $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'), 'schedule' => lang('Scheduled action'), 'bulk' => lang('Records'), 'task' => lang('Task'));
 
     return $things[(string) $thing] ?? lang('Picture');
 }
@@ -75,6 +75,8 @@ function ws_assist_record_tile($kind, $values)
         'ended'       => array('bi-flag', ''),
         'source_read' => array('bi-link-45deg', ''),
         'note'        => array('bi-journal-bookmark', ''),
+        'handed'      => array('bi-person-check', 'violet'),
+        'restore'     => array('bi-shield-check', ''),
         'rule_offered' => array('bi-lightbulb', 'amber'),
         'rule_added'  => array('bi-bookmark-plus', 'teal'),
         'passed'      => array('bi-arrow-left-right', 'amber'),
@@ -451,6 +453,18 @@ function ws_assist_record_sentence($line, $context)
             return array('text' => lang('Job ended'), 'detail' => $detail);
 
         case 'source_read': return ws_assist_record_source_read($values);
+
+        // A large change of the Site keeper (site_keeper_restore.php).
+        case 'restore':
+            return array('text' => lang(array('string' => '{var:1} records changed: from here on only what "Undo this run" can put back', 'vars' => (int) ($values['records'] ?? 0))), 'detail' => array());
+
+        // The Site keeper gave a matter to a person (site_keeper_hand_over.php).
+        case 'handed':
+            $task = ws_task_number((int) ($values['task'] ?? 0));
+
+            return array('text' => !empty($values['again'])
+                ? lang(array('string' => 'A note was added to task {var:1}', 'vars' => $task))
+                : lang(array('string' => 'Handed over to a person as task {var:1}', 'vars' => $task)), 'detail' => array());
 
         case 'note':
         case 'rule_offered':
