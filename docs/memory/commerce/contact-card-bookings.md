@@ -5,7 +5,7 @@ module: contact_bookings
 ---
 
 ## What is the card?
-- `pg_contact_bookings_card()` (`includes/fn/contact_bookings.php`, loaded by `edit_contact.php`), between Order rhythm and Scores. A row: the service (opens Edit Booking), its state, when, with whom.
+- `pg_contact_bookings_card()` (`includes/fn/contact_bookings.php`, loaded by `edit_contact.php`), between Order rhythm and Scores. A row: the service (opens Edit Booking), its state, when, with whom, and the room or device it took, also one kept from customers: two bikes rented for the same hours were two equal rows (#22973). One query more, only when a row took something.
 - Why: the reception looked a customer up and saw their orders and scores, but had to search the agenda month by month for their appointments.
 
 ## Whose bookings are they?

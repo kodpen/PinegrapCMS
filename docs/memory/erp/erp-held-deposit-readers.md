@@ -12,6 +12,7 @@ description: Who reads the mark of a deposit that is to be given back: it covers
 
 ## Where is it named?
 - On a line of its own, per currency, never added to other money: Aging (under the table; "Deposits held" in the file), the ERP Dashboard's overdue accounts ("Deposit held", under "Unallocated"), the Balance card of Edit Account, an open invoice, the reminder and the staff's digest, the late fee panel, the letter, My Invoices (token `__held_deposit`, flag `has_held_deposit`), the invoice's e-mail (the invoice's currency alone).
+- Beside a balance printed alone, with what it is without the deposit (`erp_held_deposit_beside()`): `erp-held-deposit-beside-balance.md`.
 - The Statement of Edit Account, its PDF (`erp-statement-papers-held-deposit.md`) and the letter's movements (`erp_held_deposit_statement()`): the payments, "Total owed, without the deposits", then the deposits, ending on the ledger's balance. What was set against an invoice is a payment there from its day; what was taken back from one has its own line on the day it was taken back ("Deposit of receipt #12 taken back from invoice INV-7"), the amount in the other column and never below 0.
 
 ## Whose is the exchange difference of a deposit given back at another rate? (#21504)

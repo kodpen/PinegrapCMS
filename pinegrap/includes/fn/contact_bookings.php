@@ -40,6 +40,7 @@ function pg_contact_bookings_read($contact_id, $contact, $scope, $user_ids = nul
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
     $email = trim((string) ($contact['email_address'] ?? ''));
     $whose = array();
@@ -70,7 +71,7 @@ function pg_contact_bookings_read($contact_id, $contact, $scope, $user_ids = nul
 
     return (array) db_items(
         "SELECT bookings.id, bookings.service_id, bookings.staff_id, bookings.user_id, bookings.name, bookings.email, bookings.phone,
-            bookings.start_at, bookings.end_at, bookings.status, booking_services.name AS service_name
+            bookings.start_at, bookings.end_at, bookings.status, booking_services.name AS service_name" . pg_booking_row_took_sql() . "
         FROM bookings
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
         WHERE (" . implode(' OR ', $whose) . ") AND (bookings.status <> 'held')" . pg_booking_agenda_scope_sql($scope) . "
@@ -187,10 +188,10 @@ function pg_contact_bookings_split($rows, $now)
 }
 
 /**
- * One booking of the card: its service opens it, its state beside it, when
- * and with whom under it.
+ * One booking of the card: its service opens it, its state beside it, when,
+ * with whom and with which room or device under it.
  *
- * @param array $row
+ * @param array $row resources: the names of what it took, when it took any
  * @param array $staff pg_booking_agenda_staff()
  * @return string HTML
  */
@@ -199,11 +200,12 @@ function pg_contact_bookings_row_html($row, $staff)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 
     $service = trim((string) $row['service_name']);
+    $rooms = (string) ($row['resources'] ?? '');
 
     return '
                                 <div class="pg-list-row"><div class="pg-list-row-main">
                                     <div class="pg-list-row-head pg-list-row-head-wrap"><a class="pg-list-row-title pg-link-body-emphasis" href="edit_booking.php?id=' . (int) $row['id'] . '">' . h(($service !== '') ? $service : '#' . (int) $row['service_id']) . '</a>' . pg_booking_agenda_badge($row['status']) . '</div>
-                                    <div class="pg-list-row-text">' . h(pg_booking_agenda_range($row['start_at'], $row['end_at'], true)) . ' · ' . h(pg_booking_agenda_staff_label($staff, (int) $row['staff_id'])) . '</div>
+                                    <div class="pg-list-row-text">' . h(pg_booking_agenda_range($row['start_at'], $row['end_at'], true)) . ' · ' . h(pg_booking_agenda_staff_label($staff, (int) $row['staff_id'])) . (($rooms !== '') ? ' · ' . h($rooms) : '') . '</div>
                                 </div></div>';
 }
 
@@ -295,7 +297,7 @@ function pg_contact_bookings_card($contact_id, $contact, $user, $user_ids = null
     $rows = pg_contact_bookings_read($contact_id, $contact, $scope, $user_ids);
     $more = (count($rows) > PG_CONTACT_BOOKINGS_READ);
     $rows = array_slice($rows, 0, PG_CONTACT_BOOKINGS_READ);
-    $rows = pg_contact_bookings_own($rows, $contact_id, pg_contact_bookings_contact_ids($rows));
+    $rows = pg_booking_rows_took(pg_contact_bookings_own($rows, $contact_id, pg_contact_bookings_contact_ids($rows)));
 
     return pg_contact_bookings_card_html($rows, pg_booking_agenda_staff(), time(), $scope !== null, $more);
 }

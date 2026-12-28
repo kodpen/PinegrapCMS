@@ -2392,6 +2392,7 @@ function local_sale_render_ledger($user)
     $balance = (int) $statement['closing'];
     $balance_class = ($balance > 0) ? 'fg-success' : (($balance < 0) ? 'fg-danger' : 'fg-secondary');
     $balance_side = ($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : lang('No balance'));
+    $deposit = erp_held_deposit_beside(array($account_id => $balance))[$account_id] ?? '';
 
     $term = (int) $account['payment_days'];
     $facts = '<dt>' . h(function_exists('erp_tax_id_label') ? erp_tax_id_label((string) ($account['country_code'] ?? '')) : lang('VKN / TCKN')) . '</dt><dd>' . ((trim((string) $account['tax_number']) !== '') ? h($account['tax_number']) : '<span class="fg-secondary">—</span>') . '</dd>';
@@ -2419,6 +2420,7 @@ function local_sale_render_ledger($user)
         . '<button type="button" class="btn btn-sm btn-text theme-secondary no-submit" data-sale-ledger="' . $account_id . '"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . lang('Account summary') . '</button></div>'
         . '<div class="card-body">'
         . '<div class="pg-sale-balance"><b class="' . $balance_class . '">' . h(erp_money_out(abs($balance))) . '</b><span class="fg-secondary">' . h($balance_side) . '</span></div>'
+        . (($deposit !== '') ? '<p class="small mb-4">' . h($deposit) . '</p>' : '')
         . '<dl class="pg-sale-facts">' . $facts . '</dl>' . $warning
         . '</div></div>';
 }
