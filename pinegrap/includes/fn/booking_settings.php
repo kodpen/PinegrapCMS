@@ -1297,9 +1297,33 @@ function pg_booking_settings_remove_staff($user_id)
 }
 
 /**
+ * The days a booking touches, each with the part of it that lies there: one
+ * that runs over midnight has two, one that ends exactly at midnight is not
+ * on the next. Pure.
+ *
+ * @param array        $row  start_at, end_at
+ * @param DateTimeZone $zone
+ * @return array 'YYYY-MM-DD' => [start, end]
+ */
+function pg_booking_settings_day_parts($row, $zone)
+{
+    $parts = array();
+    $at = (int) $row['start_at'];
+
+    do {
+        $day = (new DateTime('@' . $at))->setTimezone($zone)->format('Y-m-d');
+        $end = pg_booking_wall_time($day, '24:00', $zone);
+        $parts[$day] = array($at, min($end, (int) $row['end_at']));
+        $at = $end;
+    } while ($at < (int) $row['end_at']);
+
+    return $parts;
+}
+
+/**
  * How many of a staff member's bookings do not fit the dated exceptions a
- * save brings: those on a day whose exception is new or changed that do not
- * lie inside one of its ranges (none on a day off). Pure.
+ * save brings: those with a part on a day whose exception is new or changed
+ * that does not lie inside one of its ranges (none on a day off). Pure.
  *
  * @param array        $rows   bookings with start_at, end_at
  * @param mixed        $before stored exceptions
@@ -1314,20 +1338,22 @@ function pg_booking_settings_time_off_conflicts($rows, $before, $after, $zone)
     $count = 0;
 
     foreach ((array) $rows as $row) {
-        $day = (new DateTime('@' . (int) $row['start_at']))->setTimezone($zone)->format('Y-m-d');
+        foreach (pg_booking_settings_day_parts($row, $zone) as $day => $part) {
+            if (!isset($after[$day]) || (isset($before[$day]) && ($before[$day] === $after[$day]))) {
+                continue;
+            }
 
-        if (!isset($after[$day]) || (isset($before[$day]) && ($before[$day] === $after[$day]))) {
-            continue;
+            $fits = false;
+
+            foreach ($after[$day] as $range) {
+                $fits = $fits || (($part[0] >= pg_booking_wall_time($day, $range[0], $zone)) && ($part[1] <= pg_booking_wall_time($day, $range[1], $zone)));
+            }
+
+            if (!$fits) {
+                $count++;
+                break;
+            }
         }
-
-        $fits = false;
-
-        foreach ($after[$day] as $range) {
-            $fits = $fits || (((int) $row['start_at'] >= pg_booking_wall_time($day, $range[0], $zone))
-                && ((int) $row['end_at'] <= pg_booking_wall_time($day, $range[1], $zone)));
-        }
-
-        $count += $fits ? 0 : 1;
     }
 
     return $count;
@@ -1368,10 +1394,11 @@ function pg_booking_settings_leave_bookings($rows, $exceptions, $kind, $from, $t
     $found = array('count' => 0, 'first' => 0);
 
     foreach ((array) $rows as $row) {
-        $day = (new DateTime('@' . (int) $row['start_at']))->setTimezone($zone)->format('Y-m-d');
+        $off = array_filter(array_keys(pg_booking_settings_day_parts($row, $zone)), function ($day) use ($from, $to, $worked) {
+            return ($day >= $from) && ($day <= $to) && !isset($worked[$day]);
+        });
 
-        if (($day < $from) || ($day > $to) || isset($worked[$day])
-            || (pg_booking_settings_time_off_conflicts(array($row), array(), array($day => array()), $zone) === 0)) {
+        if (!$off) {
             continue;
         }
 
