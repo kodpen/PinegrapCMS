@@ -2501,7 +2501,7 @@ function ws_ai_holds_answer($name, $result)
     $makes = preg_match('/^(?:propose|draft)_/', $name)
         || (in_array($name, ws_assistant_abilities()['design'], true) && !preg_match('/^(?:read|find)_/', $name));
 
-    if (!$page && !$makes && !in_array($name, array_merge(array('ask_page_design', 'draw_3d', 'change_canvas', 'check_design'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
+    if (!$page && !$makes && !in_array($name, array_merge(array('ask_page_design', 'write_translation', 'mark_checks', 'draw_3d', 'change_canvas', 'check_design'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
         return false;
     }
 

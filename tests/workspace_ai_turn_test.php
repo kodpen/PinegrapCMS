@@ -102,8 +102,8 @@ function test_workspace_ai_turn_every_proposing_tool_holds()
 
 	// Writes at once, or only reads and asks: no proposal of theirs is told.
 	$others = array_merge(array('answer', 'fail', 'match_product_pictures', 'add_task_note', 'remember', 'correct_memory', 'forget_memory', 'fill_screen',
-		'ask_person', 'ask_to_watch_screen', 'ask_question', 'send_voice_message', 'console_run', 'draw_picture', 'make_video', 'write_document', 'write_translation',
-		'note_for_next_time', 'keeper_note', 'mark_checks'), ws_ai_channel_tool_names());
+		'ask_person', 'ask_to_watch_screen', 'ask_question', 'send_voice_message', 'console_run', 'draw_picture', 'make_video', 'write_document',
+		'note_for_next_time', 'keeper_note'), ws_ai_channel_tool_names());
 	$holding = array();
 
 	foreach (array_unique(array_merge(ws_ai_tool_names(), ...array_values(ws_assistant_abilities()))) as $name) {
@@ -117,7 +117,7 @@ function test_workspace_ai_turn_every_proposing_tool_holds()
 		pg_assert_false(ws_ai_holds_answer($name, array('ok' => true)), $name . ' kept');
 	}
 
-	foreach (array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_flow', 'propose_scheduled_action', 'propose_record', 'propose_page', 'draft_post', 'draft_feedback', 'ask_page_design', 'place_component') as $name) {
+	foreach (array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_flow', 'propose_scheduled_action', 'propose_record', 'propose_page', 'draft_post', 'draft_feedback', 'ask_page_design', 'write_translation', 'mark_checks', 'place_component') as $name) {
 		pg_assert_true(in_array($name, $holding, true), $name . ' is walked');
 	}
 }
