@@ -75,7 +75,8 @@ function test_site_keeper_seen_passes_a_refused_address_over()
 {
 	$out = site_keeper_seen_test_run(<<<'PHP'
 $refuses = array('a@shop'); $out['sent'] = array($send(), $to());
-$refuses = array('c@shop'); $out['later'] = array($look(120), $left(), $look(14), $to()); $refuses = array(); $out['again'] = array($look(1), $to());
+$refuses = array('c@shop', 'root@shop'); $out['later'] = array($look(120), $left(), $look(14), $to()); $refuses = array(); $out['again'] = array($look(1), $to());
+$look(120); $to(); $refuses = array('b@shop'); $send(); $to(); $out['over'] = array($look(120), $to());
 $refuses = array('a@shop', 'b@shop', 'c@shop'); $out['none'] = array($send(), $left());
 PHP
 	);
@@ -83,7 +84,20 @@ PHP
 	pg_assert_same(array(true, array('b@shop')), $out['sent']);
 	pg_assert_same(array(0, 1, 0, array()), $out['later']);
 	pg_assert_same(array(1, array('c@shop')), $out['again'], 'a quarter of an hour on');
+	pg_assert_same(array(1, array('c@shop')), $out['over'], 'one that is refused later does not hold it up');
 	pg_assert_same(array(false, 1), $out['none'], 'a mail nobody took does not wait to be seen');
+}
+
+// The last address refused for good: the administrators still hear of it.
+function test_site_keeper_seen_reaches_the_administrators_past_a_refused_address()
+{
+	$out = site_keeper_seen_test_run(<<<'PHP'
+$keeper['to'] = array('a@shop', 'c@shop'); $refuses = array('c@shop');
+$send(); $to(); $out['past'] = array($look(120), $to(), $left());
+PHP
+	);
+
+	pg_assert_same(array(1, array('b@shop,root@shop'), 0), $out['past']);
 }
 
 function test_site_keeper_seen_puts_a_deputy_first()

@@ -6,8 +6,9 @@ module: site_keeper_heartbeat
 
 ## Who gets a mail sent at once?
 - The first address of "Report to" that the mail server takes. Unseen after 120 minutes (15 to 2,880, a setting) it goes to the next one, in order, and at last once to every administrator not told yet (`ws_keeper_seen_look()`, every ten minutes). The summary still goes to all.
+- It has an end: each address gets it once, the administrators once, then it is forgotten, seen or not. An address the mail server refuses is passed over at each step; where it takes none at all, it is tried again every quarter of an hour.
 - "Away until <day>" puts a deputy, one of those addresses, first through that day.
-- Kept in one row of `config_text` (`ws_site_keeper_seen`): codes and numbers, at most 30 mails, no customer's data.
+- Kept in one row of `config_text` (`ws_site_keeper_seen`): codes and numbers, at most 30 mails, no customer's data. The row goes with what a removed keeper leaves (`site-keeper-removed.md`).
 
 ## How is it seen?
 - Coordinator (2026-12-27): nothing acts from the mail. Its link opens the panel with `keeper_seen=<mark>`; the screen calls `ws_keeper_seen_mark($viewer, $mark)`, which takes it from an administrator alone.

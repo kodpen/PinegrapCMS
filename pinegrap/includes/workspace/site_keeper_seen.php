@@ -135,9 +135,10 @@ function ws_keeper_seen_send($keeper, $lines, $duty, $trial, $now)
 }
 
 /**
- * Sends each mail nobody has seen in time one step further. The step is
- * written before the mail goes, so of two jobs at once one sends it, and
- * taken back where no mail server took it.
+ * Sends each mail nobody has seen in time one step further: to the next
+ * address that the mail server takes, else once to the administrators. It is
+ * claimed before it goes, so of two jobs at once one sends it. Where nobody
+ * at all took it, it is tried again after a quarter of an hour.
  *
  * @param array $keeper ws_site_keeper()
  * @param int   $now
@@ -155,41 +156,60 @@ function ws_keeper_seen_look($keeper, $now)
             continue;
         }
 
-        $next = array_values(array_diff(ws_keeper_seen_order(ws_keeper_report_to($keeper), $row['away'], $now), $mail['told']));
-        $everybody = !$next;
-        $next = $everybody ? array_values(array_diff(ws_keeper_seen_administrators(), $mail['told'])) : array($next[0]);
-        $before = ws_keeper_seen_change($keeper['id'], function ($now_kept) use ($mark, $mail, $next, $everybody, $now) {
-            if (($now_kept['mails'][$mark] ?? null) !== $mail) {
-                return $now_kept;
-            }
+        // What becomes of it, null for its end; one seen meanwhile stays gone.
+        $keep = function ($next, $was = null) use ($keeper, $mark) {
+            return ws_keeper_seen_change($keeper['id'], function ($row) use ($mark, $next, $was) {
+                if (!isset($row['mails'][$mark]) || (($was !== null) && ($row['mails'][$mark] !== $was))) {
+                    return $row;
+                }
 
-            if ($everybody) {
-                unset($now_kept['mails'][$mark]);
-            } else {
-                $now_kept['mails'][$mark] = array('last' => (int) $now, 'told' => array_merge($mail['told'], $next)) + $mail;
-            }
+                if ($next === null) {
+                    unset($row['mails'][$mark]);
+                } else {
+                    $row['mails'][$mark] = $next;
+                }
 
-            return $now_kept;
-        });
+                return $row;
+            });
+        };
+        $before = $keep(array('last' => (int) $now) + $mail, $mail);
 
         // Seen, or taken by another job, in this moment.
-        if (!$before || (($before['mails'][$mark] ?? null) !== $mail) || !$next) {
+        if (!$before || (($before['mails'][$mark] ?? null) !== $mail)) {
             continue;
         }
 
-        $build = ws_keeper_matter_mail($mail['lines'], (string) $mail['duty'], !empty($mail['trial']), $everybody ? '' : $mark);
-        $done = $everybody ? ws_keeper_report_deliver($next, $build) : ws_keeper_report_send($keeper, $build, $next[0]);
+        $told = $mail['told'];
+        $build = ws_keeper_matter_mail($mail['lines'], (string) $mail['duty'], !empty($mail['trial']), $mark);
+        $done = array('sent' => false);
+
+        foreach (array_diff(ws_keeper_seen_order(ws_keeper_report_to($keeper), $row['away'], $now), $told) as $address) {
+            $told[] = $address;
+            $done = ws_keeper_report_send($keeper, $build, $address);
+
+            if ($done['sent']) {
+                break;
+            }
+        }
 
         if ($done['sent']) {
+            $keep(array('last' => (int) $now, 'told' => $told) + $mail);
             $sent++;
-        } else {
-            ws_keeper_seen_change($keeper['id'], function ($now_kept) use ($mark, $mail, $row, $now) {
-                // Tried again after a quarter of an hour.
-                $now_kept['mails'][$mark] = array('last' => (int) $now - $row['wait'] * 60 + 900) + $mail;
-
-                return $now_kept;
-            });
+            continue;
         }
+
+        $last = array_values(array_diff(ws_keeper_seen_administrators(), $told));
+        $done = $last ? ws_keeper_report_deliver($last, ws_keeper_matter_mail($mail['lines'], (string) $mail['duty'], !empty($mail['trial']))) : $done;
+
+        if ($done['sent'] || (!$last && ($told === $mail['told']))) {
+            $keep(null);
+            $sent += $done['sent'] ? 1 : 0;
+            continue;
+        }
+
+        // The mail server took none: the others wait for the next look too.
+        $keep(array('last' => (int) $now - $row['wait'] * 60 + 900) + $mail);
+        break;
     }
 
     return $sent;
