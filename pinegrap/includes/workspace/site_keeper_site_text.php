@@ -127,10 +127,12 @@ function ws_keeper_app_spans()
 /**
  * Which records of forms are inside, everything read anew.
  *
- * @param int[] $ids forms.id
+ * @param int[] $ids    forms.id
+ * @param bool  $titles for titles alone: what this keeper made counts too where
+ *                      it is a draft or was written after a reading from outside
  * @return array id => true
  */
-function ws_keeper_site_texts($ids)
+function ws_keeper_site_texts($ids, $titles = false)
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
     $keeper = ws_site_keeper();
@@ -149,14 +151,19 @@ function ws_keeper_site_texts($ids)
     $staff = $people ? array_fill_keys(array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_role < 3 AND user_id IN (" . implode(',', $people) . ")")), true) : array();
     $entries = array();
     $clean = array();
+    $made = array();
 
-    foreach ((array) db_items("SELECT record_id, status, requested_by, decided_at, snapshot, assist_job_id FROM ws_ai_changes
+    foreach ((array) db_items("SELECT record_id, record_type, status, requested_by, decided_at, snapshot, assist_job_id FROM ws_ai_changes
         WHERE record_type IN ('record_new', 'form') AND record_id IN (" . $in . ") AND status IN ('applied', 'applying', 'undone') ORDER BY id DESC") as $entry) {
         $job_id = (int) $entry['assist_job_id'];
 
         if (!isset($clean[$job_id])) {
             $job = ($job_id > 0) ? ws_assist_job($job_id) : null;
-            $clean[$job_id] = $job && ws_keeper_job_is($job) && empty($job['trial']) && !ws_outside_words_read($job);
+            $clean[$job_id] = $job && ws_keeper_job_is($job) && empty($job['trial']) && ($titles || !ws_outside_words_read($job));
+        }
+
+        if ($titles && $clean[$job_id] && ((string) $entry['record_type'] === 'record_new')) {
+            $made[(int) $entry['record_id']] = true;
         }
 
         $entries[(int) $entry['record_id']][] = array('clean' => $clean[$job_id]) + $entry;
@@ -178,6 +185,7 @@ function ws_keeper_site_texts($ids)
 
     foreach ($records as $record) {
         $id = (int) $record['id'];
+        $record['complete'] = isset($made[$id]) ? 1 : $record['complete'];
 
         if (ws_keeper_site_text_holds(array('record' => $record, 'staff' => $staff, 'entries' => $entries[$id] ?? array(), 'foreign' => $foreign[$id] ?? 0,
             'rows' => isset($entries[$id]) ? ws_keeper_own_rows($id) : array(), 'apps' => $apps, 'since' => $keeper['created_at']))) {
@@ -225,6 +233,19 @@ function ws_keeper_site_rows($rows)
 }
 
 /**
+ * ws_keeper_site_rows() without the descriptions.
+ *
+ * @param array[] $rows
+ * @return array[]
+ */
+function ws_keeper_site_titles($rows)
+{
+    return array_map(function ($row) {
+        return array('description' => '') + $row;
+    }, ws_keeper_site_rows($rows));
+}
+
+/**
  * Is a run one whose clean reading is worth keeping: a duty of the keeper that
  * may write something by itself, no words from outside yet, and no person's
  * switch that lets it write after them?
@@ -266,7 +287,17 @@ function ws_keeper_site_read($job, $name, &$args)
         return ws_keeper_run_clean($job) && isset(ws_keeper_site_texts(array($id))[$id]);
     }
 
-    if ((($name !== 'find_post_homes') && (($name !== 'read_site') || ($word('kind') !== 'site_content'))) || !ws_keeper_run_clean($job)) {
+    if (($name !== 'find_post_homes') && (($name !== 'read_site') || ($word('kind') !== 'site_content'))) {
+        return false;
+    }
+
+    $clean = ws_keeper_run_clean($job);
+
+    if (!$clean) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+    }
+
+    if (!$clean && (!in_array($name, ws_keeper_after_web_named(), true) || !ws_keeper_after_web_open($job))) {
         return false;
     }
 
@@ -278,7 +309,8 @@ function ws_keeper_site_read($job, $name, &$args)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
-    pg_site_content_narrow('ws_keeper_site_rows');
+    // After a listed source, titles and addresses alone.
+    pg_site_content_narrow($clean ? 'ws_keeper_site_rows' : 'ws_keeper_site_titles');
 
     return true;
 }

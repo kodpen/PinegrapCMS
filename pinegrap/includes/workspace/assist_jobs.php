@@ -2212,6 +2212,14 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     // What it is about to read may be words from outside (outside_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
+    // Its duty's articles by title, where their text would take a right away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+    $articles = pg_user_id_is_keeper($job['actor_id']) ? ws_keeper_after_web_articles($job, $name, (array) $args) : null;
+
+    if ($articles !== null) {
+        return $articles;
+    }
+
     if (ws_outside_words_tool($name, (array) $args)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
 
@@ -2219,7 +2227,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
         // What the Site keeper itself wrote, or only staff did, is not from outside.
         if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
-            ws_outside_words_mark($job, !ws_keeper_after_web_reads($job, $name, (array) $args));
+            $listed = ws_keeper_after_web_reads($job, $name, (array) $args);
+            ws_outside_words_mark($job, !$listed, $listed && (($args['source'] ?? '') === 'list'));
         }
     }
 
