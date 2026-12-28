@@ -325,7 +325,39 @@ function test_site_keeper_allowance_pauses_a_failing_duty()
 	pg_assert_same(1, count($out['mails']));
 	pg_assert_same(1, $out['marks']['failed']['b']);
 	pg_assert_same(array('a'), array_keys($out['marks']['paused']));
-	pg_assert_same(array('failed' => array(), 'paused' => array()), $out['other']);
+	pg_assert_same(array('failed' => array(), 'paused' => array(), 'by' => array()), $out['other']);
+	pg_assert_same(array(), $out['marks']['by'], 'no person paused it');
+}
+
+// A person's pause of one duty: a run at work stops at its next step, which
+// is no failure; another duty goes on; "Go on" takes the whole mark back.
+function test_site_keeper_allowance_a_person_pauses_one_duty()
+{
+	$out = site_keeper_allowance_test_run('
+		quota(10000000, 0, time() + 90000);
+		$admin = array("id" => 7, "role" => 0, "member" => true);
+		function ws_flows_ready() { return false; }
+		function ws_keeper_plan($plan) { return $plan; }
+		function ws_keeper_plan_duty($plan, $key) { foreach ($plan["duties"] as $duty) { if ($duty["key"] === $key) { return $duty; } } }
+		eval(preg_replace("/require_once\\(PG_FUNCTIONS_DIR \\. .\\/includes\\/workspace\\/site_keeper_plan\\.php.\\);/", "", str_replace("function ws_keeper_duty_pause(", "function pause(", pg_test_function_text("includes/workspace/site_keeper_allowance.php", "ws_keeper_duty_pause"))));
+		keeper(array("permission" => json_encode(array("v" => 1, "allowed" => array("duties" => array(array("key" => "a"), array("key" => "b")))))));
+		$a = ws_assist_job(job(time(), 10)); $b = ws_assist_job(job(time(), 10, array("node_id" => "d_b")));
+		$out["before"] = ws_keeper_job_stop($a, 0, time());
+		$out["refused"] = array(pause(array("id" => 8, "role" => 2, "member" => true), "a", 50)["ok"], pause($admin, "none", 50)["ok"], ws_keeper_stops(3)["stops"]["paused"]);
+		$out["pause"] = array(pause($admin, "a", 50), pause($admin, "a", 60)["ok"], ws_keeper_stops(3)["stops"]);
+		$out["run"] = array(ws_keeper_job_stop($a, 0, time()), ws_keeper_job_stop($b, 0, time()), ws_keeper_run_failed("done", "duty_held", 9), ws_assist_card_stop_reason(ws_assist_log_lines(ws_assist_job($a["id"])["log"])));
+		$out["on"] = array(ws_keeper_duty_resume($admin, "a", 70)["ok"], ws_keeper_stops(3)["stops"], ws_keeper_job_stop($a, 0, time()));');
+
+	if ($out === null) {
+		return;
+	}
+
+	$none = array('failed' => array(), 'paused' => array(), 'by' => array());
+	pg_assert_same('', $out['before']);
+	pg_assert_same(array(false, false, array()), $out['refused'], 'an administrator alone, and a duty that is allowed');
+	pg_assert_same(array(array('ok' => true, 'error' => ''), false, array('failed' => array(), 'paused' => array('a' => 50), 'by' => array('a' => 7))), $out['pause']);
+	pg_assert_same(array('duty_held', '', null, 'A person paused this duty.'), $out['run']);
+	pg_assert_same(array(true, $none, ''), $out['on']);
 }
 
 // A run cut by a ceiling, whichever of the three, failed only when it opened
