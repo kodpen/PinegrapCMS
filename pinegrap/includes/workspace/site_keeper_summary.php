@@ -102,7 +102,7 @@ function ws_keeper_figures($actor, $from, $to)
         $why = 'cut';
 
         foreach (ws_assist_log_lines((string) $row['log']) as $line) {
-            $why = ($line['kind'] === 'stopped') ? (string) ($line['values']['why'] ?? 'cut') : $why;
+            $why = ($line['kind'] === 'stopped') ? (string) ($line['values']['why'] ?? 'cut') . (isset($line['values']['of']) ? ':' . $line['values']['of'] : '') : $why;
         }
 
         $out[$key]['reasons'][$why] = ($out[$key]['reasons'][$why] ?? 0) + 1;
@@ -166,7 +166,7 @@ function ws_keeper_month($keeper, $actor, $zone, $now)
 /**
  * Why something was not done, from its code. Pure but for lang().
  *
- * @param string $code
+ * @param string $code  a ceiling of records or calls names itself: "ceiling:records"
  * @return string
  */
 function ws_keeper_reason($code)
@@ -182,7 +182,9 @@ function ws_keeper_reason($code)
     );
 
     // The work card says the others: time, changes, tokens, budget, steps...
-    return $own[$code] ?? rtrim(ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => array('why' => $code)))), '.');
+    list($why, $of) = explode(':', (string) $code . ':');
+
+    return $own[$code] ?? rtrim(ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => array('why' => $why, 'of' => $of)))), '.');
 }
 
 /**
@@ -234,6 +236,10 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
 
         if (!empty($did['mends'])) {
             $lines[] = lang(array('string' => 'Mends looked back at: {var:1} helped, {var:2} did not', 'vars' => array(pg_format_number($did['mends']['helped'] ?? 0, 0), pg_format_number($did['mends']['not_helped'] ?? 0, 0))));
+        }
+
+        if (!empty($did['stuck'])) {
+            $lines[] = $did['stuck'];
         }
 
         $reasons = array();
@@ -371,6 +377,8 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $figures = ws_keeper_figures($actor, $from, $now);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
     $figures = ws_keeper_made_into($figures, $from, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+    $figures = ws_keeper_stuck_into($figures, ws_keeper_cut_twice($actor, $now));
     $names = ws_keeper_report_names($keeper, $figures);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
     $figures = ws_keeper_worth_into($figures, ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now));

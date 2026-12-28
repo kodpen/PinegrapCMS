@@ -534,19 +534,9 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
  */
 function ws_keeper_job_cut($job_id)
 {
-    $cut = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
 
-    foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'")) as $line) {
-        if ((string) $line['kind'] === 'stopped') {
-            $cut = (array) $line['values'];
-
-            if (isset($cut['looked'])) {
-                break;
-            }
-        }
-    }
-
-    return $cut;
+    return ws_keeper_cut_of(ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'")));
 }
 
 /**
@@ -586,28 +576,11 @@ function ws_keeper_cut_said($cut)
     $why = (($cut['why'] ?? '') === 'ceiling') ? (($of === 'records') ? lang(array('string' => 'It stopped at its ceiling of {var:1} opened records.', 'vars' => $figure('ceiling')))
         : (($of === 'calls') ? lang(array('string' => 'It stopped at its ceiling of {var:1} tool calls.', 'vars' => $figure('ceiling')))
         : lang(array('string' => 'It stopped at its ceiling of {var:1} tokens; it had spent {var:2}.', 'vars' => array($figure('ceiling'), $figure('spent'))))))
-        : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut)));
+        : (((($cut['why'] ?? '') === 'steps') && isset($cut['ceiling'])) ? lang(array('string' => 'It stopped at its ceiling of {var:1} turns.', 'vars' => $figure('ceiling')))
+        : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut))));
 
     return $why . ' ' . (((int) ($cut['looked'] ?? 0) < 1) ? lang('It had opened no record yet.')
         : lang(array('string' => 'Records it had opened: {var:1}, the last one “{var:2}”. Changes it proposed: {var:3}.', 'vars' => array($figure('looked'), (string) $cut['title'], $figure('changes')))));
-}
-
-/**
- * Where a duty's last run stood, when it was cut: what the next wake goes on
- * from.
- *
- * @param string $key the duty's key
- * @return array|null ws_keeper_stood() with why and ended_at; null when its
- *                    last run ended by itself
- */
-function ws_keeper_stood_last($key)
-{
-    $job = db_item("SELECT id, finished_at FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND node_id = '" . e('d_' . $key) . "'
-        AND trial = 0 AND finished_at > 0 ORDER BY id DESC LIMIT 1");
-
-    $cut = is_array($job) ? ws_keeper_job_cut($job['id']) : array();
-
-    return isset($cut['looked']) ? array('ended_at' => (int) $job['finished_at']) + $cut : null;
 }
 
 // ----------------------------------------------------------------------------
@@ -701,11 +674,11 @@ function ws_keeper_run_failed($state, $why, $job_id, $outside = false)
         return null;
     }
 
-    return ((string) $state === 'failed') || ($outside && ((string) $why === 'time')) || (((string) $why === 'ceiling') && ws_keeper_cut_failed($job_id));
+    return ((string) $state === 'failed') || ($outside && ((string) $why === 'time')) || (in_array((string) $why, array('ceiling', 'steps'), true) && ws_keeper_cut_failed($job_id));
 }
 
 /**
- * Whether a run cut by its own ceiling, of tokens, records or tool calls,
+ * Whether a run cut by its own ceiling, of tokens, records, tool calls or turns,
  * counts as a failure of its duty: only when it did not move on.
  *
  * @param int $job_id its job
@@ -755,7 +728,7 @@ function ws_keeper_run_ended($run, $state, $now)
         // The third one in a row is told with the pause below.
         if ($failed && $marks && !isset($marks['after']['paused'][$key])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
-            ws_keeper_failure_told($key, $job_id, $why === 'ceiling', $now);
+            ws_keeper_failure_told($key, $job_id, in_array($why, array('ceiling', 'steps'), true), $now);
         }
 
         return;

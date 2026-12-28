@@ -306,11 +306,13 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 		$out["under"] = $ends(job(time(), 59999, $set));
 		$id = job(time(), 60000, $set + array("finished_at" => 5));
 		foreach (array(array("page", 4, "Home"), array("page", 9, "About")) as $n => $item) { db_q("INSERT INTO ws_assist_items (job_id, record_type, record_id, title, position) VALUES (?, ?, ?, ?, ?)", array_merge(array($id), $item, array($n))); }
-		$out["over"] = $ends($id); $out["said"] = $delivered; $out["stood"] = ws_keeper_stood_last("a");
+		$out["over"] = $ends($id); $out["said"] = $delivered; $out["stood"] = array("ended_at" => (int) ws_assist_job($id)["finished_at"]) + ws_keeper_job_cut($id);
 		$out["person"] = array($ends(job(time(), 60000, array("actor_id" => 7) + $set)), $ends(job(time(), 900000, array("actor_id" => 7))));
+		$delivered = array(); $id = job(time(), 10, $set); $out["turns"] = array($ends($id, 11), $delivered, ws_keeper_job_cut($id)); $out["turns"][] = ws_keeper_cut_said($out["turns"][2]);
+		$id = job(time(), 10, array("actor_id" => 7) + $set); $ends($id, 11); $out["turns"][] = ws_keeper_job_cut($id);
 		job(time(), 200000); $id = job(time(), 10, $set); $delivered = array();
 		$out["share"] = array($ends($id, 0), $delivered, ws_assist_log_lines(ws_assist_job($id)["log"])[0]["values"]["why"]);
-		$out["last"] = ws_keeper_stood_last("b");');
+');
 
 	if ($out === null) {
 		return;
@@ -321,7 +323,8 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 	pg_assert_same(array('ended_at' => 5, 'why' => 'ceiling', 'ceiling' => 60000, 'spent' => 60000, 'looked' => 2, 'changes' => 2, 'at' => 'page:9', 'title' => 'About'), $out['stood']);
 	pg_assert_same(array(true, false), $out['person'], 'a person\'s box keeps its own budget, and none is none');
 	pg_assert_same(array(true, array(array('The Site keeper used its share of the day\'s tokens. It had opened no record yet.', 2)), 'share'), $out['share']);
-	pg_assert_same(null, $out['last']);
+	$stood = array('why' => 'steps', 'ceiling' => 12, 'looked' => 0, 'changes' => 2, 'at' => '', 'title' => '');
+	pg_assert_same(array(false, array(), $stood, 'It stopped at its ceiling of 12 turns. It had opened no record yet.', array('why' => 'steps')), $out['turns'], 'at its last turn it still writes its answer, and its record keeps where it stood; a person\'s job as before');
 }
 
 function test_site_keeper_allowance_only_its_own_ceiling_is_a_failure()
@@ -544,7 +547,7 @@ function test_site_keeper_allowance_a_pause_in_a_turn_is_the_reason()
 	require_once(__DIR__ . '/helpers/php_run.php');
 	$script = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
-$stop = 'paused'; $sql = array(); $log = array(); $settled = 0; $spent = false;
+$stop = 'paused'; $cut = array('why' => 'paused', 'looked' => 0); $sql = array(); $log = array(); $settled = 0; $spent = false;
 function e($text) { return $text; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function db($sql) { $GLOBALS['sql'][] = $sql; }
@@ -562,15 +565,19 @@ function ws_assist_told_kind($reason) { return 'x'; }
 function ws_assist_log_lines($text) { return array(); }
 function ws_assist_config_change($id, $change) {}
 function ws_keeper_job_stop($job, $changes, $now) { if ($GLOBALS['stop'] !== '') { $GLOBALS['log'][] = 'stopped'; } return $GLOBALS['stop']; }
-function ws_keeper_job_cut($id) { return array('why' => 'paused', 'looked' => 0); }
-function ws_keeper_cut_said($cut) { return 'The Site keeper was paused.'; }
+function ws_keeper_job_cut($id) { return $GLOBALS['cut']; }
+function ws_keeper_cut_line($job, $values) { return $values; }
+function ws_keeper_cut_said($cut) { return ($cut['why'] === 'steps') ? 'Out of turns.' : 'The Site keeper was paused.'; }
 function ws_assist_job_settle($id) { $GLOBALS['settled']++; }
 PHP;
 	$script .= "\n" . preg_replace('/^\s*require_once\([^;]*\);$/m', '', pg_test_function_source('ws_assist_request_failed')) . "\n" . <<<'PHP'
 $row = array('assist_job_id' => 7, 'agent' => 'ai');
 ws_assist_request_failed($row, 'The person who asked is no longer a member of the workspace.');
 $out = array('paused' => array(implode($sql), $log, $settled));
-$stop = ''; $sql = array(); $log = array();
+$stop = ''; $cut = array('why' => 'steps', 'looked' => 9); $sql = array(); $log = array();
+ws_assist_request_failed($row, 'Nova could not finish the answer.');
+$out['turns'] = array(implode($sql), $log); $settled--;
+$cut = array(); $sql = array(); $log = array();
 ws_assist_request_failed($row, 'No answer.');
 $out['failed'] = array(implode($sql), $log, $settled);
 $spent = true; $stop = 'share'; $sql = array(); $log = array();
@@ -583,6 +590,8 @@ PHP;
 	pg_assert_same(false, isset($out['error']), substr((string) ($out['error'] ?? ''), 0, 600));
 	pg_assert_contains('The Site keeper was paused.', $out['paused'][0]);
 	pg_assert_same(array(array('stopped'), 1), array_slice($out['paused'], 1), 'one line says why, and the job ends');
+	pg_assert_contains('Out of turns.', $out['turns'][0], 'not what the last turn lacked');
+	pg_assert_same(array(), $out['turns'][1], 'it did not fail');
 	pg_assert_contains('No answer.', $out['failed'][0]);
 	pg_assert_same(array(array('failed'), 2), array_slice($out['failed'], 1));
 	pg_assert_contains('No tokens.', $out['spent'][0]);
