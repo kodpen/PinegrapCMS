@@ -562,6 +562,12 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
 
     $given = is_array($result) && empty($result['error']);
 
+    if ($given) {
+        // Titles and descriptions only where staff wrote them.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+        $result = ws_keeper_words_given(ws_assist_job($job_id), $name, (array) $args, $result);
+    }
+
     // A draft of somebody else on the subject stops nothing, and is named.
     if ($given) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
