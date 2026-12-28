@@ -5321,9 +5321,11 @@ function ws_ai_author_words($kind, $name, $detail = '')
  * @param string $more  how the reader reads the messages left out
  * @param string|null $rest read_channel's own answer: '' or the part asked for
  *                          (ws_ai_answer_channel()); null for a briefing
+ * @param int[] $from  by reference: added to, the channels the forwarded
+ *                     copies in the text came from
  * @return string
  */
-function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budget = 0, $more = 'read_channel reads them', $rest = null)
+function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budget = 0, $more = 'read_channel reads them', $rest = null, &$from = array())
 {
     $limit = max(1, min(100, (int) $limit));
     $per = max(100, (int) $per);
@@ -5377,6 +5379,7 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     $mail = function_exists('ws_mail_items_map') ? ws_mail_items_map(array_merge($rows, $decided)) : array();
 
     $out = array();
+    $marked = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
     $out[] = 'Channel: #' . $channel['name'] . ' (' . ws_ai_public_told($channel) . ', <#channel:' . (int) $channel['id'] . '>)';
     $people = ws_ai_channel_people_told($viewer, $channel);
@@ -5398,8 +5401,9 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
 
         foreach ($decided as $row) {
             $cut = ($budget > 0) ? 300 : 600;
-            $out[] = '- ' . date('Y-m-d', (int) $row['created_at']) . ' · ' . ws_ai_author($row, $mail) . ': '
+            $marked[(int) $row['id']] = '- ' . date('Y-m-d', (int) $row['created_at']) . ' · ' . ws_ai_author($row, $mail) . ': '
                 . ws_forward_told_beside(ws_ai_text($viewer, $row['body'], $refs, $cut), $forwarded[(int) $row['id']] ?? array(), $cut);
+            $out[] = $marked[(int) $row['id']];
         }
     }
 
@@ -5440,18 +5444,18 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         $kept = array();
         $used = 0;
 
-        foreach (array_reverse($lines) as $line) {
+        foreach (array_reverse($lines, true) as $id => $line) {
             $used += mb_strlen($line) + 1;
 
             if (!empty($kept) && ($used > $budget)) {
                 break;
             }
 
-            $kept[] = $line;
+            $kept[$id] = $line;
         }
 
         $left_out = count($lines) - count($kept);
-        $lines = array_reverse($kept);
+        $lines = array_reverse($kept, true);
     }
 
     // Tasks need tasks:read, as in every other read of an application.
@@ -5487,7 +5491,10 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     if ($rest !== null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
 
-        return ws_ai_answer_channel($out, $lines, $open, $rest, WS_AI_ANSWER_ROOM, $older);
+        $text = ws_ai_answer_channel($out, $lines, $open, $rest, WS_AI_ANSWER_ROOM, $older);
+        $from = array_merge((array) $from, ws_forward_told_from($forwarded, $text, array($marked, $lines)));
+
+        return $text;
     }
 
     $out[] = 'Latest messages (oldest first):';
@@ -5496,7 +5503,10 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         $out[] = '(' . ($older ? 'Earlier messages' : $left_out . ' earlier messages') . ' are left out; ' . $more . '.)';
     }
 
-    return implode("\n", array_merge($out, $lines, $open));
+    $text = implode("\n", array_merge($out, $lines, $open));
+    $from = array_merge((array) $from, ws_forward_told_from($forwarded, $text, array($marked, $lines)));
+
+    return $text;
 }
 
 /**
@@ -6194,6 +6204,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
     $parts = array();
     // Set where the moment is one of the parts, after the standing text.
     $moment_told = false;
+    // The channels the forwarded copies told in it came from.
+    $from = array();
 
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'parts' => array(), 'request' => '', 'message' => null, 'text' => '');
@@ -6300,7 +6312,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         // The channel's words go along only to somebody who reads the channel:
         // a person on a task of a private channel may not be in it.
         if ($channel && ws_can_read_channel($asker, $channel)) {
-            $parts[] = pg_ai_data_block('channel', ws_ai_channel_context($asker, $channel, ($tries > 0) ? 10 : 20, ($tries > 0) ? 200 : 300, ($tries > 0) ? 800 : 2000, $more));
+            $parts[] = pg_ai_data_block('channel', ws_ai_channel_context($asker, $channel, ($tries > 0) ? 10 : 20, ($tries > 0) ? 200 : 300, ($tries > 0) ? 800 : 2000, $more, null, $from));
             $parts[] = '';
         }
 
@@ -6398,7 +6410,9 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         if ($about && $parent && ((int) $about['deleted_at'] === 0)) {
             $standing[] = 'This is a discussion about message ' . (int) $about['id'] . ' of the channel #' . $parent['name'] . ':';
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
-            $standing[] = pg_ai_data_block('message', ws_ai_author($about) . ': ' . ws_forward_told_beside(ws_ai_heard_text($asker, $about, 2000), ws_forwards_told($asker, array($about))[(int) $about['id']] ?? array(), 2000));
+            $forwarded = ws_forwards_told($asker, array($about));
+            $from = array_merge($from, ws_forward_told_from($forwarded));
+            $standing[] = pg_ai_data_block('message', ws_ai_author($about) . ': ' . ws_forward_told_beside(ws_ai_heard_text($asker, $about, 2000), $forwarded[(int) $about['id']] ?? array(), 2000));
             $standing[] = 'Decisions marked and tasks opened here go into #' . $parent['name'] . ' as well.';
 
             // A discussion that follows the assistant asks it without its
@@ -6429,7 +6443,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
             $changing = $memory;
         } else {
             $standing = array_merge($standing, $memory);
-            $told[] = pg_ai_data_block('channel', ws_ai_channel_context($asker, $channel, ($tries > 0) ? 15 : 30, ($tries > 0) ? 250 : 400, ($tries > 1) ? 1000 : (($tries > 0) ? 2000 : 3500), $more));
+            $told[] = pg_ai_data_block('channel', ws_ai_channel_context($asker, $channel, ($tries > 0) ? 15 : 30, ($tries > 0) ? 250 : 400, ($tries > 1) ? 1000 : (($tries > 0) ? 2000 : 3500), $more, null, $from));
             $told[] = '';
 
             // The asker's own talk is named, never told, and only after they
@@ -6450,6 +6464,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         $parent = ((int) $message['parent_id'] > 0) ? ws_message($message['parent_id']) : null;
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
         $forwarded = ws_forwards_told($asker, array($message, $parent));
+        $from = array_merge($from, ws_forward_told_from($forwarded));
 
         if ($parent && ((int) $parent['deleted_at'] === 0)) {
             $asked[] = 'The request answers message ' . (int) $parent['id'] . ':';
@@ -6573,7 +6588,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         array_splice($text, -count($parts), 0, $told);
     }
 
-    return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text, is_array($message))));
+    return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'forwarded_from' => array_values(array_unique($from)), 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text, is_array($message))));
 }
 
 /**
@@ -6719,6 +6734,11 @@ function ws_ai_start($row)
         'request'   => $request_text,
         'language'  => $language,
     );
+
+    // Where the forwarded copies in it came from (ws_content_rules_told()).
+    if (!empty($briefing['forwarded_from'])) {
+        $state['forwarded_from'] = $briefing['forwarded_from'];
+    }
 
     if ($rules) {
         $state['content_rules_at'] = -1;
@@ -7878,7 +7898,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return array('error' => 'A talk with an assistant is read with read_talk.');
             }
 
-            $context = ws_ai_channel_context($asker, $channel, (int) ($args['limit'] ?? 60), 800, 0, '', ws_ai_answer_rest_of($args));
+            $from = (array) ($state['forwarded_from'] ?? array());
+            $context = ws_ai_channel_context($asker, $channel, (int) ($args['limit'] ?? 60), 800, 0, '', ws_ai_answer_rest_of($args), $from);
+            $state['forwarded_from'] = array_values(array_unique($from));
             ws_ai_seen_add($state, $context);
             ws_ai_tw_seen($state, $context);
 

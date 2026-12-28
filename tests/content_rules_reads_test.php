@@ -107,15 +107,16 @@ function pg_test_rules_read_counts($name, $args, $result, $row = array())
  * @param string  $text  its words, tags as they are written
  * @param array[] $files the pictures its turns show
  * @param array   $row   on top of a request asked in the talk 4
+ * @param int[]   $from  the channels of the forwarded copies told with it
  * @return bool
  */
-function pg_test_rules_told_counts($text, $files = array(), $row = array())
+function pg_test_rules_told_counts($text, $files = array(), $row = array(), $from = array())
 {
 	static $request = 1000;
 
 	pg_test_rules_reads_make();
 	$row += array('id' => ++$request, 'channel_id' => 4);
-	$state = array('request' => $text) + ($files ? array('images' => array(array('at' => 1, 'files' => $files))) : array());
+	$state = array('request' => $text) + ($files ? array('images' => array(array('at' => 1, 'files' => $files))) : array()) + ($from ? array('forwarded_from' => $from) : array());
 	\PgTestRulesReads\ws_content_rules_told($row, $state);
 
 	$noted = \PgTestRulesReads\ws_content_rules_private_read($row['id']);
@@ -287,6 +288,40 @@ function test_content_rules_reads_a_tagged_record_counts_as_its_call()
 
 	pg_assert_false(pg_test_rules_told_counts('Ask <@user:2> about task 2'), 'a person, and words');
 	pg_assert_true(pg_test_rules_told_counts('<#product:2> and <#task:1>, then <#task:2>'), 'one private record among open ones');
+}
+
+function test_content_rules_reads_a_forwarded_copy_counts_by_where_it_came_from()
+{
+	foreach (array(4 => 'the talk', 1 => 'an open channel') as $asked_in => $where) {
+		$row = array('channel_id' => $asked_in);
+
+		foreach (array(2 => 'a private channel', 3 => 'a direct message', 5 => 'another talk', 7 => 'a discussion of a private channel', 12 => 'a channel that is gone', 0 => 'no channel') as $id => $from) {
+			pg_assert_true(pg_test_rules_told_counts('Look', array(), $row, array($id)), 'in ' . $where . ', from ' . $from);
+			pg_assert_true(pg_test_rules_told_counts('Look', array(), $row, array(1, $id)), 'in ' . $where . ', from an open channel and ' . $from);
+		}
+
+		foreach (array(1 => 'an open channel', 6 => 'a discussion of one') as $id => $from) {
+			pg_assert_false(pg_test_rules_told_counts('Look', array(), $row, array($id)), 'in ' . $where . ', from ' . $from);
+		}
+	}
+
+	pg_assert_false(pg_test_rules_told_counts('Look', array(), array(), array(4)), 'from the talk asked in');
+	pg_assert_true(pg_test_rules_told_counts('Look', array(), array('channel_id' => 1), array(4)), 'from a talk, asked in a channel');
+	pg_assert_false(pg_test_rules_told_counts('Look', array(), array('assist_job_id' => 8), array(2)), 'a job is not judged by its brief');
+}
+
+// A channel read by a call notes its copies at once: a change of the same turn
+// is stored after it.
+function test_content_rules_reads_a_copy_in_a_channel_that_was_read_counts()
+{
+	pg_test_rules_reads_make();
+
+	foreach (array(2 => true, 1 => false) as $from => $counts) {
+		$state = array('forwarded_from' => array($from));
+		\PgTestRulesReads\ws_content_rules_answer_read(array('id' => 2000 + $from, 'channel_id' => 1), $state, 'read_channel', array(), array('channel' => 'x'));
+		pg_assert_same($counts, !empty($state['read_private']));
+		pg_assert_same($counts, \PgTestRulesReads\ws_content_rules_private_read(2000 + $from));
+	}
 }
 
 function test_content_rules_reads_what_a_job_is_handed_is_not_judged_here()

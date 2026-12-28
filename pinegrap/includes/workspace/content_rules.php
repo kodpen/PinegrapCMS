@@ -473,15 +473,17 @@ function ws_content_rules_hold(&$state, $name, $args, $step, $most, $text = null
  * Whether a thing is private material: what the administrator who wrote the
  * rules could not open by their role. The one place that says so, asked by
  * every way a thing reaches a request or a job: a call, a picture shown with
- * the message, a record tagged in it, the task it was asked on.
+ * the message, a record tagged in it, a forwarded copy, the task it was asked on.
  *
  * A message's file counts whichever channel the message stands in, but not in
  * the person's own talk the request was asked in: its files are part of the
  * talk. A task counts by its channel (ws_content_rules_task_private()), a file
- * by where it stands (ws_content_rules_file_private()).
+ * by where it stands (ws_content_rules_file_private()), a forwarded copy by the
+ * channel it was forwarded from: not of an open one, nor of the talk asked in.
  *
  * @param string $kind     message_file (the file a message carries, by the
- *                         message's number) or a record's kind
+ *                         message's number), forward (a forwarded copy, by the
+ *                         number of the channel it came from) or a record's kind
  * @param int    $id       0 for no one record, where the kind alone says it
  * @param int    $asked_in the request's channel, 0 for a flow's job
  * @return bool
@@ -500,13 +502,42 @@ function ws_content_rules_private_thing($kind, $id, $asked_in = 0)
         return ws_content_rules_file_private((int) $id, (int) $asked_in);
     }
 
+    if ((string) $kind === 'forward') {
+        return !ws_content_rules_channel_open((int) $id) && !ws_content_rules_own_talk((int) $id, (int) $asked_in);
+    }
+
     if ((string) $kind !== 'message_file') {
         return false;
     }
 
     $message = ws_message((int) $id);
 
-    return !$message || ((int) $message['channel_id'] !== (int) $asked_in) || !ws_channel_is_assistant_talk(ws_channel((int) $asked_in));
+    return !$message || !ws_content_rules_own_talk((int) $message['channel_id'], (int) $asked_in);
+}
+
+/**
+ * @param int $channel_id
+ * @param int $asked_in   the request's channel, 0 for a flow's job
+ * @return bool it is the person's own talk the request was asked in
+ */
+function ws_content_rules_own_talk($channel_id, $asked_in)
+{
+    return ((int) $channel_id === (int) $asked_in) && ws_channel_is_assistant_talk(ws_channel((int) $asked_in));
+}
+
+/**
+ * Whether everybody reads a channel, of a discussion the channel it is in.
+ * One that is gone is not known to be open.
+ *
+ * @param int $channel_id
+ * @return bool
+ */
+function ws_content_rules_channel_open($channel_id)
+{
+    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
+    $channel = ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : $channel;
+
+    return $channel && ((string) $channel['kind'] === 'public');
 }
 
 /**
@@ -554,12 +585,14 @@ function ws_content_rules_private_place($row, $channel)
 /**
  * Notes what a request carries before a tool is called: a record tagged in
  * its words counts as the call that would have read it, a picture its turns
- * show as view_image. Read from the conversation's state, which also holds
- * the lines written meanwhile and the messages that waited with it. A flow's
- * job is handed its brief and is not judged by it.
+ * show as view_image, a forwarded copy by where it came from. Read from the
+ * conversation's state, which also holds the lines written meanwhile and the
+ * messages that waited with it. A flow's job is handed its brief and is not
+ * judged by it.
  *
  * @param array $row   ws_ai_requests
- * @param array $state the conversation's, by reference: request, images
+ * @param array $state the conversation's, by reference: request, images,
+ *                     forwarded_from (the channels of the copies told)
  */
 function ws_content_rules_told($row, &$state)
 {
@@ -583,6 +616,10 @@ function ws_content_rules_told($row, &$state)
                 $things['message_file:' . (int) $file['message_id']] = array('message_file', (int) $file['message_id']);
             }
         }
+    }
+
+    foreach ((array) ($state['forwarded_from'] ?? array()) as $channel_id) {
+        $things['forward:' . (int) $channel_id] = array('forward', (int) $channel_id);
     }
 
     if (ws_content_rules_things_private($things, (int) ($row['channel_id'] ?? 0))) {
@@ -650,6 +687,11 @@ function ws_content_rules_answer_read($row, &$state, $name, $args, $result)
     }
 
     ws_content_rules_job_read($row, $state, $name, $args, $result);
+
+    // The copies in a channel it read.
+    if ((string) $name === 'read_channel') {
+        ws_content_rules_told($row, $state);
+    }
 }
 
 /**
@@ -739,7 +781,7 @@ function ws_content_rules_file_private($id, $asked_in)
     $channels = array_map('intval', array_column((array) db_items("SELECT DISTINCT channel_id FROM ws_messages WHERE file_id = " . (int) $id), 'channel_id'));
 
     if ($channels) {
-        return !in_array((int) $asked_in, $channels, true) || !ws_channel_is_assistant_talk(ws_channel((int) $asked_in));
+        return !in_array((int) $asked_in, $channels, true) || !ws_content_rules_own_talk((int) $asked_in, (int) $asked_in);
     }
 
     $tasks = array();
@@ -813,10 +855,7 @@ function ws_content_rules_task_private($ids)
     $rows = (array) db_items("SELECT id, channel_id FROM ws_tasks WHERE id IN (" . implode(', ', array_map('intval', $ids)) . ")");
 
     foreach (array_unique(array_map('intval', array_column($rows, 'channel_id'))) as $channel_id) {
-        $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
-        $channel = ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : $channel;
-
-        if (!$channel || ((string) $channel['kind'] !== 'public')) {
+        if (!ws_content_rules_channel_open($channel_id)) {
             return true;
         }
     }

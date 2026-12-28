@@ -1,6 +1,6 @@
 ---
 name: content-rules-private-reads
-description: What counts as private material on a site with content rules, so a text for visitors waits: the calls, a file and a task by where they stand, a tagged record, a shown picture, the place
+description: What counts as private material on a site with content rules, so a text for visitors waits: the calls, a file, task or forwarded copy by where it stands, a tagged record, a shown picture
 ---
 
 ## What is private?
@@ -10,6 +10,10 @@ description: What counts as private material on a site with content rules, so a 
 - Architect (2026-12-28): no. One function says whether a thing is private material, `ws_content_rules_private_thing()`, and every way it reaches a request or a job asks it.
 - What a request carries before a call is asked at each of its steps (`ws_content_rules_told()`): a record tagged in its words counts as the call that would have read it, a message's picture its turns show as `view_image`. Lines written meanwhile and messages that waited with it are in it. A tag the asker may not open is told as hidden and does not count.
 - What a flow's start hands a job in its brief is not judged.
+
+## When does a forwarded copy count?
+- Architect (2026-12-28): by the place it was forwarded from, in the person's own talk and in an open channel alike. One from an open channel (or a discussion of one) does not count; one whose place is gone does.
+- The copies told with the request, those of messages that waited with it and those in a channel read by `read_channel`; a copy left out of the told text does not count (`ws_forward_told_from()`, `state.forwarded_from`).
 
 ## Which calls count, whatever they answer?
 - `ws_content_rules_private_call()`: `search_messages`, `read_talk`, `read_card`, `read_my_plans`, `list_mail`, `read_mail_conversation`, a note or a plan item by `read_record` or `search_records`, and of `read_module` the plans, My day, memory and decisions.
