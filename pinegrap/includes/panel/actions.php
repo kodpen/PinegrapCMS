@@ -564,6 +564,35 @@ function pg_panel_gate($action)
 }
 
 /**
+ * The refusal of a request whose page was drawn for another person than the
+ * one signed in now, or null. Its page names that person (page_person) and
+ * the name is only compared, never read as who acts. A request that names
+ * nobody (a page drawn before the update, the service worker) or comes
+ * without a sign-in passes to the checks after this one. The code is that of
+ * an ended sign-in, so every screen keeps what was typed.
+ *
+ * @param mixed $request
+ * @param mixed $user the person the session acts as, "log in as" included
+ * @return array|null
+ */
+function pg_panel_other_person_refusal($request, $user)
+{
+    $page = is_array($request) ? ($request['page_person'] ?? 0) : 0;
+    $page = is_scalar($page) ? (int) $page : 0;
+
+    if (($page <= 0) || ((int) $user <= 0) || ($page === (int) $user)) {
+        return null;
+    }
+
+    return array(
+        'status' => 'error',
+        'code' => 'session',
+        'other' => true,
+        'message' => lang('This page was opened by another account than the one signed in now, so this was not done. What you typed stays on this page: sign in with the account that opened it in a new tab, come back here and try again.')
+    );
+}
+
+/**
  * Answers a listed action and ends the request; returns false for any other
  * action so api.php can answer "Invalid action.".
  *

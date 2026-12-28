@@ -79,16 +79,6 @@ function pg_panel_user_online_check($request, $action)
     respond($response);
 }
 
-// Whether a page belongs to another person than the one signed in now. A page
-// that names nobody (drawn before the update, the service worker) is not
-// judged. Pure.
-function pg_panel_page_of_another($page_user, $user)
-{
-    $page_user = is_scalar($page_user) ? (int) $page_user : 0;
-
-    return ($page_user > 0) && ($page_user !== (int) $user);
-}
-
 // The form token of the caller's session. A page keeps the token it was
 // drawn with; when the server drops an idle session overnight, the
 // remember-me cookie signs the person in again on the next request and the
@@ -103,17 +93,6 @@ function pg_panel_session_token($request, $action)
     // and no session token to renew.
     if (defined('API_AUTHENTICATED') || defined('API_USERNAME')) {
         return panel_login_refusal();
-    }
-
-    // The page was drawn for somebody else: its work is not this person's, and
-    // is refused as the work of an ended sign-in is.
-    if (pg_panel_page_of_another($request['user'] ?? 0, $_SESSION['sessionuserid'] ?? 0)) {
-        return array(
-            'status' => 'error',
-            'code' => 'session',
-            'other' => true,
-            'message' => lang('Another sign-in is open in this browser now, so this was not done. What you typed stays on this page: sign in with your own account in a new tab, come back here and try again.')
-        );
     }
 
     initialize_token();

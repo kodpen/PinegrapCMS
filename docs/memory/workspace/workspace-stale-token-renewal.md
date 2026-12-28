@@ -18,7 +18,7 @@ description: A Workspace or panel request refused for a stale form token renews 
 ## What is the session_token action?
 - A row in `pg_panel_actions()` (`includes/panel/dashboard.php`, `pg_panel_session_token()`): `any_role`, so the general gate refuses a request without a signed-in session with `code: 'session'`; it reads, needs no token, and refuses a request that signed in with a password (no page token to renew). It answers `data.token`.
 - Safe to hand out: api.php never sends `Access-Control-Allow-Credentials`, so another site cannot read a credentialed answer; the same token is printed on every page the person opens.
-- The page names the person it was drawn for (`software_user`); with somebody else signed in in the browser the renewal is refused (`code: 'session'`, `other: true`, `pg_panel_page_of_another()`): a page's requests go out only as its own person (#22872).
+- A panel page's requests go out only as the person it was drawn for: the shared senders name that person (`page_person`, from `software_user`) and api.php compares it once, before any action (`pg_panel_other_person_refusal()`: `code: 'session'`, `other: true`). Only compared, never read as who acts; a request that names nobody passes (#22872).
 
 ## What does the person see when the sign-in really ended?
 - The composer's `sendFailed()` (send, edit, scheduled edit): the box is emptied only after the server took the message, so the text stays; the draft is written at once, and the notice says "You are signed out, so the message was not sent. What you wrote stays in the box: sign in again, then send it."

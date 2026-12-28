@@ -140,6 +140,7 @@ function pgChatMount(options) {
         // left open, and the request is made once more.
         function request() {
             payload.token = config.token;
+            payload.page_person = window.software_user || 0;
 
             return Promise.resolve($.ajax({
                 url: config.api_url,

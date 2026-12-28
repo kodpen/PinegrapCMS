@@ -1481,7 +1481,7 @@
 
     // One request with the token the page holds now.
     function apiOnce(action, data, options) {
-        var payload = { action: action, token: CFG.token };
+        var payload = { action: action, token: CFG.token, page_person: window.software_user || 0 };
 
         Object.keys(data || {}).forEach(function (key) {
             payload[key] = data[key];
@@ -1505,6 +1505,8 @@
                 var error = new Error((json && json.message) ? json.message : t('error_generic'));
                 error.field = json ? json.field : '';
                 error.code = (json && json.code) ? json.code : '';
+                // The page is another account's: the server's words say so.
+                error.other = !!(json && json.other);
                 // The first request still runs: its answer is not known yet.
                 error.lost = (error.code === 'still_running');
                 error.stale = !!(json && json.stale);
@@ -1583,6 +1585,7 @@
 
         form.append('action', action);
         form.append('token', CFG.token);
+        form.append('page_person', window.software_user || 0);
         Object.keys(fields || {}).forEach(function (key) {
             form.append(key, fields[key]);
         });
@@ -1617,6 +1620,7 @@
                     : ((xhr.status === 413 || xhr.status === 404) ? t('upload_too_large_server') : t('error_generic')));
 
                 error.code = (json && json.code) ? json.code : '';
+                error.other = !!(json && json.other);
                 error.lost = (error.code === 'still_running');
                 reject(error);
             });
@@ -28848,7 +28852,7 @@
         sendFailed: function (error) {
             if (error && (error.code === 'session')) {
                 this.flushDraft();
-                toast((error.answer && error.answer.other) ? error.message : t('send_signed_out'), 'danger');
+                toast((error.other || (error.answer && error.answer.other)) ? error.message : t('send_signed_out'), 'danger');
                 return;
             }
 

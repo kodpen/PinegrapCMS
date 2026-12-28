@@ -14411,6 +14411,7 @@
     "This page type has no design widget; its layout is edited in the Layout tab.": "Bu sayfa türünün tasarım bileşeni yok; düzeni Düzen sekmesinde düzenlenir.",
     "This page type has no design widget; the region keeps drawing it from the page type's settings.": "Bu sayfa türünün tasarım bileşeni yok; bölge onu sayfa türünün ayarlarıyla çizmeye devam eder.",
     "This page type has no settings of its own.": "Bu sayfa türünün kendine ait ayarı yok.",
+    "This page was opened by another account than the one signed in now, so this was not done. What you typed stays on this page: sign in with the account that opened it in a new tab, come back here and try again.": "Bu sayfa, şu anda giriş yapmış olandan başka bir hesapla açılmış, bu yüzden işlem yapılmadı. Yazdıklarınız bu sayfada duruyor: yeni bir sekmede sayfayı açan hesapla giriş yapın, buraya dönüp yeniden deneyin.",
     "This page was opened over http. Browsers give the camera only to a page whose address starts with https://.": "Bu sayfa http ile açıldı. Tarayıcılar kamerayı yalnızca adresi https:// ile başlayan sayfalara verir.",
     "This page will be moved to the Recycle Bin.": "Bu sayfa Geri Dönüşüm Kutusuna taşınacak.",
     "This page will only show data if a reference code is passed to it via the link to this page (typically from a Form List View page).": "Bu sayfa, yalnızca bu sayfanın bağlantısı aracılığıyla kendisine bir referans kodu iletildiğinde (genellikle bir Form Listesi Görünümü sayfasından) verileri gösterecektir.",

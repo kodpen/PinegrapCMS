@@ -20,9 +20,10 @@ window.pgMoneyPlaced = function (pattern, figure, symbol, suffix, negative) {
 
 // The page's form token. Every request sent through it that is refused for a
 // stale token shares one renewal (api.php's session_token) and is sent once
-// more (assets/js/pg_token_retry.js). The question names the person the page
-// was drawn for: with somebody else signed in meanwhile it is refused, so
-// nothing one person wrote is sent as the other. The renewed token goes into the
+// more (assets/js/pg_token_retry.js). The renewal and the panel's requests
+// name the person the page was drawn for (page_person): with somebody else
+// signed in meanwhile api.php refuses them, so nothing one person wrote is
+// sent as the other. The renewed token goes into the
 // software_token global, which the panel's requests read as they leave;
 // workspace.js holds a copy of its own.
 window.pgPanelToken = window.PGTokenRetry.keeper(function () {
@@ -31,7 +32,7 @@ window.pgPanelToken = window.PGTokenRetry.keeper(function () {
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'session_token', user: window.software_user || 0 })
+        body: JSON.stringify({ action: 'session_token', page_person: window.software_user || 0 })
     }).then(function (response) {
         return response.json();
     });
@@ -55,7 +56,7 @@ function pg_token_ajax(body, url) {
                 url: url || pg_api_url(),
                 type: 'POST',
                 dataType: 'json',
-                data: JSON.stringify($.extend({}, body, { token: software_token }))
+                data: JSON.stringify($.extend({}, body, { token: software_token, page_person: window.software_user || 0 }))
             }).done(function (response) {
                 resolve(response);
             }).fail(function (xhr) {
@@ -81,7 +82,7 @@ window.pgTokenFetch = function (body) {
             credentials: 'same-origin',
             cache: 'no-store',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(Object.assign({}, body, { token: window.software_token }))
+            body: JSON.stringify(Object.assign({}, body, { token: window.software_token, page_person: window.software_user || 0 }))
         }).then(function (response) {
             return response.json();
         });
@@ -5223,7 +5224,8 @@ function check_unread_notifications(refresh_type) {
         $unreads = 0;
         var asking = {
             action: 'check_unread_notifications',
-            token: software_token // token is important.
+            token: software_token, // token is important.
+            page_person: window.software_user || 0
         };
         // The Assistant column of the tab in front, while it watches the
         // screen: a look at it, or values for it, may wait (pg_assistant_panel.js).
