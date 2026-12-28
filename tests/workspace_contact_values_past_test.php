@@ -196,3 +196,92 @@ function test_only_the_askers_past_has_the_address_mask()
 	pg_assert_same('Moda Caddesi 5', $out['records']['records'][0]['name']);
 	pg_assert_same(array('lines' => array(array('text' => 'Moda Caddesi 5'))), $out['task']);
 }
+
+// "…" is told as a value left out only where something was.
+function test_what_was_left_out_is_said_and_only_then()
+{
+	$out = _test_contact_values_past('
+		$line = function ($text) { return array("lines" => array(array("id" => 9, "at" => "2026-12-27 10:00", "from" => "person", "place" => "", "text" => $text)), "more" => false, "before" => 0); };
+		$record = function ($about) { return array("tag" => "<#contact:30>", "name" => "Ada", "about" => $about, "fields" => array("first_name" => "Ada"), "note" => "Read it."); };
+		$card = function ($text) { return ws_ai_card_view("d9.1", "document", "Letter", "", $text, array()); };
+		foreach (array("guest" => 6, "team" => 3, "own" => 4) as $who => $channel) {
+			foreach (array("out" => "Call 0555 000 00 01", "short" => "To a@b.co", "clean" => "Call her … tomorrow") as $what => $text) {
+				foreach (array("read_talk" => $line($text), "read_card" => $card($text), "read_record" => $record($text)) as $tool => $read) {
+					$out[$who][$what][$tool] = (string) (ws_contact_values_read($at($channel), $tool, $read)["note"] ?? "");
+				}
+			}
+			// Masked before it came, as a card cut into parts is.
+			foreach (array("before" => array("values_left_out" => true), "none" => array()) as $what => $key) {
+				$out[$who][$what] = ws_contact_values_read($at($channel), "read_card", array("card" => $card("Call …")) + $key);
+			}
+		}
+		$out["mail"] = array(ws_contact_values_read($at(6), "list_mail", array("conversations" => array())), ws_contact_values_read($at(6), "list_mail", array("conversations" => array(array("subject" => "Ada", "status" => "open")))));
+		return $out;');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach (array('read_talk', 'read_card', 'read_record') as $tool) {
+		pg_assert_contains(WS_CONTACT_VALUES_LEFT_OUT, $out['guest']['out'][$tool], $tool);
+		pg_assert_contains(WS_CONTACT_VALUES_OUTSIDE, $out['guest']['out'][$tool], $tool);
+		pg_assert_same($out['guest']['out'][$tool], $out['guest']['short'][$tool], $tool . ': the same words whatever was left out');
+		pg_assert_same(false, strpos($out['guest']['clean'][$tool], WS_CONTACT_VALUES_LEFT_OUT), $tool . ': a "…" the person wrote');
+
+		foreach (array('out', 'short', 'clean') as $what) {
+			foreach (array('team', 'own') as $who) {
+				pg_assert_same(($tool === 'read_record') ? 'Read it.' : '', $out[$who][$what][$tool], $who . ' ' . $tool);
+			}
+		}
+	}
+
+	pg_assert_contains(WS_CONTACT_VALUES_LEFT_OUT, $out['guest']['before']['note']);
+	pg_assert_same(false, strpos($out['guest']['none']['note'], WS_CONTACT_VALUES_LEFT_OUT));
+
+	foreach (array('guest', 'team', 'own') as $who) {
+		pg_assert_true(!isset($out[$who]['before']['values_left_out']), $who . ': the key is the site\'s own');
+	}
+
+	pg_assert_same(false, strpos($out['mail'][0]['note'], WS_CONTACT_VALUES_LEFT_OUT), 'no mail');
+	pg_assert_contains(WS_CONTACT_VALUES_LEFT_OUT, $out['mail'][1]['note']);
+
+	foreach (array('the person did write it', 'never that it was not written', 'do not ask for it again') as $words) {
+		pg_assert_contains($words, WS_CONTACT_VALUES_LEFT_OUT);
+	}
+}
+
+// Pinegrap AI's own road: the card is masked before it is cut, and the
+// entrance of the tools adds the note.
+function test_a_card_masked_before_it_is_read_says_so()
+{
+	$out = _test_contact_values_past('
+		foreach (array("ws_ai_card_tool_run", "ws_ai_card_read_for") as $name) {
+			$source = file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/ai_cards.php");
+			preg_match("/^function " . $name . "\\(.*?^}/ms", $source, $found);
+			eval("namespace wcvp; " . $found[0]);
+		}
+		eval("namespace wcvp; function ws_ai_card_talk_of(\$row) { return array(array(\"id\" => 50), \"\"); }
+			function ws_talk_asker_reads(\$asker, \$talk) { return true; }
+			function ws_talk_kept_card_read(\$asker, \$talk, \$handle) { return \\ws_ai_card_view(\$handle, \"document\", \"Letter\", \"\", \$GLOBALS[\"text\"], array()); }
+			function ws_ai_card_read(\$asker, \$talk, \$handle, \$others) { return \\ws_ai_card_view(\$handle, \"document\", \"Letter\", \"\", \$GLOBALS[\"told\"], array()); }");
+		foreach (array("clean" => array("Hello", "Hello"), "past" => array("she is at Moda Caddesi 5", "she is at Moda Caddesi 5"), "told" => array("To a@example.com", "To …"), "long" => array(str_repeat("word ", 3500) . "0555 000 00 01", str_repeat("word ", 3500) . "0555 000 00 01")) as $what => $texts) {
+			list($GLOBALS["text"], $GLOBALS["told"]) = $texts;
+			foreach (array("guest" => 6, "team" => 3) as $who => $channel) {
+				$out[$what][$who] = ws_contact_values_read($at($channel), "read_card", \wcvp\ws_ai_card_tool_run($at($channel), array("id" => 1), array("handle" => "d9.1")));
+			}
+		}
+		return $out;');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach (array('clean' => false, 'past' => true, 'told' => true, 'long' => true) as $what => $said) {
+		pg_assert_same($said, strpos($out[$what]['guest']['note'], WS_CONTACT_VALUES_LEFT_OUT) !== false, $what);
+		pg_assert_same(false, strpos(json_encode($out[$what]), 'values_left_out'), $what);
+		pg_assert_same(false, strpos((string) ($out[$what]['team']['note'] ?? ''), WS_CONTACT_VALUES_LEFT_OUT), $what);
+	}
+
+	pg_assert_same('she is at …', $out['past']['guest']['card']['text']);
+	pg_assert_true(isset($out['long']['guest']['next_from']));
+}

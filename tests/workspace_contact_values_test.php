@@ -147,6 +147,10 @@ function test_contact_values_are_read_by_the_team_and_not_by_a_guest()
 	pg_assert_same(array('topic' => 'Broken'), $guest['form']['fields']['answers']);
 	pg_assert_same(array('company' => 'X'), $guest['found']['results'][0]['details']);
 	pg_assert_contains('Read it. Somebody outside the team', $guest['found']['note']);
+
+	foreach (array('read', 'form', 'found') as $read) {
+		pg_assert_contains(WS_CONTACT_VALUES_LEFT_OUT, $guest[$read]['note'], $read);
+	}
 }
 
 function test_contact_values_are_left_out_on_every_road_of_a_reading()
