@@ -508,6 +508,7 @@
 - form-adorn-invalid-field.md: A liveform error on a form-ghost input in a form-adorn wrapper, or on a panel switch in a .switch, draws one red frame (the wrapper's), not a second inline border inside it
 - form-adorn-settings-cards.md: Form-adorn on the Site Settings cards (B9f part 6, #2501): which fields, the row rules that name the wrapper, the unit in the field's own type, what stays an input-group
 - form-adorn.md: Bootstrap 6 form-adorn in the panel (step B9f): which input-groups become a label wrapper with the add-on inside the border, the markup, the panel focus rules, the pilot places
+- form-answers-columns-hunt.md: Bug hunt of the answers of a form (2026-12-28), as columns of Submitted Forms, on Edit, in a file and in a Data table row a flow writes: what was fixed, read clean, left
 - form-card-headings.md: Create and edit screens on includes/forms/*.php: card titles are h2.h5, group titles inside a card h3.hN, only dialog titles keep h4-h6; why the look did not change
 - form-changed-after-answers.md: A custom form changed after it has submissions: what an old answer shows and keeps after a field is added, renamed, given another type, loses an option or is deleted; the bug hunt of 2026-12-23
 - form-date-whole-value.md: validate_date() takes a site-format date only when the whole value is one; prepare_form_data_for_input() trims a date before splitting it

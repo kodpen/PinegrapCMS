@@ -195,6 +195,30 @@ function test_assistant_screen_block_link_button()
 	pg_assert_same($screens['page']['text'], $links[0]['text']);
 	pg_assert_same('/pinegrap/visitors.php', $links[1]['url'], 'the overview itself for the traffic report');
 
+	// Every other report on the days it was read for, as its screen's address takes them.
+	$opens = function ($report, $result) use ($screens) {
+		return ws_talk_link_buttons(array(ws_talk_work_line('read_report', array('report' => $report), $result, 100)), array(), array(), $screens, '/')[0]['url'];
+	};
+	$november = array('period' => '2026-11-01 to 2026-11-30', 'figures' => array());
+
+	pg_assert_same('/visitors.php?p=custom&from=2026-11-01&to=2026-11-30', $opens('traffic', $november));
+	pg_assert_same('/erp_vat_report.php?range=dates&from=2026-11-01&to=2026-11-30', $opens('vat', $november));
+	pg_assert_same('/erp_profit.php?range=dates&from=2026-11-01&to=2026-11-30', $opens('profit', $november));
+	pg_assert_same('/view_order_report.php?start_year=2026&start_month=11&start_day=01&stop_year=2026&stop_month=11&stop_day=30',
+		$opens('sales', array('figures' => array('from' => '2026-11-01T00:00:00-06:00', 'to' => '2026-11-30T23:59:59-06:00'))));
+	pg_assert_same('/erp_aging.php?direction=purchase&as_of=2026-11-30', $opens('aging', array('period' => 'open on 2026-11-30', 'figures' => array('as_of' => '2026-11-30', 'direction' => 'purchase'))));
+	// Read by the screens' own reader of the address.
+	if (!defined('PG_ERP_ENTRY')) {
+		define('PG_ERP_ENTRY', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
+	parse_str((string) parse_url($opens('vat', $november), PHP_URL_QUERY), $sent);
+	$read = erp_profit_period($sent, '2026-12-28', 101);
+	pg_assert_same(array('2026-11-01', '2026-11-30', ''), array($read['from'], $read['to'], $read['error']));
+	pg_assert_same('/view_not_found_log.php', $opens('not_found', array('period' => 'as it is now', 'figures' => array())));
+	pg_assert_same('/erp_vat_report.php', $opens('vat', array('period' => 'x to y')), 'what is no day opens the screen alone');
+
 	$failed = ws_talk_work_line('read_report', array('report' => 'page', 'page_id' => 12), array('error' => 'no'), 100);
 
 	pg_assert_same('', $failed['report'], 'a refused read gives no button');

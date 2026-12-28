@@ -138,3 +138,33 @@ function test_product_bundle_life_digest_counts_pieces_sold_in_bundles()
 	pg_assert_same(1, (int) $db->query($sql['count'])->fetchColumn(), 'and in the count');
 	pg_assert_same(array(), $db->query(ws_digest_sheet_stock_sql($now, true, true)['rows'])->fetchAll(PDO::FETCH_ASSOC), 'before the bundle tables: the lines alone');
 }
+
+// The shop swapped a shade in the set after order 4 was sent: a set sent
+// again for it holds what order 4 was sold with.
+function test_product_bundle_life_sent_again_as_it_was_sold()
+{
+	$db = product_bundle_life_test_db();
+	$db->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, price INT)');
+	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, product_id INT)');
+	$db->exec('CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_item_id INT, product_id INT, quantity INT, product_title TEXT)');
+	$db->exec("INSERT INTO products VALUES (11, 'LIP-1', 'Rose', 1999), (12, 'LIP-2', 'Plum', 1999), (13, 'LIP-9', 'Coral', 1999)");
+	$db->exec('INSERT INTO order_items VALUES (1, 4, 81), (2, 4, 81), (3, 4, 82), (4, 5, 81)');
+	$db->exec("INSERT INTO order_item_components VALUES (1, 1, 11, 1, 'Old rose'), (2, 1, 14, 2, 'Nude'), (3, 2, 11, 1, 'Old rose'), (4, 2, 14, 2, 'Nude'), (5, 3, 12, 1, 'Plum'), (6, 4, 13, 1, 'Coral')");
+
+	$read = function ($order_id, $bundle_id, $titled = true) use ($db) {
+		return array_map(function ($row) {
+			return $row['product_id'] . ' x' . $row['quantity'] . ' ' . $row['short_description'];
+		}, $db->query(pg_bundle_sold_items_sql($order_id, $bundle_id, $titled))->fetchAll(PDO::FETCH_ASSOC));
+	};
+
+	pg_assert_same(array('11 x1 Old rose', '14 x2 Nude'), $read(4, 81), 'one set of the order, a part deleted since with it');
+	pg_assert_same(array('12 x1 Plum'), $read(4, 82), 'another set of the same order');
+	pg_assert_same(array('11 x1 Rose', '14 x2 '), $read(4, 81, false), 'before the names were kept');
+	pg_assert_same(array(), $read(6, 81), 'an order that kept none');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/bundles.php');
+	$take = (int) strpos($source, 'function pg_bundle_take_stock(');
+	pg_assert_contains('foreach (pg_bundle_items_to_send($order, $bundle_id) as $component)', substr($source, $take, 4000), 'every sale asks it');
+	pg_assert_contains("', orders.follows_order_id, orders.follows_kind'", substr($source, $take, 1200));
+	pg_assert_contains('!pg_order_gave($order)', substr($source, (int) strpos($source, 'function pg_bundle_items_to_send('), 900), 'an exchange is a new sale: the set of today');
+}

@@ -29,6 +29,6 @@ module: event_ticket_form
 
 ## Where is the kind named?
 - Cart, order page and receipt: each kind is a line with the event under it, as before. The block above a checkout or an order, and the tickets mail, write "2 × Adult: Entry 10:00, …" (`pg_event_ticket_order_lines()`).
-- The ticket: "Family · Admits 4 people", in the door's words.
+- The ticket: "Family · Admits 4 people", in the door's words. The door's list, answer and file: `event-check-in-list.md`.
 
 Related: docs/memory/commerce/event-ticket-kinds.md, docs/memory/commerce/event-tickets-waiting-list-requests.md, docs/memory/commerce/calendar-reserve-occurrence.md

@@ -12,4 +12,7 @@ module: returns
 - `pg_return_without_money()`: refunded with 0, nothing refunded on the order, and the order on the account or its payment not arrived when the return was closed (`pg_return_closed_before_payment()`; paid later changes nothing). Staff read "No money was given back…" on the return, the customer "Return closed" on the order page. Before, both read that the money had gone back.
 - The stored status stays `refunded`; the API answers it. No refund e-mail goes out, as for every refund of 0.
 
-Tests: `tests/produce_wholesaler_test.php`. Related: docs/memory/commerce/order-returns-refund.md, docs/memory/erp/erp-credit-limit-and-on-account.md
+## And once the customer paid the rest?
+- A later return, and a cancellation, give back at most what was paid: the order's total less what its return invoices credited before the payment (`pg_order_credited_unpaid()`, `order-cancel-deposit-owed.md`). Before, the whole total was offered.
+
+Tests: `tests/order_cancel_deposit_test.php`, `tests/produce_wholesaler_test.php`. Related: docs/memory/commerce/order-returns-refund.md, docs/memory/erp/erp-credit-limit-and-on-account.md

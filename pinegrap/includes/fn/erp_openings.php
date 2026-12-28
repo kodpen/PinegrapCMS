@@ -660,13 +660,22 @@ function erp_openings_costs_save(array $costs)
         return false;
     }
 
+    // A make locks the cost row of what it makes, so every row is locked before
+    // the makes are asked for: the first plain read fixes what this transaction
+    // sees, and a make saved after it would be missed. By product id, the order
+    // a make takes them in.
+    ksort($costs);
+
+    if ($costs && (erp_query("SELECT product_id FROM erp_product_costs
+        WHERE product_id IN (" . implode(',', array_map('intval', array_keys($costs))) . ") ORDER BY product_id FOR UPDATE") === false)) {
+        erp_tx_rollback();
+
+        return false;
+    }
+
     $fine = pg_stock_cost_fine();
 
     foreach ($costs as $product_id => $cost) {
-        // A cost row is locked by the make that writes it, so the row is
-        // locked before the makes are asked for.
-        db_item("SELECT product_id FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "' FOR UPDATE");
-
         if ((int) db_value("SELECT " . erp_openings_made_sql("'" . (int) $product_id . "'")) === 1) {
             continue;
         }

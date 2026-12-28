@@ -519,6 +519,8 @@ function erp_bank_read_file($path, $file_name, $sheet = 0, $encoding = '', &$set
     }
 
     if ($read['error'] === '') {
+        require_once(__DIR__ . '/bank_guess.php');
+        $read['named'] = erp_bank_title_currencies($read['rows']);
         $read['rows'] = erp_bank_rows_from_heading($read['rows']);
     }
 
@@ -606,6 +608,14 @@ function erp_bank_xls_cell($cell)
             return erp_bank_sheet_value($value, 'date');
 
         case 'n':
+            // The currency its format shows, written beside it as in a CSV.
+            if (isset($cell['currency'])) {
+                require_once(__DIR__ . '/bank_guess.php');
+                $currency = erp_bank_format_currency($cell['currency']);
+
+                return erp_bank_sheet_value($value, 'n') . (($currency !== '') ? ' ' . $currency : '');
+            }
+
             return erp_bank_sheet_value($value, 'n');
 
         case 'b':
@@ -939,7 +949,8 @@ function erp_bank_amount_digits($text)
 /**
  * What a statement keeps in raw_rows until its columns are chosen: a CSV's
  * lines under 'csv', split each time they are read (erp_bank_statement_rows()),
- * or a workbook's rows of cells.
+ * or a workbook's rows of cells, with the currencies its title block named
+ * (erp_bank_title_currencies()) where it had any: the block itself is not kept.
  *
  * @param array $read  erp_bank_read_file()'s result
  * @return string  JSON
@@ -948,7 +959,7 @@ function erp_bank_statement_raw($read)
 {
     return isset($read['csv_lines'])
         ? json_encode(array('csv' => array_values((array) $read['csv_lines'])), JSON_UNESCAPED_UNICODE)
-        : json_encode($read['rows'], JSON_UNESCAPED_UNICODE);
+        : json_encode(!empty($read['named']) ? array('rows' => $read['rows'], 'named' => $read['named']) : $read['rows'], JSON_UNESCAPED_UNICODE);
 }
 
 /**
@@ -984,7 +995,7 @@ function erp_bank_statement_rows($raw_rows, $separator_key)
     }
 
     if (!array_key_exists('csv', $raw)) {
-        return $raw;
+        return (isset($raw['rows']) && is_array($raw['rows'])) ? $raw['rows'] : $raw;
     }
 
     if (!is_array($raw['csv'])) {
@@ -1434,21 +1445,23 @@ function erp_bank_statement_build($statement_id, $mapping)
 
     $rows = erp_bank_statement_rows($statement['raw_rows'], $mapping['separator']);
 
-    if (!empty($mapping['header'])) {
-        array_shift($rows);
-    }
+    // The next file is asked whether its headings still say the same.
+    require_once(__DIR__ . '/bank_guess.php');
+    $mapping['headings'] = erp_bank_heading_marks($rows, $mapping);
 
     // A line of another currency would be booked one to one. What a value
-    // of the Currency column leaves open was asked.
-    require_once(__DIR__ . '/bank_currency.php');
+    // of the Currency column, a heading or the title leaves open was asked.
+    $mapping['named'] = erp_bank_statement_named($statement['raw_rows'], $mapping['separator']);
     $till_currency = (string) $statement['till_currency'];
 
-    if (array_diff_key(erp_bank_currency_values($rows, $mapping, $till_currency), array_intersect((array) ($mapping['currencies'] ?? array()), array('own', 'other')))) {
+    if (array_diff_key(erp_bank_currency_asked($rows, $mapping, $till_currency), array_intersect((array) ($mapping['currencies'] ?? array()), array('own', 'other')))) {
         erp_tx_rollback();
-        return $fail(lang('Choose for every value of the currency column whether it is the currency of the bank account.'));
+        return $fail(lang('Choose for every currency asked for whether it is the currency of the bank account.'));
     }
 
-    $own = erp_bank_own_rows($rows, $mapping, $till_currency);
+    $own = erp_bank_own_body($rows, $mapping, $till_currency);
+    // What stood above this file's table says nothing of the next one.
+    unset($mapping['named']);
     $others = $own['others'];
     $rows = $own['rows'];
 

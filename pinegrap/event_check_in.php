@@ -167,7 +167,7 @@ if ($request !== '') {
         }
 
         $result = pg_check_in_run($find, $pick, $user, $event_access);
-        $ticket = $result['ticket'];
+        $ticket = is_array($result['ticket']) ? pg_check_in_with_kinds(array($result['ticket']))[0] : null;
 
         // "valid" only when this request's UPDATE marked the ticket used, so
         // two phones scanning one ticket announce it once.

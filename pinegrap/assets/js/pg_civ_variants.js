@@ -846,7 +846,8 @@
                     // offer lowers it, else the amount. price_formatted is
                     // the amount in the answer, for the layouts that read
                     // it; price_block_html is the block. price_tax_note
-                    // ("Tax included") follows the price in both.
+                    // (the price per kilo or litre, "Tax included") follows
+                    // the price in both, as the server wrote it.
                     if ('price_block_html' in p) {
                         p.price_block_html += p.price_tax_note || '';
                         p.price_formatted = (String(p.has_discount) === '1') ? p.price_block_html : p.price_formatted + (p.price_tax_note || '');

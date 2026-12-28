@@ -1131,7 +1131,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error($result['error']);
             }
 
-            return ws_action_ok(array('task' => ws_task_brief(ws_task($task['id']), ws_task_assignee_ids($task['id']))));
+            return ws_action_ok(array('task' => ws_task_brief_reader(ws_task($task['id']))));
 
         // A card dropped at a place of a column on its channel's Board: the
         // column as ws_task_stage writes it, then the place
@@ -1151,7 +1151,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error($result['error']);
             }
 
-            return ws_action_ok(array('task' => ws_task_brief(ws_task($task['id']), ws_task_assignee_ids($task['id']))));
+            return ws_action_ok(array('task' => ws_task_brief_reader(ws_task($task['id']))));
 
         // The rules of a channel's board: its flows that start on a task
         // event and the ready rules, turned on and off (channel_board_rules.php).
@@ -6327,7 +6327,7 @@ function ws_handle_action($action, $request)
 
             $task = ws_task($task['id']);
 
-            return ws_action_ok(array('task' => ws_task_brief($task, ws_task_assignee_ids($task['id']))));
+            return ws_action_ok(array('task' => ws_task_brief_reader($task)));
 
         case 'ws_task_check':
             $fields = ws_action_task_fields($request);
@@ -6827,7 +6827,7 @@ function ws_handle_action($action, $request)
             $task = ws_task($task['id']);
 
             return ws_action_ok(array(
-                'task' => ws_task_brief($task, ws_task_assignee_ids($task['id'])),
+                'task' => ws_task_brief_reader($task),
                 'html' => ws_task_card_html($viewer, $task, ws_task_assignee_ids($task['id'])),
             ));
 

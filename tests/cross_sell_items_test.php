@@ -251,3 +251,25 @@ function test_cross_sell_items_of_a_product_in_no_group()
 	if ($run === null) return;
 	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : 'runs');
 }
+
+// The free sample of every order was not put beside the cream by its buyers:
+// it is no product bought together with it. A gift paid in part is.
+function test_cross_sell_items_leave_out_free_gifts()
+{
+	$run = cross_sell_items_run(array('products' => array(array('id' => 3)), 'catalog_detail_page' => array('id' => 5)), cross_sell_items_db());
+	if ($run === null) return;
+	$together = '';
+	foreach ($run['queries'] as $sql) {
+		if (strpos($sql, 'order_items_2.product_id AS id') !== false) $together = $sql;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE products (id INTEGER, enabled INT)');
+	$db->exec('CREATE TABLE orders (id INTEGER, status TEXT, order_date INT, follows_kind TEXT)');
+	$db->exec('CREATE TABLE order_items (id INTEGER, order_id INT, ship_to_id INT, product_id INT, price INT, added_by_offer INT)');
+	$db->exec('INSERT INTO products VALUES (3, 1), (4, 1), (5, 1), (6, 1)');
+	$db->exec("INSERT INTO orders VALUES (1, 'complete', 1, ''), (2, 'complete', 1, '')");
+	$db->exec('INSERT INTO order_items VALUES (1, 1, 1, 3, 6000, 0), (2, 1, 1, 5, 0, 1), (3, 1, 1, 4, 900, 0), (4, 2, 2, 3, 6000, 0), (5, 2, 2, 5, 0, 1), (6, 2, 2, 4, 900, 0), (7, 2, 2, 6, 500, 1)');
+
+	pg_assert_same(array(4, 6), array_map('intval', $db->query($together)->fetchAll(PDO::FETCH_COLUMN, 0)));
+}

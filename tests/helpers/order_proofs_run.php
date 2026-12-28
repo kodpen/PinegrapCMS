@@ -84,6 +84,9 @@ require_once(__DIR__ . '/function_text.php');
 	'includes/fn/units_to_send.php' => array('pg_shipment_left_shop_sql'),
 ), 'PgOrderProofs');
 
+// Asked for with function_exists(), which reads the global name.
+eval('function pg_booking_deposit_ready() { return true; }');
+
 eval('namespace PgOrderProofs; ' . preg_replace('/^<\?php/', '', str_replace("\r\n", "\n", preg_replace('/^\s*require_once\(.*(order_list|units_to_send)\.php.*$/m', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php')))));
 
 // Product 1 is marked, 2 is not, 3 is an unmarked set of which 1 is a part.
@@ -103,6 +106,7 @@ foreach (array(
 	"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, refunded_at INT DEFAULT 0)",
 	"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT)",
 	"CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT)",
+	"CREATE TABLE bookings (id INTEGER PRIMARY KEY, order_id INT, status TEXT, end_at INT)",
 	"CREATE TABLE order_item_proofs (id INTEGER PRIMARY KEY, order_id INT, order_item_id INT, version INT, file_id INT, note TEXT, status TEXT, sent_by INT DEFAULT 0, sent_at INT DEFAULT 0, answered_by INT DEFAULT 0, answer_name TEXT DEFAULT '', answer_note TEXT, answered_at INT DEFAULT 0, reminded_at INT DEFAULT 0, reminders INT DEFAULT 0, updated_at INT DEFAULT 0, UNIQUE (order_item_id, version))",
 	"INSERT INTO products VALUES (1, 1), (2, 0), (3, 0)",
 	"INSERT INTO orders (id, status, order_number, reference_code) VALUES (10, 'complete', 1010, 'R10'), (11, 'exported', 1011, 'R11'), (12, 'cancelled', 1012, 'R12'), (13, 'incomplete', 0, 'R13'), (14, 'complete', 1014, 'R14'), (15, 'complete', 1015, 'R15'), (16, 'complete', 1016, 'R16'), (17, 'complete', 1017, 'R17')",
@@ -269,6 +273,12 @@ $stories = array(
 	'refunded in part' => array('online', '2, 0, 0', array('refund 1')),
 	'one sent, one refunded' => array('online', '2, 1, 1', array('refund 1')),
 	'a counter sale returned' => array('local', '2, 0, 0', array('return 2')),
+	'a deposit of a booking ahead' => array('online', '1, 0, 0', array('booking confirmed ahead')),
+	'a deposit of a request ahead' => array('online', '1, 0, 0', array('booking requested ahead')),
+	'a deposit of a booking that is over' => array('online', '1, 0, 0', array('booking confirmed over')),
+	'a deposit kept of a cancelled booking' => array('online', '1, 0, 0', array('booking cancelled ahead')),
+	'a deposit kept of a no-show' => array('online', '1, 0, 0', array('booking no_show over')),
+	'a deposit of a booking marked done' => array('online', '1, 0, 0', array('booking done ahead')),
 );
 $story_id = 30;
 
@@ -283,6 +293,8 @@ foreach ($stories as $word => $told) {
 			$more[] = $dated($story_id);
 		} elseif ($part[0] === 'refund') {
 			$more[] = "INSERT INTO order_refunds (order_id, notes) VALUES (" . $story_id . ", 'lines:" . $story_id . "1=" . $part[1] . "')";
+		} elseif ($part[0] === 'booking') {
+			$more[] = "INSERT INTO bookings (order_id, status, end_at) VALUES (" . $story_id . ", '" . $part[1] . "', " . (time() + (($part[2] === 'over') ? -60 : 86400)) . ")";
 		} elseif ($part[0] === 'return') {
 			$more[] = "INSERT INTO order_returns (id, order_id, refunded_at) VALUES (" . $story_id . ", " . $story_id . ", 5)";
 			$more[] = "INSERT INTO order_return_items (return_id, order_item_id, quantity) VALUES (" . $story_id . ", " . $story_id . "1, " . $part[1] . ")";

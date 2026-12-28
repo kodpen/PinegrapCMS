@@ -1331,12 +1331,12 @@ function _pg_sw_current_page_id()
 
 // The record statistics a form_list_view can order by, beside the built-ins
 // and the form's own fields: the detail page's counters and the record's
-// newest activity and star rating. They win over a form field of the same
+// newest activity, star rating and likes. They win over a form field of the same
 // name, as a standard field does in pg_sw_apply_tokens(). style_designer.js
 // keeps the same list in _SW_FORM_ORDER_COUNTERS.
 function pg_sw_form_order_counters()
 {
-    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average');
+    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average', 'record_like_count');
 }
 
 // The window of the recent_views order, in days: today and the days before
@@ -1377,6 +1377,12 @@ function pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_da
     if ($field === 'comment_rating_average') return '';
 
     $dir = (strtoupper((string)$direction) === 'ASC') ? 'ASC' : 'DESC';
+
+    // How many members like the record (includes/fn/record_likes.php), counted
+    // from the rows: a like belongs to the record, not to the detail page.
+    if ($field === 'record_like_count') {
+        return pg_record_likes_ready() ? "(SELECT COUNT(*) FROM record_likes pg_ord_l WHERE pg_ord_l.form_id = forms.id) $dir" : '';
+    }
 
     // The same source as the ^^newest_activity_date_and_time^^ token and the
     // classic list's order: submitted_form_info.newest_comment_id. MAX()
@@ -2183,7 +2189,8 @@ function pg_sw_list_viewer_edits($custom_form_page_id)
 //   order_by_field      string  submitted_date_and_time | submitted_form_id |
 //                               number_of_views | number_of_comments |
 //                               recent_views | newest_activity_date_and_time |
-//                               comment_rating_average | form_fields.name (the record statistics need
+//                               comment_rating_average | record_like_count |
+//                               form_fields.name (the record statistics need
 //                               detail_page_id, whose counters and newest
 //                               comment they read: pg_sw_counter_order())
 //   order_by_direction  ASC | DESC (default DESC)
@@ -2955,7 +2962,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // A filter on a standard field needs that field's table joined too.
     // A standard name the form has its own field for is not selected, so the
     // token prints that field or nothing (pg_sw_yielded_standard_names()).
-    $standard_skip   = array_merge(array('reference_code', 'address_name'), pg_sw_form_yields($template_tokens, $custom_form_page_id));
+    $form_yields     = pg_sw_form_yields($template_tokens, $custom_form_page_id);
+    $standard_skip   = array_merge(array('reference_code', 'address_name'), $form_yields);
     $standard_sql    = pg_sw_standard_sql($template_tokens + $filter_sql['tokens'], $detail_page_id, $standard_skip);
 
     // 1. Pull submitted form rows (the `forms` table) for this custom form,
@@ -3043,6 +3051,11 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     }
     pg_coll_ref_fill($refs, $by_form, $by_form_source);
 
+    // The members' likes of the records shown, when a card prints them and
+    // the form has no field of that name.
+    $like_counts = (isset($template_tokens['record_like_count']) && !in_array('record_like_count', $form_yields, true))
+        ? pg_record_like_counts($form_ids) : array();
+
     // 3. Render each submission by cloning the LOOP template and replacing tokens.
     //    An identifier this form does not answer is swept after the pass, so a
     //    raw "^^something^^" never leaks into the page.
@@ -3072,6 +3085,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         $extra['__detail_url'] = $extra['form_item_view'];
         $extra['__filter_value'] = pg_sw_filter_value_html($filter_value);
         $extra['__result_count'] = $result_count_html;
+        if (isset($like_counts[$fid])) $extra['record_like_count'] = h(pg_record_like_count_shown($like_counts[$fid]));
         $extra += $paging_tokens;
         // Links to another page, valued from this record (its address as a
         // whole address, pg_sw_page_link_record_value()).
@@ -8463,7 +8477,8 @@ function _pg_sw_search_groups_read($group_ids)
 // The price of a product group's row as HTML, from its get_price_range().
 function _pg_sw_search_group_price($range)
 {
-    $tax_note = pg_tax_note_range_html($range);
+    // The groups found are variant sets.
+    $tax_note = pg_unit_price_range_html($range, 'select') . pg_tax_note_range_html($range);
     $range = pg_price_range_shown($range);
     if (empty($range['non_donation_products_exist'])) return '';
     $discounted = !empty($range['discounted_products_exist']);

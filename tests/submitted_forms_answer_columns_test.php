@@ -201,3 +201,29 @@ function test_filter_and_search_find_a_reference_by_title()
 	pg_assert_true($boxes[0]['reference']);
 	pg_assert_false(isset($boxes[1]['reference']));
 }
+
+// Two pages of one form name whose field differs: each record is read as the
+// field of its own page, not as the first page's.
+function test_answer_column_reads_each_record_by_its_own_field()
+{
+	$row = function ($id, $page, $type) {
+		return array('id' => $id, 'page_id' => $page, 'name' => 'when', 'label' => 'When', 'type' => $type, 'rules' => '', 'collection_kind' => '');
+	};
+	$field = pg_submitted_form_export_merge(array('1', '2'), array($row(10, 1, 'text box'), $row(20, 2, 'date')))[0];
+	$answer = function ($id, $data) {
+		return array((string) $id => array(array('data' => $data, 'type' => 'standard')));
+	};
+	$kinds = array(20 => array('kind' => 'reference', 'reference_page_id' => 9));
+
+	$first = pg_submitted_form_answer_field_of($field, $answer(10, '2026-10-29'), $kinds);
+	$second = pg_submitted_form_answer_field_of($field, $answer(20, '2026-10-29'), $kinds);
+
+	pg_assert_same('text box', $first['type']);
+	pg_assert_false(isset($first['reference']), 'words of the first page name no record');
+	pg_assert_same('date', $second['type']);
+	pg_assert_same($kinds[20], $second['reference'], 'a code of the second page shows its title');
+	pg_assert_same('text box', pg_submitted_form_answer_field_of($field, array(), $kinds)['type'], 'no answer');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+	pg_assert_true(strpos($source, 'pg_submitted_form_answer_cell(pg_submitted_form_answer_field_of(') !== false, 'the cells are read so');
+}
