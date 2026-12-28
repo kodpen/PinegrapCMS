@@ -19,10 +19,10 @@ description: "A site updated from an older release read side by side on MySQL 8.
 - Rows with the same sort value, where a short list has no last key: groups of one name, a product group's `product_ids`, products of one name in an assistant's search. No list read page by page is among them: each of those read ends on a unique key.
 
 ## What was walked by hand on 8.0?
-- An order from the product to the receipt, paid, invoiced for the same total and marked shipped; a message, a task and the palette's search in the Workspace; the Site keeper's set-up, permission and running screen, a duty paused.
+- An order from the product to the receipt, paid, invoiced for the same total and marked shipped; a message, a task and the palette's search in the Workspace; the Site keeper's set-up, permission and running screen, a duty paused. A real run of the keeper: docs/memory/workspace/site-keeper-mysql-trial.md.
 
 ## What was not tried?
-- A run of the Site keeper (the stand-in writes no plan; the allowed plan was put in by the software's own functions), MySQL 5.7, a large shop.
+- MySQL 5.7, a large shop.
 - Real mail, payment, carrier and model services.
 
 Related: docs/memory/platform/website-mysql8-trial.md, docs/memory/data/sql-mysql8-reserved-words.md
