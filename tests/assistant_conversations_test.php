@@ -509,6 +509,77 @@ function test_assistant_conversations_script_heads_and_command()
 	pg_assert_same(array('name' => 'resume', 'value' => 'Kırmızı araba'), pg_assistant_panel_command('/resume  Kırmızı araba'));
 }
 
+function test_assistant_conversations_script_a_page_comes_in_while_one_is_read()
+{
+	$script = (string) file_get_contents(__DIR__ . '/helpers/small_dom.js') . "\nNode_.prototype.replaceChild = function (fresh, old) { this.insertBefore(fresh, old); old.remove(); return old; };\nNode_.prototype.scrollIntoView = function () {};\n"
+		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_conversations.js') . <<<'JS'
+
+var waiting = [];
+var holder = element('div', '', [element('span', 'pg-assistant-more')]);
+document.body.appendChild(holder);
+var list = window.pgAssistantConversations.attach({holder: holder, before: null, assistant: 'ai', title: 'Conversations', closed: function () {}, post: function (request) {
+	return new Promise(function (resolve, reject) { waiting.push({request: request, resolve: resolve, reject: reject}); });
+}});
+var words = {earlier: 'Show earlier', back: 'Back', more: 'More', now: 'Now', nothing: 'None', found: '{n} found', found_one: 'One found', back_now: 'Back to now', delete_all: 'Delete all'};
+function row(key) { return {key: String(key), title: 'Row ' + key, heading: 'May', assistant: 'AI', by: 'ai', avatar: '', meta: ''}; }
+async function answer(action, data) {
+	var at = waiting.findIndex(function (one) { return one.request.action === action; });
+	waiting.splice(at, 1)[0].resolve(data);
+	await new Promise(function (resolve) { setTimeout(resolve, 0); });
+}
+function keys() { return holder.querySelectorAll('.pg-assistant-past-row').map(function (node) { return node.getAttribute('data-key'); }); }
+function more() { return holder.querySelectorAll('.pg-assistant-earlier'); }
+function open(at) { holder.querySelectorAll('.pg-assistant-past-open')[at].click(); }
+function back() { holder.querySelector('.pg-assistant-past-head').querySelector('button').click(); }
+(async function () {
+	var out = {};
+	var one = {conversation: row(2), lines: [{id: 1, html: 'A line', day: 'd', day_label: 'Today'}], earlier: false, later: 0};
+	list.open(null);
+	await answer('assistant_conversations', {rows: [row(3), row(2)], next: 'kept-2', words: words, 'with': []});
+	// "Show earlier", and a row opened before its page came.
+	more()[0].click();
+	open(1);
+	await answer('assistant_conversation', one);
+	holder.querySelector('.pg-assistant-past-title').focus();
+	await answer('assistant_conversations', {rows: [row(1)], next: 'kept-1'});
+	out.reading = document.activeElement.textContent;
+	out.all_hidden = holder.querySelector('.pg-assistant-past-head').children[2].hidden;
+	back();
+	out.page = [keys(), more().length];
+	// Words typed, and a row of the list before opened: the list then holds what the field says.
+	var field = holder.querySelector('input');
+	field.value = 'words';
+	field.dispatchEvent({type: 'input'});
+	runTimers();
+	open(1);
+	await answer('assistant_conversations', {rows: [Object.assign(row(9), {hit: {id: 5, pieces: []}})], next: ''});
+	await answer('assistant_conversation', one);
+	back();
+	out.found = [keys(), document.activeElement === holder.querySelector('.pg-assistant-past-title')];
+	// Shut, a late answer draws nothing.
+	field.value = 'other';
+	field.dispatchEvent({type: 'input'});
+	runTimers();
+	list.close();
+	await answer('assistant_conversations', {rows: [row(8)], next: ''});
+	out.shut = keys();
+	console.log(JSON.stringify(out));
+})();
+JS;
+	$out = array();
+	$status = 1;
+	$file = tempnam(sys_get_temp_dir(), 'pgconv');
+	file_put_contents($file, $script);
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	if ($status === 127) {
+		return;
+	}
+
+	pg_assert_same(array('reading' => 'Row 2', 'all_hidden' => true, 'page' => array(array('3', '2', '1'), 1), 'found' => array(array('9'), true), 'shut' => array()), json_decode(implode("\n", $out), true), implode("\n", $out));
+}
+
 function test_assistant_conversations_search_finds_the_persons_own_kept_lines()
 {
 	$run = assistant_conversations_test_search(<<<'PHP'

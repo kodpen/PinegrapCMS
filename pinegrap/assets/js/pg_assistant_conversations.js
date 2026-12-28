@@ -126,7 +126,10 @@
         var view = null;
         var opener = null;
         var shown = "";
-        // The newest question asked of the server: an older answer is dropped.
+        // The newest question asked of the server, for the list and for the
+        // conversation read: an older answer is dropped. Two counts, so a
+        // page of the list still comes in while a conversation is read.
+        var listed = 0;
         var asked = 0;
         // The words the list drawn was asked with, "" for the whole list.
         var query = "";
@@ -343,13 +346,17 @@
                 var from = part.lines.getAttribute("data-key");
                 asked += 1;
                 stand(null);
-                Array.prototype.some.call(part.list.querySelectorAll("[data-key]"), function (node) {
+                var there = Array.prototype.some.call(part.list.querySelectorAll("[data-key]"), function (node) {
                     if (node.getAttribute("data-key") === from) {
                         node.querySelector("button").focus();
                         return true;
                     }
                     return false;
                 });
+                // The list was drawn anew without it meanwhile.
+                if (!there) {
+                    part.title.focus();
+                }
                 return;
             }
             close();
@@ -357,6 +364,7 @@
 
         function close() {
             asked += 1;
+            listed += 1;
             window.clearTimeout(typing);
             view.remove();
             view = null;
@@ -399,7 +407,7 @@
         // A page of the list; before: the page before's next. key: the row
         // whose menu takes the focus, after it moved.
         function list(before, heading, key) {
-            var mine = asked += 1;
+            var mine = listed += 1;
             var waiting = wait(part.list);
 
             if (!before) {
@@ -407,11 +415,10 @@
             }
 
             opts.post({action: "assistant_conversations", assistant: shown, before: before, query: query}).then(function (data) {
-                if (mine !== asked) {
-                    waiting.remove();
+                waiting.remove();
+                if (mine !== listed) {
                     return;
                 }
-                waiting.remove();
                 if (!before) {
                     part.list.textContent = "";
                 }
@@ -419,7 +426,7 @@
                 part.back.title = words.back;
                 part.back.setAttribute("aria-label", words.back);
                 name();
-                if (!before && !query) {
+                if (!before && !query && !reading()) {
                     part.all.hidden = !data.rows.length;
                 }
                 if (!part.all.firstChild && data.rows.length && words.delete_all) {
@@ -451,15 +458,15 @@
                     part.list.appendChild(more);
                 }
                 // "Show earlier" was pressed: the focus goes on to its rows.
-                if (before && first) {
+                if (before && first && !reading()) {
                     first.querySelector("button").focus();
                 }
-                if (key) {
+                if (key && !reading()) {
                     (rowNode(key) || part.title).focus();
                 }
             }, function (message) {
                 waiting.remove();
-                if (mine === asked) {
+                if (mine === listed) {
                     if (!before) {
                         part.list.textContent = "";
                     }
