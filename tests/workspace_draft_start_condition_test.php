@@ -88,6 +88,19 @@ function test_draft_start_condition_without_a_turn_or_the_tool()
 	}
 }
 
+function test_draft_start_condition_on_a_road_with_no_step_after()
+{
+	// A caller that is no step of the assistant drafts at the highest step:
+	// nothing follows, so no tool is named that nobody could call.
+	foreach (array(false, true) as $no_ready) {
+		$run = draft_start_test_run(array('steps' => PHP_INT_MAX - 1, 'no_ready' => $no_ready, 'sentence' => '5.000 TL üstü sipariş gelince haber ver.', 'draft' => draft_start_test_draft()));
+		pg_assert_same(0, $run['drafted']);
+		pg_assert_same(array(), $run['loaded'], 'no tool is given');
+		pg_assert_contains('built on the Flows canvas', $run['told']);
+		pg_assert_false(strpos($run['told'], 'propose_flow') !== false, 'propose_flow is not named');
+	}
+}
+
 function test_draft_start_condition_leaves_the_others_alone()
 {
 	$metric = array(array('type' => 'metric', 'metric' => 'sales_today', 'op' => 'gt', 'value' => 5000));
