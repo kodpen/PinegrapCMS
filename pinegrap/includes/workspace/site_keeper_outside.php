@@ -229,7 +229,7 @@ function ws_keeper_outside_notes($checked)
  */
 function ws_keeper_outside_ready_not($kinds)
 {
-    $needs = array('watch_site' => '', 'watch_security' => '', 'comments' => '', 'orders' => 'order', 'forms' => 'form', 'blog' => 'page', 'catalogue' => 'product');
+    $needs = array('watch_site' => '', 'watch_security' => '', 'comments' => '', 'mend_pages' => '', 'orders' => 'order', 'forms' => 'form', 'blog' => 'page', 'catalogue' => 'product');
 
     return array_keys(array_filter($needs, function ($kind) use ($kinds) {
         return !in_array($kind, (array) $kinds, true);

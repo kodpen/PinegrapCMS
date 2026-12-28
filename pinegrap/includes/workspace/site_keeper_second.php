@@ -262,6 +262,9 @@ function ws_keeper_second_start($row, $job)
         $changes[(int) $change['id']] = ws_keeper_second_change($change, $types);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    $changes += ws_keeper_design_changes($job, $ids);
+
     $opened = array_map(function ($item) {
         return $item['record_type'] . ':' . (int) $item['record_id'];
     }, (array) db_items("SELECT record_type, record_id FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND record_id > 0 ORDER BY position LIMIT 200"));

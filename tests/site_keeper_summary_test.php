@@ -48,6 +48,7 @@ $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, f
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, record_type TEXT, action TEXT, record_id INTEGER, status TEXT, decided_by INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE ws_channel_memory (id INTEGER PRIMARY KEY, user_id INTEGER, project TEXT, title TEXT, text TEXT, tags TEXT, created_at INTEGER, expires_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_flows (id INTEGER, name TEXT)");
+$pdo->exec("CREATE TABLE config_text (name TEXT, value TEXT)");
 $pdo->exec("INSERT INTO ws_flows VALUES (8, 'Old duty')");
 function lang($text) { return is_array($text) ? preg_replace_callback('/\{var:(\d)\}/', function ($m) use ($text) { return ((array) $text['vars'])[$m[1] - 1]; }, $text['string'] ?? '') : $text; }
 function pg_format_number($number, $places = 2) { return number_format($number, $places, ',', '.'); }

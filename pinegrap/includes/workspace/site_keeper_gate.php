@@ -244,6 +244,12 @@ function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
         $told['why'] = ws_keeper_paused($duty['key'], $type, $action) ? 'undone' : $told['why'];
     }
 
+    // A page read_page still opens: the line goes once it did (site_keeper_mend.php).
+    if (((string) $action === 'read') && ((string) $type === 'page') && ((int) $record_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+        $told += ws_assist_design_reads($job, (int) $record_id) ? array('other' => 'page:' . (int) $record_id) : array();
+    }
+
     foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {
         if (((string) ($line['kind'] ?? '') === 'not_done') && ((array) ($line['values'] ?? array()) == $told)) {
             return;

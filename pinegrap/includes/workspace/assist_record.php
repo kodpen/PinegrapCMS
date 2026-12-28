@@ -62,6 +62,7 @@ function ws_assist_record_tile($kind, $values)
         'refused'     => array('bi-shield-x', 'rose'),
         'not_done'    => array('bi-shield-x', 'amber'),
         'cause'       => array('bi-hand-index', ''),
+        'mend_looked' => array('bi-clock-history', ''),
         'question'    => array('bi-question-lg', 'violet'),
         'answered'    => array('bi-reply', ''),
         'waiting'     => array('bi-hourglass-split', ''),
@@ -243,6 +244,12 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('The proposal was edited'), 'detail' => $detail);
 
+        case 'mend_looked':
+            $results = array('helped' => lang('The mend helped'), 'not_helped' => empty($values['back']) ? lang('The mend did not help; the page was saved since and stays') : lang('The mend did not help; the page was put back'),
+                'person' => lang('A person took the mend back'));
+
+            return array('text' => $results[(string) ($values['result'] ?? '')] ?? lang('Too few page views to say whether the mend helped'), 'detail' => array((string) ($values['page'] ?? '')));
+
         // The duty "Mend the pages": what was seen at an element (page_mending.php).
         case 'cause':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
@@ -255,6 +262,13 @@ function ws_assist_record_sentence($line, $context)
 
         // The Site keeper's job: what its permission does not name, by name.
         case 'not_done':
+            if ((string) ($values['why'] ?? '') === 'design') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+
+                return array('text' => lang('Not done: the page was not changed'), 'detail' => array_values(array_filter(array((string) ($values['page'] ?? ''),
+                    ws_keeper_mend_said((string) ($values['reason'] ?? '')), (string) ($values['more'] ?? '')), 'strlen')));
+            }
+
             if ((string) ($values['why'] ?? '') === 'words') {
                 return array('text' => lang('Not done: words from outside were read'), 'detail' => array());
             }
@@ -780,7 +794,8 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
 {
     $items = array_values((array) $items);
     $counts = ws_assist_counts($items, $changes);
-    $lines = ws_assist_log_lines((string) ($job['log'] ?? ''));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    $lines = array_values(ws_keeper_lines_read_after_all(ws_assist_log_lines((string) ($job['log'] ?? ''))));
     $state = ws_assist_card_state($job, count($items));
     $by_id = array();
     $by_change = array();
