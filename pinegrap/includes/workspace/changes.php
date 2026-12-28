@@ -3765,6 +3765,15 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('Only the words of a text file (Markdown, plain text, CSV and the like) are changed from here.');
             }
 
+            if (array_key_exists('content', $values)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
+                $made = ws_ai_wf_file_bytes(ws_file_text_read((int) $record['id'], true), $values['content'], ws_file_text_source_encoding((int) $record['id']));
+
+                if (!$made['ok']) {
+                    return $made['error'];
+                }
+            }
+
             if (array_key_exists('folder_id', $values)) {
                 $folder = (int) $values['folder_id'];
 
@@ -10017,13 +10026,14 @@ function ws_change_write_file($viewer, $action, $record, $values)
     // The words of a text file, written in place: its name and address stay.
     if (array_key_exists('content', $values)) {
         $path = FILE_DIRECTORY_PATH . '/' . $record['name'];
-        $text = (string) $values['content'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
+        $made = ws_ai_wf_file_bytes(ws_file_text_read($id, true), $values['content'], ws_file_text_source_encoding($id));
 
-        if (substr((string) $record['content'], -1) === "\n") {
-            $text .= "\n";
+        if (!$made['ok']) {
+            return array('ok' => false, 'error' => $made['error'], 'id' => $id);
         }
 
-        if (@file_put_contents($path, $text, LOCK_EX) === false) {
+        if (@file_put_contents($path, $made['bytes'], LOCK_EX) === false) {
             return array('ok' => false, 'error' => lang('The file could not be saved.'), 'id' => $id);
         }
 

@@ -429,6 +429,28 @@ function ws_ai_wf_text_bytes($text, $encoding)
 }
 
 /**
+ * What a card's new words come to for a text file of the file manager. A
+ * file whose words could not be read (over WS_FILE_TEXT_MAX, not text) is
+ * refused: its card shows it as empty, and all of it would be written over.
+ * Pure but for lang().
+ *
+ * @param string|null $now      ws_file_text_read()
+ * @param string      $text     the new words
+ * @param string      $encoding ws_file_text_source_encoding()
+ * @return array ok, error, bytes
+ */
+function ws_ai_wf_file_bytes($now, $text, $encoding)
+{
+    if (!is_string($now)) {
+        return array('ok' => false, 'error' => lang('The words of this file cannot be read here, or the file is too large, so they are not changed from here.'), 'bytes' => '');
+    }
+
+    $text = (string) $text . ((substr($now, -1) === "\n") ? "\n" : '');
+
+    return array('ok' => true, 'error' => '', 'bytes' => $text);
+}
+
+/**
  * Whether a text file may be saved over: only as the version it was read
  * as, so words written since are not replaced unseen. Pure but for lang().
  *
