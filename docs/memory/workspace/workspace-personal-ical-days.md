@@ -19,6 +19,7 @@ description: Which days and Today lines show a person's own iCal events (ws_pers
 ## Which repeat rules are read?
 - DAILY, WEEKLY (with BYDAY), MONTHLY and YEARLY with INTERVAL, COUNT and UNTIL; MONTHLY on the nth weekday (`BYDAY=2TU`, `-1FR`, or one weekday with `BYSETPOS=2`, `ws_personal_ical_nth_weekday()`); a BYMONTHDAY or BYMONTH equal to the start's own day or month, as Outlook writes them, is the plain rule; a month's last day by `BYMONTHDAY=-1` or BYSETPOS ([[end-of-month-hunt]]).
 - A weekly rule's week starts on its WKST (Monday when left out): with INTERVAL=2, WKST=SU and BYDAY=SU,MO, as Google and Outlook write a fortnightly event for a week that starts on Sunday, the Sunday and the Monday after it come in the same fortnight. Before, that Monday came a week late. Test: `test_workspace_personal_ical_week_start`.
+- `FREQ=DAILY` with plain weekdays in BYDAY (`MO,WE,FR`, what the site's own event file writes) is read as the weekly rule on them (#22477); with an INTERVAL over 1 it is not followed.
 - Any other rule gives its first occurrence only. Before PR #13576 the Outlook and nth-weekday forms did too, so a monthly meeting begun years ago never showed.
 
 ## Why is a gzip body unpacked with a limit?

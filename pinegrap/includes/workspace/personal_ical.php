@@ -578,8 +578,8 @@ function ws_personal_ical_moment($property)
 
 /**
  * The events of a person's calendar between two moments, timed and all-day,
- * a repeating event given as its occurrences: FREQ DAILY, WEEKLY (with
- * BYDAY, in weeks that start on WKST), MONTHLY (also on the nth weekday:
+ * a repeating event given as its occurrences: FREQ DAILY (every day also on
+ * named weekdays with BYDAY), WEEKLY (with BYDAY, in weeks that start on WKST), MONTHLY (also on the nth weekday:
  * BYDAY=2TU, -1FR, or one weekday with BYSETPOS) and YEARLY with INTERVAL, COUNT and UNTIL; a BYMONTHDAY or
  * BYMONTH that only repeats the start's own day or month (as Outlook writes
  * them) is read as the plain rule. A BYMONTHDAY counted from the month's end
@@ -662,6 +662,12 @@ function ws_personal_ical_events($text, $from, $to)
 
         $frequency = isset($event['RECURRENCE-ID']) ? '' : ($rule['FREQ'] ?? '');
         $steps = array('DAILY' => 'day', 'WEEKLY' => 'week', 'MONTHLY' => 'month', 'YEARLY' => 'year');
+
+        // Every day, on named weekdays: the same dates as every week on them.
+        if (($frequency === 'DAILY') && ((int) ($rule['INTERVAL'] ?? 1) === 1)
+            && preg_match('/^(MO|TU|WE|TH|FR|SA|SU)(,(MO|TU|WE|TH|FR|SA|SU))*$/', $rule['BYDAY'] ?? '')) {
+            $frequency = 'WEEKLY';
+        }
 
         // Outlook names the start's own day and month in a monthly or yearly
         // rule (BYMONTHDAY=15, BYMONTH=11): the same as the plain rule.

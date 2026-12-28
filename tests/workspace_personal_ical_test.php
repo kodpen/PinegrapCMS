@@ -471,6 +471,29 @@ function test_workspace_personal_ical_old_rule_in_window()
 	date_default_timezone_set($previous);
 }
 
+// A daily rule on named weekdays, as the site's own event file writes a class
+// on Mondays, Wednesdays and Fridays: every date, not only the first.
+function test_workspace_personal_ical_daily_on_weekdays()
+{
+	$read = function ($rule, $more = array()) {
+		return ws_personal_ical_test_read(array_merge(array(
+			'BEGIN:VEVENT', 'UID:d', 'SUMMARY:Class',
+			'DTSTART:20261113T100000',
+			'DTEND:20261113T110000',
+			'RRULE:' . $rule,
+		), $more, array('END:VEVENT')));
+	};
+	$at = function ($days) {
+		return array_map(function ($day) {
+			return '2026-11-' . $day . ' 10:00 -> 11:00 Class';
+		}, $days);
+	};
+
+	pg_assert_same($at(array('13', '16', '18', '20')), $read('FREQ=DAILY;BYDAY=MO,WE,FR;COUNT=4'), 'counted over the named days');
+	pg_assert_same($at(array('13', '16', '18', '23')), $read('FREQ=DAILY;BYDAY=MO,WE,FR;COUNT=5', array('EXDATE:20261120T100000')), 'COUNT before EXDATE');
+	pg_assert_same($at(array('13')), $read('FREQ=DAILY;INTERVAL=2;BYDAY=MO,WE,FR;COUNT=4'), 'every second day on named days is not followed');
+}
+
 // Outlook's Windows zone names and display labels keep the sender's time.
 function test_workspace_personal_ical_windows_zone()
 {
