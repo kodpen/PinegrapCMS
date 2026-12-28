@@ -228,8 +228,8 @@ function ws_keeper_visitor_part($part, $kind = '', $fields = array(), $in = '')
 
     foreach ($part as $key => $value) {
         if (($kind !== '') && is_string($key)) {
-            // The note beside a list's rows is the tool's own.
-            $own = ($key === 'note') && ($in === '') && isset($part['data']);
+            // The note beside a list's rows, or beside what was read, is the tool's own.
+            $own = ($in === '') && (isset($part['read']) || (($key === 'note') && isset($part['data'])));
 
             if ((preg_match(WS_KEEPER_NOTE_PARTS, $key) && !$own && !in_array($key, $told, true)) || in_array($in . '/' . $key, $names, true)) {
                 continue;
@@ -242,7 +242,7 @@ function ws_keeper_visitor_part($part, $kind = '', $fields = array(), $in = '')
         $path = ($key === 'address') && is_string($value) && preg_match('~\A(?:https?://|/)~i', $value);
 
         if (!is_string($key) || $path || !preg_match(WS_KEEPER_PERSON_PARTS, $key)) {
-            $out[$key] = ws_keeper_visitor_part($value, $kind, $fields, (is_string($key) && ($key !== 'data')) ? $key : $in);
+            $out[$key] = ws_keeper_visitor_part($value, $kind, $fields, (is_string($key) && !in_array($key, array('data', 'read'), true)) ? $key : $in);
         }
     }
 

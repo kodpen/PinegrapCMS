@@ -182,12 +182,28 @@ function test_site_keeper_customers_no_note_of_the_team_elsewhere()
 	}
 }
 
+// The tools' answer has the shape these tests give it.
+function test_site_keeper_customers_the_tools_wrap_what_they_read()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');
+
+	foreach (array('ws_ai_reads_read', 'ws_ai_module_reads_read') as $function) {
+		pg_assert_contains("return array('kind' => \$key, 'read' => ws_ai_", pg_test_function_source($function), $function);
+	}
+}
+
 // The commenter, the buyer who withdraws, the account of an invoice.
 function test_site_keeper_customers_a_name_that_is_a_person()
 {
 	foreach (array('comments' => 'name', 'withdrawals' => 'name', 'bookings' => 'name', 'submission_replies' => 'name', 'accounts' => 'title', 'invoices' => 'title', 'waybills' => 'title') as $kind => $part) {
-		pg_assert_same(array('id' => 1), ws_keeper_visitor_part(array('id' => 1, $part => 'Jo Doe'), $kind), $kind);
-		pg_assert_same(array('data' => array(array('id' => 1))), ws_keeper_visitor_part(array('data' => array(array('id' => 1, $part => 'Jo Doe'))), $kind), $kind);
+		$one = array('id' => 1, $part => 'Jo Doe');
+		$rows = array('has_more' => false, 'data' => array($one));
+		pg_assert_same(array('id' => 1), ws_keeper_visitor_part($one, $kind), $kind . ' by a route');
+		pg_assert_same(array('has_more' => false, 'data' => array(array('id' => 1))), ws_keeper_visitor_part($rows, $kind), $kind . ' in a list of a route');
+		// As ws_ai_reads_read() and ws_ai_module_reads_read() answer it.
+		pg_assert_same(array('kind' => $kind, 'read' => array('id' => 1), 'drafts_note' => 'the tool'), ws_keeper_visitor_part(array('kind' => $kind, 'read' => $one, 'drafts_note' => 'the tool'), $kind), $kind . ' read by the tool');
+		pg_assert_same(array('id' => 1), ws_keeper_visitor_part(array('kind' => $kind, 'read' => $rows), $kind)['read']['data'][0], $kind . ' in a list of the tool');
 	}
 
 	pg_assert_same(array('items' => array(array('name' => 'Plate')), 'shipments' => array(array('method' => array('name' => 'Parcel')))),
