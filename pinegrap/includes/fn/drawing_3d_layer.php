@@ -199,29 +199,50 @@ function pg_drawing_3d_told(array $read, array $context = array())
 
 /**
  * The picture of a finished drawing: a final's original, else the picture.
+ * One the address no longer has, a day old, is drawn anew from what the site
+ * kept of its order.
  *
  * @param string $id
  * @param array  $context pg_drawing_3d_call()'s
+ * @param int    $wait    the seconds one drawn anew is waited for, 0 to 10
  * @return array result (pg_drawing_3d_file()'s, or how far the drawing is),
  *               bytes, type (the media type)
  */
-function pg_drawing_3d_picture($id, array $context = array())
+function pg_drawing_3d_picture($id, array $context = array(), $wait = 0)
 {
-    $kept = pg_drawing_3d_kept($id, $context);
-    $answer = $kept->answer ?? null;
+    $answer = pg_drawing_3d_kept($id, $context)->answer ?? null;
+    $read = array('result' => 'missing');
 
-    if (!is_array($answer->result->files ?? null)) {
-        $read = pg_drawing_3d_read($id, 0, $context);
-        $answer = $read['body'];
-
-        if (($read['result'] !== 'done') || !is_array($answer->result->files ?? null)) {
-            return array('result' => ($read['result'] === 'done') ? 'failed' : $read['result'], 'bytes' => '', 'type' => '');
-        }
+    if (is_array($answer->result->files ?? null)) {
+        $read = pg_drawing_3d_answer_picture($id, $answer, $context);
     }
 
+    if ($read['result'] !== 'missing') {
+        return $read;
+    }
+
+    $read = pg_drawing_3d_read($id, $wait, $context);
+
+    if ($read['result'] !== 'done') {
+        return array('result' => $read['result'], 'bytes' => '', 'type' => '');
+    }
+
+    return pg_drawing_3d_answer_picture($id, $read['body'], $context);
+}
+
+/**
+ * The picture among the files of a finished drawing's answer.
+ *
+ * @param string   $id
+ * @param stdClass $answer
+ * @param array    $context
+ * @return array pg_drawing_3d_picture()'s
+ */
+function pg_drawing_3d_answer_picture($id, stdClass $answer, array $context)
+{
     $files = array();
 
-    foreach ($answer->result->files as $file) {
+    foreach (is_array($answer->result->files ?? null) ? $answer->result->files : array() as $file) {
         if (($file instanceof stdClass) && is_string($file->what ?? null)) {
             $files[$file->what] = $file;
         }

@@ -760,9 +760,9 @@ function mp_pricing_requeue_request($account_id, $level = 0)
  * several screens; so the general job compares instead of each writer
  * telling it.
  *
- * An account sent without tax until the shop took its rate from the EU list
- * is also remembered with the day and what changed, for
- * mp_pricing_tax_notes().
+ * An account sent without tax until the shop took its rate from the EU list,
+ * or with the rate of another state than the shop's own, is also remembered
+ * with the day and what changed, for mp_pricing_tax_notes().
  *
  * @return int  the accounts asked for
  */
@@ -793,10 +793,13 @@ function mp_pricing_requeue_tax_check()
     }
 
     $noted = array();
+    $country_key = $moved ? mp_pricing_tax_country_key() : '';
 
     foreach ($moved as $account_id) {
         if (mp_pricing_tax_from_list($known[(string) $account_id], $key)) {
             $noted[(string) $account_id] = array('at' => time()) + mp_pricing_tax_counts($account_id);
+        } elseif (mp_pricing_tax_from_state($known[(string) $account_id], $key, $country_key)) {
+            $noted[(string) $account_id] = array('at' => time(), 'state' => 1) + mp_pricing_tax_counts($account_id, $key);
         }
     }
 
@@ -839,6 +842,36 @@ function mp_pricing_tax_note_file()
 function mp_pricing_tax_from_list($known, $key)
 {
     return ((string) $known === 'none') && (strpos((string) $key, '/') !== false) && !mp_pricing_tax_key_inside($key);
+}
+
+/**
+ * Whether prices sent with the country's first tax zone go out with the rate
+ * of the shop's own state now, or without tax where that state is in no
+ * zone. A rate changed in the shop's own zone is no such move, and prices
+ * that hold their tax are sent as they are stored. Pure.
+ *
+ * @param string|null $known       mp_pricing_tax_key() the account was last sent
+ * @param string      $key         mp_pricing_tax_key() now
+ * @param string      $country_key mp_pricing_tax_country_key()
+ * @return bool
+ */
+function mp_pricing_tax_from_state($known, $key, $country_key)
+{
+    return ($known !== null) && ((string) $known === (string) $country_key) && ((string) $key !== (string) $country_key)
+        && !in_array('', array((string) $known, (string) $key), true)
+        && (strpos($known . $key, '/') === false) && !mp_pricing_tax_key_inside($key);
+}
+
+/**
+ * mp_pricing_tax_key() as it would be with the shop's state not known.
+ *
+ * @return string
+ */
+function mp_pricing_tax_country_key()
+{
+    $tax = mp_shop_tax_state();
+
+    return mp_pricing_tax_key(array('zone_rate' => ($tax['country'] === '') ? false : get_tax_rate_for_address($tax['country'], ''), 'list_country' => '') + $tax);
 }
 
 /**
@@ -892,15 +925,20 @@ function mp_pricing_tax_level_sql($level)
 }
 
 /**
- * What a price send with the EU list's rate changes on an account: the
- * listings whose price moves, those of them a rule marks up, and the
- * listings that keep the price typed on them.
+ * What a price send with the EU list's rate, or with the rate of the shop's
+ * own state, changes on an account: the listings whose price moves, those of
+ * them a rule marks up, and the listings that keep the price typed on them.
  *
- * @param int $account_id
+ * @param int    $account_id
+ * @param string $state_key  mp_pricing_tax_key() of the own state, '' for the list's rate
  * @return array ['changed' => int, 'marked' => int, 'own' => int]
  */
-function mp_pricing_tax_counts($account_id)
+function mp_pricing_tax_counts($account_id, $state_key = '')
 {
+    // From one zone's rate to another a product with a rate of its own stays;
+    // where the shop's state has no tax it loses its tax as well.
+    $moves = ($state_key === '') ? mp_pricing_tax_level_sql(3)
+        : mp_pricing_tax_level_sql(2) . (($state_key === 'none') ? '' : ' AND (products.tax_rate IS NULL)');
     $from = "FROM marketplace_product_map AS map
         INNER JOIN products ON products.id = map.product_id
         WHERE (map.account_id = '" . (int) $account_id . "') AND (map.status = 'active')";
@@ -915,7 +953,7 @@ function mp_pricing_tax_counts($account_id)
     $rules = mp_pricing_account_rules($account_id);
 
     if (!array_filter($rules, 'mp_pricing_rule_marks_up')) {
-        $counts['changed'] = (int) db_value("SELECT COUNT(*) " . $from . mp_pricing_tax_level_sql(3));
+        $counts['changed'] = (int) db_value("SELECT COUNT(*) " . $from . $moves);
 
         return $counts;
     }
@@ -925,7 +963,7 @@ function mp_pricing_tax_counts($account_id)
     $groups = mp_repricing_groups($account_id, $rules);
     $parents = $groups ? mp_pricing_group_parents() : array();
 
-    foreach ((array) db_items("SELECT products.id, products.brand " . $from . mp_pricing_tax_level_sql(3)) as $row) {
+    foreach ((array) db_items("SELECT products.id, products.brand " . $from . $moves) as $row) {
         $chains = isset($groups[(int) $row['id']]) ? mp_pricing_group_chains($groups[(int) $row['id']], $parents) : array();
         $counts['changed']++;
         $counts['marked'] += mp_pricing_rule_marks_up(mp_pricing_pick_rule($rules, $chains, (string) $row['brand'])) ? 1 : 0;
@@ -947,26 +985,30 @@ function mp_pricing_rule_marks_up($rule)
 
 /**
  * What an account's note says of a price send that puts the EU list's rate
- * into prices sent without tax: 'waits' until the scheduled job asks for it,
+ * into prices sent without tax, or the rate of the shop's own state in place
+ * of another's: 'waits' until the scheduled job asks for it,
  * 'sent' for 14 days after, else ''. Pure.
  *
  * @param string|null $known mp_pricing_tax_key() last sent, null when never sent
  * @param string      $key   mp_pricing_tax_key() now
  * @param int         $sent  when it was sent, 0 for never
  * @param int         $now   unix time
+ * @param bool        $from_state mp_pricing_tax_from_state()
+ * @param bool        $was_state  the send noted was one to the own state's rate
  * @return string
  */
-function mp_pricing_tax_note_state($known, $key, $sent, $now)
+function mp_pricing_tax_note_state($known, $key, $sent, $now, $from_state = false, $was_state = false)
 {
-    if (mp_pricing_tax_from_list($known, $key)) {
+    if ($from_state || mp_pricing_tax_from_list($known, $key)) {
         return 'waits';
     }
 
-    return ((int) $sent > 0) && ((int) $now - (int) $sent < 14 * 86400) && (strpos((string) $key, '/') !== false) ? 'sent' : '';
+    return ((int) $sent > 0) && ((int) $now - (int) $sent < 14 * 86400) && ($was_state !== (strpos((string) $key, '/') !== false)) ? 'sent' : '';
 }
 
 /**
- * The accounts whose prices take the EU list's rate for the first time, for
+ * The accounts whose prices take the EU list's rate for the first time, or
+ * the rate of the shop's own state in place of another's, for
  * the account's card and for System Status: account id => ['name', 'text'
  * (plain), 'marked', 'own']. An account none of whose prices moves is left
  * out.
@@ -991,9 +1033,11 @@ function mp_pricing_tax_notes()
     $tax = mp_shop_tax_state();
     $key = mp_pricing_tax_key($tax);
 
-    if ((strpos($key, '/') === false) || mp_pricing_tax_key_inside($key)) {
+    if (($key === '') || mp_pricing_tax_key_inside($key)) {
         return array();
     }
+
+    $country_key = mp_pricing_tax_country_key();
 
     $known = @json_decode((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/temp/mp_pricing_tax.json'), true);
     $sent = @json_decode((string) @file_get_contents(mp_pricing_tax_note_file()), true);
@@ -1003,13 +1047,15 @@ function mp_pricing_tax_notes()
     foreach ($accounts as $account) {
         $id = (string) (int) $account['id'];
         $was = (isset($sent[$id]) && is_array($sent[$id])) ? $sent[$id] : array();
-        $state = mp_pricing_tax_note_state($known[$id] ?? null, $key, (int) ($was['at'] ?? 0), time());
+        $from_state = mp_pricing_tax_from_state($known[$id] ?? null, $key, $country_key);
+        $state = mp_pricing_tax_note_state($known[$id] ?? null, $key, (int) ($was['at'] ?? 0), time(), $from_state, !empty($was['state']));
 
         if ($state === '') {
             continue;
         }
 
-        $counts = ($state === 'waits') ? mp_pricing_tax_counts($id) : $was;
+        $by_state = ($state === 'waits') ? $from_state : !empty($was['state']);
+        $counts = ($state === 'waits') ? mp_pricing_tax_counts($id, $by_state ? $key : '') : $was;
 
         if (empty($counts['changed'])) {
             continue;
@@ -1018,22 +1064,35 @@ function mp_pricing_tax_notes()
         $changed = pg_format_number((int) $counts['changed'], 0);
         $marked = (int) ($counts['marked'] ?? 0);
         $own = (int) ($counts['own'] ?? 0);
-        $text = array(($state === 'waits')
-            ? lang(array(
-                'string' => 'The next run sends prices again, now with the VAT the checkout adds ({var:1}% for a standard product). Listings that change: {var:2}.',
-                'vars'   => array($rate, $changed),
-            ))
-            : lang(array(
-                'string' => 'On {var:1} prices were sent again, now with the VAT the checkout adds ({var:2}% for a standard product). Listings changed: {var:3}.',
-                'vars'   => array(pg_date_day_month((int) $was['at']), $rate, $changed),
-            )));
 
-        $text[] = ($marked > 0)
-            ? lang(array(
-                'string' => 'Marked up by your price rules: {var:1}. If you raised a rule or a price to cover VAT, lower it.',
-                'vars'   => array(pg_format_number($marked, 0)),
-            ))
-            : lang('If you raised a price to cover VAT, lower it.');
+        if ($by_state) {
+            $text = array(($state === 'waits')
+                ? lang(array(
+                    'string' => 'The next run sends prices again, now with the tax rate of the shop\'s own state ({var:1}%). Listings that change: {var:2}.',
+                    'vars'   => array($rate, $changed),
+                ))
+                : lang(array(
+                    'string' => 'On {var:1} prices were sent again, now with the tax rate of the shop\'s own state ({var:2}%). Listings changed: {var:3}.',
+                    'vars'   => array(pg_date_day_month((int) $was['at']), $rate, $changed),
+                )));
+        } else {
+            $text = array(($state === 'waits')
+                ? lang(array(
+                    'string' => 'The next run sends prices again, now with the VAT the checkout adds ({var:1}% for a standard product). Listings that change: {var:2}.',
+                    'vars'   => array($rate, $changed),
+                ))
+                : lang(array(
+                    'string' => 'On {var:1} prices were sent again, now with the VAT the checkout adds ({var:2}% for a standard product). Listings changed: {var:3}.',
+                    'vars'   => array(pg_date_day_month((int) $was['at']), $rate, $changed),
+                )));
+
+            $text[] = ($marked > 0)
+                ? lang(array(
+                    'string' => 'Marked up by your price rules: {var:1}. If you raised a rule or a price to cover VAT, lower it.',
+                    'vars'   => array(pg_format_number($marked, 0)),
+                ))
+                : lang('If you raised a price to cover VAT, lower it.');
+        }
 
         if ($own > 0) {
             $text[] = lang(array(

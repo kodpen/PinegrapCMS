@@ -827,7 +827,9 @@ function ws_cp_form_page($row)
         return (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $row['record_id'] . "'");
     }
 
-    return (int) (array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name')['form_id'] ?? 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+
+    return ws_change_form_id_of($row, array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name'));
 }
 
 /**

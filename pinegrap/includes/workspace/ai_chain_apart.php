@@ -208,7 +208,7 @@ function ws_ai_apart_told($row, &$state, $proposals = null, $next = null)
 
     return ($kept ? 'Asked for together with the chain and on the same record, but left outside it: ' : 'Asked for together and on one record, but proposed as cards of their own and not as one chain: ')
         . implode(', ', ws_ai_chain_cards($named)) . '. Call propose_change with action chain and ' . ($kept ? 'the whole chain again, with this in it' : 'all of them as its steps')
-        . ', in the order asked for, each new record by the same name in new' . ($task ? '; a task is a step of type task, action create, with its title, description and the rest in fields, the record\'s tag in its description or refs' : '')
+        . ', in the order asked for, each new record by the same name in new' . ($task ? '; a task is a step of type task, action create, with its title, description and the rest in fields, the record\'s tag in its refs' : '')
         . '. The cards go then. Or say in your answer why they stand apart. You are told this once, and what you proposed is kept as it is until then.';
 }
 

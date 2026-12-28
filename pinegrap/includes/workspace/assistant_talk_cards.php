@@ -780,7 +780,9 @@ function ws_talk_change_card($change, $icon)
         $line = lang('Being applied…');
     }
 
-    $note = (string) ($change['note'] ?? '');
+    // A waiting draft says under its rows what was kept with it: what is left
+    // to fill in and what the assistant said of it.
+    $note = (string) ($draft ? ($change['reason'] ?? '') : ($change['note'] ?? ''));
     $more = max(0, count($rows) - WS_TALK_CARD_ROWS);
     $progress = $bulk ? ($bulk['progress'] ?? null) : null;
 
@@ -820,7 +822,8 @@ function ws_talk_change_card($change, $icon)
     $work = $bulk && !empty($bulk['work']);
     // And every set of a card of variant sets (bulk_variant_sets.php).
     $sets = $bulk && !empty($bulk['sets']);
-    $folds = $pictures || $work || $sets || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
+    // And every row of a drafted flow: its amounts, how it starts, its boxes.
+    $folds = $pictures || $work || $sets || $draft || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
     $more = ($folds && !$pictures) ? 0 : $more;
 
     // E-mail conversations: what was left as it was and why, and how an

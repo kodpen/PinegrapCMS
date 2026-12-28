@@ -188,6 +188,9 @@
             shown: null,
             active: -1,
             serial: 0,
+            // The serial of the last search for words, which reading more of
+            // a group does not move on.
+            words: 0,
             timer: null,
             // The serial of the search whose answer is still awaited, 0 for
             // none, and the timer that shows the waiting sign for it.
@@ -336,7 +339,7 @@
 
         function search() {
             var typed = ui.input.value.trim();
-            var mine = ++state.serial;
+            var mine = state.words = ++state.serial;
 
             clearTimeout(state.timer);
             state.timer = null;
@@ -373,7 +376,7 @@
         // the active line stays the one it was.
         function join(data, mine) {
             data.later.then(function (groups) {
-                if ((mine === state.serial) && groups.length) {
+                if ((mine === state.words) && groups.length) {
                     data.groups = data.groups.concat(groups);
                     redraw(data, state.active);
                 }

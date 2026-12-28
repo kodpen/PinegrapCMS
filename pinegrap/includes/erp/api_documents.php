@@ -1578,7 +1578,7 @@ function erp_api_invoices_recurrence($params)
     $mode = ((string) ($params['mode'] ?? 'draft') === 'issue') ? 'issue' : 'draft';
 
     if (($mode === 'issue') && empty($params['confirm_zero_price'])) {
-        $lines = (array) db_items("SELECT product_id, description, unit_price, line_total FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
+        $lines = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
 
         if (($refusal = erp_zero_price_refusal($lines, (string) $invoice['currency'], 'sales')) !== '') {
             api_fail(409, 'zero_price', $refusal, 'confirm_zero_price');

@@ -33,9 +33,9 @@ function test_developer_lock_hint_view_log_switch_gets_focus_back()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_log.php');
 
-	pg_assert_true(preg_match('/if \(!isset\(\$_POST\[\'delete_all_site_logs\'\]\) && !isset\(\$_POST\[\'delete_all_error_logs\'\]\) && !isset\(\$_POST\[\'delete_js_errors\'\]\)\) \{\s*\$redirect_query = \'\?focus=error_log_toggle\';/', $source) === 1,
+	pg_assert_true(preg_match('/if \(!isset\(\$_POST\[\'delete_all_site_logs\'\]\) && !isset\(\$_POST\[\'delete_all_error_logs\'\]\) && !isset\(\$_POST\[\'delete_js_errors\'\]\)\) \{\s*\$redirect_focus = \'error_log_toggle\';/', $source) === 1,
 		'only the switch post asks for focus');
-	pg_assert_contains("/view_log.php' . \$redirect_query);", $source,
+	pg_assert_contains('$redirect_address = pg_site_log_list_address($_GET, pg_site_log_list_period($_GET, null, time()), $redirect_focus);', $source,
 		'the redirect carries the focus target');
 	pg_assert_true(preg_match('/id="error_log_toggle" \' \. \$checked \. \$error_log_autofocus \. \'>/', $source) === 1,
 		'the switch prints autofocus');

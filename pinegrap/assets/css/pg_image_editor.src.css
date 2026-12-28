@@ -1627,6 +1627,17 @@
   color: var(--pgie-muted);
 }
 
+.pgie-part-head[hidden] {
+  display: none;
+}
+
+.pgie-mlayer > .pgie-part-head > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pgie-part-head .pgie-val {
   font-weight: 500;
 }
@@ -1887,6 +1898,15 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+/* The phone's sheet is wider than the panel: the name's column takes the
+   longest single word whole ("Unschärfestärke"), and the track is still
+   longer than in the panel. */
+@media (max-width: 599.98px) {
+  .pgie-slide {
+    grid-template-columns: 116px minmax(0, 1fr) 58px;
+  }
 }
 
 /* A slider that cannot move now (a locked clip's). */

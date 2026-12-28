@@ -11,7 +11,7 @@ module: panel_screens
 
 ## What does it cost?
 - One request an opening of the box, none a search: the words are matched in the browser. It is read again at each opening, as rights change. Measured on a sandbox: about 11 ms, 20 queries, most of them every request's own start; the search itself (`ws_palette`, about 18 ms) is unchanged.
-- It holds nothing back: when the list is later than the search's answer, the lines found are drawn at once and the group joins them below (`later` of `ui/search-window.md`). It is waited for only where nothing else was found. A list that failed is left out and asked for again with the next words.
+- It holds nothing back: when the list is later than the search's answer, the lines found are drawn at once and the group joins them below (`later` of `ui/search-window.md`). "Show more" pressed before it comes does not drop it (#22475). It is waited for only where nothing else was found. A list that failed is left out and asked for again with the next words.
 
 ## Where is it left out?
 - After `#`, `@` or `/`, with another kind picked and with "Only in #channel". Its own filter chip searches it alone and asks the Workspace's server nothing; there a failure is said.

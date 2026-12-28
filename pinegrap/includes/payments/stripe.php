@@ -286,7 +286,7 @@ function pg_payment_stripe_renewal_payment($subscription, $number)
 
 function pg_payment_stripe_update_card($subscription)
 {
-    return pg_payment_stripe_update_card_with($subscription, pg_payment_stripe_settings(), 'pg_payment_stripe_request', time());
+    return pg_payment_stripe_update_card_with($subscription, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
 }
 
 function pg_payment_stripe_new_card($subscription)
@@ -3125,10 +3125,9 @@ function pg_payment_stripe_renewal_confirmation($id, $call, $payment_method, $su
  *                               where Stripe sends the customer back
  * @param array    $settings
  * @param callable $http
- * @param int      $now          unix time: one page a day for the same request
  * @return array an answer: redirect to Stripe's page
  */
-function pg_payment_stripe_update_card_with($subscription, $settings, $http, $now)
+function pg_payment_stripe_update_card_with($subscription, $settings, $http)
 {
     $subscription = is_array($subscription) ? $subscription : array();
     $card = pg_payment_stripe_card_ref_parts(isset($subscription['card_ref']) ? $subscription['card_ref'] : '');
@@ -3140,6 +3139,8 @@ function pg_payment_stripe_update_card_with($subscription, $settings, $http, $no
     $id = (string) (int) (isset($subscription['id']) ? $subscription['id'] : 0);
     $return_url = pg_payment_stripe_subscription_return_url($subscription);
 
+    // No idempotency key: each opening is a page of its own, as one that was
+    // used cannot be opened again.
     $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/checkout/sessions', array(
         'mode'                 => 'setup',
         'customer'             => $card[0],
@@ -3149,7 +3150,7 @@ function pg_payment_stripe_update_card_with($subscription, $settings, $http, $no
         'locale'               => pg_payment_stripe_checkout_locale($settings['locale']),
         'metadata'             => array('subscription_id' => $id),
         'setup_intent_data'    => array('metadata' => array('subscription_id' => $id)),
-    ), 'pg-setup-' . sha1($id . '|' . $card[0] . '|' . $return_url . '|' . gmdate('Y-m-d', (int) $now)));
+    ));
 
     $url = (isset($call['body']['url']) && is_string($call['body']['url'])) ? $call['body']['url'] : '';
 

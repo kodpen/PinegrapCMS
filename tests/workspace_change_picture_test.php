@@ -229,6 +229,11 @@ $out = array(
 	'drawer'  => ws_assist_diff_text('form', 'files', $field, $new, 12),
 	'unknown' => ws_assist_diff_text('form', 'files', $field, $new, 99),
 );
+foreach (array('form_id', 'form') as $name) {
+	$out['page'][] = ws_cp_form_page(array('record_id' => 0, 'fields' => json_encode(array(array('name' => $name, 'to' => 7)))));
+}
+$out['page'][] = ws_cp_form_page(array('record_id' => 12, 'fields' => '[]'));
+$out['page'][] = ws_cp_form_page(array('record_id' => 0, 'fields' => '[]'));
 echo json_encode($out);
 PHP
 	);
@@ -236,6 +241,8 @@ PHP
 	if ($run === null) {
 		return;
 	}
+
+	pg_assert_same(array(7, 7, 7, 0), $run['page'] ?? $run, 'the form of a new record of either kind, of a stored one, of none');
 
 	$labels = array('Cover & picture', 'plan', 'lost');
 

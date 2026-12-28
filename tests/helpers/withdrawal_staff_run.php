@@ -55,6 +55,21 @@ $id = state(array(11 => 2));
 db::$meanwhile = function () use ($id) { pg_withdrawal_refuse($id, 'Too late', 8); };
 $out['refused meanwhile'] = array(open($id, 9), count(returns()), status($id));
 
+// The return that answered it is closed and nothing came: its pieces can be
+// named and returned again; not while a parcel of it left, nor where staff
+// answered with a note.
+$free = function () { return array(pg_withdrawal_order_state(5)['lines'][11]['can'], pg_return_staff_lines(5, 9)[11]['returnable']); };
+shop(array(9 => $now - 2 * $day));
+$id = state(array(11 => 2));
+open($id, 9);
+$out['answered by its return'] = array($free());
+db::$con->exec("UPDATE order_returns SET status = 'closed', closed_at = " . $now . ", shipped_at = " . $now);
+$out['answered by its return'][] = $free();
+db::$con->exec("UPDATE order_returns SET shipped_at = 0");
+$out['answered by its return'][] = $free();
+db::$con->exec("UPDATE order_withdrawals SET staff_note = 'Refunded by transfer'");
+$out['answered by its return'][] = $free();
+
 // The whole order, one address delivered and one not sent.
 shop(array(9 => $now - 2 * $day));
 $id = state('whole');
@@ -75,6 +90,24 @@ $id = state('whole');
 $out['not sent'] = moves($id);
 db::$con->exec("UPDATE orders SET status = 'cancelled'");
 $out['cancelled'] = array(open($id, 9)[1], pg_withdrawals_order_cancelled(5, 7), status($id), pg_withdrawals_order_cancelled(5, 7));
+
+// Restored: what that cancellation answered waits again, from the buyer's own
+// day; what a person or an earlier cancellation answered stays.
+$restored = function ($since) use ($id) {
+	return array(pg_withdrawals_order_restored(5, $since), status($id));
+};
+$due = function () use ($id) { return pg_withdrawals_money_due(array($id => pg_withdrawal_load($id)))[$id]['day']; };
+db::$now = $now + 3 * $day;
+$out['restored'] = array(pg_withdrawal_money_due(pg_withdrawal_load($id)['submitted_at']), $restored($now + $day), pg_withdrawal_restored_text(5));
+db::$told = array();
+$out['restored'][] = $restored($now);
+$out['restored'][] = array_values(array_intersect_key(pg_withdrawal_load($id), array('handled_at' => 1, 'handled_by' => 1, 'staff_note' => 1)));
+$out['restored'][] = db::$told;
+$out['restored'][] = array($due(), pg_withdrawal_restored_text(5) !== '', $restored($now));
+db::$con->exec("UPDATE orders SET status = 'complete'");
+pg_withdrawal_mark_handled($id, 'Refunded by transfer', 7);
+$out['restored'][] = $restored($now);
+db::$now = $now;
 shop();
 $out['some of it not sent'] = moves(state(array(11 => 3)))['cancel'];
 

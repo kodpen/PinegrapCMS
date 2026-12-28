@@ -9,7 +9,7 @@ description: Proofs of order lines, start here: a proof per line with versions, 
 
 ## Which file holds what?
 - `order-line-proofs-model.md`: `order_item_proofs`, versions and states, when a line or an order waits, the signed link, the switch "Needs a proof before it is made" (PF1, #20513).
-- `order-line-proofs-panel.md`: the block "Proof" of View Order, the badge and filter of the orders list, the shipping doors, the bell (PF2, #20675).
+- `order-line-proofs-panel.md`: the block "Proof" of View Order, the badge and filter of the orders list, the shipping doors (PF2, #20675). `order-line-proofs-bell.md`: the bell rows. `order-line-proofs-refunded-line.md`: a line refunded or returned in full.
 - `order-line-proofs-buyer.md`: `proof.php`, who opens a proof's file, the classic order view, the mails (PF3, #20672). `order-line-proofs-widget.md`: the designed order page; `order-line-proofs-reminder.md`: the reminder and the card "Proofs" of Site Settings (PF3, #20822).
 - `order-line-proofs-api.md`: the Site API, MCP, the events, a person's export and erasure (PF4, #20863). `order-line-proofs-storefront.md`: a buyer's own order over the storefront API.
 
