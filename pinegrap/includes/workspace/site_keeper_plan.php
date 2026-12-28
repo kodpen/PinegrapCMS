@@ -688,6 +688,13 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
         $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? ''));
         $checked = array('key' => $duty['key'] ?? '', 'text' => $duty['text'] ?? '', 'ready' => $duty['ready'] ?? '') + $checked;
         $checked = $follows ? ws_keeper_news_duty($checked, $duty['sources'] ?? array(), $duty['pictures'] ?? array()) : $checked;
+        // Each address read costs a call more than the assistant reckoned with.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+
+        if (!empty($checked['web']) && ws_keeper_duty_reads_apart($checked)) {
+            $checked['tokens_run'] = (int) $checked['tokens_run'] + count($checked['web']) * WS_KEEPER_SOURCE_TOKENS;
+        }
+
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
     }
 

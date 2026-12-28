@@ -788,10 +788,16 @@ function ws_assist_outside_run($job, &$state, $args)
     $item = isset($state['item']) ? (int) $state['item'] : 0;
     $servers = ws_assist_outside_job_servers($config);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
-    $servers = ws_keeper_job_is($job) ? ws_keeper_servers($servers, ws_keeper_job_duty($job)) : $servers;
+    $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : null;
+    $servers = ws_keeper_job_is($job) ? ws_keeper_servers($servers, $duty) : $servers;
+    // A duty that writes from the web sees checked facts, never the text.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+    $follows = ws_keeper_duty_reads_apart($duty);
 
     if (($source !== 'web') && ($source !== 'mcp')) {
-        return ws_assist_outside_list_answer($config['web'], $servers);
+        $list = ws_assist_outside_list_answer($config['web'], $servers);
+
+        return $follows ? ws_keeper_source_list($job, $duty, $list) : $list;
     }
 
     if ((int) ($state['outside_calls'] ?? 0) >= WS_ASSIST_OUTSIDE_CALLS) {
@@ -815,7 +821,21 @@ function ws_assist_outside_run($job, &$state, $args)
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
 
-        return ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']) + ws_source_pictures_told($job, $read);
+        // A duty that reads apart is told a page's pictures by id and place
+        // alone: what the page calls them is its text.
+        foreach ($follows ? array_keys($read['pictures']) : array() as $at) {
+            $read['pictures'][$at]['alt'] = 'picture ' . ($at + 1) . ' of the page';
+        }
+
+        $answer = $follows ? ws_keeper_source_read($job, $duty, $read) : ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']);
+
+        return isset($answer['error']) ? $answer : $answer + ws_source_pictures_told($job, $read);
+    }
+
+    if ($follows) {
+        ws_assist_config_change((int) $job['id'], function ($config) {
+            return array('read_whole' => 1) + $config;
+        });
     }
 
     return ws_assist_outside_mcp_run($job, $servers, $args, $item);
