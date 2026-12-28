@@ -17,13 +17,10 @@ module: order_currency
 - Never a record's tag or number, a code (PG-400), a date, a time, a percentage, or a figure that counts something ("400 adet", "the price of 400 mugs").
 
 ## What passes although a hundredfold stands in the line?
-- The line holds the small figure too, in any form: "4 TL", "0,31", "31 sent", "400 dolarlık ürünü 4 yap", in words ("dört lira").
+- The line holds the small figure too, in any form: "4 TL", "0,31", "31 sent", "400 dolarlık ürünü 4 yap", in words ("dört lira", [[assistant-hundredth-words]]).
 - 1 or 99 per cent, or a total over 100 pieces: the hundredth is what was asked.
 - The person's sum is set by another amount of the same change, or of the same box of a flow: the small one came along from the record.
 - An amount the call says is in another currency than the figure's.
-
-## When is a word a figure ("on", "one", "six")?
-- A word that is a number in one language and something else in another counts only where the words around it make it one. "to 400 TL on 5 January" holds no ten: the taken sum leaves a mark, so the words on its two sides never meet. Before, the check gave up there and a flow was drafted at $0.08 (#22649).
 
 ## Can a rightful amount still be refused?
 - Only when it comes from a file or a record and happens to be an exact hundredth of a sum in the line. The refusal says to ask; a line that holds the smaller sum passes.
@@ -38,4 +35,4 @@ module: order_currency
 
 Tests: `test_change_currency_hundredth*` in `tests/workspace_change_currency_test.php`, `test_draft_currency_hundredth`. No real model was asked.
 
-Related: docs/memory/workspace/assistant-hundredfold-refused.md, docs/memory/workspace/assistant-card-currency.md, docs/memory/workspace/assistant-money-told.md
+Related: docs/memory/workspace/assistant-hundredth-words.md, docs/memory/workspace/assistant-hundredfold-refused.md, docs/memory/workspace/assistant-card-currency.md, docs/memory/workspace/assistant-money-told.md
