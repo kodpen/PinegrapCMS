@@ -372,6 +372,7 @@ function pg_subscription_operator_select_sql()
             " . pg_subscription_skip_facts_sql() . ",
             " . pg_subscription_product_name_sql() . " AS product_name,
             " . pg_subscription_product_code_sql() . " AS product_code,
+            COALESCE(" . (pg_subscription_line_ready() ? 's.quantity, ' : '') . "oi.quantity, 0) AS line_quantity,
             o.billing_first_name, o.billing_last_name, o.billing_country,
             COALESCE(o.order_number, '') AS order_number,
             COALESCE(o.id, 0) AS order_row,
@@ -496,8 +497,8 @@ function pg_subscription_operator_deleted_accounts()
 }
 
 /**
- * The product as the list and the row page show it: its name, and its code
- * under it when that is another text. The list's search box matches what a
+ * The product as the list and the row page show it: its name, its code
+ * under it when that is another text, and how many when more than one. The list's search box matches what a
  * row prints, so a subscription is found by either.
  *
  * @param array $row a pg_subscription_operator_select_sql() row
@@ -508,7 +509,8 @@ function pg_subscription_operator_product_html($row)
     $name = (string) ($row['product_name'] ?? '');
     $code = (string) ($row['product_code'] ?? '');
 
-    return h($name) . ((($code !== '') && ($code !== $name)) ? '<div class="small fg-secondary">' . h($code) . '</div>' : '');
+    return h($name) . ((($code !== '') && ($code !== $name)) ? '<div class="small fg-secondary">' . h($code) . '</div>' : '')
+        . (((int) ($row['line_quantity'] ?? 0) > 1) ? '<div class="small fg-secondary">' . h(pg_subscription_quantity_text($row['line_quantity'])) . '</div>' : '');
 }
 
 /**

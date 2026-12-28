@@ -2502,6 +2502,7 @@ function pg_acct_part($section)
             pg_sw_part_el('div', 'small text-body-secondary', lang('Details'), array(), array_merge(
                 $tones('me-2', '__subscription_status_label', '__subscription_tone', array('success', 'warning', 'secondary')),
                 array(
+                    $bound('span', 'me-2', lang('Quantity'), '__subscription_quantity', $when('__subscription_quantity', 'not_empty')),
                     $bound('span', 'me-2', lang('Next charge or the last day'), '__subscription_next', $when('__subscription_next', 'not_empty')),
                     $bound('span', 'me-2', lang('Price change notice'), '__subscription_price', $when('__subscription_price', 'not_empty')),
                     $bound('span', 'me-2', lang('Card'), '__subscription_card', $when('__subscription_card', 'not_empty')),

@@ -58536,6 +58536,7 @@ const StyleDesigner = (function () {
                 ]),
                 _sdPartEl('div', 'small text-body-secondary', _sdT('Details'), {},
                     tones('me-2', '__subscription_status_label', '__subscription_tone', ['success', 'warning', 'secondary']).concat([
+                        bound('span', 'me-2', _sdT('Quantity'), '__subscription_quantity', _sdPartWhen('__subscription_quantity', 'not_empty')),
                         bound('span', 'me-2', _sdT('Next charge or the last day'), '__subscription_next', _sdPartWhen('__subscription_next', 'not_empty')),
                         bound('span', 'me-2', _sdT('Price change notice'), '__subscription_price', _sdPartWhen('__subscription_price', 'not_empty')),
                         bound('span', 'me-2', _sdT('Card'), '__subscription_card', _sdPartWhen('__subscription_card', 'not_empty')),
@@ -80154,6 +80155,7 @@ const StyleDesigner = (function () {
                 ['__subscription_status',       _sdT('Status (raw text)')],
                 ['__subscription_status_label', _sdT('Status')],
                 ['__subscription_tone',         _sdT('Status colour (warning, success or secondary)')],
+                ['__subscription_quantity',     _sdT('Quantity')],
                 ['__subscription_next',         _sdT('Next charge or the last day')],
                 ['__subscription_price',        _sdT('Price change notice')],
                 ['__subscription_card',         _sdT('Card')],

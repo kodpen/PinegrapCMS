@@ -61,6 +61,7 @@
     "Quantity −1 (express_order)": "Miktar −1 (express_order)",
     "Quantity −1 (shopping_cart loop_area)": "Miktar −1 (shopping_cart loop_area)",
     "Quantity/Amount": "Adet/Tutar",
+    "Quantity: {var:1}": "Miktar: {var:1}",
     "Quarantine": "Karantinaya al",
     "Quarantine and ignored": "Karantina ve yok sayılanlar",
     "Quarantine the file at once, change every password of the site and the hosting account, and ask your host to look for other changed files.": "Dosyayı hemen karantinaya alın, sitenin ve barındırma hesabının tüm parolalarını değiştirin ve barındırma firmanızdan değişmiş başka dosyaları aramasını isteyin.",

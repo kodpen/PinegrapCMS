@@ -263,3 +263,13 @@ function test_subscription_change_form_escapes_and_sends_what_it_shows()
 
 	pg_assert_false(strpos(pg_subscription_change_account_html(array('offered' => true, 'form' => array('refusal' => 'No') + $form), 7, 'Box', '/a', '/account', 't'), 'name="amount"'), 'a refused line cannot be saved');
 }
+
+// After a change to three the amount alone would hint at it.
+function test_subscription_says_how_many_it_renews()
+{
+	pg_assert_same('', pg_subscription_quantity_text('1'), 'a single one as before');
+	pg_assert_same('', pg_subscription_quantity_text(0), 'not known');
+	pg_assert_contains('3', pg_subscription_quantity_text('3'));
+	pg_assert_contains(h(pg_subscription_quantity_text(3)), pg_subscription_operator_product_html(array('product_name' => 'Box', 'product_code' => 'B', 'line_quantity' => '3')));
+	pg_assert_same('Box', pg_subscription_operator_product_html(array('product_name' => 'Box', 'product_code' => 'Box', 'line_quantity' => '1')));
+}

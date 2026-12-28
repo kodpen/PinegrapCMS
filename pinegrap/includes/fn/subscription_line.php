@@ -171,6 +171,17 @@ function pg_subscription_line_of_row($row, $today)
 }
 
 /**
+ * How many of its product a subscription renews, for a screen.
+ *
+ * @param int|string $quantity
+ * @return string plain text, '' for a single one
+ */
+function pg_subscription_quantity_text($quantity)
+{
+    return ((int) $quantity > 1) ? lang(array('string' => 'Quantity: {var:1}', 'vars' => array((int) $quantity))) : '';
+}
+
+/**
  * The item of pg_subscription_renewal_first_order() as the subscription's own
  * line, with the product's code and the own answers.
  *

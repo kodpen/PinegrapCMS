@@ -585,6 +585,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
             'status'       => $status,
             'status_label' => pg_subscription_customer_status_label($status),
             'tone'         => ($status === 'past_due') ? 'warning' : (($status === 'active') ? 'success' : 'secondary'),
+            'quantity'     => pg_subscription_quantity_text($row['change_quantity'] ?? 0),
             'next'         => '',
             'price'        => '',
             'card'         => '',
@@ -741,8 +742,8 @@ function pg_subscription_customer_view_html($view)
             . '<div class="small text-body-secondary">'
             . '<span class="badge text-bg-' . h($s['tone']) . ' me-2">' . h($s['status_label']) . '</span>';
 
-        foreach (array('next', 'price', 'card') as $key) {
-            if ($s[$key] !== '') {
+        foreach (array('quantity', 'next', 'price', 'card') as $key) {
+            if (($s[$key] ?? '') !== '') {
                 $html .= '<span class="me-2">' . h($s[$key]) . '</span>';
             }
         }

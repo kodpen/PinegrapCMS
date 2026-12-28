@@ -585,6 +585,7 @@ function pg_sw_list_account_subscription_rows($account_id, $view)
             '__subscription_status'       => (string)$s['status'],
             '__subscription_status_label' => (string)$s['status_label'],
             '__subscription_tone'         => (string)$s['tone'],
+            '__subscription_quantity'     => (string)($s['quantity'] ?? ''),
             '__subscription_next'         => (string)$s['next'],
             '__subscription_price'        => (string)$s['price'],
             '__subscription_card'         => (string)$s['card'],
