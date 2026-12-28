@@ -1045,6 +1045,7 @@
 - site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant [decision: here]
 - site-keeper-page-mending-run.md: A run of the duty "Mend the pages": what read_stuck_pages tells, why only words of the page's own design, how a cause is named, where "Not verified" is kept
 - site-keeper-page-template.md: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo [decision: here]
+- site-keeper-pages-changed.md: A page the Site keeper changed by itself (site_keeper_pages_changed.php): which changes count, the one mail a run at once or in the summary, what an Undo of it does [decision: here]
 - site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week [decision: decisions-made-product-436.md]
 - site-keeper-person.md: What a person asks of the Site keeper (site_keeper_person.php): "Run now" on a duty and "Tell the keeper", whom the tokens count on, what refuses it [decision: here]
 - site-keeper-photo.md: "A free photo in a run of the Site keeper: what the run is told of it (number, size, licence), why it no longer makes the article wait for a person, its credit, the mail, when none is taken" [decision: here]
@@ -1129,6 +1130,7 @@
 - template-screen-long-names.md: Channel template screen on a phone: the "After these tasks" toggles end a long name in an ellipsis, a card in a writing box wraps its name (#17914)
 - thread-panel-width-drag.md: Dragging the discussion panel edge: one width write a frame, nothing restyled on .ws-app, rows held out of layout after the first drag, agent lines fitted at release, measurements
 - timeline-hunt.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why
+- undo-new-task-note-event.md: Undo of a new task, note or calendar event an assistant or the Site keeper made at once (change_made_undo.php), who worked on it since; the keeper's events on a calendar visitors see [decision: here]
 - unread-counts-hunt.md: Bug hunt of the Workspace's unread counts against what opening them shows (2026-12-17): messages deleted for oneself, a direct message with a deleted person; what read clean, what was left
 - visitor-chat-week-hunt.md: Bug hunt of a shop's visitor chat over a week (2026-12-28): a colleague's name, an answer closed unseen, later messages told, the reader's language; what read clean, what was left
 - voice-browser-to-text.md: "Convert to text" for a voice message by the browser's own model (pg_voice_text.js, owner request 2026-10-29): where it shows, Prompt API with audio input, pieces of 30 s, nothing sent or kept
