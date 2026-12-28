@@ -134,3 +134,18 @@ function test_workspace_assist_bulk_corrected()
 	$source = pg_test_function_source('ws_assist_bulk_run');
 	pg_assert_true(strpos($source, 'ws_assist_bulk_without(') < strpos($source, 'count($rows) > $left'), 'the replaced one is not counted');
 }
+
+// A decider's reply replaces what it corrects, not every bulk change waiting.
+function test_workspace_assist_bulk_replaced_by_reply()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_answers.php');
+	$bulk = function ($id, $ids, $field = 'price') {
+		return array('id' => $id, 'record_type' => 'product', 'record_id' => 0, 'action' => 'bulk', 'status' => 'pending',
+			'fields' => json_encode(array('type' => 'product', 'action' => 'update', 'scope' => 'ids', 'ids' => $ids, 'field' => $field, 'fields' => array($field), 'operation' => 'percent', 'value' => 5)));
+	};
+	$pending = array($bulk(1, array(4, 5)), $bulk(2, array(8, 9)), $bulk(3, array(4, 5), 'weight'));
+
+	pg_assert_same(array(1), ws_assist_replaced_ids($pending, array($bulk(12, array(5, 6)))));
+	pg_assert_same(array(), ws_assist_replaced_ids($pending, array(array('id' => 12, 'record_type' => 'product', 'record_id' => 0, 'action' => 'create', 'fields' => '[]'))), 'nor does a new record');
+	pg_assert_same(2, substr_count(pg_test_function_source('ws_assist_replace_older'), 'record_id, action,'), 'both reads tell a bulk change apart');
+}
