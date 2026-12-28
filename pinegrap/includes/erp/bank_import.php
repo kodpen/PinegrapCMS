@@ -1434,6 +1434,10 @@ function erp_bank_statement_build($statement_id, $mapping)
 
     $rows = erp_bank_statement_rows($statement['raw_rows'], $mapping['separator']);
 
+    // The next file is asked whether its headings still say the same.
+    require_once(__DIR__ . '/bank_guess.php');
+    $mapping['headings'] = erp_bank_heading_marks($rows, $mapping);
+
     if (!empty($mapping['header'])) {
         array_shift($rows);
     }

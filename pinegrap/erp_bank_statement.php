@@ -610,6 +610,8 @@ if ((string) $statement['status'] === 'mapping') {
 
     if ($mapping['refit']) {
         $intro = lang('What was chosen for the last statement of this bank account does not follow the running balance of this file. Look at the choices again before you take the lines in.');
+    } elseif ($mapping['reread']) {
+        $intro = lang('The headings of this file name the columns otherwise than the last statement of this bank account, so they were read anew. Look at the choices before you take the lines in.');
     } elseif ($mapping['remembered']) {
         $intro = lang('These are the columns the last statement of this bank account was taken in with. Look at the lines below before you take them in.');
     } elseif ($mapping['guessed']) {
