@@ -2878,6 +2878,7 @@ function ws_change_record($type, $id, $changed = false)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
         $options = ws_answer_options((int) $row['page_id']);
+        $pointing = pg_coll_field_kinds((int) $row['page_id']);
 
         foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.multiple, ff.label, ff.wysiwyg, ff.office_use_only, fd.data, fd.type AS data_type
             FROM form_fields ff
@@ -2889,6 +2890,7 @@ function ws_change_record($type, $id, $changed = false)
                 $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type'],
                     'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1),
                     'choice' => ws_answer_is_choice($answer), 'options' => $options[(int) $answer['id']] ?? null,
+                    'points' => ws_answer_points($answer + ($pointing[(int) $answer['id']] ?? array())),
                     'rich' => ws_plain_field_answer_rich($answer, (string) $answer['data_type']));
             }
         }

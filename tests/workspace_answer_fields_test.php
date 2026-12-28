@@ -234,4 +234,5 @@ function test_workspace_answer_points_at_a_record_by_name_or_code()
 	pg_assert_true(ws_assist_rn_fills($field), 'the artist of a new artwork');
 	pg_assert_same(false, ws_assist_rn_fills(array('multiple' => '1') + $field));
 	pg_assert_same(false, ws_answer_points(array('kind' => '') + $field));
+	pg_assert_contains('name or the code', ws_plain_fields_told('form', array('__answer_kinds' => array('artist' => array('type' => 'pick list', 'points' => true))))['text_fields']['artist']);
 }
