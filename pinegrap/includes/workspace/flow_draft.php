@@ -2697,6 +2697,8 @@ function ws_flow_ai_propose($row, &$state, $args)
         $kept['snapshot']['converted'] = $converted;
     }
 
+    // First of its notes: the person's sum, where an amount misses it.
+    $kept['snapshot']['notes'] = array_merge($sums['doubts'], $kept['snapshot']['notes']);
     $state['proposals']['flows'][] = $kept;
     $outline = ws_flow_draft_outline($asker, ws_flow_graph_normalize($kept['snapshot']['data']['graph']), ($patch !== null) ? $patch['ops'] : null);
     $drawn = ws_flow_graph_normalize($kept['snapshot']['data']['graph']);

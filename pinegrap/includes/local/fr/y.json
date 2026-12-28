@@ -706,6 +706,7 @@
     "You will no longer be notified when a {var:1} is added.": "Vous ne serez plus averti de cet ajout : {var:1}.",
     "You will not be asked for your opinion again.": "Votre avis ne vous sera plus demandé.",
     "You will now be notified when a {var:1} is added.": "Vous serez désormais averti de cet ajout : {var:1}.",
+    "You wrote {var:1}; this sets {var:2}.": "Vous avez écrit {var:1} ; ceci définit {var:2}.",
     "Young": "Jeune",
     "Young (13–17)": "Jeune (13–17)",
     "Young Person": "Jeune",

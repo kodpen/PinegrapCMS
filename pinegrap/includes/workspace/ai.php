@@ -4852,6 +4852,11 @@ function ws_ai_propose_bulk($row, &$state, $args)
         return $said;
     }
 
+    // The line of its card, as ws_change_card_warns() tells it of one record.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');
+    $doubt = ws_change_currency_doubt_line(array('request_id' => (int) ($row['id'] ?? 0), 'record_type' => $bulk['type'], 'action' => 'bulk'), $checked['spec']);
+
     return array(
         'ok'      => true,
         'matched' => $checked['matched'],
@@ -4860,7 +4865,7 @@ function ws_ai_propose_bulk($row, &$state, $args)
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new ' . (($bulk['type'] === 'variant_set') ? 'variant products' : 'products') . ', off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
             : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records' . (($page['of'] > 0) ? ', of the ' . $page['of'] . ' that match,' : '') . ' and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,
-    ) + ws_off_sale_told(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker);
+    ) + ws_off_sale_told(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker) + ws_change_card_warns_told(($doubt === '') ? array() : array($doubt));
 }
 
 /**

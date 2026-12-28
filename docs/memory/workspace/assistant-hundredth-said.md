@@ -5,7 +5,16 @@ module: order_currency
 ---
 
 ## What does the person see where the check cannot tell the sum?
-- The card as it is, with one line more: "You wrote 400 TL; this sets ₺4.00". Only where the check gives up and the amount is exactly a hundredth, or a hundred times, of a sum in the person's line. No refusal, and no line where the sums agree.
-- The model reads the same in the tool's answer, so its answer names what the card sets.
+- The card as it is, with one line more: "You wrote 400 TL; this sets ₺4.00." Before, only the amount stood there, and the words above the card could name another price (#22649).
+- Only where `ws_change_currency_slip()` gives up (1 or 99 per cent, a hundred things, words that are not one number) and the amount is exactly a hundredth, or in whole units a hundred times, of a sum in the line. Nothing is refused by it, and there is no line where the amount is a sum the person wrote.
 
-Related: docs/memory/workspace/assistant-hundredth-refused.md, docs/memory/workspace/assistant-card-currency.md
+## Where is it made?
+- `change_currency_doubt.php`. The card of a record and a chain's steps have it in `ws_change_card_warning()`, so propose_change tells the model the same in `card_warns`; a bulk change has it as its card's warning and in `card_warns` of its tool. It is read as the card is drawn, from the request's own words, and nothing is kept for it: an application cannot send one.
+- A drafted flow and a scheduled action have it as the first note of the draft, made as they are drafted, and the tool's answer quotes it.
+
+## What has no line?
+- A flow drafted in Claude's answer: its amounts are kept converted, without the words it was asked with.
+
+Tests: `tests/workspace_change_currency_doubt_test.php`. No real model was asked.
+
+Related: docs/memory/workspace/assistant-hundredth-refused.md, docs/memory/workspace/assistant-hundredth-words.md, docs/memory/workspace/assistant-card-currency.md

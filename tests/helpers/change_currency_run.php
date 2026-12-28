@@ -79,6 +79,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
 $source = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');", '', $source);
 $source = str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');"), '', $source);
 eval(substr($source, 5));
+// The line of a card where the check gives up, over the functions above.
+eval(substr(preg_replace('/^\s*require_once\(.*$/m', '', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php'))), 5));
 
 // The two doors a draft comes through, the drafting itself aside: the graph
 // a flow is drafted with, the condition a scheduled action is.
@@ -88,7 +90,7 @@ function change_currency_run_load($file, $names)
 
 	foreach ($names as $name) {
 		preg_match('/^function ' . $name . '\(.*?^}$/ms', $code, $match);
-		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
+		eval(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');"), '', $match[0]));
 	}
 }
 
@@ -96,7 +98,7 @@ function change_currency_run_drafts()
 {
 	define('WS_FLOW_AI_PER_ANSWER', 2);
 	// The module it asks for is evaluated above already.
-	eval(substr(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php')), 5));
+	eval(substr(str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');"), '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php')), 5));
 	define('WS_SCHEDULED_DRAFT_MAX', 500);
 	change_currency_run_load('flow_draft.php', array('ws_flow_ai_propose', 'ws_flow_draft_proposal_row'));
 	change_currency_run_load('scheduled_draft.php', array('ws_scheduled_draft_ai_step', 'ws_scheduled_draft_ai_drafted', 'ws_scheduled_draft', 'ws_scheduled_draft_change', 'ws_scheduled_draft_tidy', 'ws_scheduled_draft_condition', 'ws_scheduled_draft_messages', 'ws_scheduled_draft_line'));
@@ -211,6 +213,17 @@ switch ($ask['do'] ?? '') {
 					$out[$door][] = $stop->getMessage();
 				}
 			}
+		}
+		break;
+
+	// The line of kept rows: each a ws_ai_changes row with its fields.
+	case 'kept':
+		function db_item($sql) { global $ask; return $ask['kept_request']; }
+		function db_value($sql) { global $ask; return json_encode($ask['config'] ?? array()); }
+		function ws_message($id) { global $ask; return array('body' => $ask['message']); }
+
+		foreach ($ask['rows'] as $name => $row) {
+			$out['lines'][$name] = ws_change_currency_doubt_line($row['row'] + array('request_id' => 4, 'record_id' => 3), $row['fields']);
 		}
 		break;
 

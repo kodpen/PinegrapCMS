@@ -625,8 +625,9 @@ function ws_change_currency_rows($fields)
 
 /**
  * The words people name a currency by beside its code, its sign and the name
- * the shop gave it: Turkish and English, by their beginning. A word of two
- * meanings ("pound") is left out. Pure.
+ * the shop gave it: Turkish, English, German, French and Spanish, by their
+ * beginning. A word of two meanings ("pound", "livre") is left out alone.
+ * Pure.
  *
  * @return array word => codes
  */
@@ -641,6 +642,17 @@ function ws_change_currency_spoken()
         'avro'     => array('EUR'),
         'sterlin'  => array('GBP'),
         'sterling' => array('GBP'),
+        'dólar'    => array('USD', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD'),
+        'dólares'  => array('USD', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD'),
+        'dolares'  => array('USD', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD'),
+        'türkische lira'    => array('TRY'),
+        'livre turque'      => array('TRY'),
+        'livres turques'    => array('TRY'),
+        'livre sterling'    => array('GBP'),
+        'livres sterling'   => array('GBP'),
+        'pfund sterling'    => array('GBP'),
+        'libra esterlina'   => array('GBP'),
+        'libras esterlinas' => array('GBP'),
         '₺'        => array('TRY'),
         '$'        => array('USD', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD'),
         '€'        => array('EUR'),
@@ -799,15 +811,16 @@ function ws_change_currency_times()
 
 /**
  * A number in words as a number: "yüz elli", "on bin", "dört buçuk",
- * "twenty-five", "four and a half". Null where the words are not one number
- * written out ("four ninety-nine"). Pure.
+ * "twenty-five", "four and a half", "vierhundert", "treinta y cinco". Null
+ * where the words are not one number written out in this order ("four
+ * ninety-nine", "fünfundzwanzig", "quatre-vingts"). Pure.
  *
  * @param string $said in small letters
  * @return float|null
  */
 function ws_change_currency_word_number($said)
 {
-    $values = ws_change_currency_number_words();
+    $values = ws_change_currency_number_words(true);
     preg_match_all('~' . implode('|', array_keys($values)) . '~u', (string) $said, $found);
     $sum = 0;
     $part = 0;
@@ -820,7 +833,7 @@ function ws_change_currency_word_number($said)
             $sum += max($part, 1) * $value;
             $part = 0;
             $least = 1000;
-        } elseif ($value === 100) {
+        } elseif (($value === 100) && ($word !== 'ciento')) {
             // "iki yüz", never "yirmi yüz".
             if ($part >= 10) {
                 return null;
@@ -835,7 +848,7 @@ function ws_change_currency_word_number($said)
             }
 
             $part += $value;
-            $least = (($value >= 20) || ($word === 'on')) ? 10 : 1;
+            $least = (($value >= 100) ? 100 : ((($value >= 20) || in_array($word, array('on', 'dix', 'dieci'), true)) ? 10 : 1));
         }
     }
 
@@ -843,14 +856,16 @@ function ws_change_currency_word_number($said)
 }
 
 /**
- * The words of a number and what each is worth, Turkish and English, a word
- * before the shorter one it begins with. Pure.
+ * The words of a number and what each is worth, English first, then
+ * Turkish. Pure.
  *
+ * @param bool $all German, French and Spanish too, a word before a shorter
+ *                  one it begins with
  * @return array word => value
  */
-function ws_change_currency_number_words()
+function ws_change_currency_number_words($all = false)
 {
-    return array(
+    $words = array(
         'thirteen' => 13, 'fourteen' => 14, 'fifteen' => 15, 'sixteen' => 16, 'seventeen' => 17, 'eighteen' => 18, 'nineteen' => 19,
         'twenty' => 20, 'thirty' => 30, 'forty' => 40, 'fifty' => 50, 'sixty' => 60, 'seventy' => 70, 'eighty' => 80, 'ninety' => 90,
         'one' => 1, 'two' => 2, 'three' => 3, 'four' => 4, 'five' => 5, 'six' => 6, 'seven' => 7, 'eight' => 8, 'nine' => 9, 'ten' => 10, 'eleven' => 11, 'twelve' => 12,
@@ -859,15 +874,36 @@ function ws_change_currency_number_words()
         'bir' => 1, 'iki' => 2, 'üç' => 3, 'dört' => 4, 'dörd' => 4, 'beş' => 5, 'altı' => 6, 'yedi' => 7, 'sekiz' => 8, 'dokuz' => 9, 'on' => 10,
         'yüz' => 100, 'bin' => 1000, 'milyon' => 1000000, 'buçuk' => 0.5,
     );
+
+    if (!$all) {
+        return $words;
+    }
+
+    $words += array(
+        'ein' => 1, 'eine' => 1, 'einen' => 1, 'zwei' => 2, 'drei' => 3, 'vier' => 4, 'fünf' => 5, 'sechs' => 6, 'sieben' => 7, 'acht' => 8, 'neun' => 9, 'zehn' => 10, 'elf' => 11, 'zwölf' => 12,
+        'dreizehn' => 13, 'vierzehn' => 14, 'fünfzehn' => 15, 'sechzehn' => 16, 'siebzehn' => 17, 'achtzehn' => 18, 'neunzehn' => 19,
+        'zwanzig' => 20, 'dreißig' => 30, 'vierzig' => 40, 'fünfzig' => 50, 'sechzig' => 60, 'siebzig' => 70, 'achtzig' => 80, 'neunzig' => 90, 'hundert' => 100, 'tausend' => 1000,
+        'un' => 1, 'une' => 1, 'deux' => 2, 'trois' => 3, 'quatre' => 4, 'cinq' => 5, 'sept' => 7, 'huit' => 8, 'neuf' => 9, 'dix' => 10, 'onze' => 11, 'douze' => 12, 'treize' => 13, 'quatorze' => 14, 'quinze' => 15, 'seize' => 16,
+        'vingt' => 20, 'vingts' => 20, 'trente' => 30, 'quarante' => 40, 'cinquante' => 50, 'soixante' => 60, 'cent' => 100, 'cents' => 100, 'mille' => 1000,
+        'uno' => 1, 'una' => 1, 'dos' => 2, 'tres' => 3, 'cuatro' => 4, 'cinco' => 5, 'seis' => 6, 'séis' => 6, 'siete' => 7, 'ocho' => 8, 'nueve' => 9, 'diez' => 10, 'dieci' => 10, 'once' => 11, 'doce' => 12, 'trece' => 13, 'catorce' => 14, 'quince' => 15,
+        'veinte' => 20, 'veinti' => 20, 'treinta' => 30, 'cuarenta' => 40, 'cincuenta' => 50, 'sesenta' => 60, 'setenta' => 70, 'ochenta' => 80, 'noventa' => 90, 'cien' => 100, 'ciento' => 100,
+        'doscientos' => 200, 'trescientos' => 300, 'cuatrocientos' => 400, 'quinientos' => 500, 'seiscientos' => 600, 'setecientos' => 700, 'ochocientos' => 800, 'novecientos' => 900, 'mil' => 1000,
+    );
+    uksort($words, function ($a, $b) {
+        return strlen($b) - strlen($a) ?: strcmp($a, $b);
+    });
+
+    return $words;
 }
 
 /**
  * The sums and shares a text writes in words. Such a word is often no figure:
  * "on" is ten and an English preposition, "bir" one and an article, "altı"
- * six and "under". So it counts only where the words around it make it a sum:
+ * six and "under", "un" one and an article. So it counts only where the words around it make it a sum:
  * a currency after it ("on lira"), a Turkish verb that sets a price ("dört
  * yap"), or an English word that leads to a price with the end of the clause
- * after it ("make it four", "to ten on Monday", not "to one of them"). Pure.
+ * after it ("make it four", "to ten on Monday", not "to one of them"). German,
+ * French and Spanish are read before a currency alone. Pure.
  *
  * @param string $text in small letters, a "~" for what was taken out of it
  * @param string $set  the verbs that set a price, a pattern
@@ -881,10 +917,11 @@ function ws_change_currency_spelled($text, $set)
     $words = function ($list) {
         $one = '(?:' . implode('|', $list) . ')';
 
-        return $one . '(?:(?:[\s-]+(?:and\s+(?:a\s+)?)?)?' . $one . ')*';
+        return $one . '(?:(?:[\s-]+(?:(?:and|et|y)\s+(?:a\s+)?)?|und)?' . $one . ')*';
     };
     // "to on" is never a ten: after an English word an English number.
     $any = '(?<![\p{L}\p{N}])(' . $words(array_keys($values)) . ')';
+    $every = $words(array_keys(ws_change_currency_number_words(true)));
     $english = '(?:an?\s+)?(' . $words(array_slice(array_keys($values), 0, array_search('yirmi', array_keys($values), true))) . ')(?!\p{L})';
     // "dörde", "ona", "yüzden", "10'u"; not "onu" (it) or "altında" (under).
     $case = '(?:[\'’]\p{L}{1,3}|(?<=on|bir)[ae]|(?<!on|bir)y?[ae]|(?<!on|bir|yüz|altı)[dt][ae]n?)';
@@ -919,7 +956,7 @@ function ws_change_currency_spelled($text, $set)
     $out['unread'] = preg_match('~\d\s+(?:buçuk|and\s+a\s+half|yüz|hundred)(?!\p{L})~u', $text) === 1;
 
     // "ten dollars"; "on dollar items" and "on euros" are English.
-    preg_match_all('~' . $any . '\s+(?:(' . $small . ')|(?:' . $money . '))(?:\p{L}*\s+(?:and\s+)?(' . $words(array_keys($values)) . ')(?!\p{L}))?~u', $text, $found, PREG_SET_ORDER);
+    preg_match_all('~(?<![\p{L}\p{N}])(' . $every . ')\s+(?:(' . $small . ')|(?:' . $money . '))(?:\p{L}*\s+(?:and\s+)?(' . $every . ')(?!\p{L}))?~u', $text, $found, PREG_SET_ORDER);
 
     foreach ($found as $one) {
         if (preg_match('~^on\s+(?:dollar|sterling|euros|liras)~u', $one[0]) === 1) {
@@ -928,7 +965,7 @@ function ws_change_currency_spelled($text, $set)
 
         $add($one[1], (($one[2] ?? '') !== '') ? 1 : 100);
         // "four dollars fifty".
-        $out['unread'] = $out['unread'] || !in_array($one[3] ?? '', array('', 'on', 'bir', 'one'), true);
+        $out['unread'] = $out['unread'] || !in_array($one[3] ?? '', array('', 'on', 'bir', 'one', 'un', 'une', 'una', 'ein', 'eine', 'einen', 'once'), true);
     }
 
     foreach (array(
@@ -966,9 +1003,9 @@ function ws_change_currency_plain($text)
     $text = mb_strtolower(str_replace('İ', 'i', (string) $text));
     $out = array('sums' => array(), 'small' => array(), 'shares' => false, 'hundred' => false, 'spelled' => false);
     $number = ws_change_currency_number() . '(?!\p{N}|[.,]\d)';
-    $things = 'adet|tane|ürün|kupa|parça|kişi|müşteri|sipariş|gün|hafta|ay(?!\p{L})|yıl|saat|dakika|kg|gr|gram|cm|mm|ml|litre|items?|pieces?|pcs|products?|orders?|customers?|days?|weeks?|months?|years?|hours?|minutes?|ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december';
+    $things = 'adet|tane|ürün|kupa|parça|kişi|müşteri|sipariş|gün|hafta|ay(?!\p{L})|yıl|saat|dakika|kg|gr|gram|cm|mm|ml|litre|items?|pieces?|pcs|products?|orders?|customers?|days?|weeks?|months?|years?|hours?|minutes?|ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december|stück|tage?n?(?!\p{L})|wochen?(?!\p{L})|stunden?(?!\p{L})|monaten?(?!\p{L})|jahre?n?(?!\p{L})|artikel|produkte|bestellungen|kunden|tassen|pièces?|unités?|jours?|semaines?|mois(?!\p{L})|années?|heures?|produits?|commandes?|clients?|tasses?|piezas?|unidad|días?|semanas?|mes(?:es)?(?!\p{L})|años?|horas?|productos?|pedidos?|tazas?';
     $set = '(?:yap|olsun|olarak|düşür|çıkar|indir|yükselt|artır|arttır|azalt|çek|getir|güncelle|ayarla|gir|yaz|koy|belirle|değiştir)\p{L}*';
-    $share = '(?:[%\x{066A}]\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(?:%|per\s?cent(?!\p{L}))|(?<!\p{L})yüzde\s+(\d+(?:[.,]\d+)?|bir(?!\p{L}))|(?<!\p{L})(one)\s+per\s?cent)';
+    $share = '(?:[%\x{066A}]\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(?:%|(?:per\s?cent|prozent|pour\s?cent|por\s?ciento)(?!\p{L}))|(?<!\p{L})yüzde\s+(\d+(?:[.,]\d+)?|bir(?!\p{L}))|(?<!\p{L})(one)\s+per\s?cent)';
 
     if (preg_match_all('~' . $share . '~u', $text, $found, PREG_SET_ORDER)) {
         foreach ($found as $one) {
@@ -990,7 +1027,7 @@ function ws_change_currency_plain($text)
 
     // "100 pieces for 400 in all, write the price of one".
     $out['shares'] = $out['shares'] || (preg_match('~(?<![\p{N}.,])100(?!\p{N}|[.,]\d)|(?<!\p{L})(?:yüz|hundred)(?!\p{L})~u', $text)
-        && preg_match('~(?<!\p{L})(?:toplam|böl|birim|tane|başına|eşit|total|in all|divid|split|each|per|unit)~u', $text));
+        && preg_match('~(?<!\p{L})(?:toplam|böl|birim|tane|başına|eşit|total|in all|divid|split|each|per|unit|insgesamt|pro(?!\p{L}))~u', $text));
 
     // "100 adet", "100 katı", "a hundred orders".
     $out['hundred'] = preg_match('~(?<![\p{N}.,])100\s*(?:\~\s*)?(?:' . $things . '|kat|times(?!\p{L})|[x×](?!\p{L}))|(?<!\p{L})(?:yüz|hundred)\s+(?:' . $things . '|kat|times(?!\p{L}))~u', $text) === 1;
