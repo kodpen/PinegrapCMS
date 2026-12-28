@@ -3139,7 +3139,7 @@
     "Set the stock of every product on the count to what was counted, keeping what was sold or received after each product was counted? What it had before is kept on the count.": "Fixer le stock de chaque produit de l’inventaire à la quantité comptée, en gardant ce qui a été vendu ou reçu après le comptage de chaque produit ? L’ancienne quantité est conservée dans l’inventaire.",
     "Set the stock of every product on the count to what was counted? What it had before is kept on the count.": "Fixer le stock de chaque produit de l’inventaire à la quantité comptée ? L’ancienne quantité est conservée dans l’inventaire.",
     "Set the tax rate to the value below": "Fixer le taux de taxe à la valeur ci-dessous",
-    "Set the “Highest level” of “Assistant jobs in flows” in Site Settings to “Proposes” to use this template.": "Réglez le « Niveau maximal » de « Tâches d’assistant dans les scénarios » dans les paramètres du site sur « Propose » pour utiliser ce modèle.",
+    "Set the “Highest level” of “Assistant jobs in flows” in Site Settings to “Proposes” to use this template.": "Réglez le « Niveau le plus élevé » de « Tâches d’assistant dans les scénarios » dans les paramètres du site sur « Propose » pour utiliser ce modèle.",
     "Set these first: {var:1}.": "Définissez d’abord ceux-ci : {var:1}.",
     "Set this location's count to what was found": "Fixer le comptage de cet emplacement à ce qui a été trouvé",
     "Set this part of the deposit against the invoice? It is then no longer held to be given back.": "Affecter cette part du dépôt de garantie à la facture ? Elle n’est alors plus détenue pour être rendue.",
