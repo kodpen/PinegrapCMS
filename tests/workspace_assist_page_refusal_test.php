@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What a flow's assistant job is told when read_record is refused for a page
- * (ws_assist_refused_told(), includes/workspace/assist_design.php): it is led
+ * (ws_assist_refused_told(), includes/workspace/assist_jobs.php): it is led
  * to read_page where that tool would read the page, by the job's own gate,
  * and every other refusal keeps its words.
  *
