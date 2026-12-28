@@ -1239,7 +1239,7 @@ function pg_customer_rhythm_contact_due($row, $summary, $settings, $now)
 
     $rows = array();
 
-    foreach ((array) db_items("SELECT order_id, id, product_id, quantity FROM order_items WHERE order_id IN (" . implode(',', array_keys($times)) . ") AND (product_id > 0)" . pg_order_item_active_sql('order_items')) as $item) {
+    foreach ((array) db_items(pg_customer_rhythm_lines_sql(array_keys($times), pg_order_item_active_sql('order_items'))) as $item) {
         $rows[] = array((int) $item['order_id'], (int) $item['id'], (int) $item['product_id'], (int) $item['quantity']);
     }
 
