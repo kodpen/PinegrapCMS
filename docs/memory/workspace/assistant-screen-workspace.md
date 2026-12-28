@@ -15,7 +15,7 @@ module: assistant_panel
 
 ## What is kept back?
 - Rule: a direct message, a private channel opened for inspection and a note behind its owner's lock are in neither the text nor the picture, open on the screen or not.
-- `workspace.js` marks the centre or the note `data-pg-secret` (`centreFor(node, channel)`, `unwatched()`, `PGWsNoteLock.behind()`), the list's excerpt of a locked note too; the reader leaves a marked part out and the picture covers it.
+- `workspace.js` marks the centre or the note `data-pg-secret` (`centreFor(node, channel)`, `unwatched()`, `PGWsNoteLock.behind()`), the list's excerpt of a locked note too; a bell row and a line of the search window that carry a direct message's words are marked by `ws_unwatched_channel()` (`unwatched` in their data), so a new place that draws such words asks it. The reader leaves a marked part out and the picture covers it.
 - While such a thing is on the screen the column says so in one line (`data-pg-unwatched`): `screen` (a direct message or an inspected channel in the centre) turns the pill into "This screen is not being watched", and only `(this screen is not read)` goes, with no fields or picture.
 - `part` (a locked note, its excerpt in the list, a discussion beside the centre) keeps the pill and adds "A part of this screen is not being watched.". It goes when the thing leaves; a watcher runs only while the switch is on.
 - Tried in a browser (2026-12-27): text and picture for all three, and for typed secret fields on the Workspace.

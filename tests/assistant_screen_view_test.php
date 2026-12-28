@@ -53,6 +53,16 @@ function test_assistant_screen_view_clean_lines()
 	pg_assert_same("\u{2026}", mb_substr($long, -1));
 }
 
+// The longest line the reader makes, a conversation's message (1,000
+// characters) with its sender, or a table's row of wide cells, is kept whole.
+function test_assistant_screen_view_clean_keeps_the_readers_lines()
+{
+	$message = 'Message: ' . str_repeat('n', 160) . ': ' . str_repeat('m', 1000);
+	$row = 'Row: ' . implode(' | ', array_fill(0, 9, str_repeat('c', 120)));
+
+	pg_assert_same($message . "\n" . $row, ws_talk_screen_view_clean($message . "\n" . $row));
+}
+
 // At most WS_TALK_SCREEN_VIEW_MAX characters, "N more" counting the rest.
 function test_assistant_screen_view_clean_cut()
 {
@@ -279,4 +289,12 @@ function test_assistant_screen_view_secret_marks()
 			pg_assert_contains($needle, $source, $file);
 		}
 	}
+}
+
+// The Studio's outline says what an element stands in by its spaces: they
+// stay on a line of an element, on no other line.
+function test_assistant_screen_view_clean_keeps_the_outlines_depth()
+{
+	pg_assert_same("Outline of the canvas:\n[1] Row\n [2] Column\n  [3] Text: Hello there\nField: [x] = 1", ws_talk_screen_view_clean("  Outline of the canvas:\n[1] Row\n [2] Column\n  [3] Text:   Hello  there\n Field: [x] = 1"));
+	pg_assert_same(str_repeat(' ', 12) . '[4] Deep', ws_talk_screen_view_clean(str_repeat(' ', 40) . '[4] Deep'));
 }
