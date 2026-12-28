@@ -374,7 +374,7 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said
 
                 $said = true;
                 $conditional = false;
-                $child = $html('<span class="pg-record-likes-ended small text-body-secondary">' . h(lang('Voting has ended.')) . '</span>');
+                $child = $html('<span class="pg-record-likes-ended small text-body-secondary">' . h(lang('Voting has ended.')) . '</span>'); /* @pg-site-output */
             } else {
                 $child = (($mode !== '') && $placed) ? pg_record_like_control($child, $mode, $page_id) : null;
             }
@@ -417,6 +417,8 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said
  */
 function pg_record_like_control($node, $mode, $page_id)
 {
+    pg_widget_load('comments');
+
     $here = pg_url_without_send_to(explode('#', (string) get_request_uri())[0]);
     $sign_in = array('data' => array('data-pg-record-like-sign-in' => ''), 'href' => '', 'action' => '', 'hidden' => '');
 
