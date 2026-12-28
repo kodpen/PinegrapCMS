@@ -1005,7 +1005,7 @@ function test_payment_stripe_renewal_unclear_answers()
 function test_payment_stripe_update_card_opens_stripes_page()
 {
 	$http = payment_stripe_test_http(array('POST /v1/checkout/sessions' => array(200, array('id' => 'cs_test_1', 'object' => 'checkout.session', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1'))));
-	$answer = pg_payment_answer('update_card', pg_payment_stripe_update_card_with(payment_stripe_test_subscription(), payment_stripe_test_settings(), $http, 1793000000));
+	$answer = pg_payment_answer('update_card', pg_payment_stripe_update_card_with(payment_stripe_test_subscription(), payment_stripe_test_settings(), $http));
 	$calls = payment_stripe_test_calls();
 	$params = $calls[0]['params'];
 
@@ -1018,19 +1018,19 @@ function test_payment_stripe_update_card_opens_stripes_page()
 	pg_assert_same('https://shop.example/account', $params['success_url']);
 	pg_assert_same('https://shop.example/account', $params['cancel_url']);
 	pg_assert_same('7', $params['setup_intent_data']['metadata']['subscription_id']);
-	pg_assert_same(0, strpos($calls[0]['idempotency'], 'pg-setup-'));
+	pg_assert_same('', $calls[0]['idempotency'], 'pressed again the same day it opens a new page: a finished one cannot be used twice');
 
 	pg_assert_same('tr', $params['locale']);
 
 	// Checkout takes only its own list of locales, region in capitals: any
 	// other value refuses the whole page, so the card could not be updated.
 	foreach (array('pt-br' => 'pt-BR', 'en-gb' => 'en-GB', 'zh-tw' => 'zh-TW', 'de-at' => 'de', 'ar' => 'auto', 'uk' => 'auto', 'auto' => 'auto', '' => 'auto') as $site => $checkout) {
-		pg_payment_stripe_update_card_with(payment_stripe_test_subscription(), payment_stripe_test_settings(array('locale' => $site)), payment_stripe_test_http(array('POST /v1/checkout/sessions' => array(200, array('id' => 'cs_test_1', 'object' => 'checkout.session', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1')))), 1793000000);
+		pg_payment_stripe_update_card_with(payment_stripe_test_subscription(), payment_stripe_test_settings(array('locale' => $site)), payment_stripe_test_http(array('POST /v1/checkout/sessions' => array(200, array('id' => 'cs_test_1', 'object' => 'checkout.session', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1')))));
 		pg_assert_same($checkout, payment_stripe_test_calls()[0]['params']['locale'], 'site language ' . $site);
 	}
 
-	pg_assert_false(pg_payment_answer('update_card', pg_payment_stripe_update_card_with(payment_stripe_test_subscription(), payment_stripe_test_settings(), payment_stripe_test_http(), 1793000000))['success']);
-	pg_assert_false(pg_payment_answer('update_card', pg_payment_stripe_update_card_with(payment_stripe_test_subscription(array('card_ref' => '')), payment_stripe_test_settings(), payment_stripe_test_http(), 1793000000))['success']);
+	pg_assert_false(pg_payment_answer('update_card', pg_payment_stripe_update_card_with(payment_stripe_test_subscription(), payment_stripe_test_settings(), payment_stripe_test_http()))['success']);
+	pg_assert_false(pg_payment_answer('update_card', pg_payment_stripe_update_card_with(payment_stripe_test_subscription(array('card_ref' => '')), payment_stripe_test_settings(), payment_stripe_test_http()))['success']);
 }
 
 function test_payment_stripe_subscription_cancel_detaches_the_cards()

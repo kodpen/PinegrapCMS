@@ -148,7 +148,7 @@ foreach (array(
 	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, saved_for_later INT DEFAULT 0)",
 	"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, status TEXT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, withdrawal_id INT DEFAULT 0)",
 	"CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)",
-	"CREATE TABLE order_withdrawals (id INTEGER PRIMARY KEY, order_id INT, user_id INT, name TEXT, email TEXT, whole INT, note TEXT, source TEXT, language TEXT, status TEXT, submitted_at INT, receipt_sent_at INT DEFAULT 0, updated_at INT)",
+	"CREATE TABLE order_withdrawals (id INTEGER PRIMARY KEY, order_id INT, user_id INT, name TEXT, email TEXT, whole INT, note TEXT, source TEXT, language TEXT, status TEXT, staff_note TEXT, submitted_at INT, receipt_sent_at INT DEFAULT 0, updated_at INT)",
 	"CREATE TABLE order_withdrawal_items (id INTEGER PRIMARY KEY, withdrawal_id INT, order_item_id INT, quantity INT)",
 	"CREATE TABLE mail_outbox (id INTEGER PRIMARY KEY, created_at INT, mail_type TEXT, recipient TEXT, status TEXT, attempts INT, properties TEXT)",
 	"CREATE TABLE express_order_pages (page_id INT)",
@@ -182,6 +182,7 @@ foreach (array(array('9999', 'zoe@example.com'), array('1010', 'eve@example.com'
 $result['failures counted'] = count(db::$failed);
 db::$locked = 60;
 $result['limits'] = array(pg_guest_order_lookup('1010', 'zoe@example.com'), pg_guest_order_lookup('9999', 'zoe@example.com'));
+$result['many'] = array(pg_guest_order_lookup('1010', 'zoe@example.com', 'Own advice.')['error'], pg_withdrawal_lookup_many_text());
 db::$locked = 0;
 db::$throttled = true;
 $result['limits'][] = pg_guest_order_lookup('1010', 'zoe@example.com')['order_id'];
@@ -278,6 +279,17 @@ db::$ready = true;
 $state = pg_withdrawal_order_state(10, '2026-12-10');
 $names = pg_withdrawal_line_names(array_keys($state['lines']));
 $result['form'] = pg_withdrawal_form_html($order, $state, $names, $form(array('name' => '"><script>', 'pieces' => array(101 => '"x'))), 'No <b>', '/pinegrap/withdraw.php?order=10&token=t');
+
+// One line's period ends before the others': the date over the list is the latest.
+$lines_of = function ($until, $sooner, $estimated = false) use ($order, $state, $names, $form) {
+	$line = array('taken' => 0, 'exempt' => '', 'can' => 3, 'open' => true, 'estimated' => $estimated, 'until' => $until) + $state['lines'][101];
+	$lines = array(101 => $line, 102 => array('id' => 102, 'until' => $sooner, 'estimated' => false) + $line);
+	$html = pg_withdrawal_form_html($order, array('lines' => $lines) + pg_withdrawal_state_of_lines($lines), $names, $form(array()), '', '/x');
+
+	return array_map(function ($part) { return preg_match('/Last day of the right of withdrawal: [^<]+/', $part, $found) ? $found[0] : ''; },
+		array(strstr($html, '<fieldset>', true), strstr(strstr($html, 'id="pieces_101_help"'), 'id="pieces_102_help"', true), strstr($html, 'id="pieces_102_help"')));
+};
+$result['line days'] = array($lines_of('2026-12-24', '2026-12-15'), $lines_of('2026-12-24', '2026-12-24'), $lines_of('', '2026-12-15'));
 $typed = $form(array('pieces' => array(101 => '2', 102 => array('x'))));
 $result['confirm'] = pg_withdrawal_confirm_html(pg_withdrawal_receipt_rows($typed, '1010', pg_withdrawal_lines_text(array(101 => 2), $names), ''), $typed, str_repeat('e', 32), '/x');
 $result['time'] = array(pg_withdrawal_time_text($at('09:01:00')));

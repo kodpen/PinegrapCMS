@@ -1,6 +1,6 @@
 ---
 name: api-storefront-checkout-totals
-description: What a storefront API checkout will charge (totals beside cart_totals) and the ways to pay it lists: which functions make the figures, tax number and VAT check, store credit, minimum order, documents
+description: What a storefront API checkout will charge (totals beside cart_totals) and the ways to pay it lists: which functions make the figures, store credit, gift cards, minimum order, documents
 ---
 
 ## Which amounts does the checkout answer?
@@ -9,7 +9,7 @@ description: What a storefront API checkout will charge (totals beside cart_tota
 - `payment_required` false: nothing is due and nothing starts later.
 
 ## Which code makes them?
-- `pg_express_order_items_totals()` (`includes/fn/widgets_cart.php`), which the express order page's own tax action (`eo_tax_totals`) calls too; no arithmetic in the API. Before it: the cart's refresh, `pg_checkout_exempt_open()`, `pg_express_order_tax_pass()`, `pg_credit_checkout_sync()`, the widget's order.
+- `pg_express_order_items_totals()` (`includes/fn/widgets_cart.php`), which the express order page's own tax action (`eo_tax_totals`) calls too; no arithmetic in the API. Before it: the cart's refresh, `pg_credit_checkout_sync()`, `pg_order_gift_cards_refresh()`, `pg_vat_order_recheck()`, `pg_checkout_exempt_settle()`, `pg_checkout_exempt_open()`, `pg_express_order_tax_pass()`.
 - The tax pass runs only when nothing is missing: a recipient without an address would be taxed 0 and `cart_totals` lose its estimate.
 - Held against the website: 28 orders placed there from API carts were charged the API's figures to the cent (discount, gift card, store credit, surcharge, exemption, second currency, tax in the prices, subscription) (confirmed 1, 2026-12-27).
 
@@ -17,13 +17,11 @@ description: What a storefront API checkout will charge (totals beside cart_tota
 - `pg_credit_checkout_user()`, `pg_minimum_order_customer()` and `pg_checkout_exempt_contact()` ask `pg_buyer()` first, so a named shopper gets their own credit, minimum and certificate, and a guest none.
 - An order below the customer's minimum: a message of type `error`, code `minimum_order`.
 
-## How does the tax number work?
-- Checked before anything is written: `pg_order_tax_number_error()` (shared with `express_order.php`), then the EU's VAT service; a refused number is 422 and changes nothing. `pg_vat_checkout_apply()` then settles the exemption as on the website. A rehearsal does not ask the service.
-- A service that does not answer is waited for once in a request (`pg_vat_check_unanswered()`); the next request asks again.
-- The website keeps in the visit that a customer turned a certificate's exemption off; a call has no visit, so a valid certificate always exempts.
-
 ## And store credit?
 - Used unless the call says `use_store_credit=false`, which is kept for no later call: the website keeps that choice in the visit too. The confirm takes it again.
+
+## And gift cards?
+- Their balances are read again before each total; one that is gone, empty or expired is taken off with a `warning`, code `gift_card_removed` (`includes/fn/order_gift_cards.php`). A Givex card's balance is not asked of its service.
 
 ## Which ways to pay are listed? (`storefront_checkout_pay.php`)
 - `pg_payment_checkout_methods()` less what would pass a card number through the application: a card only with the service's own fields (`card_fields`), a method whose driver can `authorize` (`redirect`), offline payment. A service must also stand in `api_storefront_payment_services()`, empty today, so none is listed ([[api-storefront-payment-services]]).
@@ -36,4 +34,4 @@ description: What a storefront API checkout will charge (totals beside cart_tota
 ## Tests?
 - `tests/api_storefront_checkout_pay_test.php`, `api_storefront_checkout_test.php`.
 
-Related: docs/memory/api/api-storefront-checkout.md, docs/memory/commerce/eu-vat-checkout.md
+Related: docs/memory/api/api-storefront-checkout.md, docs/memory/api/api-storefront-checkout-tax.md, docs/memory/commerce/eu-vat-checkout.md

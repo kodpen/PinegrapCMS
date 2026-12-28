@@ -151,7 +151,7 @@ $job();
 ws_assist_words_kept($ask(1, ''), 'I proposed no change. Which price?');
 $look('asked');
 $change(1, 2, 'applied');
-ws_assist_words_kept($ask(2, 'answer'), 'I changed the price.');
+ws_assist_words_kept($ask(2, 'answer'), 'I propose the price; it waits for your approval.');
 $look('answered');
 ws_assist_words_renew(1);
 $look('same');
@@ -160,6 +160,20 @@ $look('replied');
 $status(1, 'undone');
 $look('undone');
 $out['config'] = json_decode(ws_assist_job(1)['config'], true);
+
+// An application that was told of each change before it answered.
+$job();
+$change(1, 1, 'applied');
+ws_assist_words_kept($ask(1, ''), 'I changed the price.', true);
+$look('told');
+
+// Told, but a person had to apply the second one.
+$job();
+$change(1, 1, 'applied');
+$change(2, 1, 'pending');
+ws_assist_words_kept($ask(1, ''), 'One waits for you.', true);
+$status(2, 'applied');
+$look('told_then_applied');
 
 // A page design a person applies, then takes back.
 $job();

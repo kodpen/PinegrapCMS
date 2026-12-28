@@ -357,10 +357,12 @@ function pg_withdrawal_line_period($from, $order_end, $delivery, $today)
  * theirs and by the return requests that hold goods. A return opened from a
  * statement is about the same pieces, so of the two the larger counts. So it
  * is with the pieces the order screen refunded by lines, which may have
- * answered a statement; only a return that paid money names others. Pure.
+ * answered a statement; only a return that paid money names others. A
+ * statement its returns answered holds what they hold: one that is closed
+ * with nothing sent gives its pieces back. Pure.
  *
  * @param array $statements rows: withdrawal_id, status, order_item_id,
- *                          quantity
+ *                          quantity, staff_note ('' where returns answered it)
  * @param array $returns    rows: withdrawal_id (0 for a return of its own),
  *                          order_item_id, quantity, and what
  *                          pg_return_holds_goods() reads
@@ -372,9 +374,12 @@ function pg_withdrawal_taken(array $statements, array $returns, array $refunds =
 {
     $stated = array();
     $sent_back = array();
+    $has_return = array_flip(array_map('intval', array_column($returns, 'withdrawal_id')));
 
     foreach ($statements as $row) {
-        if (pg_withdrawal_status_holds($row['status'])) {
+        $by_returns = ((string) $row['status'] === 'handled') && ((string) ($row['staff_note'] ?? '') === '') && isset($has_return[(int) $row['withdrawal_id']]);
+
+        if (pg_withdrawal_status_holds($row['status']) && !$by_returns) {
             $stated[(int) $row['order_item_id']][(int) $row['withdrawal_id']] = (int) $row['quantity'];
         }
     }
@@ -566,7 +571,8 @@ function pg_withdrawal_taken_of_order($order_id, $with_refunds = true, $except =
                 order_withdrawal_items.withdrawal_id,
                 order_withdrawal_items.order_item_id,
                 order_withdrawal_items.quantity,
-                order_withdrawals.status
+                order_withdrawals.status,
+                order_withdrawals.staff_note
             FROM order_withdrawals
             INNER JOIN order_withdrawal_items ON order_withdrawal_items.withdrawal_id = order_withdrawals.id
             WHERE (order_withdrawals.order_id = '" . (int) $order_id . "')" . (((int) $except > 0) ? " AND (order_withdrawals.id != '" . (int) $except . "')" : "")),
@@ -1197,6 +1203,22 @@ function pg_withdrawal_settle($id, $status, $user_id, $note, $now)
     return (bool) db_q(
         "UPDATE order_withdrawals SET status = ?, handled_at = ?, handled_by = ?, staff_note = ?, updated_at = ? WHERE (id = ?) AND (status = 'received')",
         array((string) $status, (int) $now, max(0, (int) $user_id), (string) $note, (int) $now, (int) $id))
+        && ((int) mysqli_affected_rows(db::$con) === 1);
+}
+
+/**
+ * Takes an answer back, while it is still the one that was read.
+ *
+ * @param int    $id
+ * @param string $note the note of that answer
+ * @param int    $now
+ * @return bool false when the statement was changed in the meantime
+ */
+function pg_withdrawal_wait_again($id, $note, $now)
+{
+    return (bool) db_q(
+        "UPDATE order_withdrawals SET status = 'received', handled_at = 0, handled_by = 0, staff_note = '', updated_at = ? WHERE (id = ?) AND (status = 'handled') AND (staff_note = ?)",
+        array((int) $now, (int) $id, (string) $note))
         && ((int) mysqli_affected_rows(db::$con) === 1);
 }
 

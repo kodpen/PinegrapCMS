@@ -172,6 +172,7 @@ function test_order_proofs_what_was_sent_waits_for_nobody()
 		'one sent, one refunded' => 'done',
 		'a counter sale returned' => 'done',
 	), $run['stories']);
+	pg_assert_same(array('refunded whole', 'a counter sale returned'), array_keys(array_filter($run['given back'])), 'closed for good; goods sent, and a part given back, are not');
 	pg_assert_same(array(31, 34), $run['waiting list']);
 	pg_assert_same(array(1, false, false, array('order_proof 1031')), $run['bell'], 'one bell an order, none for one that does not wait');
 	pg_assert_same(array(0, 1, 2), $run['stamp'], 'a version and an answer move the order\'s stamp');

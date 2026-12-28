@@ -132,6 +132,26 @@ function test_file_open_who_may_keeps_everything()
 	}
 }
 
+// get_file.php loads the file rules without functions.php: whoever came by the
+// link of the mail opens the file with what those modules load themselves.
+function test_file_open_proof_by_the_link_of_the_mail()
+{
+	$run = file_open_test_run('
+		class db { public static $con = null; }
+		require(PG_FUNCTIONS_DIR . "/includes/authentication.php");
+		require(PG_FUNCTIONS_DIR . "/includes/fn/order_proofs_buyer.php");
+		$row = array("id" => 31, "order_id" => 4, "order_user_id" => 9, "order_status" => "complete", "reference_code" => "R", "billing_email_address" => "ada@example.test", "billing_first_name" => "Ada");
+		$mark = pg_order_proof_link_token($row, "a key");
+		$nobody = array("user_id" => 0, "role" => 3);
+		print json_encode(array(
+			pg_order_proof_file_verdict(array($row), $nobody, array(31 => $mark), "a key"),
+			pg_order_proof_file_verdict(array($row), $nobody, array(32 => $mark), "a key"),
+			pg_order_proof_file_verdict(array($row), $nobody, array(), "a key")));
+	');
+
+	pg_assert_same(array(true, false, false), $run, 'the line\'s link, another line\'s, none');
+}
+
 function test_file_open_rank_is_no_key_to_conversations()
 {
 	$answers = file_open_test_answers();

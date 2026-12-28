@@ -3956,6 +3956,12 @@ if (!$_POST) {
             $liveform->add_warning(h($restored_key_code));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+        $restored_withdrawal = pg_withdrawal_restored_text($order_id);
+        if ($restored_withdrawal !== '') {
+            $liveform->add_warning(h($restored_withdrawal));
+        }
+
         // The restore stands without the e-mail to the customer; staff tell
         // them another way.
         if (pg_order_state_restored_unsent($order_id)) {

@@ -24,6 +24,9 @@ description: A Workspace message whose file was deleted for good keeps the file'
 - An agent's gone `.html` is not named to a guest: it may have been a live page the guest was not shown, and its versions, which told a page from a file, went with it.
 - An exported channel (Markdown and print) writes "name — This file was deleted." without a link; its Files list leaves it out.
 
+## What does a talk with an assistant show?
+- `ws_talk_file_gone()` (`assistant_talk_view.php`): "name — This file was deleted." under the line's words, in the talk, a past conversation and its note. Before, a line that was a file alone was left out, though the list counted it.
+
 ## What of a file in the Recycle Bin?
 - Its `files` row is still there: the message shows it as before, with Preview and Download, until it is deleted for good.
 

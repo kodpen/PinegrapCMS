@@ -267,7 +267,7 @@ function ws_talk_link($talk, $era_id)
     $row = db_item("SELECT title, pinned_at FROM ws_channel_eras WHERE id = '" . $before . "'");
 
     db("UPDATE ws_channel_eras SET continues_id = '" . $before . "'"
-        . (is_array($row) ? ", pinned_at = '" . (int) $row['pinned_at'] . "'" . (((string) $row['title'] !== '') ? ", title = '" . e($row['title']) . "'" : '') : '')
+        . (is_array($row) ? ", pinned_at = '" . (int) $row['pinned_at'] . "', title = '" . e($row['title']) . "'" : '')
         . " WHERE id = '" . (int) $era_id . "' AND channel_id = '" . (int) $talk['id'] . "'");
     db("UPDATE ws_channels SET era_continues = 0 WHERE id = '" . (int) $talk['id'] . "' AND era_continues = '" . $before . "'");
 }
@@ -355,7 +355,8 @@ function ws_talk_continue_ask($parts, $assistant)
  *
  * @param array $viewer  ws_viewer()
  * @param array $request key, assistant ('' for the last one's), sent (the
- *                       person was told that another service reads it)
+ *                       person was told that another service reads it),
+ *                       begins (ws_conversation_moved())
  * @return array a respond() answer: assistant, or ask (ws_talk_continue_ask())
  *               when the person has to be asked first; nothing is written then
  */
@@ -366,6 +367,12 @@ function ws_conversation_continue($viewer, $request)
 
     if (!$parts) {
         return ws_conversation_missing();
+    }
+
+    $moved = ws_conversation_moved($parts, $request);
+
+    if ($moved) {
+        return $moved;
     }
 
     $newest = $parts[count($parts) - 1];
@@ -433,9 +440,9 @@ function ws_conversation_continue_in($viewer, $talk_id, $newest)
         }
     } elseif ((int) $talk['era_continues'] === $from) {
         return '';
-    } elseif (((int) db_value("SELECT COUNT(*) FROM ws_channel_eras later INNER JOIN ws_channels c ON c.id = later.channel_id AND c.kind = 'assistant' AND c.created_by = '" . (int) $viewer['id'] . "' WHERE later.continues_id = '" . $from . "'") > 0)
+    } elseif (ws_conversation_later($viewer, $from)
         || ((int) db_value("SELECT COUNT(*) FROM ws_channels WHERE kind = 'assistant' AND created_by = '" . (int) $viewer['id'] . "' AND era_continues = '" . $from . "'") > 0)) {
-        return lang('This conversation was continued already. Open Conversations again to find where it stands.');
+        return ws_conversation_continued_text();
     }
 
     $away = ws_talk_new($viewer, $talk);

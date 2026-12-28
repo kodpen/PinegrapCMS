@@ -20,6 +20,6 @@ Measured 2026-12-27 at CI's path: the file's line taken out of `functions.php`, 
 ## Why do they stay?
 - `comments.php` is asked by the panel, the jobs, the Workspace, the migrations and the privacy tools: 119 places that each need a load, for less than half a megabyte.
 - `widgets_placement.php` is named where every widget is drawn, and the lists of product, menu, tree and calendar by `pg_sw_list_sources()`: a page with a widget would bring them back.
-- The core itself: the figures in `widget-files-load.md`.
+- The core (architect, 2026-12-28): it stays. Loaded only by a page that holds a widget it gains such a page nothing, and nearly every visitor's page holds one; a page without one, a panel screen and a job would read about 3.8 MB less on PHP 7.1 (`widget-files-load.md`), against about 70 places that ask `function_exists()` for a core function and would each need a load. Asked again only when a load stands at its ceiling and no other cut is left.
 
 Related: docs/memory/core/widget-files-load.md, docs/memory/core/widget-small-families-load.md, docs/memory/core/functions-manifest-load.md

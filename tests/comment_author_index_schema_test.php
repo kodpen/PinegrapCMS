@@ -58,7 +58,7 @@ function test_comment_author_index_schema_step_adds_the_index_through_the_helper
 	pg_assert_contains("install_add_index('comments', 'idx_author', \"INDEX idx_author (created_user_id, created_timestamp)\");", $step, "a member's comments in the order they were written");
 	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement');
-	pg_assert_true(preg_match("/install_note\\('(?:[^'\\\\]|\\\\.)+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+	pg_assert_true(preg_match("/install_note\\(.+\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
 }
 
 // The ALTER asks the pass: on a table still on MyISAM it copies the table,

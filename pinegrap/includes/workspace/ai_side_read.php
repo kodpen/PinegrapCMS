@@ -239,7 +239,7 @@ function ws_side_read_step($row, $state, $steps, $model)
         $messages[] = array('role' => 'user', 'content' => 'Call note_found with what each record you opened says now: the new note and its yes take the place of the earlier ones.');
         $tools = array(ws_side_read_note_tool());
     } elseif ($rows) {
-        $tools = array(ws_side_read_note_tool());
+        $tools = array(ws_side_read_note_tool(!empty($aside['list']['table']['cut']) && empty($aside['list']['table']['whole'])));
     } else {
         $tools = ws_side_read_offered($row);
         $tools = $tools ? ws_side_read_reader_tools($tools) : array();
@@ -661,6 +661,7 @@ function ws_side_read_end($row, $state, $steps, $summary, $failed, $limit = fals
     }
 
     $aside['unnoted'] = ws_side_read_unnoted($aside);
+    $aside['unjudged'] = ws_side_read_unjudged($aside);
     $count = array_map('count', array_filter((array) ($aside['read'] ?? array())));
     $lists = array_map(function ($list) {
         return array_diff_key($list, array('ids' => 1));
@@ -700,7 +701,7 @@ function ws_side_read_end($row, $state, $steps, $summary, $failed, $limit = fals
  * @param string   $failed
  * @param int[]    $count kind => how many were read
  * @param bool     $limit
- * @param array    $aside lists, found, remarks, words, unnoted
+ * @param array    $aside lists, found, remarks, words, unnoted, unjudged
  * @return string
  */
 function ws_side_read_told($summary, $failed, $count, $limit = false, $aside = array())
@@ -746,18 +747,11 @@ function ws_side_read_told($summary, $failed, $count, $limit = false, $aside = a
     $most = $found ? (int) (WS_SIDE_READ_SUMMARY / 2) : WS_SIDE_READ_SUMMARY;
     $summary = (mb_strlen($summary) > $most) ? mb_substr($summary, 0, $most) . ' …[cut]' : $summary;
     list($notes, $more) = ws_side_read_notes_told($found, WS_SIDE_READ_SUMMARY - mb_strlen($summary));
-    $names = '';
-
-    foreach ($unnoted as $place => $one) {
-        if (mb_strlen($names . $one) > WS_SIDE_READ_UNNOTED) {
-            $names .= ' and ' . (count($unnoted) - $place) . ' more';
-            break;
-        }
-
-        $names .= (($names !== '') ? ', ' : '') . $one;
-    }
+    $names = ws_side_read_names_told($unnoted);
+    $unjudged = ws_side_read_names_told((array) ($aside['unjudged'] ?? array()));
 
     $notes .= (($names !== '') && ($notes !== '')) ? "\n\nLooked at, without a note: " . $names : '';
+    $notes .= ($unjudged !== '') ? (($notes !== '') ? "\n\n" : '') . 'Not judged, the text that decides was not read to its end (say so in your answer): ' . $unjudged : '';
     $block = pg_ai_data_block('side read', trim((($notes !== '') ? "Kept by the site, record by record:\n" . $notes . "\n\nThe reader's words:\n" : '') . $summary))
         . ($more ? "\n" . $more . ' of the ' . count($found) . ' noted did not fit here: say how many there are in all, name these and offer the rest.' : '')
         . ((strpos($notes, '<#') !== false) ? "\nWhere a line begins with a tag, name the record by that tag as it stands, and never put a number into a tag." : '');

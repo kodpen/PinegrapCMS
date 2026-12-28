@@ -38,17 +38,21 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
 
 /**
  * Why the writer will not make a product item, '' when it will: the store
  * is off, the row has an error, the type is not simple or variable, or the
- * SKUs are held by other products (the simple one's, or all variations').
- * The dry run asks it; the writer keeps its own checks for its notes.
+ * SKUs are held by other products (the simple one's, or all variations'), or
+ * the set's variations differ by an attribute shoppers cannot choose by.
+ * The dry run asks it, and there also of the products the file named before;
+ * the writer keeps its own checks for its notes.
  *
  * @param array $item
+ * @param array $import
  * @return string
  */
-function pg_import_precheck_product($item)
+function pg_import_precheck_product($item, $import = array())
 {
     $data = (array) ($item['data'] ?? array());
 
@@ -65,24 +69,59 @@ function pg_import_precheck_product($item)
     }
 
     if ($data['type'] === 'simple') {
+        if (pg_import_check_code_held($import, (string) ($data['sku'] ?? ''))) {
+            return lang('A product before it in the file has the same SKU.');
+        }
+
         $holder = pg_import_product_holder((string) ($data['sku'] ?? ''));
 
         return ($holder !== null) ? pg_import_product_held_text($holder) : '';
     }
 
     $holders = array();
+    $free = array();
+    $all = (bool) pg_product_attribute_several_ids();
 
     foreach ((array) ($data['variants'] ?? array()) as $variant) {
-        $holder = pg_import_product_holder((string) ($variant['sku'] ?? ''));
+        $holder = pg_import_check_code_held($import, (string) ($variant['sku'] ?? '')) ? array('id' => 0) : pg_import_product_holder((string) ($variant['sku'] ?? ''));
 
-        if ($holder === null) {
-            return '';
+        if ($holder !== null) {
+            $holders[] = $holder;
+            continue;
         }
 
-        $holders[] = $holder;
+        $free[] = $variant;
+
+        // One that can be written is enough where every attribute is a
+        // shopper's choice.
+        if (!$all) {
+            return '';
+        }
     }
 
-    return pg_import_product_set_held_text($holders);
+    return $free ? pg_import_product_axis_refusal($free) : pg_import_product_set_held_text($holders);
+}
+
+/**
+ * Why a set cannot be made of these variations: one of the shop's own
+ * attributes they differ by is no shopper's choice. '' when it can, and for
+ * one variation, which becomes a product without a set.
+ *
+ * @param array[] $variants
+ * @return string
+ */
+function pg_import_product_axis_refusal($variants)
+{
+    $axes = array();
+
+    foreach ((count($variants) > 1) ? $variants : array() as $variant) {
+        foreach (array_keys((array) ($variant['options'] ?? array())) as $axis) {
+            $axes[] = "'" . e(mb_substr(trim((string) $axis), 0, 100)) . "'";
+        }
+    }
+
+    // The first attribute of a name is the one the writer takes.
+    return $axes ? pg_product_attribute_several_axis_refusal(db_values("SELECT MIN(id) FROM product_attributes WHERE name IN (" . implode(', ', array_unique($axes)) . ") GROUP BY name")) : '';
 }
 
 /**
