@@ -378,6 +378,20 @@ function pg_product_attribute_form_several($liveform, $stored, $losing = array()
 }
 
 /**
+ * What Save asks when options that products have were removed: only a
+ * shopper's choice takes the products out of reach of their set's page.
+ *
+ * @param string $role the attribute's use as stored
+ * @return string {count} stands for the number of products
+ */
+function pg_product_attribute_form_removed_text($role)
+{
+    return ($role === PG_ATTRIBUTE_ROLE_CHOICE)
+        ? lang(array('string' => 'WARNING: The options you removed are on {var:1} product(s). They lose the option but stay on sale, and can no longer be chosen on the page of their variant set. Turn off the ones you no longer sell.', 'vars' => array('{count}')))
+        : lang(array('string' => 'WARNING: The options you removed are on {var:1} product(s). They lose the option and stay on sale.', 'vars' => array('{count}')));
+}
+
+/**
  * The form column (Name and label card, Options card
  * with the option list script) and the status column: a sticky Summary of
  * the option count and, on the edit screen, how many products and product
@@ -496,7 +510,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
                                                 "Move Up":"' . lang('Move Up') . '",
                                                 "Move Down":"' . lang('Move Down') . '",
                                                 "Remove":"' . lang('Remove') . '",
-                                                "Removed": ' . json_encode(lang(array('string' => 'WARNING: The options you removed are on {var:1} product(s). They lose the option but stay on sale, and can no longer be chosen on the page of their variant set. Turn off the ones you no longer sell.', 'vars' => array('{count}'))), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . '
+                                                "Removed": ' . json_encode(pg_product_attribute_form_removed_text(pg_product_attribute_setting($id)['role']), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . '
                                             }
                                         });
                                     </script>
