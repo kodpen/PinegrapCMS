@@ -190,6 +190,10 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = lang('the rest did not fit');
             }
 
+            if (!empty($values['unlooked'])) {
+                $detail[] = lang('not every record of the tag was looked at');
+            }
+
             return array('text' => lang('Memory read'), 'detail' => $detail);
 
         case 'record_read':

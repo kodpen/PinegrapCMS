@@ -447,16 +447,16 @@ function ws_assist_memory_text($entries, $max)
 
 /**
  * The memory entries a job's memory choice names that the actor may read,
- * live ones only: the general memory, the entries chosen in their order,
- * or those of a tag, each pinned first and then the newest. Never a person's
- * own entry, the actor's neither: what the job writes others read.
+ * live ones only: the general memory, pinned first and then the newest, or
+ * the entries chosen, in their order; those of a tag are named by
+ * ws_assist_memory_tagged(). Never a person's own entry, the actor's
+ * neither: what the job writes others read.
  *
  * @param array $actor
- * @param array $memory  ws_step_assist_normalize() memory
- * @param int   $limit   the records of a tag at most, of those they may read
+ * @param array $memory  ws_step_assist_normalize() memory; with a tag ids too
  * @return array[] id, channel_id, title, text
  */
-function ws_assist_memory_entries($actor, $memory, $limit = WS_ASSIST_MEMORY_RECORDS_MAX)
+function ws_assist_memory_entries($actor, $memory)
 {
     $kind = (string) ($memory['kind'] ?? 'none');
 
@@ -468,44 +468,10 @@ function ws_assist_memory_entries($actor, $memory, $limit = WS_ASSIST_MEMORY_REC
 
     if ($kind === 'general') {
         $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = 0 AND " . ws_memory_shared_sql() . " AND " . $live . " ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT 200");
-    } elseif ($kind === 'tag') {
-        $tag = (string) ($memory['tag'] ?? '');
-        $ids = array();
-        $open = array();
-
-        // Who may read a record and whether it holds this very tag are asked
-        // before the records are counted, or the others would take the places
-        // of the ones to hand over: the column's collation finds a tag that
-        // differs by its accents alone too. The texts are read of those left.
-        foreach ((array) db_items("SELECT id, channel_id, tags FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . ws_memory_shared_sql() . " AND " . $live . "
-            ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC") as $row) {
-            $channel_id = (int) $row['channel_id'];
-
-            if (!isset($open[$channel_id])) {
-                $open[$channel_id] = ws_memory_can_read($actor, array('channel_id' => $channel_id));
-            }
-
-            if ($open[$channel_id] && in_array($tag, ws_memory_tags((string) $row['tags']), true)) {
-                $ids[] = (int) $row['id'];
-
-                if (count($ids) >= (int) $limit) {
-                    break;
-                }
-            }
-        }
-
-        $held = $ids ? array_column((array) db_items("SELECT * FROM ws_channel_memory WHERE id IN (" . implode(', ', $ids) . ")"), null, 'id') : array();
-        $rows = array_values(array_intersect_key(array_replace(array_flip($ids), $held), $held));
     } else {
-        $rows = array();
-
-        foreach ((array) ($memory['ids'] ?? array()) as $id) {
-            $row = ws_memory_row($id);
-
-            if ($row && (((int) $row['expires_at'] === 0) || ((int) $row['expires_at'] > time()))) {
-                $rows[] = $row;
-            }
-        }
+        $ids = array_map('intval', (array) ($memory['ids'] ?? array()));
+        $held = $ids ? array_column((array) db_items("SELECT * FROM ws_channel_memory WHERE id IN (" . implode(', ', $ids) . ") AND " . $live), null, 'id') : array();
+        $rows = array_values(array_intersect_key(array_replace(array_flip($ids), $held), $held));
     }
 
     $out = array();
@@ -591,6 +557,10 @@ function ws_assist_brief($name, $instruction, $memory, $today, $language)
 
         if (!empty($memory['cut'])) {
             $parts[] = 'Some entries did not fit and were left out.';
+        }
+
+        if (!empty($memory['unlooked'])) {
+            $parts[] = 'Not every entry of the tag was looked at.';
         }
 
         $parts[] = '';
@@ -2039,7 +2009,7 @@ function ws_assist_start($row, $asker, $logs = true)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
     $keeper = ws_keeper_job_is($job);
     // A run of the Site keeper starts empty: its wake's brief below is all.
-    $memory = $keeper ? array('text' => '', 'ids' => array(), 'cut' => false, 'rule' => '', 'left' => 0, 'held' => '') : ws_assist_memory_given($row, $job, $asker);
+    $memory = $keeper ? array('text' => '', 'ids' => array(), 'cut' => false, 'rule' => '', 'left' => 0, 'unlooked' => false, 'held' => '') : ws_assist_memory_given($row, $job, $asker);
     $instruction = (string) ($config['instruction'] ?? '');
     $mends = array();
 
@@ -2101,8 +2071,8 @@ function ws_assist_start($row, $asker, $logs = true)
     // Memory is read once a job, by its first request.
     $first = $logs && ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")));
 
-    if ($first && ($memory['ids'] || $memory['left'])) {
-        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left']));
+    if ($first && ($memory['ids'] || $memory['left'] || $memory['unlooked'])) {
+        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left'], 'unlooked' => $memory['unlooked']));
     }
 
     if ($first && ($memory['held'] !== '')) {

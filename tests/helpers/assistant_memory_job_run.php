@@ -165,7 +165,7 @@ $given = function ($by = 'ai', $more = array()) use (&$row, $actor) {
 		}
 	}
 
-	return array('held' => $memory['held'], 'texts' => $texts[0], 'ids' => $memory['ids'], 'cut' => $memory['cut'], 'rule' => $memory['rule'], 'text' => $memory['text'], 'opens' => $opens, 'left' => $memory['left'],
+	return array('held' => $memory['held'], 'texts' => $texts[0], 'ids' => $memory['ids'], 'cut' => $memory['cut'], 'rule' => $memory['rule'], 'text' => $memory['text'], 'opens' => $opens, 'left' => $memory['left'], 'unlooked' => $memory['unlooked'] ?? null,
 		'of' => json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = " . (int) $GLOBALS['job']['id']), true)['memory_of'] ?? array(),
 		'brief' => ws_assist_brief('Ada', 'Do it.', $memory, '2026-12-27', 'English'));
 };
@@ -351,6 +351,12 @@ db("UPDATE ws_assist_jobs SET config = '{}', log = '{\"kind\":\"memory_read\"}'"
 $out['hold_unknown'] = $hold('SAID');
 db("UPDATE ws_assist_jobs SET log = ''");
 $out['hold_nothing_read'] = $hold('SAID');
+// One whose chosen record was left out, so that nothing was handed to it.
+db('DELETE FROM ws_assist_jobs');
+$box('one', array('ids' => array(5), 'notes' => false));
+$out['given_nothing'] = $given();
+db("UPDATE ws_assist_jobs SET log = '{\"kind\":\"memory_read\"}'");
+$out['hold_given_nothing'] = $hold('SAID');
 $graph = array('nodes' => array(), 'edges' => array());
 $box('general');
 $context = array('flow_name' => 'Flow', 'channel_id' => 0);
@@ -380,7 +386,7 @@ $pdo->exec('UPDATE ws_channel_memory SET expires_at = 7 WHERE id IN (6, 13)');
 $of_tag = function () use ($box, $given) {
 	$box('tag', array('tag' => 'ürün'));
 
-	return array_intersect_key($given(), array('texts' => 1, 'ids' => 1, 'cut' => 1, 'left' => 1));
+	return array_intersect_key($given(), array('texts' => 1, 'ids' => 1, 'cut' => 1, 'left' => 1, 'unlooked' => 1, 'brief' => 1));
 };
 $tagged(201, 7, 'ürün', 'x');
 $out['tag_past_closed'] = $of_tag();
@@ -390,6 +396,53 @@ $tagged(197, 6, 'ürün', 'x');
 $out['tag_most'] = $of_tag();
 $tagged(1, 6, 'ürün', 'x');
 $out['tag_over'] = $of_tag();
+
+// Newer records the person reads and a reader of the answer may not, of
+// another private channel, of the report channel, of a channel the assistant
+// is not let into, of any but the one a guest reads: they take no place.
+$older = "INSERT INTO ws_channel_memory (id, channel_id, user_id, title, text, tags, pinned, project, updated_at) VALUES
+	(10, 6, 0, 'Old', 'TAGGED-OLD', 'ürün', 0, '', 5), (11, 6, 0, 'Pinned', 'TAGGED-PINNED', 'ürün', 1, '', 4), (12, 0, 0, 'General', 'TAGGED-GENERAL', 'ürün', 0, '', 3), (14, 5, 0, 'Own', 'TAGGED-OWN', 'ürün', 0, '', 2)";
+$fresh = function () use ($pdo, $older) {
+	$pdo->exec('DELETE FROM ws_channel_memory WHERE id > 8');
+	$pdo->exec($older);
+};
+$unread = array();
+$fresh();
+$tagged(201, 7, 'ürün', 'x');
+$out['tag_past_readers'] = $of_tag();
+$out['tag_past_readers_app'] = array_intersect_key($given('app'), array('ids' => 1, 'left' => 1));
+$unread = array(7 => true);
+$out['tag_past_person'] = $of_tag();
+$unread = array();
+$graph = array('nodes' => array(array('config' => array('memory' => array('kind' => 'tag', 'tag' => 'ürün')) + $assist['config']) + $assist, $post), 'edges' => array());
+$fresh();
+$tagged(201, 5, 'ürün', 'x');
+$out['tag_past_report'] = $of_tag();
+$out['tag_warned'] = array_column(ws_assist_memory_warnings(3, $graph, 0), 'code');
+$graph = array('nodes' => array(), 'edges' => array());
+$fresh();
+$tagged(201, 0, 'ürün', 'x');
+$share(5, true);
+$out['tag_past_guest'] = $of_tag();
+$share(5, false);
+$fresh();
+$pdo->exec('UPDATE ws_channel_memory SET channel_id = 0 WHERE id IN (10, 11)');
+$tagged(201, 6, 'ürün', 'x');
+$closed = array(6 => true);
+$out['tag_past_assistant'] = $of_tag();
+$closed = array();
+
+// A tag of more records than one run looks at: those left out hide none of
+// those handed over, and what was not looked at is said.
+$fresh();
+$tagged(10001, 7, 'ürün', 'x');
+$out['tag_many_left'] = $of_tag();
+$fresh();
+$tagged(10001, 6, 'urun', 'x');
+$out['tag_many_alike'] = $of_tag();
+$fresh();
+$tagged(9996, 6, 'urun', 'x');
+$out['tag_many_seen'] = $of_tag();
 $pdo->exec("DELETE FROM ws_channel_memory WHERE id > 8");
 $pdo->exec('UPDATE ws_channel_memory SET expires_at = 0 WHERE id = 6');
 $unread = array();
