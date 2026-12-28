@@ -7194,6 +7194,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // What was left out: by name to who applied it, by kind in the decision.
     // The change keeps what was written.
     if (!empty($laid['tags_gone'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
         $warnings[] = ws_change_tags_out($laid['tags_words']);
         $notice = trim($notice . "\n" . ws_change_tags_out(ws_change_tags_words($laid['tags_gone'])));
         $change['fields'] = (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
