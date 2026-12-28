@@ -1,6 +1,6 @@
 ---
 name: job-post-with-cover
-description: A job of an assistant (the Site keeper's too) makes a post with its cover in one change: what holds when the cover fails or the allowance ends, two posts in one run, the alt text, what Undo takes (#22576)
+description: A job (the Site keeper's too) makes a post with its cover in one change: a cover that fails, the text first, two posts in one run, the alt text, what Undo takes (#22576)
 ---
 
 ## How does a job make a post with its cover in one step?

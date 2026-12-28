@@ -21,7 +21,7 @@ description: New records and products of the assistant box (AB27): kinds record_
 
 ## What does the job call?
 - `propose_record` {type `record_new` | `product_new`, form, answers, fields, reason, rule}, offered while either may be created.
-- The whole is checked first on a copy of the conversation (`ws_assist_rn_refusal()`), each field's permission too (`ws_assist_rn_outside_field()`): refused, nothing is kept half made. Then each field goes as `propose_change` (gate, limit, log). One new product per turn (`ws_ai_propose_change()` keys a create by `type:create:new`); several new records with `another`, and their files after the text: `job-post-with-cover.md`.
+- The whole is checked first on a copy of the conversation (`ws_assist_rn_refusal()`), each field's permission too (`ws_assist_rn_outside_field()`): refused, nothing is kept half made. Then each field goes as `propose_change` (gate, limit, log). One new product per turn; several records, files after the text: `job-post-with-cover.md`.
 
 ## What does the drawer show?
 - `ws_assist_rn_diff()`, called from `ws_assist_diff()` after the new form's: the first value as title, "New record · <collection> · not made yet" ("New product · not on sale · …" or "on sale", then "made, not published"), pill "New"; "The record to make" / "The product to make" as Field, Value; "Why:", the drawer's `notes`, "Publishing:", where it looked, the rule; foot "Approve and make", "Dismiss", once applied the `open` link. No "Edit" yet.

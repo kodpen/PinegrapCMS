@@ -25,7 +25,7 @@ description: A made picture (m1) or a chosen free photo (p1) in the proposal of 
 - The file put is noted on the made thing (`put`), so two proposals with the same picture share one public file, unless the source or the copy changed since.
 
 ## Does Undo work?
-- Yes, as for a text field: once applied the change names the real files. The public copy stays in Files; a new record's goes to the Recycle Bin when nothing shows it (`job-post-with-cover.md`).
+- Yes, as for a text field: once applied the change names the real files. The copy stays; a new record's: `job-post-with-cover.md`.
 - A new product is compared with its pictures and options too (`ws_change_record()`); before, the Undo of one made with them was always refused.
 
 ## What does the card show?
