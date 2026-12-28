@@ -4155,6 +4155,32 @@ const StyleDesigner = (function () {
         return t;
     }
 
+    // A table question's rows answer `cols`, one text a column (null leaves a
+    // column as it is): every row's radios and labels, and the rules of the
+    // form that wait for an answer renamed here. Returns whether a radio
+    // held another text.
+    /* @pg-site-output */
+    function _cfTableAnswer(root, rows, cols) {
+        var touched = false;
+        rows.forEach(function (row) {
+            var before = [], after = [], name = '';
+            _cfTableKids(row, 'td').forEach(function (td, i) {
+                (td.children || []).forEach(function (k) {
+                    if (_cfInputType(k) === 'radio') {
+                        var was = _cfNodeAttr(k, 'value') || '';
+                        var now = (cols[i] == null) ? was : cols[i];
+                        name = name || _cfNodeAttr(k, 'name') || '';
+                        before.push(was);
+                        after.push(now);
+                        if (now !== was) { _cfSetAttr(k, 'value', now); touched = true; }
+                    } else if (cols[i] != null && _cfTagOf(k) === 'label') _cfSetNodeText(k, cols[i]);
+                });
+            });
+            _cfMoveRuleTexts(root, name, before, after);
+        });
+        return touched;
+    }
+
     /**
      * Change a table question's rows or columns: op 'row-add', 'row-set',
      * 'row-del', 'col-add', 'col-set' or 'col-del', `i` the row's or the
@@ -4210,13 +4236,7 @@ const StyleDesigner = (function () {
         if (op === 'col-set') {
             if (!heads[i] || t === '' || (cols.indexOf(t) !== -1 && cols.indexOf(t) !== i)) return false;
             _cfSetNodeText(heads[i], t);
-            p.rows.forEach(function (row) {
-                var td = _cfTableKids(row, 'td')[i];
-                (td && td.children || []).forEach(function (k) {
-                    if (_cfInputType(k) === 'radio') _cfSetAttr(k, 'value', t);
-                    else if (_cfTagOf(k) === 'label') _cfSetNodeText(k, t);
-                });
-            });
+            _cfTableAnswer(root, p.rows, cols.map(function (c, k) { return k === i ? t : null; }));
             return true;
         }
         if (op === 'col-del') {
@@ -4241,8 +4261,9 @@ const StyleDesigner = (function () {
     /**
      * Every table question of a form, before its names are checked: each
      * row's first radio carries the kind with the statement drawn in the
-     * row, so the server lists the row as "Table · Row"; a copied table gets
-     * an id of its own. Returns whether anything changed.
+     * row, so the server lists the row as "Table · Row", and each column's
+     * radios answer its head's text; a copied table gets an id of its own.
+     * Returns whether anything changed.
      */
     function _cfTableSync(root) {
         var touched = false, seen = {};
@@ -4256,7 +4277,12 @@ const StyleDesigner = (function () {
                     touched = true;
                 }
                 seen[tid] = true;
-                _cfTableParts(n).rows.forEach(function (tr) {
+                // A column's head typed over in its own cell is the answer
+                // the visitor reads, so it is the answer stored.
+                var parts = _cfTableParts(n), cols = _cfTableCols(n).map(_cfTableRowClean);
+                if (cols.every(function (c, i) { return c !== '' && cols.indexOf(c) === i; }) &&
+                    _cfTableAnswer(root, parts.rows.filter(function (tr) { return _cfTableKids(tr, 'td').length === cols.length; }), cols)) touched = true;
+                parts.rows.forEach(function (tr) {
                     var first = _cfTableRadios(tr)[0];
                     if (!first) return;
                     var th = _cfTableRowHead(tr);
@@ -4464,10 +4490,20 @@ const StyleDesigner = (function () {
         if (!w || !w.tree) return;
         var field = String(_cfControlName(node) || '').toLowerCase();
         if (!field) return;
-        before.forEach(function (b, i) {
-            var was = String(b.value || ''), now = String(after[i].value || '');
-            if (was === '' || now === '' || was === now) return;
-            _cfRuleNodesOf(w.tree).forEach(function (n) {
+        var values = function (list) { return list.map(function (c) { return String(c.value || ''); }); };
+        _cfMoveRuleTexts(w.tree, field, values(before), values(after));
+    }
+
+    // The same by the answers' texts, place by place. Only an answer that
+    // is gone moves, to one that is new: options put in another order keep
+    // their rules.
+    function _cfMoveRuleTexts(root, field, before, after) {
+        if (!root || !field) return;
+        var has = function (list, t) { return list.some(function (v) { return v.trim().toLowerCase() === t.trim().toLowerCase(); }); };
+        before.forEach(function (was, i) {
+            var now = after[i];
+            if (was === '' || now === '' || was === now || has(after, was) || has(before, now)) return;
+            _cfRuleNodesOf(root).forEach(function (n) {
                 var rules = _cfRulesOf(n);
                 ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameAnswer(rules[kind], field, was, now); });
             });
