@@ -552,7 +552,7 @@ function ws_ai_made_looks($looks, $channel_id, $seen, $pages)
  */
 function ws_ai_made_given_up($line, $picture = false)
 {
-    return in_array((string) ($line['tool'] ?? ''), array_merge(array('piece_ended_video', 'piece_failed_video'), $picture ? array('piece_ended_picture', 'piece_failed_picture') : array()), true);
+    return in_array((string) ($line['tool'] ?? ''), array_merge(array('piece_ended_video', 'piece_shut_video', 'piece_failed_video'), $picture ? array('piece_ended_picture', 'piece_shut_picture', 'piece_failed_picture') : array()), true);
 }
 
 /**

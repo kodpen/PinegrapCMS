@@ -40680,12 +40680,13 @@
                 meta.appendChild(el('span', 'text-truncate', '#' + note.source.channel.name));
             }
 
-            // Claude: still on a line asked in it, or its answer waiting
+            // An assistant: still on a line asked in it, or its answer waiting
             // to be written in when the note is opened.
             if (note.claude_state === 'answered' || note.claude_state === 'waiting') {
                 var claudeTag = el('span', 'ws-nb-item-claude ws-nb-item-claude-' + note.claude_state);
                 claudeTag.appendChild(icon(note.claude_waits ? 'bi-hourglass-split' : 'bi-stars'));
-                claudeTag.appendChild(document.createTextNode(' ' + t(note.claude_state === 'answered' ? 'notes_claude_answered' : (note.claude_waits ? 'notes_claude_held' : 'notes_claude_working'))));
+                claudeTag.appendChild(document.createTextNode(' ' + (note.claude_waits ? t('notes_claude_held')
+                    : (note.claude_says || t(note.claude_state === 'answered' ? 'notes_claude_answered' : 'notes_claude_working')))));
                 claudeTag.title = note.claude_waits || '';
                 meta.appendChild(claudeTag);
             }

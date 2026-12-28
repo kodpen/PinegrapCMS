@@ -2062,6 +2062,7 @@
     "{var:1} is now the owner of this discussion.": "{var:1} artık bu tartışmanın sahibi.",
     "{var:1} is on": "{var:1} açık",
     "{var:1} is on invoice {var:2}, more than it asks for; free it there.": "{var:1}, {var:2} faturasında ve faturanın istediğinden fazla; orada serbest bırakabilirsiniz.",
+    "{var:1} is on it": "{var:1} üzerinde çalışıyor",
     "{var:1} is on leave.": "{var:1} izinde.",
     "{var:1} is on leave; an answer is expected after {var:2}.": "{var:1} izinde; yanıt {var:2} sonrasında bekleniyor.",
     "{var:1} is on sale without a picture of its own.": "{var:1}, kendi görseli olmadan satışta.",
