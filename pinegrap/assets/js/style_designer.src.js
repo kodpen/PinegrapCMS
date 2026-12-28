@@ -22853,6 +22853,7 @@ const StyleDesigner = (function () {
             __out_of_stock_message: _sdT('This product is out of stock right now.'),
             __mpn: 'LS-2026-M', __gtin: '8690000010019', __brand: _sdT('Cooper Studio'), __manufacturer: _sdT('Cooper Studio'),
             __weight: _sdMeasure(0.35, 0.77), __weight_with_unit: _sdMeasure(0.35, 0.77, _sdWeightUnit()), __shippable: '1', __taxable: '1',
+            __content: _sdT('Content: 300 g'), __unit_price: _sdMoney(1500) + ' / kg',
             __category_id: '12', __category_name: _sdT('Shirts'), __active_cat_id: '12', __active_cat_name: _sdT('Shirts'),
             __active_cat_description: _sdT('Shirts in linen and cotton for every season.'), __active_cat_code: '',
             __featured: '1', __is_new: '1', __has_variants: '1', __variant_count: '3', __has_children: '0', __has_breadcrumb: '1',
@@ -54328,7 +54329,9 @@ const StyleDesigner = (function () {
             ['__price_range',       _sdT('Price range (formatted)')],
             ['__price_block_html',  _sdT('Price block (automatic struck-through + new, HTML)')],
             ['__reference_price',   _sdT('Price before the discount (the reference price rule, with symbol)')],
-            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')]
+            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')],
+            ['__unit_price',        _sdT('Unit price (e.g. per kg)')],
+            ['__content',           _sdT('Content (e.g. 250 g)')]
         ]},
         { label: _sdT('Image'), tokens: [
             ['__image_url',         _sdT('Image URL')],
@@ -54532,7 +54535,9 @@ const StyleDesigner = (function () {
             ['__price_range',       _sdT('Price range (formatted)')],
             ['__price_block_html',  _sdT('Price block (automatic struck-through + new, HTML)')],
             ['__reference_price',   _sdT('Price before the discount (the reference price rule, with symbol)')],
-            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')]
+            ['__reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')],
+            ['__unit_price',        _sdT('Unit price (e.g. per kg)')],
+            ['__content',           _sdT('Content (e.g. 250 g)')]
         ]},
         { label: _sdT('Image'), tokens: [
             ['__image_url',         _sdT('Main image URL')],
@@ -55078,6 +55083,8 @@ const StyleDesigner = (function () {
             ['__discount_percent',         _sdT('Discount percentage (number, without the % sign)')],
             ['__reference_price',          _sdT('Price before the discount (the reference price rule, with symbol)')],
             ['__reference_label',          _sdT('Reference price label (e.g. lowest price of the last 30 days)')],
+            ['__unit_price',               _sdT('Unit price (e.g. per kg)')],
+            ['__content',                  _sdT('Content (e.g. 250 g)')],
             ['__image_url',                _sdT('Image URL')],
             ['__image_alt',                _sdT('Image alt text')],
             ['__out_of_stock_label',       _sdT('Out of stock label')],
@@ -55161,6 +55168,8 @@ const StyleDesigner = (function () {
             ['__short_description',     _sdT('Product name (shown in the store)')],
             ['__description',           _sdT('Description (long)')],
             ['__price_formatted',       _sdT('Price (with symbol)')],
+            ['__unit_price',            _sdT('Unit price (e.g. per kg)')],
+            ['__content',               _sdT('Content (e.g. 250 g)')],
             ['__image_url',             _sdT('Image URL')],
             ['__image_alt',             _sdT('Image alt text')],
             ['__out_of_stock_message',  _sdT('Out of stock message')],

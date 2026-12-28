@@ -182,12 +182,28 @@ function pg_unit_price_text($price, $unit)
  * read again, so a list asks for all of its products first
  * (pg_market_prices_read()) and each price then costs no query.
  *
- * @param array $ids product ids
+ * @param array $ids      product ids
+ * @param int   $order_id a cart whose products are read along; those of one
+ *                        order are read once
  * @return array id => what pg_unit_price() reads, for those with a content
  */
-function pg_unit_price_products($ids)
+function pg_unit_price_products($ids, $order_id = 0)
 {
     static $known = array();
+    static $orders = array();
+
+    $order_id = (int) $order_id;
+
+    if (($order_id > 0) && !isset($orders[$order_id]) && pg_product_content_ready()) {
+        $orders[$order_id] = true;
+
+        // A product deleted from the shop is known to have none.
+        foreach ((array) db_items("SELECT DISTINCT order_items.product_id AS id, products.content_amount, products.content_unit, products.gift_card, products.selection_type
+            FROM order_items LEFT JOIN products ON products.id = order_items.product_id
+            WHERE order_items.order_id = '" . $order_id . "'") as $product) {
+            $known[(int) $product['id']] = ($product['content_amount'] === null) ? null : $product;
+        }
+    }
 
     $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
     $missing = array_diff($ids, array_keys($known));
@@ -244,7 +260,7 @@ function pg_unit_price_of($product_id, $minor)
         $minor = round(pg_money_converted(pg_visitor_amount($minor / 100)) * 100);
     }
 
-    return pg_unit_price_written((int) $minor, $product);
+    return pg_unit_price_written((int) round($minor), $product);
 }
 
 /**
@@ -271,6 +287,88 @@ function pg_unit_price_markup($text)
 function pg_unit_price_html($product_id, $minor)
 {
     return pg_unit_price_markup(pg_unit_price_of($product_id, $minor));
+}
+
+/**
+ * The line under the price of a line of the cart or of the express order.
+ *
+ * @param int       $order_id
+ * @param int       $product_id
+ * @param int|float $minor      what one of the line costs
+ * @return string HTML, '' for none
+ */
+function pg_unit_price_cart_html($order_id, $product_id, $minor)
+{
+    pg_unit_price_products(array(), $order_id);
+
+    return pg_unit_price_html($product_id, $minor);
+}
+
+/**
+ * pg_unit_price_of() where the reader writes plain text and escapes it.
+ *
+ * @param int       $product_id
+ * @param int|float $minor
+ * @return string plain text, '' for none
+ */
+function pg_unit_price_line_text($product_id, $minor)
+{
+    return html_entity_decode(pg_unit_price_of($product_id, $minor), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+/**
+ * The designer's bindings of a product: its unit price and its content.
+ *
+ * @param int       $product_id
+ * @param int|float $minor      the price paid, never a struck or reference one
+ * @return array __unit_price, __content; plain text, '' for none
+ */
+function pg_unit_price_tokens($product_id, $minor)
+{
+    $product = pg_unit_price_products(array($product_id))[(int) $product_id] ?? array();
+    $sold = empty($product['gift_card']) && (($product['selection_type'] ?? '') !== 'donation');
+
+    return array(
+        '__unit_price' => pg_unit_price_line_text($product_id, $minor),
+        '__content'    => $sold ? pg_product_content_text($product) : '',
+    );
+}
+
+/**
+ * Whether a design writes the unit price itself, as text. A binding inside
+ * an attribute (a title) is not read by everyone and does not count. Pure.
+ *
+ * @param string $design HTML whose tokens are not filled yet
+ * @return bool
+ */
+function pg_unit_price_placed($design)
+{
+    return (strpos($design, '^^__unit_price') !== false)
+        && (preg_match('/\^\^__unit_price(?![a-z0-9_])/', strip_tags($design)) === 1);
+}
+
+/**
+ * The prices of a design without the line under them, where the design
+ * writes the unit price itself: it stands on the page once. A value that
+ * holds other products (a list of them) keeps their lines. Pure.
+ *
+ * @param string $design HTML whose tokens are not filled yet
+ * @param array  $values token, or field of the variant script => value
+ * @return array
+ */
+function pg_unit_price_once($design, $values)
+{
+    if (!pg_unit_price_placed($design)) {
+        return $values;
+    }
+
+    foreach ($values as $token => $value) {
+        if (is_string($value) && (strpos(ltrim($token, '_'), 'price_') === 0)) {
+            $values[$token] = preg_replace('/ ?<small class="pg-unit-price"[^>]*>.*?<\/small>/s', '', $value);
+        }
+    }
+
+    return $values;
 }
 
 /**
