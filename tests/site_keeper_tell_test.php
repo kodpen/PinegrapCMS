@@ -64,9 +64,9 @@ function site_keeper_tell_test_told($args, $world = array())
 			function ws_assist_item_type($type) { return ($type === "page_text") ? "page" : $type; }
 			function pg_ops_alert_recent($days) { return array(); }
 			function e($text) { return $text; }
+			function ws_keeper_look_owed($job) { return S::$w["owed"]; }
 			function db_value($sql) { return (strpos($sql, "SELECT log") === 0) ? (S::$w["log"] ?? "") : S::$w["checks"]; }
 			function ws_assist_log_lines($text) { return \ws_assist_log_lines($text); }
-			function ws_keeper_look_owed($job) { return S::$w["owed"]; }
 			function ws_assist_config_change($id, $change) { S::$w["config"] = $change(S::$w["config"] ?? array()); }
 			function db_items($sql) { return S::$w["changes"]; }
 			function ws_keeper_tell_duty($key, $matter, $now) { return array($key, $matter); }');

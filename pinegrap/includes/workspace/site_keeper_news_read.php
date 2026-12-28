@@ -232,6 +232,25 @@ function ws_keeper_source_text($items)
 }
 
 /**
+ * The call without tools a job reads with; one that answers nothing for an
+ * outside agent's job.
+ *
+ * @param array $job ws_assist_jobs row
+ * @return callable given messages, answers as pg_ai_chat()
+ */
+function ws_keeper_source_chat($job)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+
+    return ws_keeper_agent_is($job['assistant']) ? function () {
+        return array('ok' => false);
+    } : function ($messages) {
+        return pg_ai_chat($messages, array('temperature' => 0.1, 'max_tokens' => 4000, 'timeout' => WS_KEEPER_SOURCE_TIME));
+    };
+}
+
+/**
  * Reads a source for a run of the duty: the answer of read_outside_source
  * with the checked fields in place of the text. A source the reader could
  * not read comes again at the next wake.
@@ -262,16 +281,7 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null)
         return array('ok' => true, 'source' => $read['url'], 'note' => 'This source shows no text. Go on with the others.');
     }
 
-    if ($chat === null) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
-        $chat = ws_keeper_agent_is($job['assistant']) ? function () {
-            return array('ok' => false);
-        } : function ($messages) {
-            return pg_ai_chat($messages, array('temperature' => 0.1, 'max_tokens' => 4000, 'timeout' => WS_KEEPER_SOURCE_TIME));
-        };
-    }
-
+    $chat = $chat ?? ws_keeper_source_chat($job);
     $reply = $chat(ws_keeper_source_messages($source));
     $items = $reply['ok'] ? ws_keeper_source_items((string) $reply['text']) : null;
 

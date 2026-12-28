@@ -15,7 +15,7 @@ module: memory_secret_status
 
 ## Where is each line drawn?
 - Password: after its word (Turkish, English, German, French, Spanish, a few more) and a colon, `=` or "is"; right after the word only a value with a digit. After a colon a single word counts, unless it is a rule, a state or a method ("required", "zorunlu", "bcrypt"). Not caught: a plain word after "is", a passphrase of several words, the value before the word.
-- Key: a provider's prefix, or 16 characters and more of letters and digits after "API key", "token", "secret". A long value with nothing beside it stays: a checksum and a commit look the same. A public `pk_` key stays.
+- Key: a provider's prefix, or 16 characters and more of letters and digits after "API key", "token", "secret". A provider this software connects to belongs in the list with its prefix. A long value with nothing beside it stays: a checksum and a commit look the same. A public `pk_` key stays.
 - Card: a scheme's first digits, its length and the check digit, in one piece or in a card's groups. Left: a valid IBAN, a valid GTIN-14, four round prices, more than four groups, digits in an address, one piece after "order", "tracking", "account".
 - E-mail: not `example.com`, a picture's `@2x`, `git@host:`, a package's `@version`.
 - Phone: a country's code, a word such as "Tel" before it, or a national number's groups; in one piece only 05… and 07… of eleven digits. A number after "order", "SKU", "VAT", "Vergi no" stays.
