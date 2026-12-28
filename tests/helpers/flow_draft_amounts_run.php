@@ -63,6 +63,7 @@ function run_load($file, $names)
 	}
 }
 
+run_load('changes.php', array('ws_change_money_decimal'));
 run_load('flow_values.php', array('ws_flow_typed_number', 'ws_flow_derived_number'));
 run_load('flow_conditions.php', array('ws_flow_condition_money'));
 run_load('ai_ws_kinds.php', array('ws_ai_wk_cells_by_id'));
