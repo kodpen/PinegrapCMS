@@ -1818,7 +1818,7 @@ function pg_ops_alerts_check_cron($now)
 }
 
 /**
- * Software files: the integrity check finds files that differ from the release.
+ * Whether the integrity check finds files that differ from the release.
  *
  * check_directory_file_integrity() reads its paths relative to the working
  * directory, which is the software directory for a panel request and anything
@@ -1826,15 +1826,14 @@ function pg_ops_alerts_check_cron($now)
  * is put back. It keeps its own answer for an hour, so asking from every pass
  * hashes the files at most once an hour, as the dashboard already does.
  *
- * @param int $now
- * @return string the code of the problem found, '' for none; pg_ops_alert()
- *                decides whether it is told again
+ * @return bool false also while it cannot tell: in development mode, between
+ *              an update's files and its database, and while files are written
  */
-function pg_ops_alerts_check_integrity($now)
+function pg_ops_integrity_differs()
 {
     // The working tree of a development copy differs from every release.
     if (pg_ops_alert_silenced('integrity', pg_development_mode()) || !function_exists('check_directory_file_integrity')) {
-        return '';
+        return false;
     }
 
     // Between an update's file replacement and its database upgrade the new
@@ -1842,20 +1841,20 @@ function pg_ops_alerts_check_integrity($now)
     // them with the old release: a false alert that would also use up the
     // day's slot a real one needs.
     if (function_exists('pg_schema_upgrade_pending') && pg_schema_upgrade_pending()) {
-        return '';
+        return false;
     }
 
     // The same while an update, a repair or a rollback writes the files,
     // before the build file names the new build: half the files are the new
     // build's and the check would report hundreds as missing or tampered.
     if (function_exists('pg_update_replacing_active') && pg_update_replacing_active()) {
-        return '';
+        return false;
     }
 
     $previous = getcwd();
 
     if (!@chdir(PG_FUNCTIONS_DIR)) {
-        return '';
+        return false;
     }
 
     try {
@@ -1866,13 +1865,58 @@ function pg_ops_alerts_check_integrity($now)
         }
     }
 
-    if ($answer !== 'missing_or_tampered_files') {
+    return $answer === 'missing_or_tampered_files';
+}
+
+/**
+ * Software files: the check found files that differ from the release. The
+ * Site keeper's emergency step, where a person allowed it, is bound to this
+ * alert and is taken as it is raised.
+ *
+ * @param int $now
+ * @return string the code of the problem found, '' for none; pg_ops_alert()
+ *                decides whether it is told again
+ */
+function pg_ops_alerts_check_integrity($now)
+{
+    if (!pg_ops_integrity_differs()) {
         return '';
     }
 
-    pg_ops_alert('integrity', lang('Files that do not match the released version of the software were found. The list is in the activity log; Repair Software puts the released files back.'));
+    $told = pg_ops_alert('integrity', lang('Files that do not match the released version of the software were found. The list is in the activity log; Repair Software puts the released files back.'));
+
+    if ($told['sent']) {
+        pg_ops_alert_emergency('integrity', $now);
+    }
 
     return 'integrity';
+}
+
+/**
+ * Hands an alert that was just raised to the Site keeper's emergency step,
+ * its module loaded only on a site whose keeper is at work. The files are
+ * read again before anything closes: the hour's kept answer may be older
+ * than a repair.
+ *
+ * @param string $code
+ * @param int    $now
+ */
+function pg_ops_alert_emergency($code, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    if (!pg_site_keeper_works()) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+
+    ws_keeper_emergency($code, function () {
+        pg_integrity_look_again();
+
+        return pg_ops_integrity_differs();
+    }, $now);
 }
 
 /**

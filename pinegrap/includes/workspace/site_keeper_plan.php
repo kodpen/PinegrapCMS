@@ -396,7 +396,8 @@ function ws_keeper_duty($duty)
  * read or a shape of another version allows nothing. Pure.
  *
  * @param mixed $plan the array, or its JSON
- * @return array|null v, assistant, report_to, report_channel, duties, tokens_day
+ * @return array|null v, assistant, report_to, report_channel, duties, tokens_day;
+ *                    emergency (codes) where a person allowed one
  */
 function ws_keeper_plan($plan)
 {
@@ -428,7 +429,10 @@ function ws_keeper_plan($plan)
         }
     }
 
-    return $out;
+    // The emergency steps a person allowed: an entry only where there is one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+
+    return ws_keeper_emergency_put($out, ws_keeper_emergency_of($plan));
 }
 
 /**

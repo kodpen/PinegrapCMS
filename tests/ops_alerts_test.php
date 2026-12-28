@@ -379,7 +379,7 @@ function test_ops_alerts_threshold_defaults()
 function test_ops_alerts_integrity_waits_for_the_upgrade()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ops_alerts.php');
-	$start = strpos($source, 'function pg_ops_alerts_check_integrity(');
+	$start = strpos($source, 'function pg_ops_integrity_differs(');
 	$body = substr($source, $start, strpos($source, 'check_directory_file_integrity();', $start) - $start);
 
 	pg_assert_contains('pg_schema_upgrade_pending()', $body);

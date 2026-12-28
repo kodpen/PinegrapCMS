@@ -343,10 +343,11 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $trial = ((int) $trial_until > (int) $now);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $rules = ws_keeper_rules_changed_line(ws_content_rules_changed(pg_config_text(WS_CONTENT_RULES_CHANGED)), $from, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
 
-    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $book, $dropped, $trial, $report, $from, $now, $rules) {
+    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($keeper, $figures, $names, $month, $guesses, $cuts, $book, $dropped, $trial, $report, $from, $now, $rules) {
         $title = ($report['every'] === 'daily') ? lang('The Site keeper\'s day') : lang('The Site keeper\'s week');
-        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts, $book, $dropped);
+        $parts = array_merge(ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts, $book, $dropped), array_filter(array(ws_keeper_emergency_part($keeper))));
         array_unshift($parts, array('title' => '', 'lines' => array_values(array_filter(array(pg_ops_alert_moment($from) . ' – ' . pg_ops_alert_moment($now), $rules)))));
 
         return array(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $title))), ws_keeper_report_html($title, $parts, $trial));

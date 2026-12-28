@@ -40,6 +40,7 @@ function ws_keeper_allow_html($viewer, $keeper)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
     $permission = ws_keeper_permission($keeper);
     $plan = $permission['proposed']['plan'];
     $name = ws_assistant_name($plan['assistant']);
@@ -61,7 +62,7 @@ function ws_keeper_allow_html($viewer, $keeper)
         . (($can && !WS_SITE_KEEPER_ALONE) ? '<div class="alert theme-primary small py-3 mb-0">' . h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')) . '</div>' : '')
         . $cards
         . (($not !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('Left out: it cannot do these')) . '</div><div class="pg-card-inner">' . $not . '</div></div>' : '')
-        . ($can ? ws_keeper_page_html($viewer, $plan) . ws_keeper_allow_never_html() . ws_keeper_allow_reports_html($viewer, $plan, ($keeper['allowed_at'] === 0)) : '');
+        . ($can ? ws_keeper_page_html($viewer, $plan) . ws_keeper_allow_never_html() . ws_keeper_emergency_allow_html($plan, $keeper) . ws_keeper_allow_reports_html($viewer, $plan, ($keeper['allowed_at'] === 0)) : '');
 
     return ws_keeper_setup_card_html($can ? lang('What may it do?') : lang('It cannot do any of these duties'),
         $can ? lang('Read what each duty does and turn off what you do not want. Only what is on here is allowed.') : lang('Go back, change the words of the duties and try again.'),

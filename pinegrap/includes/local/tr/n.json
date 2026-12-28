@@ -3591,6 +3591,7 @@
     "None connected": "Bağlı hesap yok",
     "None free for new checkouts.": "Yeni ödemeler için boşta adet yok.",
     "None given": "Verilmedi",
+    "None is allowed. One is turned on at the last step of a changed plan.": "İzin verilen adım yok. Bir adım, değiştirilen planın son adımında açılır.",
     "None listed; Cloudflare is recognised on its own": "Listede yok; Cloudflare kendiliğinden tanınır",
     "None needed": "Gerekmiyor",
     "None of its tokens is a colour, a size, a font or a number.": "Token'larından hiçbiri renk, boyut, yazı tipi ya da sayı değil.",

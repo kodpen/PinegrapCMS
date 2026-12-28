@@ -93,7 +93,7 @@ function test_development_mode_alert_pass()
 
 	$source = development_mode_test_source('includes/fn/ops_alerts.php');
 
-	foreach (array('pg_ops_alerts_check_security' => 'security_finding', 'pg_ops_alerts_check_integrity' => 'integrity') as $check => $code) {
+	foreach (array('pg_ops_alerts_check_security' => 'security_finding', 'pg_ops_integrity_differs' => 'integrity') as $check => $code) {
 		$start = strpos($source, 'function ' . $check . '(');
 		$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 		pg_assert_contains("pg_ops_alert_silenced('" . $code . "', pg_development_mode())", $body, $check . ' asks before it checks');

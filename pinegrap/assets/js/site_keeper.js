@@ -357,7 +357,16 @@
                 });
             });
 
-            return { duties: off };
+            return { duties: off, emergency: emergency(false) };
+        }
+
+        // The emergency steps whose switch is on, or off.
+        function emergency(on) {
+            return Array.prototype.slice.call(plan.querySelectorAll('[data-ws-keeper-emergency]')).filter(function (box) {
+                return box.checked === on;
+            }).map(function (box) {
+                return box.getAttribute('data-ws-keeper-emergency');
+            });
         }
 
         // The page new pages are copies of and their folder, by duty.
@@ -412,7 +421,9 @@
                     return card.querySelector('[data-on]:checked');
                 }).map(function (card) {
                     return card.getAttribute('data-ws-keeper-may');
-                }),
+                }).concat(emergency(true).map(function (code) {
+                    return 'emergency:' + code;
+                })),
                 pages: pages(),
                 trial: !!(trial && trial.checked),
                 report_to: document.getElementById('ws-keeper-report-to').value,

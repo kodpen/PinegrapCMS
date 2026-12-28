@@ -64,6 +64,7 @@ function pg_system_status_forget() { db::$told++; }
 function pg_audit_fetch() { return db_item('SELECT * FROM config'); }
 function pg_audit_record($action, $table, $id) { db::$audit[] = $action . ' ' . $table . ' ' . $id; }
 function ws_change_log($line) { db::$log[] = $line; }
+function pg_user_id_is_keeper($id) { return (int) $id === 99; }
 function ws_change_setting_allowed($role) { return (int) $role <= 2; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 
@@ -118,6 +119,10 @@ $out['on'] = array($pressed['ok'], state(), db::$told, db::$audit, count(db::$lo
 $out['on twice'] = array(press()['ok'], state());
 $out['undo'] = array(undo($pressed)['ok'], state(), db::$audit, count(db::$log), (int) db_value('SELECT COUNT(*) FROM config_text'));
 $out['undo twice'] = array(undo($pressed)['ok'], state());
+
+begin();
+$pressed = ws_change_write_maintenance_page(array('id' => 99, 'role' => 2), 'update', ws_mp_record(1), array('on' => 1));
+$out['by the keeper'] = array($pressed['ok'], state(), implode(' ', db::$log), undo($pressed)['ok'], state());
 
 begin();
 $pressed = press();

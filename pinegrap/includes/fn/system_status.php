@@ -763,6 +763,22 @@ function pg_integrity_tree_mismatches($files, $base_path, $ignored_files, $stop 
 }
 
 /**
+ * Lets the next check_directory_file_integrity() hash the files again, where
+ * its answer of the last hour is not good enough.
+ *
+ * @return void
+ */
+function pg_integrity_look_again()
+{
+    $path = PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json';
+    $state = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
+
+    if (is_array($state)) {
+        @file_put_contents($path, json_encode(array('last_local_check' => 0) + $state, JSON_PRETTY_PRINT));
+    }
+}
+
+/**
  * Verifies the shipped source files - those directly in the software directory
  * and everything under pg_integrity_scope_directories() - against a reference,
  * to detect tampered or missing files. Ignores server-generated files like

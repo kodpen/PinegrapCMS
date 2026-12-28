@@ -21,10 +21,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * The kind this file adds to ws_change_types() (through ws_ai_wk_kinds()),
  * where the mode and its mark can be kept. It closes the whole site to its
- * visitors, so it is tier 3 and a person presses it every time.
+ * visitors, so it is tier 3 and a person presses it every time, but for the
+ * one exception of ws_mp_emergency_writes().
  *
  * @param bool|null $ready whether they can be kept, probed when null
  * @return array kind => as ws_change_types() holds one
@@ -124,9 +127,71 @@ function ws_change_write_maintenance_page($viewer, $action, $record, $values)
     }
 
     pg_audit_record('update', 'config', 0, $before, lang('Maintenance Mode'));
-    ws_change_log(lang('Maintenance mode was switched on in the Workspace, on Claude\'s proposal.'));
+    ws_change_log(pg_user_id_is_keeper($viewer['id'] ?? 0) ? lang('Maintenance mode was switched on by the Site keeper, as its emergency step says.')
+        : lang('Maintenance mode was switched on in the Workspace, on Claude\'s proposal.'));
 
     return array('ok' => true, 'error' => '', 'id' => 1, 'undo' => array('mark' => $mark) + $was);
+}
+
+/**
+ * The closing the Site keeper's emergency step applies at this moment, 0 for
+ * none. Set by ws_keeper_emergency() alone, around its one call.
+ *
+ * @param int|null $change_id null to ask
+ * @return int
+ */
+function ws_mp_emergency_at_work($change_id = null)
+{
+    static $at_work = 0;
+    $at_work = ($change_id === null) ? $at_work : (int) $change_id;
+
+    return $at_work;
+}
+
+/**
+ * The one exception to "a person presses it every time": the maintenance
+ * page, turned on by the Site keeper's emergency step
+ * (site_keeper_emergency.php), while that step applies this very change.
+ * Every other caller and every other kind is refused as before.
+ *
+ * @param array  $change  ws_ai_changes row
+ * @param string $by_kind ws_change_apply()'s
+ * @return bool
+ */
+function ws_mp_emergency_writes($change, $by_kind)
+{
+    return ($by_kind === 'assist') && ws_mp_keepers_own($change) && ((int) $change['id'] > 0) && (ws_mp_emergency_at_work() === (int) $change['id']);
+}
+
+/**
+ * Is a change the closing the Site keeper put up itself, with no job behind
+ * it? Pure.
+ *
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_mp_keepers_own($change)
+{
+    return ((string) ($change['record_type'] ?? '') === 'maintenance_page') && pg_user_id_is_keeper($change['requested_by'] ?? 0) && ((int) ($change['assist_job_id'] ?? 0) === 0);
+}
+
+/**
+ * May the person decide on the keeper's own closing: an administrator who
+ * reads its channel, as on every proposal of the keeper.
+ *
+ * @param array $viewer
+ * @param array $change ws_ai_changes row
+ * @return bool false for any other change
+ */
+function ws_mp_keeper_decides($viewer, $change)
+{
+    if (!ws_mp_keepers_own($change)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    return ws_keeper_decides($viewer, $change);
 }
 
 /**

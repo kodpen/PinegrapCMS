@@ -182,6 +182,12 @@ function ws_keeper_plan_difference($old, $new)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+
+    foreach (array_diff(ws_keeper_emergency_of($new), ws_keeper_emergency_of($old)) as $code) {
+        $say('emergency', null, $code);
+    }
+
     return $out;
 }
 
@@ -356,6 +362,12 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
 {
     if ($item['code'] === 'alone') {
         return lang(array('string' => 'By itself also after reading from outside: {var:1}', 'vars' => ws_keeper_alone_text($item['about'])));
+    }
+
+    if ($item['code'] === 'emergency') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+
+        return lang(array('string' => 'Emergency step: {var:1}', 'vars' => ws_keeper_emergency_steps()[(string) $item['about']]['label'] ?? (string) $item['about']));
     }
 
     $about = is_array($item['about']) ? ws_keeper_wake_text($viewer, $item['about']) : (in_array($item['code'], array('address', 'web', 'mcp', 'assistant'), true) ? $item['about'] : ws_keeper_named($item['about']));

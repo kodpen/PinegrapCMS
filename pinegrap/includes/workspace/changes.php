@@ -5827,6 +5827,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
     foreach ($rows as $row) {
         $type = (string) $row['record_type'];
         $proposer = (string) ($proposers[(int) $row['request_id']] ?? '');
+        // The keeper's own closing: an administrator decides in its asker's place.
+        $keepers_own = isset($types['maintenance_page']) && ws_mp_keepers_own($row);
+        $proposer = $keepers_own ? lang('Site keeper') : $proposer;
 
         // A call of an MCP server's tool that writes (mcp_ask.php) is not a
         // kind of record, but waits on the same card.
@@ -5976,7 +5979,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
         $right = $types[$type]['right'];
         $sees = ws_change_card_sees($viewer, $type, $right, $row);
-        $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
+        $asker = ((int) $row['requested_by'] === (int) $viewer['id']) || ($keepers_own && ws_mp_keeper_decides($viewer, $row));
 
         // The one who asked may apply it only with a right to this very record
         // (a role only an administrator, a page only in a folder they edit).
@@ -6402,7 +6405,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             'decision_id'  => (int) $row['decision_message_id'],
             'can_apply'    => $pending && $may && !empty($can_post[$place]),
             'no_right'     => $pending && $asker && !$may,
-            'can_dismiss'  => $pending && !empty($can_post[$place]) && ($asker || ((int) $viewer['role'] < 3)),
+            'can_dismiss'  => $pending && !empty($can_post[$place]) && ($asker || (!$keepers_own && ((int) $viewer['role'] < 3))),
             'proposer'     => $proposer,
             'by_agent'     => $by_agent,
             'can_undo'     => $can_undo,
@@ -6504,7 +6507,11 @@ function ws_change_apply_check($viewer, $change_id, $choices = array(), $chain =
         ws_ai_voice_change($change);
     }
 
-    if ((int) $change['requested_by'] !== (int) $viewer['id']) {
+    if (((int) $change['requested_by'] !== (int) $viewer['id']) && !(isset(ws_change_types()['maintenance_page']) && ws_mp_keeper_decides($viewer, $change))) {
+        if (isset(ws_change_types()['maintenance_page']) && ws_mp_keepers_own($change)) {
+            return $fail(lang('Only an administrator who reads this channel decides on this change.'));
+        }
+
         if ($proposer !== '') {
             return $fail(lang(array('string' => 'Only the person {var:1} proposed this change to can apply it.', 'vars' => $proposer)));
         }
@@ -6897,8 +6904,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // A field asked every time is applied by a person's press, or under the
     // permission somebody gave for good, which its decision names.
     $standing = ($by_kind !== '') ? ws_change_standing_leave($change, $types) : null;
+    // The keeper's emergency step, the one exception to both refusals below.
+    $emergency = ($type === 'maintenance_page') && ws_mp_emergency_writes($change, $by_kind);
 
-    if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types) && !ws_change_keeper_writes($change, $by_kind)) {
+    if (($by_kind !== '') && !$standing && !$emergency && ws_change_row_asks_always($change, $types) && !ws_change_keeper_writes($change, $by_kind)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
@@ -6920,7 +6929,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     // Applied at once by an agent's tier, a leave or a job: never for a kind
     // a person presses every time.
-    if (($by_kind !== '') && ws_change_person_only($type, $types)) {
+    if (($by_kind !== '') && !$emergency && ws_change_person_only($type, $types)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
@@ -7238,6 +7247,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $body .= ' ' . ($undoable
             ? lang(array('string' => 'Applied at once within the tier this channel allows {var:1}; a member may undo it for 7 days.', 'vars' => ws_change_proposer($change)))
             : lang(array('string' => 'Applied at once within the tier this channel allows {var:1}.', 'vars' => ws_change_proposer($change))));
+    } elseif ($emergency) {
+        $body .= ' ' . lang('The Site keeper applied it at once, as its emergency step is allowed; it may be undone on its card for 7 days.');
     } elseif (($by_kind === 'assist') && ((int) ($change['assist_job_id'] ?? 0) > 0)) {
         $body .= ' ' . ($undoable
             ? lang('Applied at once as the job\'s permissions allow; it may be undone on the work card for 7 days.')
@@ -7935,6 +7946,10 @@ function ws_change_dismiss_check($viewer, $change_id)
 
     if (is_array($assist)) {
         return array('ok' => $assist['ok'], 'error' => $assist['error'], 'change' => $assist['ok'] ? $change : null);
+    }
+
+    if (isset(ws_change_types()['maintenance_page']) && ws_mp_keepers_own($change) && !ws_mp_keeper_decides($viewer, $change)) {
+        return $fail(lang('Only an administrator who reads this channel decides on this change.'));
     }
 
     if (((int) $change['requested_by'] !== (int) $viewer['id']) && ((int) $viewer['role'] >= 3)) {
