@@ -145,7 +145,7 @@ function ws_keeper_allow_publishing_html($duty)
     if (ws_keeper_duty_publishes($duty)) {
         $html .= '<div class="ws-keeper-share"><label class="pg-field-label" for="' . h($id) . '">' . h(lang('How many I publish by myself in a day')) . '</label>'
             . '<div class="ws-keeper-share-row"><input type="number" class="pg-input" id="' . h($id) . '" min="1" max="' . WS_KEEPER_PUBLISH_DAY_MAX . '" step="1" inputmode="numeric" value="' . (int) $duty['publish_day'] . '" aria-describedby="' . h($id) . '-line" data-ws-keeper-day></div>'
-            . '<p class="pg-text-meta mb-0" id="' . h($id) . '-line">' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
+            . '<p class="pg-field-help mb-0" id="' . h($id) . '-line">' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
     }
 
     if (in_array($duty['areas']['records'] ?? 'off', array('propose', 'apply'), true) && ((int) db_value('SELECT COUNT(*) FROM api_apps') > 0)) {
