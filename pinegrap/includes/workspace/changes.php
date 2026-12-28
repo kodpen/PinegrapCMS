@@ -4857,6 +4857,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $list = ws_order_restock_fill($record_id, ws_order_booking_fill($asker, $record_id, $list));
         }
 
+        // The search switch a page's noindex takes with it is on the card.
+        if (($type === 'page') && ($action === 'update') && function_exists('ws_page_reach_search_fill')) {
+            $list = ws_page_reach_search_fill($list, $record, array_keys($types['page']['fields']));
+        }
+
         // Whether the customer is told of a booking's move is on the card.
         if ($type === 'booking') {
             $list = ws_booking_move_fill($action, $list);

@@ -188,3 +188,28 @@ function test_workspace_ai_content_cards_a_deleted_menu_item_names_the_items_tha
 	pg_assert_contains('4', substr($many, -20), 'the rest by their number');
 	pg_assert_same('', ws_ai_menu_use_under_said(array()));
 }
+
+function test_workspace_ai_content_cards_a_page_closed_to_search_engines_says_it_leaves_the_site_map()
+{
+	$out = _workspace_ai_content_cards_run('
+		$GLOBALS["has"] = array_merge($GLOBALS["has"], array("page.noindex", "page.nofollow"));
+		pg_page_noindex_ready(true);
+		foreach (array("noindex", "nofollow", "sitemap") as $column) { @t_db("ALTER TABLE page ADD COLUMN " . $column . " INTEGER DEFAULT 0"); }
+		t_db("UPDATE page SET sitemap = 1 WHERE page_id = 7");
+		$list = ws_changes_input(array(array("type" => "page", "action" => "update", "id" => 7, "fields" => array("noindex" => true))), 1, 3);
+		return $list["ok"] ? array_map(function ($row) { return array($row["name"], $row["from"], $row["to"]); }, is_array($list["rows"][0]["fields"]) ? $list["rows"][0]["fields"] : json_decode($list["rows"][0]["fields"], true)) : $list["error"];');
+
+	if ($out !== null) {
+		pg_assert_same(array(array('noindex', false, true), array('sitemap', true, false)), $out, "it leaves the site map, and the card says so");
+	}
+
+	$row = function ($name, $from, $to) { return array('name' => $name, 'from' => $from, 'to' => $to); };
+	$fields = array('noindex', 'sitemap', 'nofollow');
+	$open = array($row('noindex', true, false));
+	pg_assert_same(array($open[0], $row('nofollow', true, false)), ws_page_reach_search_fill($open, array('nofollow' => 1, 'sitemap' => 0), $fields), 'opened again it follows its links');
+	$close = array($row('noindex', false, true));
+	pg_assert_same($close, ws_page_reach_search_fill($close, array('sitemap' => 0), $fields), 'not in the site map, nothing to say');
+	$both = array($row('noindex', false, true), $row('sitemap', true, false));
+	pg_assert_same($both, ws_page_reach_search_fill($both, array('sitemap' => 1), $fields), 'named by the proposal, once');
+	pg_assert_same(array($row('title', 'a', 'b')), ws_page_reach_search_fill(array($row('title', 'a', 'b')), array('sitemap' => 1), $fields));
+}
