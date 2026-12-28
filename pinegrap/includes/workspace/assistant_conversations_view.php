@@ -96,7 +96,10 @@ function ws_conversation_day($at, $now)
  * @param int     $now
  * @return array key, now, title, named (a name was written by hand or kept),
  *               pinned, assistant (its name), by (its key), avatar, meta, heading ('' for
- *               one of now), hit (id, pieces) where a search found a line
+ *               one of now), hit (id, pieces) where a search found a line,
+ *               begins for one of now: what its actions send back, as the
+ *               key alone names whichever stands there then
+ *               (ws_conversation_moved())
  */
 function ws_conversation_shown($row, $avatars, $now)
 {
@@ -118,7 +121,8 @@ function ws_conversation_shown($row, $avatars, $now)
         ), 'strlen')),
         // What a search found stands by its day, pinned or not.
         'heading'   => $row['now'] ? '' : (((int) $row['pinned_at'] > 0) && !array_key_exists('hit', $row) ? lang('Pinned') : ws_conversation_heading((int) $row['at'], $now)),
-    ) + (!empty($row['hit']) ? array('hit' => $row['hit']) : array());
+    ) + (!empty($row['hit']) ? array('hit' => $row['hit']) : array())
+        + ($row['now'] && !empty($row['parts']) ? array('begins' => (int) $row['parts'][count($row['parts']) - 1]['first']) : array());
 }
 
 /**
@@ -176,6 +180,27 @@ function ws_conversations_answer($viewer, $request)
 function ws_conversation_missing()
 {
     return array('status' => 'error', 'message' => lang('This conversation is not there any more.'));
+}
+
+/**
+ * The refusal for a conversation of now that is another one than the screen
+ * showed: New conversation, or going on with a past one, was pressed in
+ * another window since, and "now-7" names that one.
+ *
+ * @param array[] $parts   ws_conversation_parts()
+ * @param array   $request begins (the row's, ws_conversation_shown()); without it nothing is asked
+ * @return array|null a respond() answer; null when it is the one shown
+ */
+function ws_conversation_moved($parts, $request)
+{
+    $newest = $parts ? $parts[count($parts) - 1] : null;
+    $begins = (int) ($request['begins'] ?? 0);
+
+    if (!$newest || ($newest['era'] !== 0) || ($begins <= 0) || ($newest['first'] === $begins)) {
+        return null;
+    }
+
+    return array('status' => 'error', 'message' => lang('A new conversation was started here since. Open Conversations again to find this one.'));
 }
 
 /**
@@ -354,7 +379,7 @@ function ws_conversation_page($viewer, $parts, $before_id = 0)
  *
  * @param array $viewer  ws_viewer()
  * @param array $request key, before_id (Show earlier), at_id, after_id (Show later),
- *                       words (the screen has none yet)
+ *                       words (the screen has none yet), begins (ws_conversation_moved())
  * @return array a respond() answer: conversation (ws_conversation_shown()),
  *               lines, earlier, later (the after_id of the page after, 0
  *               where the newest line is among these)
@@ -366,6 +391,12 @@ function ws_conversation_answer($viewer, $request)
 
     if (!$row) {
         return ws_conversation_missing();
+    }
+
+    $moved = ws_conversation_moved($row['parts'], $request);
+
+    if ($moved) {
+        return $moved;
     }
 
     $at = max(0, (int) ($request['at_id'] ?? 0));

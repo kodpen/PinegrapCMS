@@ -10,7 +10,7 @@
  * attach(opts) puts the button in its place (opts.button, else before the
  * head's More with an entry in its menu, else at the end of the Context
  * row) and returns {open(from, assistant, words), close(), remove(what)
- * (asks, then deletes: {key, assistant} or {all}), above(continued,
+ * (asks, then deletes: {key, assistant, begins} or {all}), above(continued,
  * scroller)}, the last a node for the top of a talk that goes on from one of
  * them: its lines to read and the row "Continued" under them. opts: holder, before (the child
  * the view is put before, or null), assistant (the key of the talk shown),
@@ -534,7 +534,7 @@
                 [!row.now && words.rename, function () { rename(row, node, open); }],
                 [!row.now && (row.pinned ? words.unpin : words.pin), function () { pin(row, node); }],
                 [words.note, function () { keep(row, node); }],
-                [words["delete"], function () { remove({key: row.key}, node); }, "fg-emphasis-danger"]
+                [words["delete"], function () { remove(named({key: row.key}, row), node); }, "fg-emphasis-danger"]
             ]).filter(function (item) { return item[0]; });
 
             if (entries.length) {
@@ -636,13 +636,23 @@
                 return;
             }
             row.keeping = true;
-            opts.post({action: "assistant_conversation_note", key: row.key}).then(function (data) {
+            opts.post(named({action: "assistant_conversation_note", key: row.key}, row)).then(function (data) {
                 row.keeping = false;
                 tell(data.text, data.url);
             }, function (message) {
                 row.keeping = false;
                 tell(message || words.failed);
             });
+        }
+
+        // A request about a row: one of now says where it begins, so another
+        // that took its place in another window is left alone.
+        function named(request, row) {
+            if (row.begins) {
+                request.begins = row.begins;
+            }
+
+            return request;
         }
 
         // Deletes for good what the server's question names, after a yes. node:
@@ -705,7 +715,7 @@
         // The conversation goes on in the talk with one. Where another service
         // is to read it the server has the person asked first.
         function goOn(row, one, sent) {
-            opts.post({action: "assistant_conversation_continue", key: row.key, assistant: one.key, sent: sent ? 1 : 0}).then(function (data) {
+            opts.post(named({action: "assistant_conversation_continue", key: row.key, assistant: one.key, sent: sent ? 1 : 0}, row)).then(function (data) {
                 var ask = data.ask;
 
                 if (ask && view) {
@@ -921,7 +931,7 @@
             var mine = asked += 1;
             var before = from.before_id;
             var after = from.after_id;
-            var request = {action: "assistant_conversation", key: row.key};
+            var request = named({action: "assistant_conversation", key: row.key}, row);
 
             Object.keys(from).forEach(function (key) {
                 request[key] = from[key];

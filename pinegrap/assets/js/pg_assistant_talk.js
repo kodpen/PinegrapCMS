@@ -2246,7 +2246,8 @@
             }
             if ((parsed.name === "delete") && conversations) {
                 clearSent(text);
-                conversations.remove({key: "now", assistant: assistant.key});
+                // The one drawn, not one another window began since.
+                conversations.remove({key: "now", assistant: assistant.key, begins: floor + 1});
                 return;
             }
             send(screenRequest({action: "assistant_talk_command", assistant: assistant.key, line: text})).done(function (answer) {

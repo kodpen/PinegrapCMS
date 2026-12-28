@@ -355,7 +355,8 @@ function ws_talk_continue_ask($parts, $assistant)
  *
  * @param array $viewer  ws_viewer()
  * @param array $request key, assistant ('' for the last one's), sent (the
- *                       person was told that another service reads it)
+ *                       person was told that another service reads it),
+ *                       begins (ws_conversation_moved())
  * @return array a respond() answer: assistant, or ask (ws_talk_continue_ask())
  *               when the person has to be asked first; nothing is written then
  */
@@ -366,6 +367,12 @@ function ws_conversation_continue($viewer, $request)
 
     if (!$parts) {
         return ws_conversation_missing();
+    }
+
+    $moved = ws_conversation_moved($parts, $request);
+
+    if ($moved) {
+        return $moved;
     }
 
     $newest = $parts[count($parts) - 1];

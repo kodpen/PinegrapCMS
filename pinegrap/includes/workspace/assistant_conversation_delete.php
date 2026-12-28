@@ -685,7 +685,7 @@ function ws_conversation_delete_work($viewer, $talk_id, $lines, $requests)
  * conversation.
  *
  * @param array $viewer  ws_viewer()
- * @param array $request key, assistant, all, yes (the person said yes)
+ * @param array $request key, assistant, all, yes (the person said yes), begins (ws_conversation_moved())
  * @return array a respond() answer: ask (ws_conversation_delete_ask()), or
  *               text and began (ws_conversation_delete_run())
  */
@@ -703,6 +703,12 @@ function ws_conversation_delete($viewer, $request)
 
     if (!$parts) {
         return ws_conversation_missing();
+    }
+
+    $moved = $all ? null : ws_conversation_moved($parts, $request);
+
+    if ($moved) {
+        return $moved;
     }
 
     // A kept row whose lines went before is deleted all the same.

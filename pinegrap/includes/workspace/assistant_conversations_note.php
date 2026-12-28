@@ -202,7 +202,7 @@ function ws_conversation_note_text($viewer, $parts)
  * is told the note it has already, as long as neither has changed since.
  *
  * @param array $viewer  ws_viewer()
- * @param array $request key
+ * @param array $request key, begins (ws_conversation_moved())
  * @return array a respond() answer: text (what was done), url (of the note), existing
  */
 function ws_conversation_note($viewer, $request)
@@ -216,6 +216,12 @@ function ws_conversation_note($viewer, $request)
 
     if (!$parts) {
         return ws_conversation_missing();
+    }
+
+    $moved = ws_conversation_moved($parts, $request);
+
+    if ($moved) {
+        return $moved;
     }
 
     $body = ws_conversation_note_text($viewer, $parts);
