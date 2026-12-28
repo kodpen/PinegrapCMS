@@ -1326,7 +1326,7 @@
     "Only a completed order can be returned.": "Yalnızca tamamlanmış bir sipariş iade edilebilir.",
     "Only a condition or a loop holds steps of its own.": "Yalnızca bir koşul ya da döngü kendi adımlarını içerebilir.",
     "Only a custom form layout can be converted.": "Yalnızca özel form düzeni dönüştürülebilir.",
-    "Only a customer who bought a product can now write a review of it. Comments written before stay, but do not count towards the stars.": "Bir ürüne artık yalnızca o ürünü satın alan müşteri değerlendirme yazabilir. Önceki yorumlar kalır ama yıldızlara sayılmaz.",
+    "Only a customer who bought a product can now write a review of it. Reviews written before stay in Comment Moderation, but are no longer shown on the product page and do not count towards the stars.": "Bir ürüne artık yalnızca o ürünü satın alan müşteri değerlendirme yazabilir. Daha önce yazılan değerlendirmeler Yorum Moderasyonu ekranında durur ama ürün sayfasında artık gösterilmez ve yıldızlara sayılmaz.",
     "Only a data layer takes the data operation.": "data işlemini yalnızca bir veri katmanı alır.",
     "Only a designer can load an earlier revision.": "Önceki bir sürümü yalnız tasarımcı yükleyebilir.",
     "Only a designer can move pages between designs.": "Sayfaları tasarımlar arasında yalnızca bir tasarımcı taşıyabilir.",

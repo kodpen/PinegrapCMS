@@ -1616,7 +1616,7 @@ function upgrade_2026_11_0_conversion_pack() {
 
 	}
 
-	install_note(lang('Only a customer who bought a product can now write a review of it. Comments written before stay, but do not count towards the stars.'));
+	install_note(lang('Only a customer who bought a product can now write a review of it. Reviews written before stay in Comment Moderation, but are no longer shown on the product page and do not count towards the stars.'));
 
 }
 

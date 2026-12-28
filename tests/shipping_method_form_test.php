@@ -140,6 +140,20 @@ function test_shipping_method_form_errors()
 	pg_assert_contains(lang('End Time'), $errors['end_time'], 'the end message names its field');
 }
 
+// A method offered from the beginning holds no start (the ABC Kargo method
+// the Turkish starting site shipped with): its other settings can be saved,
+// with the start left blank. A new method, or one that has a start, needs one.
+function test_shipping_method_form_open_start_stays_open()
+{
+	$post = array('name' => 'ABC Kargo', 'start_time' => ' ', 'end_time' => shipping_method_form_test_date(31, 12, 2099) . ' 11:59 PM');
+
+	pg_assert_same(array(), pg_shipping_method_form_errors($post, array('start_time' => '0000-00-00 00:00:00')));
+	pg_assert_same(array('start_time'), array_keys(pg_shipping_method_form_errors($post)), 'a new method');
+	pg_assert_same(array('start_time'), array_keys(pg_shipping_method_form_errors($post, array('start_time' => '2017-01-01 00:00:00'))), 'a start is not taken away');
+	pg_assert_same(array('start_time'), array_keys(pg_shipping_method_form_errors(array('start_time' => 'soon') + $post, array('start_time' => '0000-00-00 00:00:00'))), 'text is no start');
+	pg_assert_same(array('end_time'), array_keys(pg_shipping_method_form_errors(array('end_time' => '') + $post, array('start_time' => '0000-00-00 00:00:00'))), 'the end is still needed');
+}
+
 // An end before the start is a method no checkout ever offers: refused, as
 // the API refuses it. The same minute and a running period pass.
 function test_shipping_method_form_end_before_start()
