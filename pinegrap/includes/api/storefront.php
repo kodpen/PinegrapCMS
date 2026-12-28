@@ -409,7 +409,7 @@ function api_storefront_routes() {
 			'dry_run' => true,
 			'returns' => 'StorefrontProof',
 			'summary' => 'Approve a proof or ask for changes',
-			'description' => 'Records the customer\'s answer as the website\'s proof page does and mails the shop. Show the customer the file first: an approval is what the goods are made by, and an answer is given once. The same answer sent again is 200 and mailed once. 409 proof_changed: a newer version was sent, read the order again. 409 proof_answered: it was answered already. 409 proof_file_gone: the file is no longer there, the shop has to send it again. 409 proof_answered_often: ten answers to one line within an hour. 409 order_cancelled.',
+			'description' => 'Records the customer\'s answer as the website\'s proof page does and mails the shop. Show the customer the file first: an approval is what the goods are made by, and an answer is given once. The same answer sent again is 200 and mailed once. 409 proof_changed: a newer version was sent, read the order again. 409 proof_answered: it was answered already. 409 proof_file_gone: the file is no longer there, the shop has to send it again. 409 proof_answered_often: ten answers to one line within an hour. 409 order_cancelled. 409 order_line_given_back: the item was refunded in full.',
 			'params'  => array(
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The version whose can_answer is true.'),

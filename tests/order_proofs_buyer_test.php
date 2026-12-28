@@ -147,6 +147,22 @@ function test_order_proofs_buyer_pages_of_a_cancelled_order()
 	pg_assert_contains('Words', $closed['pages'][1], 'what was written stays to be read');
 }
 
+function test_order_proofs_buyer_line_given_back()
+{
+	$back = _order_proofs_buyer_run()['given back'];
+
+	pg_assert_same(array('Closed', 'Changes asked for in the proof', 'Proof approved', 'A proof is to be sent'), $back['labels'], 'the other line of the order still waits');
+	pg_assert_same('link', $back['link'], 'the proof stays to be read');
+	pg_assert_same(array('given_back', 'given_back', 'given_back'), $back['refused'], 'the buyer\'s answer, the shop\'s for them, a new version');
+	pg_assert_same(array(array(), array()), $back['told'], 'nothing is announced or mailed');
+	pg_assert_same(array(false, true), $back['can answer'], 'over the storefront API; the same line not refunded');
+
+	foreach ($back['pages'] as $html) {
+		pg_assert_same(1, substr_count($html, 'This item was refunded in full, so its proofs are closed.'));
+		pg_assert_false((strpos($html, '<form') !== false) || (strpos($html, 'Your piece is made') !== false) || (strpos($html, 'The shop sends you') !== false));
+	}
+}
+
 function test_order_proofs_buyer_reminder()
 {
 	$run = _order_proofs_buyer_run();

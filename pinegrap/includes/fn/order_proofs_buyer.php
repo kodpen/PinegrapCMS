@@ -268,7 +268,7 @@ function pg_order_proof_answer_text(array $proof, $date)
  *                      shop is on: the newest version leads to its page
  * @param int  $line_id one line alone, 0 for all
  * @return array rows: line_id, proof_id, product, version (0 for none sent),
- *               newest, state, label, open (the order takes answers), sent, file_name, file_url, note, answer,
+ *               newest, state, label, open (the line takes answers), sent, file_name, file_url, note, answer,
  *               answer_note, page_url; waits (the line's), sent_at and
  *               answered_at (Unix seconds), answered_by
  *               (pg_order_proof_answered_by()), answer_name (the buyer's
@@ -283,7 +283,7 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
         return array();
     }
 
-    $open = pg_order_proof_order_open((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $order_id . "'"));
+    $order_open = pg_order_proof_order_open((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $order_id . "'"));
     $products = array();
 
     foreach ((array) db_items(
@@ -310,6 +310,7 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
     $rows = array();
 
     foreach ($lines as $id => $line) {
+        $open = $order_open && !$line['given_back'];
         $base = array(
             'line_id' => (int) $id, 'proof_id' => 0, 'product' => $products[$id] ?? '', 'version' => 0, 'newest' => true,
             'state' => $line['state'], 'label' => pg_order_proof_state_shown($line['state'], $open), 'open' => $open, 'sent' => '', 'file_name' => '', 'file_url' => '',
@@ -555,12 +556,14 @@ function pg_order_proof_body_html(array $rows, array $page)
         $html .= '<p class="pg-proof-note pg-proof-error" role="alert">' . h($page['error']) . '</p>';
     }
 
-    if (!$page['open']) {
-        $html .= '<p class="pg-proof-note">' . h(pg_order_proof_refusal('cancelled')) . '</p>';
+    $open = $page['open'] && $row['open'];
+
+    if (!$open) {
+        $html .= '<p class="pg-proof-note">' . h(pg_order_proof_refusal($page['open'] ? 'given_back' : 'cancelled')) . '</p>';
     }
 
     if ($row['version'] <= 0) {
-        return !$page['open'] ? $html : $html . '<p class="pg-proof-note">' . h(lang('The shop has not sent a proof yet. You get an e-mail when it is ready.')) . '</p>';
+        return !$open ? $html : $html . '<p class="pg-proof-note">' . h(lang('The shop has not sent a proof yet. You get an e-mail when it is ready.')) . '</p>';
     }
 
     if (((int) $page['asked'] > 0) && ((int) $page['asked'] < $row['version'])) {
@@ -570,7 +573,7 @@ function pg_order_proof_body_html(array $rows, array $page)
     $answered = ($row['state'] !== 'sent');
 
     // What the shop does next is said while it does.
-    if ($answered && $page['open']) {
+    if ($answered && $open) {
         $html .= '<p class="pg-proof-note ' . (($row['state'] === 'approved') ? 'pg-proof-done' : 'pg-proof-back') . '" role="status">'
             . h(($row['state'] === 'approved') ? lang('This proof is approved. Your piece is made as it is shown here.') : lang('You asked for changes. The shop sends you a new version by e-mail.')) . '</p>';
     }
@@ -580,7 +583,7 @@ function pg_order_proof_body_html(array $rows, array $page)
 
     // Nobody approves what they cannot see.
     if (!$answered) {
-        return $html . (($page['open'] && ($row['file_name'] !== '')) ? pg_order_proof_form_html($row, $page['action'], $page['typed']) : '');
+        return $html . (($open && ($row['file_name'] !== '')) ? pg_order_proof_form_html($row, $page['action'], $page['typed']) : '');
     }
 
     $earlier = '';
