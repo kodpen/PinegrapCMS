@@ -43,7 +43,13 @@ function ws_change_chain_made($row)
         return array('type' => (string) $made['type'], 'id' => (int) $made['id']);
     }
 
-    // The write ended and the request died before it was kept.
+    // The write ended and the request died before it was kept. A step that
+    // makes a record of another kind (a quote its invoice) holds its own
+    // record's number, which names some other record of that kind.
+    if ((string) (ws_change_types()[(string) $row['record_type']]['makes'][(string) $row['action']] ?? '') !== '') {
+        return ws_change_chain_already($row);
+    }
+
     return ((int) $row['record_id'] > 0) ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null;
 }
 

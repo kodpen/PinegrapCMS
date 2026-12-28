@@ -437,3 +437,21 @@ return array($why, ws_change_chain_relay($row, $why));');
 		pg_assert_same($ran['out'][0], $ran['out'][1]);
 	}
 }
+
+// A quote made into an invoice whose request died before the invoice was
+// kept: the number of the quote is no number of an invoice.
+function test_workspace_change_chain_apply_what_a_quote_made_is_never_the_quote()
+{
+	$ran = workspace_change_chain_apply_test_run('
+$GLOBALS["kinds"]["erp_quote"] = array("label" => "Quote", "tag" => "quote", "actions" => array("update", "invoice"), "makes" => array("invoice" => "invoice"), "names" => array("title"), "fields" => array("title" => array("text", 50, "Title", "title")));
+db("INSERT INTO records (id, kind, title) VALUES (20, \'erp_quote\', \'Q\')");
+db("ALTER TABLE records ADD COLUMN invoice_id INT DEFAULT 90");
+$row = array("status" => "applied", "record_type" => "erp_quote", "action" => "invoice", "record_id" => 20, "fields" => "[]", "snapshot" => "", "requested_by" => 1);
+$found = ws_change_chain_made($row);
+alter(20, "invoice_id", 0);
+return array($found, ws_change_chain_made($row), ws_change_chain_made(array("action" => "update") + $row));');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array('type' => 'invoice', 'id' => 90), null, array('type' => 'erp_quote', 'id' => 20)), $ran['out']);
+	}
+}
