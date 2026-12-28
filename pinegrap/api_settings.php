@@ -2570,13 +2570,15 @@ echo '
 		var shown = rows.filter(function (r) { return !errorsOnly || r.status >= 400; });
 		if (!shown.length) {
 			box.innerHTML = "<p class=\'small fg-2 py-5 mb-0\'>" +
-				' . json_encode(lang('No request recorded yet.'), JSON_UNESCAPED_UNICODE) . ' + "</p>";
+				((errorsOnly && current && current.log.length)
+					? ' . json_encode(lang('No failed request recorded.'), JSON_UNESCAPED_UNICODE) . '
+					: ' . json_encode(lang('No request recorded yet.'), JSON_UNESCAPED_UNICODE) . ') + "</p>";
 			return;
 		}
 		box.innerHTML = shown.map(function (r) {
 			var ok = r.status < 400;
 			return "<div class=\'api-log\'>" +
-				"<span class=\'m\'>" + r.method + "</span>" +
+				"<span class=\'m\'>" + esc(r.method) + "</span>" +
 				"<code>" + r.path.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</code>" +
 				"<span class=\'s " + (ok ? "ok" : "bad") + "\'>" + r.status + "</span>" +
 				"<span class=\'d\'>" + r.duration + " ms</span>" +

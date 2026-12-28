@@ -171,3 +171,13 @@ function test_api_settings_a_refused_copy_wraps_the_key_row()
 {
 	pg_assert_contains('.pg-card-inner-row:has(> .api-copy-refused) { flex-wrap: wrap; }', api_settings_layout_source(), 'the row wraps');
 }
+
+// "Errors only" on an application whose calls all succeeded said that no
+// request was recorded.
+function test_api_settings_errors_only_says_that_none_failed()
+{
+	$source = api_settings_layout_source();
+
+	pg_assert_contains("lang('No failed request recorded.')", $source, 'its own sentence');
+	pg_assert_contains('(errorsOnly && current && current.log.length)', $source, 'only while there are other calls');
+}
