@@ -14,6 +14,8 @@ module: tax_exemption, tax_exemption_box
 - `pg_checkout_exempt_open()` runs before a checkout page takes the tax: it ticks the box (on the order too) when a certificate holds where a line goes, or while no address is known; not again once the customer unticked it (`$_SESSION['ecommerce']['tax_exempt_box']`).
 - `pg_checkout_exempt_posted()` takes the post, called by `pg_vat_checkout_apply()`: 0 where the box is not offered.
 - `pg_checkout_exempt_settle()` runs on the preview and at the submit: a certificate that ran out since, or that holds nowhere the order goes, takes the box off and says so once.
+- A box drawn unticked and left so is no answer (mark `by` `open`): the address may be typed after it was drawn. The settle ticks it when a certificate holds at the address posted, and says so once where the layout has a box. Before PR #22550 it counted as a no, and the certificate's holder was taxed.
+- `POST` of the storefront checkout forgets the mark after its post: a call has no visit, so its totals are the next `GET`'s.
 - A box a certificate had ticked is never read as one ticked by hand the day after.
 - Back from a payment service the certificates are asked for the day the order was sent, so the total stays the paid one. A box ticked by hand stays so there, whatever certificate or setting came since.
 - A layout without the box asks nobody: the certificate answers.

@@ -192,6 +192,10 @@ foreach ($case['steps'] as $step) {
 			db_q('UPDATE orders SET tax_exempt = ? WHERE id = 50', array($answer));
 			break;
 
+		case 'goes':
+			db_q('UPDATE ship_tos SET country = ?, state = ? WHERE id = ?', array($step[2], $step[3], $step[1]));
+			break;
+
 		case 'settle':
 			$answer = pg_checkout_exempt_settle(50);
 			break;
