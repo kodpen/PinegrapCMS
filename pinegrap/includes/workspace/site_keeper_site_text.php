@@ -265,6 +265,43 @@ function ws_keeper_run_clean($job)
 }
 
 /**
+ * Is a call the reading of a home's posts, in a run whose clean reading is
+ * worth keeping? Which posts it gives is known only once they are read, so
+ * ws_keeper_posts_inside() is asked then, before the assistant has them.
+ *
+ * @param array  $job  ws_assist_jobs row
+ * @param string $name
+ * @return bool
+ */
+function ws_keeper_posts_judged($job, $name)
+{
+    return ($name === 'read_posts') && ws_keeper_run_clean($job);
+}
+
+/**
+ * Are the posts that were read all the site's own words: published records
+ * only staff or this keeper wrote, or pages no application changed? Not told
+ * which they are, they are not.
+ *
+ * @param array|null $read kind, ids (ws_ai_posts_tool_run())
+ * @return bool
+ */
+function ws_keeper_posts_inside($read)
+{
+    if (!is_array($read) || !is_array($read['ids'] ?? null)) {
+        return false;
+    }
+
+    $ids = array_fill_keys(array_map('intval', $read['ids']), true);
+
+    if (!$ids) {
+        return true;
+    }
+
+    return (($read['kind'] ?? '') === 'page') ? !ws_keeper_pages_by_apps(array_keys($ids)) : !array_diff_key($ids, ws_keeper_site_texts(array_keys($ids)));
+}
+
+/**
  * Is a tool call, by itself a reading from outside, one of the site's own
  * words? A published post is opened; the list of what the site says comes
  * narrowed (ws_keeper_site_rows()); the homes of its posts come without the

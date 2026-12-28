@@ -351,6 +351,7 @@ function site_keeper_after_web_test_calls($script)
 		eval($bare("outside_words.php", "function ws_outside_words_inside()", "/**\n * Whether a job begins"));
 		eval($bare("outside_words.php", "function ws_outside_words_mark(", "\n}\n") . "\n}");
 		eval($bare("site_keeper_site_text.php", "function ws_keeper_site_read(", "\n}\n") . "\n}");
+		eval($bare("site_keeper_site_text.php", "function ws_keeper_posts_judged(", "\n}\n") . "\n}");
 		$door = $bare("assist_jobs.php", "\$articles = pg_user_id_is_keeper(", "// A turn of a list works");
 		eval("function door(\$job, \$name, \$args) { " . $door . " return null; }");
 		$job["actor_id"] = PG_SITE_KEEPER_ID;
