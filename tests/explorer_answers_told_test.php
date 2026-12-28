@@ -426,7 +426,7 @@ function test_explorer_upload_answer_under_a_503()
 		steps([
 			[{ 'a.txt': { under503: { status: 'error', message: 'a.txt was not saved.' } } }, files('a.txt')],
 			[{ 'a.txt': { under503: { status: 'success', file: { id: 5, name: 'a.txt' } } } }, files('a.txt')],
-			[{ 'a.txt': { under503: { status: 'error', error: 'database_unavailable', message: 'busy' } } }, files('a.txt')]
+			[{ 'a.txt': { under503: { status: 'error', code: 'database_unavailable', error: 'busy', message: 'busy' } } }, files('a.txt')]
 		]);");
 
 	if ($res === null) {
