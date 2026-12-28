@@ -29,4 +29,7 @@ description: A hunk inside a function another open PR is in (architect, 2026-12-
 - The fix of #22372: the return of the `$refused` closure in `ws_assist_tool_run()` (2061), beside #22360 and #22298. #22255 has a hunk on that closure which development already had; that draft was in conflict and is built again. Term: that line alone, the new function outside.
 - FJ6a of flow-job-same-abilities, not yet pushed when asked: a hand-over of its own in the row of hand-overs before the switch of `ws_assist_tool_run()`, out of the closure, once #22322 had landed.
 
+## What was asked under the rule, and allowed?
+- The fix of #22318 (channel message 11417): a new refusal in `ws_assist_api_changes_propose()` (`api_assist_jobs.php`) between the hunks of the draft #22298. When it refuses, the draft's later hunks do not run, so it was asked. Allowed: three ends of the same kind stand there already, before anything is kept or locked, and nothing is left for the draft's lines to do after them.
+
 Related: docs/memory/workflow/held-file-registry-rows.md, docs/memory/workflow/held-file-allowed-3.md, docs/memory/workflow/held-file-hunt-fixes.md
