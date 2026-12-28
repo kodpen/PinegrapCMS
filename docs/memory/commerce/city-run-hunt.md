@@ -29,7 +29,7 @@ module: submitted_form_import, sheet_read, list_paging
 - An import does not correct records (`workflow/decisions-made-product-186.md`).
 - A name on a placed order is corrected with "Edit the answers" on View Order, so a place can be handed on (`order-line-answers-edit.md`); a return of one of several places asks which when each has its own answers (`order-returns-pieces.md`), but its refund still voids the ticket of the highest unit (`event-tickets-returns.md`).
 - The guest file holds names and tickets, not the other answers (birth year, shirt); those are in the orders CSV, one block an order.
-- Next year's form copied from this year's shares its widget (#19170).
+- Next year's form copied from this year's shared its widget; since #19170 it has its own (`designer/designed-form-answers-kept.md`).
 - Not run: the waiting list, a refund, the early price at midnight, an e-mail to one distance's runners, a card payment; read in the notes of earlier hunts.
 
 Tests: `tests/sheet_read_test.php`, `tests/submitted_form_import_test.php`, `tests/form_list_search_fold_test.php`, `tests/form_saved_once_test.php`.

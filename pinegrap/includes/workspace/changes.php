@@ -6906,6 +6906,13 @@ function ws_change_apply_record_check($viewer, $change)
         $now = ($field[0] === 'words') ? ws_assist_pt_now((array) $now, $was) : $now;
         $now = ws_pf_now($field, $now, $was);
 
+        // So is a translation; its texts are shared with other records.
+        if ($field[0] === 'texts') {
+            $item = ws_assist_tr_item_now($item, $now) ?? $item;
+            $was = $item['from'];
+            $fields[array_search($item['name'], array_column($fields, 'name'), true)] = $item;
+        }
+
         // A record's answers, at the fields the change was made against.
         if ($field[0] === 'answers') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
@@ -7309,6 +7316,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
     }
 
+    // A text translated meanwhile left the change: an Undo is not to take it.
+    if (isset(ws_assist_tr_kinds()[$type])) {
+        $change['fields'] = (string) json_encode($laid['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
+    }
+
     $record = $laid['record'];
     $fields = $laid['fields'];
     $values = $laid['values'];
@@ -7393,6 +7406,13 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // What the publication filled so that the page shows the record.
     if (!empty($published) && ((int) ($change['assist_job_id'] ?? 0) > 0)) {
         ws_assist_log((int) $change['assist_job_id'], 'shown_set', array('record_type' => $type, 'record_id' => $record_id, 'set' => array_map('strval', $published)));
+    }
+
+    // An article of the Site keeper's on the site, written by itself or by a
+    // person's press: its texts are read for the site's other languages.
+    if (pg_user_id_is_keeper($change['requested_by']) && in_array($type, array('form', 'record_new'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
+        ws_keeper_texts_collect($type, $record_id, (int) ($change['assist_job_id'] ?? 0));
     }
 
     // The statements of a person it completed a submission without: a job's

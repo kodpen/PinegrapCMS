@@ -14,7 +14,7 @@ description: form_list_view filters valued from the page address: reserved names
 ## Which values?
 - `pg_sw_url_param_value()`: a string only (`?author[]=x` is none), trimmed, valid UTF-8 without `\p{Cc}\p{Cf}\p{Zl}\p{Zp}`, cut to 100 characters.
 - Size operators: numbers unquoted; a non-plain decimal (`1e400`, `.5`) adds `AND (TRUE = FALSE)`, checked after the `T` → space rewrite.
-- A number field under a size operator reads the site's marks first (`400.000` is 400000 where the decimal mark is a comma); no number lists nothing; canonical as asked (#19111). "Is equal to" compares the stored text, an option's under each name it had (`form-option-renamed-lists.md`).
+- A number field under a size operator reads the site's marks first (`400.000` is 400000 where the decimal mark is a comma); no number lists nothing; canonical as asked. An empty number matches no size. "Is equal to" compares the stored text, an option's under each name it had (`form-option-renamed-lists.md`).
 
 ## Who passes the address?
 - `pg_sw_form_list_filter_sql($pid, $filters, $request = null)`. Only the list's render and feed pass `pg_sw_filter_request()` (`$_GET`; `array()` in e-mail; only the drawn record's `r` under `pg_seo_rendering()` or `UPDATE_SEARCH_INDEX`; the indexer's own `?x=` must not empty lists).
@@ -34,7 +34,7 @@ description: form_list_view filters valued from the page address: reserved names
 - "Show only when": `has_filter_value` (title rule), `no_filter_value` (none applied; on in the installer preview). Lists mark only theirs (+ `has_records`/`no_records`: `form-list-result-count.md`); a pasted `record_found` is drawn. Resolved on surround and template before records go in (>1 MB spans broke PCRE).
 
 ## Cautions?
-- `submitter` compares the username; prefer `submitter_name` or an author field.
+- `submitter` compares the username; prefer `submitter_name`.
 - Check box + "is equal to" matches one exact value.
 - It works on any field, office use only included: whoever knows a value finds its records. Search and sorting: [[classic-form-list-search-record-columns]].
 

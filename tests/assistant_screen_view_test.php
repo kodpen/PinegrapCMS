@@ -278,8 +278,7 @@ function test_assistant_screen_view_secret_marks()
 		'view_folders.php'                => array('<input data-pg-secret type="text" class="form-control font-monospace" id="sl_address"', '<div data-pg-secret class="d-inline-block border rounded-4 p-3 bg-white" style="width:200px">\' + qr'),
 		'edit_erp_quote.php'              => array('<input data-pg-secret type="text" class="form-control" id="erp_guest_link_url"'),
 		'erp_accountant.php'              => array('<input data-pg-secret type="text" class="pg-input font-monospace" id="erp_accountant_link"', '<div data-pg-secret class="d-inline-block border rounded-4 p-3 bg-white" style="width:200px">'),
-		'view_cart_quotes.php'            => array('<input data-pg-secret type="text" class="form-control" readonly'),
-		'add_cart_quote.php'              => array('<input data-pg-secret type="text" class="form-control" readonly'),
+		'includes/fn/cart_quotes.php'     => array('<input data-pg-secret type="text" class="form-control" id="cart_quote_link" readonly'),
 		'page_bundles.php'                => array('<input data-pg-secret type="text" id="page_bundle_share_made"', '<input data-pg-secret type="text" class="form-control form-control-sm mt-3"'),
 	);
 

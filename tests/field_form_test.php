@@ -408,3 +408,37 @@ function test_field_form_sorted_ids_unknown_position()
 	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', ''), 'no position: last');
 	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', '9'), 'its own id: last');
 }
+
+// A required check box saved with no line in Value Options had no box to tick
+// on the site, so the product could not be bought.
+function test_field_form_required_choice_field_needs_a_choice()
+{
+	$marked = function ($post) {
+		$form = new Pg_Field_Form_Marks();
+		pg_field_form_validate_choices($form, $post);
+
+		return array_keys($form->marks);
+	};
+
+	pg_assert_same(array('options'), $marked(array('type' => 'check box', 'required' => '1', 'options' => '')), 'no choice');
+	pg_assert_same(array('options'), $marked(array('type' => 'pick list', 'required' => '1', 'options' => "\n | \n")), 'blank lines are no choice');
+	pg_assert_same(array('options'), $marked(array('type' => 'radio button', 'required' => '1', 'options' => array('x'))), 'a list is no text');
+	pg_assert_same(array(), $marked(array('type' => 'check box', 'required' => '1', 'options' => 'I am 21 or older')), 'one box');
+	pg_assert_same(array(), $marked(array('type' => 'check box', 'options' => '')), 'nobody has to answer it');
+	pg_assert_same(array(), $marked(array('type' => 'date', 'required' => '1', 'options' => '')), 'a type without choices');
+
+	foreach (array('add_field.php', 'edit_field.php') as $screen) {
+		pg_assert_contains('pg_field_form_validate_choices($liveform, $_POST);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
+	}
+}
+
+/** Keeps what a check marks. */
+class Pg_Field_Form_Marks
+{
+	public $marks = array();
+
+	public function mark_error($name, $message)
+	{
+		$this->marks[$name] = $message;
+	}
+}

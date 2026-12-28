@@ -711,6 +711,10 @@ function erp_edoc_accounts_keep($provider, $card, $seen_at = 0)
     $id = (int) db_value("SELECT id FROM erp_edoc_accounts
         WHERE provider = '" . escape((string) $provider) . "' AND external_id = '" . escape($external_id) . "' LIMIT 1");
 
+    if ($id === 0) {
+        $id = erp_edoc_accounts_take_back($provider, $external_id, $columns);
+    }
+
     if ($id > 0) {
         $ok = erp_query("UPDATE erp_edoc_accounts SET " . implode(', ', $pairs) . ", updated_at = '" . $now . "' WHERE id = '" . $id . "'");
 
@@ -726,6 +730,71 @@ function erp_edoc_accounts_keep($provider, $card, $seen_at = 0)
             " . implode(",\n            ", $pairs));
 
     return ($ok === false) ? '' : 'added';
+}
+
+/**
+ * Sets a provider's cards aside when its connection moves to another
+ * company there. A card's id and code belong to the company it was read in:
+ * at the next one the same code may be another customer's, and the invoice
+ * would be put on that card. The rows leave the provider's list (their
+ * provider gets a "~"), so no screen, link or invoice meets them, and the
+ * card list is as if it had never been read. A card the next read finds
+ * again, the connection having changed inside one company or come back to
+ * it, returns with its link (erp_edoc_accounts_take_back()).
+ *
+ * @param string $provider
+ * @return int  Cards set aside
+ */
+function erp_edoc_accounts_set_aside($provider)
+{
+    if (!erp_edoc_accounts_installed()) {
+        return 0;
+    }
+
+    $provider_sql = escape((string) $provider);
+    $aside_sql = escape($provider . '~');
+
+    // One row per id: what was set aside before gives way to the newer one.
+    erp_query("DELETE FROM erp_edoc_accounts WHERE provider = '" . $aside_sql . "' AND external_id IN
+        (SELECT external_id FROM (SELECT external_id FROM erp_edoc_accounts WHERE provider = '" . $provider_sql . "') AS moving)");
+
+    if (erp_query("UPDATE erp_edoc_accounts SET provider = '" . $aside_sql . "' WHERE provider = '" . $provider_sql . "'") === false) {
+        return 0;
+    }
+
+    $moved = max(0, (int) mysqli_affected_rows(db::$con));
+    erp_edoc_settings_save($provider, array('accounts_read_at' => null, 'accounts_read_complete' => null));
+
+    return $moved;
+}
+
+/**
+ * Brings back the row set aside of a card read again: the same id, code and
+ * tax number. Its link stays unless the account was linked to another card
+ * in the meantime.
+ *
+ * @param string $provider
+ * @param string $external_id
+ * @param array  $card  The card's columns (code, tax_number)
+ * @return int  The row's id, 0 when there is none
+ */
+function erp_edoc_accounts_take_back($provider, $external_id, $card)
+{
+    $row = db_item("SELECT id, account_id FROM erp_edoc_accounts
+        WHERE provider = '" . escape($provider . '~') . "' AND external_id = '" . escape($external_id) . "'
+            AND code = '" . escape((string) $card['code']) . "' AND tax_number = '" . escape((string) $card['tax_number']) . "' LIMIT 1");
+
+    if (!is_array($row)) {
+        return 0;
+    }
+
+    $taken = (erp_edoc_account_card_of($provider, (int) $row['account_id']) !== null);
+
+    $ok = erp_query("UPDATE erp_edoc_accounts SET provider = '" . escape((string) $provider) . "'"
+        . ($taken ? ", status = 'new', account_id = 0, link_source = ''" : '') . "
+        WHERE id = '" . (int) $row['id'] . "'");
+
+    return ($ok === false) ? 0 : (int) $row['id'];
 }
 
 /**

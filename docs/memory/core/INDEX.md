@@ -234,7 +234,7 @@
 - erased-person-shown.md: What a screen, a paper, an export, a form, the API and an event show where an erased person's e-mail address was: pg_privacy_shown_address() and its three answers, what a form saves [decision: here]
 - erased-public-addresses.md: After an erasure no address opens the person's papers without a sign-in: invoice, quote, cart quote, approval, tickets, proofs; how each is taken out of use, what a new link does, how they are counted [decision: here]
 - erasure-imports.md: What a personal data erasure does with content imports: the source keys of the person's rows, the uploaded file, and what a new upload of the same file says [decision] [decision: here]
-- erasure-open-books.md: What the erasure screen says before it runs of the books left open: orders with no invoice yet, which hold the erasure, and deposits still held for the person, which do not
+- erasure-open-books.md: What the erasure screen says first of the books left open: orders without an invoice, which hold the erasure; deposits held and a balance the person owes or is owed, which do not
 - erasure-order-texts.md: A personal data erasure and an order's cancellation reason, PO number, return and refund notes, EU VAT number (mark, readers, copies) and the watchers of order lines [decision] [decision: here]
 - erasure-own-notes-profile.md: What a personal data erasure does with the account's Workspace profile and own notes: which notes go, which stay, their files, groups and lock, the dry run and the export [decision: here]
 - erasure-retention-mysql8-trial.md: Trial of erasure, data export, nightly retention, the contacts rule and marketing answers after a key reset on MySQL 8.0 and MariaDB 10.11: what stood, speeds, how to seed, what is left
@@ -366,6 +366,7 @@
 - mail-header-addresses-whole.md: List-Unsubscribe, In-Reply-To and References leave as plain addresses, folded only between two of them and never as encoded words, by PHP mail() and by SMTP (#21040, #21052)
 - mail-merge-values-once.md: replace_variables() and a form's e-mails (get_variable_submitted_form_data_for_content()) fill every ^^field^^ in one pass; a filled-in value is never read again as a field.
 - mail-page-addresses.md: How the links and pictures of a page sent as a mail become whole addresses on a site in a subfolder, which addresses stay as written, and why a name in angle brackets stays in the plain text part
+- mail-queue-hourly-job.md: An e-mail waits in the queue only when a job is known to come again soon (its last four runs); the room of one request; 'queue' => 'wait'
 - mail-queue-list-hunt.md: First bug hunt of includes/fn/mail_queue_list.php (2026-12-19): the unknown-outcome delete question fixed, what read clean, which parts no screen draws any more [decision: here]
 - mail-queue-outcome.md: The mail queue's outcome hook (PR #8607): a queued row names a handler (on_outcome) and a reference (outcome_ref); after sent, given up or blocked the queue calls it; where it does not
 - mail-queue-permanent-errors.md: Mail queue gives a message up on its first attempt when the failure is permanent (no recipient, empty body, refused address), and tells the panel bell once per given-up message (action mail_failed)
@@ -608,6 +609,7 @@
 - staff-answer-consent-rows.md: A marketing refusal belongs to the address and is kept in the consent log, whoever wrote it down: rows of staff (panel), an application (api) and an erasure, which writers, what stays silent [decision: decisions-made-product-357.md]
 - staff-who-is-customer-hunt.md: Bug hunt of a member of staff who also buys from the shop (2026-12-23): counter sales read as the cashier's own purchases, the readers fixed and what reads clean
 - start-page-passed-over.md: A start page the person cannot open now (private access or membership ended, binned, deleted) is passed over at every sign-in and link: pg_user_start_page_name(), who is asked
+- street-market-stalls-hunt.md: Bug hunt of a street market's office over one season (2026-12-28, #22983): applications, places, the public list by day, the weekly programme's calendar file; fixed, clean, left, what was not walked
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
 - submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681) [decision: here]

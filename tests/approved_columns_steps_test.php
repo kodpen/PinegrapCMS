@@ -210,7 +210,7 @@ PHP;
 		. ";\n" . $script);
 
 	$output = array();
-	exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=128M ' . escapeshellarg($file) . ' 2>&1', $output);
+	exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable_cli=0 -d memory_limit=128M ' . escapeshellarg($file) . ' 2>&1', $output);
 	unlink($file);
 
 	$answer = json_decode((string) end($output), true);

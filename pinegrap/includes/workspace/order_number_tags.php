@@ -4,8 +4,9 @@
  *
  * Workspace - an order's number an assistant wrote inside a tag, which holds
  * the record's id (<#order:1731> for the order #1731), put right from the
- * card made with the same answer, or from the orders a side read of the
- * request looked at. Loaded where an answer is stored.
+ * card made with the same answer, from the orders a side read of the request
+ * looked at, or from what the assistant was told. Loaded where an answer is
+ * stored.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -123,17 +124,117 @@ function ws_answer_aside_numbers_said($row, $state, $text)
  */
 function ws_answer_order_id_given($state, $id)
 {
+    // Beside the id: the quotes of JSON, with their escapes in a text of it.
+    return ws_answer_was_told($state, '/(?<!purchase_)order[_ ]id[\\\\"\':=\s]{1,12}' . (int) $id . '(?![0-9])/i');
+}
+
+/**
+ * Whether a pattern stands in what the assistant was told: every message but
+ * its own. Pure.
+ *
+ * @param array  $state   messages
+ * @param string $pattern
+ * @return bool
+ */
+function ws_answer_was_told($state, $pattern)
+{
     foreach ((array) ($state['messages'] ?? array()) as $message) {
         $content = $message['content'] ?? '';
-        $content = is_string($content) ? $content : (string) json_encode($content);
+        $content = is_string($content) ? $content : (string) json_encode($content, JSON_UNESCAPED_UNICODE);
 
-        // Beside the id: the quotes of JSON, with their escapes in a text of it.
-        if ((($message['role'] ?? '') !== 'assistant') && preg_match('/(?<!purchase_)order[_ ]id[\\\\"\':=\s]{1,12}' . (int) $id . '(?![0-9])/i', $content)) {
+        if ((($message['role'] ?? '') !== 'assistant') && preg_match($pattern, $content)) {
             return true;
         }
     }
 
     return false;
+}
+
+/**
+ * Whether the assistant knows this only as an order's number: it was told
+ * #1790, order 1790 or that order_number, and neither a tag nor an id 1790.
+ * False where an id told earlier may be missing: 500 records in seen
+ * (ws_ai_seen_add()), or a conversation made shorter (ai_refusal.php). Pure.
+ *
+ * @param array $state  messages, seen, asides_done, shortened
+ * @param int   $number
+ * @return bool
+ */
+function ws_answer_is_told_number($state, $number)
+{
+    $number = (int) $number;
+    $seen = (array) ($state['seen'] ?? array());
+
+    if ((count($seen) >= 500) || !empty($state['shortened']) || in_array('order:' . $number, $seen, true)) {
+        return false;
+    }
+
+    foreach ((array) ($state['asides_done'] ?? array()) as $done) {
+        if (isset($done['orders'][$number])) {
+            return false;
+        }
+    }
+
+    // The id of another kind holds a tag back too: which kind it was is not
+    // always told beside it.
+    // The sentences are in the person's language: "Order 1790", in Turkish
+    // "1790 numaralı sipariş".
+    return ws_answer_was_told($state, '/(?:(?<!&)#|\b(?:order|sipariş|bestellung|commande|pedido) |order_number[\\\\"\':=\s]{1,12})' . $number . '(?![0-9])'
+            . '|(?<![0-9])' . $number . ' numaralı (?:\w+ )?sipariş/iu')
+        && !ws_answer_was_told($state, '/(?:<#order:|(?<![a-z])(?:[a-z]+[_ ])*id[\\\\"\':=\s]{1,12})' . $number . '(?![0-9])/i');
+}
+
+/**
+ * An answer whose order tags hold no number the assistant was told as one
+ * (ws_answer_is_told_number()), as the warning of a booking's card names the
+ * order that is cancelled too. Such a tag gets the id of the one order of
+ * that number the person who asked may open; with none, the number stands
+ * there as it was told, the same for an order they may not open and for none
+ * at all. An order without a number is named by its id, so its tag stays.
+ *
+ * @param array  $row   ws_ai_requests row
+ * @param array  $state messages, seen, asides_done, shortened
+ * @param string $text
+ * @return string
+ */
+function ws_answer_told_numbers_said($row, $state, $text)
+{
+    if (!preg_match_all('/<#order:([0-9]{1,10})>/', (string) $text, $tags)) {
+        return (string) $text;
+    }
+
+    $numbers = array_filter(array_unique(array_map('intval', $tags[1])), function ($number) use ($state) {
+        return ($number > 0) && ws_answer_is_told_number($state, $number);
+    });
+    $asker = $numbers ? ws_ai_viewer((int) $row['requested_by']) : null;
+
+    if (!$asker) {
+        return (string) $text;
+    }
+
+    $in = implode(', ', $numbers);
+    $orders = array();
+    $tokens = array();
+
+    foreach (db_items("SELECT id, order_number FROM orders WHERE order_number IN (" . $in . ") OR id IN (" . $in . ")") ?: array() as $order) {
+        $orders[(int) $order['id']] = (int) $order['order_number'];
+        $tokens[] = array('sigil' => '#', 'type' => 'order', 'id' => (int) $order['id']);
+    }
+
+    $resolved = $tokens ? ws_refs_resolve($asker, $tokens) : array();
+
+    return (string) preg_replace_callback('/#?<#order:([0-9]{1,10})>/', function ($tag) use ($numbers, $orders, $resolved) {
+        $number = (int) $tag[1];
+
+        if (!in_array($number, $numbers, true)) {
+            return $tag[0];
+        }
+
+        $ids = array_keys($orders, $number, true);
+        $id = (count($ids) === 1) ? $ids[0] : ((!$ids && (($orders[$number] ?? null) === 0)) ? $number : 0);
+
+        return !empty($resolved['order:' . $id]['known']) ? '<#order:' . $id . '>' : '#' . $number;
+    }, (string) $text);
 }
 
 /**

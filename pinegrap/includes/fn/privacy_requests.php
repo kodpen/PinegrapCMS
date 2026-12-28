@@ -1145,7 +1145,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
             'places' => !empty($dry['places']) ? pg_privacy_places_field($dry['places'], 'erase') : '',
-            'names_left' => (!empty($dry['names_left']) || !empty($dry['scope']['vat_unshown']) || !empty($dry['scope']['to_invoice']) || !empty($dry['scope']['held_deposits']) || !empty($dry['scope']['ws_conversations'])) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '',
+            'names_left' => (!empty($dry['names_left']) || !empty($dry['scope']['vat_unshown']) || !empty($dry['scope']['to_invoice']) || !empty($dry['scope']['held_deposits']) || !empty($dry['scope']['open_balances']) || !empty($dry['scope']['ws_conversations'])) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '',
             'ws_places' => isset($dry['ws_places']) ? pg_privacy_ws_places_html($dry['ws_places']) : '');
     }
 

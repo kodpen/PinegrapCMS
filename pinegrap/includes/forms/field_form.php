@@ -390,6 +390,24 @@ function pg_field_form_validate_type($liveform, $type, $form_type)
 }
 
 /**
+ * Marks the error of a required pick list, radio button or check box with no
+ * choice: the page draws nothing to pick or tick, so nobody could send the
+ * form, or buy the product.
+ *
+ * @param liveform $liveform
+ * @param array    $post type, required, options
+ */
+function pg_field_form_validate_choices($liveform, $post)
+{
+    $type = is_string($post['type'] ?? null) ? $post['type'] : '';
+    $options = is_string($post['options'] ?? null) ? $post['options'] : '';
+
+    if (!empty($post['required']) && pg_cf_type_has_options($type) && !pg_field_form_option_lines($options)) {
+        $liveform->mark_error('options', lang('A required field needs at least one choice under "Value Options". For a single check box, write the text next to the box.'));
+    }
+}
+
+/**
  * Marks the error of a posted "Connect to Contact" value that is neither in
  * the list nor the one the field already has.
  *

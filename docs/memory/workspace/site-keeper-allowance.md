@@ -18,13 +18,13 @@ description: The Site keeper's allowance (site_keeper_allowance.php): its share 
 
 ## What cuts a run?
 - `ws_keeper_job_stop()`, asked before each turn, tool call and write: `paused`, `ceiling`, `share`. A write under way is not cut; a change not yet written waits for a person, and the log's `not_applied` line names it with the cut. A turn that fails because of it has the stop as its reason (PR 22711), not that the asker left the workspace.
-- Architect (2026-12-27): the ceiling is three times `tokens_run`, at most "tokens a run", never below `tokens_run`. A figure under 20,000, from a plan allowed before #22551, counts as 20,000 here. `tokens_run` stays the estimate, and "fits the day" is worked out with it.
+- Architect (2026-12-27): the ceiling is three times `tokens_run`, at most "tokens a run", never below `tokens_run`. A figure under 20,000 (plans before #22551) counts as 20,000 here. `tokens_run` stays the estimate, and "fits the day" is worked out with it.
 - The turn that crosses it is finished, so a run may end one turn over.
 - The log's `stopped` line keeps where it stood; how the next run goes on, and the 40 turns: `site-keeper-goes-on.md`.
 
 ## What pauses a duty?
-- Three failed runs in a row, that duty alone: inbox and mail, `ws_keeper_run_ended()`. `ws_keeper_duty_resume()` lets it go on; until then `ws_site_keeper_duties_sync()` keeps its flow paused. Marks: the row `ws_site_keeper_stops`.
-- Architect (2026-12-27): a run cut by its own ceiling is a failure when it did not move on (`site-keeper-ceilings.md`); one the day, the allowance or a pause cut is a wait and changes no count, as does a run skipped because the job before still held the box. A run counts when it ends, so after its open proposals were decided.
+- Three failed runs in a row, that duty alone: inbox and mail, `ws_keeper_run_ended()`. `ws_keeper_duty_resume()` lets it go on; until then its flow stays paused. Marks: the row `ws_site_keeper_stops`.
+- Architect (2026-12-27): a run cut by its own ceiling is a failure when it did not move on (`site-keeper-ceilings.md`); one the day, the allowance or a pause cut is a wait and changes no count, as does a run skipped because the job before still held the box. Nor does one nobody answered (`site-keeper-silent.md`). A run counts when it ends, so after its open proposals were decided.
 
 ## What is left for later steps?
 - SK4: the daily count of tier 3 changes. SK5: a job that only waits for a person no longer holds its duty (until then the next runs are skipped), a failed security test, a changed model with no passed test, the count of mails to customers. SK6: a start by an event while the share is used up is lost; its wake has to be kept.

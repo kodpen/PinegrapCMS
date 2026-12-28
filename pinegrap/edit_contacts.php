@@ -75,6 +75,11 @@ if ($bulk_gone_text !== '') {
     $liveform_view_contacts->add_warning(h($bulk_gone_text));
 }
 
+// Thousands of contacts take longer than a request is given: stopped half way,
+// a delete would leave no trace in the Audit Trail, written at its end.
+pg_time_limit(0);
+pg_ignore_user_abort(true);
+
 // if at least one contact was selected
 if ($contact_ids) {
     $number_of_contacts = 0;

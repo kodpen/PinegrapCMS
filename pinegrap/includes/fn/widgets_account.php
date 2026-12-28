@@ -2272,6 +2272,8 @@ function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
         }
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('subscriptions')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
         // The actions post back to the page the member is on; ?change_address=
         // opens the address form of one of the member's own rows,
         // ?change_subscription= the one of its product and quantity.

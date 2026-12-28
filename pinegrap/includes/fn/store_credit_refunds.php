@@ -301,6 +301,70 @@ function pg_credit_refund_cancel_mail_body($data)
 }
 
 /**
+ * What of the payment money a cancelled order owes went back already, as a
+ * payment out of a till recorded for the order. What the order's refunds count
+ * as money given back comes off it: such a payment may only record one of
+ * them. Pure.
+ *
+ * @param int $paid_out the payments out recorded for the order
+ * @param int $refunded orders.refunded_amount
+ * @param int $credit   the part of it given as store credit
+ * @param int $owed     the payment money the order still owes
+ * @return int minor units, never above what is owed
+ */
+function pg_credit_refund_sent_part($paid_out, $refunded, $credit, $owed)
+{
+    $counted = max(0, (int) $refunded - max(0, (int) $credit));
+
+    return max(0, min((int) $owed, (int) $paid_out - $counted));
+}
+
+/**
+ * What store credit may give of what a cancelled order owes: all of it but
+ * the payment money that a payment out of a till gave back already
+ * (pg_credit_refund_sent_part()).
+ *
+ * @param array $order orders row
+ * @param array $owed  pg_order_cancel_refund_owed()
+ * @return array payment, gift_card, total and sent (minor units)
+ */
+function pg_credit_refund_cancel_owed(array $order, array $owed)
+{
+    $order_id = (int) ($order['id'] ?? 0);
+    $sent = 0;
+
+    if (($order_id > 0) && ((int) $owed['payment'] > 0) && defined('ERP_ENABLED') && ERP_ENABLED) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+        $money = erp_order_invoice_currency($order, erp_base_currency());
+        $paid_out = array_sum(array_column(erp_store_credit_receipts($order_id, $money['currency'], (float) $money['rate']), 'out'));
+
+        if ($paid_out > 0) {
+            $sent = pg_credit_refund_sent_part($paid_out, (int) round((float) ($order['refunded_amount'] ?? 0)),
+                pg_schema_has('order_refunds', 'refund_type') ? erp_store_credit_refunded($order_id) : 0, (int) $owed['payment']);
+        }
+    }
+
+    return array(
+        'payment'   => (int) $owed['payment'] - $sent,
+        'gift_card' => (int) $owed['gift_card'],
+        'total'     => (int) $owed['total'] - $sent,
+        'sent'      => $sent,
+    );
+}
+
+/**
+ * Why a cancelled order's refund cannot be given as store credit when a
+ * payment out of a till gave all of it back.
+ *
+ * @return string plain text the caller escapes
+ */
+function pg_credit_refund_sent_text()
+{
+    return lang('The money of this order was paid back already. Mark the refund as processed instead.');
+}
+
+/**
  * Gives what a cancelled order still owes (pg_order_cancel_refund_owed(): the
  * payment money left and the gift card part) as store credit, and marks the
  * order's refund as processed with the card as its reference.
@@ -309,7 +373,9 @@ function pg_credit_refund_cancel_mail_body($data)
  * second click or a second person finds nothing to give; when no card can be
  * written it goes back. The payment money given is added to the refunded
  * amount with an order_refunds row of type 'credit' (transaction_id the card
- * id), as a refund of the payment would be; the gift card part has no
+ * id), as a refund of the payment would be; payment money a till paid back
+ * already (pg_credit_refund_cancel_owed()) is not given again and gets a row
+ * of type 'refund'; the gift card part has no
  * refunded amount to add to and gets a row of type 'return_gift_card'
  * (pg_credit_refund_cancel_rows()). It runs under the order's payment refund
  * lock (pg_payment_refund_lock_name()), waiting for a refund under way. With
@@ -412,6 +478,15 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
         return $fail(lang('The refund amount must be greater than 0.'));
     }
 
+    // What a till paid back already is recorded with the refund, not given
+    // a second time.
+    $owed = pg_credit_refund_cancel_owed($order, $owed);
+    $amount = (int) $owed['total'];
+
+    if ($amount <= 0) {
+        return $fail(pg_credit_refund_sent_text());
+    }
+
     // Money a return freed can pay a later invoice by now: given as store
     // credit as well, it would be used twice.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
@@ -509,11 +584,16 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
     db("UPDATE orders SET refund_reference = '" . e(pg_credit_refund_reference($issued['card_id'])) . "', " . pg_order_touch_sql() . "
         WHERE id = '" . (int) $order['id'] . "'");
 
-    if ($payment > 0) {
-        db("UPDATE orders SET refunded_amount = COALESCE(refunded_amount, 0) + " . $payment . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $order['id'] . "'");
+    if ($payment + $owed['sent'] > 0) {
+        db("UPDATE orders SET refunded_amount = COALESCE(refunded_amount, 0) + " . ($payment + $owed['sent']) . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $order['id'] . "'");
     }
 
     $has_notes = pg_schema_has('order_refunds', 'notes');
+
+    if ($owed['sent'] > 0) {
+        db("INSERT INTO order_refunds (order_id, amount_cents, refund_type" . ($has_notes ? ', notes' : '') . ", created_at)
+            VALUES ('" . (int) $order['id'] . "', '" . (int) $owed['sent'] . "', 'refund'" . ($has_notes ? ", 'Paid back from a till'" : '') . ", NOW())");
+    }
 
     foreach (pg_credit_refund_cancel_rows($amount, $payment) as $refund_row) {
         db("INSERT INTO order_refunds (order_id, amount_cents, refund_type, transaction_id" . ($has_notes ? ', notes' : '') . ", created_at)

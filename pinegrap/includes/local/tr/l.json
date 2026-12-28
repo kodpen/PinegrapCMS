@@ -898,6 +898,7 @@
     "Left out, somebody is there now: {var:1}": "Dışarıda bırakıldı, şu anda içinde biri var: {var:1}",
     "Left out, you do not have the right: {var:1}": "Dışarıda bırakıldı, yetkiniz yok: {var:1}",
     "Left out: it cannot do these": "Dışarıda kaldı: bunları yapamıyor",
+    "Left out: these fields of an article are the site's to set": "Alınmadı: yazının bu alanlarını site belirler",
     "Left out: {types}. A picture inside an SVG is a PNG, JPEG, WebP or GIF.": "Alınmadı: {types}. SVG içindeki resim PNG, JPEG, WebP veya GIF olabilir.",
     "Left out: {var:1}.": "Dışarıda kalan: {var:1}.",
     "Left out: {var:1}. A box takes {var:2} records at a time.": "Dışarıda kalan: {var:1}. Bir kutuya bir seferde {var:2} kayıt konur.",

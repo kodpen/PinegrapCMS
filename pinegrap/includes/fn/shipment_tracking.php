@@ -22,8 +22,10 @@
  * next run carries on after it and every open parcel takes its turn. The
  * drivers' parcels are asked in turn; a driver that fails
  * PG_SHIPMENT_TRACKING_FAILURES times in a row is asked nothing more in that
- * run, and its parcels wait after its place for the next one. A failed
- * question writes nothing.
+ * run, and its parcels wait after its place for the next one. A parcel the
+ * service answers it does not have, as every parcel of the account before a
+ * change of its keys, is not one of those failures. A failed question writes
+ * nothing.
  *
  * Loaded where it is needed: shipment_tracking_job.php, and the Shipping
  * card's save, which switches the job on (pg_label_settings_save()).
@@ -214,6 +216,22 @@ function pg_shipment_tracking_queue($lists)
 }
 
 /**
+ * Whether a failed track() answer is the service's own word that it has no
+ * such shipment: made by another account, or deleted there. The service works
+ * and knows its other parcels. A 404 that is not the service's own data (a
+ * page of a proxy, an address that moved) is a failure like any other. Pure.
+ *
+ * @param mixed $answer pg_label_answer() of track()
+ * @return bool
+ */
+function pg_shipment_tracking_unknown($answer)
+{
+    $raw = (is_array($answer) && empty($answer['success']) && isset($answer['raw']) && is_array($answer['raw'])) ? $answer['raw'] : array();
+
+    return in_array((int) ($raw['status'] ?? 0), array(404, 410), true) && is_array($raw['answer'] ?? null) && ($raw['answer'] !== array());
+}
+
+/**
  * One run over the open parcels: each is asked about in turn and its answer
  * written, until $limit parcels were asked about or $deadline has come. A
  * driver that fails PG_SHIPMENT_TRACKING_FAILURES times in a row is asked
@@ -264,14 +282,15 @@ function pg_shipment_tracking_pass($lists, $ask, $apply, $deadline, $limit, $clo
             break;
         }
 
-        $decision = pg_shipment_tracking_decide($row, call_user_func($ask, $row), $now);
+        $answer = call_user_func($ask, $row);
+        $decision = pg_shipment_tracking_decide($row, $answer, $now);
         $out['asked']++;
         $out['last'][$driver] = (int) $row['id'];
 
         if (!$decision['ok']) {
             $out['failed']++;
             $out['errors'][$driver] = $decision['error'];
-            $failures[$driver] = (isset($failures[$driver]) ? $failures[$driver] : 0) + 1;
+            $failures[$driver] = pg_shipment_tracking_unknown($answer) ? 0 : (isset($failures[$driver]) ? $failures[$driver] : 0) + 1;
 
             if ($failures[$driver] >= PG_SHIPMENT_TRACKING_FAILURES) {
                 $out['stopped'][$driver] = true;
