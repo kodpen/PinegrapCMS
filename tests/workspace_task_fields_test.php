@@ -596,3 +596,14 @@ function test_workspace_task_fields_write_keeps_the_other_persons_value()
 	pg_assert_contains("CAST(COALESCE(fields, '') AS BINARY) = CAST(? AS BINARY)", $write, 'the row takes them only while its text is the one read');
 	pg_assert_contains('$before = ws_task($task_id);', $write, 'and is read again when it is not');
 }
+
+// A text with a line break, written over the API: the box shows it without
+// the break, and leaving the box untouched saved that reading over it.
+function test_workspace_task_fields_box_left_untouched_saves_nothing()
+{
+	$fields = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+
+	pg_assert_contains('var shown = field.value;', $fields, 'what the box makes of the stored value is read back');
+	pg_assert_contains('if (sent || (field.value === shown) || (value === String(row.form))) {', $fields, 'a box still showing it saves nothing');
+	pg_assert_contains("(event.key === 'Escape') && (field.value !== shown)", $fields, 'and Esc takes it for unchanged');
+}
