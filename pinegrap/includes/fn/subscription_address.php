@@ -428,13 +428,15 @@ function pg_subscription_address_ship_to($product_id, $address, $first)
  * @param int $id       the subscription
  * @param int $order_id the renewal order
  * @param int $product_id
+ * @param array|null $delivery pg_subscription_address() as read before the
+ *                             charge; null to read it now
  * @return array|null ship_to_id, and same_place: whether it is the first
  *                    order's place, so its shipping form's answers still
  *                    hold; null when no address of its own is chosen
  */
-function pg_subscription_address_write_recipient($id, $order_id, $product_id)
+function pg_subscription_address_write_recipient($id, $order_id, $product_id, $delivery = null)
 {
-    $delivery = pg_subscription_address($id);
+    $delivery = is_array($delivery) ? $delivery : pg_subscription_address($id);
 
     if ($delivery['source'] !== 'chosen') {
         return null;

@@ -242,6 +242,20 @@ function test_subscription_address_method_takes_the_kind_of_address()
 		'the same kind of address keeps the method the customer chose');
 }
 
+// The payment service answers after seconds: an entry corrected or removed
+// meanwhile does not part the parcel from the place its tax was worked out for.
+function test_subscription_address_of_a_renewal_stands_from_the_charge_on()
+{
+	$courier = array(array('id' => 2, 'code' => 'COURIER'));
+	$written = array('Oak St 5', '2', 'COURIER');
+
+	pg_assert_same($written, subscription_address_test_recipient(array('entry' => 'Oak St 5', 'methods' => $courier, 'meanwhile' => 'removed')), 'removed: not to the first order\'s address');
+	pg_assert_same($written, subscription_address_test_recipient(array('entry' => 'Oak St 5', 'methods' => $courier, 'meanwhile' => 'Elm St 6')), 'corrected: from the next renewal on');
+
+	pg_assert_contains("'delivery' => pg_subscription_address((int) \$row['id'])", subscription_address_test_source('pg_subscription_renewal_first_order'), 'read before the charge');
+	pg_assert_contains("(int) \$item['product_id'], \$first['delivery'] ?? null)", subscription_address_test_source('pg_subscription_renewal_order_write'));
+}
+
 function subscription_address_test_source($name)
 {
 	$function = new ReflectionFunction($name);

@@ -6,7 +6,7 @@ module: subscription_address
 
 ## Which address does a renewal go to?
 - `pg_subscription_address($id)` is the one answer for the renewal, My Account, the panel and the API: `source` (`chosen`, `first_order`, `none`), `entry_id`, `fell_back`, `address`.
-- `chosen`: the entry of `subscriptions.address_book_id` while `address_book.user` is the subscription's `user_id`; it is read at each renewal, so a corrected entry gives its corrected text. No choice, a deleted entry or another person's: the first order's recipient (`fell_back` for the last two). `none`: a digital product.
+- `chosen`: the entry of `subscriptions.address_book_id` while `address_book.user` is the subscription's `user_id`; it is read at each renewal, once, before the charge (`delivery` of `pg_subscription_renewal_first_order()`), so a corrected entry gives its corrected text and one edited or removed while the charge runs counts from the next. No choice, a deleted entry or another person's: the first order's recipient (`fell_back` for the last two). `none`: a digital product.
 - The billing address stays the first order's (`workflow/decisions-made-product-316.md`).
 
 ## How is an address chosen?
