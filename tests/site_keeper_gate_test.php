@@ -296,6 +296,7 @@ function test_site_keeper_gate_says_why_by_name()
 	$line = ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'outside', 'names' => array('products'))), $context);
 	pg_assert_same(array(lang('Not done: outside the permission'), array(ws_assist_areas()['products']['label'])), array($line['text'], $line['detail']), 'the job\'s record says it in words');
 	pg_assert_same(lang('Not done: words from outside were read'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'words', 'names' => array())), $context)['text']);
+	pg_assert_same(lang('Not done: people undid this kind of change twice'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'undone', 'names' => array())), $context)['text']);
 	pg_assert_same(lang('Not done: the site\'s settings'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'site', 'names' => array())), $context)['text']);
 }
 
