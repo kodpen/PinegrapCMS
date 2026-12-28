@@ -82,6 +82,24 @@ function test_site_keeper_publish_a_page_right_after_it_was_made()
 	pg_assert_same(false, \PgKeeperPageLiveTest\ws_keeper_publishes_page($job, $change), 'over');
 }
 
+// A draft lies in the drafts' folder, which no permission names: its
+// publication is inside where the folder it goes to is.
+function test_site_keeper_publish_a_page_into_the_named_folder()
+{
+	eval('namespace PgKeeperFolderTest; ' . pg_test_function_source('ws_assist_scope_reaches') . '
+		function db_value($sql) { return (strpos($sql, "page_id = \'9\'") !== false) ? 99 : 7; }
+		function pg_page_judged_folder($id, $folder) { return ($folder === 99) ? 5 : $folder; }
+		function ws_assist_folder_tree($id) { return array($id, $id + 1); }');
+	$scope = function ($folder) {
+		return array('page_new' => array('folder' => $folder), 'page_info' => array('folder' => $folder));
+	};
+
+	pg_assert_same(true, \PgKeeperFolderTest\ws_assist_scope_reaches($scope(5), 'page_publish', 'update', 9), 'it goes into the folder');
+	pg_assert_same(true, \PgKeeperFolderTest\ws_assist_scope_reaches($scope(4), 'page_publish', 'update', 9), 'or one below it');
+	pg_assert_same(false, \PgKeeperFolderTest\ws_assist_scope_reaches($scope(6), 'page_publish', 'update', 9), 'and not elsewhere');
+	pg_assert_same(false, \PgKeeperFolderTest\ws_assist_scope_reaches($scope(5), 'page_publish', 'update', 10), 'a page of another folder');
+}
+
 function test_site_keeper_publish_the_day_and_the_quiet_hours()
 {
 	$duty = ws_keeper_duty(array('key' => 'blog'));
