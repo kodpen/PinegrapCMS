@@ -39,6 +39,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // Where a call starts. Live is the host the Swagger file names (the platform
 // call then answers with the real API base for the account); test is the
 // environment Logo hands out with a test API key - there the address Logo
