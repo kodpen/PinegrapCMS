@@ -155,7 +155,7 @@ function test_contact_values_are_read_by_the_team_and_not_by_a_guest()
 
 function test_contact_values_are_left_out_on_every_road_of_a_reading()
 {
-	pg_assert_same(2, substr_count(pg_test_function_source('ws_ai_permission_tool_run'), 'ws_contact_values_read($row, $name, ws_ai_tool_run('));
+	pg_assert_same(2, substr_count(pg_test_function_source('ws_ai_permission_tool_asked'), 'ws_contact_values_read($row, $name, ws_ai_tool_run('));
 
 	foreach (array('ws_api_claude_record', 'ws_assist_start', 'ws_assist_followup_brief') as $function) {
 		pg_assert_contains("ws_contact_values_read(\$row, 'read_record'", pg_test_function_source($function), $function);
@@ -535,7 +535,7 @@ function test_contact_values_of_a_refusal_are_asked_on_every_road()
 	$dir = PG_FUNCTIONS_DIR . '/includes/workspace/';
 
 	// The one entrance of a model's tools: a change, many records and a chain.
-	$entrance = pg_test_functions_of_file('includes/workspace/assistant_permission_needs.php')['ws_ai_permission_tool_run'];
+	$entrance = pg_test_functions_of_file('includes/workspace/assistant_permission_needs.php')['ws_ai_permission_tool_asked'];
 	pg_assert_same(substr_count($entrance, 'ws_contact_values_read($row, $name'), substr_count($entrance, 'ws_contact_values_refused($row, $name'), 'every call of a tool');
 
 	// What an answer settles, the answer that cannot be written, Claude's
