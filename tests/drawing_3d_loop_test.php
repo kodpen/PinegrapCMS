@@ -120,6 +120,9 @@ function test_drawing_3d_loop_saved()
 
 		return $layer;
 	};
+	$film = function ($of, $id) {
+		return array('id' => $of . '-loop', 'type' => 'video', 'loop3d' => $of, 'src' => 'loop3d:' . $id, 'fileId' => 0, 'name' => '', 'picture' => true);
+	};
 	$now = str_repeat('d', 32);
 	$put = array();
 	$context['put'] = function ($id, $bytes, $type, $stem, $folder, $user, $still) use (&$put) {
@@ -128,18 +131,24 @@ function test_drawing_3d_loop_saved()
 		return array('id' => 40 + count($put), 'name' => $stem . '-loop.webp', 'url' => '/' . $stem . '-loop.webp');
 	};
 	$doc = drawing_3d_layer_test_doc(
-		array($layer('a', $now, array('id' => $id, 'clear' => true)), $layer('old', 'other', array('id' => $id, 'clear' => true)), $layer('ground', $now, array('id' => $id))),
-		array(array('id' => 's2', 'layers' => array($layer('b', $now, array('id' => $id, 'clear' => true)), $layer('gone', $now, array('id' => str_repeat('b', 32), 'clear' => true)))))
+		array($layer('a', $now, array('id' => $id, 'clear' => true)), $film('a', $id), $layer('old', 'other', array('id' => $id, 'clear' => true)), $layer('ground', $now, array('id' => $id))),
+		array(array('id' => 's2', 'layers' => array($layer('b', $now, array('id' => $id, 'clear' => true)), $film('b', $id), $layer('gone', $now, array('id' => str_repeat('b', 32), 'clear' => true)), $film('gone', str_repeat('b', 32)))))
 	);
 	$request = array('doc_object' => $doc);
 	$record = pg_drawing_3d_loops_saved(array(array('status' => 'success', 'name' => 'Cover.png'), 200), $request, 9, array('id' => 1), $context);
 
 	pg_assert_same(array(array($id, 'webp', 'Cover', 9, true, true)), $put, 'one file for both');
 	pg_assert_same(array(41, 41), array($doc->layers[0]->drawing3d->loop->made->fileId, $doc->scenes[0]->layers[0]->drawing3d->loop->made->fileId));
-	pg_assert_same(false, isset($doc->layers[1]->drawing3d->loop->made->fileId));
+	pg_assert_same(false, isset($doc->layers[2]->drawing3d->loop->made->fileId));
+
+	foreach (array($doc->layers[1], $doc->scenes[0]->layers[1]) as $laid) {
+		pg_assert_same(array('/Cover-loop.webp', 41, 'Cover-loop.webp'), array($laid->src, $laid->fileId, $laid->name), 'the layer plays from the file');
+	}
+
+	pg_assert_same(array('b', 'b-loop', 'gone'), array_column($doc->scenes[0]->layers, 'id'), 'the layer of one no longer to be had goes');
+	pg_assert_same(false, isset($doc->scenes[0]->layers[2]->drawing3d->loop->made));
 	pg_assert_same(array('Cover-loop.webp', false), array($record[0]['loops']->{$id}['name'], $record[0]['loops']->{str_repeat('b', 32)}));
 
-	unset($doc->scenes[0]->layers[1]);
 	$again = pg_drawing_3d_loops_saved(array(array('status' => 'success', 'name' => 'Cover.png'), 200), $request, 9, array('id' => 1), $context);
 	pg_assert_same(array(1, false), array(count($put), isset($again[0]['loops'])), 'the next save lays no second one');
 
@@ -233,7 +242,7 @@ tell(out);');
 // say: how the site answers an order or a question (state, step).
 function drawing_3d_loop_test_node($script)
 {
-	return drawing_3d_layer_test_node('require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_drawing3dloop.js') . ');
+	return drawing_3d_layer_test_node('Editor.motionDocks = []; require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_drawing3dloop.js') . ');
 e.d3loop = null; Editor.inits[Editor.inits.length - 1].call(e);
 ' . <<<'JS'
 var ID = 'abcdef0123456789abcdef0123456789', OTHER = '0123456789abcdef0123456789abcdef';
@@ -518,24 +527,58 @@ JS
 	pg_assert_same(array(0, 0, 0), array_slice($r['callback'], 0, 3));
 }
 
-// Without a ground no layer: a save's answer names the file, or says that
-// the loop is no longer to be had.
+// Without a ground: the animated picture in the same layer, read from the
+// site until a save's answer names its file; gone when that says the loop is
+// no longer to be had. One made before it had a layer stays the file it is.
 function test_drawing_3d_loop_without_a_ground()
 {
 	$r = drawing_3d_loop_test_node(<<<'JS'
 var out = {};
 e.doc.layers[0].drawing3d = field('d1', 'final', { scene: ground(true) });
+e.doc.layers[0].shadow = { dx: 1, dy: 2, blur: 3, color: '#000000' };
 clear = true;
+e.clipSources = {}; e.clipStills = {}; e.clipFailed = {};
+var laid = function () { return e.doc.layers.filter(function (l) { return l.loop3d; })[0]; };
 e.drawing3dLoopMake('l1');
 wait(30).then(function () {
 	var answer = function (v) { var r = { status: 'success', loops: {} }; r.loops[ID] = v; return r; };
-	out.made = [film().length, places.length, M.clone(loop().made)];
+	out.made = [e.doc.layers.map(function (l) { return l.type; }), places.length, M.clone(loop().made)];
+	out.layer = M.clone(laid());
+	out.told = [(M.assistOutline(e.doc, { scope: 'canvas', sel: [] }).drawings || {}).l1.loop];
+	out.over = [null, 0, 5000].map(function (x) { var f = M.drawing3dFilmOver(e.doc.layers, e.doc.layers[0], x); return f && f.id; });
+	e.undo();
+	out.undone = [film().length, loop()];
+	e.redo();
+	e.change(function (doc) { doc.layers.shift(); });
+	out.gone = film().length;
+	e.undo();
+	e.change(function (doc) { doc.layers[0].opacity = 0.5; });
+	out.faded = film().length;
+	out.told.push((M.assistOutline(e.doc, { scope: 'canvas', sel: [] }).drawings || {}).l1.loop);
+	e.undo();
+	out.back = film().length;
+	var node = { isConnected: true, style: {} };
+	e.d3loop.stills = [{ node: node, layer: e.doc.layers[0] }];
+	e.motionNow = function () { return this.time; };
+	e.clipStates = {};
+	out.seen = [[null, 0], [1000, null], [1000, 0], [null, 0]].map(function (x) {
+		e.time = x[0];
+		e.clipStates[laid().id] = { shown: x[1] };
+		Editor.motionDocks.forEach(function (d) { d.update.call(e); });
+		return node.style.visibility;
+	});
+	e.clipSources['loop3d:' + ID] = 'opened';
 	try { e.sent(answer({ id: 12, name: 'Cover-loop.webp', url: '/Cover-loop.webp' })); } catch (err) {}
-	out.file = [loop().made.fileId, loop().made.name];
+	out.file = [loop().made.fileId, loop().made.name, laid().src, laid().fileId, laid().name, e.clipSources['/Cover-loop.webp']];
 	try { e.sent(answer(false), { name: 'copy' }); } catch (err) {}
 	out.copy = !!loop().made;
 	try { e.sent(answer(false)); } catch (err) {}
-	out.lost = [!!loop().made, !!e.d3loop.told.d1];
+	out.lost = [!!loop().made, !!e.d3loop.told.d1, film().length];
+	var old = { layers: [base('l1')] };
+	old.layers[0].drawing3d.loop = { of: 'd1', made: { id: ID, clear: true, seconds: 4, width: 1280, height: 672, fileId: 12, name: 'Cover-loop.webp', url: '/Cover-loop.webp' } };
+	var was = JSON.stringify(old);
+	M.drawing3dLoopSync(old, null);
+	out.old = JSON.stringify(old) === was;
 	tell(out);
 });
 JS
@@ -546,18 +589,28 @@ JS
 	}
 
 	drawing_3d_layer_test_ran($r);
-	pg_assert_same(array(0, 0, array('id' => 'abcdef0123456789abcdef0123456789', 'clear' => true, 'seconds' => 4, 'width' => 1280, 'height' => 672)), $r['made']);
-	pg_assert_same(array(12, 'Cover-loop.webp'), $r['file']);
+	pg_assert_same(array(array('image', 'video', 'image'), 0, array('id' => 'abcdef0123456789abcdef0123456789', 'clear' => true, 'film' => true, 'seconds' => 4, 'width' => 1280, 'height' => 672)), $r['made']);
+	pg_assert_same(array('l1', true, true, 'loop3d:abcdef0123456789abcdef0123456789', 0, 4000, array('dx' => 1, 'dy' => 2, 'blur' => 3, 'color' => '#000000')),
+		array($r['layer']['loop3d'], $r['layer']['locked'], $r['layer']['picture'], $r['layer']['src'], $r['layer']['fileId'], $r['layer']['length'], $r['layer']['shadow']));
+	pg_assert_same(array(null, 'l1-loop', 'l1-loop'), $r['over'], 'the still at rest');
+	pg_assert_same(array('on the canvas', 'made'), $r['told'], 'the outline says where it is');
+	pg_assert_same(array(array(0, null), 0, 0, 1), array($r['undone'], $r['gone'], $r['faded'], $r['back']));
+	pg_assert_same(array(12, 'Cover-loop.webp', '/Cover-loop.webp', 12, 'Cover-loop.webp', 'opened'), $r['file']);
 	pg_assert_same(true, $r['copy']);
-	pg_assert_same(array(false, true), $r['lost']);
+	pg_assert_same(array('', '', 'hidden', ''), $r['seen'], 'the still goes as the playhead moves, once the film has a picture');
+	pg_assert_same(array(false, true, 0), $r['lost']);
+	pg_assert_true($r['old'], 'a canvas saved earlier keeps its file and gains no layer');
 }
 
 // The file is loaded where the editor is; its actions hold no session.
 function test_drawing_3d_loop_actions()
 {
-	foreach (array('loop', 'loop_read', 'loop_stop', 'loop_place') as $name) {
+	foreach (array('loop', 'loop_read', 'loop_stop', 'loop_place', 'loop_file') as $name) {
 		pg_assert_contains('session_write_close()', pg_test_function_source('pg_image_editor_action_drawing3d_' . $name));
 	}
+
+	$refused = pg_image_editor_action_drawing3d_loop_file(array('id' => '../config'), array('id' => 1));
+	pg_assert_same('error', $refused[0]['status'] ?? '', 'only a loop by its id');
 
 	$place = pg_test_function_source('pg_image_editor_action_drawing3d_loop_place');
 	pg_assert_true(strpos($place, 'check_edit_access(') < strpos($place, 'pg_drawing_3d_loop_file('), 'the right first');

@@ -456,7 +456,7 @@ JS
 // loop, and a new colour ends the loop and lets the views go.
 function test_drawing_3d_turning_beside_a_loop()
 {
-	$r = drawing_3d_turning_test_node('require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_drawing3dloop.js') . ');
+	$r = drawing_3d_turning_test_node('Editor.motionDocks = []; require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_drawing3dloop.js') . ');
 Editor.inits[Editor.inits.length - 1].call(e);
 ' . <<<'JS'
 var out = {}, films = [], known = answers, ID = 'abcdef0123456789abcdef0123456789', of;

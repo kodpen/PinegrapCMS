@@ -416,6 +416,7 @@ function ws_keeper_report_codes()
             'share_spent'     => lang('Too little is left of its share of the day\'s tokens, so a duty waits until the day turns'),
             'allowance_unread' => lang('The assistant\'s allowance could not be read, so no duty starts'),
             'allowance_spent' => lang('The assistant\'s allowance is used up, so no duty starts until it renews'),
+            'assistant_unfit' => lang('Its assistant has not passed its test, or its model changed since, so no duty starts'),
             'licence_ended'   => lang('The subscription is not valid now, so no duty starts'),
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
         ),
@@ -467,7 +468,7 @@ function ws_keeper_report_lines($matter)
                 'id'    => $id,
                 'count' => max(1, ws_scheduled_draft_int($line['count'] ?? 1)),
                 // Of its own stops it tells one matter from another: the day, or the duty.
-                'about' => in_array($code, array('site_alert', 'share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'duty_paused'), true) ? $about : '',
+                'about' => in_array($code, array('site_alert', 'share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'duty_paused'), true) ? $about : '',
             );
         }
     }
