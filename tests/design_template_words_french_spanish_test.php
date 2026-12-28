@@ -71,3 +71,26 @@ function test_design_template_words_shared_with_another_sense_have_their_own_key
 		pg_assert_same(false, strpos($source, $words), $file);
 	}
 }
+
+// The shop writes "1.100,00 €" for a Spanish visitor (pg_number_separators()),
+// so a design's own figure takes the same marks. A version or a product's
+// name is no figure.
+function test_design_template_spanish_figures_take_the_shops_marks()
+{
+	$words = design_template_words_of('es');
+	pg_assert_same('1.234,56', $words['1,234.56'], 'the software\'s own form');
+
+	$folder = PG_FUNCTIONS_DIR . '/includes/design_templates';
+	$seen = 0;
+	foreach (array_merge(glob($folder . '/*.php'), glob($folder . '/*/*.php')) as $file) {
+		preg_match_all("/lang\('((?:[^'\\\\]|\\\\.)*)'/", file_get_contents($file), $found);
+		foreach (array_unique($found[1]) as $key) {
+			$key = str_replace("\\'", "'", $key);
+			if (!isset($words[$key]) || !preg_match('/\d[.,]\d/', $words[$key])) continue;
+			if (preg_match('/WCAG|iOS|USB-C|Wi-Fi|versión|posteriores|\$/u', $words[$key])) continue;
+			$seen++;
+			pg_assert_same(0, preg_match('/(?<![\d.,])\d{1,3}(?:,\d{3})+(?!\d)|(?<![\d.,\/])\d+\.\d{1,2}(?![\d.])/', $words[$key]), $key . ': ' . $words[$key]);
+		}
+	}
+	pg_assert_true($seen > 80, 'figures were read: ' . $seen);
+}
