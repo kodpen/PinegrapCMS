@@ -280,7 +280,8 @@ function ws_conversation_delete_facts($parts)
         }
     }
 
-    $files = array_unique($files);
+    // A file deleted for good since neither goes nor is kept.
+    $files = $files ? array_map('intval', (array) db_values("SELECT id FROM files WHERE id IN (" . implode(',', array_unique($files)) . ")")) : array();
     $free = ws_conversation_delete_files_free($files, $parts);
 
     // The kinds of change say which can go back.

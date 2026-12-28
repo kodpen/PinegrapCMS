@@ -250,6 +250,27 @@ PHP
 	pg_assert_same('This conversation is not there any more.', $run['again'], 'said twice it is gone once');
 }
 
+function test_assistant_conversation_delete_counts_no_file_that_is_gone()
+{
+	$run = assistant_conversation_delete_test_run(<<<'PHP'
+$line = function () use ($five) { return ws_conversation_delete($five, array('key' => '3'))['data']['ask']['line']; };
+$out = array($line());
+$pdo->exec('UPDATE ws_messages SET file_id = 15 WHERE id = 23');
+$out[] = $line();
+// Both are deleted for good by somebody else.
+$pdo->exec('DELETE FROM files WHERE id IN (13, 15)');
+$out[] = $line();
+echo json_encode(array_map(function ($line) { preg_match_all('/\d+ file[^,.]*/', $line, $found); return $found[0]; }, $out));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('1 file{suffix:1}'), array('1 file{suffix:1}', '1 file{suffix:1} used elsewhere'), array()), $run);
+}
+
 function test_assistant_conversation_delete_takes_all_parts_but_a_shared_one()
 {
 	$run = assistant_conversation_delete_test_run(<<<'PHP'
