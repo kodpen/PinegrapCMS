@@ -247,7 +247,7 @@ function workspace_assist_second_test_applied($assistant, $actor = 5, $ok = true
 			function ws_assist_apply_at_once($job, $actor, $change, $item) { S::$applied[] = \ws_model_running(); return true; }');
 	}
 
-	\PgAssistSecondKeep\S::$job = array('id' => 7, 'assistant' => $assistant, 'actor_id' => $actor, 'message_id' => 0);
+	\PgAssistSecondKeep\S::$job = array('id' => 7, 'assistant' => $assistant, 'actor_id' => $actor, 'message_id' => 0, 'config' => '');
 	\PgAssistSecondKeep\S::$applied = array();
 	$checker = array('id' => 9, 'app_id' => 90);
 
