@@ -11,11 +11,10 @@
  * With neither set the markup is the one liveform::output_errors() prints
  * without its icon; the last line keeps no space under it.
  *
- * Inside a widget the node is drawn by _render_tree_node(); at page level
- * the editor saves `<!--pg-messages-placeholder-->` (or, with a setting,
- * `<!--pg-messages-placeholder:<look>:<0|1>-->`) and get_page_content.php
- * fills it per request. The editor's twin is the `messages` entry of the
- * content registry in assets/js/style_designer.js.
+ * Inside a widget the node is drawn by _render_tree_node(); in a page's own
+ * body it is saved as a placeholder (pg_messages_marker()), which
+ * get_page_content.php fills per request. The editor's twin is the
+ * `messages` entry of the content registry in assets/js/style_designer.js.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -37,35 +36,91 @@ function pg_messages_look_normalize($look)
 }
 
 /**
- * The look and the dismiss button of a Messages node's props.
+ * The look, the dismiss button and the style of a Messages node's props.
  *
- * @return array('look' => string, 'dismiss' => bool)
+ * @param array  $props the node's props
+ * @param string $style the node's own CSS declarations, unescaped
+ * @return array('look' => string, 'dismiss' => bool), and 'style' when it has one
  */
-function pg_messages_settings($props)
+function pg_messages_settings($props, $style = '')
 {
     $props = is_array($props) ? $props : array();
-    return array(
+    $settings = array(
         'look'    => pg_messages_look_normalize(isset($props['alertLook']) ? $props['alertLook'] : ''),
         'dismiss' => !empty($props['dismissButton']),
     );
+    if ((string)$style !== '') {
+        $settings['style'] = (string)$style;
+    }
+    return $settings;
 }
 
 /**
- * The settings a page-level placeholder carries: `<!--pg-messages-placeholder-->`
- * has none, `<!--pg-messages-placeholder:accent:1-->` a look and the button.
+ * The placeholder a page's own body keeps for a Messages node:
+ * `<!--pg-messages-placeholder-->` with nothing set,
+ * `<!--pg-messages-placeholder:<look>:<0|1>-->` with a look or the dismiss
+ * button, and a third part, base64 of the JSON of `class` and `style`, with
+ * either of them: no character of theirs can end the comment. Twin of the
+ * `messages` entry's toHTML() in the designer, byte for byte.
+ *
+ * @param array  $settings pg_messages_settings()
+ * @param string $class    the node's CSS class
+ * @return string
+ */
+function pg_messages_marker($settings, $class = '')
+{
+    $look    = pg_messages_look_normalize(isset($settings['look']) ? $settings['look'] : '');
+    $dismiss = !empty($settings['dismiss']);
+    $own     = array();
+    if ((string)$class !== '') {
+        $own['class'] = (string)$class;
+    }
+    if (isset($settings['style']) && (string)$settings['style'] !== '') {
+        $own['style'] = (string)$settings['style'];
+    }
+    // json_encode() answers false for text that is not valid UTF-8: the box
+    // then goes without its class and style.
+    $json = $own ? json_encode($own, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS) : false;
+    $set  = ($look !== '' || $dismiss || is_string($json)) ? ':' . $look . ':' . ($dismiss ? '1' : '0') : '';
+
+    return '<!--pg-messages-placeholder' . $set . (is_string($json) ? ':' . base64_encode($json) : '') . '-->';
+}
+
+/**
+ * The regular expression, without delimiters, of every form of the
+ * placeholder pg_messages_marker() writes or wrote.
+ */
+function pg_messages_marker_pattern()
+{
+    return '<!--pg-messages-placeholder(?::([a-z]*):([01])(?::([A-Za-z0-9+\/=]*))?)?-->';
+}
+
+/**
+ * The settings a page-level placeholder carries. A page's HTML can be
+ * edited by hand, so the class and the style come back as untrusted text:
+ * pg_messages_alert_html() escapes both. What cannot be read is left out.
  *
  * @param string $marker the whole comment
- * @return array('look' => string, 'dismiss' => bool)
+ * @return array('look' => string, 'dismiss' => bool), and 'class' and
+ *         'style' when it carries them
  */
 function pg_messages_marker_settings($marker)
 {
-    if (!is_string($marker) || !preg_match('/^<!--pg-messages-placeholder(?::([a-z]*):([01]))?-->$/', $marker, $m)) {
+    if (!is_string($marker) || !preg_match('/^' . pg_messages_marker_pattern() . '$/D', $marker, $m)) {
         return array('look' => '', 'dismiss' => false);
     }
-    return array(
+    $settings = array(
         'look'    => pg_messages_look_normalize(isset($m[1]) ? $m[1] : ''),
         'dismiss' => isset($m[2]) && $m[2] === '1',
     );
+    $json = isset($m[3]) ? base64_decode($m[3], true) : false;
+    $own  = is_string($json) ? json_decode($json, true) : null;
+    foreach (array('class', 'style') as $name) {
+        if (is_array($own) && isset($own[$name]) && is_string($own[$name]) && $own[$name] !== '') {
+            $settings[$name] = $own[$name];
+        }
+    }
+    return $settings;
 }
 
 /**
@@ -73,7 +128,7 @@ function pg_messages_marker_settings($marker)
  *
  * @param string $kind        'error', 'notice' or 'warning'
  * @param string $lines_html  the message lines, already made safe
- * @param array  $settings    pg_messages_settings()
+ * @param array  $settings    pg_messages_settings(); its style is escaped here
  * @param string $extra_class the node's CSS class (escaped here)
  * @param bool   $heading     false: an error box without its heading
  * @return string
@@ -98,14 +153,17 @@ function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_
         // hardly be read. Bootstrap's link colour is a custom property, so
         // it is set on the box and every link inside inherits it.
         $link_rgb   = ($colour === 'warning') ? '0,0,0' : '255,255,255';
-        $look_style = ' style="--bs-link-color-rgb:' . $link_rgb . ';--bs-link-hover-color-rgb:' . $link_rgb . ';"';
+        $look_style = '--bs-link-color-rgb:' . $link_rgb . ';--bs-link-hover-color-rgb:' . $link_rgb . ';';
         if ($colour !== 'warning') $close_class .= ' btn-close-white';
     } elseif ($look === 'compact') {
         $look_class = ' py-2 small';
     }
     $extra = ((string)$extra_class !== '') ? ' ' . h($extra_class) : '';
+    // The node's own style comes after the look's and wins on a repeat.
+    $style = $look_style . (isset($settings['style']) ? (string)$settings['style'] : '');
+    $style_attr = ($style !== '') ? ' style="' . h($style) . '"' : '';
 
-    return '<div class="software_' . $kind . ' alert alert-' . $colour . ' alert-dismissible show' . $look_class . $extra . '"' . $look_style . ' role="alert">'
+    return '<div class="software_' . $kind . ' alert alert-' . $colour . ' alert-dismissible show' . $look_class . $extra . '"' . $style_attr . ' role="alert">'
         . '<button type="button"' . ($dismiss ? '' : ' style="display:none;"') . ' class="' . $close_class . '" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'
         . (($kind === 'error' && $heading) ? '<h5 class="alert-heading description">' . lang('An error occurred') . ':</h5>' : '')
         . $lines_html

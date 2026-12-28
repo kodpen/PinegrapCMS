@@ -6839,6 +6839,14 @@ function _pg_node_title_attrs($props)
 // assets/js/style_designer.js; the canvas applies the parts in this order.
 function _compose_inline_style($props, $extra = '', $sizing = '')
 {
+    $style = _pg_node_style_value($props, $extra, $sizing);
+    return $style === '' ? '' : ' style="' . h($style) . '"';
+}
+
+// The value _compose_inline_style() writes, unescaped and without the
+// attribute; '' when the node has no style.
+function _pg_node_style_value($props, $extra = '', $sizing = '')
+{
     $parts = array();
     if (!empty($props['fontFamily'])) {
         // Quote family names that contain spaces; the picker stores the bare
@@ -6858,8 +6866,7 @@ function _compose_inline_style($props, $extra = '', $sizing = '')
     }
     $u = _user_attr_value($props, 'style');
     if ($u !== '') $parts[] = trim($u, '; ');
-    if (!$parts) return '';
-    return ' style="' . h(implode(';', $parts)) . '"';
+    return implode(';', $parts);
 }
 
 function _render_component_html($props, $pad, $kids = '')
@@ -7929,15 +7936,24 @@ function _render_content_html($props, $pad, $kids = '')
             //
             // Markup mirrors liveform::output_errors() so theme CSS (software_error /
             // software_notice / software_warning + alert + alert-dismissible) applies.
+            $msg_cls   = !empty($props['cssClass']) ? (string)$props['cssClass'] : '';
+            // Alert look, dismiss button and style (pg_messages_settings()).
+            $msg_set   = pg_messages_settings($props, _pg_node_style_value($props, '', $sz_style));
+            // A page's own body is stored and served to everybody: it keeps
+            // a placeholder, which get_page_content.php fills with the
+            // visitor's messages. Drawn here, the messages pending in the
+            // session of whoever saves the design would be stored instead.
+            $msg_body  = &pg_img_page_state();
+            if (!empty($msg_body['active'])) {
+                $html .= $pad . pg_messages_marker($msg_set, $msg_cls) . "\n";
+                break;
+            }
             // An e-mail page and a background render (the editor's Preview,
             // the SEO pass) never show or use up the session's pending
             // messages: they belong to the page the visitor sees next.
             if (function_exists('pg_sw_messages_held_back') ? pg_sw_messages_held_back()
                 : (function_exists('pg_seo_rendering') && pg_seo_rendering())) break;
             $msg_form  = !empty($props['formName']) ? $props['formName'] : '';
-            $msg_cls   = !empty($props['cssClass']) ? (string)$props['cssClass'] : '';
-            // Alert look and dismiss button (pg_messages_settings()).
-            $msg_set   = pg_messages_settings($props);
             $msg_parts = array();
             $msg_consume_targets = array();  // [[lf_name, lf_idx], …]
 

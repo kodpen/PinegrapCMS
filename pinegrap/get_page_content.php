@@ -871,14 +871,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // ── Messages placeholder expansion ─────────────────────────────────────────
     // Visual-designer `messages` content nodes baked into style_code as
     // `<!--pg-messages-placeholder-->`. Replace with live session messages.
-    // A placeholder may carry the node's alert look and dismiss button
-    // (`<!--pg-messages-placeholder:<look>:<0|1>-->`, pg_messages_marker_settings()).
+    // A placeholder may carry the node's alert look, dismiss button, class
+    // and style (pg_messages_marker()).
     if (strpos($content, '<!--pg-messages-placeholder') !== false
-        && preg_match('/<!--pg-messages-placeholder(?::[a-z]*:[01])?-->/', $content, $pg_messages_marker)) {
+        && preg_match('/' . pg_messages_marker_pattern() . '/', $content, $pg_messages_marker)) {
         $pg_messages_set  = pg_messages_marker_settings($pg_messages_marker[0]);
         $pg_messages_html = '';
-        // An e-mail body never shows (or uses up) the visitor's messages.
-        if (!$email && !empty($_SESSION['software']['liveforms']) && is_array($_SESSION['software']['liveforms'])) {
+        // An e-mail body, a background render (the editor's Preview, the SEO
+        // pass) and the search index never show the session's messages.
+        if (!$email && !pg_sw_messages_held_back() && !(defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true)
+            && !empty($_SESSION['software']['liveforms']) && is_array($_SESSION['software']['liveforms'])) {
             // The boxes carry the classes liveform's own output_errors() /
             // output_notices() emit (software_error + alert alert-danger /
             // software_notice + alert alert-success / software_warning +
@@ -895,7 +897,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     if (!is_array($lf_data)) continue;
                     // Errors (field by field), notices and warnings, as
                     // the widgets' Messages nodes print them.
-                    $pg_messages_html .= implode('', pg_messages_form_alerts($lf_data, $pg_messages_set));
+                    $pg_messages_html .= implode('', pg_messages_form_alerts($lf_data, $pg_messages_set, isset($pg_messages_set['class']) ? $pg_messages_set['class'] : ''));
                 }
             }
         }
@@ -906,8 +908,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // messages region. Stripping the remaining markers prevents the same
         // alert from showing up multiple times when several widgets sit on
         // the same page.
-        $content = preg_replace('/<!--pg-messages-placeholder(?::[a-z]*:[01])?-->/', pg_regex_replacement($pg_messages_html), $content, 1);
-        $content = preg_replace('/<!--pg-messages-placeholder(?::[a-z]*:[01])?-->/', '', $content);
+        $content = preg_replace('/' . pg_messages_marker_pattern() . '/', pg_regex_replacement($pg_messages_html), $content, 1);
+        $content = preg_replace('/' . pg_messages_marker_pattern() . '/', '', $content);
     }
 
     // While the visual designer asks for the page's regions
