@@ -1276,6 +1276,10 @@ function pg_record_import_write_part($user, $token, $state, $until)
             }
         }
 
+        // Who wrote the words of a list is not known.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+        pg_form_import_kept($state['page_id'], $token, $state['confirmed'] ?? time());
+
         // An erasure that begins waits for this part to end.
         $erased = pg_record_import_erased_at();
 

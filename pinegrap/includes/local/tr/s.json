@@ -609,6 +609,7 @@
     "Saved as {var:1}: a file name is its address, so letters an address cannot carry are replaced.": "{var:1} olarak kaydedildi: dosyanın adı adresidir; adreste kullanılamayan harfler değiştirilir.",
     "Saved barcode {var:1} for product #{var:2}.": "Ürün #{var:2} için {var:1} barkodu kaydedildi.",
     "Saved barcode {var:1} for product {var:2}.": "{var:2} ürünü için {var:1} barkodu kaydedildi.",
+    "Saved by an application": "Bir uygulama kaydetti",
     "Saved by {var:1}": "{var:1} kaydetti",
     "Saved by {var:1} · {var:2}": "{var:1} kaydetti · {var:2}",
     "Saved cart link (the visitor can return to the cart with the order #)": "Kayıtlı Sepet Bağlantısı (ziyaretçi sipariş numarasıyla sepete geri dönebilir)",
