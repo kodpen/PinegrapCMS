@@ -14,7 +14,7 @@ description: What a duty of the Site keeper puts on the site by itself (site_kee
 - No. A record the keeper made and completes itself sends none of the form's e-mails, starts no automatic campaign and announces no `form.submitted` (`ws_keeper_publishes_silently()`, `silent` of `pg_submitted_form_complete()`). A person who completes it sends them as always.
 
 ## A page published right after it was made?
-- Its publication is asked while the making is still being written, so the journal names no page yet: `ws_assist_pn_making()` says whose it is, else the card said that the permission no longer covers it. The second check saw both in one (`ws_keeper_second_made()`). A page a person saved since waits (`changed`).
+- Its publication is asked while the making is still being written, so the journal names no page yet: `ws_assist_pn_making()` says whose it is, else the card said that the permission no longer covers it. The second check saw both in one (`ws_keeper_second_made()`). Its draft lies in the drafts' folder, so the named folder is compared with the one it goes to (`ws_assist_scope_reaches()`), for every assistant's job. A page a person saved since waits.
 
 ## And in the quiet hours?
 - Nothing. The hours are the site's. A publication asked for in them is kept and written once when they end, every check asked again then, the day counted on the day it is written (`ws_keeper_held_act()`, `ws_keeper_hold()`, `site-keeper-second.md`). The second check is asked before, as nobody is left to ask when they end.
