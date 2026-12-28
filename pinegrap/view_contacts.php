@@ -731,8 +731,8 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     // The list table driver prints the first rows; the next ones come from
     // its list_table_rows action (includes/panel/lists.php) as the list
     // scrolls. The duplicates view orders the copies of an address in PHP,
-    // so it is printed whole (pg_contact_list_source()).
-    $list_source = pg_contact_list_source($user, array('filter' => $filter));
+    // so its rows are printed at once, a page at a time (pg_contact_list_source()).
+    $list_source = pg_contact_list_source($user, array('filter' => $filter, 'duplicates_page' => max(1, (int) (is_scalar($_GET['page'] ?? null) ? $_GET['page'] : 1))));
 
     if ($list_source !== null) {
         $list_source['params_out']['list_tab'] = $list_tab;
@@ -746,6 +746,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
 
     if ($list_page === false) {
         output_error(lang('Query failed.'));
+    }
+
+    // The count beside the title is the whole view's, not the page's.
+    if ($list_source['duplicates_page']) {
+        $list_page['total'] = $list_source['duplicates_page']['total'];
     }
 
 
@@ -1218,6 +1223,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                     <input type="hidden" name="selection" />
                     <input type="hidden" name="list_params" value="' . h(encode_json(array('filter' => $filter, 'list_tab' => $list_tab))) . '" />
                     <input type="hidden" name="send_to" value="' . h(REQUEST_URL) . '" />
+                    ' . ($list_source['duplicates_page'] ? pg_contact_duplicates_pager_html($list_source['duplicates_page'], $list_tab) : '') . '
                     ' . pg_list_table_html($list_source, $list_page, lang($heading), $output_bulk_buttons) . '
                 </form>
             </div>

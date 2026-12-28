@@ -235,3 +235,55 @@ function test_contact_duplicates_ticked_groups_that_are_left()
 	pg_assert_same(20, count($found['pairs']));
 	pg_assert_same(2, $found['left']);
 }
+
+function test_contact_duplicates_view_is_paged_by_whole_groups()
+{
+	$duplicates = array();
+
+	// Five pairs by address, z first in the database; one pair by phone alone.
+	foreach (array('z', 'a', 'c', 'b', 'd') as $at => $letter) {
+		foreach (array(1, 2) as $copy) {
+			$duplicates[$at * 10 + $copy] = array('group' => $at * 10 + 1, 'first' => $letter . '@example.com', 'email' => true, 'phones' => array());
+		}
+	}
+
+	$duplicates += array_fill(91, 2, array('group' => 91, 'first' => '', 'email' => false, 'phones' => array('+1')));
+
+	$page = pg_contact_duplicates_page($duplicates, 1, 5);
+	pg_assert_same(array(11, 12, 31, 32), $page['ids'], 'a and b: the third group would be cut in two');
+	pg_assert_same(array(1, 3, 1, 4, 12), array($page['page'], $page['pages'], $page['first'], $page['last'], $page['total']));
+
+	$page = pg_contact_duplicates_page($duplicates, 3, 5);
+	pg_assert_same(array(1, 2, 91, 92), $page['ids'], 'without an address last');
+	pg_assert_same(array(9, 12), array($page['first'], $page['last']));
+	pg_assert_same(3, pg_contact_duplicates_page($duplicates, 40, 5)['page'], 'a page past the end is the last one');
+	pg_assert_same(1, pg_contact_duplicates_page($duplicates, 1)['pages'], 'a small view is one page');
+
+	// One number of a switchboard may be more than a page.
+	$page = pg_contact_duplicates_page(array_fill(1, 12, array('group' => 1, 'first' => '', 'email' => false, 'phones' => array('+1'))), 2, 5);
+	pg_assert_same(array(6, 7, 8, 9, 10), $page['ids']);
+	pg_assert_same(3, $page['pages']);
+
+	$none = pg_contact_duplicates_page(array(), 1);
+	pg_assert_same(array(array(), 1, 0, 0), array($none['ids'], $none['pages'], $none['first'], $none['total']));
+}
+
+function test_contact_duplicates_pager_names_what_is_shown()
+{
+	$page = array('ids' => array(1), 'page' => 1, 'pages' => 2, 'first' => 1, 'last' => 2000, 'total' => 2500);
+	$html = pg_contact_duplicates_pager_html($page, 'abc');
+
+	pg_assert_contains('1–' . pg_format_number(2000, 0) . ' ', $html);
+	pg_assert_contains(pg_format_number(2500, 0), $html, 'the total of the whole view');
+	pg_assert_contains('page=2&amp;list_tab=abc', $html, 'the next page');
+	pg_assert_same(1, substr_count($html, '<a '), 'no page before the first');
+	pg_assert_same('', pg_contact_duplicates_pager_html(array('pages' => 1) + $page, 'abc'), 'one page needs none');
+}
+
+function test_contact_duplicates_screen_prints_a_page()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+
+	pg_assert_contains("'duplicates_page' => max(1,", $screen, 'the screen asks one page: the whole view of a large shop is more than the memory');
+	pg_assert_contains("\$list_page['total'] = \$list_source['duplicates_page']['total'];", $screen, 'the count beside the title is the whole view\'s');
+}
