@@ -1898,7 +1898,7 @@
             tx = textured ? M.textureNorm(o.texture) : null;
 
             if (tx) {
-                self.texturedPaint(to, tx, box, draw);
+                self.texturedPaint(to, tx, box, draw, at ? at.m : null);
             } else {
                 draw(to);
             }

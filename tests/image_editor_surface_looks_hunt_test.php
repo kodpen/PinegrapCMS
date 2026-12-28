@@ -214,3 +214,22 @@ function test_image_editor_surface_drawn_on()
 	pg_assert_same(array(0, 1), array($r['drops'], $r['shadows']), 'one shadow');
 	pg_assert_same(array('0.4', 1, 0), array($r['own'], $r['laid'], $r['above']), 'the opacity once');
 }
+
+// The texture of a moving layer moves with it in a frame, as on the stage;
+// at rest its tile stays at the board's origin.
+function test_image_editor_surface_moving_texture()
+{
+	$r = image_editor_surface_node(
+		'plain("image"); var tile = []; Ctx.prototype.createPattern = function () { return { setTransform: function () {} }; }; Ctx.prototype.fillRect = function () { tile.push(this.st.m.map(round)); };'
+		. 'function at(st) { tile = []; if (st) { M.groupMotionAt = function () { return still(st); }; } frame(fake([layer("image", { texture: GRAIN })]), st ? 500 : null); return tile; }'
+		. 'out({ rest: at(null), moved: at({ x: 7, y: 5 }), turned: at({ rot: 90 }) });'
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array(array(1, 0, 0, 1, 0, 0)), $r['rest']);
+	pg_assert_same(array(array(1, 0, 0, 1, 7, 5)), $r['moved'], 'goes with the layer');
+	pg_assert_same(array(array(0, 1, -1, 0, 80, 0)), $r['turned'], 'turns about the layer\'s middle');
+}

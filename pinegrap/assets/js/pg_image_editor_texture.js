@@ -81,16 +81,29 @@
         return M.textureCell(M.saveBox(this.doc));
     };
 
+    // The area a layer's texture fills in the layer's own space: the board and
+    // as much again on every side, for a layer that comes in from beside it.
+    function around(b) {
+        return { x: (b.x || 0) - b.w, y: (b.y || 0) - b.h, w: 3 * b.w, h: 3 * b.h };
+    }
+
     // Texture tx painted on g in soft light at its amount over box (in g's
     // units, the board's), the tile's origin at the board's; cut, a canvas
-    // the size of g's, keeps it to where cut has pixels (a layer's shape).
-    Editor.prototype.paintTexture = function (g, tx, box, cut) {
+    // the size of g's, keeps it to where cut has pixels (a layer's shape). m:
+    // the matrix of a moving layer, which its texture goes with.
+    Editor.prototype.paintTexture = function (g, tx, box, cut, m) {
         var c = document.createElement('canvas'), k = this.textureCell() / M.TEXTURE_TILE, cg, pat;
 
         c.width = g.canvas.width;
         c.height = g.canvas.height;
         cg = c.getContext('2d');
         cg.setTransform(g.getTransform());
+
+        if (m) {
+            cg.transform.apply(cg, m);
+            box = around(box);
+        }
+
         pat = cg.createPattern(tileOf(tx).canvas, 'repeat');
 
         if (pat && pat.setTransform && (typeof DOMMatrix === 'function')) {
@@ -117,8 +130,8 @@
 
     // A textured layer onto g (paintLayers()): draw(c) paints it, with g's
     // transform and opacity, on a canvas of its own, which is put on g and
-    // then cuts the texture to the layer's shape.
-    Editor.prototype.texturedPaint = function (g, tx, box, draw) {
+    // then cuts the texture to the layer's shape. m: as paintTexture()'s.
+    Editor.prototype.texturedPaint = function (g, tx, box, draw, m) {
         var s = document.createElement('canvas'), sg;
 
         s.width = g.canvas.width;
@@ -132,15 +145,15 @@
         g.globalAlpha = 1;
         g.drawImage(s, 0, 0);
         g.restore();
-        this.paintTexture(g, tx, box, s);
+        this.paintTexture(g, tx, box, s, m);
         s.width = s.height = 0;
     };
 
     // The stage's texture of a layer drawn as n (or of the ground without
-    // n): a rect over the save box filled with the tile as a pattern, in
+    // n): a rect over the save box (a layer: around() it) filled with the tile as a pattern, in
     // soft light at the amount, under an alpha mask of a copy of n.
     Editor.prototype.textureNode = function (n, tx) {
-        var box = M.saveBox(this.doc), cell = this.textureCell(), id = ++ids;
+        var box = n ? around(M.saveBox(this.doc)) : M.saveBox(this.doc), cell = this.textureCell(), id = ++ids;
         var g = svg('g', { opacity: tx.amount / 100, 'pointer-events': 'none', class: 'pgie-texture' });
         var defs = svg('defs'), pat = svg('pattern', { id: 'pgie-tx-p' + id, patternUnits: 'userSpaceOnUse', width: cell, height: cell });
         var rect = svg('rect', { x: box.x, y: box.y, width: box.w, height: box.h, fill: 'url(#pgie-tx-p' + id + ')' }), mask;
