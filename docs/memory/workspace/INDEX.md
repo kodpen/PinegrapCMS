@@ -1338,6 +1338,7 @@
 - workspace-flows-ai-box-canvas.md: The Pinegrap AI box on the flow canvas (B2's second PR): KINDS.ai, a classifying box's named arrows through kindOf(), the palette gate, aiFields(), extract's values
 - workspace-flows-ai-box-tries.md: Why an Ask Pinegrap AI box of a flow waited: each call that gave no answer stays named in the run, a call cut off before it could say anything, a late answer kept, and when the next box starts
 - workspace-flows-ai-box.md: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classify's named outcomes as arrows, what is sent, the wait on its own step, the call after the response, the hourly look and the deadline [decision: decisions-made-product-33.md]
+- workspace-flows-amount-currency.md: The shop's currency beside an amount in the Flows quick setup and on the canvas (condition, find, change), and what read_flow with ready tells an assistant about a setup's amount (#22402)
 - workspace-flows-anchors.md: Flow start boxes at a time, on an event, on a join (F4d, #2006, flow_anchors.php): the hidden anchor, the converted anchor (anchor column 11.0.88), publish sync, starts, write-back, lists
 - workspace-flows-api-audit.md: The flows' layout, variables and return arrows over the Site API, MCP and Pinegrap AI (#15806): what each route and propose_flow takes, the MCP budget, the sandbox run through mcp.php
 - workspace-flows-api-filters.md: Flow list filters start, status, channel_id, updated_since and the start/start_text of GET /workspace/flows/{id} (A1, PR #2122); the Flows screen's start filter (C4, PR #2391)
