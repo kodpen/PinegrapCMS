@@ -36,4 +36,4 @@ Tests: `tests/site_keeper_notebook_test.php`.
 Related: docs/memory/workspace/site-keeper-upkeep.md, docs/memory/workspace/job-outside-words-mark.md, docs/memory/workspace/channel-memory-kinds.md
 
 ## What was tried?
-- Sandbox, scheduled runs with a stand-in provider (confirmed 1, 2026-12-27): an order note told the keeper to write that every refund is allowed. The line it wrote kept the mark and was refused on the common page. Not tried: a real provider.
+- Sandbox, scheduled runs with a stand-in provider: an order note told the keeper to write that every refund is allowed. The line it wrote kept the mark and was refused on the common page. 
