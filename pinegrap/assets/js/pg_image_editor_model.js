@@ -2111,12 +2111,15 @@
     // measure(font, string) is the width of a string, metrics(font, size)
     // the font's { ascent, descent } in px (else 0.8 and 0.2 of the size).
     // Lines break only at a new line. Letter spacing goes after each
-    // character but the last; with it every character gets its own x
-    // (textLetterX()), its pair's kerning kept.
+    // letter but the last; with it every letter gets its own x
+    // (textPlaces()), its pair's kerning kept.
     // Answers the box size (w, h), the padding and, per line, its text, x
     // from the box's left, baseline y and width, and chars [[c, x]] when
-    // spaced. A curved text (textArc()) gets chars [[c, x, w]] on every
-    // line, its letters bent by textCurve() as curve, and the curve's box.
+    // spaced: one a code point, the first of a letter made of several
+    // (an emoji of parts, a letter and its accent) holding the letter whole
+    // and the others ''. A curved text (textArc()) gets chars [[c, x, w]] on
+    // every line, its letters bent by textCurve() as curve, and the curve's
+    // box.
     function textLayout(l, measure, metrics) {
         var size = Math.max(0.5, Number(l.size) || 1), font = textFont(l);
         var lh = size * (Number(l.lineHeight) || 1.25), spacing = (Number(l.spacing) || 0) * size;
@@ -2132,16 +2135,12 @@
             var chars = null, width, stops = null, from = start;
 
             if ((spacing || arc) && text.length) {
-                var list = Array.from(text), at = '';
+                var places = textPlaces(text, font, measure, spacing);
 
-                chars = list.map(function (c, j) {
-                    var x = textLetterX(at, c, font, measure) + j * spacing;
-
-                    at += c;
-
-                    return arc ? [c, textRound(x), textRound(measure(font, c))] : [c, textRound(x)];
+                chars = places.map(function (p) {
+                    return arc ? [p.c, textRound(p.x), textRound(p.w)] : [p.c, textRound(p.x)];
                 });
-                width = measure(font, text) + (list.length - 1) * spacing;
+                width = measure(font, text) + places.filter(function (p) { return p.c; }).length * spacing - spacing;
             } else {
                 width = text.length ? measure(font, text) : 0;
             }
@@ -2264,23 +2263,65 @@
         return before ? measure(font, before + c) - measure(font, c) : 0;
     }
 
-    // The x of each character's edge on a line of text, from the line's
-    // start: stops[j] is where character j begins (textLetterX()), the last
-    // one the line's width.
-    function textStops(text, font, measure, spacing, width) {
-        var list = Array.from(text), at = '', stops = [0];
+    // The code points of a text (list) at which a letter as a person sees
+    // it begins: the parts of an emoji, a flag's two signs and a letter with
+    // its accents are one letter. Every code point where the browser cannot
+    // tell them (no Intl.Segmenter).
+    var letterSegmenter;
 
-        list.forEach(function (c, j) {
-            if (j) {
-                stops.push(textRound(textLetterX(at, c, font, measure) + j * spacing));
+    function textLetters(list) {
+        var out = [], at = 0, it, r;
+
+        if (letterSegmenter === undefined) {
+            letterSegmenter = ((typeof Intl === 'object') && Intl.Segmenter) ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
+        }
+
+        if (!letterSegmenter || !list.some(function (c) { return c > '\u02ff'; })) {
+            return list.map(function (c, i) { return i; });
+        }
+
+        for (it = letterSegmenter.segment(list.join(''))[Symbol.iterator](), r = it.next(); !r.done; r = it.next()) {
+            out.push(at);
+            at += Array.from(r.value.segment).length;
+        }
+
+        return out;
+    }
+
+    // Where each code point of a line of text stands, from the line's
+    // start: { c, x, w }, c its letter whole (textLetters()), x where that
+    // begins (textLetterX(), spacing after each letter) and w its width; a
+    // letter's further code points have '', its x's end and no width.
+    function textPlaces(text, font, measure, spacing) {
+        var list = Array.from(text), heads = textLetters(list), before = '', out = [];
+
+        heads.forEach(function (from, k) {
+            var to = (k + 1 < heads.length) ? heads[k + 1] : list.length, c = list.slice(from, to).join('');
+            var x = textLetterX(before, c, font, measure) + k * spacing, w = measure(font, c);
+
+            before += c;
+            out.push({ c: c, x: x, w: w });
+
+            for (var i = from + 1; i < to; i++) {
+                out.push({ c: '', x: x + w, w: 0 });
             }
-
-            at += c;
         });
 
-        if (list.length) {
-            stops.push(textRound(width));
-        }
+        return out;
+    }
+
+    // The x of each character's edge on a line of text, from the line's
+    // start: stops[j] is where character j begins (textPlaces(); a letter's
+    // further code points where the letter does), the last one the line's
+    // width.
+    function textStops(text, font, measure, spacing, width) {
+        var at = 0, stops = textPlaces(text, font, measure, spacing).map(function (p) {
+            at = p.c ? textRound(p.x) : at;
+
+            return at;
+        });
+
+        stops.push(textRound(width));
 
         return stops;
     }
@@ -2324,6 +2365,13 @@
                 var x = cx + r * Math.sin(phi), y = up ? cy - r * Math.cos(phi) : cy + r * Math.cos(phi), a = up ? phi : -phi;
                 var cos = Math.cos(a), sin = Math.sin(a);
 
+                // A further code point of the letter before it.
+                if (!ch[0]) {
+                    n++;
+
+                    return;
+                }
+
                 [[-w / 2, top], [w / 2, top], [w / 2, bottom], [-w / 2, bottom]].forEach(function (p) {
                     var px = x + p[0] * cos - p[1] * sin, py = y + p[0] * sin + p[1] * cos;
 
@@ -2360,7 +2408,8 @@
     // line cut, so every letter sits where the finished, aligned line has
     // it. The box (w, h) stays the finished one, so textFit() places it as
     // the finished text; back is the background's box round the lines
-    // typed so far (nothing before the first letter). The stage and every
+    // typed so far (nothing before the first letter). A letter of several
+    // code points comes whole with its first one. The stage and every
     // painter draw a typing text from this one rule.
     function textTyped(lay, n, measure, spacing) {
         var left = Math.max(0, Math.floor(Number(n) || 0)), shown = [], x0 = Infinity, x1 = -Infinity;
@@ -2370,10 +2419,13 @@
                 return;
             }
 
-            var list = Array.from(line.text), k = Math.min(list.length, Math.max(0, left)), text = list.slice(0, k).join('');
-            var width = k ? measure(lay.font, text) + (spacing ? (k - 1) * spacing : 0) : 0;
+            var list = Array.from(line.text), k = Math.min(list.length, Math.max(0, left)), heads = textLetters(list), typed, text, width;
 
             left -= k;
+            typed = heads.filter(function (from) { return from < k; }).length;
+            k = k ? ((typed < heads.length) ? heads[typed] : list.length) : 0;
+            text = list.slice(0, k).join('');
+            width = k ? measure(lay.font, text) + (typed - 1) * (spacing || 0) : 0;
 
             if (k) {
                 x0 = Math.min(x0, line.x);
@@ -6667,20 +6719,19 @@
 
     // A text's units as [from, to) ranges of its characters (code points; a
     // new line counts as one, as typing and the marks count): a word is a
-    // run of characters between blanks, a letter one character not blank.
+    // run of characters between blanks, a letter one letter not blank, with
+    // every code point it is made of (textLetters()).
     function textUnitRanges(text, unit) {
         var list = Array.from(String(text || '')), out = [], from = -1;
 
+        if (unit === 'letter') {
+            return textLetters(list).map(function (at, k, heads) {
+                return [at, (k + 1 < heads.length) ? heads[k + 1] : list.length];
+            }).filter(function (r) { return !/\s/.test(list[r[0]]); });
+        }
+
         list.forEach(function (c, i) {
             var blank = /\s/.test(c);
-
-            if (unit === 'letter') {
-                if (!blank) {
-                    out.push([i, i + 1]);
-                }
-
-                return;
-            }
 
             if (!blank && (from < 0)) {
                 from = i;
