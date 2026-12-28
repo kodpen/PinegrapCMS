@@ -91,7 +91,7 @@ function ws_request_step_ends($row) { return false; }
 function ws_request_still_runs($row) { return true; }
 function ws_content_rules_private_read($id, $read) { return false; }
 function ws_content_rules_hold(&$state, $name, $args, $step, $most) { return ""; }
-function ws_content_rules_job_read($row, &$state, $name, $args, $result) {}
+function ws_content_rules_answer_read($row, &$state, $name, $args, $result) {}
 function ws_ai_model() { return "stand-in"; }
 function ws_talk_added_take($row, &$state) {}
 function ws_ai_tools_offered($row, $state) { return array("tools"); }
@@ -112,7 +112,6 @@ function ws_talk_job_settle($row) {}
 function ws_talk_job_settled($row) {}
 function ws_talk_job_answered($row, $more) {}
 function ws_talk_work_tool($row, $name, $args, $result) {}
-function ws_memory_outside_seen($id, $name, $args, $result) {}
 function ws_request_language_remind($state) { return $state; }
 function ws_canvas_ai_tool_names() { return array(); }
 function ws_page_ai_tool_names() { return array(); }

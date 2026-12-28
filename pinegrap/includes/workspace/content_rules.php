@@ -470,6 +470,32 @@ function ws_content_rules_private_read($request_id, $set = null)
 }
 
 /**
+ * Notes what the answer of a tool gave the model: private material, for the
+ * request and for its job, and words from outside, which keep a memory from
+ * being written unseen. For every road a model's call is run by: a call of a
+ * turn, one written into the words of an answer, a side read's.
+ *
+ * @param array  $row    ws_ai_requests
+ * @param array  $state  the conversation's, by reference
+ * @param string $name   the tool
+ * @param array  $args
+ * @param mixed  $result what it answered
+ */
+function ws_content_rules_answer_read($row, &$state, $name, $args, $result)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
+    ws_memory_outside_seen((int) $row['id'], $name, $args, $result);
+
+    // A search of every kind may answer with a note.
+    if (((string) $name === 'search_records') && (strpos((string) json_encode($result), '#note:') !== false)) {
+        $state['read_private'] = 1;
+        ws_content_rules_private_read((int) $row['id'], true);
+    }
+
+    ws_content_rules_job_read($row, $state, $name, $args, $result);
+}
+
+/**
  * Notes that a flow's job read private material, for every later call and
  * step of the job: what it read in one process it may write in another. Kept
  * on the job (config.read_private), as a long log folds its lines.

@@ -456,7 +456,43 @@ function test_site_content_rules_what_marks_a_job()
 	pg_assert_false(ws_content_rules_job_private(array('config' => '')));
 
 	// A job's tool answers before the line that marks a talk's read.
-	pg_assert_contains('ws_content_rules_job_read($row, $state, $name, $call[\'args\'], $result);', pg_test_function_source('ws_ai_step'), 'asked of every answer');
+	pg_assert_contains('ws_content_rules_job_read($row, $state, $name, $args, $result);', pg_test_function_source('ws_content_rules_answer_read'), 'asked of every answer');
+}
+
+// A call of a turn, one a model wrote into the words of its answer and one of
+// a side read run by three roads, and what each read counts the same.
+function test_site_content_rules_every_road_of_a_call_is_marked()
+{
+	$own = '
+		class S { public static $read = array(), $outside = array(), $jobs = array(), $answer = array(); }
+		const PG_FUNCTIONS_DIR = "' . PG_FUNCTIONS_DIR . '";
+		function ws_assistant_window_of($row) { return "talk"; }
+		function ws_ai_permission_tool_run($row, &$state, $name, $args) { return S::$answer; }
+		function ws_memory_outside_seen($id, $name, $args, $result) { S::$outside[] = $id . ":" . $name; }
+		function ws_content_rules_private_read($id, $set = null) { S::$read[] = $id; return true; }
+		function ws_content_rules_job_mark($id) { S::$jobs[] = $id; }
+		const WS_CONTACT_VALUES_OUTSIDE = "outside";
+	';
+	eval('namespace PgTestRulesRoads;' . $own . implode("\n", pg_test_functions_followed(array('ws_side_read_reader', 'ws_content_rules_answer_read'), $own)));
+
+	$ask = function ($row, $name, $args, $answer) {
+		\PgTestRulesRoads\S::$answer = $answer;
+		\PgTestRulesRoads\S::$read = \PgTestRulesRoads\S::$outside = \PgTestRulesRoads\S::$jobs = array();
+		$state = $aside = array();
+		$read = \PgTestRulesRoads\ws_side_read_reader($row, $state, $aside);
+		$read($name, $args);
+
+		return array(!empty($state['read_private']), \PgTestRulesRoads\S::$read, \PgTestRulesRoads\S::$jobs, \PgTestRulesRoads\S::$outside);
+	};
+	$note = array('results' => array(array('tag' => '<#note:4>')));
+
+	pg_assert_same(array(true, array(5), array(), array('5:search_records')), $ask(array('id' => 5), 'search_records', array('type' => 'all'), $note), 'a side read that found a note');
+	pg_assert_same(array(true, array(5), array(7), array('5:list_mail')), $ask(array('id' => 5, 'assist_job_id' => 7), 'list_mail', array(), array('mails' => array())), 'a job\'s mail');
+	pg_assert_same(array(false, array(), array(), array('5:read_record')), $ask(array('id' => 5, 'assist_job_id' => 7), 'read_record', array('type' => 'product'), array('name' => 'Mug')), 'a product is not private');
+
+	$step = pg_test_function_source('ws_ai_step');
+	pg_assert_same(substr_count($step, 'ws_ai_permission_tool_run('), substr_count($step, 'ws_content_rules_answer_read('), 'each place a step runs a tool');
+	pg_assert_contains('ws_content_rules_answer_read($row, $state, $written[\'name\'], (array) $written[\'args\'], $result);', $step, 'a call written into an answer');
 }
 
 // A note kept after a private read marks the jobs that are handed it.

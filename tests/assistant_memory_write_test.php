@@ -516,7 +516,8 @@ function test_assistant_memory_write_marks_words_from_outside()
 		pg_assert_same($outside, $marks('read_channel', array(), array('messages' => array(array('author' => ws_ai_author_words($kind, 'Ada'))))), $kind);
 	}
 
-	pg_assert_contains('ws_memory_outside_seen((int) $row[\'id\'], $name, (array) $call[\'args\'], $result);', pg_test_function_source('ws_ai_step'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+	pg_assert_contains('ws_memory_outside_seen((int) $row[\'id\'], $name, $args, $result);', pg_test_function_source('ws_content_rules_answer_read'));
 }
 
 // A line of a channel's memory is seen by who presses, whatever the leave or

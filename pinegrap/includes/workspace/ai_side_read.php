@@ -439,6 +439,7 @@ function ws_side_read_reader($row, &$state, &$aside)
     return function ($name, $args) use ($as, &$state, &$aside) {
         $pictures = $state['images_asked'] ?? null;
         $result = (array) ws_ai_permission_tool_run($as, $state, $name, $args);
+        ws_content_rules_answer_read($as, $state, $name, (array) $args, $result);
 
         // The reader sees no pictures, and the request asked for none.
         unset($state['images_asked']);
