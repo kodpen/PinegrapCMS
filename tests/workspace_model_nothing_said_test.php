@@ -100,3 +100,37 @@ function test_workspace_model_nothing_said_cut_answer_says_so()
 	$whole = workspace_model_nothing_said_run(array(workspace_model_nothing_said_answer('stop', 'Order 12 is late.')));
 	pg_assert_same(array('Order 12 is late.'), $whole['ended'], 'a whole answer has none');
 }
+
+// Some services give their calls no id, or all of them the same one: each
+// result then has to find its own call.
+function test_workspace_model_nothing_said_calls_without_an_id()
+{
+	$call = function ($id) {
+		return array('id' => $id, 'type' => 'function', 'function' => array('name' => 'answer', 'arguments' => 'not json'));
+	};
+	$left = workspace_model_nothing_said_run(array(
+		workspace_model_nothing_said_answer('tool_calls', '', array($call(''), $call(''), $call('a'), $call('a'))),
+		workspace_model_nothing_said_answer('stop', 'Order 12 is late.'),
+	));
+
+	if ($left === null) {
+		return;
+	}
+
+	$ids = array();
+	$answered = array();
+
+	foreach ($left['state']['messages'] as $message) {
+		$ids = array_merge($ids, array_column($message['tool_calls'] ?? array(), 'id'));
+
+		if ($message['role'] === 'tool') {
+			$answered[] = $message['tool_call_id'];
+		}
+	}
+
+	pg_assert_same(4, count($ids), 'four calls kept');
+	pg_assert_false(in_array('', $ids, true), 'each has an id');
+	pg_assert_same($ids, array_values(array_unique($ids)), 'of its own');
+	pg_assert_same($ids, $answered, 'and its result names it');
+	pg_assert_true(in_array('a', $ids, true), 'an id that came is kept');
+}

@@ -1372,6 +1372,36 @@ function ws_model_cut_told($text, $response)
 }
 
 /**
+ * A turn's tool calls, each with an id of its own: one that came without an
+ * id, or with the id of a call before it, is given one. Pure.
+ *
+ * @param array[] $calls the answer's tool_calls
+ * @param int     $step
+ * @return array[]
+ */
+function ws_model_call_ids($calls, $step)
+{
+    $taken = array();
+
+    foreach ($calls as $index => $call) {
+        if (!is_array($call)) {
+            continue;
+        }
+
+        $id = is_scalar($call['id'] ?? null) ? (string) $call['id'] : '';
+
+        if (($id === '') || isset($taken[$id])) {
+            $id = 'call_' . (int) $step . '_' . $index;
+            $calls[$index]['id'] = $id;
+        }
+
+        $taken[$id] = true;
+    }
+
+    return $calls;
+}
+
+/**
  * What follows an answer of a model assistant without a word or a call.
  * Every further call is paid for: thinking that used up the length is asked
  * once more with more room, an answer the provider withheld is not asked

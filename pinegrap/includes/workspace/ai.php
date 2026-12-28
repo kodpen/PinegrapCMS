@@ -2124,6 +2124,14 @@ function ws_ai_step($row)
         return $done;
     }
 
+    // Each result finds its call by the id, which some services leave empty
+    // or give twice; the provider's own items name the calls as they came.
+    if (function_exists('ws_model_call_ids')) {
+        $named = ws_model_call_ids($calls, $steps);
+        $response['items'] = ($named === $calls) ? ($response['items'] ?? null) : null;
+        $calls = $named;
+    }
+
     // Cut off at the length its model may write: the turn's last call is the
     // one that was being written. Some services close its JSON themselves, so
     // that it reads as whole.
