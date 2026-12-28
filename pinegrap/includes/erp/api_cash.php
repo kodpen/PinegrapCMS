@@ -236,12 +236,20 @@ function erp_api_cash_transfers_create($params)
         api_fail_validation((string) $moved['error'], ($moved['field'] !== '') ? $moved['field'] : 'amount');
     }
 
+    api_idempotency_written('erp_api_cash_transfer_answer', array((int) $moved['out_id'], 201));
+
     erp_api_log(lang(array(
         'string' => 'ERP transfer #{var:1} from {var:2} to {var:3} was recorded through the API.',
         'vars' => array((int) $moved['out_id'], (string) $from['name'], (string) $to['name']),
     )));
 
-    api_ok(erp_api_cash_transfer_present(erp_api_cash_transfer_row((int) $moved['out_id'])), 201);
+    erp_api_cash_transfer_answer((int) $moved['out_id'], 201);
+}
+
+/** Answers one transfer. */
+function erp_api_cash_transfer_answer($out_id, $status)
+{
+    api_ok(erp_api_cash_transfer_present(erp_api_cash_transfer_row((int) $out_id)), $status);
 }
 
 /* ---------------------------------------------------------------------------
@@ -355,6 +363,8 @@ function erp_api_cheques_create($params)
 
         api_fail_validation((string) $created['error'], $fields[(string) $created['field']] ?? null);
     }
+
+    api_idempotency_written('erp_api_cheque_answer', array((int) $created['id'], 201));
 
     erp_api_log(lang(array(
         'string' => 'ERP cheque or note #{var:1} was recorded through the API.',
