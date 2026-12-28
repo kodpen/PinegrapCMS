@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-436
-description: Decisions made, product part 436 (2026-12-28): the site's switch "Jobs that cannot be undone" does not hold the Site keeper's right to publish after reading the web; how it knows other articles
+description: Decisions made, product part 436 (2026-12-28): the Site keeper's right to publish after reading the web and the site's switch; how it knows other articles; a published title in its mail
 ---
 
 ## Where are the rules and the other parts?
@@ -17,4 +17,11 @@ description: Decisions made, product part 436 (2026-12-28): the site's switch "J
 - That is a step of 2026.11.0, by the owner's word that the keeper knows the site's other articles (agent channel message 11649).
 - A photo search closes the right, as a caption is a stranger's words: the duty draws its cover or takes a listed source's picture.
 
-Related: docs/memory/workspace/site-keeper-gate.md, docs/memory/workspace/site-keeper-permission-kept.md
+## May the Site keeper's mail name the title of what it published by itself? (architect, 2026-12-28)
+- Yes, as the one exception to "none of the assistant's words in a mail" (`workspace/site-keeper-report.md`): that rule guards a customer's name and words hidden in a text from outside; a run that publishes by itself has read neither, and the title is public already.
+- Only for an article or page the keeper published by itself that is on the public site when the mail is built; else kind and number, as for drafts, orders and visitors' records.
+- Read from the record at that moment, never from the run's answer: one line, at most 120 characters, plain text, never a link, a web or mail address taken out; with nothing left, "A blog post was published".
+- It stands as a quoted title under the site's own sentence. The link is the site's own address of the record; the source is named by the permission's own list; Undo is a link to the change in the panel, after sign-in.
+- The same line in the mail at once, the summary and the channel report. Before, the mail read "Form submission 756 was published".
+
+Related: docs/memory/workspace/site-keeper-gate.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/site-keeper-report.md
