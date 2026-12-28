@@ -599,6 +599,7 @@
     "Visitors are sent to a host the site does not otherwise use.": "Los visitantes se envían a un host que el sitio no usa para nada más.",
     "Visitors book a time on this page.": "Los visitantes reservan una hora en esta página.",
     "Visitors by country": "Visitantes por país",
+    "Visitors by kind": "Visitantes por tipo",
     "Visitors by landing page": "Visitantes por página de entrada",
     "Visitors by source": "Visitantes por fuente",
     "Visitors by {var:1}": "Visitantes por {var:1}",
