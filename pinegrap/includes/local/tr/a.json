@@ -3606,6 +3606,7 @@
     "A record": "Bir kayıt",
     "A record gets its SEO score once it is public on its record page and listed in the site map.": "Kayıt, kayıt sayfasında herkese açık olup site haritasında listelendiğinde SEO puanını alır.",
     "A record has a value": "Bir kaydın değeri",
+    "A record is changed at a set time by a flow: on the Flows canvas, start it with “At a time” and add the box “Change a record”.": "Bir kaydı belirli bir zamanda değiştirmek akışla yapılır: Akışlar tuvalinde akışı “Belirli bir zamanda” ile başlatıp “Bir kaydı değiştir” kutusunu ekleyin.",
     "A record is listed only when it matches every filter. Leave the value empty and pick a dynamic value (today, a number of days ago, the signed-in visitor) to have it worked out on every visit.": "Kayıt ancak bütün filtrelere uyuyorsa listelenir. Değeri boş bırakıp dinamik bir değer (bugün, birkaç gün önce, oturum açmış ziyaretçi) seçerseniz her ziyarette yeniden hesaplanır.",
     "A record is named by": "Kaydı belirleyen",
     "A record is new when it was made, or its list's publication date came, since the last run that sent; a record dated before that is not read, and a run that could not send leaves its records to the next one.": "Bir kayıt, gönderen son koşudan beri oluşturulduysa ya da listesinin yayın tarihi geldiyse yenidir; tarihi bundan önce olan kayıt okunmaz, gönderemeyen bir koşunun kayıtları sonrakine kalır.",

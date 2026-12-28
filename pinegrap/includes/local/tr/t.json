@@ -3609,6 +3609,7 @@
     "The box {var:1}: only a person turns “{var:2}” on or off, on the box's Permissions tab, so it stayed as it was.": "{var:1} kutusu: “{var:2}” anahtarını yalnız bir kişi, kutunun İzinler sekmesinden açıp kapatır; bu yüzden olduğu gibi kaldı.",
     "The box {var:1}: {var:2}": "{var:1} kutusu: {var:2}",
     "The box {var:1}: {var:2} is not an e-mail address.": "{var:1} kutusu: {var:2} bir e-posta adresi değil.",
+    "The box “Change a record” of a flow does not make this change.": "Bir akışın “Bir kaydı değiştir” kutusu bu değişikliği yapmaz.",
     "The boxes after it start when the time is up: at least a minute, at most 90 days.": "Süre dolduğunda ardından gelen kutular başlar: en az bir dakika, en fazla 90 gün.",
     "The boxes after it start when the time is up: at least a minute, at most a week.": "Süre dolunca sonraki kutular başlar: en az bir dakika, en çok bir hafta.",
     "The boxes and arrows of the draft are kept, without a webhook's address. Everyone who builds flows on this site finds it among the templates.": "Taslağın kutuları ve okları saklanır, webhook adresi hariç. Bu sitede akış kuran herkes onu şablonlar arasında bulur.",
