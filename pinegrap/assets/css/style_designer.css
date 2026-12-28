@@ -5467,6 +5467,12 @@ body.sd-resizing * { cursor: col-resize !important; }
     margin-left: 5px; flex-shrink: 0; line-height: 1;
 }
 
+/* A loop area the site leaves out — display-only */
+.sd-tree-off-badge {
+    font-size: .72rem; color: var(--sd-warning);
+    margin-left: 5px; flex-shrink: 0; line-height: 1;
+}
+
 .sd-tree-locked { opacity: .75; }
 .sd-tree-locked .sd-tree-lbl { color: var(--sd-warning); }
 /* Locked-descendant tree rows: slightly dimmed, lock icon inherited */

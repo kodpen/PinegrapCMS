@@ -258,7 +258,7 @@ function designer_widget_switch_test_fn($name)
 function test_designer_widget_switch_hooks()
 {
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_contains('_sdIdentityRow(node) + _sdWidgetSwitchRow(node)) + _sdOptTabStrip(', designer_widget_switch_test_fn('_sdPropsHead'), 'the row stands between the identity row and the tabs');
+	pg_assert_contains('_sdIdentityRow(node) + _sdWidgetSwitchRow(node) + _sdLeftOutHint(node)) + _sdOptTabStrip(', designer_widget_switch_test_fn('_sdPropsHead'), 'the row stands between the identity row and the tabs');
 	pg_assert_same(2, substr_count($js, 'e.stopPropagation(); _sdWidgetSwitchOpen(node); }'), 'both toolbar buttons call the switch');
 	pg_assert_contains('_sdWidgetSwitchMark();', designer_widget_switch_test_fn('_sdPartSelMark'), 'the canvas marks the part with the selection');
 	pg_assert_contains('_sdWidgetSwitchPart()', designer_widget_switch_test_fn('_sdTreeSelectInPlace'), 'the tree marks it on a selection');

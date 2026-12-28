@@ -4516,6 +4516,7 @@
     "Nothing needs you right now.": "Şu an sizi bekleyen bir şey yok.",
     "Nothing needs you today.": "Bugün sizi bekleyen bir şey yok.",
     "Nothing new at the addresses it follows.": "İzlediği adreslerde yeni bir şey yok.",
+    "Nothing new goes into {var}: it is left out of the output": "{var} içine yeni bir şey eklenemez: çıktıya dahil edilmez",
     "Nothing new is counted": "Yeni bir şey sayılmıyor",
     "Nothing new is waiting for you.": "Sizi bekleyen yeni bir iş yok.",
     "Nothing new was written here since your last visit.": "Son gelişinizden bu yana burada yeni bir şey yazılmadı.",
