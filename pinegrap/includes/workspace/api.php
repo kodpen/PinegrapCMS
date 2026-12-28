@@ -2963,7 +2963,7 @@ function ws_api_routes()
             'returns'     => 'WorkspaceMyDay',
             'summary'     => 'The owner\'s day',
             'description' => 'What the owner has on their plate today, in one call: their open tasks due today or overdue, their running timer, today\'s plan items about them, the approval requests and read receipts waiting for their answer, the changes assistants proposed at their request still waiting (proposed_changes), and what was written to them lately (replies and mentions, read or not). The tasks, the timer and the plan items need tasks:read; without it they are empty and left_out names the scope.',
-            'details'     => 'proposed_changes are the changes waiting, in channels and on tasks, for the owner to apply or set aside. What was written to them lately: replies to their messages and mentions of them.',
+            'details'     => 'date is the site\'s day, the one plan_items are of; tasks_date is the owner\'s own day by their time zone, the one tasks_overdue, tasks_due_today and due are read by, as on My Tasks. proposed_changes are the changes waiting, in channels and on tasks, for the owner to apply or set aside. What was written to them lately: replies to their messages and mentions of them.',
             'params'      => array(),
         ),
 
