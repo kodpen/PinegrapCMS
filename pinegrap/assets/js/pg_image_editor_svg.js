@@ -1209,7 +1209,7 @@
     function topPaint(l, name, css) {
         var n = markupNode(l.markup);
 
-        return n ? (M.svgRootLook(attributesOf(n), css)[name] || '') : '';
+        return n ? M.svgSwatch(M.svgRootLook(attributesOf(n), css)[name]) : '';
     }
 
     // A paint given to an element where nothing goes over it.

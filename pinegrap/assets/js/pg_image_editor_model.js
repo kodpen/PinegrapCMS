@@ -5771,6 +5771,14 @@
         });
     }
 
+    // A paint as the colour control knows it: '#rrggbb', 'transparent' for
+    // none, anything else (a gradient, a named colour) as it is.
+    function svgSwatch(value) {
+        var c = shadowHex(value);
+
+        return (value === 'none') ? 'transparent' : (c ? c.hex : String(value || ''));
+    }
+
     // The opacity an element of these attributes gets with its layer's
     // (share) on it, and whether it must be written into the style
     // attribute: one there, or in a rule, goes over the attribute.
@@ -6505,7 +6513,7 @@
         svgPlace: svgPlace, svgMatrix: svgMatrix, svgMatrixText: svgMatrixText, svgEscape: svgEscape, svgFile: svgFile,
         svgIdMap: svgIdMap, svgRenameValue: svgRenameValue, svgRenameCss: svgRenameCss, svgFit: svgFit,
         svgReach: svgReach, svgFrame: svgFrame,
-        SVG_INHERITED: SVG_INHERITED, SVG_WHOLE: SVG_WHOLE, SVG_LENGTHS: SVG_LENGTHS, svgPlain: svgPlain, svgRootLook: svgRootLook, svgOpacity: svgOpacity, svgFade: svgFade, svgStyled: svgStyled,
+        SVG_INHERITED: SVG_INHERITED, SVG_WHOLE: SVG_WHOLE, SVG_LENGTHS: SVG_LENGTHS, svgPlain: svgPlain, svgRootLook: svgRootLook, svgOpacity: svgOpacity, svgFade: svgFade, svgStyled: svgStyled, svgSwatch: svgSwatch,
         svgWordFace: svgWordFace, svgFontFacts: svgFontFacts
     };
 

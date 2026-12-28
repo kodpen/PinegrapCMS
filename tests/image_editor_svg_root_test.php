@@ -251,3 +251,14 @@ function test_image_editor_svg_root_paint_goes_over_the_style()
 		pg_assert_same(array(true, true, false, false, false, false), $node, 'a property of the style attribute or of a rule goes over the attribute');
 	}
 }
+
+// The colour control knows #rrggbb and transparent; a style is read back as
+// rgb(), a file writes #0a0 and none.
+function test_image_editor_svg_root_paint_as_the_swatches_know_it()
+{
+	$node = image_editor_svg_root_node('svgSwatch', array(array('rgb(229, 57, 53)'), array('#0a0'), array('none'), array(''), array('url(#g)'), array('#E53935')));
+
+	if ($node !== null) {
+		pg_assert_same(array('#e53935', '#00aa00', 'transparent', '', 'url(#g)', '#e53935'), $node, 'a dot is ringed and the code shown');
+	}
+}
