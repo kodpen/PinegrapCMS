@@ -4773,6 +4773,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     : array('name' => $name, 'from' => $from, 'to' => $to, 'from_engines' => $engines);
             }
 
+            // An all-day event holds the whole of its days.
+            if ($type === 'calendar_event') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_event_times.php');
+                $list = ws_change_event_times_fill($action, $record, $list);
+            }
+
             if ($action === 'update') {
                 // A reason on its own changes nothing; a move does.
                 $sets = $types[$type]['fields'] + ($types[$type]['job'] ?? array());
@@ -6284,6 +6290,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $choices_html = '';
         $chosen = array();
 
+        // A repeating event is deleted with every date it has.
+        if ($sees && $pending && ($type === 'calendar_event') && ($action === 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
+            $warning = trim(ws_event_repeats_delete_warning((int) $row['record_id']) . ' ' . $warning);
+        }
+
         if ($choices) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_choices.php');
         }
@@ -6691,6 +6703,11 @@ function ws_change_apply_record_check($viewer, $change)
         // The zero date and '' are the same empty date (the record gives ''),
         // whichever of the two the stored proposal names.
         $was = (($field[0] === 'date') && ($item['from'] === '0000-00-00')) ? '' : $item['from'];
+
+        // A room's days start at today, which may be a later day by now.
+        if (($type === 'booking_room') && ($field[3] === '__days')) {
+            $was = ws_ai_br_days_since($was, date('Y-m-d'));
+        }
 
         // A page's words are compared at the texts the change names.
         $now = ($field[3] !== '') ? ws_change_current_value($field, $record) : null;
