@@ -15,10 +15,11 @@ description: Change kind mail_state: Pinegrap AI proposes an e-mail conversation
 
 ## How are many proposed?
 - One `propose_bulk_change`: scope `ids` only, one field, operation `set`, at most `WS_AI_MAIL_BULK_MAX` (200). Those that hold the value already are left out, so "Close 25 conversations" is what changes.
-- The rows are "subject · sender: Open → Closed". Status and holder together are two cards; both can be applied.
+- The rows are "subject · sender · mailbox: Open → Closed" (one customer may write the same subject to two mailboxes); a single card has a "Mailbox" row (`change_mail_card.php`). Status and holder together are two cards; both can be applied.
+- The card names the stand-in of a holder who is away, "Mehmet, standing in for Ayşe" (`ws_ai_mk_goes()`); a conversation the stand-in holds already is left out. One of the list that is refused is named in the refusal, and at Apply it fails alone.
 
 ## What if a conversation changed meanwhile?
-- The field the change writes, and the newest mail that came in (`last_in_at`), are compared with the proposal. On a bulk card such a one is left as it is, and the card and the decision say how many ("2 conversations changed after this was proposed…"); a single card goes stale.
+- The field the change writes, and the newest mail that came in (`last_in_at`), are compared with the proposal. On a bulk card such a one is left as it is, and the card and the decision say how many ("2 conversations changed after this was proposed…"); a single card goes stale. A close stands where only an answer applied from the same message set it to waiting ("answer it and close it", `ws_change_mail_state_answered_here()`).
 
 ## How is it undone?
 - For 7 days, whoever pressed Apply (`ws_agent_undo_always()`): other kinds have Undo only when they were applied at once. It is the one bulk change with an Undo.
