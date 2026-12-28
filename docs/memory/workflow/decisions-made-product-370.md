@@ -29,7 +29,8 @@ description: Decisions made, product part 370 (2026-12-25, architect): a bought 
 - The invoices of both, whatever the accounts' names, and no account filled in by itself. The longer name wins only where one name contains the other, which is one account named twice.
 
 ## May a load's memory ceiling be raised for new code? (architect, 2026-12-25)
-- No. A new file one screen, driver, job or module needs is loaded where it is needed; the loads are cut by entry point (`plans/load-by-entry-point.md`).
+- No. A new file one screen, driver, job or module needs is loaded where it is needed; the loads were cut by entry point, 2026-12-25 to 2026-12-28 (`platform/request-memory-ceilings.md`).
+- Architect (2026-12-27): the Site API's ceiling stays 136 until 2026.11.0 is cut. Architect (2026-12-28): the widget core stays in the general load (`core/widget-families-left.md`).
 - A look and the pass it stands before take their condition from one function.
 
 Related: docs/memory/commerce/customer-cancel-nothing-given.md, docs/memory/commerce/order-cancel-stock.md, docs/memory/platform/request-memory-limit.md
