@@ -54262,7 +54262,7 @@ const StyleDesigner = (function () {
             }
             html += '</div>';
         });
-        html += '<div class="sd-sw-cond-blank" role="status" style="font-size:.66rem;color:#b45309;margin-top:3px;line-height:1.45' + (_sdCondBlank(node) ? '' : ';display:none') + '">' +
+        html += '<div class="sd-ws-warn sd-sw-cond-blank" role="status"' + (_sdCondBlank(node) ? '' : ' style="display:none"') + '>' +
             '<span class="bi bi-exclamation-triangle me-1"></span>' +
             esc(_sdT('Write or choose the value to compare with. While it is empty, the page shows this element to nobody.')) + '</div>';
         if (!required && rows.length && shown.length === rows.length && rows.length < SD_COND_NAMES.length) {
