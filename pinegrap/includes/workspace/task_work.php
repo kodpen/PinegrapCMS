@@ -997,7 +997,9 @@ function ws_task_note_clean($body)
  * Adds an item to a task's own checklist, from the list in its drawer: a
  * "- [ ]" line after the last item of the description, or at its end when it
  * has none yet. The description is saved the usual way (ws_task_update()),
- * so the ticks keep their items and the progress is counted again.
+ * so the ticks keep their items and the progress is counted again. Items added
+ * to one task at the same moment go in one after the other, each after the
+ * one before: the task is read again under the lock.
  *
  * @param array  $viewer
  * @param array  $task
@@ -1007,15 +1009,24 @@ function ws_task_note_clean($body)
  */
 function ws_task_item_add($viewer, $task, $text, $app_id = 0)
 {
-    $check = ws_task_item_add_check($viewer, $task, $text);
+    // GET_LOCK names belong to the whole database server, hence the database.
+    $lock = "CONCAT('pg_ws_task_items_', MD5(CONCAT(DATABASE(), ':', " . (int) $task['id'] . ")))";
+    db_value("SELECT GET_LOCK(" . $lock . ", 5)");
 
-    if (!$check['ok']) {
-        return array('ok' => false, 'error' => $check['error']);
+    try {
+        $task = ws_task((int) $task['id']) ?: $task;
+        $check = ws_task_item_add_check($viewer, $task, $text);
+
+        if (!$check['ok']) {
+            return array('ok' => false, 'error' => $check['error']);
+        }
+
+        $result = ws_task_update($viewer, $task, array('description' => $check['description']), $app_id);
+
+        return array('ok' => (bool) $result['ok'], 'error' => (string) ($result['error'] ?? ''));
+    } finally {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
     }
-
-    $result = ws_task_update($viewer, $task, array('description' => $check['description']), $app_id);
-
-    return array('ok' => (bool) $result['ok'], 'error' => (string) ($result['error'] ?? ''));
 }
 
 /**
