@@ -128,6 +128,10 @@ if (!$_POST) {
     $kept_names = $kept ? pg_return_kept_names(array_merge(...array_map('array_keys', array_column($kept, 'parts'))), $invoice['order_id']) : array();
     $output_lines = '';
 
+    // Opened from the invoice itself, not after a refund on the order.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    $output_tickets = (($refund_key === '') && ($back_order_id < 1)) ? pg_return_erp_tickets_note($invoice, $user) : '';
+
     foreach ($lines as $line) {
         $returned = (float) $line['returned_qty'];
         $output_kept = '';
@@ -177,7 +181,7 @@ if (!$_POST) {
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . $output_tickets . '
 
             <form name="form" action="add_erp_return.php" method="post">
                 ' . get_token_field() . '

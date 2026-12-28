@@ -1909,7 +1909,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
         }
     }
 
-    $status = (((int) $state['done'] === 0) && ((int) $state['failed'] > 0)) ? 'failed' : 'applied';
+    $status = ws_bulk_ended_as($state, (int) ($change['assist_job_id'] ?? 0) > 0);
 
     db("UPDATE ws_ai_changes SET status = '" . $status . "', decision_message_id = '" . $decision_id . "',
             error = '" . e(mb_substr(implode(' · ', array_slice((array) $state['errors'], 0, 3)), 0, 250)) . "', decided_at = '" . time() . "'
@@ -1920,6 +1920,24 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     ws_task_taken_tell($state['taken'] ?? array(), (int) $viewer['id']);
 
     log_activity(lang(array('string' => 'a bulk change proposed in the Workspace was applied: {var:1} record{suffix:1} changed', 'vars' => (int) $state['done'], 'suffix' => ((int) $state['done'] === 1) ? '' : 's')), ws_person_name($viewer['id']));
+}
+
+/**
+ * How a bulk change that ran to its end stands. One that found nothing left to
+ * write says so in a window; a flow's job goes on by what was written, so
+ * there it was not applied, as a single change whose record went. Pure.
+ *
+ * @param array $state done, failed
+ * @param bool  $job   proposed by the job of a flow's assistant
+ * @return string applied | failed | stale
+ */
+function ws_bulk_ended_as($state, $job)
+{
+    if ((int) ($state['done'] ?? 0) > 0) {
+        return 'applied';
+    }
+
+    return ((int) ($state['failed'] ?? 0) > 0) ? 'failed' : ($job ? 'stale' : 'applied');
 }
 
 /**

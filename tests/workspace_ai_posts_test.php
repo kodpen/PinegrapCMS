@@ -105,6 +105,35 @@ function test_ws_ai_posts_home_present()
 	pg_assert_false(isset($classic['fields'][0]['role']), 'no role is left out');
 }
 
+// A field left out starts as "New post" starts it, with its default value or
+// its marked options; one sent empty stays empty.
+function test_ws_ai_posts_draft_starts_as_new_post()
+{
+	$fields = array(
+		array('name' => 'title', 'type' => 'text box', 'role' => 'title', 'default_value' => '', 'options' => array()),
+		array('name' => 'status', 'type' => 'pick list', 'role' => 'status', 'default_value' => 'Live', 'options' => array(
+			array('value' => 'Live', 'selected' => true, 'publishes' => true), array('value' => 'Draft', 'selected' => false, 'publishes' => false))),
+		array('name' => 'arrival', 'type' => 'pick list', 'default_value' => 'Yes', 'options' => array(array('value' => 'Yes', 'selected' => false), array('value' => 'No', 'selected' => false))),
+		array('name' => 'tags', 'type' => 'check box', 'default_value' => '', 'options' => array(array('value' => 'a', 'selected' => true), array('value' => 'b', 'selected' => false), array('value' => 'c', 'selected' => true))),
+		array('name' => 'day', 'type' => 'date', 'format' => 'YYYY-MM-DD', 'default_value' => '05.06.2026', 'options' => array()),
+		array('name' => 'info', 'type' => 'information', 'default_value' => 'x', 'options' => array()),
+	);
+	$sent = function ($values) use ($fields) {
+		$out = array();
+
+		foreach (ws_ai_posts_draft_input(9, $values, $fields)['values'] as $item) {
+			$out[] = $item['name'] . '=' . $item['value'];
+		}
+
+		sort($out);
+
+		return $out;
+	};
+
+	pg_assert_same(array('arrival=Yes', 'status=Draft', 'tags=a', 'tags=c', 'title=T'), $sent(array('title' => 'T')));
+	pg_assert_same(array('arrival=No', 'status=Draft', 'tags=', 'title=T'), $sent(array('title' => 'T', 'arrival' => 'No', 'tags' => '')));
+}
+
 // Two homes or more: the assistant asks which; none: it says where a blog is
 // made and makes none.
 function test_ws_ai_posts_homes_note()
@@ -433,4 +462,20 @@ function test_ws_ai_posts_document_offer()
 	foreach (array('save', 'where', 'title', 'line', 'go', 'done', 'open') as $key) {
 		pg_assert_true(isset($offer['words'][$key]) && ($offer['words'][$key] !== ''), $key . ' is said');
 	}
+}
+
+function test_ws_ai_posts_box_is_never_ticked_by_an_assistant()
+{
+	$box = function ($options) { return array(array('name' => 'rights', 'type' => 'check box', 'options' => array_fill(0, $options, array('value' => 'yes')))); };
+
+	pg_assert_contains('"rights" is a statement only a person ticks', ws_ai_posts_box_refusal($box(1), array('rights' => array('yes'))));
+	pg_assert_contains('Leave it out', ws_ai_posts_box_refusal($box(1), array('rights' => 'yes')));
+	pg_assert_same('', ws_ai_posts_box_refusal($box(1), array('title' => 'A', 'rights' => '')));
+	pg_assert_same('', ws_ai_posts_box_refusal($box(1), array('rights' => array())));
+	pg_assert_same('', ws_ai_posts_box_refusal($box(4), array('rights' => array('yes'))), 'one of several choices is an answer');
+	pg_assert_same('', ws_ai_posts_box_refusal(array(), 'text'));
+
+	// Both ways an assistant writes a post; a person's flow box ticks what they set.
+	pg_assert_contains('ws_ai_posts_box_refusal(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_assistant_tools.php'));
+	pg_assert_same(2, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php'), 'ws_ai_posts_box_refusal('));
 }

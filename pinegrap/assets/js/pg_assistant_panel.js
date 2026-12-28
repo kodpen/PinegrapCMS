@@ -934,7 +934,8 @@
                     talk.focus();
                 }
             },
-            // ref: a record's tag for the field, put there at once when the
+            // ref: a record's tag for the field, or several picked records'
+            // (PGWsRefDrag.gather()), put there at once when the
             // talk is drawn, else once it is.
             ask: function (ref, from) {
                 tagWanted = ref || null;

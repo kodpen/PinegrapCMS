@@ -16,9 +16,14 @@ module: calendar_event_days
 - Up to 12 dates are listed; of more, the first and the last. A stored count above 2,000 (older rows; the form takes 999) is told as a number and never walked.
 
 ## What does the change card say?
-- When the start or the end changes: "This event repeats daily: 3 dates in all, the last now on 12/30/2026. The change applies to all of them." (`ws_event_repeats_move_said()`, `includes/workspace/event_repeats.php`, through `ws_change_calendar_event_dates_warning()`). "Now", because the last date moves with the first. As with every card that has a warning, Apply asks once more with the same sentence.
+- When the start or the end changes: "This event repeats daily: 3 dates in all, the last now on 12/30/2026. The change applies to all of them." (`ws_event_repeats_move_said()`, `includes/workspace/event_repeats.php`, through `ws_change_calendar_event_dates_warning()`). "Now", because the last date moves with the first. Then the result (below). As with every card that has a warning, Apply asks once more with the same sentence.
 - The line about cancelled dates that take place again (`workspace-change-event-moved.md`) follows it. A change of the name or the text has no line.
 - The assistant that proposes the move is told both lines (`workspace-change-card-warning-told.md`).
+
+## Does the card say which dates the event has after Apply?
+- Yes (#22728): "After the change it has 6 dates: …", each date up to 12, else the count, the first and the last; a new clock time or end: "Its dates stay the same." Last, the new days of the dates that are no longer cancelled (`ws_event_repeats_move_result()`). Before, the assistant worked them out and left the removed one out.
+- They come from `pg_calendar_event_days_facts()` with the new start, and the cancelled ones are dropped by the write's own rule (`ws_change_calendar_event_clears_dates()`). A count too large to walk has no such sentence.
+- The repeat rule and a single date of a series cannot be proposed on a card, so nothing is said of them.
 
 ## What does the card of a deletion say?
 - "This event repeats: all its 3 dates are deleted, the last now on 12/30/2026.", before the line about the record deleted for good (`ws_event_repeats_delete_said()`, #22704).

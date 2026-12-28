@@ -254,7 +254,7 @@ if ($order_id <= 0) {
         $left = (int) $line['returnable'];
 
         $output_box = ($left > 0)
-            ? '<label for="qty_' . $id . '" class="visually-hidden">' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '</label>'
+            ? '<label for="qty_' . $id . '" class="visually-hidden">' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'] . (((string) ($line['event'] ?? '') !== '') ? ' – ' . $line['event'] : ''))))) . '</label>'
                 . $liveform->output_field(array('type' => 'text', 'name' => 'qty_' . $id, 'id' => 'qty_' . $id, 'value' => '0', 'maxlength' => '20', 'inputmode' => 'numeric', 'class' => 'form-control form-control-sm text-end', 'autocomplete' => 'off'))
             : '<span class="fg-secondary">&mdash;</span>';
 

@@ -1860,7 +1860,7 @@ function import_design_fetch_once($url, $head_only)
         // PHP 8.5 deprecates the variable file_get_contents() leaves them in and
         // reports a read of it when this file is compiled, even in a branch that
         // never runs there.
-        $stream = @fopen($url, 'rb', false, $context);
+        $stream = @fopen($check['url'], 'rb', false, $context);
 
         if ($stream === false) {
             return false;

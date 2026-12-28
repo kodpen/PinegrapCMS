@@ -10,7 +10,7 @@ module: assistant_panel
 - Asked only for changes still waiting. A new record, the site's settings and the maintenance page have nothing to be gone.
 
 ## And a record in the Recycle Bin?
-- It is still there, so its card keeps Apply: a product, a product group, a page or a file can be restored first and the change applied then. Pressed before that, Apply is refused with where the record is, and that press closes the proposal as failed (tried on a product, 2026-12-28).
+- It is still there and can be restored, so its card waits on: `assistant-card-record-binned.md`.
 
 ## A change to many?
 - Gone when it names its records (picked, a value each, pictures, tasks and the like) and none of them is left. With some left Apply stays, and the missing ones are left out as it runs. One that looks for its records at the press (all, a group, a search) is never gone.

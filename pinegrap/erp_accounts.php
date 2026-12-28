@@ -39,6 +39,13 @@ pg_request_single_values(array('erp_action'));
 if (!$readonly && (($_GET['view'] ?? '') === 'openings')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_change.php');
+
+    if (erp_opening_change_asked()) {
+        erp_opening_change_screen($user);
+        exit();
+    }
+
     erp_openings_screen($user);
     exit();
 }

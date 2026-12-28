@@ -107,8 +107,9 @@ function pg_privacy_public_addresses_close(array $open, $apply)
 /**
  * What the person still has before them, for whoever runs the erasure to
  * read before it: the tickets of events not over yet, a cart quote still
- * open, an approval still waiting for them, a proof not yet answered, and a
- * subscription still running. Coming bookings have a card of their own
+ * open, an approval still waiting for them, a proof not yet answered, a
+ * subscription still running, the visits the team still pays them and an
+ * invoice that repeats for them. Coming bookings have a card of their own
  * (pg_privacy_erase_bookings_card()). Read before the erasure writes.
  *
  * @param array $open   pg_privacy_public_addresses()
@@ -166,7 +167,45 @@ function pg_privacy_coming(array $open, array $scope, $now)
         $coming[] = array('kind' => 'subscriptions', 'text' => ($name !== '') ? $name : '#' . (int) $row['id'], 'count' => 1, 'url' => 'view_subscriptions.php?id=' . (int) $row['id']);
     }
 
+    $where = pg_schema_has('ws_events', 'contact_id') ? pg_privacy_erase_where(pg_privacy_erase_tables()['ws_events']['find'], $scope, 'ws_events') : '';
+
+    if ($where !== '') {
+        $coming = array_merge($coming, pg_privacy_coming_visits((array) db_items("SELECT COUNT(*) AS count, MIN(starts_at) AS first_at, MAX(starts_at) AS last_at,
+            SUBSTRING_INDEX(GROUP_CONCAT(id ORDER BY starts_at, id), ',', 1) AS first_id
+            FROM ws_events WHERE kind = 'visit' AND ends_at > '" . (int) $now . "' AND (" . $where . ")")));
+    }
+
+    $where = pg_schema_has('erp_invoice_recurrences') ? pg_privacy_erase_where(pg_privacy_erase_tables()['erp_invoice_recurrences']['find'], $scope, 'erp_invoice_recurrences') : '';
+
+    foreach (($where !== '') ? db_items("SELECT r.source_invoice_id, i.full_number FROM (SELECT id, source_invoice_id FROM erp_invoice_recurrences WHERE status = 'active' AND (" . $where . ")) r
+        LEFT JOIN erp_invoices i ON i.id = r.source_invoice_id ORDER BY r.id") : array() as $row) {
+        $coming[] = array('kind' => 'invoice_repeats', 'text' => ((string) $row['full_number'] !== '') ? (string) $row['full_number'] : '#' . (int) $row['source_invoice_id'],
+            'count' => 1, 'url' => 'edit_erp_invoice.php?id=' . (int) $row['source_invoice_id']);
+    }
+
     return $coming;
+}
+
+/**
+ * The visits still ahead as one row, for a customer visited twice a day: from
+ * the first day to the last, opening on the first. Pure.
+ *
+ * @param array $rows  one row: count, first_at, last_at, first_id
+ * @return array[]  as pg_privacy_coming(); none for no visit
+ */
+function pg_privacy_coming_visits(array $rows)
+{
+    $row = $rows ? reset($rows) : array();
+
+    if ((int) ($row['count'] ?? 0) === 0) {
+        return array();
+    }
+
+    $first = pg_short_time_text((int) $row['first_at'], 'date');
+    $last = pg_short_time_text((int) $row['last_at'], 'date');
+
+    return array(array('kind' => 'visits', 'text' => ($first === $last) ? $first : $first . ' – ' . $last, 'count' => (int) $row['count'],
+        'url' => 'workspace_calendar.php?month=' . date('Y-m', (int) $row['first_at']) . '&event=' . (int) ($row['first_id'] ?? 0)));
 }
 
 /**
@@ -182,6 +221,8 @@ function pg_privacy_coming_labels()
         'approvals'     => lang('Approval waiting for them: its link closes'),
         'proofs'        => lang('Proof waiting for their answer: its link closes'),
         'subscriptions' => lang('Subscription: it ends'),
+        'visits'        => lang('Customer visits: they stay on the calendar, without the customer'),
+        'invoice_repeats' => lang('Repeating invoice: it stops'),
     );
 }
 

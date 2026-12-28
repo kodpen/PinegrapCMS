@@ -112,6 +112,31 @@ function test_workspace_ref_drag_parse()
 	pg_assert_same('', $answer[6]['icon'], 'an icon that is not one class is dropped');
 }
 
+// A drag of several: each is read as one is, ten at most, one tag once; the
+// number that stayed behind is a whole number.
+function test_workspace_ref_drag_parse_several()
+{
+	$many = array();
+
+	for ($i = 1; $i <= 12; $i++) {
+		$many[] = array('token' => '<#file:' . $i . '>', 'label' => 'F' . $i);
+	}
+
+	$answer = workspace_ref_drag_test_run(array(
+		array('parse', array(json_encode(array('token' => '<#file:2>', 'refs' => array(array('token' => '<#file:1>'), array('token' => 'x'), array('token' => '<#file:1>'), null), 'left' => 3)))),
+		array('parse', array(json_encode(array('token' => '<#file:2>', 'refs' => $many, 'left' => '<b>')))),
+	));
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('token' => '<#file:1>', 'label' => '<#file:1>', 'icon' => '')), $answer[0]['refs'] ?? null, 'what is a tag, once');
+	pg_assert_same(3, $answer[0]['left'] ?? null);
+	pg_assert_same(10, count($answer[1]['refs'] ?? array()), 'ten at most');
+	pg_assert_same(0, $answer[1]['left'] ?? null, 'not a number');
+}
+
 // A plain box (the Assistant column's): the tag goes in at the caret, with a
 // space between it and the words on either side, and the caret after it.
 function test_workspace_ref_drag_text_insert()

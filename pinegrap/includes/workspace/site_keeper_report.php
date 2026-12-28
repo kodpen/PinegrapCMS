@@ -282,9 +282,10 @@ function ws_keeper_report_html($title, $parts, $trial)
  * @param array    $keeper ws_site_keeper()
  * @param callable $build  gives array(subject, HTML); run once a language
  * @param string   $only   one address of the list, '' for all of them
+ * @param bool     $keep   a mail the server refuses is kept on Communication > Sends
  * @return array sent, why ('' | no_address | not_allowed | failed)
  */
-function ws_keeper_report_send($keeper, $build, $only = '')
+function ws_keeper_report_send($keeper, $build, $only = '', $keep = false)
 {
     $to = ws_keeper_report_to($keeper);
 
@@ -327,8 +328,8 @@ function ws_keeper_report_send($keeper, $build, $only = '')
             'type'               => 'system',
             'queue'              => true,
             // The caller tells it again after an hour: a copy kept beside
-            // that would go twice.
-            'keep_refused'       => false,
+            // that would go twice. A publication is told by nobody again.
+            'keep_refused'       => (bool) $keep,
         );
 
         if (email($mail)) {
@@ -340,7 +341,7 @@ function ws_keeper_report_send($keeper, $build, $only = '')
 
     // Told to some, it is not told again: the others' mail is kept with its
     // Retry on Communication > Sends.
-    foreach ($sent ? $refused : array() as $mail) {
+    foreach (($sent && !$keep) ? $refused : array() as $mail) {
         $mail['keep_refused'] = 'handed';
         email($mail);
     }
@@ -426,6 +427,9 @@ function ws_keeper_report_codes()
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
             'duty_failed'     => lang('The duty could not finish'),
             'tool_changed'    => lang('An update changed what a duty works with, so it is paused until you look at it; the other duties go on'),
+            'article_live'    => lang('Published by itself. Undo on its card takes it back and pauses the duty'),
+            'article_back'    => lang('Published by itself and taken back, as it was broken for a visitor. The duty is paused'),
+            'article_left'    => lang('Published by itself; something on it is broken for a visitor'),
         ),
         'did' => array(
             'changed'   => lang('Changed'),
@@ -433,6 +437,7 @@ function ws_keeper_report_codes()
             'mailed'    => lang('Wrote to the customer with the site\'s template'),
             'task'      => lang('Made a task for a person'),
             'nothing'   => lang('Changed nothing'),
+            'box_left'  => lang('Left a required box empty, as only a person ticks it'),
         ),
         'waits' => array(
             'proposal' => lang('A change waits for your decision'),
@@ -453,7 +458,7 @@ function ws_keeper_report_codes()
  */
 function ws_keeper_report_own()
 {
-    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused', 'duty_failed', 'tool_changed');
+    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused', 'duty_failed', 'tool_changed', 'article_live', 'article_back', 'article_left');
 }
 
 /**
@@ -507,7 +512,7 @@ function ws_keeper_report_sentences($lines, $codes, $numbers)
 {
     $kinds = array(
         'order' => lang('Order'), 'product' => lang('Product'), 'page' => lang('Page'), 'comment' => lang('Comment'), 'form' => lang('Form submission'),
-        'task' => lang('Task'), 'contact' => lang('Contact'), 'file' => lang('File'), 'booking' => lang('Booking'),
+        'post' => lang('Post'), 'task' => lang('Task'), 'contact' => lang('Contact'), 'file' => lang('File'), 'booking' => lang('Booking'),
     );
     $alerts = pg_ops_alert_codes();
     $groups = array();
@@ -643,16 +648,21 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     $duty = ws_keeper_report_duties($keeper)[(string) ($matter['duty'] ?? '')] ?? '';
     $trial = ((int) $trial_until > (int) $now);
 
-    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more) {
+    $published = !array_filter($lines['saw'], function ($line) {
+        return strpos($line['code'], 'article_') !== 0;
+    }) && !$more;
+
+    $done = ws_keeper_report_send($keeper, function () use ($lines, $numbers, $duty, $trial, $more, $published) {
+        $title = $published ? lang('The Site keeper published by itself') : lang('The Site keeper saw something unusual');
         $codes = ws_keeper_report_codes();
         $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
         $parts = array(array('title' => lang('What it saw'), 'lines' => $saw));
 
-        foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $title) {
+        foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $name) {
             $said = ws_keeper_report_sentences($lines[$part], $codes[$part], $numbers);
 
             if ($said) {
-                $parts[] = array('title' => $title, 'lines' => $said);
+                $parts[] = array('title' => $name, 'lines' => $said);
             }
         }
 
@@ -666,9 +676,9 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
 
         return array(
             lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), ($more && ($duty !== '')) ? $duty : reset($saw)))),
-            ws_keeper_report_html(lang('The Site keeper saw something unusual'), $parts, $trial),
+            ws_keeper_report_html($title, $parts, $trial),
         );
-    }, $only);
+    }, $only, $published);
 
     if (!$done['sent']) {
         foreach (array_keys($claimed) as $subject) {

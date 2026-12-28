@@ -9,7 +9,7 @@ module: image_editor
 - Played by units only for the kinds `M.MOTION_UNIT_KINDS`: Fade, Slide, Rise, Pop. Another kind, another layer type or `whole` moves the layer whole (`M.motionUnit()`).
 
 ## What are the units?
-- `M.textUnitRanges(text, unit)`: `[from, to)` ranges of code points, a new line counted as one (as typing, the marks and the curve's `n` count): a word is a run between blanks, a letter one character that is not blank.
+- `M.textUnitRanges(text, unit)`: `[from, to)` ranges of code points, a new line counted as one (as typing, the marks and the curve's `n` count): a word is a run between blanks, a letter one letter as read (`textLetters()`, `image-editor-text-letters.md`) that is not blank.
 - `M.motionUnits(layout, unit)`: `[{ i, unit, from, to, box }]` from `textLayout()`. A straight line's box is the line's band between the unit's edges (its `stops`, measured for a text by units as for one with marks); a curved text's (ML8) the bounds of its letters' turned cells.
 
 ## How does the timing work?
